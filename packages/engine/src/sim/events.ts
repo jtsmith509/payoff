@@ -1,0 +1,62 @@
+import type { Cents } from '../core/money';
+import type { Weekday } from '../model/types';
+
+/**
+ * Append-only event log entries (brief §3.5). Every meaningful happening is a
+ * typed event with week, night, participants and values. The future news media
+ * and inbox read this log.
+ */
+export type EventType =
+  | 'week_start'
+  | 'retirement'
+  | 'refusal_check'
+  | 'cards_locked'
+  | 'show'
+  | 'match_result'
+  | 'injury'
+  | 'substitution'
+  | 'match_dropped'
+  | 'roster_shortage'
+  | 'night_settled'
+  | 'week_settled'
+  | 'fold';
+
+export interface SimEvent {
+  /** Stable, unique for the run: "E" + sequence number. */
+  readonly id: string;
+  readonly week: number;
+  /** The show night, or null for start- and end-of-week events. */
+  readonly day: Weekday | null;
+  readonly type: EventType;
+  /** Character IDs involved, sorted. */
+  readonly participants: readonly string[];
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+export type LedgerAccount =
+  | 'gate'
+  | 'concessions'
+  | 'payoff'
+  | 'rent'
+  | 'travel'
+  | 'production'
+  | 'retainer'
+  | 'staff_booker'
+  | 'staff_announcer'
+  | 'promotion'
+  | 'overhead';
+
+/**
+ * One cash movement, in cents: positive in, negative out. The ledger balances
+ * when opening cash + Σ amounts = closing cash (checked every tick).
+ */
+export interface LedgerEntry {
+  readonly seq: number;
+  readonly week: number;
+  readonly day: Weekday | null;
+  readonly townId: string | null;
+  readonly account: LedgerAccount;
+  readonly amount: Cents;
+  /** The wrestler or staff member paid, when there is one. */
+  readonly party: string | null;
+}

@@ -13,6 +13,7 @@ export function renderConstantsMarkdown(c: Constants, hash: string): string {
     '',
     'Every tunable number in the simulation lives in `constants.json`; this file documents each one.',
     '`[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.',
+    'A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.',
     '',
     `Constants hash: \`${hash}\``,
     '',
@@ -20,9 +21,10 @@ export function renderConstantsMarkdown(c: Constants, hash: string): string {
     '|---|---|---|---|---|---|',
   ];
   for (const k of keys) {
-    const s: { section: string; cal: boolean; description: string; min: number; max: number; unit?: string } = CONSTANT_SCHEMA[k];
+    const s: { section: string; cal: boolean; description: string; min: number; max: number; unit?: string; integer?: boolean; override?: string } = CONSTANT_SCHEMA[k];
     const unit = s.unit ? ` ${s.unit}` : '';
-    lines.push(`| \`${k}\` | ${c[k]}${unit} | ${s.section} | ${s.cal ? '[CAL]' : ''} | [${s.min}, ${s.max}] | ${s.description} |`);
+    const sec = s.override ? `${s.section} (${s.override})` : s.section;
+    lines.push(`| \`${k}\` | ${c[k]}${unit} | ${sec} | ${s.cal ? '[CAL]' : ''} | [${s.min}, ${s.max}]${s.integer ? ' integer' : ''} | ${s.description} |`);
   }
   lines.push('', '## Ordering rules', '');
   if (CONSTANT_RELATIONS.length === 0) {
