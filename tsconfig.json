@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["packages/*/test/**/*.ts", "packages/cli/src/**/*.ts", "packages/harness/src/**/*.ts", "vitest.config.ts", "vitest.setup.ts", "eslint.config.js"]
+}

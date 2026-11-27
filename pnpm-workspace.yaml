@@ -1,0 +1,7 @@
+packages:
+  - "packages/*"
+
+# Only install package versions published at least 14 days ago (in minutes).
+# Keeps the lockfile installable under reviewers' release-age policies and gives
+# compromised releases time to be pulled before we pick them up.
+minimumReleaseAge: 20160
