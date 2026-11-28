@@ -44,12 +44,23 @@ A letter-graded "talent scout" / "talent recognition" skill that reduces the fog
   - whether it can be gamed;
   - how it interacts with Talent Evaluation (replace it, or sit on top of it).
 
-## 5. Hosting a playable demo (raised 2026-11-28)
+## 5. Platforms: web first, desktop for Steam (raised 2026-11-28; plan agreed 2026-11-28)
 
-The engine is pure TypeScript with no file, network or clock access, so it can run entirely in the visitor's browser: a 30-year world takes about 3 s, a single year about 0.1 s. A demo needs no server.
+Build the game once with web technology and ship it two ways: a browser version for demos and playtests, and the same code wrapped as a desktop executable for the Steam release. The engine is pure TypeScript with no file, network or clock access, so it runs identically in both: a 30-year world takes about 3 s, a single year about 0.1 s, with no server.
 
-- **Front end (to build):** a simple page that shows a week's cards and results, the books and the year-end scores. Run the simulation in a web worker so the page stays responsive. Save games in the browser (IndexedDB); a demo needs no accounts.
-- **Static hosting (free):** Cloudflare Pages is the first choice (free, deploys from a private GitHub repo, free `*.pages.dev` address, custom domain optional). Netlify and Vercel offer similar free tiers. GitHub Pages is free only for public repos.
-- **Prerequisite:** the code in a GitHub repo (in progress).
-- **Quickest share:** a demo built as a single page can be published as a private claude.ai page and shared by link.
-- **Later, if needed:** a custom domain (about $10–15 a year); a backend (e.g. Supabase's free tier) only for shared leaderboards or accounts.
+**Phase 1: web version (demos and playtests)**
+- **Front end (to build):** a page that shows a week's cards and results, the books and the year-end scores. Run the simulation in a web worker so the page stays responsive.
+- **Why first:** zero-friction feedback (a link, no install) for testers, early fans, publishers and outside reviewers, and every player always runs the newest build while tuning continues.
+- **Hosting (free):** Cloudflare Pages is the first choice (free, deploys from the private GitHub repo `jtsmith509/payoff`, free `*.pages.dev` address, custom domain optional). Netlify and Vercel offer similar free tiers. GitHub Pages is free only for public repos.
+- **Quickest share:** a single-page build can also be published as a private claude.ai page and shared by link.
+
+**Phase 2: desktop executable (the Steam release)**
+- **Why:** Steam sells executables; a desktop build unlocks Steamworks (achievements, cloud saves, the overlay, workshop mods); players expect offline play and save files they can find, back up and mod (30-year careers make large saves); and an installed game reads as a finished product.
+- **Wrapper:** Electron is the default: the most proven route to Steam, mature Steamworks bindings, and the same rendering everywhere, since it ships its own Chromium. Its 100–150 MB install hardly matters for a text- and data-heavy sim. Tauri (about 10 MB, but it uses each OS's own web view, so rendering can differ on macOS and Linux, and its Steam integration is less mature) stays an option to revisit.
+- **Costs:** Apple's developer program (about $99 a year) to sign and notarize a macOS build; Windows signing is optional for a Steam-distributed game; the Steam Direct fee per title.
+
+**Design rules for both phases (from the start of the front end)**
+- Keep the engine pure: no host APIs in `packages/engine` (already enforced by tsconfig and ESLint).
+- Put saving behind one small interface: browser storage (IndexedDB) on the web, real files on desktop. That is the only real platform difference for this game.
+- Keep Steam-specific features (achievements, cloud saves) behind an optional platform layer, so the web build runs without them.
+- No accounts or backend needed for either phase. Only shared leaderboards or online features would need one (for example Supabase's free tier). A custom domain is optional (about $10–15 a year).
