@@ -794,3 +794,12 @@ Gains were small: about 2.8–3.0 s per 30-year world on one worker (bundled), 3
 
 **I86. The year-1 peak is not fixed in this step.** D78/O76 put the fix in the starting world. "Typical" can only be defined once the steady state is tuned (popularity, stars, careers and money all miss), so it is the first item of the tuning phase.
 
+### Fixes found during tuning
+
+**I87. Infinite loop in debut alignments for rosters of 1 or 3** (found 2026-11-28 during the money experiments).
+- *Cause:* `assignDebutAlignments` (§7.3, O29) holds the roster within 40–60% faces as a face count in [ceil(0.4n), floor(0.6n)]. For n = 1 or 3 that range is empty (n = 3: [2, 1]), so the balancing loop flipped an arrival back and forth forever. A run hung inside a single tick (costs ×6, seed 40, week 181: a 2-wrestler roster plus one arrival).
+- *Why it hadn't shown:* rosters never fell below 8 before.
+- *Fix:* when the band is empty, hold the roster as close to 50/50 as possible (floor(n/2) to ceil(n/2) faces). The loop is also guarded to at most one flip per candidate.
+- *Effect:* changes only cases that previously hung; every other world is identical. Regression cases added to `ai.announcer.debut_alignment`.
+- *Policy gap it exposed:* a losing owner can release down to 8 wrestlers and then, because he hires only when forecast cash exceeds his buffer (O58), let departures and retirements thin the roster to 2. This is raised with the money tuning.
+
