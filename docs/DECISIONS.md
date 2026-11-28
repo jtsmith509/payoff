@@ -9,9 +9,30 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 5 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: none.** Everything raised through step 6 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
+
+### Decided by the designer: step 6 items (2026-11-28)
+
+All four confirmed the provisional rule already implemented and tested in step 6, so no code changed.
+
+**D46. Which matches are "advertised"** — spec §5.2.
+**Decision:** the three highest-appeal matches on the card, so a hot feud booked lower can headline the posters. → override O44.
+
+**D47. Plug value** — spec §5.4.
+**Decision:** from the sells and phases at that town's own show. → override O45.
+
+**D48. Buzz inputs from a show** — spec §5.4.
+**Decision:**
+- Average stars over the show's matches, no contests included at their capped stars (they also carry their −0.10 crowd cost).
+- Occupancy is that show's attendance / capacity; finish costs are summed over the show.
+- A town without a show only decays.
+
+→ override O46.
+
+**D49. Buzz before popularity** — spec §5.4, §5.8, brief §3a.
+**Decision:** popularity reacts to this week's updated buzz (buzz first, then popularity), each town once, in loop order. → override O47.
 
 ### Decided by the designer: step 5 items (2026-11-28)
 
@@ -182,6 +203,13 @@ Each decision is recorded with the question, the answer, and where it takes effe
 - `APPEAL_SCALE`: profit-maximizing owners land at 40–80% circuit occupancy.
 
 *Takes effect:* steps 5, 6.
+
+- *Derivation, step 6 (PROMO_BASE, APPEAL_SCALE):*
+  - **PROMO_BASE = 75**, the normal weekly promotion spend.
+  - Reference launch territory: a grade-50 roster with no heat or Star Power, default allocation on a 6-match card, owner Promotion 55 (the staff average), normal promotion spend, popularity 50, no buzz or Prestige, ticket at PRICE_REF. That gives appeal_show = 2.314 (appeal^0.8 = 1.957).
+  - **APPEAL_SCALE = 0.145** puts circuit occupancy at 59.8%, the middle of the 40–80% target. Per town: A 85%, B 51%, C 43%, D 36%, E 28%.
+  - At that demand, $1.50 is the profit-maximizing $0.25 price step (contribution per head 0.55 × price + $0.25 after payoffs and rent): $1.25 gives $6,474 a night across the circuit, $1.50 $6,497, $1.75 $6,413. So a profit-maximizing owner at launch fills about 60%.
+  - Measured over 40 generated worlds: 58.3% at launch (range 52–65%).
 
 **D14a. Veteran starting Star Power** — spec §2.2.
 **Decision:** simulated warm-up.
@@ -358,3 +386,25 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 - *Perfect card.* The perfectly prepared elite tentpole had ≥ 2 five-star matches on 100% of cards (target 40–70%).
 - *Promoter Affinity toward the announcer.* +0.2 per sold phase is about +8 to +10 a week at normal sell rates, far more than the 1% weekly reversion can offset, so the owner's Affinity toward the announcer pins at 100 within weeks.
 - The formulas are implemented as written. These are inputs for tuning (and for the designer, on the concentration wording) in the calibration phase.
+
+### Step 6
+
+**I50. The draw is built.** `econ/draw.ts` (match and show appeal, fans, demand, attendance), `econ/town.ts` (buzz, popularity) and `econ/attendance-model.ts` (`attendanceModel`, now `DEFAULT_HOOKS.attendance`). The attendance hook gets an `AttendanceContext`: tonight's card with slots and shares, the frozen town (buzz, popularity), the frozen week (heat, Star Power, alignment, Prestige, staff) and the number of earlier shows in that town this week. It may return its working (appeal, demand), which is logged on the show.
+
+**I51. Model additions.**
+- Towns now carry `buzz` and `popularity`; a new world defaults them to 0 and 50 (spec §5.8: a new promotion).
+- The promotion carries `prestige` (0 until step 7 updates it).
+- Night summaries add price, appeal, demand and the frozen buzz and popularity; the week summary adds each town's buzz and popularity before and after.
+- The ticket price stays at PRICE_REF until the owner's monthly pricing (step 8).
+
+**I52. Fatigue.** A town's k-th show in a week has fatigue 1 − 0.2 × (k − 1). The standard loop never repeats a town in a week (tested), so fatigue is always 1 in M1a.
+
+**I53. Benchmark.** 30 years with the real match model and draw (test booker): 1.0–1.3 s warm, 1.4 s cold, from a bundled build on one worker (Node 22.23.5), in memory, no output files.
+
+**I54. Calibration findings (not decisions; for the calibration report).**
+- *Occupancy.* On target at launch: 58.3% across 40 worlds (target 40–80%). It drifts to 47% after five years as popularity falls.
+- *Survival is out of reach.* At launch a promotion clears about $5,200 a week against $10,000 starting cash, and break-even is roughly 11% occupancy (weekly fixed costs about $1,170 against $1.075 contribution per head at $1.50). No world folded in 5 years (0/40), so the target that weak draws fold in 5–15 years needs cost tuning (spec §5.6 costs are [CAL] placeholders).
+- *Town popularity sinks.* Mean popularity fell to 16 after five years (target 35–75 for a competent promotion), with mean buzz −0.16. Two drivers:
+  - Low stars: the ordinary-card median of 1.3★ is below buzz's 2.0★ break-even (I49).
+  - Dirty and DQ finishes.
+  - Popularity is very sensitive: +1.5 × buzz a week against 0.5% reversion gives an equilibrium of Pop ≈ 50 + 300 × buzz, so a steady buzz of −0.11 pins a town near 17.

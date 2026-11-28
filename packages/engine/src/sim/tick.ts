@@ -4,12 +4,13 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { openStreams, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice } from '../econ/settlement';
-import type { AllocationShare, Card, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, Weekday, WrestlerState } from '../model/types';
+import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, Town, Weekday, WrestlerState } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
+import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
 import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
@@ -51,6 +52,21 @@ export interface NightSummary {
   /** Phases the announcer worked tonight and how many he sold (spec §5.4 plug value). */
   readonly boothPhases: number;
   readonly sells: number;
+  readonly price: Cents;
+  /** The draw's working, when the attendance model reports it. */
+  readonly appeal: number | null;
+  readonly demand: number | null;
+  /** The town's buzz and popularity as frozen at the start of the week. */
+  readonly buzz: number;
+  readonly popularity: number;
+}
+
+export interface TownWeekSummary {
+  readonly townId: string;
+  readonly buzzBefore: number;
+  readonly buzzAfter: number;
+  readonly popularityBefore: number;
+  readonly popularityAfter: number;
 }
 
 export interface WeekSummary {
@@ -63,6 +79,8 @@ export interface WeekSummary {
   readonly openingCash: Cents;
   readonly closingCash: Cents;
   readonly folded: boolean;
+  /** Each town's buzz and popularity before and after this week's update (in loop order). */
+  readonly towns: readonly TownWeekSummary[];
 }
 
 export interface TickResult {
@@ -182,6 +200,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     towns: world.towns.map((t) => ({ ...t })),
     ticketPrice: promo0.ticketPrice,
     dials: { ...promo0.dials },
+    prestige: promo0.prestige,
     relationships: new Map(
       active.map((i) => {
         const r = rels[i]!; // frozen: its affinity and memory objects can be shared, not copied
@@ -221,6 +240,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const rosterSet = new Set(roster);
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
+  const showsInTown = new Map<string, number>();
+  const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
 
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
@@ -238,11 +259,19 @@ export function tick(world: World, ctx: TickContext): TickResult {
       emit('roster_shortage', night.day, [], { cardId: locked.id, matches: card.length, minimum: c.MIN_CARD_MATCHES });
     }
 
-    const attendance = hooks.attendance({ night, town, card, frozen, rng: rng.draw });
+    const frozenTown = frozen.towns[night.townIndex]!;
+    const extraShows = showsInTown.get(town.id) ?? 0;
+    showsInTown.set(town.id, extraShows + 1);
+    const drawn = hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw });
+    const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
+    const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
+    const demandM = typeof drawn === 'number' ? null : drawn.demand ?? null;
     if (!Number.isSafeInteger(attendance) || attendance < 0 || attendance > town.capacity) {
       throw new Error(`tick: attendance ${attendance} in ${town.id} must be an integer in [0, ${town.capacity}]`);
     }
-    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, matches: card.length, emergency });
+    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price: promo0.ticketPrice, appeal, demand: demandM, matches: card.length, emergency });
+    const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
+    townShows.set(town.id, tally);
 
     // Segments run before the matches (brief §3a); a segment adds to the pair's heat chapter this week (§4.11).
     const onCard = new Set(card.flatMap((m) => m.wrestlers));
@@ -266,6 +295,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       validateOutcome(m, outcome);
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
+      if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
+      tally.finishes.push(outcome.finish);
       if (outcome.booth) { boothPhases += outcome.booth.length; sells += matchSells; }
       emit('match_result', night.day, m.wrestlers, {
         matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes,
@@ -322,7 +353,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
     post('production', cents(-prodC), night.day, town.id);
     const net = cents(rev.gate + rev.concessions - pool - rentC - travelC - prodC);
     emit('night_settled', night.day, [], { townId: town.id, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC, travel: travelC, production: prodC, net });
-    nights.push({ day: night.day, townId: town.id, cardId: locked.id, matches: card.length, emergency, attendance, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells });
+    tally.boothPhases = boothPhases;
+    tally.sells = sells;
+    nights.push({
+      day: night.day, townId: town.id, cardId: locked.id, matches: card.length, emergency, attendance, gate: rev.gate, concessions: rev.concessions, payoffPool: pool,
+      rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: promo0.ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
+    });
     weekSells += sells;
   }
 
@@ -386,7 +422,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
-  // (Do Business, estimates, buzz, popularity and Prestige: steps 6, 7, 8.)
+  // Buzz, then popularity, each town once (spec §5.4, §5.8; brief §3a). A town without a show only decays.
+  const townSummaries: TownWeekSummary[] = [];
+  const towns: Town[] = world.towns.map((t) => {
+    const show = townShows.get(t.id);
+    const tw: TownShowWeek | null = show ?? null;
+    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl });
+    const popularity = nextPopularity(t.popularity, buzz, 0, rng.town.normal()); // events (make it right): step 9
+    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity });
+    return Object.freeze({ ...t, buzz, popularity });
+  });
+  // (Organization Prestige: step 7.)
   const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
   for (const id of roster) if (w(id).status !== 'suspended') post('retainer', cents(-retainerC), null, null, id);
   const staff = staffSalaries(c);
@@ -440,6 +486,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     relationships: Object.freeze(rels.map(freezeRelationship)),
     estimates: Object.freeze(book.toRecord()),
     promotion: Object.freeze(promotion),
+    towns: Object.freeze(towns),
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };
@@ -448,7 +495,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     world: next,
     events,
     ledger,
-    summary: { calendar: cal, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded },
+    summary: { calendar: cal, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries },
   };
 
   // ---- substitution: the legal-card fallback for tonight (O4) ----------------

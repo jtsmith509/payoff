@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `82051020f5909af79d7a479573fc7aa5cc13b3e0c22922e2315f59c3fc18f273`
+Constants hash: `4ccfa8af857598a60f6c08f4c89c0ff2b1ecee3704a1b98815052ed3a7781c03`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -41,12 +41,16 @@ Constants hash: `82051020f5909af79d7a479573fc7aa5cc13b3e0c22922e2315f59c3fc18f27
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
 | `STAR_MID` | 0.58 | 4.8 | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.1 | 4.8 | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
+| `HEAT_APPEAL_EXP` | 0.69 | 5.2 | [CAL] | [0, 5] | Exponent turning Heat into drawing power in match appeal (Heat ^ exp). |
+| `PROMO_BASE` | 75 $ | 5.2 | [CAL] | [0.01, 100000] | Promotion spend at which the spend term reaches ln 2 (set to the normal weekly spend, D13). |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
 | `W_POS_FOURTH` | 0.3 | 5.2 |  | [0, 5] | Card-position weight of the fourth match from the top. |
 | `W_POS_MAIN` | 1 | 5.2 |  | [0, 5] | Card-position weight of the main event (appeal and payoff split). |
 | `W_POS_OPENER` | 0.15 | 5.2 |  | [0, 5] | Card-position weight of the opener (always the first match run). |
 | `W_POS_SEMI` | 0.6 | 5.2 |  | [0, 5] | Card-position weight of the semi-main. |
 | `W_POS_THIRD` | 0.4 | 5.2 |  | [0, 5] | Card-position weight of the third match from the top. |
+| `APPEAL_SCALE` | 0.145 | 5.3 | [CAL] | [0, 100] | Scales show appeal into demand; derived so a profit-maximizing launch territory fills ~60% of the circuit (D13). |
+| `LAMBDA` | 0.8 | 5.3 |  | [0, 10] | Price elasticity of demand at the reference price (exponential demand). |
 | `PRICE_REF` | 1.5 $ | 5.3 |  | [0.01, 100] | Reference ticket price; the starting price. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
 | `OVERHEAD_WEEKLY` | 100 $ | 5.6 | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
@@ -67,6 +71,7 @@ Constants hash: `82051020f5909af79d7a479573fc7aa5cc13b3e0c22922e2315f59c3fc18f27
 | `STAFF_BOOKER_WEEKLY` | 150 $ | 5.6 | [CAL] | [0, 100000] | Booker salary per week. |
 | `STARTING_CASH` | 10000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
 | `TRAVEL_PER_CREW` | 3 $ | 5.6 | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
+| `FAN_SHARE` | 0.03 | 5.8 |  | [0, 1] | Share of a town's population that are wrestling fans (1950s). |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |

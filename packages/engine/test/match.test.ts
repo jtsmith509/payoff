@@ -61,13 +61,14 @@ function ctxFor(sp: Spec = {}): MatchContext {
     towns: [],
     ticketPrice: 150 as never,
     dials: { production: 'normal', promotion: 'normal' },
+    prestige: 0,
     relationships: new Map([[pairKey('I', 'J'), { a: 'I', b: 'J', heat: sp.heat ?? 1, storyAngle: false, affinity: { a: sp.affinity ?? 50, b: sp.affinity ?? 50 }, coopMemory: { a: sp.memory ?? 0.7, b: sp.memory ?? 0.7 } }]]),
   };
   return {
     constants: C,
     match: { id: 'M1', wrestlers: ['I', 'J'], plannedWinner: 'I', finish: 'clean', minutes: sp.minutes ?? 20 },
     night: { day: 'Mon', townIndex: 0, card: 'loop', cardKind: 'loop' },
-    town: { id: 'T-A', name: 'A', population: 1, capacity: 1 },
+    town: { id: 'T-A', name: 'A', population: 1, capacity: 1, buzz: 0, popularity: 50 },
     cardKind: 'loop', position: label, indexFromOpener: labels.indexOf(label), matchCount: n, shares, frozen,
     rng: sp.rng ?? new ScriptedRng({ normals: [0, 0, 0] }),
     aiRng: sp.aiRng ?? new ScriptedRng({ floats: [...Array(8).fill(0), ...Array(4).fill(0.999)] }), // all cooperate, all call

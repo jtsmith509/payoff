@@ -1,11 +1,11 @@
-import type { Town } from '../model/types';
+import type { TownInput } from '../model/types';
 
 /**
  * The standard 1950s loop [override O27]: the same five towns in every seed,
  * spanning the spec's ranges (populations 20k–400k, capacities 600–4,000; Town A
  * the largest). Fictional names.
  */
-export const STANDARD_LOOP: readonly Town[] = Object.freeze([
+export const STANDARD_LOOP: readonly TownInput[] = Object.freeze([
   { id: 'T-A', name: 'Harbor City', population: 400_000, capacity: 4_000 },
   { id: 'T-B', name: 'Millbrook', population: 150_000, capacity: 2_500 },
   { id: 'T-C', name: 'Fairview', population: 90_000, capacity: 1_800 },

@@ -137,6 +137,13 @@ export const CONSTANT_SCHEMA = {
   ANNOUNCER_LOGIT_SCALE: { section: '4.5', cal: false, description: 'Scale of the announcer\'s call/sell logit.', min: 0, max: 100 },
   PROMO_VALUE: { section: '4.5', cal: true, description: 'Value to the announcer of selling the promotion in one phase (gain_sell = 0.2 × PROMO_VALUE) [derived, D13].', min: 0, max: 1000 },
   QUALITY_SCALE: { section: '4.5', cal: true, description: 'Weight the announcer puts on the match-quality gain of calling a phase [derived, D13].', min: 0, max: 100000 },
+
+  // ---- §5.2–5.4, §5.8 draw and towns ---------------------------------------------
+  HEAT_APPEAL_EXP: { section: '5.2', cal: true, description: 'Exponent turning Heat into drawing power in match appeal (Heat ^ exp).', min: 0, max: 5 },
+  PROMO_BASE: { section: '5.2', cal: true, description: 'Promotion spend at which the spend term reaches ln 2 (set to the normal weekly spend, D13).', min: 0.01, max: 100000, unit: '$' },
+  LAMBDA: { section: '5.3', cal: false, description: 'Price elasticity of demand at the reference price (exponential demand).', min: 0, max: 10 },
+  APPEAL_SCALE: { section: '5.3', cal: true, description: 'Scales show appeal into demand; derived so a profit-maximizing launch territory fills ~60% of the circuit (D13).', min: 0, max: 100 },
+  FAN_SHARE: { section: '5.8', cal: false, description: "Share of a town's population that are wrestling fans (1950s).", min: 0, max: 1 },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;

@@ -16,6 +16,8 @@ import {
   travelEntry,
 } from '../econ/settlement';
 import { calendarEntry } from '../sim/calendar';
+import { appealEntry, attendanceEntry } from '../econ/draw';
+import { buzzEntry, popularityEntry } from '../econ/town';
 import { cardLegalEntry, cardPositionEntry, refusalStakesEntry } from '../sim/card';
 import { injuryUnavailableEntry } from '../sim/injury';
 import { beliefEntry } from '../core/belief';
@@ -44,7 +46,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '3 Relationships': group(createEntry, heatEntry, buildupEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
   '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry),
   '5 Calendar, Draw & Money': group(
-    calendarEntry, cardPositionEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
+    calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
   ),
   '6 Development & Ratings': group(devEntry, injuryUnavailableEntry),

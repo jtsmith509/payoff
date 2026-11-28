@@ -38,3 +38,6 @@ export * from './match/dilemma';
 export * from './match/booth';
 export * from './match/allocation';
 export * from './match/resolve';
+export * from './econ/draw';
+export * from './econ/town';
+export * from './econ/attendance-model';

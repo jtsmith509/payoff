@@ -19,7 +19,7 @@ import {
   type MatchBooking,
   type Promotion,
   type SimHooks,
-  type Town,
+  type TownInput,
   type WeekCards,
   type World,
   type WrestlerState,
@@ -27,7 +27,7 @@ import {
 
 export const C = loadPinnedConstants();
 
-export const TOWNS: readonly Town[] = [
+export const TOWNS: readonly TownInput[] = [
   { id: 'T-A', name: 'Harbor City', population: 400_000, capacity: 4_000 },
   { id: 'T-B', name: 'Millbrook', population: 150_000, capacity: 2_500 },
   { id: 'T-C', name: 'Fairview', population: 90_000, capacity: 1_800 },
@@ -76,7 +76,7 @@ export const CHARACTERS: readonly Character[] = [
   CH('S-ANN', 'Al Nolan', 'staff'),
 ];
 
-export const PROMOTION: Promotion = {
+export const PROMOTION: Omit<Promotion, 'prestige'> = {
   id: 'P1',
   name: 'Harbor City Wrestling',
   staff: {
