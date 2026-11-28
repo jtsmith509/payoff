@@ -807,7 +807,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     for (const id of wm.match.wrestlers) {
       const x = w(id);
       const mineChoices = wm.outcome.choices?.[id];
-      let db = mineChoices ? doBusinessStep(x.doBusiness, mineChoices, wm.attendance) : x.doBusiness;
+      let db = mineChoices ? doBusinessStep(x.doBusiness, mineChoices, wm.attendance, c) : x.doBusiness;
       if (wm.outcome.offenders?.includes(id)) db -= 35;
       x.doBusiness = clamp(db, 0, 100);
     }

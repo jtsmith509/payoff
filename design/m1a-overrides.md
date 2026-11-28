@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v15)
+# Payoff — M1a Overrides (v16)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -224,6 +224,8 @@ A new override needs the designer's confirmation and a version bump of this file
 **O84. Injuries, wear and departures (T2).** `INJ_P` = 0.00025 (spec 0.0005), `WEAR_PER_NIGHT` = 0.0015 (spec 0.003), `DEPART_BASE` = 0.001 (spec 0.002). The formulas are unchanged.
 
 **O85. The star curve (T3).** `STAR_MID` = 0.68 (spec 0.58), `STAR_WIDTH` = 0.4 (spec 0.1). The §4.8 formula is unchanged: starsRaw = clamp(5.3 / (1 + exp(−(M_out − STAR_MID)/STAR_WIDTH)), 0, 5). At M_out = 0 a match now rates about 0.82★.
+
+**O86. Do Business, refusals and double-crosses (T4).** `DB_RATE` = 0.001 (spec 0.01: §6.3's per-match rate), `REFUSAL_R0` = −3.75 (spec −6), `DOUBLE_CROSS_D0` = −0.5 (spec −1.5). `DB_FINISH_MULT` keeps the spec's 10×. The formulas are unchanged.
 
 ## Amendment to the brief's worked week (§3a)
 

@@ -43,18 +43,17 @@ export const payoffEntry = defineEntry<{ mine: PhaseChoices; theirs: PhaseChoice
 
 // ---- §6.3 Do Business ------------------------------------------------------------------
 
-/** Phase weights for the public record: the finish counts 10× (0.10, 0.25, 0.25, 4.00), renormalized. */
-const PUBLIC_WEIGHTS = [0.1, 0.25, 0.25, 4.0];
-const PUBLIC_TOTAL = PUBLIC_WEIGHTS.reduce((a, b) => a + b, 0);
-
-export function coopPublic(choices: PhaseChoices): number {
-  return PUBLIC_WEIGHTS.reduce((s, w, k) => s + (choices[k] ? w : 0), 0) / PUBLIC_TOTAL;
+/** Public-record phase weights: the phase weights (0.10, 0.25, 0.25, 0.40) with the finish counted DB_FINISH_MULT times (spec 10×), renormalized. */
+export function coopPublic(choices: PhaseChoices, c: Constants): number {
+  const w = [0.1, 0.25, 0.25, 0.4 * c.DB_FINISH_MULT];
+  const total = w[0]! + w[1]! + w[2]! + w[3]!;
+  return w.reduce((s, x, k) => s + (choices[k] ? x : 0), 0) / total;
 }
 
-/** DB ← DB + 0.01 × (100 × coop_public − DB) × clamp(attendance/1000, 0.5, 2.0). */
-export function doBusinessStep(db: number, choices: PhaseChoices, attendance: number): number {
+/** DB ← DB + DB_RATE × (100 × coop_public − DB) × clamp(attendance/1000, 0.5, 2.0)  (spec DB_RATE 0.01). */
+export function doBusinessStep(db: number, choices: PhaseChoices, attendance: number, c: Constants): number {
   const audience = clamp(attendance / 1000, 0.5, 2);
-  return db + 0.01 * (100 * coopPublic(choices) - db) * audience;
+  return db + c.DB_RATE * (100 * coopPublic(choices, c) - db) * audience;
 }
 
 export const doBusinessEntry = defineEntry<{ db: number; choices: PhaseChoices; attendance: number; blown: boolean }, number>({
@@ -62,18 +61,18 @@ export const doBusinessEntry = defineEntry<{ db: number; choices: PhaseChoices; 
   specSection: '6.3',
   description: 'The public record of reliability: each match pulls Do Business toward how he worked, the finish counting ten times, more in front of bigger crowds; a blown finish costs 35.',
   formulaText: [
-    'coop_public = phase-weighted cooperation with the finish counted 10× (weights 0.10/0.25/0.25/4.00, renormalized)',
-    'audience_weight = clamp(attendance/1000, 0.5, 2.0);  DB ← DB + 0.01 × (100 × coop_public − DB) × audience_weight',
+    'coop_public = phase-weighted cooperation with the finish counted DB_FINISH_MULT× (spec 10: weights 0.10/0.25/0.25/4.00, renormalized)',
+    'audience_weight = clamp(attendance/1000, 0.5, 2.0);  DB ← DB + DB_RATE × (100 × coop_public − DB) × audience_weight  (spec DB_RATE 0.01)',
     'then the blown-finish shock DB −35 (that match); then other DB events (§4.12–4.13); clamp [0, 100]',
   ].join('\n'),
-  constants: [],
-  compute: ({ db, choices, attendance, blown }, _c: Constants) => clamp(doBusinessStep(db, choices, attendance) - (blown ? 35 : 0), 0, 100),
+  constants: ['DB_RATE', 'DB_FINISH_MULT'],
+  compute: ({ db, choices, attendance, blown }, c: Constants) => clamp(doBusinessStep(db, choices, attendance, c) - (blown ? 35 : 0), 0, 100),
   boundaryCases: [
-    { input: { db: 70, choices: [true, true, true, true], attendance: 1000, blown: false }, expected: 70.3, note: 'a clean match in front of 1,000: 1% of the way to 100' },
-    { input: { db: 70, choices: [true, true, true, true], attendance: 4000, blown: false }, expected: 70.6, note: 'a big crowd counts double (capped at 2)' },
-    { input: { db: 70, choices: [true, true, true, true], attendance: 100, blown: false }, expected: 70.15, note: 'a small crowd still counts half' },
-    { input: { db: 70, choices: [false, false, false, true], attendance: 1000, blown: false }, expected: 70 + 0.01 * (100 * 4 / 4.6 - 70), note: 'stiff all match but honest at the finish: still ≈ 87% public cooperation' },
-    { input: { db: 70, choices: [true, true, true, false], attendance: 1000, blown: true }, expected: 70 + 0.01 * (100 * 0.6 / 4.6 - 70) - 35, note: 'a blown finish: the update, then −35' },
+    { input: { db: 70, choices: [true, true, true, true], attendance: 1000, blown: false }, expected: 70.03, note: 'a clean match in front of 1,000: 0.1% of the way to 100 (DB_RATE tuned 0.01 → 0.001, O86)' },
+    { input: { db: 70, choices: [true, true, true, true], attendance: 4000, blown: false }, expected: 70.06, note: 'a big crowd counts double (capped at 2)' },
+    { input: { db: 70, choices: [true, true, true, true], attendance: 100, blown: false }, expected: 70.015, note: 'a small crowd still counts half' },
+    { input: { db: 70, choices: [false, false, false, true], attendance: 1000, blown: false }, expected: 70 + 0.001 * (100 * 4 / 4.6 - 70), note: 'stiff all match but honest at the finish: still ≈ 87% public cooperation' },
+    { input: { db: 70, choices: [true, true, true, false], attendance: 1000, blown: true }, expected: 70 + 0.001 * (100 * 0.6 / 4.6 - 70) - 35, note: 'a blown finish: the update, then −35' },
   ],
 });
 

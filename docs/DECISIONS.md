@@ -91,6 +91,38 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - Heat lift +27% / +50% (still meets).
 - *Still structural:* perfect cards and concentrated 5★ main events read 0%; they need elite tentpole matches far above ordinary ones. That is a separate item.
 
+**T4. Do Business and refusals** (report item 4; 2026-11-28).
+- *Problem:* refusals ran 0.07 a year (target a few) and double-crosses 0.002 a year (target 0.10–0.20); nobody ever had Do Business below 40.
+- *Measured cause* (8 seeds × 10 years):
+  - Cooperation is near-universal: 94% / 95% / 94% / 100% by phase. Mutual cooperation builds cooperation memory, which raises cooperation further.
+  - With the finish counted 10× (87% of the public weight), Do Business converges to 98–99 within months for everyone. Even with no extra finish weight it would sit at 94–98.
+  - A blown finish (−35) leaves a double-crosser near 64, so the refusal formula's "unreliable wrestler" (centered on DB 50) never exists.
+- *Experiments* (20 seeds × 30 years, same seeds; `DB_RATE` and `DB_FINISH_MULT` first named at their spec values, verified identical):
+
+| Variant | Refusals/yr | Checks at DB < 40 | Trustworthy/decade | Double-crosses/yr | DB median y1/5/10/20/30 |
+|---|---|---|---|---|---|
+| Baseline | 0.07 | 0 | 0.06 | 0.002 | 98/99/99/99/99 |
+| `DB_RATE` 0.002 | 0.10 | 0 | 0.08 | 0.007 | 82/93/92/96/95 |
+| `DB_RATE` 0.001 | 0.13 | 1 | 0.10 | 0.005 | 76/85/86/91/88 |
+| `DB_RATE` 0.0005 | 0.16 | 0 | 0.12 | 0.007 | 73/79/80/82/82 |
+| `DB_FINISH_MULT` 1 | 0.08 | 0 | 0.06 | 0.002 | 96/98/97/97/98 |
+| `REFUSAL_R0` −3 | 1.30 | 0 | 1.03 | 0.030 | 98/99/99/99/99 |
+| R0 −3, D0 0 | 1.35 | 2 | 1.06 | 0.125 | 98/99/99/99/99 |
+| R0 −3.25, D0 0 | 1.13 | 1 | 0.88 | 0.112 | 98/99/99/99/99 |
+| `DB_RATE` 0.001, R0 −3.5, D0 0 | 1.62 | 104 | 1.04 | 0.312 | 76/83/87/89/90 |
+| `DB_RATE` 0.001, R0 −4, D0 +1 | 1.06 | 159 | 0.68 | 0.362 | 76/84/84/88/87 |
+| `DB_RATE` 0.001, R0 −4, D0 0 | 0.96 | 14 | 0.66 | 0.138 | 76/86/87/91/87 |
+| `DB_RATE` 0.001, R0 −3.75, D0 −0.5 | 1.40 | 35 | 0.88 | 0.197 | 77/83/86/91/85 |
+
+- *Decision:* `DB_RATE` 0.001, `REFUSAL_R0` −3.75, `DOUBLE_CROSS_D0` −0.5. The slower record keeps the generation spread and lets a double-cross mark a wrestler for years (the spec's intended feedback: refusals → called bluffs → double-crosses → low DB → more refusals). → override O86.
+- *Result* (100 seeds × 30 years), all refusal and double-cross targets met; 18 of 29 measures meet:
+  - refusals 1.24 per territory-year;
+  - refusal rate by Do Business band: < 40 24.6% (75/305), 40–69 3.5%, ≥ 70 0.81%;
+  - trustworthy wrestlers 0.82 refusals per decade;
+  - double-crosses 0.184 a year, 23.5% of called bluffs;
+  - unannounced double-crosses still essentially never.
+- *Noted, not targeted:* a town's popularity 52 weeks after a double-cross is +1.4 on median. Most owners make it right (+5), and reversion is now 2% a week, so the "visible dent for a year" the spec describes only shows when the owner declines. Worth a look with the designer.
+
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
