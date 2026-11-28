@@ -19,6 +19,10 @@ export interface ConstantSpec {
   readonly max: number;
   /** Optional unit label for docs. */
   readonly unit?: string;
+  /** If true, the value must be a whole number. */
+  readonly integer?: boolean;
+  /** Override in design/m1a-overrides.md that sets or changes this constant, e.g. "O3". */
+  readonly override?: string;
 }
 
 /** A required ordering between two constants, e.g. a floor must not exceed a ceiling. */
@@ -61,12 +65,59 @@ export const CONSTANT_SCHEMA = {
     min: 0,
     max: 10,
   },
+
+  // ---- §5.2 card positions -------------------------------------------------
+  W_POS_MAIN: { section: '5.2', cal: false, description: 'Card-position weight of the main event (appeal and payoff split).', min: 0, max: 5 },
+  W_POS_SEMI: { section: '5.2', cal: false, description: 'Card-position weight of the semi-main.', min: 0, max: 5 },
+  W_POS_THIRD: { section: '5.2', cal: false, description: 'Card-position weight of the third match from the top.', min: 0, max: 5 },
+  W_POS_FOURTH: { section: '5.2', cal: false, description: 'Card-position weight of the fourth match from the top.', min: 0, max: 5 },
+  W_POS_FIFTH: { section: '5.2', cal: false, description: 'Card-position weight of the fifth match from the top.', min: 0, max: 5 },
+  W_POS_OPENER: { section: '5.2', cal: false, description: 'Card-position weight of the opener (always the first match run).', min: 0, max: 5 },
+
+  // ---- §5.5 revenue and §12 price ------------------------------------------
+  CONCESSION_PER_HEAD: { section: '5.5', cal: false, description: 'Concession revenue per paying attendee.', min: 0, max: 100, unit: '$' },
+  PRICE_FLOOR: { section: '12', cal: false, description: 'Lowest allowed ticket price.', min: 0.01, max: 100, unit: '$' },
+  PRICE_STEP: { section: '12', cal: false, description: 'Ticket prices move in steps of this size.', min: 0.01, max: 100, unit: '$' },
+
+  // ---- §5.6 costs (the whole section is [CAL]: 1950s nominal placeholders) -
+  PAYOFF_PCT_LOW: { section: '5.6', cal: true, description: 'Share of the gate paid to that night\'s card at the low payoff dial.', min: 0, max: 1, override: 'O13' },
+  PAYOFF_PCT_NORMAL: { section: '5.6', cal: true, description: 'Share of the gate paid to that night\'s card at the normal payoff dial.', min: 0, max: 1, override: 'O13' },
+  PAYOFF_PCT_HIGH: { section: '5.6', cal: true, description: 'Share of the gate paid to that night\'s card at the high payoff dial.', min: 0, max: 1, override: 'O13' },
+  RETAINER_WEEKLY: { section: '5.6', cal: true, description: 'Weekly retainer per roster wrestler before the Negotiation factor (none while suspended).', min: 0, max: 10000, unit: '$' },
+  STAFF_BOOKER_WEEKLY: { section: '5.6', cal: true, description: 'Booker salary per week.', min: 0, max: 100000, unit: '$' },
+  STAFF_ANNOUNCER_WEEKLY: { section: '5.6', cal: true, description: 'Announcer salary per week.', min: 0, max: 100000, unit: '$' },
+  RENT_PER_SHOW: { section: '5.6', cal: true, description: 'Flat venue rent per show.', min: 0, max: 100000, unit: '$' },
+  RENT_GATE_SHARE: { section: '5.6', cal: true, description: 'Venue\'s share of the gate, on top of the flat rent.', min: 0, max: 1 },
+  TRAVEL_PER_CREW: { section: '5.6', cal: true, description: 'Travel cost per crew member per show before the Financial Mgmt factor.', min: 0, max: 10000, unit: '$' },
+  PRODUCTION_PER_SHOW: { section: '5.6', cal: true, description: 'Production cost per show before the production dial.', min: 0, max: 100000, unit: '$' },
+  PRODUCTION_DIAL_LOW: { section: '5.6', cal: true, description: 'Production cost multiplier at the low dial.', min: 0, max: 10 },
+  PRODUCTION_DIAL_NORMAL: { section: '5.6', cal: true, description: 'Production cost multiplier at the normal dial.', min: 0, max: 10 },
+  PRODUCTION_DIAL_HIGH: { section: '5.6', cal: true, description: 'Production cost multiplier at the high dial.', min: 0, max: 10 },
+  PROMOTION_SPEND_LOW: { section: '5.6', cal: true, description: 'Weekly promotion spend at the low dial.', min: 0, max: 100000, unit: '$' },
+  PROMOTION_SPEND_NORMAL: { section: '5.6', cal: true, description: 'Weekly promotion spend at the normal dial.', min: 0, max: 100000, unit: '$' },
+  PROMOTION_SPEND_HIGH: { section: '5.6', cal: true, description: 'Weekly promotion spend at the high dial.', min: 0, max: 100000, unit: '$' },
+  OVERHEAD_WEEKLY: { section: '5.6', cal: true, description: 'Weekly overhead before the Financial Mgmt factor.', min: 0, max: 100000, unit: '$' },
+
+  // ---- cards and availability ----------------------------------------------
+  MIN_CARD_MATCHES: { section: '7.2', cal: false, description: 'Smallest legal card; below this the card is a roster-shortage emergency.', min: 1, max: 20, integer: true, override: 'O4' },
+  MAX_CARD_MATCHES: { section: '7.2', cal: false, description: 'Largest card the booker may build.', min: 1, max: 20, integer: true },
+  INJURY_UNAVAILABLE_THRESHOLD: { section: '6.4', cal: false, description: 'An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week.', min: 0, max: 100, override: 'O3' },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;
 
-/** Ordering rules between constants. None apply to the step-1 set yet; the checker is tested with a synthetic schema. */
-export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [];
+const chain = (keys: readonly ConstantKey[], note: string): ConstantRelation<ConstantKey>[] =>
+  keys.slice(1).map((upper, i) => ({ lower: keys[i]!, upper, strict: false, note }));
+
+/** Ordering rules between constants (validated at startup). */
+export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
+  ...chain(['W_POS_OPENER', 'W_POS_FIFTH', 'W_POS_FOURTH', 'W_POS_THIRD', 'W_POS_SEMI', 'W_POS_MAIN'], 'card-position weights rise toward the main event'),
+  ...chain(['PAYOFF_PCT_LOW', 'PAYOFF_PCT_NORMAL', 'PAYOFF_PCT_HIGH'], 'payoff dial levels are ordered'),
+  ...chain(['PRODUCTION_DIAL_LOW', 'PRODUCTION_DIAL_NORMAL', 'PRODUCTION_DIAL_HIGH'], 'production dial levels are ordered'),
+  ...chain(['PROMOTION_SPEND_LOW', 'PROMOTION_SPEND_NORMAL', 'PROMOTION_SPEND_HIGH'], 'promotion dial levels are ordered'),
+  { lower: 'MIN_CARD_MATCHES', upper: 'MAX_CARD_MATCHES', strict: false, note: 'minimum card size must not exceed the maximum' },
+  { lower: 'PRICE_STEP', upper: 'PRICE_FLOOR', strict: false, note: 'the price floor must be at least one price step' },
+];
 
 /** A validated constants table. Only produced by `validateConstants`. */
 export type Constants = Readonly<Record<ConstantKey, number>>;

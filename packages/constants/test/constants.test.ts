@@ -31,8 +31,31 @@ describe('constants loader and validation (brief §4)', () => {
     expect(Object.isFrozen(c)).toBe(true);
   });
 
-  it('pinned values are the Formula Spec initial values', () => {
-    expect(loadPinnedConstants()).toEqual({ K_CEIL: 0.2, K_FLOOR: 0.2, SIGMA_BASE: 0.1, KAPPA: 1.0 });
+  it('pinned values are the Formula Spec initial values (and the designer overrides)', () => {
+    expect(loadPinnedConstants()).toEqual({
+      // §1.4–1.5
+      K_CEIL: 0.2, K_FLOOR: 0.2, SIGMA_BASE: 0.1, KAPPA: 1.0,
+      // §5.2 card positions
+      W_POS_MAIN: 1.0, W_POS_SEMI: 0.6, W_POS_THIRD: 0.4, W_POS_FOURTH: 0.3, W_POS_FIFTH: 0.2, W_POS_OPENER: 0.15,
+      // §5.5, §12
+      CONCESSION_PER_HEAD: 0.25, PRICE_FLOOR: 0.5, PRICE_STEP: 0.25,
+      // §5.6 costs
+      PAYOFF_PCT_LOW: 0.3, PAYOFF_PCT_NORMAL: 0.35, PAYOFF_PCT_HIGH: 0.4,
+      RETAINER_WEEKLY: 15, STAFF_BOOKER_WEEKLY: 150, STAFF_ANNOUNCER_WEEKLY: 75,
+      RENT_PER_SHOW: 50, RENT_GATE_SHARE: 0.1, TRAVEL_PER_CREW: 3,
+      PRODUCTION_PER_SHOW: 20, PRODUCTION_DIAL_LOW: 0.7, PRODUCTION_DIAL_NORMAL: 1.0, PRODUCTION_DIAL_HIGH: 1.5,
+      PROMOTION_SPEND_LOW: 25, PROMOTION_SPEND_NORMAL: 75, PROMOTION_SPEND_HIGH: 200, OVERHEAD_WEEKLY: 100,
+      // §7.2 (O4), §6.4 (O3)
+      MIN_CARD_MATCHES: 4, MAX_CARD_MATCHES: 6, INJURY_UNAVAILABLE_THRESHOLD: 8,
+    });
+  });
+
+  it('the real relations reject an inverted pinned file', () => {
+    expect(problemsOf(() => validateConstants({ ...(PINNED_CONSTANTS_RAW as object), W_POS_OPENER: 0.5 }))).toEqual([
+      'inverted: W_POS_OPENER (0.5) must be ≤ W_POS_FIFTH (0.2) — card-position weights rise toward the main event',
+    ]);
+    expect(problemsOf(() => validateConstants({ ...(PINNED_CONSTANTS_RAW as object), MIN_CARD_MATCHES: 7 }))).toHaveLength(1);
+    expect(problemsOf(() => validateConstants({ ...(PINNED_CONSTANTS_RAW as object), MIN_CARD_MATCHES: 4.5 }))).toEqual(['MIN_CARD_MATCHES = 4.5 must be a whole number']);
   });
 
   it('missing keys are fatal', () => {
@@ -61,7 +84,11 @@ describe('constants loader and validation (brief §4)', () => {
   });
 
   it('all problems are reported together', () => {
-    expect(problemsOf(() => validateConstants({ K_CEIL: 'x', K_FLOOR: 9, EXTRA: 1 }))).toHaveLength(5); // K_CEIL type, K_FLOOR range, KAPPA & SIGMA_BASE missing, EXTRA unknown
+    const missing = Object.keys(CONSTANT_SCHEMA).length - 2;
+    const problems = problemsOf(() => validateConstants({ K_CEIL: 'x', K_FLOOR: 9, EXTRA: 1 }));
+    expect(problems).toHaveLength(missing + 3); // K_CEIL type, K_FLOOR range, every other key missing, EXTRA unknown
+    expect(problems).toContain('unknown key EXTRA (not in the constants schema)');
+    expect(problems).toContain('K_FLOOR = 9 is out of range [0, 1]');
   });
 
   it('non-object input is fatal', () => {
@@ -103,7 +130,9 @@ describe('constants hash', () => {
     expect(constantsHash(reordered)).toBe(constantsHash(c));
     const tweaked = validateConstants({ ...(PINNED_CONSTANTS_RAW as object), KAPPA: 1.0000001 });
     expect(constantsHash(tweaked)).not.toBe(constantsHash(c));
-    expect(canonicalConstantsJson(c)).toBe('{"KAPPA":1,"K_CEIL":0.2,"K_FLOOR":0.2,"SIGMA_BASE":0.1}');
+    const canon = canonicalConstantsJson(c);
+    expect(canon.startsWith('{"CONCESSION_PER_HEAD":0.25,"INJURY_UNAVAILABLE_THRESHOLD":8,"KAPPA":1,"K_CEIL":0.2,')).toBe(true);
+    expect(JSON.parse(canon)).toEqual(c);
   });
 
   it('constants.json on disk is what the package exports', () => {

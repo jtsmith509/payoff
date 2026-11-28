@@ -40,6 +40,10 @@ export function validateAgainstSchema<K extends string>(
       problems.push(`${key} must be a finite number, got ${JSON.stringify(v) ?? String(v)}`);
       continue;
     }
+    if (spec.integer && !Number.isInteger(v)) {
+      problems.push(`${key} = ${v} must be a whole number`);
+      continue;
+    }
     if (v < spec.min || v > spec.max) {
       problems.push(`${key} = ${v} is out of range [${spec.min}, ${spec.max}]`);
       continue;

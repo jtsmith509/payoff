@@ -4,8 +4,9 @@
 
 Every tunable number in the simulation lives in `constants.json`; this file documents each one.
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
+A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `3bc06eea2db25936d8a5aa2eb51e8679d13f8a960706020b4b680c323e828dd0`
+Constants hash: `4e358230ebe0c654fbd6f7df29b45a895d94cbda7b6e274d1e44b6dd270a5f2f`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -13,7 +14,48 @@ Constants hash: `3bc06eea2db25936d8a5aa2eb51e8679d13f8a960706020b4b680c323e828dd
 | `K_FLOOR` | 0.2 per week | 1.4 |  | [0, 1] | Weekly push back toward the hidden floor, per point a grade sits below it. |
 | `KAPPA` | 1 | 1.5 | [CAL] | [0, 10] | Extra downside spread of skewed noise at low skill (σ_down = σ_up × (1 + KAPPA × (1 − s))). |
 | `SIGMA_BASE` | 0.1 | 1.5 | [CAL] | [0, 1] | Upside standard deviation of skewed execution noise at skill 0. |
+| `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
+| `W_POS_FOURTH` | 0.3 | 5.2 |  | [0, 5] | Card-position weight of the fourth match from the top. |
+| `W_POS_MAIN` | 1 | 5.2 |  | [0, 5] | Card-position weight of the main event (appeal and payoff split). |
+| `W_POS_OPENER` | 0.15 | 5.2 |  | [0, 5] | Card-position weight of the opener (always the first match run). |
+| `W_POS_SEMI` | 0.6 | 5.2 |  | [0, 5] | Card-position weight of the semi-main. |
+| `W_POS_THIRD` | 0.4 | 5.2 |  | [0, 5] | Card-position weight of the third match from the top. |
+| `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
+| `OVERHEAD_WEEKLY` | 100 $ | 5.6 | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
+| `PAYOFF_PCT_HIGH` | 0.4 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
+| `PAYOFF_PCT_LOW` | 0.3 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the low payoff dial. |
+| `PAYOFF_PCT_NORMAL` | 0.35 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the normal payoff dial. |
+| `PRODUCTION_DIAL_HIGH` | 1.5 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the high dial. |
+| `PRODUCTION_DIAL_LOW` | 0.7 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the low dial. |
+| `PRODUCTION_DIAL_NORMAL` | 1 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the normal dial. |
+| `PRODUCTION_PER_SHOW` | 20 $ | 5.6 | [CAL] | [0, 100000] | Production cost per show before the production dial. |
+| `PROMOTION_SPEND_HIGH` | 200 $ | 5.6 | [CAL] | [0, 100000] | Weekly promotion spend at the high dial. |
+| `PROMOTION_SPEND_LOW` | 25 $ | 5.6 | [CAL] | [0, 100000] | Weekly promotion spend at the low dial. |
+| `PROMOTION_SPEND_NORMAL` | 75 $ | 5.6 | [CAL] | [0, 100000] | Weekly promotion spend at the normal dial. |
+| `RENT_GATE_SHARE` | 0.1 | 5.6 | [CAL] | [0, 1] | Venue's share of the gate, on top of the flat rent. |
+| `RENT_PER_SHOW` | 50 $ | 5.6 | [CAL] | [0, 100000] | Flat venue rent per show. |
+| `RETAINER_WEEKLY` | 15 $ | 5.6 | [CAL] | [0, 10000] | Weekly retainer per roster wrestler before the Negotiation factor (none while suspended). |
+| `STAFF_ANNOUNCER_WEEKLY` | 75 $ | 5.6 | [CAL] | [0, 100000] | Announcer salary per week. |
+| `STAFF_BOOKER_WEEKLY` | 150 $ | 5.6 | [CAL] | [0, 100000] | Booker salary per week. |
+| `TRAVEL_PER_CREW` | 3 $ | 5.6 | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
+| `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
+| `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
+| `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
+| `PRICE_FLOOR` | 0.5 $ | 12 |  | [0.01, 100] | Lowest allowed ticket price. |
+| `PRICE_STEP` | 0.25 $ | 12 |  | [0.01, 100] | Ticket prices move in steps of this size. |
 
 ## Ordering rules
 
-None in the current constant set.
+- `W_POS_OPENER` ≤ `W_POS_FIFTH` — card-position weights rise toward the main event
+- `W_POS_FIFTH` ≤ `W_POS_FOURTH` — card-position weights rise toward the main event
+- `W_POS_FOURTH` ≤ `W_POS_THIRD` — card-position weights rise toward the main event
+- `W_POS_THIRD` ≤ `W_POS_SEMI` — card-position weights rise toward the main event
+- `W_POS_SEMI` ≤ `W_POS_MAIN` — card-position weights rise toward the main event
+- `PAYOFF_PCT_LOW` ≤ `PAYOFF_PCT_NORMAL` — payoff dial levels are ordered
+- `PAYOFF_PCT_NORMAL` ≤ `PAYOFF_PCT_HIGH` — payoff dial levels are ordered
+- `PRODUCTION_DIAL_LOW` ≤ `PRODUCTION_DIAL_NORMAL` — production dial levels are ordered
+- `PRODUCTION_DIAL_NORMAL` ≤ `PRODUCTION_DIAL_HIGH` — production dial levels are ordered
+- `PROMOTION_SPEND_LOW` ≤ `PROMOTION_SPEND_NORMAL` — promotion dial levels are ordered
+- `PROMOTION_SPEND_NORMAL` ≤ `PROMOTION_SPEND_HIGH` — promotion dial levels are ordered
+- `MIN_CARD_MATCHES` ≤ `MAX_CARD_MATCHES` — minimum card size must not exceed the maximum
+- `PRICE_STEP` ≤ `PRICE_FLOOR` — the price floor must be at least one price step

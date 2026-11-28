@@ -1,5 +1,9 @@
 import type { ConstantKey, Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
+import type { Cents } from '../core/money';
+
+/** Expected values in boundary cases may state cents as plain numbers. */
+export type Unbrand<T> = T extends Cents ? number : T extends readonly (infer U)[] ? Unbrand<U>[] : T extends object ? { [K in keyof T]: Unbrand<T[K]> } : T;
 
 /**
  * Scripted draws for a boundary case of a stochastic entry: the values that
@@ -13,7 +17,7 @@ export interface ScriptedDraws {
 export interface BoundaryCase<I, O> {
   readonly input: I;
   /** Expected output (numbers compared with tolerance 1e-9), or a predicate. */
-  readonly expected: O | ((o: O) => boolean);
+  readonly expected: Unbrand<O> | ((o: O) => boolean);
   readonly note: string;
   /** For stochastic entries: the draws the RNG returns, in order. */
   readonly rng?: ScriptedDraws;

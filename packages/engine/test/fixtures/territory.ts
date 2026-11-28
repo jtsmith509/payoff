@@ -1,0 +1,122 @@
+/**
+ * A tiny hand-built territory for the step-2 week fixtures (brief §6 step 2):
+ * five towns, fourteen wrestlers (7 faces, 7 heels), fixed staff, fixed cards.
+ * Fourteen rather than the brief's "~10" because a 6-match card needs 12
+ * wrestlers and the worked week needs a spare to substitute.
+ */
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import {
+  ENGINE_VERSION,
+  PLACEHOLDER_HOOKS,
+  RULESET_VERSION,
+  cents,
+  createWorld,
+  type BookerView,
+  type Card,
+  type CardKind,
+  type FinishType,
+  type MatchBooking,
+  type Promotion,
+  type SimHooks,
+  type Town,
+  type WeekCards,
+  type World,
+  type WrestlerState,
+} from '@payoff/engine';
+
+export const C = loadPinnedConstants();
+
+export const TOWNS: readonly Town[] = [
+  { id: 'T-A', name: 'Harbor City', population: 400_000, capacity: 4_000 },
+  { id: 'T-B', name: 'Millbrook', population: 150_000, capacity: 2_500 },
+  { id: 'T-C', name: 'Fairview', population: 90_000, capacity: 1_800 },
+  { id: 'T-D', name: 'Cedar Falls', population: 50_000, capacity: 1_200 },
+  { id: 'T-E', name: 'Lone Pine', population: 20_000, capacity: 600 },
+];
+
+/** Fixed attendance per town for the worked week. */
+export const FIXED_ATTENDANCE: Readonly<Record<string, number>> = { 'T-A': 2_400, 'T-B': 1_500, 'T-C': 1_100, 'T-D': 700, 'T-E': 380 };
+
+const W = (id: string, name: string, alignment: 'face' | 'heel', starPower: number): WrestlerState => ({
+  id, name, alignment, starPower, longevity: 60, status: 'active', pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500,
+});
+
+export const WRESTLERS: readonly WrestlerState[] = [
+  W('W01', 'Jack Dolan', 'face', 40),
+  W('W02', 'Eddie Marsh', 'face', 18),
+  W('W03', 'Tommy Kell', 'face', 12),
+  W('W04', 'Ray Cordell', 'face', 8),
+  W('W05', 'Billy Quinn', 'face', 5),
+  W('W06', 'Sonny Pike', 'face', 2),
+  W('W07', 'Hank Tolliver', 'face', 1),
+  W('W08', 'The Sabre', 'heel', 35),
+  W('W09', 'Gus Vronsky', 'heel', 16),
+  W('W10', 'Rocco Bruno', 'heel', 10),
+  W('W11', 'Mad Dog Mullins', 'heel', 7),
+  W('W12', 'Karl Steiger', 'heel', 4),
+  W('W13', 'Lefty Graves', 'heel', 2),
+  W('W14', 'Big Otis', 'heel', 1),
+];
+
+export const PROMOTION: Promotion = {
+  id: 'P1',
+  name: 'Harbor City Wrestling',
+  staff: { ownerId: 'S-OWN', bookerId: 'S-BKR', announcerId: 'S-ANN', ownerArchetype: 'showman', ownerNegotiation: 50, ownerFinancialMgmt: 50 },
+  roster: WRESTLERS.map((w) => w.id),
+  cash: cents(1_000_000),
+  dials: { production: 'normal', promotion: 'normal' },
+  ticketPrice: cents(150),
+};
+
+export function fixtureWorld(opts: { week?: number; seed?: number; wrestlers?: readonly WrestlerState[]; promotion?: Partial<Promotion> } = {}): World {
+  const wrestlers = opts.wrestlers ?? WRESTLERS;
+  return createWorld(
+    { seed: opts.seed ?? 1950, scenarioId: 'fixture-territory', engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) },
+    { week: opts.week ?? 22, towns: TOWNS, wrestlers, promotion: { ...PROMOTION, roster: wrestlers.map((w) => w.id), ...opts.promotion } },
+  );
+}
+
+type Row = readonly [string, string, string, FinishType, number];
+
+export function card(id: string, kind: CardKind, rows: readonly Row[]): Card {
+  const matches: MatchBooking[] = rows.map(([a, b, winner, finish, minutes], i) => ({ id: `${id}-${i + 1}`, wrestlers: [a, b], plannedWinner: winner, finish, minutes }));
+  return { id, kind, matches };
+}
+
+/** The worked week's loop card, in running order (opener first). Main event: Dolan (face) over Sabre (heel) by DQ. */
+export const WEEK23_ROWS: readonly Row[] = [
+  ['W06', 'W13', 'W06', 'clean', 8],
+  ['W05', 'W12', 'W12', 'dirty', 10],
+  ['W04', 'W11', 'W04', 'clean', 10],
+  ['W03', 'W10', 'W10', 'dirty', 12],
+  ['W02', 'W09', 'W02', 'dq', 14],
+  ['W01', 'W08', 'W01', 'dq', 18],
+];
+
+/**
+ * A simple deterministic test booker: pairs available faces and heels by Star
+ * Power (top pair main event), up to `maxMatches`, opposite alignments only.
+ * Big-show weeks get a big card with the same pairings.
+ */
+export function pairingBooker(maxMatches = 6): SimHooks['bookCards'] {
+  return ({ calendar, view }: { calendar: { week: number; isBigShowWeek: boolean; isTentpole: boolean }; view: BookerView }): WeekCards => {
+    const bySp = (a: { starPower: number; id: string }, b: { starPower: number; id: string }) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1);
+    const faces = view.roster.filter((r) => r.alignment === 'face').sort(bySp);
+    const heels = view.roster.filter((r) => r.alignment === 'heel').sort(bySp);
+    const n = Math.min(maxMatches, faces.length, heels.length);
+    const rows: Row[] = [];
+    for (let i = n - 1; i >= 0; i--) rows.push([faces[i]!.id, heels[i]!.id, faces[i]!.id, i === 0 ? 'dq' : 'clean', 8 + 2 * (n - i)]);
+    const loop = card(`C${calendar.week}-L`, 'loop', rows);
+    if (!calendar.isBigShowWeek) return { loop };
+    return { loop, big: card(`C${calendar.week}-B`, calendar.isTentpole ? 'tentpole' : 'big', rows.map(([a, b, , , m]) => [a, b, a, 'clean', m + 5] as const)) };
+  };
+}
+
+export function hooks(overrides: Partial<SimHooks> = {}): SimHooks {
+  return {
+    ...PLACEHOLDER_HOOKS,
+    bookCards: pairingBooker(),
+    attendance: ({ town }) => FIXED_ATTENDANCE[town.id] ?? 0,
+    ...overrides,
+  };
+}

@@ -9,9 +9,31 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** All items raised so far were decided by the designer on 2026-11-27 (below). New items will be added here as later steps raise them.
+**Open items: none.** Everything raised through step 2 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
+
+### Decided by the designer: step 2 items (2026-11-28)
+
+Each of these confirmed the provisional rule already implemented and tested in step 2, so no code changed.
+
+**D19. Card-position weights on cards of fewer than 6 matches** — spec §5.2, §12.
+**Decision:** keep the opener, drop middle slots. Last match = main, next-to-last = semi, first = opener, the rest count down from the top as 3rd, 4th, 5th. A 4-match card is opener (0.15), third (0.4), semi (0.6), main (1.0). A card shrunk mid-week is relabeled the same way. → override O17.
+
+**D20. Who counts as "crew" for travel** — spec §5.6.
+**Decision:** that night's wrestlers plus the booker and announcer (14 on a 6-match card); the owner doesn't travel. → override O18.
+
+**D21. What runs when a card can't stay at the minimum** — override O4, brief §7a.
+**Decision:** the short card runs, flagged as an emergency card and logged once per card per week; the harness reports emergency cards separately. A card below the minimum at booking is still rejected. → override O19.
+
+**D22. Substitution details** — override O4, brief §3a.
+**Decision:** the substitute inherits the slot exactly as booked, including a booked win and the finish type. He keeps the slot for the rest of the week while available; a match dropped for lack of a substitute stays dropped; candidates are active, available roster wrestlers not already on that night's card. Until step 8, the default pick within a tier is the lowest ID. → override O20.
+
+**D23. Retainers while sidelined and in a wrestler's last week** — spec §5.6.
+**Decision:** pay both. Only suspension stops the retainer; it ends the week retirement takes effect. → override O21.
+
+**D24. Whole-number attendance** — spec §5.3.
+**Decision:** round down: `attendance = floor(min(capacity, demand × exp(0.10 × N(0,1))))`. No extra random draw. → override O22. *Takes effect:* step 6.
 
 ### Decided by the designer (2026-11-27)
 
@@ -153,3 +175,32 @@ Other inline coefficients (e.g. the 0.6 in σ_up = SIGMA_BASE × (1 − 0.6 s)) 
 **I23. Node version (revised after review).** `engines` is `^22.13.0 || >=24.0.0`, matching the locked ESLint's own requirement (`^20.19 || ^22.13 || >=24`); the earlier `>=22` allowed unsupported 22.0–22.12. `.nvmrc` pins the tested patch, **22.23.5**, which CI uses. `.npmrc` sets `engine-strict=true`. Because results depend on V8's math functions (I7), the exact Node version will be recorded in every output's metadata from step 12 on, beside the run identity.
 
 **I24. Dependency release age.** `pnpm-workspace.yaml` sets `minimumReleaseAge: 20160` (14 days). Every direct dependency is pinned to its newest release at least 14 days old: @types/node 26.6.6, ESLint 10.14.0, fast-check 4.10.2, typescript-eslint 8.72.2, Vitest 5.1.0; the others were already old enough. The reviewer's pnpm refused the original lockfile because 49 locked packages were under two weeks old. The policy also gives a compromised release time to be pulled before the project picks it up.
+
+### Step 2
+
+**I25. Event log and ledger live outside the world.** `tick` returns that week's events and ledger entries; the runner keeps them (the CLI writes them in step 12). The world holds `nextEventSeq` and `nextLedgerSeq`, so IDs are stable and contiguous across the run. Storing ever-growing logs inside an immutable world would mean copying them every week (quadratic over 30 years).
+
+**I26. `world.week` counts completed weeks.** The next tick simulates week `world.week + 1`; a fixture can start at week 22 so its first tick is the worked week 23.
+
+**I27. Hooks for systems not built yet.** `SimHooks` (`sim/hooks.ts`) has seams for booking, substitution choice, refusal checks, attendance, the match resolver, the injury roll and weekly Longevity drift. Step 2 builds the timing contract and ledger around them; each later step replaces one hook with the real system (the table is in the file). AI hooks get a `BookerView` of public information only; resolvers get the week's frozen inputs. Each hook gets its own named stream.
+- Placeholder behavior: no refusals; matches go as booked; no injuries; lowest-ID substitute; no drift.
+- A refusal returned by the hook throws until step 9 builds the owner responses.
+
+**I28. Validation inside the tick.** The tick rejects:
+- cards that don't match the calendar (missing or unexpected big card, wrong kind);
+- illegal cards: a wrestler booked twice, a planned winner who isn't in the match, below the minimum at booking;
+- booking a suspended, retired or off-roster wrestler;
+- attendance outside [0, capacity] or not an integer;
+- a match outcome whose winner isn't in the match.
+
+Every week it also asserts that opening cash + Σ ledger = closing cash.
+
+**I29. Settlement rounding.** Each ledger line is converted to cents once (D6). Gate is exact (attendance × price in cents). The payoff pool is rounded once, then split exactly. Retainers are one line per wrestler.
+
+**I30. Constants schema additions.** Optional `integer` (validated) and `override` (e.g. `O3`, shown in `constants.md`) fields. Real ordering relations: card weights rise toward the main event; payoff, production and promotion dial levels are ordered; MIN ≤ MAX card size; price floor ≥ one price step.
+
+**I31. Boundary-case types.** Expected values may state cents as plain numbers (`Unbrand<O>`).
+
+**I32. Fixture territory.** 5 towns, 14 wrestlers (7 faces, 7 heels), showman owner, fixed $1.50 price. The brief says "~10 wrestlers", but a 6-match card needs 12 plus a spare for the worked week's substitution.
+
+**I33. Benchmark (stand-in hooks, no match model yet).** 1,560 weeks (30 years) in 188 ms: about 70,800 events and 160,700 ledger entries. Single worker, in-memory (no output files), Node 22.23.5, 4-core cloud container. This times the tick skeleton only; the brief's 1–2 s per world target applies once the match model and ratings exist.
