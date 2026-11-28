@@ -97,7 +97,7 @@ function main(argv: readonly string[]): number | Promise<number> {
       }
     };
     return runIncident({ seed: Number(arg(args, 'seed') ?? 7), week: Number(arg(args, 'week') ?? 104), constants: c, decide, print: (l) => console.log(l) })
-      .then((r) => { rl?.close(); return r.found ? 0 : 1; });
+      .then((r) => { rl?.close(); return !r.found ? 1 : r.rejected ? 2 : 0; });
   }
   if (cmd === 'replay') {
     const dir = arg(args, 'dir');

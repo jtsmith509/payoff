@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v21)
+# Payoff — M1a Overrides (v22)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced); v22 2026-11-28 (O100, the December booking fixes after Codex's tentpole review). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -261,6 +261,13 @@ A new override needs the designer's confirmation and a version bump of this file
 - *The split:* at the tentpole, the main event and the semi-final (his two best-valued matches) split the focus, production and hype 50/50.
 - *The occasion:* the tentpole lifts its matches' quality ×`TENTPOLE_OCCASION_MULT` (1.3), for the big-night crowd and the extra production budget the spec allows (§5).
 - *The target:* the peak becomes **a 5★ match at 20–35% of elite tentpoles** (under 5% for ordinary ones). The perfect card (two 5★ on one card) is reported as a rare legend, not targeted. Ordinary promotions' perfect cards stay under 2%.
+
+**O100. The December booking, corrected (Codex review of 0.7.0).** Amends O98 and O61.
+- *Saving feuds:* on the build months' big shows, the booker saves at most `TENTPOLE_SAVED_FEUDS` (2) of the hottest feuds due a blowoff whose program weeks at the tentpole stay within MAX_RUN. They keep their loop promos. Every other due feud blows off on schedule.
+- *Lengths:* every match is booked at most ⌊10 + 25 × the pair's mean *estimated* Physicality/100⌋ minutes, the stamina the booker believes they have (§4.6).
+- *Events:* events record their phase in the week.
+- *Inbox:* items are published when their channel creates them.
+- *Requests:* recovery requests carry their legal actions, and illegal plans are refused.
 
 ## Amendment to the brief's worked week (§3a)
 

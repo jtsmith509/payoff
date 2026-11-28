@@ -135,6 +135,8 @@ describe('identity and lifecycle: one answer per case (Codex review)', () => {
     expect(a.world.status).toBe('folded');
     expect(a.world.pendingRecoveries).toEqual([]);
     expect(ofType(a, 'case_closed').map((e) => e.payload.reason)).toEqual(['fold']);
+    // emitted after the week's settlement: it happened, and arrives, at the end of that week (Codex 0.7.0 review)
+    expect(ofType(a, 'case_closed')[0]!.phase).toBe('end_of_week');
     expect(a.facts.find((f) => f.claim === 'case_closed')).toMatchObject({ audience: 'office' });
   });
 });
@@ -218,6 +220,8 @@ describe('order and retention', () => {
     const r = step(w, { resolveMatch: satCross });
     const page = r.world.inbox.find((it) => it.channel === 'sports_page');
     expect(page).toMatchObject({ occurredDay: 'Sat', deliveredWeek: r.world.week + 1, deliveredDay: null, deliveredPhase: 'start_of_week' });
+    // published the morning it's printed, not the night of the match (Codex 0.7.0 review)
+    expect(page).toMatchObject({ publishedWeek: r.world.week + 1, publishedDay: null });
   });
 
   it('items stay eight weeks after delivery, longer while their case is open', () => {
@@ -269,5 +273,20 @@ describe('random streams and replay', () => {
     const x = step(b.world), y = step(reloaded);
     expect(JSON.stringify(y.facts)).toBe(JSON.stringify(x.facts));
     expect(worldHash(y.world)).toBe(worldHash(x.world));
+  });
+});
+
+describe('legal actions on the request (Codex 0.7.0 review)', () => {
+  it('the request says what is allowed, and the engine refuses anything else', async () => {
+    const { checkRecoveryPlan } = await import('../src');
+    const a = step(setup({ doBusiness: 45, contacts: office(0, 'grudge') }), { resolveMatch: crossOn() });
+    const seen: Incident[] = [];
+    step(a.world, { recoveryDecision: byCase({}, seen) });
+    const req = seen[0]!;
+    expect(req.legal).toEqual({ fire: true, suspendWeeks: [C.SUSPENSION_WEEKS_MIN, C.SUSPENSION_WEEKS_MAX], storyAngle: true, verify: true });
+    expect(checkRecoveryPlan(req.legal, plan({ verify: true, fire: true }))).toMatch(/can't be combined/);
+    expect(checkRecoveryPlan(req.legal, plan({ suspendWeeks: 9 }))).toMatch(/2–8 weeks/);
+    expect(checkRecoveryPlan(req.legal, plan({ fire: true, makeItRight: true }))).toBeNull();
+    expect(() => step(a.world, { recoveryDecision: byCase({ [req.id]: plan({ verify: true, fire: true }) }) })).toThrow(/illegal recovery plan/);
   });
 });

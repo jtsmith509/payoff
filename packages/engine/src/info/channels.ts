@@ -123,20 +123,22 @@ export function routeFacts(facts: readonly Fact[], to: Recipient): InboxItem[] {
     if (!factReaches(f, to)) continue;
     for (const ch of Object.values(CHANNELS)) {
       if (!carries(ch, f, to.incidents)) continue;
+      // Delivered when it happened (the fact's own phase), or the next morning for the paper; published when the channel
+      // creates it: a paper the morning it's printed, a memo or a call the moment it's written or made [override O100].
       let deliveredWeek = f.week, deliveredDay: Weekday | null = f.day;
-      // A call comes in after the week's shows; the booker's other memos (finding, deferral, the dressing room) at the start of the week.
-      let deliveredPhase: InboxItem['deliveredPhase'] = f.day !== null ? 'night' : ch.id === 'phone_call' ? 'end_of_week' : 'start_of_week';
+      let deliveredPhase: InboxItem['deliveredPhase'] = f.phase;
       if (ch.delay === 'next_morning') {
         const k = f.day === null ? -1 : DAYS.indexOf(f.day);
-        if (k < 0 || k === DAYS.length - 1) { deliveredWeek = f.week + 1; deliveredDay = null; deliveredPhase = 'start_of_week'; } else deliveredDay = DAYS[k + 1]!;
+        if (k < 0 || k === DAYS.length - 1) { deliveredWeek = f.week + 1; deliveredDay = null; deliveredPhase = 'start_of_week'; } else { deliveredDay = DAYS[k + 1]!; deliveredPhase = 'night'; }
       }
+      const publishedWeek = deliveredWeek, publishedDay = deliveredDay;
       const sender = ch.sender === 'press' ? `press:${f.townId}` : ch.sender === 'booker' ? to.bookerId : (f.source ?? 'unknown');
       const names: Record<string, string> = {};
       for (const id of [...mentioned(f), sender].sort()) { const n = to.nameOf(id); if (n !== undefined) names[id] = n; }
       out.push({
         id: `I${f.id}@${to.id}`, seq: seqOf(f.id), channel: ch.id, recipient: to.id, sender, factRef: f.id, eventRef: f.eventRef, correctsRef: null,
         claim: f.claim, subjects: f.subjects, incident: incidentOf(f), occurredWeek: f.week, occurredDay: f.day,
-        publishedWeek: f.week, publishedDay: f.day, deliveredWeek, deliveredDay, deliveredPhase, names, content: f.content,
+        publishedWeek, publishedDay, deliveredWeek, deliveredDay, deliveredPhase, names, content: f.content,
       });
     }
   }

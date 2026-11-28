@@ -166,6 +166,7 @@ export const CONSTANT_SCHEMA = {
   PROGRAMS_MAX: { section: '7.2', cal: false, description: 'The booker runs at most this many feuds.', min: 0, max: 10, integer: true },
   BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks.', min: 1, max: 52, integer: true, unit: 'weeks', override: 'O61' },
   TENTPOLE_BUILD_MONTHS: { section: '7.2', cal: true, description: 'Months before the December tentpole in which the booker saves programs for it: no blowoffs on those months\' big shows.', min: 0, max: 11, integer: true, override: 'O98' },
+  TENTPOLE_SAVED_FEUDS: { section: '7.2', cal: true, description: 'At most this many feuds the booker saves for the December tentpole (only feuds that can reach it without going stale; the rest blow off on schedule).', min: 0, max: 6, integer: true, override: 'O100' },
   TENTPOLE_OCCASION_MULT: { section: '4.8', cal: true, description: 'The annual tentpole lifts its matches\' quality (the big-night crowd and the extra production budget, spec §5).', min: 1, max: 3, override: 'O98' },
   MONEY_MAN_PAYOFF_GATE_SHARE: { section: '4.12', cal: false, description: 'A Money Man pays off a refuser when the payoff is at most this share of the gate the match\'s card is expected to draw this week.', min: 0, max: 10, override: 'O68' },
 

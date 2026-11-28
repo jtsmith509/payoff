@@ -1124,6 +1124,47 @@ Codex reviewed engine 0.5.0: type checks, lint, 733 tests, docs; seeds 3 and 7 w
 - *Peak:* a 5★ match at 67 of 260 elite tentpoles (**25.8%**, target 20–35%: meets).
 - *Ordinary tentpoles:* 141 of 2,340 (**6.0%**, target under 5%: a narrow miss the 20-seed experiment, at 4%, didn't show).
 - *Perfect cards:* 3 of 260 elite tentpoles (1.2%, reported) and 4 of 2,340 ordinary ones (0.2%, under 2%: meets).
-- *Ordinary cards barely move:* ≥ 4★ 3.54% → 3.68%; 5★ territory-wide 0.003% → 0.016% (749 matches, nearly all at tentpoles).
+- *Ordinary cards barely move:* ≥ 4★ 3.54% → 3.68%; 5★ territory-wide 0.003% → 0.016% (749 matches).
+- *Correction (Codex 0.7.0 review):* those 749 were **not** nearly all at tentpoles. Codex's rerun found 218 at tentpoles, 500 on loop cards and 31 at other big shows. Four seeds supplied 426 of the 531 outside tentpoles (seed 23 alone: 215, of which 192 were on the loop and 7 at tentpoles). The report now breaks 5★ matches down by card kind and lists the top seeds (I105).
 - *Side effects of saving programs for December:* the feud-length p90 rose from 9 to 13 weeks (median unchanged at 8); refusals in the DB < 40 band rose to 261 checks (from 130). Popularity, money and occupancy hold; career p90 22.6 → 22.1 years.
 - *Open:* the ordinary-tentpole miss. Options for the designer: an occasion of ×1.25, a lift that scales with Prestige so small promotions' big nights are smaller, or a 6–8% target.
+
+### The tentpole review (Codex, 2026-11-28)
+
+Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and 100-seed batches, and 20-seed occasion controls. It confirmed T6's cutoff and the direction of its diagnosis, and found that the December booking weakened the very matches the tentpole showcases.
+
+**I105. The fixes** (engine 0.9.0; override O100).
+- *Saving feuds for December* (P2). The 0.7.0 booker admitted an overdue feud to an October or November big show, withheld its blowoff, then dropped it the following loop week once it was past MAX_RUN. In seed 1, `C0013|C0017` was held at week 47 and ended apart at week 48, 12 weeks old. Only 131 of 243 held feuds got a December blowoff. The loop also lost their promos.
+  - The booker now saves at most `TENTPOLE_SAVED_FEUDS` (2) of the hottest feuds that can reach the tentpole without going stale (program weeks at the tentpole ≤ MAX_RUN), and every other due feud blows off on schedule.
+  - Saved feuds keep their promos. In practice saving happens in November: no feud due in October can reach December within MAX_RUN.
+- *Stamina-aware lengths* (P2). Big-show matches were booked at t_opt + 5 (+3 for a main-event blowoff, 28 minutes), past most pairs' stamina: 46 of 47 tentpole main-event blowoffs in Codex's sample. In seed 5, week 415, the time factor was 0.574. Every match is now booked at most ⌊10 + 25 × mean *estimated* Physicality/100⌋ minutes.
+- *Where the 5★ matches are* (P2): I104 corrected. The harness records 5★ matches by card kind and the top seeds by 5★ outside tentpoles.
+- *The peak and concentration* (P2):
+  - The report keeps D95's target (a 5★ match anywhere on an elite tentpole card) and publishes the main-event rate beside it (`tentpole_five_main`).
+  - The concentration measure is unavailable in live runs under O98, with a note: its few ≥ 80%-focus shows are exceptions (a headliner dropping out) set against ordinary big shows, so it needs a paired same-card experiment.
+- *The CLI* (P2): requests carry their legal actions (`legal`), and `checkRecoveryPlan` refuses illegal or conflicting plans. The CLI checks before rerunning the week, asks again, and stops with a reason (exit 2) if a scripted choice is refused. `verify+fire` and `suspend:9` are refused. The outcome is rendered from the case's disclosed facts: a firing satisfies the town without promising a return show, which is what the engine applies.
+- *Timestamps* (P3): events carry their phase in the week (`start_of_week`, `night`, `end_of_week`). A paper is published the morning it's printed, so a Saturday result is published and delivered Monday. A fold's case closure happens, and arrives, at the end of that week.
+- *The October–December build in the report:* blowoffs, promos, clean finishes in program matches and running programs' heat, by calendar month, per territory-year.
+- *Tests:*
+  - `engine/test/tentpole.test.ts`: real feuds carried through weeks 43–51, MAX_RUN, the latest November start, three due feuds with two saved, the 50/50 split and a headliner drop, and lengths within stamina.
+  - `match.test.ts`: the "perfectly prepared tentpole" fixture now runs as a tentpole and must reach the spec's perfect-card rate (it gives 100% with grade-90 workers), and the same match as a loop and a tentpole differs by exactly the occasion, with individual performance unchanged.
+  - `harness.test.ts`: a 5★ semi only, a 5★ main only, and both.
+  - `incident.test.ts` and `cli.test.ts`: legal actions and refused commands.
+- *Carried forward, not changed:*
+  - The trouble score (O95) is refusal risk *in this promotion*. It includes Promoter Loyalty to the current owner, so it is a poor verdict on what an outside office saw. O89's dated examples would let the player tell the difference.
+  - With 13 neutral wrestlers, O96's memo still appears about 94% of the time after a truly reliable firing and 6% otherwise: strong evidence, though no longer proof.
+  - Codex's suggestion to choose two disjoint flagship pairs for the tentpole by estimated quality and feud build is the next experiment. The event budget (D97) follows.
+
+**I106. Recalibration on engine 0.9.0 (the December booking fixes, O100).** 100 seeds × 30 years: 18 meet, 6 miss.
+- *The booking now delivers the tentpole, and the ×1.3 lift (O98) overshoots*, as Codex predicted ("fix the booking before retuning the lift"):
+  - a 5★ match at 99 of 260 elite tentpoles (**38.1%**, target 20–35%) and 413 of 2,340 ordinary ones (**17.6%**, target under 5%);
+  - 5★ main events: 31.5% elite, 13.7% ordinary;
+  - perfect cards: 3.5% elite (9), 1.2% ordinary (27, under 2%: meets).
+- *Cause:* stamina-aware lengths. Main-event blowoffs are no longer booked past the workers' stamina, so the same ×1.3 lift now lands on matches that keep their full time factor.
+- *Not retuned here:* the lift is to be replaced by the designer's event budget (D97), whose design is pending (interview questions A1–A6). Until then O98's ×1.3 stands and the two peak measures miss on the high side.
+- *Where the 5★ matches are:* 594 on loop cards, 44 at other big shows, 595 at tentpoles. Seed 59 alone produced 414 of the 638 outside tentpoles, from a red-hot loop feud. That is the crowd-fatigue question (interview B3).
+- *Other moves:*
+  - ordinary ≥ 4★ 3.68% → 3.20% (big-show lengths now capped by stamina);
+  - the feud-length p90 is back to 9 weeks (from 13), since saved feuds no longer overstay;
+  - "other" recruits 29.5% → 31.3%;
+  - occupancy, money and refusals hold.

@@ -39,6 +39,8 @@ export interface Fact {
   readonly eventRef: string;
   readonly week: number;
   readonly day: Weekday | null;
+  /** When in the week it happened (from its event). */
+  readonly phase: 'start_of_week' | 'night' | 'end_of_week';
   readonly townId: string | null;
   /** The show occurrence (one show a night), or null for office and week-level facts. */
   readonly showId: string | null;
@@ -154,7 +156,7 @@ export function discloseFacts(events: readonly SimEvent[]): Fact[] {
     specs.forEach((s, k) => {
       const matchId = typeof s.content.matchId === 'string' ? s.content.matchId : typeof e.payload.matchId === 'string' ? e.payload.matchId : null;
       out.push({
-        id: `${e.id}.${k}`, eventRef: e.id, week: e.week, day: e.day, townId: e.townId, showId: e.showId,
+        id: `${e.id}.${k}`, eventRef: e.id, week: e.week, day: e.day, phase: e.phase, townId: e.townId, showId: e.showId,
         matchOccurrence: e.showId && matchId ? `${e.showId}/${matchId}` : null,
         claim: s.claim, subjects: s.subjects ?? [], witnesses: s.witnesses ?? [], crowd: s.crowd ?? false,
         audience: s.audience, roles: s.audience === 'office' ? OFFICE_ROLES[s.claim] ?? MANAGEMENT : [], recipients: s.recipients ?? [],
