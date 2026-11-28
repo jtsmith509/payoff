@@ -213,10 +213,11 @@ export const starsEntry = defineEntry<{ mOut: number }, { starsRaw: number; star
   formulaText: [
     'q_k = Qbase_k × dilemma_mult_k × booth_k;  raw = Σ_k w_k × q_k;  M = raw × HEAT_MULT × ALIGN_MULT × BUILD',
     's = 0.8 × mean(Story_i, Story_j)/100 + 0.2 × MatchMaking_booker/100;  M_out = M × (1 + skewed_noise(s))',
+    'M = Σ_k w_k × Qbase_k × dilemma_k × booth_k × HEAT × ALIGN × BUILD × occasion (the annual tentpole: TENTPOLE_OCCASION_MULT; otherwise 1) [override O98];  M_out = M × (1 + skewed noise)',
     'starsRaw = clamp(5.3 / (1 + exp(−(M_out − STAR_MID)/STAR_WIDTH)), 0, 5);  starsDisplay = nearest ¼★',
     'five-star ⇔ starsRaw ≥ FIVE_STAR_DISPLAY_THRESHOLD (4.875: displays as 5★)  [override O10]',
   ].join('\n'),
-  constants: ['STAR_MID', 'STAR_WIDTH', 'FIVE_STAR_DISPLAY_THRESHOLD'],
+  constants: ['STAR_MID', 'STAR_WIDTH', 'FIVE_STAR_DISPLAY_THRESHOLD', 'TENTPOLE_OCCASION_MULT'],
   compute: ({ mOut }: { mOut: number }, c: Constants) => {
     const s = starsFrom(mOut, c);
     return { starsRaw: s, starsDisplay: starsDisplay(s), fiveStar: isFiveStar(s, c) };

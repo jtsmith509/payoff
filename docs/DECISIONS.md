@@ -152,6 +152,16 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
 
+### Decided by the designer: the 5★ ceiling (2026-11-28)
+
+**D95. The tentpole peak** — spec §11.2 (perfect card), O61, O63; T6. Two 5★ matches on one card need two pairs of truly elite workers, which simulated rosters don't hold, so the perfect card reads about 0% in every variant tested. A 5★ match at an elite tentpole is reachable.
+- *Options:*
+  - (a) the booker builds to December and splits the tentpole 50/50, the night lifts its matches ×1.3, and the peak target becomes a 5★ match at 20–35% of elite tentpoles (recommended);
+  - (b) the same with ×1.4 (about 33%, but ordinary tentpoles at 10%);
+  - (c) the December build only, and raise talent in a later round;
+  - (d) keep the spec targets as an open miss.
+- **Decision: (a).** → override O98.
+
 ### Decided by the designer: the owner-prototype review (2026-11-28)
 
 **D93. What a wrestler's reliability really is** — O92, O94. Codex showed that the owner's band settled the question outside the middle: "reliable" and "trouble" were cut from the same number that defined the truth, so calls and findings only mattered for Do Business 40–60. Worse, letting the finding override the record made the Old-Schooler fire a truly reliable man 25% of the time after a hostile call.
@@ -202,7 +212,7 @@ Codex audited the design and M1a against the territory era and against how infor
 - *Options:* (a) TV exists as a footprint: a nearby station or syndicated show makes outside wrestlers known, with no TV business system (recommended); (b) keep §23 as written; (c) a full local TV slot as a business system in the first beta.
 - **Decision: (a).** Insider newsletters stay a later-era channel. → override O90.
 
-**T6. The 5★ ceiling** (Codex review of M1a's tuning note; 2026-11-28; *parked*).
+**T6. The 5★ ceiling** (Codex review of M1a's tuning note; 2026-11-28).
 - *The question:* T3's curve puts 5★ (displayed, raw ≥ 4.875) at M_out ≥ 0.68 + 0.4 × 2.44 = 1.656. Perfect cards (two 5★ at an elite tentpole) read 0%.
 - *The spec's own fixture passes:* the "perfectly prepared tentpole" (§11) is elite workers, six-week strong feuds, full cooperation, concentrated allocation and a strong booth. Worked through the engine's multipliers, with two programs splitting the card 50/50:
 
@@ -232,7 +242,24 @@ Codex audited the design and M1a against the territory era and against how infor
   | 50/50 + (0.55, 0.40) | 2.25★ | 6.03% | 0.036% | 0 / 52 | 0.71 / 0.91 |
 
 - *Reading:* no variant produces a perfect card. Every looser curve breaks the ordinary ≥ 4★ ceiling (5%). The second tentpole match stays near M 0.7 whatever the curve or allocation, so the gap is in what reaches the tentpole's second match (its pair, its heat, its build), not in the curve.
-- *Status:* parked at Codex's advice until the paired 0.4.0 vs 0.5.0 comparison explained the 0.5.0 star shift (done: I102). The next experiments are on the tentpole's second match.
+- *Status:* parked at Codex's advice until the paired 0.4.0 vs 0.5.0 comparison explained the 0.5.0 star shift (done: I102), then resumed.
+- *The second match, decomposed* (elite tentpoles, medians): best match M 0.87 (base quality 0.53, heat ×1.28, align 1.02, focus 0.40); second match M 0.69 (base 0.55, heat ×1.28, align 1.05, focus 0.40). The best two disjoint pairs the roster could offer had base quality 0.64 and 0.58. Even a perfectly prepared second match comes to about 0.58 × 1.41 × 1.1 × 1.13 × 1.5 ≈ 1.52 < 1.656. Today's rosters can't produce a perfect card at the spec's rate, whatever the curve.
+- *Round 2* (20 seeds × 30 years). "Preparation" means no blowoffs at the October–November big shows plus a 50/50 tentpole split between the main and the semi. "Occasion" means the tentpole's matches × a factor.
+
+  | Variant | Ordinary ≥ 4★ | Elite perfect | Elite ≥ one 5★ | Ordinary ≥ one 5★ |
+  |---|---|---|---|---|
+  | Baseline | 3.18% | 0% | 0% | 0% |
+  | Preparation | 3.93% | 0% | 6% | 0% |
+  | Occasion ×1.2 | 3.72% | 0% | 4% | 4% |
+  | Occasion ×1.3 | 3.60% | 0% | 8% | 6% |
+  | Preparation + ×1.2 | 3.23% | 0% | 15% | 1% |
+  | Preparation + ×1.3 | 3.27% | 0% | 21% | 4% |
+  | Preparation + ×1.4 | 3.16% | 0% | 33% | 10% |
+  | Occasion ×1.5 | 4.47% | 6% | 27% | 16% |
+
+  (52 elite tentpoles per variant: about ±6 points.)
+- *Decision (D95):* preparation plus a ×1.3 occasion, with the peak target retargeted to a 5★ match at 20–35% of elite tentpoles (under 5% for ordinary ones). The perfect card becomes a rare legend, reported, not targeted. → override O98.
+- *The path to perfect cards* is talent: elite workers at the 75–80 the spec's fixture assumed. That is a development and ceilings question for a later round.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
@@ -1067,3 +1094,11 @@ Codex reviewed engine 0.5.0: type checks, lint, 733 tests, docs; seeds 3 and 7 w
 - *Small shifts:* 5★ territory-wide 0.008% → 0.003%; ≥ 4★ 3.61% → 3.54%; "other" recruits 29.2% → 28.0%; refusals 1.18 → 1.16 a year; double-crosses 0.170 → 0.166.
 - *Why they move:* the refusal-free warm-up changes the starting world of seeds that had a warm-up incident, and the new evidence rule changes some Old-Schooler decisions. I102 showed that such changes move the 5★ count through a few seeds.
 - No constant changed.
+
+**I104. Recalibration on engine 0.7.0 (the tentpole peak, O98).** 100 seeds × 30 years: 19 measures meet, 5 miss.
+- *Peak:* a 5★ match at 67 of 260 elite tentpoles (**25.8%**, target 20–35%: meets).
+- *Ordinary tentpoles:* 141 of 2,340 (**6.0%**, target under 5%: a narrow miss the 20-seed experiment, at 4%, didn't show).
+- *Perfect cards:* 3 of 260 elite tentpoles (1.2%, reported) and 4 of 2,340 ordinary ones (0.2%, under 2%: meets).
+- *Ordinary cards barely move:* ≥ 4★ 3.54% → 3.68%; 5★ territory-wide 0.003% → 0.016% (749 matches, nearly all at tentpoles).
+- *Side effects of saving programs for December:* the feud-length p90 rose from 9 to 13 weeks (median unchanged at 8); refusals in the DB < 40 band rose to 261 checks (from 130). Popularity, money and occupancy hold; career p90 22.6 → 22.1 years.
+- *Open:* the ordinary-tentpole miss. Options for the designer: an occasion of ×1.25, a lift that scales with Prestige so small promotions' big nights are smaller, or a 6–8% target.

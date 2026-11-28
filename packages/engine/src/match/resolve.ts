@@ -96,7 +96,9 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     const dm = damageControlled(dilemmaMult(ci[k]!, cj[k]!), ann.damageControl);
     raw += PHASE_WEIGHTS[k]! * qb[k]! * dm * boothK[k]!;
   });
-  const M = raw * HEAT * ALIGN * BUILD;
+  // The annual tentpole lifts its matches: the big-night crowd and the extra production budget [override O98].
+  const OCCASION = ctx.cardKind === 'tentpole' ? c.TENTPOLE_OCCASION_MULT : 1;
+  const M = raw * HEAT * ALIGN * BUILD * OCCASION;
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
   const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
   let stars = starsFrom(mOut, c);

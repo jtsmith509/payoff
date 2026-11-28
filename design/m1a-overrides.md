@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v20)
+# Payoff — M1a Overrides (v21)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -255,6 +255,12 @@ A new override needs the designer's confirmation and a version bump of this file
 - *Who may know what:* office facts name the staff roles that may know them (the books are the owner's; personnel and discipline the owner's and booker's; in-ring matters everyone's). Private facts name their exact recipients, separate from witnesses and the speaker. Public facts say whether they were observed or announced; attendance reaches the public as an announced count.
 - *Inbox items:* each delivery has its own ID, a numeric sequence, separate occurrence, publication and delivery times, a reserved correction reference, and the names as published. The stored inbox and every view use one delivery order.
 - *The O9 warm-up:* it runs without refusals, so no incident (or its handling) reaches the starting world.
+
+**O98. The tentpole peak (D95, T6).** Replaces O63's tentpole allocation and amends O61 and spec §11.2's perfect-card target.
+- *The booker builds to December:* on the big shows of the `TENTPOLE_BUILD_MONTHS` (2) months before the tentpole (October and November), programs don't blow off; they get the program finishes (DQ in the main event, dirty elsewhere) and are saved for the tentpole.
+- *The split:* at the tentpole, the main event and the semi-final (his two best-valued matches) split the focus, production and hype 50/50.
+- *The occasion:* the tentpole lifts its matches' quality ×`TENTPOLE_OCCASION_MULT` (1.3), for the big-night crowd and the extra production budget the spec allows (§5).
+- *The target:* the peak becomes **a 5★ match at 20–35% of elite tentpoles** (under 5% for ordinary ones). The perfect card (two 5★ on one card) is reported as a rare legend, not targeted. Ordinary promotions' perfect cards stay under 2%.
 
 ## Amendment to the brief's worked week (§3a)
 
