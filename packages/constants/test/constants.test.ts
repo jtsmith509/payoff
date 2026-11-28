@@ -50,6 +50,8 @@ describe('constants loader and validation (brief §4)', () => {
       // §2 generation and the starting world (§5.3 price, §5.6 cash; roster size O25)
       STARTING_ROSTER_SIZE: 14, STARTING_CASH: 10_000, PRICE_REF: 1.5,
       PHYS_AGING_START_AGE: 32, PHYS_AGING_RATE: 1.0, PHYS_AGING_LATE_AGE: 38, PHYS_AGING_LATE_RATE: 1.5,
+      // §3.2 heat
+      HEAT_G: 1.5, HEAT_E_MAX: 8, HEAT_R_MIN: 0.5, MAX_RUN: 10,
     });
   });
 
@@ -134,8 +136,10 @@ describe('constants hash', () => {
     const tweaked = validateConstants({ ...(PINNED_CONSTANTS_RAW as object), KAPPA: 1.0000001 });
     expect(constantsHash(tweaked)).not.toBe(constantsHash(c));
     const canon = canonicalConstantsJson(c);
-    expect(canon.startsWith('{"CONCESSION_PER_HEAD":0.25,"INJURY_UNAVAILABLE_THRESHOLD":8,"KAPPA":1,"K_CEIL":0.2,')).toBe(true);
     expect(JSON.parse(canon)).toEqual(c);
+    const keys = Object.keys(JSON.parse(canon));
+    expect(keys).toEqual([...keys].sort()); // keys in sorted order, whatever the file's order
+    expect(canon).toContain('"KAPPA":1,'); // numbers in shortest round-trip form
   });
 
   it('constants.json on disk is what the package exports', () => {

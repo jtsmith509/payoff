@@ -1,6 +1,6 @@
 import type { RngSource } from '../core/rng';
 import type { Cents } from '../core/money';
-import type { Alignment, Card, Dials, MatchBooking, MatchOutcome, Town, WeekCards, WrestlerState } from '../model/types';
+import type { Alignment, Card, Dials, MatchBooking, MatchOutcome, PairValues, Town, WeekCards, WrestlerState } from '../model/types';
 import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
 
@@ -31,6 +31,16 @@ export interface FrozenWeek {
   readonly towns: readonly Town[];
   readonly ticketPrice: Cents;
   readonly dials: Dials;
+  /** Pairs of current employees by pair key: Heat (wrestler pairs), Affinity and cooperation memory per direction (`.a` = lower ID's). */
+  readonly relationships: ReadonlyMap<string, FrozenRelationship>;
+}
+
+export interface FrozenRelationship {
+  readonly a: string;
+  readonly b: string;
+  readonly heat: number | null;
+  readonly affinity: PairValues;
+  readonly coopMemory: PairValues | null;
 }
 
 /** What the booker may see (public information only; estimates arrive in step 8). */

@@ -13,6 +13,7 @@ import {
   createWorld,
   type BookerView,
   type Card,
+  type Character,
   type CardKind,
   type FinishType,
   type MatchBooking,
@@ -62,6 +63,19 @@ export const WRESTLERS: readonly WrestlerState[] = [
   W('W14', 'Big Otis', 'heel', 1),
 ];
 
+/** Characters for every fixture person: all traits 50 (staff included), so relationship creation has traits to read. */
+const T = { start: 50, floor: 40, ceiling: 50 };
+const CH = (id: string, name: string, source: Character['source']): Character => ({
+  id, name, birthWeek: -52 * 30, source, boom: null, faceLean: 0.5, heelLean: 0.5,
+  traits: { athleticism: T, constitution: T, charisma: T, creativity: T, businessSense: T, workEthic: T, loyalty: T, ego: T },
+});
+export const CHARACTERS: readonly Character[] = [
+  ...WRESTLERS.map((w) => CH(w.id, w.name, 'veteran')),
+  CH('S-OWN', 'Owen Marsh', 'staff'),
+  CH('S-BKR', 'Bert Kincaid', 'staff'),
+  CH('S-ANN', 'Al Nolan', 'staff'),
+];
+
 export const PROMOTION: Promotion = {
   id: 'P1',
   name: 'Harbor City Wrestling',
@@ -80,7 +94,7 @@ export function fixtureWorld(opts: { week?: number; seed?: number; wrestlers?: r
   const wrestlers = opts.wrestlers ?? WRESTLERS;
   return createWorld(
     { seed: opts.seed ?? 1950, scenarioId: 'fixture-territory', engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) },
-    { week: opts.week ?? 22, towns: TOWNS, wrestlers, promotion: { ...PROMOTION, roster: wrestlers.map((w) => w.id), ...opts.promotion } },
+    { week: opts.week ?? 22, towns: TOWNS, characters: CHARACTERS, wrestlers, promotion: { ...PROMOTION, roster: wrestlers.map((w) => w.id), ...opts.promotion } },
   );
 }
 

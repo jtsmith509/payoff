@@ -4,7 +4,9 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { openStreams, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice } from '../econ/settlement';
-import type { Card, MatchBooking, MatchOutcome, Promotion, Weekday, WrestlerState } from '../model/types';
+import type { Card, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, Weekday, WrestlerState } from '../model/types';
+import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
+import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
@@ -95,6 +97,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const wrestlers: Record<string, MutableWrestler> = {};
   for (const id of Object.keys(world.wrestlers).sort()) wrestlers[id] = { ...world.wrestlers[id]! };
   let roster = [...promo0.roster].sort(byId);
+  let rels: Relationship[] = [...world.relationships]; // key-ordered
   let cash: number = promo0.cash;
   const openingCash = promo0.cash;
   let eventSeq = world.nextEventSeq;
@@ -128,6 +131,20 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   roster = roster.filter((id) => w(id).status !== 'retired');
   // (Talent arrivals: step 10. Owner decisions: step 8.)
+  const staffIds = employees({ roster, staff: promo0.staff });
+  const employed = new Set(staffIds);
+  // New pairs can only involve people not employed last week (a full pass if the world has none yet).
+  const lastWeek = new Set(employees(promo0));
+  const newcomers = world.relationships.length === 0 ? undefined : new Set(staffIds.filter((id) => !lastWeek.has(id)));
+  if (!newcomers || newcomers.size > 0) {
+    const map = new Map(rels.map((r) => [r.key, r] as const));
+    ensureRelationships(map, staffIds, world.characters, wrestlers, cal.week, rng.relationship, newcomers);
+    rels = [...map.values()].sort(byKey);
+  }
+  const relIndex = new Map<string, number>();
+  rels.forEach((r, i) => relIndex.set(r.key, i));
+  const active: number[] = []; // indices of relationships between current employees
+  rels.forEach((r, i) => { if (employed.has(r.a) && employed.has(r.b)) active.push(i); });
 
   const view: BookerView = deepFreeze({
     calendar: cal,
@@ -153,6 +170,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
     towns: world.towns.map((t) => ({ ...t })),
     ticketPrice: promo0.ticketPrice,
     dials: { ...promo0.dials },
+    relationships: new Map(
+      active.map((i) => {
+        const r = rels[i]!; // frozen: its affinity and memory objects can be shared, not copied
+        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, affinity: r.affinity, coopMemory: r.coopMemory })] as const;
+      }),
+    ),
   });
 
   // ---- show nights -----------------------------------------------------------
@@ -163,7 +186,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const appearances: Record<string, number> = {};
   const injuryLoss: Record<string, number> = {};
   const nights: NightSummary[] = [];
-  const available = (id: string): boolean => roster.includes(id) && w(id).status === 'active' && !outForWeek.has(id);
+  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean }>();
+  const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices }> = [];
+  const rosterSet = new Set(roster);
+  const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
 
   for (const night of weekNights(cal)) {
@@ -189,6 +215,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const outcome = hooks.resolveMatch({ match: m, night, frozen, rng: rng.match });
       validateOutcome(m, outcome);
       emit('match_result', night.day, m.wrestlers, { matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes, starsRaw: outcome.starsRaw });
+      const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
+      if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
+      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id });
+      if (outcome.choices) {
+        const [i, j] = m.wrestlers;
+        const ci = outcome.choices[i], cj = outcome.choices[j];
+        if (!ci || !cj) throw new Error(`tick: ${m.id}: choices must cover both wrestlers`);
+        matchChoices.push({ i, j, ci, cj });
+      }
       for (const id of m.wrestlers) {
         appearances[id] = (appearances[id] ?? 0) + 1;
         const x = w(id);
@@ -230,8 +265,38 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
 
   // ---- end of week -----------------------------------------------------------
-  // (Heat, Star Power, development, Affinity, cooperation, Do Business, estimates,
-  //  buzz, popularity and Prestige: steps 4, 6, 7.)
+  // Heat: one update per pair (spec §3.2; brief §3a). Pairs of current employees only.
+  const staffForHeat = { longTermPlanning: promo0.staff.booker.grades.longTermPlanning, framing: promo0.staff.announcer.grades.framing };
+  for (const idx of active) {
+    const r = rels[idx]!;
+    if (!r.heat) continue;
+    const k = r.key;
+    const record: PairWeek | null = pairWeeks.get(k) ?? null;
+    const h = heatWeek(r, cal.week, record, staffForHeat, c);
+    const pair = [r.a, r.b];
+    if (h.programStarted) emit('program_start', null, pair, { key: k });
+    if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null });
+    if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
+    if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
+    rels[idx] = { ...r, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek };
+  }
+  // (Star Power, development, payoffs: step 7.)
+  // Affinity (spec §3.3) and private cooperation memory (spec §3.4), in match order.
+  for (const { i, j, ci, cj } of matchChoices) {
+    const k = pairKey(i, j);
+    const idx = relIndex.get(k);
+    if (idx === undefined) throw new Error(`tick: no relationship for ${k}`);
+    const r = rels[idx]!;
+    if (!r.coopMemory) throw new Error(`tick: ${k} has no cooperation memory`);
+    // Orient the choices to the record's fixed fields: a = lower ID.
+    const [ca, cb] = i === r.a ? [ci, cj] : [cj, ci];
+    rels[idx] = {
+      ...r,
+      affinity: { a: clamp(r.affinity.a + affinityMatchDelta(ca, cb), 0, 100), b: clamp(r.affinity.b + affinityMatchDelta(cb, ca), 0, 100) },
+      coopMemory: { a: 0.9 * r.coopMemory.a + 0.1 * coopPrivate(cb), b: 0.9 * r.coopMemory.b + 0.1 * coopPrivate(ca) },
+    };
+  }
+  // (Do Business, estimates, buzz, popularity and Prestige: steps 6, 7, 8.)
   const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
   for (const id of roster) if (w(id).status !== 'suspended') post('retainer', cents(-retainerC), null, null, id);
   const staff = staffSalaries(c);
@@ -257,7 +322,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
       drift[id] = x.longevity - before;
       if (x.longevity < RETIREMENT_THRESHOLD) x.pendingRetirement = true;
     }
-    // (Promoter Loyalty, Affinity reversion, precedent and Star Power decay: steps 7, 9. Week-52 scoring: step 11.)
+    // Affinity drift and reversion (spec §3.3), both directions, current employees only.
+    for (const idx of active) {
+      const r = rels[idx]!;
+      const aa = affinityDrift(r.affinity.a, rng.relationship.normal());
+      const ab = affinityDrift(r.affinity.b, rng.relationship.normal());
+      rels[idx] = { ...r, affinity: { a: aa, b: ab }, storyAngleWeeksLeft: Math.max(0, r.storyAngleWeeksLeft - 1) };
+    }
+    // (Promoter Loyalty, precedent and Star Power decay: steps 7, 9. Week-52 scoring: step 11.)
   }
 
   // ---- ledger check: opening + Σ entries = closing, to the cent -------------
@@ -275,6 +347,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     nextEventSeq: eventSeq,
     nextLedgerSeq: ledgerSeq,
     wrestlers: Object.freeze(frozenWrestlers),
+    relationships: Object.freeze(rels.map(freezeRelationship)),
     promotion: Object.freeze(promotion),
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
@@ -353,6 +426,7 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     if (check.problems.length) throw new Error(`tick: illegal card ${card.id}: ${check.problems.join('; ')}`);
     if (check.emergency) throw new Error(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
     for (const m of card.matches) {
+      if (m.blowoff && card.kind === 'loop') throw new Error(`tick: ${m.id}: a planned blowoff belongs on a big-show card, not the loop`);
       if (ids.has(m.id)) throw new Error(`tick: duplicate match id ${m.id}`);
       ids.add(m.id);
       for (const id of m.wrestlers) {

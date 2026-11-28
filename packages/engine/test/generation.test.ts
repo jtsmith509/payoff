@@ -51,7 +51,8 @@ describe('determinism', () => {
     expect(w.rng.talent).not.toEqual(seedStream(3, 'talent'));
     expect(w.rng.belief).not.toEqual(seedStream(3, 'belief'));
     expect(w.rng.development).not.toEqual(seedStream(3, 'development'));
-    for (const untouched of ['match', 'draw', 'longevity', 'ai', 'refusal', 'relationship', 'town'] as const) {
+    expect(w.rng.relationship).not.toEqual(seedStream(3, 'relationship')); // week-0 relationships (§3.1)
+    for (const untouched of ['match', 'draw', 'longevity', 'ai', 'refusal', 'town'] as const) {
       expect(w.rng[untouched]).toEqual(seedStream(3, untouched));
     }
   });
