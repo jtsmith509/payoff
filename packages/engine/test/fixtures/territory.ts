@@ -37,8 +37,12 @@ export const TOWNS: readonly Town[] = [
 /** Fixed attendance per town for the worked week. */
 export const FIXED_ATTENDANCE: Readonly<Record<string, number>> = { 'T-A': 2_400, 'T-B': 1_500, 'T-C': 1_100, 'T-D': 700, 'T-E': 380 };
 
+const G = (value: number) => ({ value, floor: value - 15, ceiling: value + 15 });
 const W = (id: string, name: string, alignment: 'face' | 'heel', starPower: number): WrestlerState => ({
-  id, name, alignment, starPower, longevity: 60, status: 'active', pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500,
+  id, name, alignment, starPower,
+  grades: { physicality: G(50), persona: G(50), storytelling: G(50), face: G(alignment === 'face' ? 55 : 35), heel: G(alignment === 'heel' ? 55 : 35) },
+  longevity: 60, longevityStart: 60, promoterLoyalty: 50, doBusiness: 70, refusalPrecedent: 0,
+  status: 'active', pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500,
 });
 
 export const WRESTLERS: readonly WrestlerState[] = [
@@ -61,7 +65,11 @@ export const WRESTLERS: readonly WrestlerState[] = [
 export const PROMOTION: Promotion = {
   id: 'P1',
   name: 'Harbor City Wrestling',
-  staff: { ownerId: 'S-OWN', bookerId: 'S-BKR', announcerId: 'S-ANN', ownerArchetype: 'showman', ownerNegotiation: 50, ownerFinancialMgmt: 50 },
+  staff: {
+    owner: { id: 'S-OWN', archetype: 'showman', yearsInBusiness: 10, grades: { talentEvaluation: 50, negotiation: 50, promotion: 50, financialMgmt: 50, lockerRoomLeadership: 50 } },
+    booker: { id: 'S-BKR', yearsInBusiness: 10, grades: { matchMaking: 50, longTermPlanning: 50, talentEvaluation: 50, crowdReading: 50, lockerRoomMgmt: 50 } },
+    announcer: { id: 'S-ANN', yearsInBusiness: 10, grades: { framing: 50, sellingTheStory: 50, credibility: 50, damageControl: 50, starMaking: 50, promoterLoyalty: 50 } },
+  },
   roster: WRESTLERS.map((w) => w.id),
   cash: cents(1_000_000),
   dials: { production: 'normal', promotion: 'normal' },

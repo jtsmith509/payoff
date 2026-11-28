@@ -18,6 +18,12 @@ import {
 import { calendarEntry } from '../sim/calendar';
 import { cardLegalEntry, cardPositionEntry, refusalStakesEntry } from '../sim/card';
 import { injuryUnavailableEntry } from '../sim/injury';
+import { beliefEntry } from '../core/belief';
+import { generateEntry } from '../gen/character';
+import { deriveStaffEntry, deriveWrestlerEntry } from '../gen/derive';
+import { startingWorldEntry } from '../gen/world';
+import { agingEntry, devEntry } from '../dev/development';
+import { debutAlignmentEntry } from '../ai/announcer';
 import { Registry } from './registry';
 import type { AnyRegistryEntry } from './types';
 
@@ -28,14 +34,15 @@ const group = (...entries: unknown[]): readonly AnyRegistryEntry[] => entries as
  * formulaText and compute live together in the module that defines it.
  */
 export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEntry[]>> = {
-  '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry),
+  '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry, beliefEntry),
+  '2 Characters': group(generateEntry, deriveWrestlerEntry, agingEntry, deriveStaffEntry, startingWorldEntry),
   '4 Matches': group(refusalStakesEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
   ),
-  '6 Development & Ratings': group(injuryUnavailableEntry),
-  '7 AI Decision Rules': group(cardLegalEntry),
+  '6 Development & Ratings': group(devEntry, injuryUnavailableEntry),
+  '7 AI Decision Rules': group(cardLegalEntry, debutAlignmentEntry),
   '12 Definitions': group(priceValidEntry),
 };
 

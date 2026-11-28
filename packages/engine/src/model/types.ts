@@ -19,16 +19,68 @@ export interface Town {
   readonly capacity: number;
 }
 
+// ---- characters (spec §2) ---------------------------------------------------
+
+export const TRAIT_NAMES = ['athleticism', 'constitution', 'charisma', 'creativity', 'businessSense', 'workEthic', 'loyalty', 'ego'] as const;
+export type TraitName = (typeof TRAIT_NAMES)[number];
+
+/** A core trait's hidden start, floor and ceiling on 0–100. Fixed after generation in M1 (spec §2.1); the start is the trait's value. */
+export interface TraitTriple {
+  readonly start: number;
+  readonly floor: number;
+  readonly ceiling: number;
+}
+
+export type CharacterSource = 'school' | 'other' | 'veteran' | 'staff';
+
+/** A persistent person. Roles are hats: wrestler state and staff grades are kept separately, keyed by the character ID. */
+export interface Character {
+  readonly id: string;
+  readonly name: string;
+  /** Week of birth on the world's week scale (negative = before week 0). Age at week w = (w − birthWeek) / 52. */
+  readonly birthWeek: number;
+  readonly source: CharacterSource;
+  /** For "other" recruits: the per-person boom (true) or bust (false) draw (spec §2.2). */
+  readonly boom: boolean | null;
+  readonly traits: Readonly<Record<TraitName, TraitTriple>>;
+  /** Hidden alignment leans, U(0, 1) (spec §2.2). */
+  readonly faceLean: number;
+  readonly heelLean: number;
+}
+
+/** A grade with its hidden floor and ceiling (spec §1.4). Floor ≤ ceiling always (overrides O7, O8). */
+export interface BoundedGrade {
+  readonly value: number;
+  readonly floor: number;
+  readonly ceiling: number;
+}
+
+export interface WrestlerGrades {
+  readonly physicality: BoundedGrade;
+  readonly persona: BoundedGrade;
+  readonly storytelling: BoundedGrade;
+  readonly face: BoundedGrade;
+  readonly heel: BoundedGrade;
+}
+
 export type WrestlerStatus = 'active' | 'suspended' | 'retired' | 'released' | 'departed';
 
 export interface WrestlerState {
+  /** The character's ID. */
   readonly id: string;
   readonly name: string;
   readonly alignment: Alignment;
+  readonly grades: WrestlerGrades;
   /** Standing rating, ≥ 0 (spec §1.2, §6.5). */
   readonly starPower: number;
   /** Longevity grade (spec §6.4). Retirement below the F− edge (override O11). */
   readonly longevity: number;
+  /** Longevity on entry; its soft ceiling is longevityStart + 5 (spec §6.4). */
+  readonly longevityStart: number;
+  readonly promoterLoyalty: number;
+  readonly doBusiness: number;
+  /** Refusal precedent p_i (spec §4.12). */
+  readonly refusalPrecedent: number;
   readonly status: WrestlerStatus;
   /** Set when Longevity falls below the retirement threshold; takes effect at the start of next week (spec §0). */
   readonly pendingRetirement: boolean;
@@ -36,15 +88,38 @@ export interface WrestlerState {
   readonly lifetimeAppearances: number;
 }
 
-/** Fixed staff in M1 calibration runs (spec §2.4). Full staff characters arrive in step 3. */
+// ---- staff (spec §2.4) ------------------------------------------------------
+
+export interface OwnerGrades {
+  readonly talentEvaluation: number;
+  readonly negotiation: number;
+  readonly promotion: number;
+  readonly financialMgmt: number;
+  readonly lockerRoomLeadership: number;
+}
+
+export interface BookerGrades {
+  readonly matchMaking: number;
+  readonly longTermPlanning: number;
+  readonly talentEvaluation: number;
+  readonly crowdReading: number;
+  readonly lockerRoomMgmt: number;
+}
+
+export interface AnnouncerGrades {
+  readonly framing: number;
+  readonly sellingTheStory: number;
+  readonly credibility: number;
+  readonly damageControl: number;
+  readonly starMaking: number;
+  readonly promoterLoyalty: number;
+}
+
+/** Fixed staff in M1 calibration runs (spec §2.4: no aging, growth or succession). Each is a character in `World.characters`. */
 export interface StaffSet {
-  readonly ownerId: string;
-  readonly bookerId: string;
-  readonly announcerId: string;
-  readonly ownerArchetype: OwnerArchetype;
-  /** Owner grades used by costs (spec §5.6, §8). 0–100. */
-  readonly ownerNegotiation: number;
-  readonly ownerFinancialMgmt: number;
+  readonly owner: { readonly id: string; readonly archetype: OwnerArchetype; readonly yearsInBusiness: number; readonly grades: OwnerGrades };
+  readonly booker: { readonly id: string; readonly yearsInBusiness: number; readonly grades: BookerGrades };
+  readonly announcer: { readonly id: string; readonly yearsInBusiness: number; readonly grades: AnnouncerGrades };
 }
 
 export interface Dials {

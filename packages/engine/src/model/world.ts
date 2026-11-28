@@ -1,6 +1,7 @@
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
-import type { Promotion, Town, WrestlerState } from './types';
+import type { Character, Promotion, Town, WrestlerState } from './types';
+import type { EstimateRecord } from '../core/belief';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -23,16 +24,29 @@ export interface World {
   readonly nextLedgerSeq: number;
   /** The loop's towns in loop order (Town A first). */
   readonly towns: readonly Town[];
-  /** Every wrestler ever in the world, keyed by stable ID (retired and departed included). */
+  /** Every person ever in the world, keyed by stable ID (wrestlers and staff; retired and departed included). */
+  readonly characters: Readonly<Record<string, Character>>;
+  /** Wrestler state for every character who has wrestled, keyed by character ID. */
   readonly wrestlers: Readonly<Record<string, WrestlerState>>;
+  /** Unsigned prospects available to sign (spec §9; arrivals from step 10). */
+  readonly talentPool: readonly string[];
+  /** Persistent estimate errors per (observer, target, attribute) (spec §1.6). */
+  readonly estimates: Readonly<Record<string, EstimateRecord>>;
+  readonly nextCharacterSeq: number;
   readonly promotion: Promotion | null;
 }
 
 export interface Territory {
   readonly week?: number;
   readonly towns: readonly Town[];
+  readonly characters?: readonly Character[];
   readonly wrestlers: readonly WrestlerState[];
   readonly promotion: Promotion;
+  readonly talentPool?: readonly string[];
+  readonly estimates?: Readonly<Record<string, EstimateRecord>>;
+  /** Overrides the shell's RNG state (generation advances the streams before week 0). */
+  readonly rng?: World['rng'];
+  readonly nextCharacterSeq?: number;
 }
 
 /** Builds week 0. The identity is copied and frozen, so later edits to the caller's object can't change the world. */
@@ -52,7 +66,11 @@ export function createWorldShell(identity: RunIdentity): World {
     nextEventSeq: 1,
     nextLedgerSeq: 1,
     towns: Object.freeze([]),
+    characters: Object.freeze({}),
     wrestlers: Object.freeze({}),
+    talentPool: Object.freeze([]),
+    estimates: Object.freeze({}),
+    nextCharacterSeq: 1,
     promotion: null,
   });
 }
@@ -67,19 +85,35 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
   const wrestlers: Record<string, WrestlerState> = {};
   for (const w of territory.wrestlers) {
     if (wrestlers[w.id]) throw new Error(`createWorld: duplicate wrestler id ${w.id}`);
-    wrestlers[w.id] = Object.freeze({ ...w });
+    wrestlers[w.id] = deepFreezeCopy(w);
   }
   for (const id of territory.promotion.roster) if (!wrestlers[id]) throw new Error(`createWorld: roster id ${id} has no wrestler`);
   if (territory.towns.length !== 5) throw new Error(`createWorld: the loop needs 5 towns, got ${territory.towns.length}`);
   const week = territory.week ?? 0;
   if (!Number.isSafeInteger(week) || week < 0) throw new Error(`createWorld: week must be a non-negative integer, got ${week}`);
+  const characters: Record<string, Character> = {};
+  for (const ch of territory.characters ?? []) {
+    if (characters[ch.id]) throw new Error(`createWorld: duplicate character id ${ch.id}`);
+    characters[ch.id] = deepFreezeCopy(ch);
+  }
   return Object.freeze({
     ...shell,
     week,
+    rng: territory.rng ?? shell.rng,
     towns: Object.freeze(territory.towns.map((t) => Object.freeze({ ...t }))),
+    characters: Object.freeze(characters),
     wrestlers: Object.freeze(wrestlers),
+    talentPool: Object.freeze([...(territory.talentPool ?? [])].sort()),
+    estimates: Object.freeze({ ...(territory.estimates ?? {}) }),
+    nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,
     promotion: Object.freeze({ ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
   });
+}
+
+function deepFreezeCopy<T>(o: T): T {
+  if (o === null || typeof o !== 'object') return o;
+  const copy = (Array.isArray(o) ? o.map((v) => deepFreezeCopy(v)) : Object.fromEntries(Object.entries(o).map(([k, v]) => [k, deepFreezeCopy(v)]))) as T;
+  return Object.freeze(copy);
 }
 
 /**
