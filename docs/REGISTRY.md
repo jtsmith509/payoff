@@ -554,8 +554,8 @@ Boundary cases: 3
 ALIGN_MULT = 0.70 + 0.60 × sqrt(Heel_h/100 × Face_f/100);  same-alignment match 0.85
 HEAT_MULT = Heat ^ HEAT_MULT_EXP
 f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_opt opener 8 → main 20 min;  t_stamina = 10 + 25 × mean(Phys)/100
-position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping provisional D38]
-f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [provisional D39]
+position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping: override O36]
+f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [override O37]
 f_hype = 1 + 0.06 × (h_m × N − 1) (+0.05 in a story angle), clamp [0.95, 1.25];  BUILD = f_time × f_position × f_prod × f_hype
 ```
 
@@ -577,7 +577,7 @@ Boundary cases: 4
 ```
 f_m, p_m, h_m ≥ 0, each Σ_m = 1 across the night's card
 default: share_m = w_pos(m) / Σ w_pos;  a booker may concentrate them (e.g. on the main event)
-after a mid-week drop, each resource is rescaled over the remaining matches  [provisional D40]
+after a mid-week drop, each resource is rescaled over the remaining matches  [override O38]
 ```
 
 Constants: none.

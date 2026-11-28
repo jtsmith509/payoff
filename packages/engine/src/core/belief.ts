@@ -68,7 +68,7 @@ export class EstimateBook {
   /**
    * Add observations: every record whose target worked gains that many matches
    * seen (n_obs). In M1a every observer sees every match the promotion runs
-   * [provisional D42].
+   * [override O40].
    */
   observe(matchesWorked: Readonly<Record<string, number>>): void {
     for (const [key, r] of this.recs) {

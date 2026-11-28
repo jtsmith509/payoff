@@ -9,48 +9,42 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D38–D45** (raised in step 5; provisional rules are in place and tested). Everything through step 4 has been decided by the designer (2026-11-27 and 2026-11-28).
+**Open items: none.** Everything raised through step 5 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
-### Open: raised in step 5 (provisional rules in place)
+### Decided by the designer: step 5 items (2026-11-28)
 
-**D38. Optimal match length and position multiplier by slot** — spec §4.6. *Affects every match's quality.*
-- Ambiguity: t_opt is given only as "opener 8 → main 20 min"; the position multiplier has five steps (opener, lower, middle, semi, main) for six slots.
-- Provisional: t_opt is evenly spaced by slot (opener 8, 5th 10.4, 4th 12.8, 3rd 15.2, semi 17.6, main 20 minutes). Position multiplier: opener 0.95, 5th and 4th "lower" 0.98, 3rd "middle" 1.00, semi 1.05, main 1.10. With the short-card labels (O17), a 4-match card is opener / 3rd / semi / main.
+All eight confirmed the provisional rule already implemented and tested in step 5, so no code changed.
 
-**D39. How the production dial enters f_prod** — spec §4.6. *Affects match quality and the production dial's value.*
-- Ambiguity: "f_prod = 1 + 0.08 × (p_m × N_matches − 1) × dial (0.95 / 1.00 / 1.05)". Read literally, the dial multiplies only the increment, which is zero for an evenly shared match, so the dial would do nothing under default allocation.
-- Options: (a) the dial multiplies the whole factor: (1 + 0.08 × (p_m N − 1)) × dial; (b) the literal reading.
-- Provisional: (a). Clamped to [0.9, 1.25] after the dial.
+**D38. Match length and position multiplier by slot** — spec §4.6.
+**Decision:** even spacing. t_opt: opener 8, 5th 10.4, 4th 12.8, 3rd 15.2, semi 17.6, main 20 minutes. Position multiplier: opener 0.95, 5th and 4th ("lower") 0.98, 3rd ("middle") 1.00, semi 1.05, main 1.10. → override O36.
 
-**D40. Allocation after a mid-week drop** — spec §4.7. *Affects match quality on short cards.*
-- Provisional: with the default allocation, shares are recomputed from w_pos on the shrunken card. With a booker's custom allocation, each resource is rescaled over the surviving matches to sum to 1 again (split evenly if they had none).
+**D39. The production dial** — spec §4.6.
+**Decision:** the dial scales the whole factor: f_prod = (1 + 0.08 × (p_m N − 1)) × dial, then clamped to [0.9, 1.25]. → override O37.
 
-**D41. Execution skill for individual performance** — spec §4.10. *Affects performance (Star Power and wrestler scores from step 7).*
-- Ambiguity: perf_i uses skewed_noise(s_i), but s_i isn't defined; the match uses s = 0.8 × mean(Story)/100 + 0.2 × MatchMaking/100.
-- Provisional: s_i = 0.8 × Story_i/100 + 0.2 × MatchMaking/100 (the match formula with i's own Storytelling).
+**D40. Allocation after a mid-week drop** — spec §4.7.
+**Decision:** default allocation is recomputed from slot weights on the smaller card; a custom allocation is rescaled over the surviving matches, keeping their proportions. → override O38.
 
-**D42. The announcer's grade estimates and who observes** — spec §1.6, §4.5, §7. *Affects call/sell choices and every AI estimate.*
-- Ambiguity: §4.5's decision uses Qbase_k, and §7 says all AI uses its own estimates; but §1.6 gives the announcer's skill only for alignment aptitudes (Framing). It also doesn't say who counts as having "seen" a match for n_obs.
-- Provisional: the announcer estimates the pair's Physicality, Storytelling and Persona with skill Framing/100 and decides from those estimates (tested: changing true grades with fixed estimates leaves his choices unchanged). In M1a every observer sees every match the promotion runs, so n_obs grows by each wrestler's matches worked, counted at the end of the week.
+**D41. Execution skill for individual performance** — spec §4.10.
+**Decision:** s_i = 0.8 × Story_i/100 + 0.2 × MatchMaking/100. → override O39.
 
-**D43. Selling in an unfocused match** — spec §4.5. *Affects buzz (step 6) and the owner–announcer Affinity.*
-- Ambiguity: "Unfocused matches (f_m = 0): booth_k = 0.95 regardless of choice."
-- Provisional: the announcer still makes his call/sell choice; a sell still counts for plug value and promoter Affinity; the multiplier is 0.95 either way.
+**D42. The announcer's estimates and who observes** — spec §1.6, §4.5, §7.
+**Decision:** the announcer estimates Physicality, Storytelling and Persona with skill Framing/100 and decides call/sell from those estimates. In M1a every observer (owner, booker, announcer, public) sees every match the promotion runs; n_obs grows by matches worked, counted at end of week. → override O40.
 
-**D44. Segments** — spec §4.11, brief §3a. *Affects heat now; Persona and Star Power from step 7.*
-- Provisional:
-  - A segment features a wrestler (and optionally a target) who are booked in a match on the same card. It runs before that night's matches, when both are on tonight's card.
-  - A segment with a target adds to that pair's heat chapter (§3.2) once for the week.
-  - Segments earn no extra pay; their Persona (+0.04 × Charisma/100) and Star Power exposure effects arrive with step 7.
+**D43. Selling in an unfocused match** — spec §4.5.
+**Decision:** the announcer still chooses; a sell still counts for plug value and promoter Affinity; the multiplier is 0.95 either way. → override O41.
 
-**D45. Blown-finish shocks: timing and order** — spec §4.9, §6.3, brief §3a. *Affects Affinity and Do Business.*
-- Provisional:
-  - The no contest, the 2.0★ cap and the event happen on the night.
-  - The Affinity shocks are applied at end of week in match order, after that match's §3.3 change: victim toward offender −20, both ways if both competed; booker and owner toward each offender −25.
-  - The offender's Do Business −35 follows, clamped to [0, 100]; step 7's per-match Do Business update will slot in before it, as §6.3 orders.
-  - The buzz hit (−0.10, softened by Damage Control) arrives with step 6.
+**D44. Segments** — spec §4.11.
+**Decision:** segments feature wrestlers booked in a match on the same card, run before that night's matches when everyone in them is on tonight's card, add to the pair's heat chapter once that week, and earn no extra pay. → override O42.
+
+**D45. Blown-finish shocks** — spec §4.9, §6.3, brief §3a.
+**Decision:**
+- On the night: the no contest, the 2.0★ cap and the event.
+- At end of week, in match order after that match's §3.3 change: the Affinity shocks (victim toward offender −20, both ways if both competed; booker and owner toward each offender −25), then the offender's Do Business −35.
+- Owner recovery decisions (step 9) still follow the night (O5).
+
+→ override O43.
 
 ### Decided by the designer: step 4 items (2026-11-28)
 

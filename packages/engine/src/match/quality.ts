@@ -114,9 +114,9 @@ export function heatMult(heat: number, c: Constants): number {
   return Math.pow(heat, c.HEAT_MULT_EXP);
 }
 
-/** Optimal match length by card position: opener 8 → main 20 minutes, evenly spaced by position rank [provisional D38]. */
+/** Optimal match length by card position: opener 8 → main 20 minutes, evenly spaced by position rank [override O36]. */
 const T_OPT: Readonly<Record<PositionLabel, number>> = { opener: 8, fifth: 10.4, fourth: 12.8, third: 15.2, semi: 17.6, main: 20 };
-/** Position multiplier: opener 0.95 · lower 0.98 · middle 1.00 · semi 1.05 · main 1.10 (5th and 4th are "lower", 3rd is "middle") [provisional D38]. */
+/** Position multiplier: opener 0.95 · lower 0.98 · middle 1.00 · semi 1.05 · main 1.10 (5th and 4th are "lower", 3rd is "middle") [override O36]. */
 const F_POS: Readonly<Record<PositionLabel, number>> = { opener: 0.95, fifth: 0.98, fourth: 0.98, third: 1.0, semi: 1.05, main: 1.1 };
 /** Production dial multiplier (spec §4.6): 0.95 / 1.00 / 1.05. */
 const PROD_DIAL: Readonly<Record<DialLevel, number>> = { low: 0.95, normal: 1, high: 1.05 };
@@ -136,7 +136,7 @@ export function fTime(minutes: number, label: PositionLabel, meanPhysicality: nu
   return length * (minutes > stamina ? Math.exp(-(minutes - stamina) / 10) : 1);
 }
 
-/** f_prod = (1 + 0.08 × (p_m × N − 1)) × dial, clamped [0.9, 1.25]  [provisional D39: the dial scales the whole factor]. */
+/** f_prod = (1 + 0.08 × (p_m × N − 1)) × dial, clamped [0.9, 1.25]  [override O37: the dial scales the whole factor]. */
 export function fProd(share: number, matchCount: number, dial: DialLevel): number {
   return clamp((1 + 0.08 * (share * matchCount - 1)) * PROD_DIAL[dial], 0.9, 1.25);
 }
@@ -169,8 +169,8 @@ export const multipliersEntry = defineEntry<{ face: number; heel: number; same: 
     'ALIGN_MULT = 0.70 + 0.60 × sqrt(Heel_h/100 × Face_f/100);  same-alignment match 0.85',
     'HEAT_MULT = Heat ^ HEAT_MULT_EXP',
     'f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_opt opener 8 → main 20 min;  t_stamina = 10 + 25 × mean(Phys)/100',
-    'position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping provisional D38]',
-    'f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [provisional D39]',
+    'position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping: override O36]',
+    'f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [override O37]',
     'f_hype = 1 + 0.06 × (h_m × N − 1) (+0.05 in a story angle), clamp [0.95, 1.25];  BUILD = f_time × f_position × f_prod × f_hype',
   ].join('\n'),
   constants: ['HEAT_MULT_EXP'],

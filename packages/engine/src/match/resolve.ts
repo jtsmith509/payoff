@@ -97,7 +97,7 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   // §4.10 individual performance (own grades, own choices against the opponent's).
   const perfOf = (g: WorkGrades, mine: boolean[], theirs: boolean[]) => {
     const solo = qbaseSolo(g);
-    const si = clamp(0.8 * (g.storytelling / 100) + 0.2 * (booker.matchMaking / 100), 0, 1); // [provisional D41]
+    const si = clamp(0.8 * (g.storytelling / 100) + 0.2 * (booker.matchMaking / 100), 0, 1); // [override O39]
     let sum = 0;
     PHASES.forEach((_, k) => { sum += PHASE_WEIGHTS[k]! * solo[k]! * perfMult(mine[k]!, theirs[k]!) * boothK[k]!; });
     return sum * ALIGN * (1 + skewedNoise(si, c, ctx.rng));

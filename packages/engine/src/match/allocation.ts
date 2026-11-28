@@ -32,7 +32,7 @@ export function checkAllocation(shares: readonly AllocationShare[]): string[] {
 
 /**
  * Shares for the matches still on the card after a mid-week drop: each resource
- * rescaled over the survivors to sum to 1 again [provisional D40]. A resource
+ * rescaled over the survivors to sum to 1 again [override O38]. A resource
  * the survivors had none of is split evenly.
  */
 export function renormalize(shares: readonly AllocationShare[]): AllocationShare[] {
@@ -51,7 +51,7 @@ export const allocationEntry = defineEntry<{ labels: PositionLabel[] }, number[]
   formulaText: [
     'f_m, p_m, h_m ≥ 0, each Σ_m = 1 across the night\'s card',
     'default: share_m = w_pos(m) / Σ w_pos;  a booker may concentrate them (e.g. on the main event)',
-    'after a mid-week drop, each resource is rescaled over the remaining matches  [provisional D40]',
+    'after a mid-week drop, each resource is rescaled over the remaining matches  [override O38]',
   ].join('\n'),
   constants: [],
   compute: ({ labels }: { labels: PositionLabel[] }, c: Constants) => defaultAllocation(labels, c).map((s) => s.focus),

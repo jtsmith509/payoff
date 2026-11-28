@@ -193,7 +193,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // The announcer's estimates of grades (§1.6), for his call/sell decisions; errors drawn lazily on `belief`.
   const book = new EstimateBook(world.estimates, rng.belief);
   const annId = promo0.staff.announcer.id;
-  const annSkill = promo0.staff.announcer.grades.framing / 100; // [provisional D42]
+  const annSkill = promo0.staff.announcer.grades.framing / 100; // [override O40]
   // Within a week his estimates can't change (frozen truth; exposure counted at week's end), so memoize them.
   const estCache = new Map<string, number>();
   const announcerEstimate = (id: string, grade: 'physicality' | 'storytelling' | 'persona'): number => {
