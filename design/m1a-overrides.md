@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v17)
+# Payoff — M1a Overrides (v18)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -228,6 +228,12 @@ A new override needs the designer's confirmation and a version bump of this file
 **O86. Do Business, refusals and double-crosses (T4).** `DB_RATE` = 0.001 (spec 0.01: §6.3's per-match rate), `REFUSAL_R0` = −3.75 (spec −6), `DOUBLE_CROSS_D0` = −0.5 (spec −1.5). `DB_FINISH_MULT` keeps the spec's 10×. The formulas are unchanged.
 
 **O87. Costs (T5).** Every fixed and per-show cost in §5.6 ×5: `RETAINER_WEEKLY` $75 (spec $15), `STAFF_BOOKER_WEEKLY` $750 ($150), `STAFF_ANNOUNCER_WEEKLY` $375 ($75), `OVERHEAD_WEEKLY` $500 ($100), `TRAVEL_PER_CREW` $15 ($3), `PRODUCTION_PER_SHOW` $100 ($20), `PROMOTION_SPEND_LOW/NORMAL/HIGH` $125/$375/$1,000 ($25/$75/$200), `RENT_PER_SHOW` $250 ($50; the 10% gate share is unchanged). `PROMO_BASE` ×5 with them ($375, from D13's $75) so promotion buys the same draw. Payoff percentages, concessions, prices, demand and starting cash are unchanged.
+
+**O88. Disclosed facts (D85).** The event log is the simulation's truth. Nothing player- or character-facing (news media, the inbox, a future scouting view) reads it directly; it reads **facts** disclosed from it (`sim/disclosure.ts`). Every event records its town and show occurrence (`W<week>-<day>`). Every event type has a disclosure policy giving zero or more facts, each with an audience (public · office · involved), the people it's about, its firsthand witnesses, whether the crowd saw it, its source, whether it is presented in character, and content limited to what that audience could know. Events with no fact (refusal rolls, double-cross decisions, heat) are known to no one in the world. A match discloses its result publicly; the booked finish reaches the office only when someone broke it. One incident is reported once. Amends design doc §23 (media and inbox read facts, not the log) and brief §3.5.
+
+**O89. Do Business as the player sees it (D86).** O68 stands for the M1a AI: Do Business is an exact 0–100 number, used by the owners' refusal responses. From the owner prototype on, the player and the AI owners see a **reliability band** (for example reliable · some doubts · trouble) plus **dated examples** they could know (from facts: "worked all three dates", "refused a finish, Town C, week 40"). The exact number stays internal, for the simulation and calibration.
+
+**O90. Television in the starting era (D88).** Amends design doc §23: early television exists in the 1950s. A territory may start without its own TV slot while a nearby station or a syndicated show already makes outside wrestlers known in some towns, modelled as a station footprint plus an occasional billed appearance or preview. No TV business system (production, rights) until later eras. Promoter-published wrestling magazines fit the 1950s; insider newsletters that reveal booking plans to fans belong to later eras.
 
 ## Amendment to the brief's worked week (§3a)
 

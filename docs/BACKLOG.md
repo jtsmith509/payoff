@@ -10,6 +10,8 @@ Each era (and possibly each territory or promotion) carries letter-graded attrib
 
 These would weight existing formulas (e.g., the phase grade weights in match quality, the appeal terms, buzz from finishes) by era, so the same wrestler draws and rates differently in different eras. They also give the news media and inbox (design doc §23) data to talk about.
 
+*Caution from the Codex design audit (2026-11-28):* a single Suspension of Disbelief grade (and design doc §7's era-only kayfabe assumption) would flatten very different reactions into one number. Skeptical fans could still enjoy a feud; an exposure story hurts trust in the promoter more than interest in the show. Grade the era's defaults, but let towns and outlets vary around them (item 7).
+
 ## 2. Show time as a limiting resource (raised 2026-11-28)
 
 Every show gets a fixed running time, set by era, promotion size and show type (house show vs TV vs big show). The booker must fit everything into it:
@@ -20,7 +22,9 @@ The booker allocates minutes and can't go over. This turns time into a real trad
 
 ## 3. A first-class name and place generator (raised 2026-11-28; started in parallel with step 8)
 
-The generator should produce high-quality, varied, never-nonsensical names: people (coherent first and last names, e.g. never "Jose Wong"), ring names, nicknames, arena and venue names, promotion names, show and event names, and match and feud names. Rules:
+The generator should produce high-quality, varied names that fit their characters: people, ring names, nicknames, arena and venue names, promotion names, show and event names, and match and feud names. Rules:
+- **A name must fit the character's own biography and chosen ring name** (family origin, region, era). Mixed-heritage names are allowed when the biography supports them; what's rejected is a name that contradicts its own biography. (Reframed 2026-11-28 after the Codex design audit, D87: the earlier rule, "coherent first and last names, e.g. never 'Jose Wong'", would have rejected real mixed-heritage names on sight.)
+- Keep a person's identity separate from his billed persona and from how the crowd receives it.
 - Never use real people or real organizations (no real wrestlers, promoters, promotions or named arenas).
 - Invented organizations and regions are fine; real cities may be used.
 - Not repetitive across a world or across worlds.
@@ -32,15 +36,15 @@ Status: being built as a standalone module (`packages/engine/src/gen/naming/`) o
 A letter-graded "talent scout" / "talent recognition" skill that reduces the fog of war, alone or combined with other skills.
 
 - **What it does:** shrinks estimate error (spec §1.6). It could act on the estimate error σ directly, speed up how fast an observer learns from watching (n_obs), or extend to hidden values estimates don't cover today (ceilings, potential; ceiling inference is M1b).
-- **How it develops:** it grows when you push underrated high-potential wrestlers: you trusted your eye over the consensus, and the wrestler's true ceiling proves you right. It falls when you push unknown quantities with low ceilings: you backed someone the evidence didn't support, and he topped out.
+- **What it is (reframed 2026-11-28 after the Codex design audit, D87):** skill at *judging evidence*: how much an observer learns from a given match, reference or rumour, how well he discounts interested or second-hand sources, and how much he knows that a piece of evidence can't tell him (a short TV bout shows crowd connection, not stamina or reliability).
+- **How it develops:** with exposure and experience (matches watched, references weighed, territories worked), **never** by checking guesses against the hidden ceiling. The earlier idea (it grows when an underrated wrestler you pushed proves you right) is dropped: scoring a scout against hidden truth turns progression into an oracle that leaks true values, and confuses successful development with successful scouting.
 - **Hooks in M1a:**
   - the estimate model (`core/belief.ts`): σ0 = 20 × (1.2 − skill);
   - the owner's and booker's Talent Evaluation grades, which are fixed in M1 (spec §2.4);
-  - "push", which can be measured from card position, focus share and wins over a window;
-  - "underrated", which is the gap between the true grade or ceiling and the public or consensus estimate at the time of the push.
+  - the disclosed facts (O88): each received fact can inform specific attributes, weighted by access, source and relevance (see item 7).
 - **Design questions:**
   - who holds it (owner, booker, a new scout role);
-  - how "proved right" is judged, and over what horizon (ceilings reveal slowly);
+  - which attributes each kind of evidence can inform, and how much;
   - whether it can be gamed;
   - how it interacts with Talent Evaluation (replace it, or sit on top of it).
 
@@ -64,3 +68,29 @@ Build the game once with web technology and ship it two ways: a browser version 
 - Put saving behind one small interface: browser storage (IndexedDB) on the web, real files on desktop. That is the only real platform difference for this game.
 - Keep Steam-specific features (achievements, cloud saves) behind an optional platform layer, so the web build runs without them.
 - No accounts or backend needed for either phase. Only shared leaderboards or online features would need one (for example Supabase's free tier). A custom domain is optional (about $10–15 a year).
+
+## 6. Territory-era fidelity (from the Codex design audit, 2026-11-28)
+
+Codex audited the design against how the territory era worked. Its verdict: the touring loop, nightly settlement, local goodwill and the split between the planned finish and what happens in the ring are a strong foundation. The essential loop it named is to keep a town's date, assemble a card people will pay for, deliver what was promised, and keep enough goodwill and trust to return. Gaps, by milestone (confidence as Codex rated the history):
+
+- **The booking office as a business relationship** (missing; high). One recurring date agreement and one outside booking contact, each bringing decisions by call or letter: a visitor offered, a return booking demanded, a venue reconsidering the date. *First beta;* full alliance and rival simulation later.
+- **Talent moves through people, dates and trust** (underdeveloped; high). Introduce one prospect through a named referral (*owner prototype*). Then outside offices offer "three dates, terms and a reference" with a reply deadline; departures get a cause the owner could learn; keeping your word decides whether a contact calls again (*first beta*).
+- **The visiting champion as a scarce date** (underdeveloped; high). A one-night visit with fee, date, opponent approval and a protected result, built around a credible local challenger; title recognition can differ by market. *First beta, after the local belt works.*
+- **Gimmicks and match variety** (misdeveloped; high for existence, medium for frequency). Angles with a public action and consequence (a challenge, an advertised stipulation, a promised rematch); the booker proposes the presentation and the announcer sells it (*owner prototype*). One tag format and time-limit draws or falls; a bout's announced time limit is a promise to the audience, separate from total show time (item 2). Managers and divisions as regional attractions (*first beta*).
+- **Local variation in pay, travel, venues and commissions** (underdeveloped; medium). Keep today's settlement as a scenario default, not as a claim about period practice. Add one consequential venue term, a visiting worker's negotiated minimum, and a jurisdiction rule where relevant (a commission notice can change a referee, impose a fee or affect a date). *First beta.*
+- **Locker-room credibility is not cooperation** (underdeveloped; medium). Separate who can handle a legitimate contest, who is trusted to protect a colleague, and who reliably honours a finish. A peer reference or conflicting locker-room account behind one booking decision (*owner prototype*). Avoid a universal toughness grade or making coercive discipline the default route to a reliable roster.
+- **Social history and access** (missing; high). Original workers, promoters and fans with agency and credible access constraints; documented barriers placed on institutions, venues and routes, not on people's abilities. Women and Black performers present in the era, not erased by a narrow starting roster. *First beta.*
+
+Codex's sources (period newspapers, court records, archive finding aids) are cited in its audit report of 2026-11-28.
+
+## 7. Information channels and the owner's view (from the Codex design audit, 2026-11-28)
+
+The audit's main finding: Payoff models the economics of touring but not how a territory learns what happened. Decided so far: disclosed facts in M1a (D85, O88), Do Business as a band plus dated record for the player (D86, O89), early TV as a footprint (D88, O90). Still to build, by milestone:
+
+- **Owner prototype: three channels for one incident.** Channels as data (era and market availability, sender and recipients, reach, delay, claim types, reliability by claim type, editorial bias, framing). An item = source + claim + fact reference + published and delivered times; prose rendered from the item. One fictional no contest should produce: the sports page (no decision, the promoter's announced rematch), the booker's memo (the planned finish, who saw the deviation, the decision needed), and a phone message from another office with a conflicting account. At least one choice must matter before more channels are added. Player and AI owners get the same permission and receipt rules.
+- **Period channels to model:** live show and word of mouth; locker-room talk and the road grapevine; booking-office calls, letters and telegrams; the newspaper sports desk, the paid ad and the arena program (three sources: two promoter-controlled, one independent); wrestling and boxing periodicals (promoter-published ones are publicity); local radio and early TV; commission notices. Insider newsletters belong to later eras.
+- **M1b: beliefs update on receipt.** Each received claim informs specific attributes, weighted by firsthand access, source reliability, relevance, age and corroboration. A story repeated by several outlets counts as one originating report. Old estimates are marked stale. Mail arrives before owner decisions, urgent messages at the show boundary, post-show coverage before the next affected booking. A report can change a future choice, never a gate already counted.
+- **First beta: reach and consequences.** Advance coverage of an attraction adds awareness in the towns it reaches. A credible reference changes a worker's willingness to accept terms. A rumour moves an estimate or prompts a conversation; Promoter Loyalty changes only when the worker hears the claim or experiences the conduct himself. An exposure story separates interest in the show from trust in the promoter. One incident is charged once, however many outlets reprint it.
+- **What the owner never sees:** exact ceilings, private thoughts, hidden relationships, unseen incidents, the probabilities the simulation used. Star ratings, if shown in playtests, are labelled as game feedback and kept off the in-world sports page.
+- **The web build renders the owner's view from the start** (item 5), with diagnostic truth available to developers only.
+- **Event fields still to add when their systems arrive:** public announcements and corrections (before news depends on them), offers, references, official notices and obligations; billed identity on the date, so old articles keep the right ring name.

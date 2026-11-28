@@ -25,7 +25,7 @@ pnpm gen:docs    # regenerate docs/REGISTRY.md and packages/constants/constants.
 pnpm sim run --seed 7 --years 30
 ```
 
-Runs one seed on the real AI and writes a **full trace** to `out/seed-7/`: `shows.csv`, `matches.csv`, `characters.csv` (weekly snapshots with each observer's estimates), `relationships.csv`, `refusals.csv`, `ledger.csv` (cents), `events.jsonl` and `summary.json` (with a closing-state digest for every week), plus `runtime.json` (Node/V8 version, platform, arch).
+Runs one seed on the real AI and writes a **full trace** to `out/seed-7/`: `shows.csv`, `matches.csv`, `characters.csv` (weekly snapshots with each observer's estimates), `relationships.csv`, `refusals.csv`, `ledger.csv` (cents), `events.jsonl` (the truth log), `facts.jsonl` (what each event discloses and to whom: public, the office, or only those involved) and `summary.json` (with a closing-state digest for every week), plus `runtime.json` (Node/V8 version, platform, arch).
 
 ```bash
 pnpm sim run --seeds 1-100 --years 30 --mode summary

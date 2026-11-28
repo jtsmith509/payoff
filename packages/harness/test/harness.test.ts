@@ -186,3 +186,11 @@ describe('M1a review #3: the report derives its claims from the data and identif
     expect(reportIdentity(md.replace(constantsHash(C), constantsHash(C).slice(0, 16) + '…'))).toBeNull();
   });
 });
+
+describe('report direction survives a JSON round-trip', () => {
+  it('a measure with no upper limit still misses "too short" after metrics.json is read back', () => {
+    const a: Aggregate = { seeds: 1, territoryYears: 1, evidence: {}, metrics: [{ id: 'career_p90', title: 'p90', target: '≥ 25 years', measured: '22.8 years', basis: 'b', status: 'misses', values: { p90: 22.8 }, bounds: { key: 'p90', lo: 25, hi: null } }] };
+    const back = JSON.parse(JSON.stringify(a)) as Aggregate;
+    expect(diagnose(back, []).map((s) => s.title)).toEqual(['Careers to retirement: the 90th percentile is too short']);
+  });
+});

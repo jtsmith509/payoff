@@ -3,8 +3,9 @@ import type { Weekday } from '../model/types';
 
 /**
  * Append-only event log entries (brief §3.5). Every meaningful happening is a
- * typed event with week, night, participants and values. The future news media
- * and inbox read this log.
+ * typed event with week, night, place, participants and values. The log is the
+ * simulation's truth: the news media, the inbox and character-facing views read
+ * the facts disclosed from it (`sim/disclosure.ts`), never the log itself [override O88].
  */
 export type EventType =
   | 'week_start'
@@ -46,6 +47,10 @@ export interface SimEvent {
   readonly week: number;
   /** The show night, or null for start- and end-of-week events. */
   readonly day: Weekday | null;
+  /** The town of that night's show, or null for start- and end-of-week events [override O88]. */
+  readonly townId: string | null;
+  /** The show occurrence, `W<week>-<day>` (one show a night), or null [override O88]. */
+  readonly showId: string | null;
   readonly type: EventType;
   /** Character IDs involved, sorted. */
   readonly participants: readonly string[];

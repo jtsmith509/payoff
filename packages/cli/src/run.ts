@@ -2,7 +2,8 @@
  * `sim run` (brief §7): generate a world from a seed, run it to the horizon (or
  * a fold) on the real AI, and write the outputs for one of two modes:
  *   full     shows.csv, matches.csv, characters.csv (weekly, incl. estimates), relationships.csv,
- *            refusals.csv, ledger.csv, events.jsonl, summary.json
+ *            refusals.csv, ledger.csv, events.jsonl (the truth log), facts.jsonl (what each event discloses,
+ *            and to whom [override O88]), summary.json
  *   summary  summary.json (and a row for the run's harness.csv)
  * Both modes also write runtime.json (the Node/V8 version, platform and arch), which, like benchmark.json, is
  * not part of the byte-identical set.
@@ -81,6 +82,7 @@ class Trace {
   readonly refusals: CsvWriter;
   readonly ledger: CsvWriter;
   readonly events: JsonlWriter;
+  readonly facts: JsonlWriter;
   constructor(dir: string, id: RunIdentity) {
     this.shows = new CsvWriter(dir, 'shows.csv', ['week', 'year', 'week_of_year', 'day', 'town_id', 'card_id', 'kind', 'matches', 'emergency', 'capacity', 'attendance', 'occupancy', 'price_cents', 'gate_cents', 'concessions_cents', 'payoff_pool_cents', 'rent_cents', 'travel_cents', 'production_cents', 'net_cents', 'appeal', 'demand', 'buzz', 'popularity', 'booth_phases', 'sells'], id);
     this.matches = new CsvWriter(dir, 'matches.csv', ['week', 'day', 'town_id', 'card_id', 'card_kind', 'match_id', 'position', 'index', 'match_count', 'wrestler_a', 'wrestler_b', 'booked_winner', 'booked_finish', 'booked_minutes', 'blowoff', 'winner', 'finish', 'minutes', 'focus', 'production', 'hype', 'choices_a', 'choices_b', 'booth', 'm_out', 'stars_raw', 'stars_display', 'perf_a', 'perf_b', 'offenders', 'sells'], id);
@@ -94,9 +96,10 @@ class Trace {
     this.refusals = new CsvWriter(dir, 'refusals.csv', ['week', 'card_id', 'match_id', 'wrestler', 'opponent', 'stakes', 'p', 'refused', 'response', 'outcome', 'cost_cents', 'decision_day', 'double_cross', 'recovery'], id);
     this.ledger = new CsvWriter(dir, 'ledger.csv', ['seq', 'week', 'day', 'town_id', 'account', 'amount_cents', 'party'], id);
     this.events = new JsonlWriter(dir, 'events.jsonl', id);
+    this.facts = new JsonlWriter(dir, 'facts.jsonl', id);
   }
   close(): void {
-    for (const w of [this.shows, this.matches, this.characters, this.relationships, this.refusals, this.ledger, this.events]) w.close();
+    for (const w of [this.shows, this.matches, this.characters, this.relationships, this.refusals, this.ledger, this.events, this.facts]) w.close();
   }
 
   week(r: TickResult): void {
@@ -176,6 +179,7 @@ class Trace {
     }
     for (const e of r.ledger) this.ledger.row({ seq: e.seq, week: e.week, day: e.day, town_id: e.townId, account: e.account, amount_cents: e.amount, party: e.party });
     for (const e of r.events) this.events.line(e);
+    for (const f of r.facts) this.facts.line(f);
   }
 }
 
