@@ -9,13 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadPinnedConstants } from '@payoff/constants';
 import { generateWorld, worldHash } from '@payoff/engine';
-import { fingerprint, harnessRow, identityLine, parseSeeds, replay, runIdentity, runWorld } from '../src';
+import { closingDigest, fingerprint, harnessRow, identityLine, parseSeeds, replay, runIdentity, runWorld } from '../src';
 
 const C = loadPinnedConstants();
 const root = mkdtempSync(join(tmpdir(), 'payoff-cli-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const FULL = ['characters.csv', 'events.jsonl', 'ledger.csv', 'matches.csv', 'refusals.csv', 'relationships.csv', 'shows.csv', 'summary.json'];
+const FULL = ['characters.csv', 'events.jsonl', 'ledger.csv', 'matches.csv', 'refusals.csv', 'relationships.csv', 'runtime.json', 'shows.csv', 'summary.json'];
 const full = runWorld({ seed: 5, years: 2, mode: 'full', dir: join(root, 'a'), constants: C });
 runWorld({ seed: 5, years: 2, mode: 'full', dir: join(root, 'b'), constants: C });
 const read = (dir: string, f: string) => readFileSync(join(root, dir, f), 'utf8');
@@ -64,31 +64,51 @@ describe('sim run: full trace', () => {
     expect(s.years.map((y: { year: number }) => y.year)).toEqual([1, 2]);
     expect(s.yearHashes.map((h: { week: number }) => h.week)).toEqual([52, 104]);
     expect(s.scoreboard.find((b: { role: string }) => b.role === 'owner').years).toEqual([1, 2]);
+    expect(s.weekDigests).toHaveLength(104);
+    expect(new Set(s.weekDigests).size).toBe(104);
+  });
+
+  it('the deterministic outputs are byte-identical for the same identity; runtime.json records the runtime', () => {
+    for (const f of FULL.filter((x) => x !== 'runtime.json')) expect(read('b', f)).toBe(read('a', f));
+    expect(JSON.parse(read('a', 'runtime.json')).runtime).toEqual({ node: process.version, v8: process.versions.v8, platform: process.platform, arch: process.arch });
   });
 });
 
 describe('sim run: summary mode', () => {
   it('writes only summary.json, and a harness row per run', () => {
     const s = runWorld({ seed: 6, years: 1, mode: 'summary', dir: join(root, 's'), constants: C });
-    expect(readdirSync(join(root, 's'))).toEqual(['summary.json']);
+    expect(readdirSync(join(root, 's')).sort()).toEqual(['runtime.json', 'summary.json']);
     expect(harnessRow(s)).toMatchObject({ seed: 6, scenario: s.identity.scenarioId, constants: s.identity.constantsHash, weeks_run: 52, status: 'running' });
   });
 });
 
 describe('sim replay', () => {
-  it('reproduces week W exactly: year-end worlds and the week\'s events', () => {
+  it('verifies week W against the recording: every closing state up to W, the year-end worlds and the week\'s events', () => {
     const r = replay(join(root, 'a'), 60, C);
     expect(r.problems).toEqual([]);
+    expect(r.warnings).toEqual([]);
     expect(r.ok).toBe(true);
-    expect(r.checks).toEqual(['world at week 52 matches', expect.stringMatching(/^week 60: \d+ events identical/)]);
+    expect(r.verified).toBe(true);
+    expect(r.reconstructed).toEqual([]);
+    expect(r.checks).toEqual(['world at week 52 matches', 'closing state of weeks 1–60 matches the recorded digests', expect.stringMatching(/^week 60: \d+ events identical/)]);
     expect(read('a', 'replay-week-60.jsonl').split('\n').slice(1).filter(Boolean)).toEqual(read('a', 'events.jsonl').split('\n').slice(1).filter((l) => l && JSON.parse(l).week === 60));
+  });
+
+  it('emits the reconstructed closing state and a manifest with the runtime', () => {
+    const r = replay(join(root, 'a'), 60, C);
+    const world = JSON.parse(read('a', 'replay-week-60-world.json'));
+    expect(world.week).toBe(60);
+    expect(closingDigest(world)).toBe(JSON.parse(read('a', 'summary.json')).weekDigests[59]);
+    expect(fingerprint(world)).toBe(fingerprint(r.world!));
+    const m = JSON.parse(read('a', 'replay-week-60.json'));
+    expect(m).toMatchObject({ week: 60, ok: true, verified: true, replayRuntime: { node: process.version }, recordedRuntime: { node: process.version } });
   });
 
   it('the last week also checks the final world', () => {
     expect(replay(join(root, 'a'), 104, C).checks).toContain('final world matches');
   });
 
-  it('detects a recording that doesn\'t match', () => {
+  it('detects events that don\'t match the recording', () => {
     const dir = join(root, 'tampered');
     runWorld({ seed: 5, years: 1, mode: 'full', dir, constants: C });
     const ev = readFileSync(join(dir, 'events.jsonl'), 'utf8').split('\n');
@@ -97,7 +117,53 @@ describe('sim replay', () => {
     writeFileSync(join(dir, 'events.jsonl'), ev.join('\n'));
     const r = replay(dir, 30, C);
     expect(r.ok).toBe(false);
+    expect(r.verified).toBe(false);
     expect(r.problems[0]).toMatch(/week 30: events differ/);
+  });
+
+  it('detects a mid-year closing state that doesn\'t match, and names the first week it differs', () => {
+    const dir = join(root, 'tampered-digest');
+    runWorld({ seed: 5, years: 1, mode: 'summary', dir, constants: C });
+    const s = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
+    s.weekDigests[19] = '0000000000000000';
+    writeFileSync(join(dir, 'summary.json'), JSON.stringify(s));
+    const r = replay(dir, 30, C);
+    expect(r.ok).toBe(false);
+    expect(r.problems).toEqual(['closing state first differs from the recording at week 20']);
+  });
+
+  it('a summary-mode run is reconstructed, not verified: its events have nothing to compare against', () => {
+    const r = replay(join(root, 's'), 30, C);
+    expect(r.ok).toBe(true);
+    expect(r.verified).toBe(false);
+    expect(r.checks).toEqual(['closing state of weeks 1–30 matches the recorded digests']);
+    expect(r.reconstructed).toEqual([expect.stringMatching(/^week 30's \d+ events \(summary-mode run/)]);
+  });
+
+  it('a recording without digests or runtime is reconstructed between year ends, with warnings', () => {
+    const dir = join(root, 'old');
+    runWorld({ seed: 5, years: 1, mode: 'full', dir, constants: C });
+    const s = JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8'));
+    delete s.weekDigests;
+    writeFileSync(join(dir, 'summary.json'), JSON.stringify(s));
+    rmSync(join(dir, 'runtime.json'));
+    const r = replay(dir, 30, C);
+    expect(r.ok).toBe(true);
+    expect(r.verified).toBe(false);
+    expect(r.reconstructed).toEqual(['world at the close of week 30 (no recorded digest or fingerprint for that week)']);
+    expect(r.warnings).toHaveLength(2);
+    expect(replay(dir, 52, C).verified).toBe(true); // a year end still has its full fingerprint
+  });
+
+  it('warns when the recording was made on a different runtime', () => {
+    const dir = join(root, 'other-runtime');
+    runWorld({ seed: 5, years: 1, mode: 'full', dir, constants: C });
+    const rt = JSON.parse(readFileSync(join(dir, 'runtime.json'), 'utf8'));
+    rt.runtime.node = 'v24.0.0';
+    writeFileSync(join(dir, 'runtime.json'), JSON.stringify(rt));
+    const r = replay(dir, 10, C);
+    expect(r.ok).toBe(true);
+    expect(r.warnings).toEqual([expect.stringMatching(/^recorded on node v24\.0\.0 .* replayed on node /)]);
   });
 
   it('refuses a run made with different constants or out of range', () => {
@@ -111,6 +177,17 @@ describe('helpers', () => {
   it('the CLI fingerprint is the engine\'s worldHash (same SHA-256, native)', () => {
     const w = generateWorld(runIdentity(9, C), C);
     expect(fingerprint(w)).toBe(worldHash(w));
+  });
+
+  it('the closing digest changes when any live state changes, and ignores nothing the next week reads', () => {
+    const w = generateWorld(runIdentity(9, C), C);
+    const d = closingDigest(w);
+    expect(d).toMatch(/^[0-9a-f]{16}$/);
+    expect(closingDigest(JSON.parse(JSON.stringify(w)))).toBe(d);
+    const edit = (f: (x: Record<string, any>) => void) => { const x = JSON.parse(JSON.stringify(w)); f(x); return closingDigest(x); }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(edit((x) => { x.rng.match[0] ^= 1; })).not.toBe(d);
+    expect(edit((x) => { x.promotion.cash += 1; })).not.toBe(d);
+    expect(edit((x) => { x.estimates[0].e += 1e-9; })).not.toBe(d);
   });
 
   it('seed lists and ranges', () => {

@@ -4,6 +4,8 @@
  *   full     shows.csv, matches.csv, characters.csv (weekly, incl. estimates), relationships.csv,
  *            refusals.csv, ledger.csv, events.jsonl, summary.json
  *   summary  summary.json (and a row for the run's harness.csv)
+ * Both modes also write runtime.json (the Node/V8 version, platform and arch), which, like benchmark.json, is
+ * not part of the byte-identical set.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,7 +27,7 @@ import {
   type TickResult,
   type World,
 } from '@payoff/engine';
-import { CsvWriter, JsonlWriter, ensureDir, fingerprint } from './outputs';
+import { CsvWriter, JsonlWriter, closingDigest, currentRuntime, ensureDir, fingerprint, type Runtime } from './outputs';
 
 export type OutputMode = 'full' | 'summary';
 
@@ -55,7 +57,12 @@ export interface RunSummary {
   /** World fingerprints at each year end (week 52, 104, …) and at the end of the run, for replay. */
   readonly yearHashes: ReadonlyArray<{ week: number; hash: string }>;
   readonly finalHash: string;
+  /** `closingDigest` of the world at the close of every week: entry k is week k + 1 (Codex review #6). */
+  readonly weekDigests: readonly string[];
 }
+
+/** runtime.json: what the run was made on (outside the deterministic outputs). */
+export interface RunRuntime { readonly identity: RunIdentity; readonly runtime: Runtime }
 
 export function runIdentity(seed: number, c: Constants): RunIdentity {
   return { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
@@ -188,12 +195,14 @@ export function runWorld(o: RunOptions): RunSummary {
   const horizon = Math.round(o.years * 52);
   const counts: Record<string, number> = {};
   const yearHashes: Array<{ week: number; hash: string }> = [];
+  const weekDigests: string[] = [];
   let foldWeek: number | null = null;
   while (w.week < horizon && w.status === 'running') {
     const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
     for (const e of r.events) counts[e.type] = (counts[e.type] ?? 0) + 1;
     trace?.week(r);
     w = r.world;
+    weekDigests.push(closingDigest(w));
     if (r.summary.calendar.weekOfYear === 52) yearHashes.push({ week: w.week, hash: fingerprint(w) });
     if (w.status === 'folded') foldWeek = w.week;
   }
@@ -204,9 +213,11 @@ export function runWorld(o: RunOptions): RunSummary {
     staff: staffSummary(w),
     finalCashCents: w.promotion!.cash,
     counts: Object.fromEntries(Object.entries(counts).sort(([a], [b]) => (a < b ? -1 : 1))),
-    years: w.years, scoreboard: scoreboard(w, c), yearHashes, finalHash: fingerprint(w),
+    years: w.years, scoreboard: scoreboard(w, c), yearHashes, finalHash: fingerprint(w), weekDigests,
   };
   writeFileSync(join(o.dir, 'summary.json'), JSON.stringify(summary, null, 2) + '\n');
+  const runtime: RunRuntime = { identity, runtime: currentRuntime() };
+  writeFileSync(join(o.dir, 'runtime.json'), JSON.stringify(runtime, null, 2) + '\n');
   return summary;
 }
 

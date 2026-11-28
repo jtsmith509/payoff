@@ -101,7 +101,7 @@ export async function runHarness(o: HarnessOptions): Promise<Aggregate> {
     secondsPer30YearWorld: { median: [...perWorld].sort((a, b) => a - b)[Math.floor(perWorld.length / 2)] ?? null, mean: perWorld.reduce((a, b) => a + b, 0) / Math.max(1, perWorld.length) },
   };
   writeFileSync(join(out, 'benchmark.json'), JSON.stringify(bench, null, 2) + '\n');
-  writeFileSync(join(out, 'calibration-report.md'), renderReport({ identity, years: o.years, aggregate: agg, reruns, benchmark: bench, rerunSeeds: o.rerunSeeds.length, fixedPriceSeeds: o.fixedPriceSeeds.length }));
+  writeFileSync(join(out, 'calibration-report.md'), renderReport({ identity, constants: c, years: o.years, aggregate: agg, reruns, benchmark: bench, rerunSeeds: o.rerunSeeds.length, fixedPriceSeeds: o.fixedPriceSeeds.length }));
   return agg;
 }
 

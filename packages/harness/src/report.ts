@@ -5,13 +5,15 @@
  * controlled reruns); controlled reruns; and the benchmark. Pure: returns Markdown.
  */
 import type { Aggregate, Metric } from './aggregate';
-import { diagnose } from './diagnosis';
+import { diagnose, type Rerun } from './diagnosis';
 
 export interface ReportInput {
   readonly identity: { scenarioId: string; engineVersion: string; rulesetVersion: string; constantsHash: string };
   readonly years: number;
   readonly aggregate: Aggregate;
-  readonly reruns: ReadonlyArray<{ key: string; value: number; from: number; set?: Readonly<Record<string, number>>; fromSet?: Readonly<Record<string, number>>; baseline: Aggregate; variant: Aggregate }>;
+  readonly reruns: readonly Rerun[];
+  /** The constants the runs used, so the diagnosis can cite their values (optional for synthetic reports). */
+  readonly constants?: Readonly<Record<string, unknown>>;
   readonly benchmark: { machine: { cpu: string; cores: number; node: string }; workers: number; wallSeconds: number; runs: number; secondsPer30YearWorld: { median: number | null } };
   readonly rerunSeeds: number;
   readonly fixedPriceSeeds: number;
@@ -25,7 +27,7 @@ export function renderReport(r: ReportInput): string {
   const count = (s: Metric['status']) => a.metrics.filter((m) => m.status === s).length;
   const out: string[] = [];
   out.push('# Payoff M1a — calibration report', '');
-  out.push(`Scenario \`${r.identity.scenarioId}\`, engine ${r.identity.engineVersion}, ruleset ${r.identity.rulesetVersion}, constants \`${r.identity.constantsHash.slice(0, 16)}…\`.`);
+  out.push(`Scenario \`${r.identity.scenarioId}\`, engine ${r.identity.engineVersion}, ruleset ${r.identity.rulesetVersion}, constants \`${r.identity.constantsHash}\`.`);
   out.push(`${a.seeds} seeds × ${r.years} years on the real AI (owner pricing), ${a.territoryYears.toFixed(0)} territory-years; ${r.fixedPriceSeeds} fixed-price runs; controlled reruns on ${r.rerunSeeds} seeds each. Fixed staff (spec §2.4).`, '');
   out.push(`**Summary:** ${count('meets')} measures meet their target, ${count('misses')} miss, ${count('reported')} are reported without a numeric target, ${count('unavailable')} are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.`, '');
   out.push('## Every §11.2 measure', '');
@@ -33,8 +35,8 @@ export function renderReport(r: ReportInput): string {
   for (const m of a.metrics) out.push(`| ${cell(m.title)} | ${cell(m.target)} | ${cell(m.measured)} | ${cell(m.basis)} | ${STATUS[m.status]}${m.note ? `: ${cell(m.note)}` : ''} |`);
   out.push('');
   out.push('## Diagnosis of the misses', '');
-  out.push('For each missed target: candidate drivers and the evidence for them. These are hypotheses unless a controlled rerun (one constant changed, same seeds) is cited.', '');
-  for (const section of diagnose(a, r.reruns)) out.push(`### ${section.title}`, '', ...section.lines, '');
+  out.push('For each missed target: the evidence, which side of the target it misses on, and candidate drivers. Every number is computed from these runs or their constants. Drivers are hypotheses unless a controlled rerun (one constant changed, same seeds) is cited.', '');
+  for (const section of diagnose(a, r.reruns, r.constants)) out.push(`### ${section.title}`, '', ...section.lines, '');
   if (r.reruns.length) {
     out.push('## Controlled reruns', '', 'One constant changed, the same seeds, everything else equal. Each row compares the variant with the baseline on those seeds.', '');
     out.push('| Change | Measure | Baseline | Variant |', '|---|---|---|---|');
@@ -57,4 +59,13 @@ export function renderReport(r: ReportInput): string {
 }
 
 /** The measures shown for each controlled rerun. */
+/**
+ * The identity line `renderReport` writes, parsed back: `check:docs` uses it to reject a committed report made
+ * with constants, an engine or a ruleset other than the ones shipped (Codex review #3).
+ */
+export function reportIdentity(md: string): { engineVersion: string; rulesetVersion: string; constantsHash: string } | null {
+  const x = /engine (\S+), ruleset (\S+), constants `([0-9a-f]{64})`/.exec(md);
+  return x ? { engineVersion: x[1]!, rulesetVersion: x[2]!, constantsHash: x[3]! } : null;
+}
+
 export const RERUN_MEASURES = ['popularity_band', 'occupancy_launch', 'refusals_rate', 'double_cross_rate', 'career_median', 'career_any', 'occupancy_mature', 'stars_median', 'top_star_power'] as const;

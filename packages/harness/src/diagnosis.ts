@@ -1,130 +1,205 @@
 /**
- * Diagnosis of missed targets (brief §7a): candidate drivers with evidence,
- * written from the measured values so the text regenerates with the data.
- * A driver is called causal only when a controlled rerun (one constant changed,
- * same seeds) supports it; everything else is a hypothesis with its evidence.
+ * Diagnosis of missed targets (brief §7a): candidate drivers with evidence.
+ *
+ * Every claim here is derived from the measured values, the constants the report was run with, or the
+ * controlled reruns, so the text regenerates with the data and can't go stale (Codex review #3). Each
+ * section is written only when one of its own measures misses, and says which side of the target the miss
+ * is on. A driver is called causal only when a controlled rerun (one constant changed, same seeds) is
+ * cited; everything else is a hypothesis with its evidence. Qualitative statements cite a spec section or
+ * override, never a number that isn't computed here.
  */
 import type { Aggregate, Metric } from './aggregate';
 
 export interface DiagnosisSection { readonly title: string; readonly lines: readonly string[] }
-type Rerun = { key: string; value: number; from: number; baseline: Aggregate; variant: Aggregate };
+export type Rerun = { key: string; value: number; from: number; set?: Readonly<Record<string, number>>; fromSet?: Readonly<Record<string, number>>; baseline: Aggregate; variant: Aggregate };
 type Series = ReadonlyArray<{ year: number; median: number }>;
+type Constants = Readonly<Record<string, unknown>>;
 
-const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined || Number.isNaN(x) ? 'n/a' : x.toFixed(d));
+const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : x.toFixed(d));
+const pc = (x: number | null | undefined, d = 0) => (x === null || x === undefined || !Number.isFinite(x) ? 'n/a' : `${(x * 100).toFixed(d)}%`);
 const money = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`;
-const series = (s: unknown, d = 2, unit = '') => ((s as Series | undefined) ?? []).map((x) => `y${x.year} ${unit === '$' ? money(x.median) : `${fmt(x.median, d)}${unit}`}`).join(', ');
+const asSeries = (s: unknown): Series => ((s as Series | undefined) ?? []).filter((x) => Number.isFinite(x.median));
+const series = (s: unknown, d = 2, unit = '') => asSeries(s).map((x) => `y${x.year} ${unit === '$' ? money(x.median) : `${fmt(x.median, d)}${unit}`}`).join(', ') || 'n/a';
+const at = (s: unknown, year: number) => asSeries(s).find((x) => x.year === year)?.median ?? null;
+/** The median of a series over years ≥ 5 (the mature territory). */
+const late = (s: unknown) => {
+  const xs = asSeries(s).filter((x) => x.year >= 5).map((x) => x.median).sort((a, b) => a - b);
+  return xs.length ? xs[Math.floor(xs.length / 2)]! : null;
+};
+const num = (c: Constants | undefined, k: string) => (typeof c?.[k] === 'number' ? (c[k] as number) : null);
 
-export function diagnose(a: Aggregate, reruns: readonly Rerun[]): DiagnosisSection[] {
+export function diagnose(a: Aggregate, reruns: readonly Rerun[], constants?: Constants): DiagnosisSection[] {
   const m = (id: string): Metric | undefined => a.metrics.find((x) => x.id === id);
   const misses = (id: string) => m(id)?.status === 'misses';
+  /** Which side of its target band a missing measure is on. */
+  const side = (id: string): 'above' | 'below' | null => {
+    const x = m(id);
+    const v = x?.bounds ? x.values[x.bounds.key] : null;
+    if (!x?.bounds || v === null || v === undefined) return null;
+    return v > x.bounds.hi ? 'above' : v < x.bounds.lo ? 'below' : null;
+  };
+  const sideWord = (id: string, above: string, below: string, neither = 'outside its target') => {
+    const s = side(id);
+    return s === 'above' ? above : s === 'below' ? below : neither;
+  };
   const ev = a.evidence as Record<string, unknown>;
-  const rerun = (key: string) => reruns.find((r) => r.key === key);
-  const cmp = (r: Rerun | undefined, id: string) => {
-    if (!r) return null;
-    const b = r.baseline.metrics.find((x) => x.id === id), v = r.variant.metrics.find((x) => x.id === id);
-    return b && v ? `${b.measured} → ${v.measured}` : null;
-  };
-  /** A rerun's effect on one metric value, e.g. "1.9 → 4.9 years". */
-  const cmpVal = (r: Rerun | undefined, id: string, key: string, unit = '', d = 1) => {
-    if (!r) return null;
-    const b = r.baseline.metrics.find((x) => x.id === id)?.values[key], v = r.variant.metrics.find((x) => x.id === id)?.values[key];
-    return `${fmt(b ?? null, d)} → ${fmt(v ?? null, d)}${unit}`;
-  };
-  const fin = ev.finishShares as Record<string, number> | undefined;
+  const measure = (id: string) => { const x = m(id); return x ? `${x.measured} (${x.basis}; target ${x.target})` : 'n/a'; };
+  /** Every controlled rerun's effect on these measures: the only causal evidence the report can cite. */
+  const rerunLines = (ids: readonly string[]) => reruns.flatMap((r) => {
+    const change = r.set && r.fromSet ? Object.keys(r.set).map((k) => `\`${k}\` ${r.fromSet![k]} → ${r.set![k]}`).join(', ') : `\`${r.key}\` ${r.from} → ${r.value}`;
+    const effects = ids.flatMap((id) => {
+      const b = r.baseline.metrics.find((x) => x.id === id), v = r.variant.metrics.find((x) => x.id === id);
+      // A rerun says nothing about a measure it couldn't compute (e.g. fixed-price occupancy: reruns use owner pricing).
+      if (!b || !v || b.status === 'unavailable' || v.status === 'unavailable' || b.measured === 'n/a' || v.measured === 'n/a') return [];
+      return [`${b.title} ${b.measured} → ${v.measured}`];
+    });
+    return effects.length ? [`- **Controlled rerun (causal for what it moves).** ${change} on the same seeds: ${effects.join('; ')}.`] : [];
+  });
+  const noRerun = (ids: readonly string[]) => (rerunLines(ids).length ? rerunLines(ids) : ['- **Untested.** No controlled rerun in this report bears on these measures; the drivers above are hypotheses.']);
   const out: DiagnosisSection[] = [];
   const covered = new Set<string>();
-  const cover = (...ids: string[]) => ids.forEach((id) => covered.add(id));
+  const missing = (ids: readonly string[]) => ids.filter(misses);
 
-  if (misses('popularity_band') || misses('occupancy_mature') || misses('occupancy_fixed')) {
-    cover('popularity_band', 'occupancy_mature', 'occupancy_fixed');
-    const pop = series(ev.popularityByYear, 0), buzz = series(ev.buzzByYear, 2);
+  // ---- town popularity ----
+  if (misses('popularity_band')) {
+    covered.add('popularity_band');
+    const med = m('popularity_band')!.values.median ?? null;
+    const w = num(constants, 'POP_BUZZ_WEIGHT'), rev = num(constants, 'POP_REVERSION');
+    const buzz = late(ev.buzzByYear);
+    const fin = ev.finishShares as Record<string, number> | undefined;
+    const dirty = num(constants, 'FINISH_COST_DIRTY'), dq = num(constants, 'FINISH_COST_DQ');
+    const finishCost = fin && dirty !== null && dq !== null ? (fin.dirty ?? 0) * dirty + (fin.dq ?? 0) * dq : null;
     out.push({
-      title: 'Town popularity collapses to 0, and occupancy falls with it',
+      title: `Town popularity ${med === null ? 'leaves' : med < 35 ? 'falls below' : med > 75 ? 'rises above' : 'leaves'} the 35–75 band`,
       lines: [
-        `- **Evidence.** Year-end popularity (median across towns): ${pop}. Mean buzz: ${buzz}. Occupancy with owner pricing: ${m('occupancy_launch')?.measured} in year 1, ${m('occupancy_mature')?.measured} from year 5 (${m('occupancy_mature')?.basis}); at fixed prices ${m('occupancy_fixed')?.measured}, so pricing isn't the cause.`,
-        `- **Candidate driver 1: buzz is negative from the start.** §5.8 moves popularity by POP_BUZZ_WEIGHT × buzz a week against a pull of POP_REVERSION × (Pop − 50), so a sustained buzz of b settles a town near 50 + (POP_BUZZ_WEIGHT / POP_REVERSION) × b, clamped to [0, 100]. Measured buzz sits near ${fmt((ev.buzzByYear as Series | undefined)?.[1]?.median)} all run.`,
-        `- **Candidate driver 2: protective finishes cost buzz every week.** ${fin ? `${(fin.dirty! * 100).toFixed(0)}% of matches end dirty and ${(fin.dq! * 100).toFixed(0)}% by DQ` : 'Dirty and DQ finishes are frequent'}: the booker builds 2–3 programs a week with protective finishes (O61), and each costs that town's buzz 0.015 (dirty) or 0.03 (DQ) every show (§4.8). Two dirty and one DQ a show is −0.06 a week, a steady-state buzz of −0.4 by itself.`,
-        `- **Candidate driver 3: low stars.** The stars term 0.05 × (avg stars − 2) × occupancy is negative while ordinary matches average below 2★ (see the star distribution).`,
-        `- **Then occupancy.** Fans scale with 0.6 + 0.8 × Pop/100 (§5.8), so a town at 0 popularity draws 60% of its fans: the smaller towns fall to 20–35% occupancy while Town A holds near 60%.`,
-        `- **Untested.** No controlled rerun yet: the finish costs and the popularity sensitivity are in code, not constants. A rerun with the booker's build finishes clean (or the finish costs halved) would test driver 2.`,
+        `- **Evidence.** ${measure('popularity_band')}. Year-end popularity (median across towns): ${series(ev.popularityByYear, 0)}. Mean buzz: ${series(ev.buzzByYear, 3)}.`,
+        `- **Candidate driver: sustained buzz.** §5.8 moves popularity by POP_BUZZ_WEIGHT × buzz a week against a pull of POP_REVERSION × (Pop − 50), so a sustained buzz b settles near 50 + (POP_BUZZ_WEIGHT / POP_REVERSION) × b.${w !== null && rev !== null && buzz !== null ? ` With ${w} / ${rev} and the mature median buzz ${fmt(buzz, 3)}, that predicts ${fmt(Math.min(100, Math.max(0, 50 + (w / rev) * buzz)), 0)}; measured median ${fmt(med, 0)}.` : ''}`,
+        ...(finishCost !== null ? [`- **Candidate driver: protective finishes.** ${pc(fin!.dirty)} of matches end dirty and ${pc(fin!.dq)} by DQ or count-out; at FINISH_COST_DIRTY ${dirty} and FINISH_COST_DQ ${dq} (§4.8) that is ${fmt(finishCost, 4)} of buzz per match on average.`] : []),
+        ...noRerun(['popularity_band']),
       ],
     });
   }
 
-  if (misses('stars_median') || misses('stars_4plus') || misses('stars_5') || misses('perfect_card')) {
-    cover('stars_median', 'stars_4plus', 'stars_5', 'perfect_card');
-    const dep = rerun('DEPART_BASE');
+  // ---- occupancy ----
+  const occ = missing(['occupancy_launch', 'occupancy_mature', 'occupancy_fixed']);
+  if (occ.length) {
+    occ.forEach((id) => covered.add(id));
+    const ownerOk = !misses('occupancy_launch') && !misses('occupancy_mature');
+    const fixed = m('occupancy_fixed')?.values.mature ?? null, owned = m('occupancy_mature')?.values.rate ?? null;
     out.push({
-      title: 'Star distribution: most matches near 0★, too many 5★, too few perfect cards',
+      title: `Occupancy ${occ.map((id) => `${id === 'occupancy_launch' ? 'at launch' : id === 'occupancy_mature' ? 'when mature' : 'at a fixed price'} is ${sideWord(id, 'too high', 'too low')}`).join('; ')}`,
       lines: [
-        `- **Evidence.** Ordinary-card median ${m('stars_median')?.measured}; ≥ 4★ ${m('stars_4plus')?.measured}; 5★ ${m('stars_5')?.measured} of all matches; elite tentpoles with two 5★ matches ${m('perfect_card')?.measured}. Median loop stars by year: ${series(ev.loopStarsMedianByYear, 2, '★')}.`,
-        `- **Candidate driver 1: rosters of undeveloped rookies (causal, controlled rerun).** Roster median Storytelling by year: ${series(ev.rosterStorytellingByYear, 0)}; median career matches: ${series(ev.rosterCareerMatchesByYear, 0)}. The veterans leave within two or three years and are replaced by rookies who leave before they develop (median career to any exit ${m('career_any')?.measured}). ${dep ? `Cutting \`DEPART_BASE\` from ${dep.from} to ${dep.value} on the same seeds moved the median ${cmpVal(dep, 'stars_median', 'median', '★', 2)}, the median career to any exit ${cmpVal(dep, 'career_any', 'median', ' years')} and mature occupancy ${cmp(dep, 'occupancy_mature')}.` : ''}`,
-        '- **Candidate driver 2: a wide top end.** Hot programs between the few developed stars reach 5★ often: heat lifts match quality as the spec intends (+23% at B ≈ 1.10), but on top of strong workers, full build and focus it pushes many past the 5★ line. The distribution is bimodal: about 40% of loop matches rate 0–0.25★ and about 7% rate 5★.',
-        `- **Candidate driver 3 (perfect card): only the hot programs are strong.** At the tentpole the booker gives the hottest one or two programs all the focus, production and hype (O63); the rest of the card is mostly rookies, so two 5★ matches on one card are rare even for elite promotions.`,
+        ...occ.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}.`),
+        ...(occ.includes('occupancy_fixed') && ownerOk && fixed !== null && owned !== null
+          ? [`- **Reading.** With owner pricing occupancy is within the band (${pc(m('occupancy_launch')?.values.rate)} at launch, ${pc(owned)} mature), so the miss is specific to the fixed price: ${pc(fixed)} at $1.50 against ${pc(owned)} at the owners' prices means the owners charge ${fixed > owned ? 'more' : 'less'} than $1.50 on average and the draw model's demand ${fixed > owned ? 'exceeds' : 'falls short of'} the band at $1.50.`]
+          : []),
+        ...noRerun(occ),
       ],
     });
   }
 
+  // ---- star distribution ----
+  const stars = missing(['stars_median', 'stars_4plus', 'stars_5']);
+  if (stars.length) {
+    stars.forEach((id) => covered.add(id));
+    const words: Record<string, [string, string]> = { stars_median: ['the median is too high', 'the median is too low'], stars_4plus: ['too many ≥ 4★', 'too few ≥ 4★'], stars_5: ['too many 5★', 'too few 5★'] };
+    out.push({
+      title: `Star distribution: ${stars.map((id) => sideWord(id, words[id]![0], words[id]![1])).join('; ')}`,
+      lines: [
+        ...stars.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}.`),
+        `- **Supporting series.** Median loop stars by year: ${series(ev.loopStarsMedianByYear, 2, '★')}. Roster median Storytelling: ${series(ev.rosterStorytellingByYear, 0)}; median career matches: ${series(ev.rosterCareerMatchesByYear, 0)}.`,
+        '- **Candidate drivers.** Match quality rises with the workers\' grades (§4.3) and with heat, build and focus (§4.6–4.7, O63); a roster that turns over before it develops lowers the middle of the distribution, and hot programs between developed stars widen the top.',
+        ...noRerun(stars),
+      ],
+    });
+  }
+
+  // ---- perfect cards ----
+  const perfect = missing(['perfect_card', 'perfect_card_ordinary']);
+  if (perfect.length) {
+    perfect.forEach((id) => covered.add(id));
+    const elite = m('perfect_card');
+    out.push({
+      title: `Perfect cards: ${perfect.map((id) => (id === 'perfect_card' ? `elite tentpoles ${sideWord(id, 'too often', 'too rarely')} have two 5★ matches` : `ordinary tentpoles ${sideWord(id, 'too often', 'too rarely')} have two 5★ matches`)).join('; ')}`,
+      lines: [
+        ...perfect.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}. 5★ territory-wide: ${measure('stars_5')}.`),
+        ...(elite?.values.rate === 0 ? ['- **Reading.** Not one eligible tentpole had two 5★ matches: elite promotions\' big cards are no better than the 5★ rate overall predicts, so whatever makes a promotion elite (Prestige, §6.7) isn\'t reaching match quality at the tentpole.'] : []),
+        '- **Candidate driver.** At the tentpole the booker gives the hottest one or two programs the focus, production and hype (O63); a second 5★ match needs a second strong program on the same card.',
+        ...noRerun(perfect),
+      ],
+    });
+  }
+
+  // ---- concentration ----
   if (misses('concentration')) {
-    cover('concentration');
-    out.push({ title: 'Concentration: too many 5★ main events', lines: [
-      `- **Evidence.** ${m('concentration')?.measured} (${m('concentration')?.basis}). The undercard falls as intended.`,
-      '- **Candidate driver.** These are the tentpole cards where the booker concentrated on a hot program between developed stars (O63): the same wide top end as the star distribution. The sample is small (the M1a booker concentrates only at the tentpole).',
+    covered.add('concentration');
+    const v = m('concentration')!.values;
+    const rateOk = side('concentration') === null;
+    const dropOk = v.undercardDrop !== null && v.undercardDrop !== undefined && v.undercardDrop <= -0.5;
+    out.push({ title: `Concentration: ${[!rateOk ? `5★ main events ${sideWord('concentration', 'too common', 'too rare')}` : null, !dropOk ? 'the undercard doesn\'t fall by 0.5★' : null].filter(Boolean).join('; ')}`, lines: [
+      `- **Evidence.** ${measure('concentration')}.`,
+      `- **Reading.** Both conditions must hold: the 5★ main-event rate is ${rateOk ? 'within' : 'outside'} 5–15% and the undercard is ${fmt(v.undercardDrop)}★ against the same promotions' unconcentrated big shows (target ≤ −0.50★).`,
+      ...noRerun(['concentration']),
     ] });
   }
 
-  if (misses('refusals_rate') || misses('double_cross_rate')) {
-    cover('refusals_rate', 'double_cross_rate');
-    const r0 = rerun('REFUSAL_R0');
-    out.push({ title: 'Refusals and double-crosses are far too rare', lines: [
-      `- **Evidence.** ${m('refusals_rate')?.measured} refusals a year (${m('refusals_rate')?.basis}); ${m('double_cross_rate')?.measured} double-crosses a year. Checks by Do Business band: ${m('refusals_band')?.measured}. Roster median Do Business by year: ${series(ev.doBusinessMedianByYear, 0)}.`,
-      '- **Candidate driver 1: Do Business converges to 100.** §6.3 pulls Do Business toward 100 × the phase-weighted cooperation with the finish counted 10×, and cooperation at the finish is near-certain (§4.4 finish bias). Nobody stays below 40, so the "unreliable wrestler" the refusal formula is built around doesn\'t exist after the first months.',
-      `- **Candidate driver 2: the intercept${r0 ? ' (controlled rerun)' : ''}.** ${r0 ? `Raising \`REFUSAL_R0\` from ${r0.from} to ${r0.value} on the same seeds moved refusals ${cmp(r0, 'refusals_rate')} and double-crosses ${cmp(r0, 'double_cross_rate')}: the intercept matters, but even +2 leaves refusals well under "a few a year", consistent with driver 1 being the main one.` : 'Not yet tested by a rerun.'}`,
+  // ---- refusals and double-crosses ----
+  const refusals = missing(['refusals_rate', 'double_cross_rate']);
+  if (refusals.length) {
+    refusals.forEach((id) => covered.add(id));
+    out.push({ title: refusals.map((id) => (id === 'refusals_rate' ? `Refusals are ${sideWord(id, 'too frequent', 'too rare')}` : `double-crosses are ${sideWord(id, 'too frequent', 'too rare')}`)).join('; '), lines: [
+      ...refusals.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}.`),
+      `- **Supporting series.** Refusal rate by Do Business band: ${m('refusals_band')?.measured ?? 'n/a'}. Roster median Do Business by year: ${series(ev.doBusinessMedianByYear, 0)}.`,
+      '- **Candidate drivers.** The refusal chance falls steeply with Do Business (§4.12), so the roster\'s Do Business distribution (§6.3) sets the rate as much as the intercept does.',
+      ...noRerun(refusals),
     ] });
   }
 
-  if (misses('career_median') || misses('career_p90')) {
-    cover('career_median', 'career_p90');
-    const dep = rerun('DEPART_BASE');
-    out.push({ title: 'Careers end early: departures dominate, and retirements come sooner than the spec\'s budget', lines: [
-      `- **Evidence.** Signed recruits' exits: ${JSON.stringify(ev.exitsOfSignedRecruits)}. Career to retirement (KM, other exits censored): median ${m('career_median')?.measured}, p90 ${m('career_p90')?.measured}. Roster Promoter Loyalty by year (median, p10): ${((ev.loyaltyByYear as Array<{ year: number; median: number; p10: number }>) ?? []).map((x) => `y${x.year} ${fmt(x.median, 0)}/${fmt(x.p10, 0)}`).join(', ')}.`,
-      `- **Candidate driver 1: low Promoter Loyalty drives departures (causal for career length to any exit).** The departure chance doubles about every 10 points of Loyalty below 50 (§9); the roster median sits near 40. ${dep ? `Cutting \`DEPART_BASE\` from ${dep.from} to ${dep.value} on the same seeds: the median career to any exit ${cmpVal(dep, 'career_any', 'median', ' years')}; to retirement ${cmpVal(dep, 'career_median', 'median', ' years')}.` : ''}`,
-      '- **Candidate driver 2: fast Longevity loss.** Among wrestlers who stay, retirement still comes at about 10 years: Longevity falls about 4.2 a year under 30 (step 7 finding, I60) against the spec\'s budget of about 2.7, so the injury frequency or severity is the first thing to tune (§6.4 says so too). The departure rerun barely moved this median, consistent with Longevity, not departures, setting it.',
+  // ---- careers ----
+  const careers = missing(['career_median', 'career_p90']);
+  if (careers.length) {
+    careers.forEach((id) => covered.add(id));
+    out.push({ title: `Careers to retirement: ${careers.map((id) => (id === 'career_median' ? `the median is ${sideWord(id, 'too long', 'too short')}` : `the 90th percentile is ${sideWord(id, 'too long', 'too short')}`)).join('; ')}`, lines: [
+      ...careers.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}.`),
+      `- **Supporting series.** Signed recruits' exits: ${Object.entries((ev.exitsOfSignedRecruits as Record<string, number>) ?? {}).map(([k, n]) => `${k} ${n}`).join(' · ')}. Career to any exit: ${m('career_any')?.measured ?? 'n/a'}. Roster Promoter Loyalty (median / p10): ${((ev.loyaltyByYear as Array<{ year: number; median: number; p10: number }>) ?? []).map((x) => `y${x.year} ${fmt(x.median, 0)}/${fmt(x.p10, 0)}`).join(', ')}.`,
+      '- **Candidate drivers.** Retirement comes when Longevity runs out (§6.4: age, wear and injuries); departures, releases and folds censor careers before then, so the upper tail is set by how many careers survive departures (§9) long enough to retire.',
+      ...noRerun([...careers, 'career_any']),
     ] });
   }
 
+  // ---- "other" recruits ----
   if (misses('other_recruits')) {
-    cover('other_recruits');
-    out.push({ title: '"Other" recruits reach the top quartile too often', lines: [
-      `- **Evidence.** ${m('other_recruits')?.measured} (${m('other_recruits')?.basis}).`,
-      '- **Candidate driver.** The roster around them is weak (rookies leave before they develop), so a boom, or even a bust with a few years in, reaches the top quartile of a 12-man roster easily. Expected to fall if careers lengthen.',
+    covered.add('other_recruits');
+    out.push({ title: `"Other" recruits reach the top quartile ${sideWord('other_recruits', 'too often', 'too rarely')}`, lines: [
+      `- **Evidence.** ${measure('other_recruits')}.`,
+      '- **Candidate driver.** The top quartile is relative to the roster around them: the weaker and shorter-lived the school recruits, the easier it is for an "other" recruit to reach it.',
+      ...noRerun(['other_recruits']),
     ] });
   }
 
-  if (misses('heat_drop')) {
-    cover('heat_drop');
-    out.push({ title: 'Heat: E falls slightly less than 50% after a blowoff', lines: [
-      `- **Evidence.** ${m('heat_drop')?.measured} (${m('heat_drop')?.basis}).`,
-      '- **Candidate driver.** Blowoffs that end in a no contest (or are rated null) spend nothing (§3.2); every other blowoff spends at least half.',
-    ] });
-  }
-
+  // ---- folds ----
   if (misses('survival_weak')) {
-    cover('survival_weak');
-    out.push({ title: 'Nobody folds: the economy is too generous', lines: [
-      `- **Evidence.** Weak owners: ${m('survival_weak')?.measured}; every run survived 30 years. Median annual profit by year: ${series(ev.profitByYear, 0, '$')}. Median final cash: ${money(ev.finalCashMedian as number)}.`,
-      '- **Candidate driver.** The 1950s cost placeholders (§5.6: retainers $15, staff $225, overhead $100 a week) are small next to the gates the draw model produces (APPEAL_SCALE was set for 60% launch occupancy at the profit-maximizing price, D13). Profit runs at $2,000–5,000 a week from the first month, so no owner ever gets near the fold line or his cash buffer (no owner released anyone, D60).',
+    covered.add('survival_weak');
+    const folds = m('survival_weak')!.values.folds ?? 0;
+    out.push({ title: folds === 0 ? 'No weak owner folds' : 'Weak owners fold outside 5–15 years', lines: [
+      `- **Evidence.** ${measure('survival_weak')}. Competent owners: ${m('survival_competent')?.measured ?? 'n/a'}. Median annual profit by year: ${series(ev.profitByYear, 0, '$')}. Median final cash: ${typeof ev.finalCashMedian === 'number' ? money(ev.finalCashMedian) : 'n/a'}.`,
+      ...(folds === 0 && (asSeries(ev.profitByYear).every((x) => x.median > 0)) ? ['- **Reading.** Median profit is positive in every sampled year, so the median run never approaches the fold line (§5.7); a weak owner folds only if Business Sense moves the books far more than it does.'] : []),
+      ...noRerun(['survival_weak']),
     ] });
   }
 
+  // ---- anything else that misses ----
   for (const x of a.metrics.filter((y) => y.status === 'misses' && !covered.has(y.id))) {
-    out.push({ title: x.title, lines: ['- No diagnosis yet.'] });
+    out.push({ title: x.title, lines: [`- **Evidence.** ${measure(x.id)}.`, '- No diagnosis written for this measure yet.', ...rerunLines([x.id])] });
   }
 
-  out.push({ title: 'Other findings for tuning (not §11.2 targets)', lines: [
-    `- **The year-1 peak (D78, O76).** Profit by year ${series(ev.profitByYear, 0, '$')}; announcer metric ${series(ev.announcerByYear, 0)}. The starting veterans (median career matches 2,640) leave within three years (median 380 by year 3), so year 1 is the run's best year and Method B scores of owners and announcers come out negative. The designer's ruling is to fix the starting world rather than the scoring rule. It isn't fixed in this step: "typical" can only be defined once the steady state is tuned (the popularity, stars and careers above), so it is the first item for the tuning phase.`,
-    `- **Do Business and Promoter Loyalty** both sit far from the spec's assumed ranges (see the supporting series): they feed refusals, departures and careers.`,
-    '- **Speed.** Below target on one worker; see the benchmark.',
-  ] });
+  // ---- the year-1 peak, only when the data show one ----
+  const p1 = at(ev.profitByYear, 1), pLate = late(ev.profitByYear), a1 = at(ev.announcerByYear, 1), aLate = late(ev.announcerByYear);
+  const peaks = [p1 !== null && pLate !== null && p1 > pLate ? `profit ${money(p1)} in year 1 against a mature median of ${money(pLate)}` : null, a1 !== null && aLate !== null && a1 > aLate ? `the announcer metric ${fmt(a1, 0)} against ${fmt(aLate, 0)}` : null].filter(Boolean);
+  if (peaks.length) {
+    out.push({ title: 'Other findings for tuning (not §11.2 targets)', lines: [
+      `- **The year-1 peak (D78, O76).** Year 1 beats the mature territory: ${peaks.join('; ')}. Roster median career matches: ${series(ev.rosterCareerMatchesByYear, 0)}. Method B scores years against earlier ones, so a year-1 peak pushes owners' and announcers' scores down; the designer's ruling is to fix the starting world rather than the scoring rule.`,
+    ] });
+  }
   return out;
 }

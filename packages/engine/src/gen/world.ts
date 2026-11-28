@@ -198,18 +198,24 @@ function warmupStreams(seed: number): RngStates {
  * event pair's average weekly Star Power gain from performances (transfers excluded).
  */
 export function measureTypicalWeeklyGain(world: World, c: Constants): number {
-  const mains: Array<readonly [string, string]> = [];
+  const mains: Array<readonly [string, string] | null> = [];
   const bookCards: SimHooks['bookCards'] = ({ calendar, view }) => {
     const byRank = (ids: string[]) => ids.sort((a, b) => cardRankScore(world.wrestlers[b]!) - cardRankScore(world.wrestlers[a]!) || (a < b ? -1 : 1));
     const faces = byRank(view.roster.filter((r) => r.alignment === 'face').map((r) => r.id));
     const heels = byRank(view.roster.filter((r) => r.alignment === 'heel').map((r) => r.id));
-    const n = Math.min(c.MAX_CARD_MATCHES, faces.length, heels.length);
-    const pairs = Array.from({ length: n }, (_, k) => [faces[k]!, heels[k]!] as const).reverse(); // running order: weakest pair opens
+    // Faces against heels by rank first; then, if the card is still short, same-alignment pairs from those left
+    // (the legal-card fallback, spec §7.2), so a lopsided roster still books a legal card (Codex review #5).
+    const opposite = Math.min(c.MAX_CARD_MATCHES, faces.length, heels.length);
+    const ranked: Array<readonly [string, string]> = Array.from({ length: opposite }, (_, k) => [faces[k]!, heels[k]!] as const);
+    const rest = byRank([...faces.slice(opposite), ...heels.slice(opposite)]);
+    for (let k = 0; ranked.length < c.MAX_CARD_MATCHES && k + 1 < rest.length; k += 2) ranked.push([rest[k]!, rest[k + 1]!] as const);
+    const n = ranked.length;
+    const pairs = ranked.reverse(); // running order: weakest pair opens
     const mk = (id: string, kind: Card['kind']): Card => ({
       id, kind,
       matches: pairs.map(([a, b], k): MatchBooking => ({ id: `${id}-${k + 1}`, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: Math.round(tOpt(positionLabel(k, n))) })),
     });
-    mains.push(pairs[n - 1]!);
+    mains.push(n > 0 ? pairs[n - 1]! : null);
     const loop = mk(`WU${calendar.week}-L`, 'loop');
     return calendar.isBigShowWeek ? { loop, big: mk(`WU${calendar.week}-B`, calendar.isTentpole ? 'tentpole' : 'big') } : { loop };
   };
@@ -217,8 +223,8 @@ export function measureTypicalWeeklyGain(world: World, c: Constants): number {
   const gains: number[] = [];
   for (let k = 0; k < c.VETERAN_WARMUP_WEEKS && w.status === 'running'; k++) {
     const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, bookCards } });
-    const [a, b] = mains[mains.length - 1]!;
-    gains.push(((r.summary.starPower[a]?.gain ?? 0) + (r.summary.starPower[b]?.gain ?? 0)) / 2);
+    const main = mains[mains.length - 1];
+    if (main) gains.push(((r.summary.starPower[main[0]]?.gain ?? 0) + (r.summary.starPower[main[1]]?.gain ?? 0)) / 2); // no card, no main event
     w = r.world;
   }
   return gains.length ? gains.reduce((x, y) => x + y, 0) / gains.length : 0;
