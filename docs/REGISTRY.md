@@ -1464,8 +1464,11 @@ roster held within 40–60% faces: flip the smallest-margin wrestlers from the m
 
 Constants: none.
 
-Boundary cases: 4
+Boundary cases: 7
 
+- a roster of 3 has no face count within 40–60%: held near 50/50 (2 faces of 3 at most), so the face-leaning arrival flips (no endless loop)
+- a roster of 3 with 2 faces is as close to 50/50 as it can be
+- a roster of 1 takes his better side
 - each takes his better side
 - ties balance the roster
 - all five lean face: the two smallest margins flip to heel (3 faces = 60%)
