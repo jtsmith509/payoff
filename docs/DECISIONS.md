@@ -1094,3 +1094,11 @@ Codex reviewed engine 0.5.0: type checks, lint, 733 tests, docs; seeds 3 and 7 w
 - *Small shifts:* 5★ territory-wide 0.008% → 0.003%; ≥ 4★ 3.61% → 3.54%; "other" recruits 29.2% → 28.0%; refusals 1.18 → 1.16 a year; double-crosses 0.170 → 0.166.
 - *Why they move:* the refusal-free warm-up changes the starting world of seeds that had a warm-up incident, and the new evidence rule changes some Old-Schooler decisions. I102 showed that such changes move the 5★ count through a few seeds.
 - No constant changed.
+
+**I104. Recalibration on engine 0.7.0 (the tentpole peak, O98).** 100 seeds × 30 years: 19 measures meet, 5 miss.
+- *Peak:* a 5★ match at 67 of 260 elite tentpoles (**25.8%**, target 20–35%: meets).
+- *Ordinary tentpoles:* 141 of 2,340 (**6.0%**, target under 5%: a narrow miss the 20-seed experiment, at 4%, didn't show).
+- *Perfect cards:* 3 of 260 elite tentpoles (1.2%, reported) and 4 of 2,340 ordinary ones (0.2%, under 2%: meets).
+- *Ordinary cards barely move:* ≥ 4★ 3.54% → 3.68%; 5★ territory-wide 0.003% → 0.016% (749 matches, nearly all at tentpoles).
+- *Side effects of saving programs for December:* the feud-length p90 rose from 9 to 13 weeks (median unchanged at 8); refusals in the DB < 40 band rose to 261 checks (from 130). Popularity, money and occupancy hold; career p90 22.6 → 22.1 years.
+- *Open:* the ordinary-tentpole miss. Options for the designer: an occasion of ×1.25, a lift that scales with Prestige so small promotions' big nights are smaller, or a 6–8% target.
