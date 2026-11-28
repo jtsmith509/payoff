@@ -158,14 +158,14 @@ export const CONSTANT_SCHEMA = {
   // ---- §7 AI ---------------------------------------------------------------------------
   OWNER_BUFFER_WEEKS_OLD_SCHOOLER: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, below which an Old-Schooler releases a wrestler.', min: 0, max: 104, unit: 'weeks' },
   OWNER_BUFFER_WEEKS_MONEY_MAN: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for a Money Man.', min: 0, max: 104, unit: 'weeks' },
-  OWNER_BUFFER_WEEKS_SHOWMAN: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for a Showman [provisional D60].', min: 0, max: 104, unit: 'weeks' },
-  OWNER_BUFFER_WEEKS_EXPANSIONIST: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for an Expansionist [provisional D60].', min: 0, max: 104, unit: 'weeks' },
+  OWNER_BUFFER_WEEKS_SHOWMAN: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for a Showman.', min: 0, max: 104, unit: 'weeks', override: 'O58' },
+  OWNER_BUFFER_WEEKS_EXPANSIONIST: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for an Expansionist.', min: 0, max: 104, unit: 'weeks', override: 'O58' },
   ROSTER_TARGET: { section: '7.1', cal: false, description: 'The owner hires while the roster is below this.', min: 0, max: 60, integer: true },
-  ROSTER_TARGET_EXPANSIONIST: { section: '7.1', cal: false, description: 'Roster target for an aggressively hiring Expansionist [provisional D60].', min: 0, max: 60, integer: true },
+  ROSTER_TARGET_EXPANSIONIST: { section: '7.1', cal: false, description: 'Roster target for an aggressively hiring Expansionist.', min: 0, max: 60, integer: true, override: 'O58' },
   PROGRAMS_MIN: { section: '7.2', cal: false, description: 'The booker keeps at least this many feuds running.', min: 0, max: 10, integer: true },
   PROGRAMS_MAX: { section: '7.2', cal: false, description: 'The booker runs at most this many feuds.', min: 0, max: 10, integer: true },
-  BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks [provisional D62].', min: 1, max: 52, integer: true, unit: 'weeks' },
-  HOT_HEAT: { section: '7.2', cal: false, description: 'Estimated Heat at which the booker concentrates tentpole resources on a program [provisional D64].', min: 1, max: 100 },
+  BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks.', min: 1, max: 52, integer: true, unit: 'weeks', override: 'O61' },
+  HOT_HEAT: { section: '7.2', cal: false, description: 'Estimated Heat at which the booker concentrates tentpole resources on a program.', min: 1, max: 100, override: 'O63' },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;

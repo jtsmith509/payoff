@@ -180,7 +180,7 @@ export const STUB_RESOLVE_MATCH: SimHooks['resolveMatch'] = ({ match }) => ({ wi
 
 /**
  * The substitute the booker rates best against the remaining opponent, by his estimated match value
- * [provisional D66]. Ties: lower ID. No draw (the `ai` stream is left alone mid-week).
+ * [override O64]. Ties: lower ID. No draw (the `ai` stream is left alone mid-week).
  */
 export function substituteByValue(input: Parameters<SimHooks['chooseSubstitute']>[0], c: Constants): string | null {
   const { match, outId, candidates, view } = input;

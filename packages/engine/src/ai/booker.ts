@@ -12,7 +12,7 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 /**
  * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
  *
- * Each week [provisional D61–D65]:
+ * Each week [overrides O59–O63]:
  *  1. Programs: keep the running programs among available wrestlers (best estimated heat first, at most
  *     PROGRAMS_MAX, nobody in two); drop any that reached MAX_RUN unless it blows off this week; start new ones until
  *     PROGRAMS_MIN, choosing disjoint opposite-alignment pairs by estimated heat Base × estimated match value.
@@ -203,11 +203,11 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
   description: 'The M1a booker: keeps two or three programs going, fills the card with the best matches he thinks he has, protects his top stars, blows programs off at big shows and builds them with segments and protective finishes on the loop.',
   formulaText: [
     'match value (his estimates only) = mean(Q_base phases) × ALIGN_MULT × heat_mult(estimated Heat);  × exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per pair',
-    'programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN only to blow off); start new opposite-alignment ones to PROGRAMS_MIN by value × estimated Base  [provisional D61]',
-    'fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [provisional D62]',
-    'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [provisional D63]',
-    'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [provisional D64]',
-    'segments: one per building program on the loop card, heel aimed at face;  tentpole: programs with estimated Heat ≥ HOT_HEAT get the focus, production and hype (100%, or 60/40)  [provisional D65]',
+    'programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN only to blow off); start new opposite-alignment ones to PROGRAMS_MIN by value × estimated Base  [override O59]',
+    'fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [override O60]',
+    'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]',
+    'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]',
+    'segments: one per building program on the loop card, heel aimed at face;  tentpole: programs with estimated Heat ≥ HOT_HEAT get the focus, production and hype (100%, or 60/40)  [override O63]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
   ].join('\n'),
   constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'HOT_HEAT', 'MAX_RUN', 'MAX_CARD_MATCHES'],

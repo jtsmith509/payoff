@@ -1183,10 +1183,10 @@ Boundary cases: 4
 ```
 buffer = buffer weeks × trailing mean weekly outflow;  weeks: Old-Schooler OWNER_BUFFER_WEEKS_OLD_SCHOOLER, Money Man _MONEY_MAN, Showman _SHOWMAN, Expansionist _EXPANSIONIST
 forecast cash = cash + 4 × trailing mean weekly net (last 4 weeks)
-cash < buffer, trailing mean weekly net < 0 and active roster > 2 × MIN_CARD_MATCHES → release argmin value/cost  [provisional D59, D60]
+cash < buffer, trailing mean weekly net < 0 and active roster > 2 × MIN_CARD_MATCHES → release argmin value/cost  [overrides O57, O58]
   value = trailing weekly (gate + concessions) × (SP_i + 1) / Σ_roster (SP + 1);  cost = trailing weekly retainer + payoffs
 else active roster < ROSTER_TARGET (Expansionist ROSTER_TARGET_EXPANSIONIST) and forecast > buffer → hire the prospect with the best estimated Physicality + Storytelling + Persona
-at most one roster move a week; none before four weeks of books  [provisional D60]
+at most one roster move a week; none before four weeks of books  [override O58]
 ```
 
 | Constant | Current value |
@@ -1214,7 +1214,7 @@ Boundary cases: 7
 **Spec §7.1.** Monthly ticket pricing: the owner nudges the price a quarter at a time toward whichever of the last two months' prices earned more per show.
 
 ```
-only in the first week of a calendar month (weeks 5, 9, 14, …), with at least 4 weeks of books (the world keeps 8)  [provisional D58]
+only in the first week of a calendar month (weeks 5, 9, 14, …), with at least 4 weeks of books (the world keeps 8)  [override O56]
 contribution per loop show = gate + concessions − payoff pool − rent, over the run of shows at the current price p_B and the run before it at p_A
 p_A ≠ p_B: p_B did at least as well → one more PRICE_STEP past p_B; else back to p_A
 no earlier price in the books: probe +PRICE_STEP if loop occupancy ≥ 75%, else −PRICE_STEP;  never below PRICE_FLOOR
@@ -1241,11 +1241,11 @@ Boundary cases: 7
 
 ```
 match value (his estimates only) = mean(Q_base phases) × ALIGN_MULT × heat_mult(estimated Heat);  × exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per pair
-programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN only to blow off); start new opposite-alignment ones to PROGRAMS_MIN by value × estimated Base  [provisional D61]
-fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [provisional D62]
-finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [provisional D63]
-winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [provisional D64]
-segments: one per building program on the loop card, heel aimed at face;  tentpole: programs with estimated Heat ≥ HOT_HEAT get the focus, production and hype (100%, or 60/40)  [provisional D65]
+programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN only to blow off); start new opposite-alignment ones to PROGRAMS_MIN by value × estimated Base  [override O59]
+fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [override O60]
+finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]
+winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]
+segments: one per building program on the loop card, heel aimed at face;  tentpole: programs with estimated Heat ≥ HOT_HEAT get the focus, production and hype (100%, or 60/40)  [override O63]
 minutes: t_opt of the slot (loop), +5 on big cards
 ```
 

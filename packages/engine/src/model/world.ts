@@ -41,7 +41,7 @@ export interface World {
   readonly relationships: readonly Relationship[];
   readonly nextCharacterSeq: number;
   readonly promotion: Promotion | null;
-  /** The promotion's last eight weeks of books, oldest first (the owner's trailing data, spec §7.1) [provisional D58]. */
+  /** The promotion's last eight weeks of books, oldest first (the owner's trailing data, spec §7.1) [override O56]. */
   readonly history: readonly WeekRecord[];
 }
 

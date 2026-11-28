@@ -36,7 +36,7 @@ export interface BookerPair {
   readonly b: string;
   /** The booker's estimate of the heat Base B̂ (spec §1.6; skill: Match Making). */
   readonly estBase: number;
-  /** The heat exponent: the crowd's visible investment so far [provisional D63: E is observable]. */
+  /** The heat exponent: the crowd's visible investment so far [override O60: E is observable]. */
   readonly exponent: number;
   /** B̂ ^ E. */
   readonly estHeat: number;

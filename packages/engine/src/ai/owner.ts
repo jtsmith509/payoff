@@ -51,7 +51,7 @@ export function loopContribution(shows: readonly ShowRecord[]): { perShow: numbe
 }
 
 /**
- * Pricing [provisional D58]: a hill-climb on contribution per loop show.
+ * Pricing [override O56]: a hill-climb on contribution per loop show.
  * In a pricing week, split the books (newest first) into the run of shows at the current price p_B and the run
  * before it at the previous price p_A:
  * - both runs present: move toward the better: one more step past p_B if p_B did at least as well, else back to p_A;
@@ -84,7 +84,7 @@ export function nextPrice(price: Cents, cal: CalendarWeek, history: readonly Wee
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : 0);
 
 /**
- * Value per cost of each roster wrestler [provisional D59]: his estimated incremental draw, the trailing weekly
+ * Value per cost of each roster wrestler [override O57]: his estimated incremental draw, the trailing weekly
  * gate + concessions × his share of the roster's (Star Power + 1) (Star Power drives match appeal, spec §5.2),
  * over his trailing weekly cost (retainer + payoffs, from the books).
  */
@@ -103,7 +103,7 @@ export function valuePerCost(view: OwnerView): Array<{ id: string; vpc: number }
 const estSum = (r: OwnerRosterEntry) => r.est.physicality + r.est.storytelling + r.est.persona;
 
 /**
- * The weekly budget rule [provisional D58–D60]:
+ * The weekly budget rule [overrides O56–O58]:
  * - price: `nextPrice` (monthly);
  * - buffer = buffer weeks (by archetype) × trailing mean weekly outflow; forecast cash = cash + 4 × trailing mean weekly net;
  * - release the lowest value-per-cost active wrestler when cash < buffer and the trailing weekly net is negative
@@ -148,7 +148,7 @@ export const ownerPriceEntry = defineEntry<{ price: number; week: number; histor
   specSection: '7.1',
   description: 'Monthly ticket pricing: the owner nudges the price a quarter at a time toward whichever of the last two months\' prices earned more per show.',
   formulaText: [
-    'only in the first week of a calendar month (weeks 5, 9, 14, …), with at least 4 weeks of books (the world keeps 8)  [provisional D58]',
+    'only in the first week of a calendar month (weeks 5, 9, 14, …), with at least 4 weeks of books (the world keeps 8)  [override O56]',
     'contribution per loop show = gate + concessions − payoff pool − rent, over the run of shows at the current price p_B and the run before it at p_A',
     'p_A ≠ p_B: p_B did at least as well → one more PRICE_STEP past p_B; else back to p_A',
     'no earlier price in the books: probe +PRICE_STEP if loop occupancy ≥ 75%, else −PRICE_STEP;  never below PRICE_FLOOR',
@@ -173,10 +173,10 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
   formulaText: [
     'buffer = buffer weeks × trailing mean weekly outflow;  weeks: Old-Schooler OWNER_BUFFER_WEEKS_OLD_SCHOOLER, Money Man _MONEY_MAN, Showman _SHOWMAN, Expansionist _EXPANSIONIST',
     'forecast cash = cash + 4 × trailing mean weekly net (last 4 weeks)',
-    'cash < buffer, trailing mean weekly net < 0 and active roster > 2 × MIN_CARD_MATCHES → release argmin value/cost  [provisional D59, D60]',
+    'cash < buffer, trailing mean weekly net < 0 and active roster > 2 × MIN_CARD_MATCHES → release argmin value/cost  [overrides O57, O58]',
     '  value = trailing weekly (gate + concessions) × (SP_i + 1) / Σ_roster (SP + 1);  cost = trailing weekly retainer + payoffs',
     'else active roster < ROSTER_TARGET (Expansionist ROSTER_TARGET_EXPANSIONIST) and forecast > buffer → hire the prospect with the best estimated Physicality + Storytelling + Persona',
-    'at most one roster move a week; none before four weeks of books  [provisional D60]',
+    'at most one roster move a week; none before four weeks of books  [override O58]',
   ].join('\n'),
   constants: ['OWNER_BUFFER_WEEKS_OLD_SCHOOLER', 'OWNER_BUFFER_WEEKS_MONEY_MAN', 'OWNER_BUFFER_WEEKS_SHOWMAN', 'OWNER_BUFFER_WEEKS_EXPANSIONIST', 'ROSTER_TARGET', 'ROSTER_TARGET_EXPANSIONIST', 'MIN_CARD_MATCHES'],
   compute: ({ archetype, cash, outflow, net, active, pool }, c: Constants) => {
