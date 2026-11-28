@@ -831,3 +831,62 @@ Gains were small: about 2.8–3.0 s per 30-year world on one worker (bundled), 3
 - *Effect:* changes only cases that previously hung; every other world is identical. Regression cases added to `ai.announcer.debut_alignment`.
 - *Policy gap it exposed:* a losing owner can release down to 8 wrestlers and then, because he hires only when forecast cash exceeds his buffer (O58), let departures and retirements thin the roster to 2. This is raised with the money tuning.
 
+
+### Codex review of M1a (2026-11-28)
+
+An external review (Codex) of steps 2–13 and T1–T5 reported three high and four medium findings. Each one was reproduced first. Each fix has a regression test that fails on the old code and passes on the new: `packages/engine/test/review-m1a.test.ts`, plus new cases in `packages/harness/test/harness.test.ts` and `packages/cli/test/cli.test.ts`. Three of the fixes change seeded outcomes, so `ENGINE_VERSION` goes to 0.3.0 and the calibration report was regenerated (I95).
+
+**I88. A world reloaded from JSON now evolves identically** (Codex #1, high).
+- *Cause:* `EstimateBook.snapshot()` sorted its output, but it cached the next week's Map in the book's own insertion order. A world rebuilt from the snapshot, for example after a save and reload, iterated estimates in sorted order instead. That gave the same week but a different float order later on, so a reloaded world could drift from the original.
+- *Fix:* the memo now holds a Map built from the sorted snapshot, which is exactly what a reloaded book holds.
+- *Test:* seed 7, weeks 2–12, from the original and from a JSON round-trip every week. Events, ledger and world hash are equal.
+
+**I89. An unsuccessful substitution no longer uses up a spare** (Codex #2, high).
+- *Cause:* `effectiveCard` committed the first slot's substitute before it knew whether the second slot could be filled. When the second slot failed, the match was dropped, but the spare stayed taken, so a second match that the spare could have saved was dropped as well.
+- *Fix:* substitutes are provisional until both slots fill. A dropped match also frees its fit wrestlers, so they can stand in elsewhere that night.
+- *Test:* nine wrestlers, four matches. Monday injuries knock out the opener and one wrestler of the second match. Only the opener is dropped; the second match runs with the spare, Tuesday to Friday.
+
+**I90. The report's identity is checked, and its claims come from the data** (Codex #3, high).
+- *Cause:* the committed report was copied before the last `SCORE_FLOOR_*` change, so its constants hash wasn't the shipped one. Its diagnosis also carried hand-written numbers and wording from before tuning ("collapses to 0", retainers $15, "nobody folds"). Sections fired on any miss in a group: the fixed-price occupancy miss printed the popularity-collapse section.
+- *Fix:*
+  - `diagnosis.ts` is rewritten. Every number is computed from the measures, the evidence series, the constants the run used or the controlled reruns.
+  - Each section fires only on its own measures and says which side of the target the miss is on. Banded measures now carry `bounds`.
+  - Reruns are cited automatically wherever they bear on a missing measure; otherwise the section says "Untested".
+  - The report prints the full constants hash. `pnpm check:docs` rejects a `docs/CALIBRATION-REPORT.md` whose engine, ruleset or constants hash differs from what ships.
+
+**I91. The elite cut is exactly the top tenth, and concentration needs both conditions** (Codex #4, medium).
+- *Elite:* a percentile threshold admitted every seed tied at the cut. Now the seeds are ranked by pre-show Prestige with the lower seed winning ties, and exactly max(1, round(n/10)) are elite (O82).
+- *Concentration:* it used to meet on the 5★ rate alone. It now needs the rate in 5–15% **and** an undercard at least 0.5★ below the same promotions' unconcentrated big shows. With no such show to compare against, the verdict is unavailable.
+- *Tests:* synthetic aggregates for ties, a flat undercard, a large drop, an out-of-band rate and no comparison.
+- *Follow-up (not done):* Codex suggested a cleaner experiment: the same card booked twice, once with the default allocation and once concentrated, which removes the selection effect of comparing different shows. Carried forward in I96.
+
+**I92. The veteran warm-up books a legal card from a lopsided roster** (Codex #5, medium).
+- *Cause:* `measureTypicalWeeklyGain` paired only opposite alignments. With a roster such as seed 32 at 10 wrestlers, it booked fewer matches than `MIN_CARD_MATCHES` and generation threw in warm-up week 4.
+- *Fix:* after the face–heel pairs, the remaining wrestlers are paired by rank (the same-alignment fallback, §4.6), up to `MAX_CARD_MATCHES`.
+- *Effect:* it also changes the starting world of seeds whose warm-up roster becomes lopsided after departures: 5 of seeds 1–60 (8, 10, 11, 35, 57).
+
+**I93. Replay distinguishes verified from reconstructed** (Codex #6, medium).
+- `sim run` now records two extra things:
+  - a 64-bit `closingDigest` of the live state at the close of every week, in `summary.json` `weekDigests`. It covers the calendar, RNG streams, counters, towns, promotion, roster and pool wrestlers, estimates, relationships, books and the archive lengths. It costs about 0.7 s per 30-year run; a full world hash every week would cost about 8 s.
+  - `runtime.json`, with the Node, V8, platform and arch. Like `benchmark.json`, it is outside the byte-identical set.
+- `sim replay` checks every week's digest up to W, as well as the year-end fingerprints and week W's events. It writes the reconstructed closing world (`replay-week-W-world.json`) and a manifest (`replay-week-W.json`).
+- It reports each item as *verified* (compared and equal) or *reconstructed* (nothing recorded to compare against, e.g. events in a summary-mode run). It warns when the recording's runtime differs.
+- It no longer prints "identical" for things it didn't compare.
+
+**I94. A pending retirement takes no departure draw** (Codex #7, medium).
+- *Cause:* O71 says a retiring wrestler doesn't depart, and the code skipped the departure, but it still drew the departure float. That shifted the talent stream for everything after it.
+- *Fix:* the loop skips pending retirements before drawing.
+- *Test:* a forced retirement leaves the talent stream exactly one float behind the control.
+
+**I95. Recalibration on engine 0.3.0.** 100 seeds × 30 years, 20 fixed-price runs, reruns of `DEPART_BASE` 0.0005 and `REFUSAL_R0` −4.5 on 20 seeds; report regenerated in `docs/CALIBRATION-REPORT.md` and now checked against the shipped constants.
+- *Same verdicts:* 18 meet, 5 miss, 5 reported, 1 unavailable, the same measures as before the fixes.
+- *Misses:* elite perfect cards 0 / 260, career p90 22.8 years, "other" recruits 28.6%, fixed-price occupancy 83.6%, no weak-owner folds.
+- *Small moves:* 5★ territory-wide 281 → 70 matches (0.006% → 0.001%), ≥ 4★ 3.57% → 3.24%, refusals 1.25 → 1.17 a year, double-crosses 0.194 → 0.164 a year, career median 16.2 → 15.9 years.
+- *Concentration:* the rate is now 1 of 19 concentrated big shows (5.3%), with an undercard −0.27★. It is still unavailable (fewer than 20 shows) and would miss on the undercard condition.
+- No constant changed; tuning resumes from this baseline.
+
+**I96. Review notes carried forward (not fixed here).**
+- *The 5★ ceiling (T3).* Codex notes that T3's star curve puts 5★ at M_out ≈ 1.656 (12 displayed 5★ in 933,594 matches in its sample). It suggests checking ordinary cards, concentrated mains and prepared elite tentpoles on fixed inputs before tuning further. This bears on the perfect-card and concentration misses and is a designer item for the next tuning round.
+- *Performance.* Codex suggests separating active state from append-only history, and indexing match contributions once rather than re-deriving them, as the structural change behind I82's "mutable working state". Logged for the optimization pass.
+- *Concentration experiment.* The same-card, two-allocation comparison suggested under I91.
+- *Hidden-grade leaks.* Codex found none.

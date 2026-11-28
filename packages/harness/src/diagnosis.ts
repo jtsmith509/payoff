@@ -49,7 +49,9 @@ export function diagnose(a: Aggregate, reruns: readonly Rerun[], constants?: Con
     const change = r.set && r.fromSet ? Object.keys(r.set).map((k) => `\`${k}\` ${r.fromSet![k]} → ${r.set![k]}`).join(', ') : `\`${r.key}\` ${r.from} → ${r.value}`;
     const effects = ids.flatMap((id) => {
       const b = r.baseline.metrics.find((x) => x.id === id), v = r.variant.metrics.find((x) => x.id === id);
-      return b && v ? [`${b.title.split(':')[0]!.toLowerCase()} ${b.measured} → ${v.measured}`] : [];
+      // A rerun says nothing about a measure it couldn't compute (e.g. fixed-price occupancy: reruns use owner pricing).
+      if (!b || !v || b.status === 'unavailable' || v.status === 'unavailable' || b.measured === 'n/a' || v.measured === 'n/a') return [];
+      return [`${b.title} ${b.measured} → ${v.measured}`];
     });
     return effects.length ? [`- **Controlled rerun (causal for what it moves).** ${change} on the same seeds: ${effects.join('; ')}.`] : [];
   });
