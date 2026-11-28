@@ -1,3 +1,4 @@
+import { sha256Hex } from '@payoff/constants';
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
 import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
@@ -153,4 +154,12 @@ export function withRng<T>(world: World, fn: (rng: RngStreams) => T): { world: W
   const streams = openStreams(world.rng);
   const result = fn(streams);
   return { world: Object.freeze({ ...world, rng: snapshotStreams(streams) }), result };
+}
+
+/**
+ * A fingerprint of the whole world state: SHA-256 of its JSON. Key order is deterministic (insertion order, IDs
+ * sorted where it matters), so equal worlds hash equal. Used by replay to check a run reproduces exactly.
+ */
+export function worldHash(world: World): string {
+  return sha256Hex(JSON.stringify(world));
 }

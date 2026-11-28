@@ -610,3 +610,25 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 **I76. Calibration findings (for the calibration report).**
 - *Scores by role* (12 worlds × 30 years): owner median −53% (p10 −60%, p90 −45%); booker +99% (+51% to +185%); announcer −62%; wrestlers +36% (−28% to +113%, 600 scored careers). The owner and announcer figures reflect the year-1 peak (D78), not skill.
 
+### Step 12
+
+No step-12 item changes simulation outcomes, so none needed a designer decision (brief §9 two-tier rule).
+
+**I77. Commands.** `pnpm sim run` (`--seed N` or `--seeds 1-10,15`, `--years` default 30, `--mode full|summary`, default full for one seed and summary for several, `--out` default `out/`) and `pnpm sim replay --dir <run> --week W`. Code: `packages/cli/src/{sim,run,replay,outputs}.ts`.
+
+**I78. Output contents.**
+- `shows.csv`: one row per show, from the night summaries plus each show event's kind and capacity.
+- `matches.csv`: one row per match, from the match events. These now carry the card, slot, the booking (winner, finish, minutes, blowoff), the allocation shares, per-phase choices (`CDCC`) and the booth's calls (`S`/`C`).
+- `characters.csv`: weekly, every live wrestler (roster and pool), with true grades, floors and ceilings, ratings, and each observer's current estimate of Physicality, Storytelling and Persona (blank before he has judged him).
+- `relationships.csv`: weekly, every pair of current employees.
+- `refusals.csv`: one row per refusal check, joined with the response, the bluff's decision night and outcome, and any recovery.
+- `ledger.csv` and `events.jsonl`: everything.
+- `summary.json`: identity, horizon, status and fold week, archetype and staff, final cash, event counts, year records, the scoreboard, and the world fingerprints.
+- Summary mode writes `summary.json` per seed and `harness.csv` (step 13 adds the calibration metrics).
+
+**I79. Run identity and determinism.** Every file records the identity (a `#` header line in CSVs, a `run_identity` first line in JSONL, `identity` in JSON). Outputs are byte-identical for the same identity (tested). Timings live only in `benchmark.json`.
+
+**I80. Replay.** `summary.json` records a world fingerprint (SHA-256 of the world's JSON; the engine's `worldHash`, computed in the CLI with Node's native SHA-256, which is about 1 s faster per 30-year run) at every year end and at the end. Replay regenerates the world from the identity, ticks to week W, checks every fingerprint on the way, and compares week W's events line for line with `events.jsonl` when present. A run made with another engine version, ruleset, scenario or constants hash is refused. Tested: a reproduced week, the final week, a tampered recording, mismatched constants, an out-of-range week.
+
+**I81. Sizes and speed** (one worker, Node 22, this container). A full trace is about 3 MB per simulated year (5 years: 16 MB in 1.3 s). Summary mode is about 3.9 s per 30-year world. The optimization pass comes before the step-13 harness.
+

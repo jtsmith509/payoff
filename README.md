@@ -18,3 +18,26 @@ pnpm gen:docs    # regenerate docs/REGISTRY.md and packages/constants/constants.
 - `packages/harness` — multi-seed harness (step 13)
 - `docs/DECISIONS.md` — every resolved ambiguity; *Needs designer decision* first
 - `docs/REGISTRY.md` — generated list of every formula
+
+## Running worlds (`sim`)
+
+```bash
+pnpm sim run --seed 7 --years 30
+```
+
+Runs one seed on the real AI and writes a **full trace** to `out/seed-7/`: `shows.csv`, `matches.csv`, `characters.csv` (weekly snapshots with each observer's estimates), `relationships.csv`, `refusals.csv`, `ledger.csv` (cents), `events.jsonl` and `summary.json`.
+
+```bash
+pnpm sim run --seeds 1-100 --years 30 --mode summary
+```
+
+Runs many seeds in **summary mode**: a `summary.json` per seed and one `harness.csv` row per seed in `out/`.
+
+```bash
+pnpm sim replay --dir out/seed-7 --week 523
+```
+
+Re-simulates a recorded run from its identity and checks it reproduces exactly: the world at every year end up to week 523, and week 523's events line for line against `events.jsonl`. It writes `replay-week-523.jsonl` and exits non-zero on any difference. It refuses a run made with another engine version, ruleset, scenario or constants.
+
+Every output records the run identity (seed, scenario, engine and ruleset versions, constants hash): CSVs on a leading `#` line (pandas: `comment='#'`), `events.jsonl` on its first line, and `summary.json` in `identity`. Outputs are byte-identical for the same identity. Timings go to `out/benchmark.json` (machine, worker count, mode), which is not part of the deterministic set.
+
