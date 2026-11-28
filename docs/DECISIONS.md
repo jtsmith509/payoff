@@ -9,42 +9,31 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D19–D24** (raised in step 2; provisional rules are in place and tested). Everything earlier was decided by the designer on 2026-11-27.
+**Open items: none.** Everything raised through step 2 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
-### Open: raised in step 2 (provisional rules in place)
+### Decided by the designer: step 2 items (2026-11-28)
 
-**D19. Card-position weights on cards of fewer than 6 matches** — spec §5.2, §12. *Affects money (payoff split) and, from step 6, the draw.*
-- Ambiguity: w_pos is given for six named slots (main, semi, 3rd, 4th, 5th, opener), but cards can have 4–5 matches, or shrink mid-week.
-- Options: (a) last = main, next-to-last = semi, first = opener, the rest count down from the top as 3rd, 4th, 5th; (b) count down from the top only, so a 4-match card has no opener (main, semi, 3rd, 4th); (c) count up from the bottom.
-- Provisional: (a). A 4-match card is opener, third, semi, main. When a match is dropped mid-week, the remaining card is relabeled the same way. `positionLabel` in `packages/engine/src/sim/card.ts`.
+Each of these confirmed the provisional rule already implemented and tested in step 2, so no code changed.
 
-**D20. Who counts as "crew" for travel** — spec §5.6. *Affects money.*
-- Ambiguity: travel is "$3 per crew member per show", but crew isn't defined.
-- Options: (a) the wrestlers on that night's card plus the booker and announcer; (b) the whole roster plus staff; (c) that night's wrestlers only.
-- Provisional: (a): 12 wrestlers + 2 staff = 14 on a 6-match card. Owner excluded. `travel` call in `sim/tick.ts`.
+**D19. Card-position weights on cards of fewer than 6 matches** — spec §5.2, §12.
+**Decision:** keep the opener, drop middle slots. Last match = main, next-to-last = semi, first = opener, the rest count down from the top as 3rd, 4th, 5th. A 4-match card is opener (0.15), third (0.4), semi (0.6), main (1.0). A card shrunk mid-week is relabeled the same way. → override O17.
 
-**D21. What runs when a card can't stay at the minimum** — override O4, brief §7a. *Affects money and the shortage metric.*
-- Ambiguity: O4 says a card never goes below 4 and a shortfall is "logged as a roster-shortage emergency", but not what runs that night.
-- Options: (a) the short card runs, flagged as an emergency card (the harness reports emergency cards separately, brief §7a); (b) the show is cancelled (no gate, no costs?); (c) a match is re-booked using wrestlers already on the card.
-- Provisional: (a). A card below the minimum at booking is still rejected; only mid-week losses can produce an emergency card. Logged once per card per week.
+**D20. Who counts as "crew" for travel** — spec §5.6.
+**Decision:** that night's wrestlers plus the booker and announcer (14 on a 6-match card); the owner doesn't travel. → override O18.
 
-**D22. Substitution details** — override O4, brief §3a. *Affects money, appearances and, from step 5, results.*
-- Provisional rules:
-  - A substitute chosen for a match is kept for the rest of the week while he is available, logged again each night (`continuing: true`).
-  - The substitute inherits the booked result: if the injured wrestler was booked to win, the substitute wins.
-  - A match dropped for lack of a substitute stays dropped for the rest of the week.
-  - Candidates are active, available roster wrestlers not already on that night's card.
-  - Until the booker AI exists (step 8), the default choice within a tier is the lowest ID.
-- Open question: should a substitute inherit a booked *win*, or should the booker re-decide the finish?
+**D21. What runs when a card can't stay at the minimum** — override O4, brief §7a.
+**Decision:** the short card runs, flagged as an emergency card and logged once per card per week; the harness reports emergency cards separately. A card below the minimum at booking is still rejected. → override O19.
 
-**D23. Retainers in a wrestler's last week and while sidelined** — spec §5.6. *Affects money.*
-- The spec excludes only suspended wrestlers from retainers.
-- Provisional: a wrestler sidelined by injury is still paid his retainer, and so is one retiring at the start of next week (for his final week); he isn't paid from the week his retirement takes effect.
+**D22. Substitution details** — override O4, brief §3a.
+**Decision:** the substitute inherits the slot exactly as booked, including a booked win and the finish type. He keeps the slot for the rest of the week while available; a match dropped for lack of a substitute stays dropped; candidates are active, available roster wrestlers not already on that night's card. Until step 8, the default pick within a tier is the lowest ID. → override O20.
 
-**D24. Attendance is a whole number** — spec §5.3. *Affects money.*
-- The demand formula gives a real number. The tick requires an integer in [0, capacity] from the attendance model; the rounding rule (floor, round, or a draw) will be chosen with the step 6 demand model.
+**D23. Retainers while sidelined and in a wrestler's last week** — spec §5.6.
+**Decision:** pay both. Only suspension stops the retainer; it ends the week retirement takes effect. → override O21.
+
+**D24. Whole-number attendance** — spec §5.3.
+**Decision:** round down: `attendance = floor(min(capacity, demand × exp(0.10 × N(0,1))))`. No extra random draw. → override O22. *Takes effect:* step 6.
 
 ### Decided by the designer (2026-11-27)
 

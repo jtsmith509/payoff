@@ -15,7 +15,7 @@ const ROUNDING_EPSILON = 1e-7;
 
 /**
  * Convert a float dollar amount to cents: round half away from zero
- * (after absorbing float error of up to 1e-7 cents). [provisional — see DECISIONS.md]
+ * (after absorbing float error of up to 1e-7 cents). [designer decision D6, override O14]
  */
 export function toCents(dollars: number): Cents {
   if (!Number.isFinite(dollars)) throw new Error(`toCents: amount is not finite: ${dollars}`);

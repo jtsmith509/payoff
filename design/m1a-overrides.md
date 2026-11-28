@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v1)
+# Payoff — M1a Overrides (v2)
 
-*2026-11-27. The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -54,6 +54,21 @@ A new override needs the designer's confirmation and a version bump of this file
 **O15. Constants without values (D13).** `PROMO_VALUE` and `QUALITY_SCALE` (§4.5), `PROMO_BASE` (§5.2) and `APPEAL_SCALE` (§5.3) get provisional values derived from the spec's stated intent, each derivation recorded in `DECISIONS.md`.
 
 **O16. RNG streams (D7).** Ten named streams: the spec's seven (talent, match, longevity, draw, ai, belief, refusal) plus `relationship` (§3.1 creation, §3.3 Affinity walk), `development` (§6.1 development noise, §6.6 Promoter Loyalty noise) and `town` (§5.8 popularity noise). Suspension effects and owner threat/payoff resolution use `refusal`; attendance noise uses `draw`.
+
+
+## Cards, substitution and settlement (v2)
+
+**O17. Card positions on short cards (D19).** The last match is the main event, the next-to-last the semi, the first the opener; the rest count down from the top as 3rd, 4th, 5th. A 5-match card: opener, 4th, 3rd, semi, main. A 4-match card: opener, 3rd, semi, main. A card that shrinks mid-week is relabeled the same way. *Settles spec §5.2 / §12 for cards under 6 matches.*
+
+**O18. Travel crew (D20).** Crew per show = that night's wrestlers + the booker + the announcer. The owner doesn't travel. *Defines "crew member" in spec §5.6.*
+
+**O19. Emergency cards (D21).** If a mid-week loss leaves a card unable to stay at `MIN_CARD_MATCHES`, the short card runs, flagged as an emergency card and logged once per card per week as a roster shortage. A card below the minimum at booking is illegal.
+
+**O20. Substitutes inherit the booking (D22).** A substitute takes the slot exactly as booked, including a booked win and the finish type, and keeps it for the rest of the week while available. A match dropped for lack of a substitute stays dropped for the week. Candidates are active, available roster wrestlers not already on that night's card.
+
+**O21. Retainers (D23).** Every roster wrestler is paid the weekly retainer except while suspended, including a wrestler sidelined by injury and one in his final week before retirement takes effect.
+
+**O22. Whole-number attendance (D24).** `attendance = floor(min(capacity, demand × exp(0.10 × N(0,1))))`. *Settles spec §5.3's rounding.*
 
 ---
 

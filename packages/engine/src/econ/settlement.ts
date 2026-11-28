@@ -172,7 +172,7 @@ export const travelEntry = defineEntry<{ crew: number; financialMgmt: number }, 
   id: 'econ.costs.travel',
   specSection: '5.6',
   description: "Travel per show: a cost per crew member, cheaper with the owner's Financial Mgmt.",
-  formulaText: 'travel = TRAVEL_PER_CREW × crew × (1.1 − 0.2 × FinancialMgmt/100);  crew = wrestlers on that night\'s card + booker + announcer  [provisional]',
+  formulaText: 'travel = TRAVEL_PER_CREW × crew × (1.1 − 0.2 × FinancialMgmt/100);  crew = wrestlers on that night\'s card + booker + announcer  [override O18]',
   constants: ['TRAVEL_PER_CREW'],
   compute: ({ crew, financialMgmt }: { crew: number; financialMgmt: number }, c: Constants) => travel(crew, financialMgmt, c),
   boundaryCases: [

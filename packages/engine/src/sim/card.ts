@@ -12,8 +12,7 @@ export type PositionLabel = 'main' | 'semi' | 'third' | 'fourth' | 'fifth' | 'op
 /**
  * Label of a slot. Matches run opener first, main event last. The last match is
  * the main event, the one before it the semi; the first is always the opener;
- * the rest count down from the top as third, fourth, fifth. [provisional P1:
- * how weights apply to cards of fewer than 6 matches]
+ * the rest count down from the top as third, fourth, fifth. [override O17]
  */
 export function positionLabel(indexFromOpener: number, matchCount: number): PositionLabel {
   if (!Number.isInteger(matchCount) || matchCount < 1 || matchCount > 6) throw new Error(`positionLabel: card must have 1–6 matches, got ${matchCount}`);
@@ -42,7 +41,7 @@ export const cardPositionEntry = defineEntry<{ indexFromOpener: number; matchCou
   description: 'Gives a match its card-position label and weight w_pos from where it runs on the card.',
   formulaText: [
     'w_pos: main 1.0 · semi 0.6 · 3rd 0.4 · 4th 0.3 · 5th 0.2 · opener 0.15',
-    'last match = main, next-to-last = semi, first = opener, others count down from the top  [provisional P1 for cards < 6]',
+    'last match = main, next-to-last = semi, first = opener, others count down from the top  [override O17]',
   ].join('\n'),
   constants: ['W_POS_MAIN', 'W_POS_SEMI', 'W_POS_THIRD', 'W_POS_FOURTH', 'W_POS_FIFTH', 'W_POS_OPENER'],
   compute: ({ indexFromOpener, matchCount }: { indexFromOpener: number; matchCount: number }, c: Constants) => {

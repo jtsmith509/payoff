@@ -169,7 +169,7 @@ Boundary cases: 8
 
 ```
 w_pos: main 1.0 · semi 0.6 · 3rd 0.4 · 4th 0.3 · 5th 0.2 · opener 0.15
-last match = main, next-to-last = semi, first = opener, others count down from the top  [provisional P1 for cards < 6]
+last match = main, next-to-last = semi, first = opener, others count down from the top  [override O17]
 ```
 
 | Constant | Current value |
@@ -365,7 +365,7 @@ Boundary cases: 1
 **Spec §5.6.** Travel per show: a cost per crew member, cheaper with the owner's Financial Mgmt.
 
 ```
-travel = TRAVEL_PER_CREW × crew × (1.1 − 0.2 × FinancialMgmt/100);  crew = wrestlers on that night's card + booker + announcer  [provisional]
+travel = TRAVEL_PER_CREW × crew × (1.1 − 0.2 × FinancialMgmt/100);  crew = wrestlers on that night's card + booker + announcer  [override O18]
 ```
 
 | Constant | Current value |
