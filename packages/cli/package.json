@@ -9,6 +9,7 @@
   "dependencies": {
     "@payoff/constants": "workspace:*",
     "@payoff/engine": "workspace:*",
-    "@payoff/harness": "workspace:*"
+    "@payoff/harness": "workspace:*",
+    "@payoff/media": "workspace:*"
   }
 }

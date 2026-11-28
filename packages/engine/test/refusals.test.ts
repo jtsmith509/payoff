@@ -137,7 +137,10 @@ describe('owner responses to a refusal (spec §4.12): forced branches', () => {
     expect(ofType(cross.r.events, 'match_result').find((e) => e.day === dc.day && e.payload.matchId === dc.payload.matchId)!.payload.finish).toBe('no_contest');
     // other nights run normally
     expect(ofType(cross.r.events, 'match_result').filter((e) => e.payload.matchId === dc.payload.matchId && e.payload.finish === 'no_contest')).toHaveLength(1);
-    expect(ofType(cross.r.events, 'recovery')).toHaveLength(1);
+    // the owner answers it at the start of next week [override O94]
+    expect(ofType(cross.r.events, 'recovery')).toEqual([]);
+    expect(cross.r.world.pendingRecoveries.map((p) => p.matchId)).toEqual([dc.payload.matchId]);
+    expect(ofType(run(cross.r.world, forced(null, { recoveryDecision: () => ({ storyAngle: false, suspendWeeks: 0, makeItRight: true, fire: false }) })).events, 'recovery')).toHaveLength(1);
   });
 
   it('the decision night is spread across the week', () => {
@@ -162,8 +165,8 @@ describe('owner responses to a refusal (spec §4.12): forced branches', () => {
   });
 });
 
-describe('recovery after a double-cross (spec §4.13): forced options', () => {
-  /** A blown finish forced on one night: the main event's booked loser competes at the finish. */
+describe('recovery after a double-cross (spec §4.13): forced options, answered the next week [override O94]', () => {
+  /** A blown finish forced on one night of the first week: the main event's booked loser competes at the finish. */
   const crossOn = (day: string): SimHooks['resolveMatch'] => (ctx) => {
     const o: MatchOutcome = DEFAULT_HOOKS.resolveMatch(ctx);
     const isMain = ctx.indexFromOpener === ctx.matchCount - 1 && ctx.cardKind === 'loop';
@@ -171,11 +174,28 @@ describe('recovery after a double-cross (spec §4.13): forced options', () => {
     return { ...o, winnerId: null, finish: 'no_contest', starsRaw: Math.min(o.starsRaw ?? 0, 2), offenders: [loserOf(ctx.match)] };
   };
   const plan = (p: Partial<RecoveryPlan>): SimHooks['recoveryDecision'] => () => ({ storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false, ...p });
-  const h = (day: string, p: Partial<RecoveryPlan>): SimHooks => ({ ...hooks({ resolveMatch: crossOn(day) }), recoveryDecision: plan(p) });
+  /** Week 1: the incident. Week 2: the owner's answer, at the start of the week. */
+  const twoWeeks = (day: string, p: Partial<RecoveryPlan>) => {
+    const a = run(world(), { ...hooks({ resolveMatch: crossOn(day) }), recoveryDecision: plan(p) });
+    const b = run(a.world, { ...hooks(), recoveryDecision: plan(p) });
+    return { a, b };
+  };
   const incidentOf = (r: TickResult) => ofType(r.events, 'recovery')[0]!.payload as { offenders: string[]; victim: string; townId: string };
 
-  it('story angle: the pair gets 8 weeks of heat buildup × 1.3 and hype +0.05 from next week; offender precedent +0.8; roster-wide +0.2', () => {
-    const r = run(world(), h('Wed', { storyAngle: true, makeItRight: true }));
+  it('nothing is decided on the night: the offender works the rest of the week and the incident waits for the owner', () => {
+    const { a, b } = twoWeeks('Wed', { makeItRight: true });
+    expect(ofType(a.events, 'recovery')).toEqual([]);
+    const [p] = a.world.pendingRecoveries;
+    expect(p).toMatchObject({ day: 'Wed', decideWeek: a.world.week + 1, verifying: false, incident: `W${a.world.week}-Wed/${p!.matchId}` });
+    expect(a.summary.appearances[p!.offenders[0]!]).toBe(5); // Mon–Fri: he isn't disciplined yet
+    const rec = ofType(b.events, 'recovery');
+    expect(rec).toHaveLength(1);
+    expect(rec[0]!.day).toBeNull();
+    expect(b.world.pendingRecoveries).toEqual([]);
+  });
+
+  it('story angle: the pair gets 8 weeks of heat buildup × 1.3 and hype +0.05; offender precedent +0.8; roster-wide +0.2', () => {
+    const { b: r } = twoWeeks('Wed', { storyAngle: true, makeItRight: true });
     const { offenders: [o], victim } = incidentOf(r);
     expect(findRelationship(r.world.relationships, o!, victim)!.storyAngleWeeksLeft).toBe(C.STORY_ANGLE_WEEKS);
     expect(r.world.wrestlers[o!]!.refusalPrecedent).toBeCloseTo(0.8 * decay, 12);
@@ -187,72 +207,68 @@ describe('recovery after a double-cross (spec §4.13): forced options', () => {
     expect(seen).toBeCloseTo(0.2 * decay, 12);
   });
 
-  it('suspension: out from the next night, unpaid, Do Business and Loyalty shifted, back after the rest of the week plus N weeks', () => {
-    const r = run(world(), h('Wed', { suspendWeeks: 2, makeItRight: true }));
+  it('suspension: out from the decision week, unpaid, back after exactly N weeks', () => {
+    const { b: r } = twoWeeks('Wed', { suspendWeeks: 2, makeItRight: true });
     const { offenders: [o] } = incidentOf(r);
     const s = ofType(r.events, 'suspension')[0]!;
     expect(s.payload).toMatchObject({ wrestlerId: o, weeks: 2 });
-    expect(s.day).toBe('Wed');
-    expect(r.summary.appearances[o!]).toBe(3); // Mon–Wed
-    expect(ofType(r.events, 'substitution').filter((e) => e.payload.out === o).map((e) => e.day)).toEqual(['Thu', 'Fri']);
+    expect(s.day).toBeNull();
+    expect(Number.isFinite(s.payload.doBusiness as number) && Number.isFinite(s.payload.promoterLoyalty as number)).toBe(true);
+    expect(r.summary.appearances[o!] ?? 0).toBe(0);
     expect(r.ledger.filter((e) => e.account === 'retainer' && e.party === o)).toEqual([]);
-    expect(r.world.wrestlers[o!]).toMatchObject({ status: 'suspended', suspendedWeeksLeft: 2 });
-    // Do Business: the week's updates and the −35 shock, then the suspension's ΔDB (§6.3 order). On a Friday
-    // incident nothing else differs this week, so the difference is exactly ΔDB.
-    const fri = run(world(), h('Fri', { suspendWeeks: 2, makeItRight: true }));
-    const control = run(world(), h('Fri', { makeItRight: true }));
-    const dDB = ofType(fri.events, 'suspension')[0]!.payload.doBusiness as number;
-    expect(fri.world.wrestlers[o!]!.doBusiness - control.world.wrestlers[o!]!.doBusiness).toBeCloseTo(dDB, 6);
-    // Two more full weeks out, then back.
+    expect(r.world.wrestlers[o!]).toMatchObject({ status: 'suspended', suspendedWeeksLeft: 1 });
+    // One more full week out (two in all), then back.
     const statuses: string[] = [];
     let w = r.world;
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < 2; k++) {
       const n = run(w, { ...hooks(), ownerDecisions: FIXED_OWNER });
       statuses.push(n.world.wrestlers[o!]!.status);
-      if (k < 2) expect(n.summary.appearances[o!] ?? 0).toBe(0);
+      if (k === 0) expect(n.summary.appearances[o!] ?? 0).toBe(0);
       w = n.world;
     }
-    expect(statuses).toEqual(['suspended', 'suspended', 'active']);
+    expect(statuses).toEqual(['suspended', 'active']);
   });
 
   it('make it right vs declining: a free return show\'s costs and +5 popularity, against −8', () => {
-    const yes = run(world(), h('Wed', { makeItRight: true }));
-    const no = run(world(), h('Wed', { makeItRight: false }));
-    const { townId } = incidentOf(yes);
-    const crew = ofType(yes.events, 'match_result').filter((e) => e.day === 'Wed').length * 2 + 2;
+    const yes = twoWeeks('Wed', { makeItRight: true });
+    const no = twoWeeks('Wed', { makeItRight: false });
+    const { townId } = incidentOf(yes.b);
+    const crew = ofType(yes.a.events, 'match_result').filter((e) => e.day === 'Wed').length * 2 + 2;
     const cost = rent(cents(0), C) + travel(crew, PROMOTION.staff.owner.grades.financialMgmt, C) + production(PROMOTION.dials.production, C);
-    expect(yes.ledger.filter((e) => e.account === 'make_it_right')).toMatchObject([{ amount: -cost, townId, day: null }]);
-    expect(no.ledger.filter((e) => e.account === 'make_it_right')).toEqual([]);
+    expect(yes.b.ledger.filter((e) => e.account === 'make_it_right')).toMatchObject([{ amount: -cost, townId, day: null }]);
+    expect(no.b.ledger.filter((e) => e.account === 'make_it_right')).toEqual([]);
     const pop = (r: TickResult) => r.world.towns.find((t) => t.id === townId)!.popularity;
-    expect(pop(yes) - pop(no)).toBeCloseTo(13, 9);
+    expect(pop(yes.b) - pop(no.b)).toBeCloseTo(13, 9);
   });
 
-  it('cut your losses: released at once; DB −20, Star Power × 0.6, Loyalty 0; making it right is free (+5)', () => {
-    const fire = run(world(), h('Fri', { fire: true }));
-    const keep = run(world(), h('Fri', { makeItRight: true }));
-    const { offenders: [o], townId } = incidentOf(fire);
-    expect(fire.world.promotion!.roster).not.toContain(o);
-    expect(fire.world.wrestlers[o!]).toMatchObject({ status: 'released', promoterLoyalty: 0 });
-    expect(ofType(fire.events, 'release')[0]!.payload).toMatchObject({ wrestlerId: o, reason: 'double_cross' });
-    expect(fire.ledger.filter((e) => e.account === 'make_it_right' || (e.account === 'retainer' && e.party === o))).toEqual([]);
-    expect(fire.world.wrestlers[o!]!.doBusiness - keep.world.wrestlers[o!]!.doBusiness).toBeCloseTo(-20, 6);
-    // Kept wrestlers' Star Power decays × 0.995 at the week's end; the fired one is off the roster.
-    expect(fire.world.wrestlers[o!]!.starPower).toBeCloseTo((0.6 * keep.world.wrestlers[o!]!.starPower) / 0.995, 9);
+  it('cut your losses: released at the start of the week; DB −20, Star Power × 0.6, Loyalty 0; making it right is free (+5)', () => {
+    const fire = twoWeeks('Fri', { fire: true });
+    const keep = twoWeeks('Fri', { suspendWeeks: 2, makeItRight: true }); // also off this week's cards, so the shows match
+    const { offenders: [o], townId } = incidentOf(fire.b);
+    expect(fire.b.world.promotion!.roster).not.toContain(o);
+    expect(fire.b.world.wrestlers[o!]).toMatchObject({ status: 'released', promoterLoyalty: 0 });
+    expect(ofType(fire.b.events, 'release')[0]!.payload).toMatchObject({ wrestlerId: o, reason: 'double_cross' });
+    expect(fire.b.ledger.filter((e) => e.account === 'make_it_right' || (e.account === 'retainer' && e.party === o))).toEqual([]);
+    expect(fire.b.summary.appearances[o!] ?? 0).toBe(0);
+    // He works no matches in the decision week, so his only Do Business change is the firing's −20, and his Star Power only × 0.6.
+    expect(fire.b.world.wrestlers[o!]!.doBusiness).toBeCloseTo(Math.max(0, fire.a.world.wrestlers[o!]!.doBusiness - 20), 6);
+    expect(fire.b.world.wrestlers[o!]!.starPower).toBeCloseTo(0.6 * fire.a.world.wrestlers[o!]!.starPower, 9);
     const pop = (r: TickResult) => r.world.towns.find((t) => t.id === townId)!.popularity;
-    expect(pop(fire)).toBeCloseTo(pop(keep), 9);
+    expect(pop(fire.b)).toBeCloseTo(pop(keep.b), 9);
   });
 
-  it('damage control is automatic: the no contest costs that town\'s buzz 0.10 × (1 − 0.4 × DamageControl/100)', () => {
-    const r = run(world(), h('Wed', { makeItRight: true }));
-    const { townId } = incidentOf(r);
+  it('damage control is automatic: the no contest costs that town\'s buzz 0.10 × (1 − 0.4 × DamageControl/100) on the night', () => {
+    const { a: r } = twoWeeks('Wed', { makeItRight: true });
+    const townId = ofType(r.events, 'blown_finish')[0]!.townId!;
     const town = r.summary.towns.find((t) => t.townId === townId)!;
     const clean = run(world(), { ...hooks({ resolveMatch: DEFAULT_HOOKS.resolveMatch }) }).summary.towns.find((t) => t.townId === townId)!;
     expect(town.buzzAfter).toBeLessThan(clean.buzzAfter);
   });
 
   it('a recovery plan must be legal', () => {
-    expect(() => run(world(), h('Wed', { suspendWeeks: 9 }))).toThrow(/suspension/);
-    expect(() => run(world(), h('Wed', { suspendWeeks: 2, fire: true }))).toThrow(/both fire and suspend/);
+    expect(() => twoWeeks('Wed', { suspendWeeks: 9 })).toThrow(/suspension/);
+    expect(() => twoWeeks('Wed', { suspendWeeks: 2, fire: true })).toThrow(/both fire and suspend/);
+    expect(() => twoWeeks('Wed', { verify: true })).toThrow(/only ask the booker/); // no outside call in the fixture
   });
 });
 

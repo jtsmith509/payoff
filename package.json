@@ -8,7 +8,7 @@
     "node": "^22.13.0 || >=24.0.0"
   },
   "scripts": {
-    "typecheck": "tsc -p packages/engine && tsc -p packages/constants && tsc -p packages/cli && tsc -p packages/harness && tsc -p tsconfig.json",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/constants && tsc -p packages/cli && tsc -p packages/harness && tsc -p packages/media && tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "smoke": "vitest run --reporter=verbose packages/engine/test/smoke.test.ts",

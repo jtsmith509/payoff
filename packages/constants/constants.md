@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0a`
+Constants hash: `b211ec788986848b7ea1c76a58d5b757b242717310b9afadd4b852176d4d56d6`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -48,9 +48,13 @@ Constants hash: `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0
 | `DOUBLE_CROSS_D0` | -0.5 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -3.75 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
+| `RELIABILITY_BAND_HIGH` | 60 | 4.13 (O92) | [CAL] | [0, 100] | Do Business at or above which the owner's view shows a wrestler as "reliable" (in between: "some doubts"). |
+| `RELIABILITY_BAND_LOW` | 40 | 4.13 (O92) | [CAL] | [0, 100] | Do Business below which the owner's view shows a wrestler as "trouble". |
+| `RELIABILITY_LINE` | 50 | 4.13 (O92) | [CAL] | [0, 100] | Do Business at or above which a wrestler is truly reliable: what an outside account and the booker's finding are measured against. |
 | `STORY_ANGLE_WEEKS` | 8 weeks | 4.13 |  | [0, 52] integer | Weeks a double-cross story angle boosts the offender–victim pair's heat buildup and hype. |
 | `SUSPENSION_WEEKS_MAX` | 8 weeks | 4.13 |  | [1, 52] integer | Longest suspension the owner may impose. |
 | `SUSPENSION_WEEKS_MIN` | 2 weeks | 4.13 |  | [1, 52] integer | Shortest suspension the owner may impose. |
+| `UNJUST_FIRING_LOYALTY` | 3 | 4.13 (O93) | [CAL] | [0, 50] | Promoter Loyalty every remaining roster wrestler loses when the owner fires a wrestler whose true record is reliable. |
 | `HEAT_APPEAL_EXP` | 0.69 | 5.2 | [CAL] | [0, 5] | Exponent turning Heat into drawing power in match appeal (Heat ^ exp). |
 | `PROMO_BASE` | 375 $ | 5.2 (O87) | [CAL] | [0.01, 100000] | Promotion spend at which the spend term reaches ln 2 (set to the normal weekly spend, D13). |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
@@ -113,6 +117,12 @@ Constants hash: `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
 | `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
+| `CONTACT_HONESTY_MEAN` | 60 | 9 (O91) | [CAL] | [0, 100] | Mean honesty of an outside promoter: the chance, ×1/100, that his account of a wrestler is the truth rather than his stake talking. |
+| `CONTACT_HONESTY_SD` | 20 | 9 (O91) | [CAL] | [0, 50] | Spread of outside promoters' honesty. |
+| `CONTACT_OFFICES` | 4 | 9 (O91) | [CAL] | [1, 20] integer | Outside booking offices in neighbouring territories, generated with the world. |
+| `CONTACT_STAKE_FRIEND` | 0.4 | 9 (O91) | [CAL] | [0, 1] | Chance an outside office is friendly to a wrestler who worked for it (vouches for him). |
+| `CONTACT_STAKE_GRUDGE` | 0.3 | 9 (O91) | [CAL] | [0, 1] | Chance an outside office holds a grudge against a wrestler who worked for it (runs him down); the rest are neutral. |
+| `CONTACT_TIE_P_OTHER` | 0.8 | 9 (O91) | [CAL] | [0, 1] | Chance an "other" recruit worked for an outside office before arriving (every starting veteran did). |
 | `DEPART_BASE` | 0.001 | 9 (O84) | [CAL] | [0, 1] | Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked). |
 | `UNSIGNED_WEEKS` | 8 weeks | 9 |  | [1, 104] integer | Weeks a prospect stays available to sign before leaving unsigned. |
 | `SCORE_FLOOR_ANNOUNCER` | 224 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for the announcer's yearly Σ stars × attendance/1000: 5% of the era's median. |
@@ -147,3 +157,5 @@ Constants hash: `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0
 - `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest
 - `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
 - `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ
+- `RELIABILITY_BAND_LOW` ≤ `RELIABILITY_LINE` — the "trouble" band sits below the line of true reliability
+- `RELIABILITY_LINE` ≤ `RELIABILITY_BAND_HIGH` — the "reliable" band sits above it

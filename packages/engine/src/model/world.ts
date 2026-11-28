@@ -1,7 +1,9 @@
 import { sha256Hex } from '@payoff/constants';
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
-import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
+import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promotion, Relationship, Town, TownInput, WeekRecord, Weekday, WrestlerState } from './types';
+import type { OutsideContact } from '../info/contacts';
+import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
 
 /**
@@ -56,6 +58,33 @@ export interface World {
   readonly yearToDate: YearToDate | null;
   /** The promotion's last eight weeks of books, oldest first (the owner's trailing data, spec §7.1) [override O56]. */
   readonly history: readonly WeekRecord[];
+  /** Outside booking offices in neighbouring territories and the wrestlers tied to them [override O91]. */
+  readonly contacts: readonly OutsideContact[];
+  /** The owner's inbox: items routed from disclosed facts, oldest first; kept for 8 weeks after delivery and while their incident is open [override O91]. */
+  readonly inbox: readonly InboxItem[];
+  /** Broken finishes awaiting the owner's recovery decision (start of the next week; a week later if he asked the booker to look into it) [override O94]. */
+  readonly pendingRecoveries: readonly PendingRecovery[];
+}
+
+/** A broken finish the owner hasn't yet answered [override O94]. */
+export interface PendingRecovery {
+  /** The match occurrence, `<show id>/<match id>`. */
+  readonly incident: string;
+  readonly week: number;
+  readonly day: Weekday;
+  readonly townId: string;
+  readonly matchId: string;
+  readonly offenders: readonly string[];
+  /** Each offender's Do Business at the start of the incident's week: his record before this incident, which the
+   *  owner's band, the outside account, the booker's finding and the locker room all judge him by. */
+  readonly record: Readonly<Record<string, number>>;
+  readonly victim: string | null;
+  /** The night's crew (wrestlers paid + staff), for the cost of a free return show. */
+  readonly crew: number;
+  /** The start of which week he decides. */
+  readonly decideWeek: number;
+  /** He asked the booker to look into it; the finding arrives when he decides. */
+  readonly verifying: boolean;
 }
 
 export interface Territory {
@@ -70,6 +99,7 @@ export interface Territory {
   /** Overrides the shell's RNG state (generation advances the streams before week 0). */
   readonly rng?: World['rng'];
   readonly nextCharacterSeq?: number;
+  readonly contacts?: readonly OutsideContact[];
 }
 
 /** Builds week 0. The identity is copied and frozen, so later edits to the caller's object can't change the world. */
@@ -101,6 +131,9 @@ export function createWorldShell(identity: RunIdentity): World {
     history: Object.freeze([]),
     years: Object.freeze([]),
     yearToDate: null,
+    contacts: Object.freeze([]),
+    inbox: Object.freeze([]),
+    pendingRecoveries: Object.freeze([]),
   });
 }
 
@@ -136,6 +169,7 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
     estimates: deepFreezeCopy([...(territory.estimates ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     relationships: deepFreezeCopy([...(territory.relationships ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,
+    contacts: deepFreezeCopy([...(territory.contacts ?? [])]),
     promotion: Object.freeze({ prestige: 0, rosterPrecedent: 0, ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
   });
 }

@@ -18,11 +18,12 @@ import { sha256Hex } from '@payoff/constants';
  *  - relationship: relationship creation (§3.1), Affinity random walk (§3.3)
  *  - development:  grade development noise (§6.1), Promoter Loyalty noise (§6.6)
  *  - town:         town-popularity noise (§5.8)
+ *  - info:         outside contacts, their accounts and the booker's findings [override O91]
  * Suspension effects and owner threat/payoff resolution (§4.12–4.13) use `refusal`.
  * New streams go at the end; because each is seeded by name, adding one never
  * changes another stream's sequence.
  */
-export const STREAM_NAMES = ['talent', 'match', 'longevity', 'draw', 'ai', 'belief', 'refusal', 'relationship', 'development', 'town'] as const;
+export const STREAM_NAMES = ['talent', 'match', 'longevity', 'draw', 'ai', 'belief', 'refusal', 'relationship', 'development', 'town', 'info'] as const;
 export type StreamName = (typeof STREAM_NAMES)[number];
 
 /** Serializable state of one stream: four uint32 words, never all zero. */

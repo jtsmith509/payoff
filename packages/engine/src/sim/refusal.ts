@@ -158,6 +158,8 @@ export interface RecoveryPlan {
   readonly makeItRight: boolean;
   /** Cut your losses: release him. */
   readonly fire: boolean;
+  /** Not yet: have the booker look into it and decide next week (once; only after an outside call) [override O94]. The other fields are ignored. */
+  readonly verify?: boolean;
 }
 
 /** Suspension effects, drawn when it starts (`refusal`: 2 normals). */

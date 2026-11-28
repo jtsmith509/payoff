@@ -39,7 +39,11 @@ export type EventType =
   | 'blowoff'
   | 'program_end'
   | 'segment'
-  | 'blown_finish';
+  | 'blown_finish'
+  | 'contact_call'
+  | 'recovery_deferred'
+  | 'booker_finding'
+  | 'locker_room_reaction';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */

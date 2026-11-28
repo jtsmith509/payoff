@@ -41,6 +41,19 @@ Re-simulates a recorded run from its identity and checks what it can against the
 
 Every output records the run identity (seed, scenario, engine and ruleset versions, constants hash): CSVs on a leading `#` line (pandas: `comment='#'`), `events.jsonl` on its first line, and `summary.json` in `identity`. Outputs are byte-identical for the same identity. Timings go to `out/benchmark.json` (machine, worker count, mode) and the runtime to each run's `runtime.json`; neither is part of the deterministic set.
 
+## The three-channel incident (owner prototype)
+
+```bash
+pnpm sim incident --seed 7 --week 104
+```
+
+Plays one broken finish the way the owner would live it. A wrestler with a past at an outside office breaks a finish. The owner then gets three items:
+- the booker's memo that night;
+- the town paper the next morning, reporting the result as sport;
+- a phone call from his old office, which may or may not be honest.
+
+At the start of the next week the owner decides: fire, suspend, story angle, make it right, or have the booker look into it first (the finding arrives a week later). The run ends with what happened and a labelled panel of the truth the owner never sees. Without `--choose` it prompts on a terminal (or lets the AI owner decide). With flags: `--choose verify --then fire`, or `--choose suspend:4+right`.
+
 ## The calibration harness
 
 ```bash

@@ -1,5 +1,6 @@
 import type { RngSource } from '../core/rng';
 import type { Cents } from '../core/money';
+import type { InboxItem } from '../info/channels';
 import type { Constants } from '@payoff/constants';
 import type { Alignment, AllocationShare, Card, CardKind, Dials, MatchBooking, MatchOutcome, PairValues, StaffSet, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
 import type { PositionLabel } from './card';
@@ -185,7 +186,8 @@ export interface SimHooks {
   /** Start of week, after a refusal: the owner's response (spec §4.12). Pure: no stream. */
   refusalResponse(input: { constants: Constants; view: OwnerView; situation: RefusalSituation }): RefusalResponse;
   /** Right after a night with a blown finish: the owner's recovery (spec §4.13, O5). Pure: no stream. */
-  recoveryDecision(input: { constants: Constants; view: OwnerView; incident: Incident }): RecoveryPlan;
+  /** The start of the week after a broken finish (O94): the incident as the owner sees it, and his inbox items about it (O91). */
+  recoveryDecision(input: { constants: Constants; view: OwnerView; incident: Incident; items: readonly InboxItem[] }): RecoveryPlan;
   /** Each night: paying attendance, an integer in [0, capacity] (spec §5.2–5.3). Stream: draw. */
   attendance(input: AttendanceContext): number | AttendanceResult;
   /** Each match: what happened (spec §4). Streams: match (noise), ai (decisions). */

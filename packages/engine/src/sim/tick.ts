@@ -27,6 +27,10 @@ import { assignDebutAlignments } from '../ai/announcer';
 import { clampGrade } from '../core/grades';
 import { changeFinish, FIRING, makeItRightCost, payoffCost, PAYOFF_RESOLVES, PRECEDENT_WEEKLY_DECAY, rollDoubleCross, suspensionEffects, threatComplyProbability } from './refusal';
 import { discloseFacts, type Fact } from './disclosure';
+import { reliabilityBand, type Incident } from '../ai/backstage';
+import { deliveredByStartOf, routeFacts } from '../info/channels';
+import { bookerFinding, contactAccount, tieOf, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
+import type { PendingRecovery } from '../model/world';
 import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -119,6 +123,8 @@ export interface TickResult {
 type MutableWrestler = { -readonly [K in keyof WrestlerState]: WrestlerState[K] };
 
 const RETIREMENT_THRESHOLD = BAND_EDGES[1]!; // F− edge, 100/15 (O11)
+/** Weeks an inbox item stays in the world after delivery, unless its incident is still open. */
+const INBOX_WEEKS = 8;
 
 function byId(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
@@ -211,7 +217,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
     else { x.status = 'active'; emit('suspension_end', null, [id], {}); }
   }
   let rosterPrecedent = promo0.rosterPrecedent;
-  // (Talent arrivals: step 10.)
+  /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
+  const dbEvents = new Map<string, number>();
+  /** Popularity events per town this week (§5.8): made it right +5, declined −8. */
+  const townEvents = new Map<string, number>();
+  const makeItRightCosts: Array<{ townId: string; cost: Cents; day: Weekday | null }> = [];
+  const fired = new Set<string>();
+  const pendingAngles: string[] = [];
+  /** Outside offices; "other" recruits who worked elsewhere are tied to one as they arrive [override O91]. */
+  let contacts = world.contacts;
 
   // AI estimates (§1.6): persistent errors drawn lazily on `belief`, in a fixed order: the announcer's debut
   // alignments for arrivals, the owner's, the booker's (start of week), then the announcer's (during the nights).
@@ -242,6 +256,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     for (const x of fresh) {
       wrestlers[x.id] = { ...x, alignment: align[x.id]! };
       talentPool.push({ id: x.id, arrivedWeek: cal.week });
+      if (characters[x.id]!.source === 'other' && rng.info.nextFloat() < c.CONTACT_TIE_P_OTHER) contacts = tieWrestler(contacts, x.id, c, rng.info);
       emit('arrival', null, [x.id], { wrestlerId: x.id, name: x.name, source: characters[x.id]!.source, alignment: align[x.id]!, age: ageAt(characters[x.id]!, cal.week) });
     }
   }
@@ -279,7 +294,105 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pool: Object.freeze(talentPool.map((e) => ownerEntry(e.id))),
     history: world.history,
   });
-  const decisions = hooks.ownerDecisions({ constants: c, view: ownerView });
+  /**
+   * The owner answers a broken finish at the start of the week after it [overrides O69, O94], from what his inbox
+   * holds by now (O91). He may ask the booker to look into an outside account once; the finding arrives a week later.
+   * Consequences follow the truth: firing a truly reliable wrestler costs every remaining wrestler UNJUST_FIRING_LOYALTY.
+   */
+  const decideRecovery = (p: PendingRecovery, carried: PendingRecovery[], view: OwnerView): void => {
+    const offenders = p.offenders.filter((o) => roster.includes(o));
+    if (!offenders.length) return; // every offender has already left: nothing to answer
+    const town = world.towns.find((t) => t.id === p.townId)!;
+    const pops = world.towns.map((t) => t.population).sort((a, b) => a - b);
+    const medianPop = pops.length % 2 ? pops[(pops.length - 1) / 2]! : (pops[pops.length / 2 - 1]! + pops[pops.length / 2]!) / 2;
+    const bookerId = promo0.staff.booker.id;
+    if (p.verifying) {
+      for (const o of offenders) {
+        const f = bookerFinding({ doBusiness: p.record[o]!, lockerRoomMgmt: promo0.staff.booker.grades.lockerRoomMgmt }, c, rng.info);
+        emit('booker_finding', null, [bookerId, o], { incident: p.incident, bookerId, about: o, account: f.account, correct: f.correct });
+      }
+    }
+    // His inbox about this incident: what was delivered by now, plus the booker's finding just reported.
+    const fresh = routeFacts(discloseFacts(events.filter((e) => e.type === 'booker_finding' && e.payload.incident === p.incident)), { bookerId, incidents: new Set() });
+    const items = [...world.inbox.filter((it) => it.incident === p.incident && deliveredByStartOf(it, cal.week)), ...fresh];
+    const accounts: Record<string, 'reliable' | 'unreliable'> = {};
+    const findings: Record<string, 'reliable' | 'unreliable'> = {};
+    for (const it of items) {
+      const about = it.content.about as string | undefined, account = it.content.account as 'reliable' | 'unreliable' | undefined;
+      if (!about || !account) continue;
+      if (it.claim === 'outside_account') accounts[about] = account;
+      if (it.claim === 'booker_finding') findings[about] = account;
+    }
+    const incident: Incident = {
+      matchId: p.matchId, offenders, victim: p.victim !== null && roster.includes(p.victim) ? p.victim : null, townId: town.id, townPopulation: town.population, loopMedianPopulation: medianPop,
+      reliability: Object.fromEntries(offenders.map((o) => [o, reliabilityBand(p.record[o]!, c)])), accounts, findings,
+      canVerify: !p.verifying && Object.keys(accounts).length > 0,
+      available: roster.filter((id) => w(id).status === 'active').length,
+    };
+    const plan = hooks.recoveryDecision({ constants: c, view, incident, items });
+    if (plan.verify) {
+      if (!incident.canVerify) throw new Error('tick: the owner can only ask the booker to look into it once, after an outside call');
+      carried.push({ ...p, decideWeek: cal.week + 1, verifying: true });
+      emit('recovery_deferred', null, [promo0.staff.owner.id, bookerId], { incident: p.incident, matchId: p.matchId, offenders });
+      return;
+    }
+    if (plan.fire && plan.suspendWeeks > 0) throw new Error('tick: a recovery plan can\'t both fire and suspend');
+    if (plan.suspendWeeks !== 0 && (!Number.isInteger(plan.suspendWeeks) || plan.suspendWeeks < c.SUSPENSION_WEEKS_MIN || plan.suspendWeeks > c.SUSPENSION_WEEKS_MAX)) {
+      throw new Error(`tick: suspension of ${plan.suspendWeeks} weeks is outside [${c.SUSPENSION_WEEKS_MIN}, ${c.SUSPENSION_WEEKS_MAX}]`);
+    }
+    const victim = incident.victim;
+    for (const o of offenders) {
+      const x = w(o);
+      if (plan.fire) {
+        const unjust = trulyReliable(p.record[o]!, c);
+        x.status = 'released';
+        x.promoterLoyalty = 0;
+        fired.add(o);
+        gone.add(o);
+        dbEvents.set(o, (dbEvents.get(o) ?? 0) + FIRING.doBusiness);
+        roster = roster.filter((id) => id !== o);
+        emit('release', null, [promo0.staff.owner.id, o], { wrestlerId: o, reason: 'double_cross' });
+        const reaction = unjust ? unjustFiringLoyalty(p.record[o]!, c) : 0;
+        if (reaction !== 0) {
+          for (const id of roster) w(id).promoterLoyalty = clampGrade(w(id).promoterLoyalty + reaction);
+          emit('locker_room_reaction', null, [o], { incident: p.incident, wrestlerId: o, loyalty: reaction, roster: roster.length });
+        }
+      } else if (plan.suspendWeeks > 0) {
+        const fx = suspensionEffects(traitValue(characters[o]!, 'loyalty'), traitValue(characters[o]!, 'ego'), rng.refusal.normal(), rng.refusal.normal());
+        x.status = 'suspended';
+        x.suspendedWeeksLeft = plan.suspendWeeks - 1; // it starts with this whole week [override O94]
+        x.promoterLoyalty = clampGrade(x.promoterLoyalty + fx.promoterLoyalty);
+        dbEvents.set(o, (dbEvents.get(o) ?? 0) + fx.doBusiness);
+        emit('suspension', null, [o], { wrestlerId: o, weeks: plan.suspendWeeks, doBusiness: fx.doBusiness, promoterLoyalty: fx.promoterLoyalty });
+      }
+      if (plan.storyAngle && victim !== null) {
+        x.refusalPrecedent += 0.8;
+        rosterPrecedent += 0.2;
+        pendingAngles.push(pairKey(o, victim));
+      }
+    }
+    // Make it right: free once he's fired; otherwise a free return show's costs, or −8 for declining.
+    let popularity: number;
+    if (plan.fire) popularity = 5;
+    else if (plan.makeItRight) {
+      popularity = 5;
+      makeItRightCosts.push({ townId: town.id, day: null, cost: cents(makeItRightCost(rent(cents(0), c), travel(p.crew, promo0.staff.owner.grades.financialMgmt, c), production(promo0.dials.production, c))) });
+    } else popularity = -8;
+    townEvents.set(town.id, (townEvents.get(town.id) ?? 0) + popularity);
+    const { verify: _v, ...shown } = plan;
+    emit('recovery', null, [...offenders, ...(victim ? [victim] : [])], { incident: p.incident, matchId: p.matchId, townId: town.id, offenders, victim, ...shown, popularity });
+  };
+  // Recoveries from last week's broken finishes, decided now from the inbox [override O94]; the owner's view is
+  // rebuilt afterwards if anyone was fired or suspended (his estimates are memoized, so no new draws).
+  const carried: PendingRecovery[] = [];
+  let decidedAny = false;
+  for (const p of world.pendingRecoveries) {
+    if (p.decideWeek !== cal.week) { carried.push(p); continue; }
+    decideRecovery(p, carried, ownerView);
+    decidedAny = true;
+  }
+  const ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
+  const decisions = hooks.ownerDecisions({ constants: c, view: ownerViewNow });
   const ticketPrice = decisions.ticketPrice;
   if (!isValidPrice(ticketPrice, c)) throw new Error(`tick: the owner set an illegal ticket price ${ticketPrice}¢`);
   if (ticketPrice !== promo0.ticketPrice) emit('price_change', null, [ownerId], { from: promo0.ticketPrice, to: ticketPrice });
@@ -378,7 +491,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       emit('refusal_check', null, [loser, winner], { matchId: match.id, cardId: card.id, loser, stakes, refused: r.refused, p: r.p ?? null });
       if (!r.refused) continue;
       const situation = { wrestlerId: loser, opponentId: winner, matchId: match.id, cardKind: card.kind, finish: match.finish, stakes, doBusiness: x.doBusiness, starPower: x.starPower, payoffCost: payoffCost(trailingPay(loser)), expectedGate: gatePerShow * nightsOf(card.kind) };
-      const response = hooks.refusalResponse({ constants: c, view: ownerView, situation });
+      const response = hooks.refusalResponse({ constants: c, view: ownerViewNow, situation });
       let outcome: 'finish_changed' | 'paid_off' | 'complied' | 'bluff_called';
       let cost = 0;
       switch (response) {
@@ -468,14 +581,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
 
   // ---- show nights -----------------------------------------------------------
-  /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
-  const dbEvents = new Map<string, number>();
-  /** Popularity events per town this week (§5.8): made it right +5, declined −8. */
-  const townEvents = new Map<string, number>();
-  const makeItRightCosts: Array<{ townId: string; cost: Cents; day: Weekday }> = [];
-  const fired = new Set<string>();
-  const pendingAngles: string[] = [];
   const outForWeek = new Set<string>();
+  /** This week's broken finishes, to be answered next week [override O94]. */
+  const newIncidents: PendingRecovery[] = [];
   const subs = new Map<string, Map<string, string>>(); // matchId → (out → in), kept for the rest of the week
   const dropped = new Set<string>();
   const shortageLogged = new Set<string>();
@@ -492,57 +600,6 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let weekSells = 0;
   const rosterSet = new Set(roster);
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
-  const loopPops = world.towns.map((t) => t.population).sort((a, b) => a - b);
-  const medianPop = loopPops.length % 2 ? loopPops[(loopPops.length - 1) / 2]! : (loopPops[loopPops.length / 2 - 1]! + loopPops[loopPops.length / 2]!) / 2;
-  const recover = (inc: { match: MatchBooking; offenders: readonly string[] }, night: NightPlan, town: Town, crew: number): void => {
-    const victim = inc.offenders.length === 1 ? (inc.match.wrestlers[0] === inc.offenders[0] ? inc.match.wrestlers[1] : inc.match.wrestlers[0]) : null;
-    const plan = hooks.recoveryDecision({
-      constants: c, view: ownerView,
-      incident: {
-        matchId: inc.match.id, offenders: inc.offenders, victim, townId: town.id, townPopulation: town.population, loopMedianPopulation: medianPop,
-        doBusiness: Object.fromEntries(inc.offenders.map((o) => [o, frozen.wrestlers[o]!.doBusiness])),
-        available: roster.filter((id) => available(id)).length,
-      },
-    });
-    if (plan.fire && plan.suspendWeeks > 0) throw new Error('tick: a recovery plan can\'t both fire and suspend');
-    if (plan.suspendWeeks !== 0 && (!Number.isInteger(plan.suspendWeeks) || plan.suspendWeeks < c.SUSPENSION_WEEKS_MIN || plan.suspendWeeks > c.SUSPENSION_WEEKS_MAX)) {
-      throw new Error(`tick: suspension of ${plan.suspendWeeks} weeks is outside [${c.SUSPENSION_WEEKS_MIN}, ${c.SUSPENSION_WEEKS_MAX}]`);
-    }
-    for (const o of inc.offenders) {
-      const x = w(o);
-      if (plan.fire) {
-        x.status = 'released';
-        x.promoterLoyalty = 0;
-        fired.add(o);
-        gone.add(o);
-        dbEvents.set(o, (dbEvents.get(o) ?? 0) + FIRING.doBusiness);
-        roster = roster.filter((id) => id !== o);
-        rosterSet.delete(o);
-        emit('release', night.day, [promo0.staff.owner.id, o], { wrestlerId: o, reason: 'double_cross' });
-      } else if (plan.suspendWeeks > 0) {
-        const fx = suspensionEffects(traitValue(characters[o]!, 'loyalty'), traitValue(characters[o]!, 'ego'), rng.refusal.normal(), rng.refusal.normal());
-        x.status = 'suspended';
-        x.suspendedWeeksLeft = plan.suspendWeeks;
-        x.promoterLoyalty = clampGrade(x.promoterLoyalty + fx.promoterLoyalty);
-        dbEvents.set(o, (dbEvents.get(o) ?? 0) + fx.doBusiness);
-        emit('suspension', night.day, [o], { wrestlerId: o, weeks: plan.suspendWeeks, doBusiness: fx.doBusiness, promoterLoyalty: fx.promoterLoyalty });
-      }
-      if (plan.storyAngle && victim !== null) {
-        x.refusalPrecedent += 0.8;
-        rosterPrecedent += 0.2;
-        pendingAngles.push(pairKey(o, victim));
-      }
-    }
-    // Make it right: free once he's fired; otherwise a free return show's costs, or −8 for declining.
-    let popularity: number;
-    if (plan.fire) popularity = 5;
-    else if (plan.makeItRight) {
-      popularity = 5;
-      makeItRightCosts.push({ townId: town.id, day: night.day, cost: cents(makeItRightCost(rent(cents(0), c), travel(crew, promo0.staff.owner.grades.financialMgmt, c), production(promo0.dials.production, c))) });
-    } else popularity = -8;
-    townEvents.set(town.id, (townEvents.get(town.id) ?? 0) + popularity);
-    emit('recovery', night.day, [...inc.offenders, ...(victim ? [victim] : [])], { matchId: inc.match.id, townId: town.id, offenders: inc.offenders, victim, ...plan, popularity });
-  };
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
   const showsInTown = new Map<string, number>();
@@ -698,8 +755,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
     });
     weekSells += sells;
-    // Recovery after a double-cross (§4.13), right after the night (O5): suspension and firing count from the next night [override O70].
-    for (const inc of incidents) recover(inc, night, town, recipients.length + 2);
+    // A broken finish is answered at the start of next week, once the news is in [override O94].
+    for (const inc of incidents) {
+      const victim = inc.offenders.length === 1 ? (inc.match.wrestlers[0] === inc.offenders[0] ? inc.match.wrestlers[1] : inc.match.wrestlers[0]) : null;
+      newIncidents.push({ incident: `W${cal.week}-${night.day}/${inc.match.id}`, week: cal.week, day: night.day, townId: town.id, matchId: inc.match.id, offenders: [...inc.offenders].sort(byId), record: Object.fromEntries([...inc.offenders].sort(byId).map((o) => [o, frozen.wrestlers[o]!.doBusiness])), victim, crew: recipients.length + 2, decideWeek: cal.week + 1, verifying: false });
+    }
     showRecords.push(Object.freeze({
       week: cal.week, townId: town.id, kind: night.cardKind, capacity: town.capacity, attendance, price: ticketPrice, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC,
       lineup: Object.freeze(card.map((m, k) => Object.freeze({ label: labels[k]!, wrestlers: m.wrestlers }))),
@@ -707,6 +767,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
 
   // ---- end of week -----------------------------------------------------------
+  // Outside offices hear of this week's broken finishes and phone the owner about an offender who worked for them [override O91].
+  for (const p of newIncidents) {
+    for (const o of p.offenders) {
+      const tie = tieOf(contacts, o);
+      if (!tie) continue;
+      const a = contactAccount({ doBusiness: p.record[o]!, honesty: tie.contact.honesty, stake: tie.stake }, c, rng.info);
+      emit('contact_call', null, [promo0.staff.owner.id, o], { incident: p.incident, ownerId: promo0.staff.owner.id, contactId: tie.contact.id, about: o, account: a.account, honest: a.honest, stake: tie.stake });
+    }
+  }
   // Heat: one update per pair (spec §3.2; brief §3a). Pairs of current employees only.
   const staffForHeat = { longTermPlanning: promo0.staff.booker.grades.longTermPlanning, framing: promo0.staff.announcer.grades.framing };
   for (const idx of active) {
@@ -977,6 +1046,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const archivedRels: Relationship[] = [];
   for (const r of rels) (gone.has(r.a) || gone.has(r.b) ? archivedRels : liveRels).push(freezeRelationship(r));
 
+  // What the week disclosed, and what reached the owner's inbox [overrides O88, O91].
+  const facts = discloseFacts(events);
+  const newItems = routeFacts(facts, { bookerId: promo0.staff.booker.id, incidents: new Set(newIncidents.map((p) => p.incident)) })
+    .filter((it) => !world.inbox.some((x) => x.id === it.id));
+  const pendingNext: PendingRecovery[] = folded ? [] : [...carried, ...newIncidents];
   const frozenWrestlers: Record<string, WrestlerState> = { ...world.wrestlers };
   for (const pp of pastProspects) delete frozenWrestlers[pp.wrestler.id];
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
@@ -1000,6 +1074,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     history: Object.freeze([...world.history.slice(-(HISTORY_WEEKS - 1)), weekRecord]),
     years,
     yearToDate,
+    contacts: contacts === world.contacts ? world.contacts : deepFreeze(contacts),
+    inbox: Object.freeze([...world.inbox.filter((it) => it.deliveredWeek > cal.week - INBOX_WEEKS || pendingNext.some((p) => p.incident === it.incident)), ...newItems]),
+    pendingRecoveries: Object.freeze(pendingNext.map((p) => Object.freeze(p))),
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };
@@ -1007,7 +1084,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   return {
     world: next,
     events,
-    facts: discloseFacts(events),
+    facts,
     ledger,
     summary: { calendar: cal, cards, yearEnd: yearRecord, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
   };

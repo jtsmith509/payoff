@@ -208,3 +208,26 @@ describe('sim harness', () => {
     expect(readFileSync(join(dir, 'calibration-report.md'), 'utf8')).toContain('`DEPART_BASE` 0.001 → 0.0005');
   }, 60_000);
 });
+
+describe('sim incident', () => {
+  it('plays a broken finish through the three channels, the decision and the truth (seed 7: verify, then fire)', async () => {
+    const { runIncident, parseChoice } = await import('../src/incident');
+    const specs = ['verify', 'fire'];
+    const r = await runIncident({ seed: 7, week: 104, constants: C, decide: async (ctx) => parseChoice(specs[ctx.round - 1]!) });
+    const text = r.lines.join('\n');
+    expect(r.found).toBe(true);
+    for (const s of ['WHAT REACHED YOUR DESK THIS WEEK', 'NO DECISION IN MAT FEATURE', 'Office memo · from', 'While you were out', 'Re: looking into it', 'is released', 'BEHIND THE SCENES']) expect(text).toContain(s);
+    // the truth panel is the only place the record's number and the caller's honesty appear
+    const before = text.slice(0, text.indexOf('BEHIND THE SCENES'));
+    expect(before).not.toMatch(/Do Business \d|honesty \d/);
+    const again = await runIncident({ seed: 7, week: 104, constants: C, decide: async (ctx) => parseChoice(specs[ctx.round - 1]!) });
+    expect(again.lines).toEqual(r.lines);
+  }, 60_000);
+
+  it('parses choices', async () => {
+    const { parseChoice } = await import('../src/incident');
+    expect(parseChoice('suspend:4+right')).toMatchObject({ suspendWeeks: 4, makeItRight: true, fire: false, verify: false });
+    expect(parseChoice('ai')).toBe('ai');
+    expect(() => parseChoice('banish')).toThrow(/unknown choice/);
+  });
+});

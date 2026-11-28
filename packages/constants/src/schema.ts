@@ -201,6 +201,16 @@ export const CONSTANT_SCHEMA = {
   UNSIGNED_WEEKS: { section: '9', cal: false, description: 'Weeks a prospect stays available to sign before leaving unsigned.', min: 1, max: 104, integer: true, unit: 'weeks' },
   DEPART_BASE: { section: '9', cal: true, description: 'Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked).', min: 0, max: 1, override: 'O84' },
   SUSPENSION_WEEKS_MAX: { section: '4.13', cal: false, description: 'Longest suspension the owner may impose.', min: 1, max: 52, integer: true, unit: 'weeks' },
+  RELIABILITY_LINE: { section: '4.13', cal: true, description: 'Do Business at or above which a wrestler is truly reliable: what an outside account and the booker\'s finding are measured against.', min: 0, max: 100, override: 'O92' },
+  RELIABILITY_BAND_LOW: { section: '4.13', cal: true, description: 'Do Business below which the owner\'s view shows a wrestler as "trouble".', min: 0, max: 100, override: 'O92' },
+  RELIABILITY_BAND_HIGH: { section: '4.13', cal: true, description: 'Do Business at or above which the owner\'s view shows a wrestler as "reliable" (in between: "some doubts").', min: 0, max: 100, override: 'O92' },
+  CONTACT_OFFICES: { section: '9', cal: true, description: 'Outside booking offices in neighbouring territories, generated with the world.', min: 1, max: 20, integer: true, override: 'O91' },
+  CONTACT_TIE_P_OTHER: { section: '9', cal: true, description: 'Chance an "other" recruit worked for an outside office before arriving (every starting veteran did).', min: 0, max: 1, override: 'O91' },
+  CONTACT_STAKE_FRIEND: { section: '9', cal: true, description: 'Chance an outside office is friendly to a wrestler who worked for it (vouches for him).', min: 0, max: 1, override: 'O91' },
+  CONTACT_STAKE_GRUDGE: { section: '9', cal: true, description: 'Chance an outside office holds a grudge against a wrestler who worked for it (runs him down); the rest are neutral.', min: 0, max: 1, override: 'O91' },
+  CONTACT_HONESTY_MEAN: { section: '9', cal: true, description: 'Mean honesty of an outside promoter: the chance, ×1/100, that his account of a wrestler is the truth rather than his stake talking.', min: 0, max: 100, override: 'O91' },
+  CONTACT_HONESTY_SD: { section: '9', cal: true, description: 'Spread of outside promoters\' honesty.', min: 0, max: 50, override: 'O91' },
+  UNJUST_FIRING_LOYALTY: { section: '4.13', cal: true, description: 'Promoter Loyalty every remaining roster wrestler loses when the owner fires a wrestler whose true record is reliable.', min: 0, max: 50, override: 'O93' },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;
@@ -226,6 +236,8 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   { lower: 'SUSPENSION_WEEKS_MIN', upper: 'SUSPENSION_WEEKS_MAX', strict: false, note: 'the shortest suspension must not exceed the longest' },
   { lower: 'FINISH_COST_DIRTY', upper: 'FINISH_COST_DQ', strict: false, note: 'a DQ costs the crowd at least as much as a dirty finish' },
   { lower: 'FINISH_COST_DQ', upper: 'FINISH_COST_NO_CONTEST', strict: false, note: 'a no contest costs the crowd at least as much as a DQ' },
+  { lower: 'RELIABILITY_BAND_LOW', upper: 'RELIABILITY_LINE', strict: false, note: 'the "trouble" band sits below the line of true reliability' },
+  { lower: 'RELIABILITY_LINE', upper: 'RELIABILITY_BAND_HIGH', strict: false, note: 'the "reliable" band sits above it' },
 ];
 
 /** A validated constants table. Only produced by `validateConstants`. */

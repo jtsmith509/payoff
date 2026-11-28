@@ -18,6 +18,8 @@ export * from './sim/calendar';
 export * from './sim/card';
 export * from './sim/events';
 export * from './sim/disclosure';
+export * from './info/contacts';
+export * from './info/channels';
 export * from './sim/hooks';
 export * from './sim/injury';
 export * from './sim/tick';
