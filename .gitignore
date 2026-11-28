@@ -2,3 +2,7 @@ node_modules/
 out/
 *.log
 review-packet/
+
+# Claude Code: agent worktrees and local-only settings
+.claude/worktrees/
+.claude/settings.local.json
