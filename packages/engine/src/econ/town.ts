@@ -41,7 +41,7 @@ export interface BuzzInput {
 
 /**
  * buzz ← 0.85 × buzz + 0.05 × (avg_stars − 2.0) × occupancy + Σ finish crowd costs + plug_value;
- * plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town's show [provisional D47];
+ * plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town's show [override O45];
  * clamp to [−1, 1]. A town without a show only decays. A show with no rated match adds no stars term.
  */
 export function nextBuzz(i: BuzzInput): number {
@@ -69,7 +69,7 @@ export const buzzEntry = defineEntry<BuzzInput, number>({
   formulaText: [
     'buzz_m ← 0.85 × buzz_m + 0.05 × (avg_stars_town_week − 2.0) × occupancy + Σ finish crowd costs + plug_value;  clamp [−1, 1]',
     'finish crowd cost: clean 0 · dirty −0.015 · DQ −0.03 · no contest −0.10 × (1 − 0.4 × DamageControl/100)',
-    'plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town\'s show  [provisional D47]',
+    'plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town\'s show  [override O45]',
     'a town without a show this week only decays',
   ].join('\n'),
   constants: [],

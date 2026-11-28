@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v5)
+# Payoff — M1a Overrides (v6)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -120,6 +120,17 @@ A new override needs the designer's confirmation and a version bump of this file
 **O42. Segments (D44).** A segment features a wrestler (and optionally a target) booked in a match on the same card. It runs before that night's matches when they are on tonight's card, adds to the pair's heat chapter once that week, and earns no extra pay.
 
 **O43. Blown-finish shocks (D45).** The no contest and 2.0★ cap are applied on the night. The Affinity shocks (victim toward offender −20, both ways if both competed; booker and owner toward each offender −25) and the offender's Do Business −35 are applied at end of week, in match order, after that match's §3.3 Affinity change.
+
+
+## The economy (v6)
+
+**O44. Advertised matches (D46).** In spec §5.2, appeal_show sums the three highest-appeal matches on the night's card.
+
+**O45. Plug value (D47).** In spec §5.4, plug_value uses the sells and phases called at that town's show.
+
+**O46. Buzz from a show (D48).** avg_stars_town_week is the mean unrounded stars of the matches at the town's show, no contests included at their capped stars. Occupancy is that show's attendance / capacity. Finish crowd costs are summed over the show's matches. A town without a show this week only decays.
+
+**O47. Buzz, then popularity (D49).** Each week each town updates buzz first, then popularity from the new buzz, in loop order.
 
 ---
 

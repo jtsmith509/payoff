@@ -669,7 +669,7 @@ Boundary cases: 8
 ```
 match_appeal = w_pos × Heat^HEAT_APPEAL_EXP × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype
 appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE)) × exp(buzz_m) × fatigue_m
-advertised = the three highest-appeal matches on the card [provisional D46];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)
+advertised = the three highest-appeal matches on the card [override O44];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)
 ```
 
 | Constant | Current value |
@@ -750,7 +750,7 @@ Boundary cases: 7
 ```
 buzz_m ← 0.85 × buzz_m + 0.05 × (avg_stars_town_week − 2.0) × occupancy + Σ finish crowd costs + plug_value;  clamp [−1, 1]
 finish crowd cost: clean 0 · dirty −0.015 · DQ −0.03 · no contest −0.10 × (1 − 0.4 × DamageControl/100)
-plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town's show  [provisional D47]
+plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town's show  [override O45]
 a town without a show this week only decays
 ```
 

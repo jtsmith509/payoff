@@ -41,7 +41,7 @@ export interface ShowAppealInput {
   readonly extraShows: number;
 }
 
-/** The three advertised matches are the three highest-appeal matches on the card [provisional D46]. */
+/** The three advertised matches are the three highest-appeal matches on the card [override O44]. */
 export const ADVERTISED_MATCHES = 3;
 
 /**
@@ -89,7 +89,7 @@ export const appealEntry = defineEntry<{ matches: MatchAppealInput[]; show: Omit
   formulaText: [
     'match_appeal = w_pos × Heat^HEAT_APPEAL_EXP × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype',
     'appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE)) × exp(buzz_m) × fatigue_m',
-    'advertised = the three highest-appeal matches on the card [provisional D46];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)',
+    'advertised = the three highest-appeal matches on the card [override O44];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)',
   ].join('\n'),
   constants: ['HEAT_APPEAL_EXP', 'PROMO_BASE', 'W_POS_MAIN', 'W_POS_SEMI', 'W_POS_THIRD'],
   compute: ({ matches, show }, c: Constants) => showAppeal({ ...show, matchAppeals: matches.map((m) => matchAppeal(m, c)) }, c),

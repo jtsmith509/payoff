@@ -9,32 +9,30 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D46–D49** (raised in step 6; provisional rules are in place and tested). Everything through step 5 has been decided by the designer (2026-11-27 and 2026-11-28).
+**Open items: none.** Everything raised through step 6 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
-### Open: raised in step 6 (provisional rules in place)
+### Decided by the designer: step 6 items (2026-11-28)
 
-**D46. Which matches are "advertised"** — spec §5.2. *Affects the draw.*
-- Ambiguity: appeal_show sums "the top-3 advertised matches", which could mean the three highest-appeal matches or the top three card slots.
-- Options: (a) the three highest-appeal matches on the card; (b) the main event, semi and third match.
-- Provisional: (a). A red-hot feud booked lower on the card can still headline the posters: a 4th-slot feud with Heat 4 (0.3 × 4^0.69 = 0.78) outdraws a cold 3rd slot (0.4). With slot weights falling steeply, (a) and (b) usually agree.
+All four confirmed the provisional rule already implemented and tested in step 6, so no code changed.
 
-**D47. Plug value: per town or per week** — spec §5.4. *Affects buzz.*
-- Ambiguity: plug_value = 0.02 × (Credibility/100) × (sells that week / phases called), inside a per-town buzz update.
-- Options: (a) sells and phases at that town's show; (b) the whole week's totals, applied to every town.
-- Provisional: (a), so the town that heard the plugs gets the buzz.
+**D46. Which matches are "advertised"** — spec §5.2.
+**Decision:** the three highest-appeal matches on the card, so a hot feud booked lower can headline the posters. → override O44.
 
-**D48. Buzz inputs from a show** — spec §5.4. *Affects buzz.*
-- Provisional:
-  - avg_stars_town_week is the mean unrounded stars of the matches at that town's show, no contests included at their capped stars.
-  - occupancy is that show's attendance / capacity.
-  - Finish crowd costs are summed over the show's matches.
-  - A town with no show this week only decays.
-  - A show whose matches have no star rating (stand-in resolvers only) adds no stars term.
+**D47. Plug value** — spec §5.4.
+**Decision:** from the sells and phases at that town's own show. → override O45.
 
-**D49. Buzz before popularity** — spec §5.4, §5.8, brief §3a. *Affects popularity.*
-- Provisional: each town updates buzz first, then popularity from the new buzz (Pop += 1.5 × buzz_new …), one `town`-stream draw per town in loop order. Popularity events (make it right +5 / declined −8) arrive with step 9.
+**D48. Buzz inputs from a show** — spec §5.4.
+**Decision:**
+- Average stars over the show's matches, no contests included at their capped stars (they also carry their −0.10 crowd cost).
+- Occupancy is that show's attendance / capacity; finish costs are summed over the show.
+- A town without a show only decays.
+
+→ override O46.
+
+**D49. Buzz before popularity** — spec §5.4, §5.8, brief §3a.
+**Decision:** popularity reacts to this week's updated buzz (buzz first, then popularity), each town once, in loop order. → override O47.
 
 ### Decided by the designer: step 5 items (2026-11-28)
 
