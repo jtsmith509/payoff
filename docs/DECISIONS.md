@@ -1154,3 +1154,17 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The trouble score (O95) is refusal risk *in this promotion*. It includes Promoter Loyalty to the current owner, so it is a poor verdict on what an outside office saw. O89's dated examples would let the player tell the difference.
   - With 13 neutral wrestlers, O96's memo still appears about 94% of the time after a truly reliable firing and 6% otherwise: strong evidence, though no longer proof.
   - Codex's suggestion to choose two disjoint flagship pairs for the tentpole by estimated quality and feud build is the next experiment. The event budget (D97) follows.
+
+**I106. Recalibration on engine 0.9.0 (the December booking fixes, O100).** 100 seeds × 30 years: 18 meet, 6 miss.
+- *The booking now delivers the tentpole, and the ×1.3 lift (O98) overshoots*, as Codex predicted ("fix the booking before retuning the lift"):
+  - a 5★ match at 99 of 260 elite tentpoles (**38.1%**, target 20–35%) and 413 of 2,340 ordinary ones (**17.6%**, target under 5%);
+  - 5★ main events: 31.5% elite, 13.7% ordinary;
+  - perfect cards: 3.5% elite (9), 1.2% ordinary (27, under 2%: meets).
+- *Cause:* stamina-aware lengths. Main-event blowoffs are no longer booked past the workers' stamina, so the same ×1.3 lift now lands on matches that keep their full time factor.
+- *Not retuned here:* the lift is to be replaced by the designer's event budget (D97), whose design is pending (interview questions A1–A6). Until then O98's ×1.3 stands and the two peak measures miss on the high side.
+- *Where the 5★ matches are:* 594 on loop cards, 44 at other big shows, 595 at tentpoles. Seed 59 alone produced 414 of the 638 outside tentpoles, from a red-hot loop feud. That is the crowd-fatigue question (interview B3).
+- *Other moves:*
+  - ordinary ≥ 4★ 3.68% → 3.20% (big-show lengths now capped by stamina);
+  - the feud-length p90 is back to 9 weeks (from 13), since saved feuds no longer overstay;
+  - "other" recruits 29.5% → 31.3%;
+  - occupancy, money and refusals hold.
