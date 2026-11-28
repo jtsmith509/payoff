@@ -26,3 +26,20 @@ The generator should produce high-quality, varied, never-nonsensical names: peop
 - Not repetitive across a world or across worlds.
 
 Status: being built as a standalone module (`packages/engine/src/gen/naming/`) on branch `feature/naming-generator`, to be reviewed by the designer and then wired into world generation (replacing `gen/names.ts` and the fixed fictional town names, O27).
+
+## 4. Talent recognition as a graded, growing skill (raised 2026-11-28)
+
+A letter-graded "talent scout" / "talent recognition" skill that reduces the fog of war, alone or combined with other skills.
+
+- **What it does:** shrinks estimate error (spec §1.6). It could act on the estimate error σ directly, speed up how fast an observer learns from watching (n_obs), or extend to hidden values estimates don't cover today (ceilings, potential; ceiling inference is M1b).
+- **How it develops:** it grows when you push underrated high-potential wrestlers: you trusted your eye over the consensus, and the wrestler's true ceiling proves you right. It falls when you push unknown quantities with low ceilings: you backed someone the evidence didn't support, and he topped out.
+- **Hooks in M1a:**
+  - the estimate model (`core/belief.ts`): σ0 = 20 × (1.2 − skill);
+  - the owner's and booker's Talent Evaluation grades, which are fixed in M1 (spec §2.4);
+  - "push", which can be measured from card position, focus share and wins over a window;
+  - "underrated", which is the gap between the true grade or ceiling and the public or consensus estimate at the time of the push.
+- **Design questions:**
+  - who holds it (owner, booker, a new scout role);
+  - how "proved right" is judged, and over what horizon (ceilings reveal slowly);
+  - whether it can be gamed;
+  - how it interacts with Talent Evaluation (replace it, or sit on top of it).
