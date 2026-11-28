@@ -1,6 +1,6 @@
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
-import type { Character, Promotion, Relationship, Town, TownInput, WrestlerState } from './types';
+import type { Character, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
 import type { EstimateRecord } from '../core/belief';
 
 /**
@@ -41,6 +41,8 @@ export interface World {
   readonly relationships: readonly Relationship[];
   readonly nextCharacterSeq: number;
   readonly promotion: Promotion | null;
+  /** The promotion's last eight weeks of books, oldest first (the owner's trailing data, spec §7.1) [provisional D58]. */
+  readonly history: readonly WeekRecord[];
 }
 
 export interface Territory {
@@ -81,6 +83,7 @@ export function createWorldShell(identity: RunIdentity): World {
     relationships: Object.freeze([]),
     nextCharacterSeq: 1,
     promotion: null,
+    history: Object.freeze([]),
   });
 }
 

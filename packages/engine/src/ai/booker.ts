@@ -1,0 +1,255 @@
+import type { Constants } from '@payoff/constants';
+import type { RngSource } from '../core/rng';
+import { clamp } from '../core/numeric';
+import type { Alignment, AllocationShare, Card, CardKind, FinishType, MatchBooking, SegmentBooking, WeekCards } from '../model/types';
+import { defineEntry } from '../registry/types';
+import { calendarWeek } from '../sim/calendar';
+import { pairKey } from '../rel/relationships';
+import { positionLabel } from '../sim/card';
+import { alignMult, heatMult, qbasePair, tOpt } from '../match/quality';
+import type { BookerPair, BookerRosterEntry, BookerView } from './view';
+
+/**
+ * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
+ *
+ * Each week [provisional D61–D65]:
+ *  1. Programs: keep the running programs among available wrestlers (best estimated heat first, at most
+ *     PROGRAMS_MAX, nobody in two); drop any that reached MAX_RUN unless it blows off this week; start new ones until
+ *     PROGRAMS_MIN, choosing disjoint opposite-alignment pairs by estimated heat Base × estimated match value.
+ *  2. Fill the card to MAX_CARD_MATCHES (never below MIN_CARD_MATCHES while there are wrestlers) with the
+ *     best remaining pairs by estimated match value: opposite alignments first, same-alignment if needed.
+ *  3. Order: matches ranked by estimated value × estimated heat; the best is the main event.
+ *  4. Finishes and winners (§7.2 Winners, Risk):
+ *     - a program blows off at a big show once it has built BLOWOFF_MIN_WEEKS: long time, clean, the
+ *       better prospect goes over; otherwise program matches get a protective finish (DQ for the main
+ *       event, dirty below);
+ *     - other matches are clean; the better prospect (estimated Persona + Storytelling) goes over,
+ *       except that a top-3 Star Power wrestler never loses clean outside a blowoff;
+ *     - nobody with Do Business < 40 is booked to lose a significant match: swap the winner when that
+ *       doesn't put a protected star down clean; otherwise make it a DQ.
+ *  5. Segments: each building program gets one segment (heel aimed at face) on the loop card.
+ *  6. Allocation: default, except at the tentpole, where the hottest one or two programs (estimated
+ *     Heat ≥ HOT_HEAT) get the focus, production and hype (100%, or 60/40).
+ * Crowd Reading (§8): the booker's value estimates carry forecast noise
+ * exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per candidate pair.
+ */
+export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): WeekCards {
+  const cal = view.calendar;
+  const roster = [...view.roster].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const byId = new Map(roster.map((r) => [r.id, r] as const));
+  const sigmaF = 0.25 * (1.1 - clamp(view.booker.crowdReading, 0, 100) / 100);
+
+  // Estimated value of every candidate pair (with the booker's forecast noise), drawn in sorted order.
+  const value = new Map<string, number>();
+  const heatOf = (a: string, b: string) => view.pairs.get(pairKey(a, b))?.estHeat ?? 1;
+  for (let i = 0; i < roster.length; i++) {
+    for (let j = i + 1; j < roster.length; j++) {
+      const x = roster[i]!, y = roster[j]!;
+      value.set(pairKey(x.id, y.id), matchValue(x, y, heatOf(x.id, y.id), c) * Math.exp(sigmaF * rng.normal()));
+    }
+  }
+  const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
+
+  // 1. Programs.
+  const used = new Set<string>();
+  const running = [...view.pairs.values()]
+    .filter((p) => p.program && byId.has(p.a) && byId.has(p.b))
+    .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
+  const programs: Array<{ a: string; b: string; blowoff: boolean }> = [];
+  for (const p of running) {
+    // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
+    if (programs.length >= c.PROGRAMS_MAX || used.has(p.a) || used.has(p.b)) continue;
+    programs.push({ a: p.a, b: p.b, blowoff: cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS });
+    used.add(p.a).add(p.b);
+  }
+  const candidates = (opposite: boolean) => {
+    const out: Array<[string, string, number]> = [];
+    for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
+      const x = roster[i]!, y = roster[j]!;
+      if (used.has(x.id) || used.has(y.id)) continue;
+      if (opposite !== (x.alignment !== y.alignment)) continue;
+      out.push([x.id, y.id, val(x.id, y.id)]);
+    }
+    return out;
+  };
+  if (programs.length < c.PROGRAMS_MIN) {
+    const starts = candidates(true).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
+    for (const [a, b] of starts) {
+      if (programs.length >= c.PROGRAMS_MIN) break;
+      if (used.has(a) || used.has(b)) continue;
+      programs.push({ a, b, blowoff: false });
+      used.add(a).add(b);
+    }
+  }
+
+  // 2. Fill the card.
+  const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = programs.map((p) => ({ ...p, program: true }));
+  for (const opposite of [true, false]) {
+    const fill = candidates(opposite).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1));
+    for (const [a, b] of fill) {
+      if (pairs.length >= c.MAX_CARD_MATCHES) break;
+      if (used.has(a) || used.has(b)) continue;
+      pairs.push({ a, b, program: false, blowoff: false });
+      used.add(a).add(b);
+    }
+  }
+
+  // 3. Order: best last (main event).
+  const score = (p: (typeof pairs)[number]) => val(p.a, p.b) * heatOf(p.a, p.b) * (p.program ? 1.5 : 1);
+  const order = [...pairs].sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
+  const n = order.length;
+
+  // Protected stars: the top three by Star Power (public).
+  const protectedStars = new Set([...roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, 3).map((r) => r.id));
+  const prospect = (id: string) => byId.get(id)!.est.persona + byId.get(id)!.est.storytelling;
+
+  const book = (kind: CardKind): Card => {
+    const id = `C${cal.week}-${kind === 'loop' ? 'L' : 'B'}`;
+    const matches: MatchBooking[] = order.map((p, k) => {
+      const label = positionLabel(k, n);
+      const significant = kind !== 'loop' || label === 'main';
+      const blowoff = kind !== 'loop' && p.blowoff;
+      let [winner, loser] = prospect(p.a) >= prospect(p.b) ? [p.a, p.b] : [p.b, p.a];
+      let finish: FinishType;
+      if (blowoff) finish = 'clean';
+      else if (p.program) finish = label === 'main' ? 'dq' : 'dirty';
+      else {
+        if (protectedStars.has(loser) && !protectedStars.has(winner)) [winner, loser] = [loser, winner];
+        finish = 'clean';
+      }
+      if (significant && byId.get(loser)!.doBusiness < 40) {
+        const swapOk = !(protectedStars.has(winner) && finish === 'clean' && !blowoff) && byId.get(winner)!.doBusiness >= 40;
+        if (swapOk) winner = loser;
+        else finish = 'dq';
+      }
+      const base = Math.round(tOpt(label));
+      const minutes = kind === 'loop' ? base : base + 5 + (blowoff && label === 'main' ? 3 : 0);
+      return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: winner, finish, minutes, ...(blowoff ? { blowoff: true } : {}) };
+    });
+    const segments: SegmentBooking[] = kind === 'loop'
+      ? order.filter((p) => p.program && !p.blowoff).map((p, k) => {
+          const x = byId.get(p.a)!, y = byId.get(p.b)!;
+          const [talker, target] = x.alignment === 'heel' && y.alignment !== 'heel' ? [x, y] : y.alignment === 'heel' && x.alignment !== 'heel' ? [y, x] : x.est.persona >= y.est.persona ? [x, y] : [y, x];
+          return { id: `${id}-S${k + 1}`, wrestlerId: talker.id, targetId: target.id };
+        })
+      : [];
+    const card: Card = { id, kind, matches, ...(segments.length ? { segments } : {}) };
+    return kind === 'tentpole' ? { ...card, ...concentrate(order, n) } : card;
+  };
+
+  // 6. Tentpole concentration on the hottest programs.
+  function concentrate(o: typeof order, count: number): { allocation?: AllocationShare[] } {
+    const hot = o.map((p, k) => ({ k, h: heatOf(p.a, p.b), p })).filter((x) => x.p.program && x.h >= c.HOT_HEAT).sort((x, y) => y.h - x.h).slice(0, 2);
+    if (hot.length === 0) return {};
+    const share = new Array<number>(count).fill(0);
+    if (hot.length === 1) share[hot[0]!.k] = 1;
+    else { share[hot[0]!.k] = 0.6; share[hot[1]!.k] = 0.4; }
+    return { allocation: share.map((x) => ({ focus: x, production: x, hype: x })) };
+  }
+
+  const loop = book('loop');
+  if (!cal.isBigShowWeek) return { loop };
+  return { loop, big: book(cal.isTentpole ? 'tentpole' : 'big') };
+}
+
+/** The booker's estimated match value: estimated base quality × alignment × heat (spec §4.3, §4.6), from his estimates only. */
+export function matchValue(x: BookerRosterEntry, y: BookerRosterEntry, estHeat: number, c: Constants): number {
+  const qb = qbasePair(x.est, y.est);
+  const q = (qb[0] + qb[1] + qb[2] + qb[3]) / 4;
+  const same = x.alignment === y.alignment;
+  const face = x.alignment === 'face' ? x : y, heel = x.alignment === 'heel' ? x : y;
+  return q * alignMult(face.est.face, heel.est.heel, same) * heatMult(estHeat, c);
+}
+
+// ---- registry ----------------------------------------------------------------
+
+interface BookerCaseInput {
+  readonly week: number;
+  /** Per wrestler: alignment, Star Power, Do Business, estimated grade level (all grades). */
+  readonly roster: ReadonlyArray<readonly [Alignment, number, number, number]>;
+  /** Running programs: [index a, index b, weeks, estimated heat]. */
+  readonly programs?: ReadonlyArray<readonly [number, number, number, number]>;
+}
+
+/** A small booker view for registry cases and tests: wrestlers W10, W11, … */
+export function syntheticBookerView(i: BookerCaseInput): BookerView {
+  const roster: BookerRosterEntry[] = i.roster.map(([alignment, starPower, doBusiness, g], k) => ({
+    id: `W${k + 10}`, name: `W${k + 10}`, alignment, starPower, doBusiness,
+    est: { physicality: g, storytelling: g, persona: g, face: alignment === 'face' ? g : 30, heel: alignment === 'heel' ? g : 30 },
+  }));
+  const pairs = new Map<string, BookerPair>();
+  for (let x = 0; x < roster.length; x++) for (let y = x + 1; y < roster.length; y++) {
+    const a = roster[x]!.id, b = roster[y]!.id;
+    pairs.set(pairKey(a, b), { a, b, estBase: 1.2, exponent: 0, estHeat: 1, program: null });
+  }
+  for (const [x, y, weeks, heat] of i.programs ?? []) {
+    const a = roster[x]!.id, b = roster[y]!.id;
+    pairs.set(pairKey(a, b), { a, b, estBase: 1.2, exponent: Math.log(heat) / Math.log(1.2), estHeat: heat, program: { startWeek: i.week - weeks, weeks } });
+  }
+  return { calendar: calendarWeek(i.week), roster, pairs, booker: { matchMaking: 50, longTermPlanning: 50, talentEvaluation: 50, crowdReading: 100, lockerRoomMgmt: 50 } };
+}
+
+const ZEROS = { normals: new Array<number>(28).fill(0) }; // one draw per pair of 8 wrestlers
+const eight: BookerCaseInput['roster'] = [
+  ['face', 40, 60, 70], ['heel', 30, 60, 65], ['face', 20, 60, 60], ['heel', 10, 60, 55],
+  ['face', 5, 60, 50], ['heel', 4, 60, 45], ['face', 3, 60, 40], ['heel', 2, 60, 35],
+];
+const all = (wc: WeekCards) => [wc.loop, ...(wc.big ? [wc.big] : [])];
+
+export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
+  id: 'ai.booker',
+  specSection: '7.2',
+  description: 'The M1a booker: keeps two or three programs going, fills the card with the best matches he thinks he has, protects his top stars, blows programs off at big shows and builds them with segments and protective finishes on the loop.',
+  formulaText: [
+    'match value (his estimates only) = mean(Q_base phases) × ALIGN_MULT × heat_mult(estimated Heat);  × exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per pair',
+    'programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN only to blow off); start new opposite-alignment ones to PROGRAMS_MIN by value × estimated Base  [provisional D61]',
+    'fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [provisional D62]',
+    'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [provisional D63]',
+    'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [provisional D64]',
+    'segments: one per building program on the loop card, heel aimed at face;  tentpole: programs with estimated Heat ≥ HOT_HEAT get the focus, production and hype (100%, or 60/40)  [provisional D65]',
+    'minutes: t_opt of the slot (loop), +5 on big cards',
+  ].join('\n'),
+  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'HOT_HEAT', 'MAX_RUN', 'MAX_CARD_MATCHES'],
+  compute: (i: BookerCaseInput, c: Constants, rng?: RngSource) => {
+    if (!rng) throw new Error('ai.booker needs an RNG stream');
+    return greedyBooker(syntheticBookerView(i), c, rng);
+  },
+  boundaryCases: [
+    {
+      input: { week: 2, roster: eight }, rng: ZEROS,
+      expected: (o) => !o.big && o.loop.matches.length === 4 && o.loop.matches.every((m) => m.wrestlers.length === 2) && o.loop.matches.filter((m) => m.finish !== 'clean').length === 2 && (o.loop.segments?.length ?? 0) === 2,
+      note: 'a loop week with 8 wrestlers: 4 matches, 2 new programs with protective finishes and a segment each',
+    },
+    {
+      input: { week: 2, roster: eight }, rng: ZEROS,
+      expected: (o) => o.loop.matches.every((m) => m.plannedWinner === m.wrestlers[0] || m.plannedWinner === m.wrestlers[1]) && new Set(o.loop.matches.flatMap((m) => m.wrestlers)).size === 8,
+      note: 'nobody is booked twice; every winner is in his match',
+    },
+    {
+      input: { week: 4, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
+      expected: (o) => { const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!; return m.blowoff === true && m.finish === 'clean'; },
+      note: 'a big show blows off a program that has built five weeks: clean finish',
+    },
+    {
+      input: { week: 51, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
+      expected: (o) => o.big!.kind === 'tentpole' && o.big!.allocation!.some((s) => s.focus === 1),
+      note: 'at the tentpole the one hot program gets all the focus, production and hype',
+    },
+    {
+      input: { week: 4, roster: eight, programs: [[0, 1, 2, 1.5]] }, rng: ZEROS,
+      expected: (o) => all(o).every((cd) => cd.matches.filter((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11')).every((x) => !x.blowoff && x.finish !== 'clean')),
+      note: 'a program only two weeks old is not blown off yet',
+    },
+    {
+      input: { week: 2, roster: eight.map(([a, sp, , g], k) => [a, sp, k === 1 ? 20 : 60, k === 1 ? 10 : g] as const) }, rng: ZEROS,
+      expected: (o) => all(o).every((cd) => cd.matches.filter((m, k) => k === cd.matches.length - 1 && m.wrestlers.includes('W11')).every((m) => m.plannedWinner === 'W11' || m.finish === 'dq')),
+      note: 'a Do Business 20 wrestler in the main event is not booked to lose it clean',
+    },
+    {
+      input: { week: 2, roster: eight.map(([a, sp, db, g], k) => [a, sp, db, k === 0 ? 20 : g] as const) }, rng: ZEROS,
+      expected: (o) => all(o).every((cd) => cd.matches.filter((m) => m.wrestlers.includes('W10') && m.finish === 'clean' && !m.blowoff).every((m) => m.plannedWinner === 'W10')),
+      note: 'the top Star Power wrestler never loses clean, even when the booker rates his work low',
+    },
+  ],
+});

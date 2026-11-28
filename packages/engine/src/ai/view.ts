@@ -1,0 +1,93 @@
+import type { EstimateBook } from '../core/belief';
+import { clamp } from '../core/numeric';
+import type { Alignment, BookerGrades, OwnerArchetype, OwnerGrades, Relationship, WeekRecord, WrestlerState } from '../model/types';
+import type { Cents } from '../core/money';
+import type { CalendarWeek } from '../sim/calendar';
+
+/**
+ * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
+ * public records (results, Do Business, Star Power, the promotion's books) and
+ * its own state, never true hidden grades or heat Bases. Built by the tick at
+ * the start of the week; AI policies are pure functions of their view.
+ */
+
+export interface GradeEstimates {
+  readonly physicality: number;
+  readonly storytelling: number;
+  readonly persona: number;
+  readonly face: number;
+  readonly heel: number;
+}
+
+export interface BookerRosterEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly alignment: Alignment;
+  /** Public record. */
+  readonly starPower: number;
+  /** Public record (spec §6.3). */
+  readonly doBusiness: number;
+  /** The booker's estimates (skill: Talent Eval (creative)). */
+  readonly est: GradeEstimates;
+}
+
+export interface BookerPair {
+  readonly a: string;
+  readonly b: string;
+  /** The booker's estimate of the heat Base B̂ (spec §1.6; skill: Match Making). */
+  readonly estBase: number;
+  /** The heat exponent: the crowd's visible investment so far [provisional D63: E is observable]. */
+  readonly exponent: number;
+  /** B̂ ^ E. */
+  readonly estHeat: number;
+  readonly program: Relationship['program'];
+}
+
+/** What the booker may see when building the week's cards. */
+export interface BookerView {
+  readonly calendar: CalendarWeek;
+  /** Active roster wrestlers, sorted by ID. */
+  readonly roster: readonly BookerRosterEntry[];
+  /** Wrestler pairs among the roster, by pair key. */
+  readonly pairs: ReadonlyMap<string, BookerPair>;
+  readonly booker: BookerGrades;
+}
+
+export interface OwnerRosterEntry {
+  readonly id: string;
+  readonly starPower: number;
+  readonly status: WrestlerState['status'];
+  /** The owner's estimates (skill: Talent Evaluation). */
+  readonly est: Pick<GradeEstimates, 'physicality' | 'storytelling' | 'persona'>;
+}
+
+/** What the owner may see when making the week's decisions. */
+export interface OwnerView {
+  readonly calendar: CalendarWeek;
+  readonly cash: Cents;
+  readonly ticketPrice: Cents;
+  readonly archetype: OwnerArchetype;
+  readonly owner: OwnerGrades;
+  readonly payoffPct: number;
+  readonly roster: readonly OwnerRosterEntry[];
+  /** Unsigned prospects the owner could hire, with his estimates. */
+  readonly pool: readonly OwnerRosterEntry[];
+  /** The promotion's books for the last eight weeks, oldest first. */
+  readonly history: readonly WeekRecord[];
+}
+
+const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
+
+/** Estimates of a wrestler's grades by one observer, drawn in a fixed order. */
+export function estimateGrades(book: EstimateBook, observer: string, w: WrestlerState, skill01: number): GradeEstimates {
+  const out = {} as Record<(typeof GRADES)[number], number>;
+  for (const g of GRADES) out[g] = book.estimate(observer, w.id, g, w.grades[g].value, skill01);
+  return out;
+}
+
+/** B̂ = B + e × 0.08 × (1.1 − MatchMaking/100), with e drawn once per (booker, pair) (spec §1.6). */
+export function estimateHeatBase(book: EstimateBook, booker: string, r: Pick<Relationship, 'a' | 'b' | 'heat'>, matchMaking: number): number {
+  if (!r.heat) throw new Error('estimateHeatBase: not a wrestler pair');
+  const e = book.record(booker, `${r.a}&${r.b}`, 'heatBase').e;
+  return Math.max(1.0001, r.heat.base + e * 0.08 * (1.1 - clamp(matchMaking, 0, 100) / 100));
+}

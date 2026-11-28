@@ -227,6 +227,34 @@ export interface MatchOutcome {
   readonly offenders?: readonly string[];
 }
 
+// ---- the promotion's recent records (for the owner's decisions, spec §7.1) ----
+
+/** One show as the promotion's books record it. */
+export interface ShowRecord {
+  readonly week: number;
+  readonly townId: string;
+  readonly kind: CardKind;
+  readonly capacity: number;
+  readonly attendance: number;
+  readonly price: Cents;
+  readonly gate: Cents;
+  readonly concessions: Cents;
+  readonly payoffPool: Cents;
+  readonly rent: Cents;
+  /** Card slots in running order: position label and the two wrestlers. */
+  readonly lineup: ReadonlyArray<{ readonly label: string; readonly wrestlers: readonly [string, string] }>;
+}
+
+/** One week of the promotion's books: its shows, total outflow and net, and each wrestler's pay. */
+export interface WeekRecord {
+  readonly week: number;
+  readonly shows: readonly ShowRecord[];
+  readonly outflow: Cents;
+  readonly net: Cents;
+  /** Payoffs plus retainer per wrestler this week. */
+  readonly pay: Readonly<Record<string, Cents>>;
+}
+
 // ---- relationships (spec §3) -----------------------------------------------
 
 /** A per-direction value: `a` held by the pair's lower ID, `b` by the higher. */

@@ -3,8 +3,8 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { openStreams, snapshotStreams } from '../core/rng';
-import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice } from '../econ/settlement';
-import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, Town, Weekday, WrestlerState } from '../model/types';
+import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
+import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, ShowRecord, Town, Weekday, WeekRecord, WrestlerState } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
@@ -19,19 +19,24 @@ import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
-import type { BookerView, FrozenWeek, SimHooks } from './hooks';
+import type { FrozenWeek, SimHooks } from './hooks';
+import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
+
+/** Weeks of books the world keeps for the owner (two pricing months) [provisional D58]. */
+export const HISTORY_WEEKS = 8;
 
 /**
  * The weekly tick (brief §3a, with overrides O1–O6). Pure: the input world is
  * never mutated, and the same world and context always give the same result.
  *
  * Order within a week:
- *  start   retirements from last week → booker builds cards → refusal checks → cards lock → freeze inputs
+ *  start   retirements from last week → owner decisions (price, release, hire) → booker builds cards
+ *          → refusal checks → cards lock → freeze inputs
  *  nights  substitutions for unavailable wrestlers → attendance → matches in card order
  *          (each followed by its injury roll, charged at once, O3) → nightly settlement
  *  end     weekly settlement → fold check → weekly drift
  * Heat, Star Power, development, buzz, popularity and Prestige join the end of
- * the week in steps 4, 6 and 7; owner decisions, talent flow and recovery in 8–10.
+ * the week in steps 4, 6 and 7; owner decisions and the booker in 8; talent flow and recovery in 9–10.
  */
 
 export interface TickContext {
@@ -162,7 +167,54 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
   }
   roster = roster.filter((id) => w(id).status !== 'retired');
-  // (Talent arrivals: step 10. Owner decisions: step 8.)
+  // (Talent arrivals: step 10.)
+
+  // AI estimates (§1.6): persistent errors drawn lazily on `belief`, in a fixed order: the owner's, then the
+  // booker's (start of week), then the announcer's (during the nights).
+  const book = new EstimateBook(world.estimates, rng.belief);
+
+  // Owner decisions (§7.1): price, then at most one roster move, from his view (brief §3.9).
+  const ownerId = promo0.staff.owner.id;
+  const ownerSkill = promo0.staff.owner.grades.talentEvaluation / 100;
+  const ownerEntry = (id: string): OwnerRosterEntry => {
+    const x = w(id);
+    const g = x.grades;
+    return Object.freeze({
+      id, starPower: x.starPower, status: x.status,
+      est: Object.freeze({
+        physicality: book.estimate(ownerId, id, 'physicality', g.physicality.value, ownerSkill),
+        storytelling: book.estimate(ownerId, id, 'storytelling', g.storytelling.value, ownerSkill),
+        persona: book.estimate(ownerId, id, 'persona', g.persona.value, ownerSkill),
+      }),
+    });
+  };
+  let talentPool = [...world.talentPool];
+  const ownerView: OwnerView = Object.freeze({
+    calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
+    payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
+    roster: Object.freeze(roster.map(ownerEntry)),
+    pool: Object.freeze(talentPool.filter((id) => wrestlers[id] !== undefined).map(ownerEntry)),
+    history: world.history,
+  });
+  const decisions = hooks.ownerDecisions({ constants: c, view: ownerView });
+  const ticketPrice = decisions.ticketPrice;
+  if (!isValidPrice(ticketPrice, c)) throw new Error(`tick: the owner set an illegal ticket price ${ticketPrice}¢`);
+  if (ticketPrice !== promo0.ticketPrice) emit('price_change', null, [ownerId], { from: promo0.ticketPrice, to: ticketPrice });
+  if (decisions.release !== null) {
+    const id = decisions.release;
+    if (!roster.includes(id) || w(id).status !== 'active') throw new Error(`tick: the owner can't release ${id}: not an active roster wrestler`);
+    w(id).status = 'released';
+    roster = roster.filter((x) => x !== id);
+    emit('release', null, [ownerId, id], { wrestlerId: id });
+  }
+  if (decisions.hire !== null) {
+    const id = decisions.hire;
+    if (!talentPool.includes(id) || !wrestlers[id]) throw new Error(`tick: the owner can't hire ${id}: not in the talent pool`);
+    w(id).status = 'active';
+    roster = [...roster, id].sort(byId);
+    talentPool = talentPool.filter((x) => x !== id);
+    emit('hire', null, [ownerId, id], { wrestlerId: id });
+  }
   const staffIds = employees({ roster, staff: promo0.staff });
   const employed = new Set(staffIds);
   // New pairs can only involve people not employed last week (a full pass if the world has none yet).
@@ -178,11 +230,28 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const active: number[] = []; // indices of relationships between current employees
   rels.forEach((r, i) => { if (employed.has(r.a) && employed.has(r.b)) active.push(i); });
 
-  const view: BookerView = deepFreeze({
+  // The booker's view (§7.2, brief §3.9): his estimates of grades and heat Bases, public records, no true values.
+  const bookerId = promo0.staff.booker.id;
+  const bookerGrades = promo0.staff.booker.grades;
+  const activeRoster = roster.filter((id) => w(id).status === 'active');
+  const activeSet = new Set(activeRoster);
+  const pairs = new Map<string, BookerPair>();
+  for (const i of active) {
+    const r = rels[i]!;
+    if (!r.heat || !activeSet.has(r.a) || !activeSet.has(r.b)) continue;
+    const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program }));
+  }
+  const view: BookerView = Object.freeze({
     calendar: cal,
-    roster: roster.filter((id) => w(id).status === 'active').map((id) => ({ id, name: w(id).name, alignment: w(id).alignment, starPower: w(id).starPower })),
+    roster: Object.freeze(activeRoster.map((id) => {
+      const x = w(id);
+      return Object.freeze({ id, name: x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)) });
+    })),
+    pairs,
+    booker: bookerGrades,
   });
-  const cards = hooks.bookCards({ calendar: cal, view, rng: rng.ai });
+  const cards = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai });
   validateCards(cards.loop, cards.big, cal, roster, wrestlers, c);
 
   for (const card of [cards.loop, cards.big].filter((x): x is Card => x !== undefined)) {
@@ -209,7 +278,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     })),
     staff: promo0.staff,
     towns: world.towns.map((t) => ({ ...t })),
-    ticketPrice: promo0.ticketPrice,
+    ticketPrice: ticketPrice,
     dials: { ...promo0.dials },
     prestige: promo0.prestige,
     relationships: new Map(
@@ -220,8 +289,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ),
   });
 
-  // The announcer's estimates of grades (§1.6), for his call/sell decisions; errors drawn lazily on `belief`.
-  const book = new EstimateBook(world.estimates, rng.belief);
+  // The announcer's estimates of grades (§1.6), for his call/sell decisions.
   const annId = promo0.staff.announcer.id;
   const annSkill = promo0.staff.announcer.grades.framing / 100; // [override O40]
   // Within a week his estimates can't change (frozen truth; exposure counted at week's end), so memoize them.
@@ -260,6 +328,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const rosterSet = new Set(roster);
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
+  const showRecords: ShowRecord[] = [];
   const showsInTown = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
 
@@ -289,7 +358,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (!Number.isSafeInteger(attendance) || attendance < 0 || attendance > town.capacity) {
       throw new Error(`tick: attendance ${attendance} in ${town.id} must be an integer in [0, ${town.capacity}]`);
     }
-    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price: promo0.ticketPrice, appeal, demand: demandM, matches: card.length, emergency });
+    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price: ticketPrice, appeal, demand: demandM, matches: card.length, emergency });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
 
@@ -366,7 +435,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // (Double-cross recovery decisions, right after the night: step 9, O5.)
 
     // nightly settlement
-    const rev = showRevenue({ attendance, ticketPrice: promo0.ticketPrice }, c);
+    const rev = showRevenue({ attendance, ticketPrice: ticketPrice }, c);
     post('gate', rev.gate, night.day, town.id);
     post('concessions', rev.concessions, night.day, town.id);
     const pool = payoffPool(rev.gate, payoffDial, c);
@@ -383,9 +452,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     tally.sells = sells;
     nights.push({
       day: night.day, townId: town.id, cardId: locked.id, matches: card.length, emergency, attendance, gate: rev.gate, concessions: rev.concessions, payoffPool: pool,
-      rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: promo0.ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
+      rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
     });
     weekSells += sells;
+    showRecords.push(Object.freeze({
+      week: cal.week, townId: town.id, kind: night.cardKind, capacity: town.capacity, attendance, price: ticketPrice, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC,
+      lineup: Object.freeze(card.map((m, k) => Object.freeze({ label: labels[k]!, wrestlers: m.wrestlers }))),
+    }));
   }
 
   // ---- end of week -----------------------------------------------------------
@@ -597,7 +670,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige };
+  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice };
+  // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
+  const weekPay: Record<string, Cents> = {};
+  for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
+  const weekRecord: WeekRecord = Object.freeze({
+    week: cal.week, shows: Object.freeze(showRecords),
+    outflow: cents(-ledger.reduce((a, e) => a + Math.min(0, e.amount), 0)), net: cents(cash - openingCash), pay: Object.freeze(weekPay),
+  });
   const frozenWrestlers: Record<string, WrestlerState> = {};
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
   const next: World = Object.freeze({
@@ -612,6 +692,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     estimates: Object.freeze(book.toRecord()),
     promotion: Object.freeze(promotion),
     towns: Object.freeze(towns),
+    talentPool: Object.freeze(talentPool),
+    history: Object.freeze([...world.history.slice(-(HISTORY_WEEKS - 1)), weekRecord]),
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };
@@ -648,7 +730,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
           for (const tier of ['opposite', 'any'] as const) {
             const offer = tiers[tier];
             if (offer.length === 0) continue;
-            const pick = hooks.chooseSubstitute({ match: m, outId: orig, tier, candidates: offer, view, rng: rng.ai });
+            const pick = hooks.chooseSubstitute({ constants: c, match: m, outId: orig, tier, candidates: offer, view, rng: rng.ai });
             if (pick !== null) {
               if (!offer.some((s) => s.id === pick)) throw new Error(`tick: substitute ${pick} was not offered`);
               sub = pick;

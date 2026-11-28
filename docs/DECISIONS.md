@@ -9,7 +9,28 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 7 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: D58–D66 (step 8, the AI).** Each is implemented as its provisional rule (marked `[provisional Dxx]` in the code) and tested; the designer's answers will turn them into overrides.
+
+### Open: step 8 items
+
+**D58. How the owner prices** — spec §7.1 says "price adjusts monthly by ±$0.25 toward the price that maximized trailing-4-week contribution", but four weeks at one price can't say which price maximizes anything. **Provisional:** a hill-climb. In the first week of each calendar month (from month 2), split the books (newest first) into the run of loop shows at the current price and the run before it at the previous price. Compare contribution per loop show (gate + concessions − payoff pool − rent). If the current price did at least as well, step another $0.25 the same way; otherwise go back. With no earlier price in the books, probe up if loop occupancy ≥ 75%, else down. Never below PRICE_FLOOR. The world keeps 8 weeks of books (`HISTORY_WEEKS`). *Alternatives:* (b) the owner forecasts contribution at p ± $0.25 from his own demand estimate (closer to M1b's dial search; needs an owner demand model); (c) reprice quarterly. *Measured:* prices wander between $0.75 and $3.00 over 30 years and follow Star Power up, with loop occupancy around 35–40%.
+
+**D59. The owner's value per cost** — spec §7.1: "estimated change in gate from adding/removing the wrestler vs. his retainer plus expected payoff share." **Provisional:** value = trailing weekly gate + concessions × the wrestler's share of the roster's (Star Power + 1) (Star Power is what drives match appeal, §5.2); cost = his trailing weekly retainer + payoffs from the books. Release the lowest ratio; ties by ID. *Alternative:* value from the owner's estimated grades (quality, not draw).
+
+**D60. When the owner releases and hires** — spec §7.1: "release … when cash < buffer." **Provisional:** release only when cash < buffer **and** the trailing 4-week mean net is negative. Without the second condition, Old-Schoolers (a 12-week buffer is about $30k against $10k starting cash) released 6 wrestlers in weeks 5–10 while making money, cutting the roster to 8. Buffer = buffer weeks × trailing mean weekly outflow: Old-Schooler 12 and Money Man 4 (spec), Showman 8 and Expansionist 8 (provisional). Forecast cash = cash + 4 × trailing mean net. Hire the best estimated prospect (Physicality + Storytelling + Persona) when the active roster is below ROSTER_TARGET (12; Expansionist 14, provisional) and forecast > buffer. Never below 8 active; at most one move a week; none before 4 weeks of books. Released wrestlers leave the territory (not back into the pool). Hiring is inert until step 10 fills the pool. *Alternative:* the spec's plain "cash < buffer".
+
+**D61. Programs** — spec §7.2: "maintain 2–3 feuds." The heat model (§3.2) starts a program for any pair that works together, so most worked pairs carry a running program. **Provisional:** the booker treats the hottest running pairs (estimated Heat, at most PROGRAMS_MAX = 3, nobody in two) as his programs; one past MAX_RUN is kept only to blow off this week. If fewer than PROGRAMS_MIN = 2, he starts new opposite-alignment ones, ranked by estimated match value × estimated heat Base B̂.
+
+**D62. Filling and ordering the card** — spec §7.2 "greedy ranking by estimated match value". **Provisional:** match value = mean Q_base over the four phases (from his estimated grades) × ALIGN_MULT (estimated Face/Heel) × heat_mult(estimated Heat), times Crowd Reading forecast noise exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per pair each week. Fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment. The main event is the best value × heat, with programs weighted ×1.5; the rest descend toward the opener. The big card uses the same matches as the loop card. The booker sees the heat exponent E (the crowd's visible investment), so estimated Heat = B̂^E.
+
+**D63. Finishes, lengths and blowoff timing** — spec §7.2. **Provisional:** a program blows off at a big show once it has run BLOWOFF_MIN_WEEKS = 4: clean finish. Program matches that aren't blowing off get a protective finish: DQ in the main event, dirty elsewhere. Every other match is clean. Minutes: t_opt of the slot on the loop; +5 on big cards; +3 more for a blowoff main event.
+
+**D64. Who wins** — spec §7.2: "protect top estimated Star Power from clean losses except in planned blowoffs; put over wrestlers whose estimated Star Power growth best serves Prestige … avoid booking wrestlers with Do Business < 40 to lose significant matches." **Provisional:** the better prospect (estimated Persona + Storytelling) goes over. The top three by Star Power (public) never lose clean outside a blowoff. In a significant match (loop main event, every big-show match), a loser with Do Business < 40 is swapped to the winner unless that would put a protected star down clean or the other man is also below 40; otherwise the finish becomes a DQ.
+
+**D65. Segments and tentpole allocation** — spec §7.2, §4.7, §4.11. **Provisional:** each building program gets one segment on the loop card: the heel talks, aimed at the face (same alignment: the better estimated Persona talks). Big cards have no segments. Allocation is the default except at the tentpole: programs with estimated Heat ≥ HOT_HEAT = 1.3 get all the focus, production and hype (one program: 100%; two: 60/40).
+
+**D66. Substitutes** — brief §3a, O4. **Provisional:** within each fallback tier, the booker picks the candidate with the best estimated match value against the remaining opponent; ties by ID; no draw.
+
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
@@ -455,3 +476,20 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 - *Top Star Power concentration* (top-1 vs median of top-10) can't be measured yet: no world kept 10 wrestlers for 3 years without arrivals. Unavailable until step 10.
 - *Occupancy* rises from 61% at launch to 67% after five years as stars build Star Power. *Town popularity* still sinks (mean 25 after five years; target 35–75).
 - *No folds* in 24 worlds; profit about $5,500 a week at launch (I54).
+
+### Step 8
+
+**I61. The AI modules.** `ai/view.ts` builds what each AI may see (brief §3.9): the booker's view holds active roster wrestlers with name, alignment, Star Power and Do Business (public) and his estimated grades, plus wrestler pairs with his estimated heat Base B̂, the exponent E, B̂^E and the running program. The owner's view holds cash, price, archetype, his own grades, the payoff %, roster and pool wrestlers with his estimated Physicality, Storytelling and Persona, and the books (`World.history`, last 8 weeks). `ai/owner.ts` and `ai/booker.ts` are pure functions of their views; the booker also takes the `ai` stream.
+
+**I62. Tick order.** Start of week: retirements → owner decisions (price, then at most one release or hire) → relationships for newcomers → the booker's view and cards → refusal checks → lock. Estimates are drawn on `belief` in a fixed order: the owner's (roster, then pool), the booker's (grades by wrestler, then heat Bases by pair key), then the announcer's during the nights. A new `ownerDecisions` hook (default `ownerPolicy`); `bookCards` and `chooseSubstitute` default to the greedy booker and `substituteByValue`; `FIXED_OWNER` (fixed price, no moves) is used by the O9 warm-up and the test fixtures. New events: `price_change`, `release`, `hire`. The week's books (`WeekRecord`: shows with card kind and lineup, outflow, net, pay per wrestler) are appended at the end of every week.
+
+**I63. Pair estimates aren't refined.** The booker's heat-Base error is keyed by target `a&b`, so `EstimateBook.observe` (which counts matches per wrestler) never shrinks it: his B̂ error is fixed for the pair's life. Spec §1.6 doesn't say how pair estimates learn; left as is for M1a.
+
+**I64. Tests.** `test/ai.test.ts`: three generated worlds run a year on the real AI with legal cards, 2–3 programs and books matching the ledger; monthly ±$0.25 repricing; determinism; AIView invariance: shifting every true Storytelling and Persona by −6 (or every true heat Base by +0.05) while compensating each estimator's persistent error gives identical cards, and the same shift without compensation visibly changes the booker's view; the booker's fallbacks; the owner's release choice and timing. Registry entries `ai.owner.price`, `ai.owner.budget` and `ai.booker` carry boundary cases. Stress probe: 40 worlds × 30 years with the real AI, no illegal card (one bug found and fixed: two running programs sharing a wrestler after a substitution).
+
+**I65. Calibration findings (for the calibration report).**
+- *Money piles up.* With the real owner, cash grows from $10k to $0.6–1.0M in 3 years and $1–2M by the time retirements end the run. No world folds; with D60, no owner ever releases anyone.
+- *Quality.* The greedy booker's median match is about 2.0★ (1.4–3.2 by world), up from 1.32★ on the step-5 ordinary card.
+- *Programs.* About 25 blowoffs a year (two per big show) and two or three segments a night.
+- *Speed.* About 0.25 s per 3-year world with the real AI.
+

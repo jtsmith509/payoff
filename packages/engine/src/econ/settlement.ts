@@ -22,7 +22,7 @@ export function payoffDialForArchetype(a: OwnerArchetype): DialLevel {
   return a === 'old_schooler' ? 'high' : a === 'money_man' ? 'low' : 'normal';
 }
 
-function payoffPct(dial: DialLevel, c: Constants): number {
+export function payoffPct(dial: DialLevel, c: Constants): number {
   return dial === 'low' ? c.PAYOFF_PCT_LOW : dial === 'high' ? c.PAYOFF_PCT_HIGH : c.PAYOFF_PCT_NORMAL;
 }
 

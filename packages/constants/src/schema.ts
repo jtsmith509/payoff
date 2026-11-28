@@ -154,6 +154,18 @@ export const CONSTANT_SCHEMA = {
   TAU_BIG: { section: '6.5', cal: true, description: 'Share transferred by a clean big-show or tentpole loss.', min: 0, max: 1 },
   WIN_BONUS: { section: '6.5', cal: true, description: 'Extra Star Power for a decisive winner, as a share of his match gain.', min: 0, max: 10 },
   VETERAN_WARMUP_WEEKS: { section: '2.2', cal: false, description: 'Length of the discarded warm-up run that measures typical_weekly_gain for veteran Star Power.', min: 1, max: 104, integer: true, unit: 'weeks', override: 'O9' },
+
+  // ---- §7 AI ---------------------------------------------------------------------------
+  OWNER_BUFFER_WEEKS_OLD_SCHOOLER: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, below which an Old-Schooler releases a wrestler.', min: 0, max: 104, unit: 'weeks' },
+  OWNER_BUFFER_WEEKS_MONEY_MAN: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for a Money Man.', min: 0, max: 104, unit: 'weeks' },
+  OWNER_BUFFER_WEEKS_SHOWMAN: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for a Showman [provisional D60].', min: 0, max: 104, unit: 'weeks' },
+  OWNER_BUFFER_WEEKS_EXPANSIONIST: { section: '7.1', cal: false, description: 'Cash buffer, in weeks of costs, for an Expansionist [provisional D60].', min: 0, max: 104, unit: 'weeks' },
+  ROSTER_TARGET: { section: '7.1', cal: false, description: 'The owner hires while the roster is below this.', min: 0, max: 60, integer: true },
+  ROSTER_TARGET_EXPANSIONIST: { section: '7.1', cal: false, description: 'Roster target for an aggressively hiring Expansionist [provisional D60].', min: 0, max: 60, integer: true },
+  PROGRAMS_MIN: { section: '7.2', cal: false, description: 'The booker keeps at least this many feuds running.', min: 0, max: 10, integer: true },
+  PROGRAMS_MAX: { section: '7.2', cal: false, description: 'The booker runs at most this many feuds.', min: 0, max: 10, integer: true },
+  BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks [provisional D62].', min: 1, max: 52, integer: true, unit: 'weeks' },
+  HOT_HEAT: { section: '7.2', cal: false, description: 'Estimated Heat at which the booker concentrates tentpole resources on a program [provisional D64].', min: 1, max: 100 },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;
@@ -173,6 +185,9 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   { lower: 'PHYS_AGING_START_AGE', upper: 'PHYS_AGING_LATE_AGE', strict: false, note: 'aging speeds up later, not earlier' },
   { lower: 'PHYS_AGING_RATE', upper: 'PHYS_AGING_LATE_RATE', strict: false, note: 'the late decline is at least the early one' },
   { lower: 'TAU_LOOP', upper: 'TAU_BIG', strict: false, note: 'a big-show loss transfers at least as much as a loop loss' },
+  { lower: 'PROGRAMS_MIN', upper: 'PROGRAMS_MAX', strict: false, note: 'minimum feuds must not exceed the maximum' },
+  { lower: 'ROSTER_TARGET', upper: 'ROSTER_TARGET_EXPANSIONIST', strict: false, note: 'an Expansionist hires at least as aggressively as the rule' },
+  { lower: 'BLOWOFF_MIN_WEEKS', upper: 'MAX_RUN', strict: false, note: 'a program must be able to blow off before it goes stale' },
 ];
 
 /** A validated constants table. Only produced by `validateConstants`. */

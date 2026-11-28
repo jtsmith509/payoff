@@ -61,6 +61,9 @@ describe('constants loader and validation (brief §4)', () => {
       HEAT_APPEAL_EXP: 0.69, PROMO_BASE: 75, LAMBDA: 0.8, APPEAL_SCALE: 0.052, FAN_SHARE: 0.03,
       // §6 ratings over time; VETERAN_WARMUP_WEEKS provisional (O9)
       AGE_BASE: 0.008, WEAR_PER_NIGHT: 0.003, INJ_P: 0.0005, SIGMA_L: 0.1, TAU_LOOP: 0.003, TAU_BIG: 0.015, WIN_BONUS: 0.2, VETERAN_WARMUP_WEEKS: 8,
+      // §7 AI (Showman/Expansionist buffers, Expansionist target, blowoff timing and hot-heat threshold provisional)
+      OWNER_BUFFER_WEEKS_OLD_SCHOOLER: 12, OWNER_BUFFER_WEEKS_MONEY_MAN: 4, OWNER_BUFFER_WEEKS_SHOWMAN: 8, OWNER_BUFFER_WEEKS_EXPANSIONIST: 8,
+      ROSTER_TARGET: 12, ROSTER_TARGET_EXPANSIONIST: 14, PROGRAMS_MIN: 2, PROGRAMS_MAX: 3, BLOWOFF_MIN_WEEKS: 4, HOT_HEAT: 1.3,
     });
   });
 
