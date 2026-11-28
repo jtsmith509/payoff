@@ -26,6 +26,7 @@ import { drawName } from '../gen/names';
 import { assignDebutAlignments } from '../ai/announcer';
 import { clampGrade } from '../core/grades';
 import { changeFinish, FIRING, makeItRightCost, payoffCost, PAYOFF_RESOLVES, PRECEDENT_WEEKLY_DECAY, rollDoubleCross, suspensionEffects, threatComplyProbability } from './refusal';
+import { discloseFacts, type Fact } from './disclosure';
 import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -109,6 +110,8 @@ export interface WeekSummary {
 export interface TickResult {
   readonly world: World;
   readonly events: readonly SimEvent[];
+  /** What the week's events disclose, and to whom [override O88]. The interface for anything character- or player-facing. */
+  readonly facts: readonly Fact[];
   readonly ledger: readonly LedgerEntry[];
   readonly summary: WeekSummary;
 }
@@ -165,8 +168,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const events: SimEvent[] = [];
   const ledger: LedgerEntry[] = [];
 
+  // Where each night's show is, so every event records its place and show occurrence [override O88].
+  const nightTown = new Map(weekNights(cal).map((n) => [n.day, world.towns[n.townIndex]!.id]));
   const emit = (type: EventType, day: Weekday | null, participants: readonly string[], payload: Record<string, unknown>): void => {
-    events.push({ id: `E${eventSeq++}`, week: cal.week, day, type, participants: [...participants].sort(byId), payload });
+    const townId = day === null ? null : nightTown.get(day) ?? null;
+    events.push({ id: `E${eventSeq++}`, week: cal.week, day, townId, showId: townId === null ? null : `W${cal.week}-${day}`, type, participants: [...participants].sort(byId), payload });
   };
   const post = (account: LedgerAccount, amount: Cents, day: Weekday | null, townId: string | null, party: string | null = null): void => {
     ledger.push({ seq: ledgerSeq++, week: cal.week, day, townId, account, amount, party });
@@ -1001,6 +1007,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   return {
     world: next,
     events,
+    facts: discloseFacts(events),
     ledger,
     summary: { calendar: cal, cards, yearEnd: yearRecord, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
   };

@@ -15,7 +15,7 @@ const C = loadPinnedConstants();
 const root = mkdtempSync(join(tmpdir(), 'payoff-cli-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-const FULL = ['characters.csv', 'events.jsonl', 'ledger.csv', 'matches.csv', 'refusals.csv', 'relationships.csv', 'runtime.json', 'shows.csv', 'summary.json'];
+const FULL = ['characters.csv', 'events.jsonl', 'facts.jsonl', 'ledger.csv', 'matches.csv', 'refusals.csv', 'relationships.csv', 'runtime.json', 'shows.csv', 'summary.json'];
 const full = runWorld({ seed: 5, years: 2, mode: 'full', dir: join(root, 'a'), constants: C });
 runWorld({ seed: 5, years: 2, mode: 'full', dir: join(root, 'b'), constants: C });
 const read = (dir: string, f: string) => readFileSync(join(root, dir, f), 'utf8');

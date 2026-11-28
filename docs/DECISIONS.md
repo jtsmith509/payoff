@@ -9,7 +9,7 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 13 has been decided by the designer (2026-11-27 and 2026-11-28). M1a's build steps are complete; tuning with the calibration report is under way (see *Tuning* below).
+**Open items: none.** Everything raised through step 13 and the Codex reviews has been decided by the designer (2026-11-27 and 2026-11-28). M1a's build steps are complete; tuning with the calibration report is under way (see *Tuning* below).
 
 ### Tuning (with the designer, from the calibration report)
 
@@ -151,6 +151,26 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - making owner skill matter enough that weak owners can fail;
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
+
+### Decided by the designer: the Codex design audit (2026-11-28)
+
+Codex audited the design and M1a against the territory era and against how information reaches people. Its report is summarized in `docs/BACKLOG.md` items 6–7; these are the rulings it called for now.
+
+**D85. Who may know what happened** — design doc §23, brief §3.5. Every interface read one omniscient event log: `match_result` carries the booked finish, the actual result, each wrestler's choices and the offenders, with no record of who may know which part. Once the inbox and the paper are built on that, adding secrecy, reputation and regional media means changing how every system presents its results.
+- *Options:* (a) add a minimal provenance layer to the engine now, while the log is small (recommended); (b) make it a binding design rule now and build it at the owner prototype; (c) defer.
+- **Decision: (a).** Events record their town and show occurrence; each event type discloses typed facts with an audience, witnesses, source, framing and filtered content. Gameplay doesn't change; the engine goes to 0.4.0. → override O88; implementation I97.
+
+**D86. Do Business for the player** — O68. O68 makes Do Business an exact public 0–100 record. A 1950s owner would know reliability from references and dated examples, not a number.
+- *Options:* (a) a reliability band plus a dated record for the player and AI owners, with the number kept internal (recommended); (b) keep the exact number; (c) make it a hidden attribute estimated like a grade.
+- **Decision: (a)**, from the owner prototype on; the M1a AI keeps using the number. → override O89.
+
+**D87. Two backlog items reframed** — `docs/BACKLOG.md` items 3 and 4.
+- *Names:* the rule "never 'Jose Wong'" rejected real mixed-heritage names. **Decision:** a name must fit the character's own biography and ring name; mixed-heritage names are allowed when the biography supports them.
+- *Talent recognition:* growing the skill when a scout's push "proves right" against the hidden ceiling would make progression an oracle. **Decision:** it becomes skill at judging evidence and grows with exposure and experience, never by checking against hidden truth.
+
+**D88. Television in the 1950s** — design doc §23. §23 left TV for later eras; Codex cites archives of early-1950s wrestling broadcasts, syndicated films and station contracts.
+- *Options:* (a) TV exists as a footprint: a nearby station or syndicated show makes outside wrestlers known, with no TV business system (recommended); (b) keep §23 as written; (c) a full local TV slot as a business system in the first beta.
+- **Decision: (a).** Insider newsletters stay a later-era channel. → override O90.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
@@ -890,3 +910,14 @@ An external review (Codex) of steps 2–13 and T1–T5 reported three high and f
 - *Performance.* Codex suggests separating active state from append-only history, and indexing match contributions once rather than re-deriving them, as the structural change behind I82's "mutable working state". Logged for the optimization pass.
 - *Concentration experiment.* The same-card, two-allocation comparison suggested under I91.
 - *Hidden-grade leaks.* Codex found none.
+
+### The Codex design audit (2026-11-28)
+
+**I97. Disclosed facts (O88).**
+- `SimEvent` gains `townId` and `showId` (`W<week>-<day>`), filled by the tick's `emit` from that week's night plan. Start- and end-of-week events carry neither.
+- `sim/disclosure.ts` holds one policy per event type (a `Record<EventType, …>`, so a new event type can't compile without one). `discloseFacts(events)` is pure. `TickResult.facts` carries the week's facts, and a full trace writes `facts.jsonl` beside `events.jsonl`.
+- Fact content is picked key by key, never copied from the payload. Hidden grades and relations, probabilities, private choices, model internals (appeal, demand), Prestige and the Method B scores never appear.
+- A match gives a public, in-character result (no booked finish, no stars). When someone broke the finish, the office also gets a `finish_deviation` (booked vs actual, the offenders). `blown_finish` adds nothing, so the incident is reported once. An injury tells the crowd someone was hurt and the office that he's out; the severity stays hidden.
+- `factReaches(fact, who)` is the first, simplest reach rule (public: everyone; office: the office and the witnesses; involved: the witnesses). Channels will refine reach and timing (backlog item 7).
+- *Tests:* `test/disclosure.test.ts`. Four years of seed 7 with every event type the AI produces: every fact traces to its event, time and place; no fact carries a truth key; silent events stay silent; public match facts never hold the booked finish; deviations appear exactly when someone broke a finish; disclosure is deterministic. Plus a forced injury and the reach rule.
+- *Effect:* outcomes are unchanged (same seeds, same gates, same careers). The outputs differ (new event fields, `facts.jsonl`) and the identity changes, so `ENGINE_VERSION` goes to 0.4.0 and the calibration report is regenerated with identical measures.

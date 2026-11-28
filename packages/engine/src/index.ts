@@ -17,6 +17,7 @@ export * from './model/types';
 export * from './sim/calendar';
 export * from './sim/card';
 export * from './sim/events';
+export * from './sim/disclosure';
 export * from './sim/hooks';
 export * from './sim/injury';
 export * from './sim/tick';
