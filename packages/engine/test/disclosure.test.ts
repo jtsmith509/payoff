@@ -20,7 +20,7 @@ for (let k = 0; k < 208; k++) {
 const byId = new Map(events.map((e) => [e.id, e]));
 
 /** Keys that hold simulation truth: hidden grades and relations, probabilities, private choices, model internals, game scores. */
-const TRUTH = ['p', 'perf', 'mOut', 'starsRaw', 'starsDisplay', 'choices', 'booth', 'shares', 'sells', 'drop', 'longevity', 'longevityBefore', 'longevityAfter', 'retiresNextWeek', 'promoterLoyalty', 'doBusiness', 'stakes', 'appeal', 'demand', 'exponentBefore', 'exponentAfter', 'chapter', 'reset', 'grades', 'prestige', 'announcer', 'scores', 'popularity', 'doubleCross'];
+const TRUTH = ['p', 'honest', 'stake', 'correct', 'loyalty', 'honesty', 'perf', 'mOut', 'starsRaw', 'starsDisplay', 'choices', 'booth', 'shares', 'sells', 'drop', 'longevity', 'longevityBefore', 'longevityAfter', 'retiresNextWeek', 'promoterLoyalty', 'doBusiness', 'stakes', 'appeal', 'demand', 'exponentBefore', 'exponentAfter', 'chapter', 'reset', 'grades', 'prestige', 'announcer', 'scores', 'popularity', 'doubleCross'];
 const keysDeep = (x: unknown): string[] => (x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [k, ...keysDeep(v)]) : []);
 
 describe('events record where they happened', () => {

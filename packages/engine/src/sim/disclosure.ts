@@ -26,7 +26,8 @@ export type FactClaim =
   | 'release' | 'hire' | 'refusal' | 'recovery' | 'suspension' | 'suspension_end' | 'cards_locked'
   | 'show' | 'segment' | 'match_result' | 'finish_deviation' | 'injured_in_match' | 'injury_report'
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
-  | 'fold' | 'program_start' | 'blowoff' | 'program_end';
+  | 'fold' | 'program_start' | 'blowoff' | 'program_end'
+  | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -76,7 +77,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   refusal_check: NONE, // the roll and its probability are simulation truth
   refusal: (e, p) => [{ claim: 'refusal', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'response', 'outcome', 'cost']) }],
   double_cross_decision: NONE, // a private choice: only its consequences can be seen
-  recovery: (e, p) => [{ claim: 'recovery', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], witnesses: e.participants, content: pick(p, ['matchId', 'offenders', 'victim', 'storyAngle', 'suspendWeeks', 'makeItRight', 'fire']) }],
+  recovery: (e, p) => [{ claim: 'recovery', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], witnesses: e.participants, content: pick(p, ['incident', 'matchId', 'offenders', 'victim', 'storyAngle', 'suspendWeeks', 'makeItRight', 'fire']) }],
   suspension: (e, p) => [{ claim: 'suspension', audience: 'office', inCharacter: false, subjects: e.participants, witnesses: e.participants, content: pick(p, ['weeks']) }],
   suspension_end: (e) => [{ claim: 'suspension_end', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   cards_locked: (_e, p) => [{ claim: 'cards_locked', audience: 'office', inCharacter: false, content: pick(p, ['loop', 'big']) }],
@@ -111,6 +112,13 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   blowoff: (e) => [{ claim: 'blowoff', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   program_end: (e, p) => [{ claim: 'program_end', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['reason', 'weeks']) }],
   blown_finish: NONE, // covered by the match's own facts (public result, office deviation): one incident, reported once
+  // An outside promoter phones the owner [override O91]: only the owner hears it. Whether he told the truth, and his stake, are hidden.
+  contact_call: (_e, p) => [{ claim: 'outside_account', audience: 'involved', inCharacter: false, subjects: [p.about as string], witnesses: [p.ownerId as string], source: p.contactId as string, content: pick(p, ['incident', 'about', 'account', 'contactId']) }],
+  recovery_deferred: (_e, p) => [{ claim: 'recovery_deferred', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'offenders']) }],
+  // The booker reports what he found [override O93]; whether he got it right is hidden.
+  booker_finding: (_e, p) => [{ claim: 'booker_finding', audience: 'office', inCharacter: false, subjects: [p.about as string], source: p.bookerId as string, content: pick(p, ['incident', 'about', 'account']) }],
+  // The office hears the locker room didn't like a firing; by how much each man's loyalty fell is hidden.
+  locker_room_reaction: (e, p) => [{ claim: 'locker_room_reaction', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['incident', 'wrestlerId']) }],
 };
 
 /** The facts disclosed by a week's events, in event order. Pure. */

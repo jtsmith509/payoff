@@ -12,6 +12,7 @@ import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './de
 import { drawName } from './names';
 import { STANDARD_LOOP } from './towns';
 import { fastForwardVeteran } from './veteran';
+import { generateContacts, tieWrestler } from '../info/contacts';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
 import { tick } from '../sim/tick';
 import { DEFAULT_HOOKS, FIXED_OWNER, type SimHooks } from '../sim/hooks';
@@ -33,6 +34,7 @@ import type { Card, MatchBooking } from '../model/types';
  *  5. veteran Star Power = 200 × typical_weekly_gain × card_rank_percentile (O9)
  *  6. promotion: standard loop, STARTING_CASH, PRICE_REF, dials normal; empty talent pool
  *  7. relationships among everyone employed together (relationship), spec §3.1
+ *  8. outside offices, CONTACT_OFFICES of them, and each veteran's tie to the one he worked for (info) [override O91]
  */
 export const OWNER_ARCHETYPES: readonly OwnerArchetype[] = ['old_schooler', 'money_man', 'showman', 'expansionist'];
 export const STANDARD_SCENARIO = 'standard-1950s';
@@ -163,8 +165,13 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
   const wById = Object.fromEntries(roster.map((w) => [w.id, w]));
   const relationships = [...ensureRelationships(new Map(), employees(promotion), byId, wById, week, rng.relationship).values()].sort(byKey);
 
+  // 8. outside offices and the veterans' ties to them [override O91]
+  let contacts = generateContacts(c, rng.info, (taken) => drawName(rng.info, taken), names);
+  for (const v of roster) contacts = tieWrestler(contacts, v.id, c, rng.info);
+
   const world = createWorld(identity, {
     week,
+    contacts,
     towns: STANDARD_LOOP,
     characters,
     wrestlers: roster,

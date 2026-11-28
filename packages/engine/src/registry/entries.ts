@@ -38,6 +38,7 @@ import { cooperationEntry } from '../match/dilemma';
 import { boothEntry, sellEntry } from '../match/booth';
 import { allocationEntry } from '../match/allocation';
 import { affinityMatchEntry, affinityWeeklyEntry, buildupEntry, coopEntry, createEntry, heatEntry, spendEntry, stalenessEntry } from '../rel/relationships';
+import { bookerFindingEntry, contactAccountEntry, contactTieEntry, unjustFiringEntry } from '../info/contacts';
 import { Registry } from './registry';
 import type { AnyRegistryEntry } from './types';
 
@@ -57,8 +58,8 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
-  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
-  '9 Talent Flow': group(arrivalsEntry, departureEntry),
+  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
+  '9 Talent Flow': group(arrivalsEntry, departureEntry, contactTieEntry, contactAccountEntry),
   '10 Scoring': group(methodBEntry),
   '12 Definitions': group(priceValidEntry),
 };
