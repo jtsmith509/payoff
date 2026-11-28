@@ -80,7 +80,7 @@ function ctxFor(sp: Spec = {}): MatchContext {
 const quantile = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.floor(q * (xs.length - 1))]!;
 
 describe('structural: one match (spec §4.1–4.10)', () => {
-  it('an average card\'s middle match, everyone cooperating and calling, no noise: ≈ 1.9★ (the target median is 1.5–2.5)', () => {
+  it('an average card\'s middle match, everyone cooperating and calling, no noise: ≈ 2.1★ (the target median is 1.5–2.5)', () => {
     const o = resolveMatchModel(ctxFor({ label: 'third', minutes: 15.2 }));
     expect(o.winnerId).toBe('I');
     expect(o.finish).toBe('clean');
@@ -92,7 +92,7 @@ describe('structural: one match (spec §4.1–4.10)', () => {
     const b = build({ minutes: 15.2, label: 'third', meanPhysicality: 50, production: share, hype: share, matchCount: 6, dial: 'normal', storyAngle: false });
     expect(b).toBeCloseTo((1 + 0.08 * (share * 6 - 1)) * (1 + 0.06 * (share * 6 - 1)), 12);
     expect(o.mOut).toBeCloseTo(0.5 * booth * b, 12);
-    expect(o.starsRaw).toBeCloseTo(5.3 / (1 + Math.exp(-(0.5 * booth * b - 0.58) / 0.1)), 12);
+    expect(o.starsRaw).toBeCloseTo(5.3 / (1 + Math.exp(-(0.5 * booth * b - C.STAR_MID) / C.STAR_WIDTH)), 12);
     log(`average middle match, no noise: M = ${o.mOut!.toFixed(4)}, ${o.starsRaw!.toFixed(2)}★ (displays ${o.starsDisplay})`);
   });
 

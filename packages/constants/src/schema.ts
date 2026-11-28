@@ -119,8 +119,8 @@ export const CONSTANT_SCHEMA = {
   MAX_RUN: { section: '3.2', cal: false, description: 'Weeks a program can run without a blowoff before it goes stale.', min: 1, max: 520, integer: true, unit: 'weeks' },
 
   // ---- §4 matches --------------------------------------------------------------
-  STAR_MID: { section: '4.8', cal: true, description: 'Match quality M_out at the midpoint of the star curve (2.65★).', min: 0, max: 10 },
-  STAR_WIDTH: { section: '4.8', cal: true, description: 'Width of the star curve: smaller is steeper.', min: 0.001, max: 10 },
+  STAR_MID: { section: '4.8', cal: true, description: 'Match quality M_out at the midpoint of the star curve (2.65★).', min: 0, max: 10, override: 'O85' },
+  STAR_WIDTH: { section: '4.8', cal: true, description: 'Width of the star curve: smaller is steeper.', min: 0.001, max: 10, override: 'O85' },
   FIVE_STAR_DISPLAY_THRESHOLD: { section: '4.8', cal: false, description: 'Unrounded stars at which a match displays as 5★ and counts as a five-star match.', min: 0, max: 5, override: 'O10' },
   HEAT_MULT_EXP: { section: '4.6', cal: true, description: 'Exponent turning Heat into the match-quality multiplier (Heat ^ exp).', min: 0, max: 5 },
   COOP_BETA_0: { section: '4.4', cal: true, description: 'Intercept of the cooperation logit.', min: -20, max: 20 },

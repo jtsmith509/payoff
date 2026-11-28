@@ -222,12 +222,12 @@ export const starsEntry = defineEntry<{ mOut: number }, { starsRaw: number; star
     return { starsRaw: s, starsDisplay: starsDisplay(s), fiveStar: isFiveStar(s, c) };
   },
   boundaryCases: [
-    { input: { mOut: 0.58 }, expected: { starsRaw: 2.65, starsDisplay: 2.75, fiveStar: false }, note: 'at STAR_MID: 2.65★ (displays 2¾)' },
-    { input: { mOut: 0.525 }, expected: (o) => Math.abs(o.starsRaw - 5.3 / (1 + Math.exp(0.55))) < 1e-12 && o.starsDisplay === 2, note: 'an average card\'s match (M ≈ 0.525): ≈ 1.94★, near the target median' },
+    { input: { mOut: 0.68 }, expected: { starsRaw: 2.65, starsDisplay: 2.75, fiveStar: false }, note: 'at STAR_MID (0.68, tuned, O85): 2.65★ (displays 2¾)' },
+    { input: { mOut: 0.525 }, expected: (o) => Math.abs(o.starsRaw - 5.3 / (1 + Math.exp(0.155 / 0.4))) < 1e-12 && o.starsDisplay === 2.25, note: 'an average card\'s match (M ≈ 0.525): ≈ 2.14★, near the target median' },
     { input: { mOut: 3 }, expected: { starsRaw: 5, starsDisplay: 5, fiveStar: true }, note: 'the curve tops out above 5; clamped to 5' },
-    { input: { mOut: 0 }, expected: (o) => o.starsRaw > 0 && o.starsRaw < 0.02 && o.starsDisplay === 0, note: 'zero quality: almost no stars' },
-    { input: { mOut: 0.58 - 0.1 * Math.log(5.3 / 4.875 - 1) + 1e-9 }, expected: (o) => o.fiveStar && o.starsDisplay === 5 && Math.abs(o.starsRaw - 4.875) < 1e-6, note: 'at 4.875★ a match displays as 5★ and counts as five-star (O10)' },
-    { input: { mOut: 0.58 - 0.1 * Math.log(5.3 / 4.86 - 1) }, expected: (o) => !o.fiveStar && o.starsDisplay === 4.75, note: '4.86★ displays as 4¾ and is not five-star' },
+    { input: { mOut: 0 }, expected: (o) => Math.abs(o.starsRaw - 5.3 / (1 + Math.exp(1.7))) < 1e-12 && o.starsDisplay === 0.75, note: 'zero quality: ≈ 0.82★ (the tuned curve is wide, so it has a floor, O85)' },
+    { input: { mOut: 0.68 - 0.4 * Math.log(5.3 / 4.875 - 1) + 1e-9 }, expected: (o) => o.fiveStar && o.starsDisplay === 5 && Math.abs(o.starsRaw - 4.875) < 1e-6, note: 'at 4.875★ a match displays as 5★ and counts as five-star (O10)' },
+    { input: { mOut: 0.68 - 0.4 * Math.log(5.3 / 4.86 - 1) }, expected: (o) => !o.fiveStar && o.starsDisplay === 4.75, note: '4.86★ displays as 4¾ and is not five-star' },
   ],
 });
 

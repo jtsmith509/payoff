@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `f0e1eb1bef18e69d09c1c90ee1799a6fd4e21042e6290eda7b40e46f314da0b7`
+Constants hash: `56e35fc0fc65882f04219335a28bb3d092a2e2c83a1b612869710e50797589ce`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -43,8 +43,8 @@ Constants hash: `f0e1eb1bef18e69d09c1c90ee1799a6fd4e21042e6290eda7b40e46f314da0b
 | `FINISH_COST_DQ` | 0.006 | 4.8 (O83) | [CAL] | [0, 1] | Buzz a DQ or count-out finish costs the town it happens in (spec 0.03; tuned). |
 | `FINISH_COST_NO_CONTEST` | 0.1 | 4.8 | [CAL] | [0, 1] | Buzz a no contest costs the town, before Damage Control softens it. |
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
-| `STAR_MID` | 0.58 | 4.8 | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
-| `STAR_WIDTH` | 0.1 | 4.8 | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
+| `STAR_MID` | 0.68 | 4.8 (O85) | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
+| `STAR_WIDTH` | 0.4 | 4.8 (O85) | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
 | `DOUBLE_CROSS_D0` | -1.5 | 4.12 | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -6 | 4.12 | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |

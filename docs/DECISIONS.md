@@ -65,6 +65,32 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - Median final cash about $11.0M.
 - *Left for later:* the Promoter Loyalty reversion target (the raw trait, median 37) is unchanged; departures still end most careers.
 
+**T3. The star distribution** (report item 3; 2026-11-28).
+- *Problem:* median ordinary match 1.25★ (target 1.5–2.5), 22% at 4★+ (target 2–5%), 9.6% at 5★ (target ≤ 0.5%).
+- *Measured cause* (12 seeds × 30 years): match quality M_out is wide. Ordinary matches run p10 0.21, p50 0.46, p90 0.81, p99 1.10. Against the spec's steep curve (midpoint 0.58, width 0.1) that piles matches up at both ends.
+- *Elite tentpoles:* their matches are no better than ordinary ones (median M 0.49, p90 0.81), so no curve can produce the perfect-card target.
+- *Experiments* (20 seeds × 30 years, full simulation; stars feed back into heat, buzz and Prestige):
+
+| Variant | Median | ≥ 4★ | 5★ | Measures meeting |
+|---|---|---|---|---|
+| Baseline (0.58, 0.1) | 1.25★ | 22.1% | 9.64% | 12 |
+| 0.56, 0.2 | 2.00★ | 14.7% | 2.05% | 13 |
+| 0.585, 0.25 | 2.00★ | 12.2% | 0.92% | 13 |
+| 0.61, 0.3 | 2.00★ | 7.8% | 0.12% | 14 |
+| 0.64, 0.3 | 2.00★ | 7.7% | 0.34% | 14 |
+| 0.64, 0.35 | 2.00★ | 5.3% | 0.05% | 13 |
+| 0.67, 0.35 | 1.75★ | 5.4% | 0.06% | 14 |
+| 0.68, 0.4 | 2.00★ | 4.1% | 0.03% | 15 |
+
+- *Decision:* midpoint 0.68, width 0.4. → override O85.
+- *Result* (100 seeds × 30 years): median 2.00★, 4★+ 3.55%, 5★ 0.008% (388 matches in 3,000 territory-years, about one every 7–8 years per territory; the 20-seed run had suggested one every two years). 15 of 29 measures meet.
+- *Side effects:*
+  - Popularity in band 100% (median 48).
+  - Occupancy 79% at launch and 66% mature with owner pricing; at fixed prices it now runs 84% (over the 80% ceiling).
+  - Median final cash about $13.0M.
+  - Heat lift +27% / +50% (still meets).
+- *Still structural:* perfect cards and concentrated 5★ main events read 0%; they need elite tentpole matches far above ordinary ones. That is a separate item.
+
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
