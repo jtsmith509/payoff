@@ -60,14 +60,14 @@ describe('constants loader and validation (brief §4)', () => {
       // §5.2–5.3, §5.8 draw (PROMO_BASE and APPEAL_SCALE per D13)
       HEAT_APPEAL_EXP: 0.69, PROMO_BASE: 75, LAMBDA: 0.8, APPEAL_SCALE: 0.052, FAN_SHARE: 0.03,
       // §6 ratings over time; VETERAN_WARMUP_WEEKS provisional (O9)
-      AGE_BASE: 0.008, WEAR_PER_NIGHT: 0.003, INJ_P: 0.0005, SIGMA_L: 0.1, TAU_LOOP: 0.003, TAU_BIG: 0.015, WIN_BONUS: 0.2, VETERAN_WARMUP_WEEKS: 8,
+      AGE_BASE: 0.008, WEAR_PER_NIGHT: 0.0015, INJ_P: 0.00025, SIGMA_L: 0.1, TAU_LOOP: 0.003, TAU_BIG: 0.015, WIN_BONUS: 0.2, VETERAN_WARMUP_WEEKS: 8,
       // §7 AI (Showman/Expansionist buffers, Expansionist target, blowoff timing and hot-heat threshold provisional)
       OWNER_BUFFER_WEEKS_OLD_SCHOOLER: 12, OWNER_BUFFER_WEEKS_MONEY_MAN: 4, OWNER_BUFFER_WEEKS_SHOWMAN: 8, OWNER_BUFFER_WEEKS_EXPANSIONIST: 8,
       ROSTER_TARGET: 12, ROSTER_TARGET_EXPANSIONIST: 14, PROGRAMS_MIN: 2, PROGRAMS_MAX: 3, BLOWOFF_MIN_WEEKS: 4, HOT_HEAT: 1.3,
       // §4.12–4.13 refusals and recovery (the Money Man's payoff threshold provisional)
       REFUSAL_R0: -6, DOUBLE_CROSS_D0: -1.5, STORY_ANGLE_WEEKS: 8, SUSPENSION_WEEKS_MIN: 2, SUSPENSION_WEEKS_MAX: 8, MONEY_MAN_PAYOFF_GATE_SHARE: 0.1,
       // §9 talent flow
-      ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.002,
+      ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.001,
       // §10 scoring FLOORs: 5% of the era's measured median (D80)
       SCORE_FLOOR_PROFIT: 6860, SCORE_FLOOR_PRESTIGE: 44.1, SCORE_FLOOR_ANNOUNCER: 90.5, SCORE_FLOOR_WRESTLER: 3.84,
       // §5.4, §4.8, §5.8 buzz, finish crowd costs and popularity; dirty/DQ costs and reversion tuned (O83)

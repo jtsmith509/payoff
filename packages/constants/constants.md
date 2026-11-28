@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `8d84a1266bd44eaa579c82dbfd74f6e313eb0c57b64653a3267b394ad97706ba`
+Constants hash: `f0e1eb1bef18e69d09c1c90ee1799a6fd4e21042e6290eda7b40e46f314da0b7`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -91,9 +91,9 @@ Constants hash: `8d84a1266bd44eaa579c82dbfd74f6e313eb0c57b64653a3267b394ad97706b
 | `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
 | `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
-| `INJ_P` | 0.0005 | 6.4 | [CAL] | [0, 1] | Base chance of an injury in one match. |
+| `INJ_P` | 0.00025 | 6.4 (O84) | [CAL] | [0, 1] | Base chance of an injury in one match. |
 | `SIGMA_L` | 0.1 | 6.4 | [CAL] | [0, 10] | Weekly random-walk σ of Longevity. |
-| `WEAR_PER_NIGHT` | 0.003 | 6.4 | [CAL] | [0, 1] | Longevity worn away by a 15-minute match (scaled by length and Physicality). |
+| `WEAR_PER_NIGHT` | 0.0015 | 6.4 (O84) | [CAL] | [0, 1] | Longevity worn away by a 15-minute match (scaled by length and Physicality). |
 | `TAU_BIG` | 0.015 | 6.5 | [CAL] | [0, 1] | Share transferred by a clean big-show or tentpole loss. |
 | `TAU_LOOP` | 0.003 | 6.5 | [CAL] | [0, 1] | Share of the loser's Star Power transferred by a clean loop-match loss (before the upset factor). |
 | `WIN_BONUS` | 0.2 | 6.5 | [CAL] | [0, 10] | Extra Star Power for a decisive winner, as a share of his match gain. |
@@ -111,7 +111,7 @@ Constants hash: `8d84a1266bd44eaa579c82dbfd74f6e313eb0c57b64653a3267b394ad97706b
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
 | `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
-| `DEPART_BASE` | 0.002 | 9 | [CAL] | [0, 1] | Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked). |
+| `DEPART_BASE` | 0.001 | 9 (O84) | [CAL] | [0, 1] | Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked). |
 | `UNSIGNED_WEEKS` | 8 weeks | 9 |  | [1, 104] integer | Weeks a prospect stays available to sign before leaving unsigned. |
 | `SCORE_FLOOR_ANNOUNCER` | 90.5 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for the announcer's yearly Σ stars × attendance/1000: 5% of the era's median. |
 | `SCORE_FLOOR_PRESTIGE` | 44.1 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for year-end Organization Prestige: 5% of the era's median. |

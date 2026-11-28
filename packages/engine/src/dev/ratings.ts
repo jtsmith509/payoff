@@ -152,9 +152,9 @@ export const longevityEntry = defineEntry<{ input: LongevityWeekInput }, number>
   },
   boundaryCases: [
     { input: { input: lw({}) }, rng: { normals: [0] }, expected: 60 - 0.008 + 0.02, note: 'age 25, idle week: −0.008 age, +0.02 rest' },
-    { input: { input: lw({ matches: five15, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 5 * 0.003, note: 'a full 15-minute week at Physicality 50: wear 0.015' },
+    { input: { input: lw({ matches: five15, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 5 * 0.0015, note: 'a full 15-minute week at Physicality 50: wear 0.0075 (WEAR_PER_NIGHT tuned to 0.0015, O84)' },
     { input: { input: lw({ ageYears: 40, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - (0.008 + 0.0015 * Math.pow(10, 1.5)), note: 'age 40: drift 0.008 + 0.0015 × 10^1.5 ≈ 0.055' },
-    { input: { input: lw({ matches: [{ minutes: 15, opponentCompetedPhases: 2 }], nightsWorked: 3 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 0.003 - 0.02, note: 'an opponent who competed in two phases: +0.02 wear' },
+    { input: { input: lw({ matches: [{ minutes: 15, opponentCompetedPhases: 2 }], nightsWorked: 3 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 0.0015 - 0.02, note: 'an opponent who competed in two phases: +0.02 wear' },
     { input: { input: lw({ longevity: 70, longevityStart: 60, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 70 - 0.008 - 0.5, note: '5 above the soft ceiling (65): pulled down 0.5' },
     { input: { input: lw({ longevity: 0.001, nightsWorked: 5 }) }, rng: { normals: [-3] }, expected: 0, note: 'clamped at 0' },
   ],
@@ -168,9 +168,9 @@ export const injuryEntry = defineEntry<{ nightsLast4: number; constitution: numb
   constants: ['INJ_P'],
   compute: ({ nightsLast4, constitution }, c: Constants) => injuryChance(nightsLast4, constitution, c),
   boundaryCases: [
-    { input: { nightsLast4: 20, constitution: 50 }, expected: 0.001, note: 'a full schedule, average Constitution: 0.1% a match (≈ 0.26 injuries a year)' },
-    { input: { nightsLast4: 0, constitution: 100 }, expected: 0.00025, note: 'rested and durable: a quarter of that' },
-    { input: { nightsLast4: 20, constitution: 0 }, expected: 0.0015, note: 'fragile: 1.5× the base' },
+    { input: { nightsLast4: 20, constitution: 50 }, expected: 0.0005, note: 'a full schedule, average Constitution: 0.05% a match (≈ 0.13 injuries a year; INJ_P tuned to 0.00025, O84)' },
+    { input: { nightsLast4: 0, constitution: 100 }, expected: 0.000125, note: 'rested and durable: a quarter of that' },
+    { input: { nightsLast4: 20, constitution: 0 }, expected: 0.00075, note: 'fragile: 1.5× the base' },
   ],
 });
 
