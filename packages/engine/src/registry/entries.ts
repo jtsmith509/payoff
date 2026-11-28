@@ -33,7 +33,7 @@ import { recoveryPolicyEntry, refusalPolicyEntry } from '../ai/backstage';
 import { arrivalsEntry, departureEntry } from '../sim/talent';
 import { methodBEntry } from '../score/method-b';
 import { doubleCrossEntry, recoveryEntry, refusalEntry, responseEntry } from '../sim/refusal';
-import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/quality';
+import { baseEntry, dilemmaEntry, multipliersEntry, occasionEntry, starsEntry } from '../match/quality';
 import { cooperationEntry } from '../match/dilemma';
 import { boothEntry, sellEntry } from '../match/booth';
 import { allocationEntry } from '../match/allocation';
@@ -52,7 +52,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry, beliefEntry),
   '2 Characters': group(generateEntry, deriveWrestlerEntry, agingEntry, deriveStaffEntry, startingWorldEntry),
   '3 Relationships': group(createEntry, heatEntry, buildupEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
-  '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
+  '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, occasionEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,

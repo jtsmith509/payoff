@@ -192,6 +192,32 @@ export const multipliersEntry = defineEntry<{ face: number; heel: number; same: 
 
 // ---- §4.8 stars ----------------------------------------------------------------
 
+/**
+ * The tentpole's occasion lift [overrides O98, O99]: 1 + (TENTPOLE_OCCASION_MULT − 1) × the promotion's standing, where
+ * standing = clamp((Prestige − OCCASION_PRESTIGE_LOW) / (OCCASION_PRESTIGE_HIGH − OCCASION_PRESTIGE_LOW), 0, 1).
+ * A prestigious promotion's December show is an event; a small one's is just another show. Not a tentpole: 1.
+ */
+export function occasionLift(isTentpole: boolean, prestige: number, c: Constants): number {
+  if (!isTentpole) return 1;
+  const standing = clamp((prestige - c.OCCASION_PRESTIGE_LOW) / (c.OCCASION_PRESTIGE_HIGH - c.OCCASION_PRESTIGE_LOW), 0, 1);
+  return 1 + (c.TENTPOLE_OCCASION_MULT - 1) * standing;
+}
+
+export const occasionEntry = defineEntry<{ tentpole: boolean; prestige: number }, number>({
+  id: 'match.occasion',
+  specSection: '4.8',
+  description: 'The annual tentpole lifts its matches, by as much as the promotion\'s Prestige makes it an event: a prestigious promotion\'s big night is bigger.',
+  formulaText: 'occasion = tentpole ? 1 + (TENTPOLE_OCCASION_MULT − 1) × clamp((Prestige − OCCASION_PRESTIGE_LOW) / (OCCASION_PRESTIGE_HIGH − OCCASION_PRESTIGE_LOW), 0, 1) : 1;  Prestige at the start of the week  [overrides O98, O99]',
+  constants: ['TENTPOLE_OCCASION_MULT', 'OCCASION_PRESTIGE_LOW', 'OCCASION_PRESTIGE_HIGH'],
+  compute: ({ tentpole, prestige }, c: Constants) => occasionLift(tentpole, prestige, c),
+  boundaryCases: [
+    { input: { tentpole: false, prestige: 9000 }, expected: 1, note: 'not a tentpole: no lift' },
+    { input: { tentpole: true, prestige: 2000 }, expected: 1, note: 'a small promotion\'s December show: no lift' },
+    { input: { tentpole: true, prestige: 3400 }, expected: 1.15, note: 'halfway up the Prestige ramp: half the lift' },
+    { input: { tentpole: true, prestige: 5000 }, expected: 1.3, note: 'a prestigious promotion: the full lift' },
+  ],
+});
+
 /** stars = clamp(5.3 / (1 + exp(−(M_out − STAR_MID)/STAR_WIDTH)), 0, 5). */
 export function starsFrom(mOut: number, c: Constants): number {
   return clamp(5.3 / (1 + Math.exp(-(mOut - c.STAR_MID) / c.STAR_WIDTH)), 0, 5);
@@ -213,11 +239,11 @@ export const starsEntry = defineEntry<{ mOut: number }, { starsRaw: number; star
   formulaText: [
     'q_k = Qbase_k × dilemma_mult_k × booth_k;  raw = Σ_k w_k × q_k;  M = raw × HEAT_MULT × ALIGN_MULT × BUILD',
     's = 0.8 × mean(Story_i, Story_j)/100 + 0.2 × MatchMaking_booker/100;  M_out = M × (1 + skewed_noise(s))',
-    'M = Σ_k w_k × Qbase_k × dilemma_k × booth_k × HEAT × ALIGN × BUILD × occasion (the annual tentpole: TENTPOLE_OCCASION_MULT; otherwise 1) [override O98];  M_out = M × (1 + skewed noise)',
+    'M = Σ_k w_k × Qbase_k × dilemma_k × booth_k × HEAT × ALIGN × BUILD × occasion (match.occasion) [overrides O98, O99];  M_out = M × (1 + skewed noise)',
     'starsRaw = clamp(5.3 / (1 + exp(−(M_out − STAR_MID)/STAR_WIDTH)), 0, 5);  starsDisplay = nearest ¼★',
     'five-star ⇔ starsRaw ≥ FIVE_STAR_DISPLAY_THRESHOLD (4.875: displays as 5★)  [override O10]',
   ].join('\n'),
-  constants: ['STAR_MID', 'STAR_WIDTH', 'FIVE_STAR_DISPLAY_THRESHOLD', 'TENTPOLE_OCCASION_MULT'],
+  constants: ['STAR_MID', 'STAR_WIDTH', 'FIVE_STAR_DISPLAY_THRESHOLD'],
   compute: ({ mOut }: { mOut: number }, c: Constants) => {
     const s = starsFrom(mOut, c);
     return { starsRaw: s, starsDisplay: starsDisplay(s), fiveStar: isFiveStar(s, c) };

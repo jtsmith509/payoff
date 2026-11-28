@@ -166,7 +166,9 @@ export const CONSTANT_SCHEMA = {
   PROGRAMS_MAX: { section: '7.2', cal: false, description: 'The booker runs at most this many feuds.', min: 0, max: 10, integer: true },
   BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks.', min: 1, max: 52, integer: true, unit: 'weeks', override: 'O61' },
   TENTPOLE_BUILD_MONTHS: { section: '7.2', cal: true, description: 'Months before the December tentpole in which the booker saves programs for it: no blowoffs on those months\' big shows.', min: 0, max: 11, integer: true, override: 'O98' },
-  TENTPOLE_OCCASION_MULT: { section: '4.8', cal: true, description: 'The annual tentpole lifts its matches\' quality (the big-night crowd and the extra production budget, spec §5).', min: 1, max: 3, override: 'O98' },
+  TENTPOLE_OCCASION_MULT: { section: '4.8', cal: true, description: 'The most a tentpole lifts its matches\' quality (the big-night crowd and the extra production budget, spec §5), reached at OCCASION_PRESTIGE_HIGH.', min: 1, max: 3, override: 'O99' },
+  OCCASION_PRESTIGE_LOW: { section: '4.8', cal: true, description: 'Prestige at or below which a tentpole gets no occasion lift: a small promotion\'s big night is just another show.', min: 0, max: 100000, override: 'O99' },
+  OCCASION_PRESTIGE_HIGH: { section: '4.8', cal: true, description: 'Prestige at or above which a tentpole gets the full occasion lift (linear in between).', min: 0, max: 100000, override: 'O99' },
   MONEY_MAN_PAYOFF_GATE_SHARE: { section: '4.12', cal: false, description: 'A Money Man pays off a refuser when the payoff is at most this share of the gate the match\'s card is expected to draw this week.', min: 0, max: 10, override: 'O68' },
 
   // ---- §4.12–4.13 refusals and recovery ---------------------------------------------
@@ -243,6 +245,7 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   { lower: 'SUSPENSION_WEEKS_MIN', upper: 'SUSPENSION_WEEKS_MAX', strict: false, note: 'the shortest suspension must not exceed the longest' },
   { lower: 'FINISH_COST_DIRTY', upper: 'FINISH_COST_DQ', strict: false, note: 'a DQ costs the crowd at least as much as a dirty finish' },
   { lower: 'FINISH_COST_DQ', upper: 'FINISH_COST_NO_CONTEST', strict: false, note: 'a no contest costs the crowd at least as much as a DQ' },
+  { lower: 'OCCASION_PRESTIGE_LOW', upper: 'OCCASION_PRESTIGE_HIGH', strict: true, note: 'the occasion lift ramps up from the low Prestige to the high one' },
   { lower: 'RELIABILITY_BAND_LOW', upper: 'RELIABILITY_BAND_HIGH', strict: false, note: 'the "trouble" band sits below the "reliable" band' },
   { lower: 'OWNER_PRIOR_RELIABLE_LOW', upper: 'OWNER_PRIOR_RELIABLE_DOUBTS', strict: false, note: 'a "trouble" record makes an owner less trusting than "some doubts"' },
   { lower: 'OWNER_PRIOR_RELIABLE_DOUBTS', upper: 'OWNER_PRIOR_RELIABLE_HIGH', strict: false, note: '…and "some doubts" less than "reliable"' },

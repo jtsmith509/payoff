@@ -6,7 +6,7 @@ import { PHASES, PHASE_WEIGHTS } from '../sim/phases';
 import { pairKey } from '../rel/relationships';
 import { boothCall, boothSkill, boothValue, sellProbability } from './booth';
 import { coopProbability } from './dilemma';
-import { alignMult, build, damageControlled, dilemmaMult, heatMult, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
+import { alignMult, build, occasionLift, damageControlled, dilemmaMult, heatMult, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
 
 /**
  * The match (spec §4). One call resolves one match on one night.
@@ -96,8 +96,8 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     const dm = damageControlled(dilemmaMult(ci[k]!, cj[k]!), ann.damageControl);
     raw += PHASE_WEIGHTS[k]! * qb[k]! * dm * boothK[k]!;
   });
-  // The annual tentpole lifts its matches: the big-night crowd and the extra production budget [override O98].
-  const OCCASION = ctx.cardKind === 'tentpole' ? c.TENTPOLE_OCCASION_MULT : 1;
+  // The annual tentpole lifts its matches, as far as the promotion's Prestige makes it an event [overrides O98, O99].
+  const OCCASION = occasionLift(ctx.cardKind === 'tentpole', frozen.prestige, c);
   const M = raw * HEAT * ALIGN * BUILD * OCCASION;
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
   const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
