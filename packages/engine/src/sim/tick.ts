@@ -627,6 +627,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
         matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes,
         starsRaw: outcome.starsRaw, starsDisplay: outcome.starsDisplay ?? null, mOut: outcome.mOut ?? null, sells: matchSells,
         perf: outcome.perf ?? null, offenders: outcome.offenders ?? [],
+        cardId: locked.id, cardKind: locked.kind, index: i, matchCount: card.length,
+        booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true },
+        shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null,
       });
       if (outcome.offenders && outcome.offenders.length > 0) {
         emit('blown_finish', night.day, m.wrestlers, { matchId: m.id, townId: town.id, offenders: outcome.offenders, booked: { winner: m.plannedWinner, finish: m.finish } });

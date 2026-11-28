@@ -14,7 +14,8 @@
     "smoke": "vitest run --reporter=verbose packages/engine/test/smoke.test.ts",
     "gen:docs": "tsx packages/cli/src/gen-docs.ts",
     "check:docs": "tsx packages/cli/src/gen-docs.ts --check",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs",
+    "sim": "tsx packages/cli/src/sim.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
