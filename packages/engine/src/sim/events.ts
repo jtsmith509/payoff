@@ -31,6 +31,7 @@ export type EventType =
   | 'roster_shortage'
   | 'night_settled'
   | 'week_settled'
+  | 'year_end'
   | 'fold'
   | 'program_start'
   | 'heat'

@@ -68,6 +68,8 @@ describe('constants loader and validation (brief §4)', () => {
       REFUSAL_R0: -6, DOUBLE_CROSS_D0: -1.5, STORY_ANGLE_WEEKS: 8, SUSPENSION_WEEKS_MIN: 2, SUSPENSION_WEEKS_MAX: 8, MONEY_MAN_PAYOFF_GATE_SHARE: 0.1,
       // §9 talent flow
       ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.002,
+      // §10 scoring FLOORs: 5% of the era's measured median (D80)
+      SCORE_FLOOR_PROFIT: 6860, SCORE_FLOOR_PRESTIGE: 44.1, SCORE_FLOOR_ANNOUNCER: 90.5, SCORE_FLOOR_WRESTLER: 3.84,
     });
   });
 

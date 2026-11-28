@@ -31,6 +31,7 @@ import { ownerBudgetEntry, ownerPriceEntry } from '../ai/owner';
 import { bookerEntry } from '../ai/booker';
 import { recoveryPolicyEntry, refusalPolicyEntry } from '../ai/backstage';
 import { arrivalsEntry, departureEntry } from '../sim/talent';
+import { methodBEntry } from '../score/method-b';
 import { doubleCrossEntry, recoveryEntry, refusalEntry, responseEntry } from '../sim/refusal';
 import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/quality';
 import { cooperationEntry } from '../match/dilemma';
@@ -58,6 +59,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
   '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
   '9 Talent Flow': group(arrivalsEntry, departureEntry),
+  '10 Scoring': group(methodBEntry),
   '12 Definitions': group(priceValidEntry),
 };
 

@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v10)
+# Payoff — M1a Overrides (v11)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -198,6 +198,14 @@ A new override needs the designer's confirmation and a version bump of this file
 **O74. Roster shortage (D76).** With fewer than 2 × MIN_CARD_MATCHES available at booking, a card below MIN_CARD_MATCHES is legal (same-alignment matches allowed) and logged as a roster shortage; with 2 × MIN_CARD_MATCHES or more available it remains an error. A card with no match cancels that card's shows for the week: no attendance, gate or show costs (rent, travel, production, payoffs); weekly costs are charged and towns without a show decay as usual.
 
 **O75. World size (D77).** Prospects who leave unsigned move from `characters` and `wrestlers` to the append-only `World.pastProspects` (character, final state, arrival and departure weeks). Estimate records about anyone who has left the territory (as target, or either side of a pair target) are dropped at the end of the week they leave. Outcomes are unchanged.
+
+## Scoring (v11)
+
+**O76. Baseline (D78).** With no pre-simulated history, each character's first counted year (O77) is X_0 and scoring begins with the next. The starting world's year-1 peak is to be removed by calibrating the starting world (step 13), not by changing this rule.
+
+**O77. Counted years (D79).** Calendar years, closed at week 52 (`YearRecord`). Staff count every 52-week year plus the year of a fold; a shorter first year (a run started mid-year) is not counted. A wrestler counts only calendar years he ended every week of on the roster. Metrics: owner = the year's Δcash (cents); booker = Organization Prestige at the year's end; announcer = Σ starsRaw × attendance/1000 over rated matches (no contests at their capped stars); wrestler = Σ perf × attendance/1000 over his matches (segments excluded).
+
+**O78. FLOOR (D80).** Per-metric constants set to 5% of the standard scenario's median (12 worlds × 30 years, all counted years pooled): `SCORE_FLOOR_PROFIT` $6,860, `SCORE_FLOOR_PRESTIGE` 44.1, `SCORE_FLOOR_ANNOUNCER` 90.5, `SCORE_FLOOR_WRESTLER` 3.84; re-measured in calibration.
 
 ## Amendment to the brief's worked week (§3a)
 
