@@ -14,7 +14,7 @@ Constants hash: `94c2fb6e2e59e3510df7eec66f74d9ebcba07033cb9b9756c3daaaa82f3449a
 | `K_FLOOR` | 0.2 per week | 1.4 |  | [0, 1] | Weekly push back toward the hidden floor, per point a grade sits below it. |
 | `KAPPA` | 1 | 1.5 | [CAL] | [0, 10] | Extra downside spread of skewed noise at low skill (σ_down = σ_up × (1 + KAPPA × (1 − s))). |
 | `SIGMA_BASE` | 0.1 | 1.5 | [CAL] | [0, 1] | Upside standard deviation of skewed execution noise at skill 0. |
-| `STARTING_ROSTER_SIZE` | 14 | 2.2 |  | [2, 60] integer | Veterans on the starting roster [provisional D27]. |
+| `STARTING_ROSTER_SIZE` | 14 | 2.2 |  | [2, 60] integer | Veterans on the starting roster [override O25]. |
 | `PHYS_AGING_LATE_AGE` | 38 years | 2.3 | [CAL] | [0, 100] | Age at which the decline speeds up. |
 | `PHYS_AGING_LATE_RATE` | 1.5 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_LATE_AGE. |
 | `PHYS_AGING_RATE` | 1 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_START_AGE. |

@@ -104,7 +104,7 @@ export const CONSTANT_SCHEMA = {
   INJURY_UNAVAILABLE_THRESHOLD: { section: '6.4', cal: false, description: 'An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week.', min: 0, max: 100, override: 'O3' },
 
   // ---- §2 generation and the starting world ----------------------------------
-  STARTING_ROSTER_SIZE: { section: '2.2', cal: false, description: 'Veterans on the starting roster [provisional D27].', min: 2, max: 60, integer: true },
+  STARTING_ROSTER_SIZE: { section: '2.2', cal: false, description: 'Veterans on the starting roster [override O25].', min: 2, max: 60, integer: true },
   STARTING_CASH: { section: '5.6', cal: true, description: 'Promotion cash at week 0 (difficulty will scale it later).', min: 0, max: 100000000, unit: '$' },
   PRICE_REF: { section: '5.3', cal: false, description: 'Reference ticket price; the starting price.', min: 0.01, max: 100, unit: '$' },
   PHYS_AGING_START_AGE: { section: '2.3', cal: true, description: 'Age at which the Physicality ceiling starts to decline.', min: 0, max: 100, unit: 'years' },

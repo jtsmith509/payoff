@@ -12,7 +12,7 @@ import { TRAIT_NAMES, type Character, type CharacterSource, type TraitName, type
  * | school   | U(18, 24) | N(55, 15)                                             |
  * | other    | U(20, 30) | per person: boom (p = 0.15) N(78, 8), else bust N(38, 10) |
  * | veteran  | U(25, 40) | N(55, 15)                                             |
- * | staff    | U(35, 60) | N(55, 15)   [provisional D28]                         |
+ * | staff    | U(35, 60) | N(55, 15)   [override O26]                             |
  *
  * Each trait: c clamped to [0, 100]; start = max(5, c − U(10, 40)); "other"
  * recruits +10 to Athleticism and Constitution starts (before the floor draw);
@@ -94,7 +94,7 @@ export const generateEntry = defineEntry<{ source: CharacterSource }, GeneratedT
   specSection: '2.2',
   description: 'Draws a new character\'s age, core-trait ceilings, starts and floors, and alignment leans by source; "other" recruits are boom or bust as a whole person.',
   formulaText: [
-    'age: school U(18,24) · other U(20,30) · veteran U(25,40) · staff U(35,60) [staff provisional, D28]',
+    'age: school U(18,24) · other U(20,30) · veteran U(25,40) · staff U(35,60) [override O26]',
     'ceiling c: school/veteran/staff N(55,15) · other: boom (p = 0.15) N(78,8) for every trait, else N(38,10); clamp [0,100]',
     'start = max(5, c − U(10,40)); other: +10 to Athleticism and Constitution starts; floor = max(0, start − U(5,15))',
     'leans f_lean, h_lean ~ U(0,1)',

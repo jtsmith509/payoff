@@ -19,9 +19,9 @@ import { fastForwardVeteran } from './veteran';
  *
  * Order and streams:
  *  1. staff: owner, booker, announcer (talent): character, years in business U(2, 20),
- *     owner archetype uniform over the four  [provisional D28]
+ *     owner archetype uniform over the four  [override O26]
  *  2. veterans, STARTING_ROSTER_SIZE of them (talent): character; entry age U(18, 24);
- *     grades derived at entry age (Longevity uses current age)  [provisional D30]
+ *     grades derived at entry age (Longevity uses current age)  [override O28]
  *  3. debut alignments from the announcer's estimates of entry Face/Heel (belief), §7.3
  *  4. fast-forward each veteran through his years worked (development)
  *  5. veteran Star Power = 200 × typical_weekly_gain × card_rank_percentile (O9)
@@ -34,14 +34,19 @@ export interface GenerateOptions {
   /**
    * typical_weekly_gain for veteran Star Power (O9). It is measured by a warm-up
    * run once the match, attendance and Star Power formulas exist (steps 5–7);
-   * until then the default is 0, so veterans start with no Star Power [D32].
+   * until then the default is 0, so veterans start with no Star Power [O30].
    */
   readonly typicalWeeklyGain?: number;
 }
 
+/** "Competent" owner (spec §12): Business Sense ≥ 50, read from the trait ceiling like every staff trait (D28). */
+export function isCompetentOwner(owner: Pick<Character, 'traits'>): boolean {
+  return owner.traits.businessSense.ceiling >= 50;
+}
+
 const pad = (n: number): string => `C${String(n).padStart(4, '0')}`;
 
-/** Card-rank score for O9's percentile: mean of Physicality, Persona, Storytelling and the active alignment grade [provisional D32]. */
+/** Card-rank score for O9's percentile: mean of Physicality, Persona, Storytelling and the active alignment grade [override O30]. */
 export function cardRankScore(w: Pick<WrestlerState, 'grades' | 'alignment'>): number {
   const g = w.grades;
   return (g.physicality.value + g.persona.value + g.storytelling.value + (w.alignment === 'face' ? g.face.value : g.heel.value)) / 4;
@@ -163,10 +168,10 @@ export const startingWorldEntry = defineEntry<{ seed: number }, { roster: number
   specSection: '2.2',
   description: 'Generates the starting territory from the seed: fixed staff, a veteran roster with debut alignments and fast-forwarded careers, five towns, starting cash and price.',
   formulaText: [
-    'staff: 3 characters (owner, booker, announcer); years in business U(2, 20); owner archetype uniform  [provisional D28]',
-    'roster: STARTING_ROSTER_SIZE veterans [provisional D27]; grades at entry age U(18, 24); debut alignments (§7.3); fast-forward (§2.2)',
-    'Star Power = 200 × typical_weekly_gain × card_rank_percentile  [override O9; gain 0 until steps 5–7, D32]',
-    'towns: the standard loop [provisional D29]; cash STARTING_CASH; price PRICE_REF; dials normal; talent pool empty',
+    'staff: 3 characters (owner, booker, announcer); years in business U(2, 20); owner archetype uniform  [override O26]',
+    'roster: STARTING_ROSTER_SIZE veterans [override O25]; grades at entry age U(18, 24); debut alignments (§7.3); fast-forward (§2.2)',
+    'Star Power = 200 × typical_weekly_gain × card_rank_percentile  [override O9; gain 0 until step 7, O30]',
+    'towns: the standard loop [override O27]; cash STARTING_CASH; price PRICE_REF; dials normal; talent pool empty',
   ].join('\n'),
   constants: ['STARTING_ROSTER_SIZE', 'STARTING_CASH', 'PRICE_REF'],
   compute: ({ seed }: { seed: number }, c: Constants) => {

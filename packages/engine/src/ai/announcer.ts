@@ -29,7 +29,7 @@ export function faceBounds(n: number): [number, number] {
  *    goes to the side that keeps the running roster closer to 50/50 (face if level).
  * 2. If the whole roster's face count is outside the bounds, flip candidates from
  *    the majority side with the smallest estimate margin (ties by ID) until it is
- *    inside. [provisional D31: how the 40–60% band is enforced]
+ *    inside. [override O29]
  */
 export function assignDebutAlignments(candidates: readonly AlignmentCandidate[], existingFaces = 0, existingTotal = 0): Record<string, Alignment> {
   const sorted = [...candidates].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -67,7 +67,7 @@ export const debutAlignmentEntry = defineEntry<In, Record<string, Alignment>>({
   formulaText: [
     'side = argmax(estimated Face, estimated Heel)  (estimates per §1.6, skill = Framing)',
     'tie → the side that keeps the roster closer to 50/50',
-    'roster held within 40–60% faces: flip the smallest-margin wrestlers from the majority side  [provisional D31]',
+    'roster held within 40–60% faces: flip the smallest-margin wrestlers from the majority side  [override O29]',
   ].join('\n'),
   constants: [],
   compute: ({ candidates, existingFaces, existingTotal }: In, _c: Constants) => assignDebutAlignments(candidates, existingFaces ?? 0, existingTotal ?? 0),

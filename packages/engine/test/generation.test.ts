@@ -17,6 +17,7 @@ import {
   fastForwardVeteran,
   generateTraits,
   generateWorld,
+  isCompetentOwner,
   seedStream,
   tick,
   type CharacterSource,
@@ -150,6 +151,18 @@ describe('invariants across 300 seeds', () => {
     }
     expect(Object.keys(counts).sort()).toEqual(['expansionist', 'money_man', 'old_schooler', 'showman']);
     for (const n of Object.values(counts)) expect(n).toBeGreaterThan(50); // 75 expected each
+  });
+
+  it('staff read trait ceilings (D28): about 63% of owners are "competent" and owner Financial Mgmt averages about 55', () => {
+    const owners = worlds.map((w) => w.characters[w.promotion!.staff.owner.id]!);
+    const competent = owners.filter(isCompetentOwner).length / owners.length;
+    expect(Math.abs(competent - 0.63)).toBeLessThan(0.07);
+    const fm = stats(worlds.map((w) => w.promotion!.staff.owner.grades.financialMgmt)).mean;
+    expect(Math.abs(fm - 55)).toBeLessThan(3);
+    for (const w of worlds) {
+      const o = w.characters[w.promotion!.staff.owner.id]!;
+      expect(w.promotion!.staff.owner.grades.negotiation).toBeCloseTo(Math.min(100, Math.max(0, 0.6 * o.traits.businessSense.ceiling + 0.4 * o.traits.charisma.ceiling)), 9);
+    }
   });
 });
 

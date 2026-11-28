@@ -9,7 +9,7 @@ import type { Alignment, WrestlerGrades } from '../model/types';
  * developed through the years he has already worked, at the standard schedule
  * (5 matches a week) against average opponents (grade 50).
  *
- * Each week [provisional D30]: age the Physicality ceiling (O8); sum the §6.1
+ * Each week [override O28]: age the Physicality ceiling (O8); sum the §6.1
  * drivers for Physicality, Persona and Storytelling over 5 matches against 50s;
  * apply core.dynamic_update (σ = 0.3) to each; the active alignment grade gets
  * +0.06 × Charisma/100 per match through the same update; the inactive one is

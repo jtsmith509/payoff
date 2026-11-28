@@ -1,7 +1,7 @@
 import type { Town } from '../model/types';
 
 /**
- * The standard 1950s loop [provisional D29]: the same five towns in every seed,
+ * The standard 1950s loop [override O27]: the same five towns in every seed,
  * spanning the spec's ranges (populations 20k–400k, capacities 600–4,000; Town A
  * the largest). Fictional names.
  */

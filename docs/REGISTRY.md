@@ -151,7 +151,7 @@ Boundary cases: 6
 **Spec §2.2.** Draws a new character's age, core-trait ceilings, starts and floors, and alignment leans by source; "other" recruits are boom or bust as a whole person.
 
 ```
-age: school U(18,24) · other U(20,30) · veteran U(25,40) · staff U(35,60) [staff provisional, D28]
+age: school U(18,24) · other U(20,30) · veteran U(25,40) · staff U(35,60) [override O26]
 ceiling c: school/veteran/staff N(55,15) · other: boom (p = 0.15) N(78,8) for every trait, else N(38,10); clamp [0,100]
 start = max(5, c − U(10,40)); other: +10 to Athleticism and Constitution starts; floor = max(0, start − U(5,15))
 leans f_lean, h_lean ~ U(0,1)
@@ -172,10 +172,10 @@ Boundary cases: 5
 **Spec §2.2.** Generates the starting territory from the seed: fixed staff, a veteran roster with debut alignments and fast-forwarded careers, five towns, starting cash and price.
 
 ```
-staff: 3 characters (owner, booker, announcer); years in business U(2, 20); owner archetype uniform  [provisional D28]
-roster: STARTING_ROSTER_SIZE veterans [provisional D27]; grades at entry age U(18, 24); debut alignments (§7.3); fast-forward (§2.2)
-Star Power = 200 × typical_weekly_gain × card_rank_percentile  [override O9; gain 0 until steps 5–7, D32]
-towns: the standard loop [provisional D29]; cash STARTING_CASH; price PRICE_REF; dials normal; talent pool empty
+staff: 3 characters (owner, booker, announcer); years in business U(2, 20); owner archetype uniform  [override O26]
+roster: STARTING_ROSTER_SIZE veterans [override O25]; grades at entry age U(18, 24); debut alignments (§7.3); fast-forward (§2.2)
+Star Power = 200 × typical_weekly_gain × card_rank_percentile  [override O9; gain 0 until step 7, O30]
+towns: the standard loop [override O27]; cash STARTING_CASH; price PRICE_REF; dials normal; talent pool empty
 ```
 
 | Constant | Current value |
@@ -199,7 +199,7 @@ Persona: ceiling 0.7·Char_c + 0.3·Creat_c; start 0.6 × (0.7·Char_s + 0.3·Cr
 Storytelling: ceiling 0.7·Creat_c + 0.3·Char_c; start 0.4 × (0.7·Creat_s + 0.3·Char_s)
 Face / Heel: ceiling Char_c × (0.55 + 0.45·lean); start 0.5 × ceiling
 Longevity: clamp(0.7·Const_s + 30 − 1.2·max(0, age − 25), 10, 100);  Promoter Loyalty: 50 + 0.4·(Loyalty − 50);  Do Business: 70
-each number + its own N(0, 5) [provisional D25] (veteran Do Business: N(0, 8)); clamp [0, 100]
+each number + its own N(0, 5) [override O23] (veteran Do Business: N(0, 8)); clamp [0, 100]
 floor = max(0, min(start − 15, ceiling))  [override O7]; Longevity has no floor
 ```
 
@@ -243,7 +243,7 @@ Boundary cases: 5
 **Spec §2.4.** Derives owner, booker and announcer grades from core traits and years in the business; staff are fixed in M1.
 
 ```
-X = min(1, years_in_business / 10); traits at their (fixed) values
+X = min(1, years_in_business / 10); traits at their ceilings (staff are at their peak; decision D28)
 Owner: TalentEval 0.6·Creat + 0.4·100X · Negotiation 0.6·Bus + 0.4·Char · Promotion 0.6·Bus + 0.4·Creat · FinMgmt 0.6·Bus + 0.4·WorkEthic · LRLeadership 0.5·Char + 0.5·Loyalty − 0.3·(Ego − 50)
 Booker: MatchMaking 0.6·Creat + 0.4·100X · LongTermPlanning 0.6·Creat + 0.4·WorkEthic · TalentEval 0.6·Creat + 0.4·Char · CrowdReading 0.6·Creat + 0.4·100X · LRMgmt Char − 0.5·(Ego − 50)
 Announcer: Framing 0.5·Char + 0.5·Creat · SellingStory 0.6·Creat + 0.4·100X · Credibility 0.6·Char + 0.4·Loyalty · DamageControl 0.6·Creat + 0.4·WorkEthic · StarMaking 0.5·Char + 0.5·Creat · PromoterLoyalty 50 + 0.4·(Loyalty − 50)
@@ -252,11 +252,12 @@ all clamped to [0, 100]
 
 Constants: none.
 
-Boundary cases: 4
+Boundary cases: 5
 
 - all traits 50, 10 years: experience-driven grades 70, the rest 50
 - no experience: 0.6 × 50
 - experience caps at 10 years
+- staff read trait ceilings (60), not starts (30)
 - Ego 100 costs locker-room grades: −0.3 × 50 and −0.5 × 50
 
 ## match.refusal.stakes
@@ -589,7 +590,7 @@ Boundary cases: 4
 ```
 side = argmax(estimated Face, estimated Heel)  (estimates per §1.6, skill = Framing)
 tie → the side that keeps the roster closer to 50/50
-roster held within 40–60% faces: flip the smallest-margin wrestlers from the majority side  [provisional D31]
+roster held within 40–60% faces: flip the smallest-margin wrestlers from the majority side  [override O29]
 ```
 
 Constants: none.

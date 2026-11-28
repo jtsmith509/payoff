@@ -9,62 +9,46 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D25–D32** (raised in step 3; provisional rules are in place and tested). Everything through step 2 has been decided by the designer (2026-11-27 and 2026-11-28).
+**Open items: none.** Everything raised through step 3 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
-### Open: raised in step 3 (provisional rules in place)
+### Decided by the designer: step 3 items (2026-11-28)
 
-**D25. What "each + N(0, 5)" covers in wrestler grades** — spec §2.3. *Affects every career.*
-- Ambiguity: the table says "(Each + N(0, 5), clamped.)" It doesn't say whether a grade's start and ceiling share one draw or get one each, or whether Longevity, Promoter Loyalty and Do Business get noise too.
-- Options: (a) an independent draw for every number in the table: each ceiling, each start, and the Longevity, Promoter Loyalty and Do Business starts; (b) one draw per grade, added to both its start and ceiling; (c) noise on the five bounded grades only.
-- Provisional: (a), 13 draws per wrestler. Face and Heel starts are based on half the *base* ceiling, before noise. Veterans' Do Business uses N(0, 8) in place of N(0, 5) (spec §2.2), so it isn't noised twice. `deriveWrestler` in `gen/derive.ts`.
+Seven confirmed the provisional rule already built. D28 changed the code: staff now read trait ceilings. The first time D28 was asked, I misstated the owner distribution (I said about 37% of owners fall below Business Sense 50; under the rule as built it was 87%), so it was asked again with measured numbers.
 
-**D26. Order of the trait rules** — spec §2.2. *Small effect on careers.*
-- Provisional:
-  - Each ceiling is clamped to [0, 100] before the start is drawn.
-  - "Other" recruits' +10 to Athleticism and Constitution starts is applied after the min-5 rule and before the floor draw, so the floor sits below the boosted start.
-  - A start may exceed its ceiling at very low ceilings (start min 5). Harmless in M1, because traits are fixed.
-  - Age is continuous; the birth week is rounded to a whole week.
-  - Traits are used at their start values (fixed in M1).
+**D25. What "each + N(0, 5)" covers** — spec §2.3.
+**Decision:** an independent draw for every number in the table: each grade's start and ceiling separately, plus the Longevity, Promoter Loyalty and Do Business starts (13 draws). Face/Heel starts are based on half the base ceiling. Veterans' Do Business uses N(0, 8) in place of N(0, 5). → override O23.
 
-**D27. The starting roster** — spec §2.2 ("Veteran (starting world)"), §7.1. *Affects money, cards and the first years.*
-- Ambiguity: the spec doesn't say how many wrestlers the starting world has, or whether it starts with prospects in the talent pool.
-- Provisional: `STARTING_ROSTER_SIZE` = 14 veterans: a 6-match card needs 12, plus two spares, and the owner's hiring rule triggers below 12 (§7.1). The talent pool starts empty; arrivals begin in week 1 (step 10).
+**D26. Order of the trait rules** — spec §2.2.
+**Decision:** ceilings are clamped to [0, 100] first; start = max(5, c − U(10, 40)); "other" recruits' +10 to Athleticism and Constitution starts is applied before the floor draw, so the floor sits below the boosted start; floor = max(0, start − U(5, 15)). → override O24.
 
-**D28. How staff are generated** — spec §2.4, §7.1. *Affects every staff-driven formula and the archetype metrics.*
-- Ambiguity: the spec derives staff grades from traits and years in the business but doesn't say how those are drawn, and archetype "traits drawn within bounds" gives no bounds.
-- Provisional:
-  - Owner, booker and announcer are characters with veteran-style traits (ceilings N(55, 15)), aged U(35, 60).
-  - Years in the business are U(2, 20) each.
-  - The owner's archetype is drawn uniformly from the four, with no trait bounds yet; archetypes drive refusal/recovery policy (step 9) and the payoff dial (O13).
-  - Owner Business Sense (the "competent owner" cut at 50) is therefore N(55, 15)-based: about 37% of owners fall below 50.
+**D27. The starting roster** — spec §2.2, §7.1.
+**Decision:** 14 veterans (`STARTING_ROSTER_SIZE`); the talent pool starts empty and arrivals begin in week 1. → override O25.
 
-**D29. The towns** — spec §5.1. *Affects money and calibration noise.*
-- Ambiguity: the spec gives ranges (populations 20k–400k, capacities 600–4,000; Town A largest) but no rule.
-- Options: (a) the same standard loop in every seed; (b) towns drawn per seed within the ranges.
-- Provisional: (a). A 400k/4,000, B 150k/2,500, C 90k/1,800, D 50k/1,200, E 20k/600. Fixed towns keep town differences out of the harness's seed-to-seed variance; drawing them per seed is a small change later. `gen/towns.ts`.
+**D28. Staff generation** — spec §2.4, §7.1, §12.
+**Decision:** staff are characters with veteran-style trait draws (ceilings N(55, 15)), aged U(35, 60), with U(2, 20) years in the business and a uniform owner archetype (no archetype trait bounds). **Staff grades read trait ceilings**: staff are established people at their peak. The "competent owner" test (Business Sense ≥ 50) reads the ceiling too.
+- Measured over 2,000 seeds: Business Sense ceiling ≥ 50 in 63% of owners (mean 55). Had staff read starts, only 13% would qualify (mean 31).
+- → override O26.
 
-**D30. Veteran fast-forward details** — spec §2.2, §6.1, §2.3. *Affects every veteran's grades.*
-- Provisional:
-  - Grades are derived at the entry age (current age − years worked) and then developed. Longevity uses the *current* age in its age term, because it isn't fast-forwarded.
-  - Each week: 5 matches against grade-50 opponents, the §6.1 drivers for Physicality, Persona and Storytelling, then `core.dynamic_update` (σ 0.3).
-  - The active alignment grade gets +0.06 × Charisma/100 per match through the same update (σ 0.3); the inactive one is unchanged.
-  - The Physicality ceiling ages weekly (O8).
-  - No §6.2 payoff deltas and no Star Making.
-  - The alignment used through the veteran's history is the one the announcer gives him at debut in this promotion (decided from entry grades).
+**D29. The towns** — spec §5.1.
+**Decision:** the same standard loop in every seed: A 400k/4,000, B 150k/2,500, C 90k/1,800, D 50k/1,200, E 20k/600. → override O27.
 
-**D31. Debut alignment and the 40–60% band** — spec §7.3. *Affects match quality (alignment multiplier) from step 5.*
-- Ambiguity: how "roster held within 40–60% faces" is enforced when a whole roster debuts together.
-- Provisional:
-  - In ID order, each wrestler takes the side with the higher announcer estimate, with ties going toward 50/50.
-  - If the roster is then outside the band, the wrestlers on the majority side with the smallest estimate margin are flipped until it is inside. For 14 wrestlers that means 6–8 faces.
-  - A single later debut that would breach the band takes the other side.
-  - Estimates are clamped to [0, 100].
+**D30. Veteran fast-forward** — spec §2.2, §6.1, §2.3.
+**Decision (unchanged from the provisional rule):**
+- Grades are derived at entry age, then developed weekly: 5 matches against grade-50 opponents, the §6.1 drivers, `core.dynamic_update` (σ 0.3) and Physicality ceiling aging (O8).
+- The active alignment grade gets +0.06 × Charisma/100 per match; the inactive one is unchanged.
+- No §6.2 payoff deltas or Star Making.
+- Longevity is not fast-forwarded; it uses the current-age penalty.
+- The history alignment is the debut alignment.
 
-**D32. Veteran Star Power before the warm-up exists** — override O9. *Affects payoff splits until step 7.*
-- O9's warm-up needs the match, attendance and Star Power formulas (steps 5–7).
-- Provisional: `typical_weekly_gain` defaults to 0, so veterans start with no Star Power until step 7 measures it. `card_rank_percentile` uses the mean of Physicality, Persona, Storytelling and the active alignment grade, with percentile = rank / (n − 1). The gain can already be passed in (`generateWorld(..., { typicalWeeklyGain })`).
+→ override O28.
+
+**D31. Debut alignment band** — spec §7.3.
+**Decision:** each debut takes the side with the higher announcer estimate (ties toward 50/50). If the roster is outside 40–60% faces, the wrestlers on the majority side with the smallest estimate margins flip until it's inside. A single later debut that would breach the band takes the other side. → override O29.
+
+**D32. Veteran Star Power before the warm-up** — override O9.
+**Decision:** veterans start with 0 Star Power until step 7 measures `typical_weekly_gain`. Card rank = mean of Physicality, Persona, Storytelling and the active alignment grade; percentile = rank / (n − 1). → override O30.
 
 ### Decided by the designer: step 2 items (2026-11-28)
 
