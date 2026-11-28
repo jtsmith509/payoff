@@ -28,8 +28,10 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
  *     - nobody with Do Business < 40 is booked to lose a significant match: swap the winner when that
  *       doesn't put a protected star down clean; otherwise make it a DQ.
  *  5. Segments: each building program gets one segment (heel aimed at face) on the loop card.
- *  6. Allocation: default, except at the tentpole, where the hottest one or two programs (estimated
- *     Heat ≥ HOT_HEAT) get the focus, production and hype (100%, or 60/40).
+ *  6. Allocation: default, except at the tentpole, where the main event and the semi-final (his two
+ *     best-valued matches) split the focus, production and hype 50/50 [override O98].
+ *  7. Building to December: on the big shows of the TENTPOLE_BUILD_MONTHS months before the tentpole,
+ *     programs don't blow off; they're saved for the tentpole [override O98].
  * Crowd Reading (§8): the booker's value estimates carry forecast noise
  * exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per candidate pair.
  */
@@ -109,7 +111,8 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const matches: MatchBooking[] = order.map((p, k) => {
       const label = positionLabel(k, n);
       const significant = kind !== 'loop' || label === 'main';
-      const blowoff = kind !== 'loop' && p.blowoff;
+      const saving = kind === 'big' && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12; // building to December [override O98]
+      const blowoff = kind !== 'loop' && p.blowoff && !saving;
       let [winner, loser] = prospect(p.a) >= prospect(p.b) ? [p.a, p.b] : [p.b, p.a];
       let finish: FinishType;
       if (blowoff) finish = 'clean';
@@ -138,13 +141,10 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     return kind === 'tentpole' ? { ...card, ...concentrate(order, n) } : card;
   };
 
-  // 6. Tentpole concentration on the hottest programs.
-  function concentrate(o: typeof order, count: number): { allocation?: AllocationShare[] } {
-    const hot = o.map((p, k) => ({ k, h: heatOf(p.a, p.b), p })).filter((x) => x.p.program && x.h >= c.HOT_HEAT).sort((x, y) => y.h - x.h).slice(0, 2);
-    if (hot.length === 0) return {};
+  // 6. Tentpole concentration: the main event and the semi-final split everything 50/50 [override O98].
+  function concentrate(_o: typeof order, count: number): { allocation?: AllocationShare[] } {
     const share = new Array<number>(count).fill(0);
-    if (hot.length === 1) share[hot[0]!.k] = 1;
-    else { share[hot[0]!.k] = 0.6; share[hot[1]!.k] = 0.4; }
+    if (count >= 2) { share[count - 1] = 0.5; share[count - 2] = 0.5; } else if (count === 1) share[0] = 1;
     return { allocation: share.map((x) => ({ focus: x, production: x, hype: x })) };
   }
 
@@ -207,10 +207,11 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     'fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [override O60]',
     'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]',
     'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]',
-    'segments: one per building program on the loop card, heel aimed at face;  tentpole: programs with estimated Heat ≥ HOT_HEAT get the focus, production and hype (100%, or 60/40)  [override O63]',
+    'segments: one per building program on the loop card, heel aimed at face;  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]',
+    'building to December: on the big shows of the TENTPOLE_BUILD_MONTHS months before the tentpole, programs don\'t blow off (DQ in the main event, dirty elsewhere)  [override O98]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
   ].join('\n'),
-  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'HOT_HEAT', 'MAX_RUN', 'MAX_CARD_MATCHES'],
+  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'MAX_RUN', 'MAX_CARD_MATCHES'],
   compute: (i: BookerCaseInput, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('ai.booker needs an RNG stream');
     return greedyBooker(syntheticBookerView(i), c, rng);
@@ -232,9 +233,19 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
       note: 'a big show blows off a program that has built five weeks: clean finish',
     },
     {
+      input: { week: 43, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
+      expected: (o) => { const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!; return !m.blowoff && m.finish !== 'clean'; },
+      note: 'October\'s big show saves the program for December: no blowoff [override O98]',
+    },
+    {
       input: { week: 51, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
-      expected: (o) => o.big!.kind === 'tentpole' && o.big!.allocation!.some((s) => s.focus === 1),
-      note: 'at the tentpole the one hot program gets all the focus, production and hype',
+      expected: (o) => { const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!; return m.blowoff === true && m.finish === 'clean'; },
+      note: '…and the tentpole blows it off',
+    },
+    {
+      input: { week: 51, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
+      expected: (o) => o.big!.kind === 'tentpole' && o.big!.allocation!.map((s) => s.focus).join() === [0, 0, 0.5, 0.5].join(),
+      note: 'at the tentpole the main event and the semi split the focus, production and hype 50/50 [override O98]',
     },
     {
       input: { week: 4, roster: eight, programs: [[0, 1, 2, 1.5]] }, rng: ZEROS,

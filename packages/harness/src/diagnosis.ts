@@ -114,18 +114,17 @@ export function diagnose(a: Aggregate, reruns: readonly Rerun[], constants?: Con
     });
   }
 
-  // ---- perfect cards ----
-  const perfect = missing(['perfect_card', 'perfect_card_ordinary']);
-  if (perfect.length) {
-    perfect.forEach((id) => covered.add(id));
-    const elite = m('perfect_card');
+  // ---- the tentpole peak [override O98] ----
+  const peak = missing(['tentpole_five', 'tentpole_five_ordinary', 'perfect_card_ordinary']);
+  if (peak.length) {
+    peak.forEach((id) => covered.add(id));
+    const words: Record<string, string> = { tentpole_five: 'elite tentpoles', tentpole_five_ordinary: 'ordinary tentpoles', perfect_card_ordinary: 'ordinary tentpoles (two 5★)' };
     out.push({
-      title: `Perfect cards: ${perfect.map((id) => (id === 'perfect_card' ? `elite tentpoles ${sideWord(id, 'too often', 'too rarely')} have two 5★ matches` : `ordinary tentpoles ${sideWord(id, 'too often', 'too rarely')} have two 5★ matches`)).join('; ')}`,
+      title: `Tentpole peak: ${peak.map((id) => `${words[id]} ${sideWord(id, 'too often', 'too rarely')} have a 5★ match`).join('; ')}`,
       lines: [
-        ...perfect.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}. 5★ territory-wide: ${measure('stars_5')}.`),
-        ...(elite?.values.rate === 0 ? ['- **Reading.** Not one eligible tentpole had two 5★ matches: elite promotions\' big cards are no better than the 5★ rate overall predicts, so whatever makes a promotion elite (Prestige, §6.7) isn\'t reaching match quality at the tentpole.'] : []),
-        '- **Candidate driver.** At the tentpole the booker gives the hottest one or two programs the focus, production and hype (O63); a second 5★ match needs a second strong program on the same card.',
-        ...noRerun(perfect),
+        ...peak.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}. Perfect cards: ${measure('perfect_card')}. 5★ territory-wide: ${measure('stars_5')}.`),
+        `- **Levers.** The booker saves programs for December (no blowoffs on the big shows of the last TENTPOLE_BUILD_MONTHS months) and splits the tentpole 50/50 between the main event and the semi; the night lifts its matches ×TENTPOLE_OCCASION_MULT${num(constants, 'TENTPOLE_OCCASION_MULT') !== null ? ` (${num(constants, 'TENTPOLE_OCCASION_MULT')})` : ''} (O98). A 5★ match still needs a strong pair: the elite rosters' best pairs work like 60-grade workers.`,
+        ...noRerun(peak),
       ],
     });
   }

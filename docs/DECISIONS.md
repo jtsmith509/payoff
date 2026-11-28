@@ -152,6 +152,16 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
 
+### Decided by the designer: the 5★ ceiling (2026-11-28)
+
+**D95. The tentpole peak** — spec §11.2 (perfect card), O61, O63; T6. Two 5★ matches on one card need two pairs of truly elite workers, which simulated rosters don't hold, so the perfect card reads about 0% in every variant tested. A 5★ match at an elite tentpole is reachable.
+- *Options:*
+  - (a) the booker builds to December and splits the tentpole 50/50, the night lifts its matches ×1.3, and the peak target becomes a 5★ match at 20–35% of elite tentpoles (recommended);
+  - (b) the same with ×1.4 (about 33%, but ordinary tentpoles at 10%);
+  - (c) the December build only, and raise talent in a later round;
+  - (d) keep the spec targets as an open miss.
+- **Decision: (a).** → override O98.
+
 ### Decided by the designer: the owner-prototype review (2026-11-28)
 
 **D93. What a wrestler's reliability really is** — O92, O94. Codex showed that the owner's band settled the question outside the middle: "reliable" and "trouble" were cut from the same number that defined the truth, so calls and findings only mattered for Do Business 40–60. Worse, letting the finding override the record made the Old-Schooler fire a truly reliable man 25% of the time after a hostile call.
@@ -202,7 +212,7 @@ Codex audited the design and M1a against the territory era and against how infor
 - *Options:* (a) TV exists as a footprint: a nearby station or syndicated show makes outside wrestlers known, with no TV business system (recommended); (b) keep §23 as written; (c) a full local TV slot as a business system in the first beta.
 - **Decision: (a).** Insider newsletters stay a later-era channel. → override O90.
 
-**T6. The 5★ ceiling** (Codex review of M1a's tuning note; 2026-11-28; *parked*).
+**T6. The 5★ ceiling** (Codex review of M1a's tuning note; 2026-11-28).
 - *The question:* T3's curve puts 5★ (displayed, raw ≥ 4.875) at M_out ≥ 0.68 + 0.4 × 2.44 = 1.656. Perfect cards (two 5★ at an elite tentpole) read 0%.
 - *The spec's own fixture passes:* the "perfectly prepared tentpole" (§11) is elite workers, six-week strong feuds, full cooperation, concentrated allocation and a strong booth. Worked through the engine's multipliers, with two programs splitting the card 50/50:
 
@@ -232,7 +242,24 @@ Codex audited the design and M1a against the territory era and against how infor
   | 50/50 + (0.55, 0.40) | 2.25★ | 6.03% | 0.036% | 0 / 52 | 0.71 / 0.91 |
 
 - *Reading:* no variant produces a perfect card. Every looser curve breaks the ordinary ≥ 4★ ceiling (5%). The second tentpole match stays near M 0.7 whatever the curve or allocation, so the gap is in what reaches the tentpole's second match (its pair, its heat, its build), not in the curve.
-- *Status:* parked at Codex's advice until the paired 0.4.0 vs 0.5.0 comparison explained the 0.5.0 star shift (done: I102). The next experiments are on the tentpole's second match.
+- *Status:* parked at Codex's advice until the paired 0.4.0 vs 0.5.0 comparison explained the 0.5.0 star shift (done: I102), then resumed.
+- *The second match, decomposed* (elite tentpoles, medians): best match M 0.87 (base quality 0.53, heat ×1.28, align 1.02, focus 0.40); second match M 0.69 (base 0.55, heat ×1.28, align 1.05, focus 0.40). The best two disjoint pairs the roster could offer had base quality 0.64 and 0.58. Even a perfectly prepared second match comes to about 0.58 × 1.41 × 1.1 × 1.13 × 1.5 ≈ 1.52 < 1.656. Today's rosters can't produce a perfect card at the spec's rate, whatever the curve.
+- *Round 2* (20 seeds × 30 years). "Preparation" means no blowoffs at the October–November big shows plus a 50/50 tentpole split between the main and the semi. "Occasion" means the tentpole's matches × a factor.
+
+  | Variant | Ordinary ≥ 4★ | Elite perfect | Elite ≥ one 5★ | Ordinary ≥ one 5★ |
+  |---|---|---|---|---|
+  | Baseline | 3.18% | 0% | 0% | 0% |
+  | Preparation | 3.93% | 0% | 6% | 0% |
+  | Occasion ×1.2 | 3.72% | 0% | 4% | 4% |
+  | Occasion ×1.3 | 3.60% | 0% | 8% | 6% |
+  | Preparation + ×1.2 | 3.23% | 0% | 15% | 1% |
+  | Preparation + ×1.3 | 3.27% | 0% | 21% | 4% |
+  | Preparation + ×1.4 | 3.16% | 0% | 33% | 10% |
+  | Occasion ×1.5 | 4.47% | 6% | 27% | 16% |
+
+  (52 elite tentpoles per variant: about ±6 points.)
+- *Decision (D95):* preparation plus a ×1.3 occasion, with the peak target retargeted to a 5★ match at 20–35% of elite tentpoles (under 5% for ordinary ones). The perfect card becomes a rare legend, reported, not targeted. → override O98.
+- *The path to perfect cards* is talent: elite workers at the 75–80 the spec's fixture assumed. That is a development and ceilings question for a later round.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 

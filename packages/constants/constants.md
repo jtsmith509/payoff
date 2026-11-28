@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `c03880435c2f108a738d0a862e05a7e017ee3263c6f6e85df96cffd27e7c2743`
+Constants hash: `20399055652557c158763e8794cdf495758b9702b239ff047d6fd98e8d833d4e`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -45,6 +45,7 @@ Constants hash: `c03880435c2f108a738d0a862e05a7e017ee3263c6f6e85df96cffd27e7c274
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
 | `STAR_MID` | 0.68 | 4.8 (O85) | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.4 | 4.8 (O85) | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
+| `TENTPOLE_OCCASION_MULT` | 1.3 | 4.8 (O98) | [CAL] | [1, 3] | The annual tentpole lifts its matches' quality (the big-night crowd and the extra production budget, spec §5). |
 | `DOUBLE_CROSS_D0` | -0.5 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -3.75 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
@@ -116,11 +117,11 @@ Constants hash: `c03880435c2f108a738d0a862e05a7e017ee3263c6f6e85df96cffd27e7c274
 | `ROSTER_TARGET` | 12 | 7.1 |  | [0, 60] integer | The owner hires while the roster is below this. |
 | `ROSTER_TARGET_EXPANSIONIST` | 14 | 7.1 (O58) |  | [0, 60] integer | Roster target for an aggressively hiring Expansionist. |
 | `BLOWOFF_MIN_WEEKS` | 4 weeks | 7.2 (O61) |  | [1, 52] integer | A program blows off at the next big show once it has built at least this many weeks. |
-| `HOT_HEAT` | 1.3 | 7.2 (O63) |  | [1, 100] | Estimated Heat at which the booker concentrates tentpole resources on a program. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
+| `TENTPOLE_BUILD_MONTHS` | 2 | 7.2 (O98) | [CAL] | [0, 11] integer | Months before the December tentpole in which the booker saves programs for it: no blowoffs on those months' big shows. |
 | `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
 | `CONTACT_HONESTY_MEAN` | 60 | 9 (O91) | [CAL] | [0, 100] | Mean honesty of an outside promoter: the chance, ×1/100, that his account of a wrestler is the truth rather than his stake talking. |

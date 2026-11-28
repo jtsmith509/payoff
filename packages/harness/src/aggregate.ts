@@ -87,11 +87,19 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
     const ranked = [...list].sort((a, b) => b.prestige - a.prestige || a.seed - b.seed);
     for (const x of ranked.slice(0, eliteCount(ranked.length))) elite.add(`${x.seed}:${year}`);
   }
-  let elig = 0, eligHit = 0, ord = 0, ordHit = 0;
+  let elig = 0, eligHit = 0, ord = 0, ordHit = 0, eligOne = 0, ordOne = 0;
   for (const [year, list] of byYear) {
-    for (const x of list) { if (elite.has(`${x.seed}:${year}`)) { elig++; if (x.fiveStars >= 2) eligHit++; } else { ord++; if (x.fiveStars >= 2) ordHit++; } }
+    for (const x of list) {
+      if (elite.has(`${x.seed}:${year}`)) { elig++; if (x.fiveStars >= 2) eligHit++; if (x.fiveStars >= 1) eligOne++; }
+      else { ord++; if (x.fiveStars >= 2) ordHit++; if (x.fiveStars >= 1) ordOne++; }
+    }
   }
-  m.push({ id: 'perfect_card', title: 'Perfect card: ≥ 2 five-star matches at an elite tentpole', target: '40–70% of eligible tentpoles', measured: elig ? pc(eligHit / elig) : 'n/a', basis: `${eligHit} / ${elig} eligible tentpoles (top decile of Prestige among seeds that year, year ≥ 5)`, status: elig ? within(eligHit / elig, 0.4, 0.7) : 'unavailable', note: elig ? undefined : 'no run reached year 5', bounds: { key: 'rate', lo: 0.4, hi: 0.7 }, values: { rate: elig ? eligHit / elig : null, eligible: elig } });
+  const eliteBasis = 'top decile of Prestige among seeds that year, year ≥ 5';
+  // The peak target [override O98]: a 5★ match on an elite promotion's tentpole card, which the booker builds toward from October
+  // and the big night lifts. Two on one card (the perfect card) is a rare legend: reported, not targeted.
+  m.push({ id: 'tentpole_five', title: 'Tentpole peak: a 5★ match at an elite tentpole', target: '20–35% of eligible tentpoles', measured: elig ? pc(eligOne / elig) : 'n/a', basis: `${eligOne} / ${elig} eligible tentpoles (${eliteBasis})`, status: elig ? within(eligOne / elig, 0.2, 0.35) : 'unavailable', note: elig ? undefined : 'no run reached year 5', bounds: { key: 'rate', lo: 0.2, hi: 0.35 }, values: { rate: elig ? eligOne / elig : null, eligible: elig } });
+  m.push({ id: 'tentpole_five_ordinary', title: 'Tentpole peak: ordinary promotions', target: '< 5%', measured: ord ? pc(ordOne / ord) : 'n/a', basis: `${ordOne} / ${ord} other tentpoles, year ≥ 5`, status: ord ? (ordOne / ord < 0.05 ? 'meets' : 'misses') : 'unavailable', bounds: { key: 'rate', lo: 0, hi: 0.05 }, values: { rate: ord ? ordOne / ord : null, n: ord } });
+  m.push({ id: 'perfect_card', title: 'Perfect card: ≥ 2 five-star matches at an elite tentpole', target: 'a rare legend (reported)', measured: elig ? pc(eligHit / elig) : 'n/a', basis: `${eligHit} / ${elig} eligible tentpoles (${eliteBasis})`, status: elig ? 'reported' : 'unavailable', note: elig ? undefined : 'no run reached year 5', values: { rate: elig ? eligHit / elig : null, eligible: elig } });
   m.push({ id: 'perfect_card_ordinary', title: 'Perfect card: ordinary promotions', target: '< 2%', measured: ord ? pc(ordHit / ord) : 'n/a', basis: `${ordHit} / ${ord} other tentpoles, year ≥ 5`, status: ord ? (ordHit / ord < 0.02 ? 'meets' : 'misses') : 'unavailable', bounds: { key: 'rate', lo: 0, hi: 0.02 }, values: { rate: ord ? ordHit / ord : null, n: ord } });
 
   // ---- concentration: big shows with ≥ 80% focus on the main event, non-elite ----
