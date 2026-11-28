@@ -47,10 +47,19 @@ export type ReliabilityBand = 'reliable' | 'doubts' | 'trouble';
 export const reliabilityBand = (doBusiness: number, c: Constants): ReliabilityBand =>
   doBusiness < c.RELIABILITY_BAND_LOW ? 'trouble' : doBusiness >= c.RELIABILITY_BAND_HIGH ? 'reliable' : 'doubts';
 
-/** A broken finish as the owner sees it when he decides: the start of the next week, from his inbox [overrides O89, O94]. */
+/**
+ * A decision request [overrides O94, O97]: one broken finish as the owner sees it when he decides, the same for the
+ * AI owner and the player. It names the case (`id`) and the round (`phase`), and holds only what the owner knows.
+ */
 export interface Incident {
+  /** The case: its match occurrence, `<show id>/<match id>`. */
+  readonly id: string;
+  /** First decision, or the decision after the booker's finding. */
+  readonly phase: 'first' | 'after_finding';
+  /** The week he decides in (its start). */
+  readonly week: number;
   readonly matchId: string;
-  /** Who competed at the finish (one, or both for a mutual double-cross), still on the roster. */
+  /** Who competed at the finish and is still on the roster (empty if they've all left: only the town is left to answer). */
   readonly offenders: readonly string[];
   /** The wronged wrestler, or null when both competed. */
   readonly victim: string | null;
@@ -58,68 +67,89 @@ export interface Incident {
   readonly townPopulation: number;
   /** Median population of the loop's towns. */
   readonly loopMedianPopulation: number;
-  /** Each offender's reliability band from his public record. */
+  /** Each offender's reliability band from his public record before the incident. */
   readonly reliability: Readonly<Record<string, ReliabilityBand>>;
   /** What an outside office said about an offender, if one called. */
   readonly accounts: Readonly<Record<string, 'reliable' | 'unreliable'>>;
   /** What the booker found, if the owner asked him to look into it. */
   readonly findings: Readonly<Record<string, 'reliable' | 'unreliable'>>;
+  /** How often his booker's findings are right: the owner knows his own booker's grade (0.5 + 0.5 × Locker Room Management / 100). */
+  readonly bookerAccuracy: number;
   /** Whether he may still ask the booker to look into it (once, and only when an outside office has called). */
   readonly canVerify: boolean;
-  /** Active, unsuspended roster wrestlers right now. */
+  /** Active, unsuspended roster wrestlers right now, the offenders included if they are active. */
   readonly available: number;
+  /** How many of the offenders are active (only they leave the card if he sidelines them). */
+  readonly activeOffenders: number;
 }
 
 /**
- * Whether the owner believes an offender unreliable [override O94]: the booker's finding if he has one;
- * otherwise "trouble" means unreliable and "reliable" means reliable, and with "some doubts" the outside
- * account decides (without one, he gets the benefit of the doubt).
+ * How likely the owner thinks an offender is truly reliable [override O95]: a prior from his record's band, then each
+ * report weighed by how far he trusts its source (an office he has no history with: OWNER_ASSUMED_OFFICE_ACCURACY;
+ * his own booker: the accuracy he knows from his grade). Odds multiply; no source simply overrides another.
  */
-export function believedUnreliable(o: string, i: Incident): boolean {
-  const f = i.findings[o];
-  if (f) return f === 'unreliable';
+export function reliabilityBelief(o: string, i: Pick<Incident, 'reliability' | 'accounts' | 'findings' | 'bookerAccuracy'>, c: Constants): number {
   const band = i.reliability[o] ?? 'doubts';
-  if (band !== 'doubts') return band === 'trouble';
-  return i.accounts[o] === 'unreliable';
+  const prior = band === 'reliable' ? c.OWNER_PRIOR_RELIABLE_HIGH : band === 'trouble' ? c.OWNER_PRIOR_RELIABLE_LOW : c.OWNER_PRIOR_RELIABLE_DOUBTS;
+  const clampP = (p: number) => Math.min(1 - 1e-9, Math.max(1e-9, p));
+  let odds = clampP(prior) / (1 - clampP(prior));
+  const weigh = (said: 'reliable' | 'unreliable' | undefined, accuracy: number) => {
+    if (!said) return;
+    const a = clampP(accuracy);
+    odds *= said === 'reliable' ? a / (1 - a) : (1 - a) / a;
+  };
+  weigh(i.accounts[o], c.OWNER_ASSUMED_OFFICE_ACCURACY);
+  weigh(i.findings[o], i.bookerAccuracy);
+  return odds / (1 + odds);
 }
 
-/** Whether an outside account leaves the owner's call on an offender open: it conflicts with his record, or settles a doubtful one. */
-const accountMatters = (o: string, i: Incident): boolean => {
-  const a = i.accounts[o];
-  if (!a || i.findings[o]) return false;
-  const band = i.reliability[o] ?? 'doubts';
-  return band === 'doubts' || (band === 'reliable') !== (a === 'reliable');
-};
+/** Whether the owner believes an offender unreliable: he thinks it more likely than not [override O95]. */
+export const believedUnreliable = (o: string, i: Incident, c: Constants): boolean => reliabilityBelief(o, i, c) < 0.5;
 
 /**
- * Recovery [overrides O69, O94]:
- * - Old-Schooler: fires offenders he believes unreliable (all of them), suspends the rest 4 weeks; makes it right.
- *   When an outside account leaves that call open, he first asks the booker to look into it (once).
+ * Whether having the booker look into it could change the Old-Schooler's call [override O95]: a "reliable" finding would
+ * leave every offender believed reliable while an "unreliable" one would leave them all believed unreliable (he fires
+ * only if all are). Then a week's wait buys a decision; otherwise it buys nothing.
+ */
+function findingDecides(i: Incident, c: Constants): boolean {
+  if (!i.canVerify || !i.offenders.length) return false;
+  const withFinding = (f: 'reliable' | 'unreliable') => {
+    const findings = Object.fromEntries(i.offenders.map((o) => [o, f]));
+    return i.offenders.every((o) => reliabilityBelief(o, { ...i, findings }, c) < 0.5);
+  };
+  return withFinding('reliable') !== withFinding('unreliable');
+}
+
+/**
+ * Recovery [overrides O69, O94, O95]:
+ * - Old-Schooler: fires the offenders if he believes every one of them unreliable, suspends them 4 weeks otherwise;
+ *   makes it right. If the booker's finding could change that call, he first has the booker look into it (once).
  * - Money Man: suspends 2 weeks (no retainer while out); makes it right only in a town at or above the loop's median population;
  * - Showman: runs the story angle (when there's a victim) and makes it right;
  * - Expansionist: suspends 2 weeks and makes it right.
- * Nobody is suspended or fired if that would leave fewer than 2 × MIN_CARD_MATCHES available; the owner then runs the
- * story angle instead (or nothing, without a victim).
- * Without an outside call this is exactly O69: "believed unreliable" is the "trouble" band, Do Business < 40.
+ * Nobody is suspended or fired if that would leave fewer than 2 × MIN_CARD_MATCHES active wrestlers; the owner then runs the
+ * story angle instead (or nothing, without a victim). If every offender has left, only the town remains to answer.
  */
 export function recoveryPolicy(archetype: OwnerArchetype, i: Incident, c: Constants): RecoveryPlan {
-  const sideline = i.available - i.offenders.length >= 2 * c.MIN_CARD_MATCHES;
+  const sideline = i.available - i.activeOffenders >= 2 * c.MIN_CARD_MATCHES;
   const weeks = (n: number) => Math.min(c.SUSPENSION_WEEKS_MAX, Math.max(c.SUSPENSION_WEEKS_MIN, n));
-  const angle = i.victim !== null;
+  const angle = i.victim !== null && i.offenders.length > 0;
   const none: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
+  const personnel = i.offenders.length > 0;
   switch (archetype) {
     case 'old_schooler': {
+      if (!personnel) return { ...none, makeItRight: true };
       if (!sideline) return { ...none, storyAngle: angle, makeItRight: true };
-      if (i.canVerify && i.offenders.some((o) => accountMatters(o, i))) return { ...none, verify: true };
-      const fire = i.offenders.length > 0 && i.offenders.every((o) => believedUnreliable(o, i));
+      if (findingDecides(i, c)) return { ...none, verify: true };
+      const fire = i.offenders.every((o) => believedUnreliable(o, i, c));
       return { ...none, fire, suspendWeeks: fire ? 0 : weeks(4), makeItRight: true };
     }
     case 'money_man':
-      return { ...none, storyAngle: !sideline && angle, suspendWeeks: sideline ? weeks(2) : 0, makeItRight: i.townPopulation >= i.loopMedianPopulation };
+      return { ...none, storyAngle: !sideline && angle, suspendWeeks: personnel && sideline ? weeks(2) : 0, makeItRight: i.townPopulation >= i.loopMedianPopulation };
     case 'showman':
       return { ...none, storyAngle: angle, makeItRight: true };
     case 'expansionist':
-      return { ...none, storyAngle: !sideline && angle, suspendWeeks: sideline ? weeks(2) : 0, makeItRight: true };
+      return { ...none, storyAngle: !sideline && angle, suspendWeeks: personnel && sideline ? weeks(2) : 0, makeItRight: true };
   }
 }
 
@@ -152,10 +182,11 @@ export const refusalPolicyEntry = defineEntry<{ archetype: OwnerArchetype; doBus
 });
 
 const inc = (o: Partial<Incident>): Incident => ({
-  matchId: 'M', offenders: ['W1'], victim: 'W2', townId: 'A', townPopulation: 100_000, loopMedianPopulation: 80_000, reliability: { W1: 'doubts' }, accounts: {}, findings: {}, canVerify: false, available: 12, ...o,
+  id: 'W1-Mon/M', phase: 'first', week: 2, matchId: 'M', offenders: ['W1'], victim: 'W2', townId: 'A', townPopulation: 100_000, loopMedianPopulation: 80_000,
+  reliability: { W1: 'doubts' }, accounts: {}, findings: {}, bookerAccuracy: 0.75, canVerify: false, available: 12, activeOffenders: 1, ...o,
 });
 
-type RecoveryCase = { archetype: OwnerArchetype; doBusiness?: number; townPopulation?: number; available?: number; bothCompeted?: boolean; account?: 'reliable' | 'unreliable'; finding?: 'reliable' | 'unreliable'; canVerify?: boolean };
+type RecoveryCase = { archetype: OwnerArchetype; doBusiness?: number; townPopulation?: number; available?: number; bothCompeted?: boolean; account?: 'reliable' | 'unreliable'; finding?: 'reliable' | 'unreliable'; canVerify?: boolean; bookerAccuracy?: number };
 
 export const recoveryPolicyEntry = defineEntry<RecoveryCase, RecoveryPlan>({
   id: 'ai.owner.recovery',
@@ -163,19 +194,20 @@ export const recoveryPolicyEntry = defineEntry<RecoveryCase, RecoveryPlan>({
   description: 'How each kind of owner recovers from a double-cross, deciding the next week from his inbox: the Old-Schooler fires whoever he believes unreliable (checking a doubtful outside account first) or suspends, the Money Man suspends and only makes it right in big towns, the Showman turns it into a story angle, the Expansionist suspends.',
   formulaText: [
     'band = trouble if DB < RELIABILITY_BAND_LOW, reliable if DB ≥ RELIABILITY_BAND_HIGH, else some doubts  [override O89]',
-    'believed unreliable = the booker\'s finding if any; else trouble → yes, reliable → no, doubts → the outside account (none: no)  [override O94]',
-    'Old-Schooler: if an outside account conflicts with the band or settles a doubtful one, and he hasn\'t yet, ask the booker to look into it;',
-    '  else fire if every offender is believed unreliable, otherwise suspend 4 weeks; make it right  [overrides O69, O94]',
+    'belief = prior from the band (OWNER_PRIOR_RELIABLE_HIGH / _DOUBTS / _LOW), odds × a/(1−a) per report saying reliable, × (1−a)/a per "unreliable";',
+    '  a = OWNER_ASSUMED_OFFICE_ACCURACY for an outside call, the booker\'s known accuracy (0.5 + 0.5 × LRM/100) for his finding;  believed unreliable: belief < 0.5  [override O95]',
+    'Old-Schooler: if the booker\'s finding could flip the call (all believed unreliable or not) and he hasn\'t asked yet, ask the booker to look into it;',
+    '  else fire if every offender is believed unreliable, otherwise suspend 4 weeks; make it right  [overrides O69, O94, O95]',
     'Money Man: suspend 2 weeks; make it right only if the town\'s population ≥ the loop\'s median',
     'Showman: story angle (if there is a victim) + make it right;  Expansionist: suspend 2 weeks + make it right',
     'no suspension or firing that would leave fewer than 2 × MIN_CARD_MATCHES available: story angle instead (with a victim)',
     'suspension lengths clamped to [SUSPENSION_WEEKS_MIN, SUSPENSION_WEEKS_MAX]',
   ].join('\n'),
-  constants: ['MIN_CARD_MATCHES', 'SUSPENSION_WEEKS_MIN', 'SUSPENSION_WEEKS_MAX', 'RELIABILITY_BAND_LOW', 'RELIABILITY_BAND_HIGH'],
-  compute: ({ archetype, doBusiness = 45, townPopulation = 100_000, available = 12, bothCompeted = false, account, finding, canVerify = false }, c: Constants) => {
+  constants: ['MIN_CARD_MATCHES', 'SUSPENSION_WEEKS_MIN', 'SUSPENSION_WEEKS_MAX', 'RELIABILITY_BAND_LOW', 'RELIABILITY_BAND_HIGH', 'OWNER_PRIOR_RELIABLE_HIGH', 'OWNER_PRIOR_RELIABLE_DOUBTS', 'OWNER_PRIOR_RELIABLE_LOW', 'OWNER_ASSUMED_OFFICE_ACCURACY'],
+  compute: ({ archetype, doBusiness = 45, townPopulation = 100_000, available = 12, bothCompeted = false, account, finding, canVerify = false, bookerAccuracy = 0.75 }, c: Constants) => {
     const band = reliabilityBand(doBusiness, c);
     return recoveryPolicy(archetype, inc({
-      reliability: { W1: band, W2: band }, townPopulation, available, canVerify,
+      reliability: { W1: band, W2: band }, townPopulation, available, canVerify, bookerAccuracy, activeOffenders: bothCompeted ? 2 : 1,
       accounts: account ? { W1: account } : {}, findings: finding ? { W1: finding } : {},
       ...(bothCompeted ? { offenders: ['W1', 'W2'], victim: null } : {}),
     }), c);
@@ -188,9 +220,11 @@ export const recoveryPolicyEntry = defineEntry<RecoveryCase, RecoveryPlan>({
     { input: { archetype: 'showman' }, expected: { storyAngle: true, suspendWeeks: 0, makeItRight: true, fire: false }, note: 'Showman runs the story angle' },
     { input: { archetype: 'showman', bothCompeted: true }, expected: { storyAngle: false, suspendWeeks: 0, makeItRight: true, fire: false }, note: 'no victim, no angle' },
     { input: { archetype: 'expansionist', available: 8 }, expected: { storyAngle: true, suspendWeeks: 0, makeItRight: true, fire: false }, note: 'too thin to sideline anyone: story angle instead' },
-    { input: { archetype: 'old_schooler', doBusiness: 45, account: 'unreliable', canVerify: true }, expected: { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false, verify: true }, note: 'a call says a doubtful offender is trouble: he has the booker look into it first' },
-    { input: { archetype: 'old_schooler', doBusiness: 45, account: 'unreliable', finding: 'unreliable' }, expected: { storyAngle: false, suspendWeeks: 0, makeItRight: true, fire: true }, note: 'the booker confirms it: fired' },
-    { input: { archetype: 'old_schooler', doBusiness: 30, account: 'reliable', finding: 'reliable' }, expected: { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, note: 'the booker clears a "trouble" record: suspended, not fired' },
-    { input: { archetype: 'old_schooler', doBusiness: 70, account: 'reliable', canVerify: true }, expected: { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, note: 'a call that agrees with a reliable record settles nothing new: suspended' },
+    { input: { archetype: 'old_schooler', doBusiness: 45, account: 'unreliable', canVerify: true }, expected: { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false, verify: true }, note: 'a call says a doubtful offender is trouble (belief 0.30): the finding would decide, so he has the booker look into it' },
+    { input: { archetype: 'old_schooler', doBusiness: 45, account: 'unreliable', finding: 'unreliable' }, expected: { storyAngle: false, suspendWeeks: 0, makeItRight: true, fire: true }, note: 'the booker agrees: fired' },
+    { input: { archetype: 'old_schooler', doBusiness: 30, account: 'reliable', finding: 'reliable' }, expected: { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, note: 'a call and the booker both clear a "trouble" record (belief 0.55): suspended, not fired' },
+    { input: { archetype: 'old_schooler', doBusiness: 70, account: 'reliable', canVerify: true }, expected: { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, note: 'a call that agrees with a reliable record: no finding could change the call, so he doesn\'t wait' },
+    { input: { archetype: 'old_schooler', doBusiness: 70, account: 'unreliable', finding: 'reliable' }, expected: { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, note: 'a reliable record and the booker outweigh one hostile call' },
+    { input: { archetype: 'old_schooler', doBusiness: 70, finding: 'unreliable' }, expected: { storyAngle: false, suspendWeeks: 4, makeItRight: true, fire: false }, note: 'the booker alone can\'t sink a reliable record (belief 0.65): no source simply overrides another' },
   ],
 });

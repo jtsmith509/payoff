@@ -43,7 +43,8 @@ export type EventType =
   | 'contact_call'
   | 'recovery_deferred'
   | 'booker_finding'
-  | 'locker_room_reaction';
+  | 'locker_room_reaction'
+  | 'case_closed';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */

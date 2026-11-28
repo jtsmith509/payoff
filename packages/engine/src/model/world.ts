@@ -2,7 +2,7 @@ import { sha256Hex } from '@payoff/constants';
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
 import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promotion, Relationship, Town, TownInput, WeekRecord, Weekday, WrestlerState } from './types';
-import type { OutsideContact } from '../info/contacts';
+import type { Disposition, OutsideContact } from '../info/contacts';
 import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
 
@@ -75,9 +75,11 @@ export interface PendingRecovery {
   readonly townId: string;
   readonly matchId: string;
   readonly offenders: readonly string[];
-  /** Each offender's Do Business at the start of the incident's week: his record before this incident, which the
-   *  owner's band, the outside account, the booker's finding and the locker room all judge him by. */
+  /** Each offender's Do Business at the start of the incident's week: his public record before this incident, which the owner's band shows. */
   readonly record: Readonly<Record<string, number>>;
+  /** Each offender's disposition at the start of the incident's week (record, Ego, Promoter Loyalty): the hidden truth the
+   *  outside account, the booker's finding and the locker room judge him by [override O95]. */
+  readonly disposition: Readonly<Record<string, Disposition>>;
   readonly victim: string | null;
   /** The night's crew (wrestlers paid + staff), for the cost of a free return show. */
   readonly crew: number;

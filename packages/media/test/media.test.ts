@@ -1,47 +1,67 @@
-/** Period prose for inbox items [override O91]: each sender says only what his item holds, in his own voice. */
+/**
+ * Period prose for inbox items [overrides O91, O97]: each voice renders exactly the claim it received, with the names
+ * as published, and nothing more (Codex review: no invented crowds, rematches, interviews or prior stunts).
+ */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_HOOKS, tick, type MatchOutcome, type SimHooks, type World } from '@payoff/engine';
-import { paperName, renderItem } from '../src';
-import { C, PROMOTION, WRESTLERS, fixtureWorld, hooks } from '../../engine/test/fixtures/territory';
+import { CHANNELS, type InboxItem } from '@payoff/engine';
+import { RENDERED_CLAIMS, paperName, renderItem, type Directory } from '../src';
 
-const crossWed: SimHooks['resolveMatch'] = (ctx) => {
-  const o: MatchOutcome = DEFAULT_HOOKS.resolveMatch(ctx);
-  if (ctx.night.day !== 'Wed' || ctx.indexFromOpener !== ctx.matchCount - 1 || ctx.cardKind !== 'loop') return o;
-  const loser = ctx.match.wrestlers[0] === ctx.match.plannedWinner ? ctx.match.wrestlers[1] : ctx.match.wrestlers[0];
-  return { ...o, winnerId: null, finish: 'no_contest', starsRaw: 1, offenders: [loser] };
-};
-const base = fixtureWorld({ wrestlers: WRESTLERS.map((x) => (x.id === 'W08' ? { ...x, doBusiness: 35 } : x)), promotion: { staff: { ...PROMOTION.staff, owner: { ...PROMOTION.staff.owner, archetype: 'old_schooler' } } } });
-const world: World = Object.freeze({ ...base, contacts: [{ id: 'X1', name: 'Walt Draper', office: 'the Lakeshore office', honesty: 100, ties: [{ wrestlerId: 'W08', stake: 'friend' as const }] }] });
-const a = tick(world, { constants: C, hooks: { ...hooks({ resolveMatch: crossWed }), recoveryDecision: DEFAULT_HOOKS.recoveryDecision } });
-const byClaim = (claim: string) => renderItem(a.world.inbox.find((it) => it.claim === claim)!, a.world);
-const name = (id: string) => a.world.characters[id]!.name;
+const dir: Directory = { townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id, officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined) };
+const item = (o: Partial<InboxItem>): InboxItem => ({
+  id: 'IE1.0@O', seq: 10, channel: 'office_memo', recipient: 'O', sender: 'B', factRef: 'E1.0', eventRef: 'E1', correctsRef: null, claim: 'finish_deviation', subjects: [], incident: 'W23-Wed/C23-L-6',
+  occurredWeek: 23, occurredDay: 'Wed', publishedWeek: 23, publishedDay: 'Wed', deliveredWeek: 23, deliveredDay: 'Wed', deliveredPhase: 'night',
+  names: { A: 'Al Dolan', S: 'Sid Sabre', B: 'Bob Booker', X1: 'Walt Draper' }, content: {}, ...o,
+});
+/** Words that would assert something no item carries. */
+const INVENTED = /packed|rematch|matched again|every job|stunt|two of them|won't work with|interview|fans who/i;
 
-describe('voices', () => {
-  it('the sports page reports the work as sport: no booked finish, no business talk', () => {
-    const r = byClaim('match_result');
-    expect(r.masthead).toMatch(/^The .+ (Courier|Gazette|Ledger|Herald|Sentinel|Evening Star|Register|Daily News) · Thursday, /);
-    expect(r.headline).toBe('NO DECISION IN MAT FEATURE');
-    expect(r.body).toContain('main event');
-    expect(r.body).not.toMatch(/booked|finish|job|business|supposed/i);
+describe('each voice renders only its claim', () => {
+  it('the sports page: the result as the crowd saw it, in character', () => {
+    const r = renderItem(item({ channel: 'sports_page', claim: 'match_result', sender: 'press:T-A', subjects: ['A', 'S'], deliveredDay: 'Thu', content: { matchId: 'C23-L-6', position: 'main', winnerId: null, finish: 'no_contest', minutes: 18 } }), dir);
+    expect(r.masthead).toBe(`${paperName('Millbrook')} · Thursday, year 1, week 23 (Jun)`);
+    expect(r.body).toBe('The main event at the Millbrook arena Wednesday night between Al Dolan and Sid Sabre ended without a decision after 18 minutes, when the referee stopped the contest.');
+    expect(r.body).not.toMatch(INVENTED);
   });
 
-  it('the booker\'s memo talks business: the planned finish and who broke it', () => {
-    const r = byClaim('finish_deviation');
-    expect(r.masthead).toMatch(/^Office memo · from /);
-    expect(r.body).toContain(`${name('W08')} wouldn't do business`);
-    expect(r.body).toMatch(/supposed to go/);
+  it('the booker\'s memo: the booked finish and who broke it', () => {
+    const r = renderItem(item({ content: { matchId: 'M', booked: { winner: 'A', finish: 'clean' }, actual: { winner: null, finish: 'no_contest' }, offenders: ['S'] } }), dir);
+    expect(r.masthead).toMatch(/^Office memo · from Bob Booker · /);
+    expect(r.body).toMatch(/^It was booked for Al Dolan to go over, clean\. Sid Sabre wouldn't do business/);
+    expect(r.body).not.toMatch(INVENTED);
   });
 
-  it('the phone slip records what the outside promoter said, not whether it was true', () => {
-    const r = byClaim('outside_account');
-    expect(r.masthead).toMatch(/^While you were out · End of the week, /);
-    expect(r.headline).toBe(`Walt Draper, the Lakeshore office called re: ${name('W08')}`);
-    expect(r.body).toMatch(/Watch .+ He pulled the same stunt on us/); // an honest office, a DB-35 record
-    expect(r.body).not.toMatch(/honest|stake|friend/i);
+  it('the phone slip: the caller\'s binary claim, attributed to him, nothing about what he asked of the man', () => {
+    for (const account of ['reliable', 'unreliable'] as const) {
+      const r = renderItem(item({ channel: 'phone_call', claim: 'outside_account', sender: 'X1', deliveredDay: null, deliveredPhase: 'end_of_week', content: { about: 'S', account, contactId: 'X1', incident: 'W23-Wed/M' } }), dir);
+      expect(r.masthead).toMatch(/^While you were out · End of the week, /);
+      expect(r.headline).toBe('Walt Draper, the Lakeshore office called re: Sid Sabre');
+      expect(r.body).toContain(account === 'reliable' ? 'Says Sid Sabre is a reliable hand.' : 'Says Sid Sabre is trouble');
+      expect(r.body).not.toMatch(INVENTED);
+      expect(r.body).not.toMatch(/honest|stake|friend|grudge/i);
+    }
   });
 
-  it('is deterministic and names papers stably', () => {
-    expect(JSON.stringify(byClaim('match_result'))).toBe(JSON.stringify(byClaim('match_result')));
-    expect(paperName('Harbor City')).toBe(paperName('Harbor City'));
+  it('the booker\'s finding: his verdict, not invented interviews', () => {
+    for (const account of ['reliable', 'unreliable'] as const) {
+      const r = renderItem(item({ claim: 'booker_finding', deliveredDay: null, deliveredPhase: 'start_of_week', content: { about: 'S', account, incident: 'W23-Wed/M' } }), dir);
+      expect(r.body).toMatch(account === 'reliable' ? /My read: he's reliable\. Whatever happened Wednesday night/ : /My read: he's trouble\.$/);
+      expect(r.body).not.toMatch(INVENTED);
+    }
+  });
+
+  it('the dressing room, the deferral and a closed case', () => {
+    expect(renderItem(item({ claim: 'locker_room_reaction', content: { wrestlerId: 'S' } }), dir).body).toBe('A lot of the boys think Sid Sabre got a raw deal.');
+    expect(renderItem(item({ claim: 'recovery_deferred', content: { offenders: ['S'] } }), dir).body).toMatch(/^I'll ask around about Sid Sabre/);
+    expect(renderItem(item({ claim: 'case_closed', content: { reason: 'fold' } }), dir).body).toMatch(/doors closing/);
+  });
+
+  it('uses the names as published, even if a name changed since', () => {
+    const r = renderItem(item({ claim: 'locker_room_reaction', names: { S: 'The Masked Sabre', B: 'Bob Booker' }, content: { wrestlerId: 'S' } }), dir);
+    expect(r.body).toContain('The Masked Sabre');
+  });
+
+  it('every claim a channel carries has a renderer; anything else is an error, not a data dump', () => {
+    expect([...RENDERED_CLAIMS].sort()).toEqual([...new Set(Object.values(CHANNELS).flatMap((ch) => ch.claims))].sort());
+    expect(() => renderItem(item({ claim: 'night_books', content: { gate: 1 } }), dir)).toThrow(/no renderer/);
   });
 });

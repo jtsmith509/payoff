@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `b211ec788986848b7ea1c76a58d5b757b242717310b9afadd4b852176d4d56d6`
+Constants hash: `c03880435c2f108a738d0a862e05a7e017ee3263c6f6e85df96cffd27e7c2743`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -48,9 +48,15 @@ Constants hash: `b211ec788986848b7ea1c76a58d5b757b242717310b9afadd4b852176d4d56d
 | `DOUBLE_CROSS_D0` | -0.5 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -3.75 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
+| `LOCKER_ROOM_AFFINITY_SWAY` | 0.3 | 4.13 (O96) | [CAL] | [0, 1] | How far a wrestler's Affinity with the fired man sways his read (×Affinity/100 on the chance he calls it a raw deal). |
+| `LOCKER_ROOM_READ` | 0.7 | 4.13 (O96) | [CAL] | [0.5, 1] | How often a wrestler reads a firing right (believes a truly reliable man got a raw deal, or a truly unreliable one had it coming). |
+| `OWNER_ASSUMED_OFFICE_ACCURACY` | 0.7 | 4.13 (O95) | [CAL] | [0.5, 1] | How often an owner assumes an outside office he has no history with tells him the truth. |
+| `OWNER_PRIOR_RELIABLE_DOUBTS` | 0.5 | 4.13 (O95) | [CAL] | [0, 1] | How likely an owner thinks a wrestler with a "some doubts" record truly is reliable. |
+| `OWNER_PRIOR_RELIABLE_HIGH` | 0.85 | 4.13 (O95) | [CAL] | [0, 1] | How likely an owner thinks a wrestler with a "reliable" record truly is. |
+| `OWNER_PRIOR_RELIABLE_LOW` | 0.15 | 4.13 (O95) | [CAL] | [0, 1] | How likely an owner thinks a wrestler with a "trouble" record truly is reliable. |
 | `RELIABILITY_BAND_HIGH` | 60 | 4.13 (O92) | [CAL] | [0, 100] | Do Business at or above which the owner's view shows a wrestler as "reliable" (in between: "some doubts"). |
 | `RELIABILITY_BAND_LOW` | 40 | 4.13 (O92) | [CAL] | [0, 100] | Do Business below which the owner's view shows a wrestler as "trouble". |
-| `RELIABILITY_LINE` | 50 | 4.13 (O92) | [CAL] | [0, 100] | Do Business at or above which a wrestler is truly reliable: what an outside account and the booker's finding are measured against. |
+| `RELIABILITY_TROUBLE_LINE` | 0 | 4.13 (O95) | [CAL] | [-10, 10] | A wrestler is truly reliable when his trouble score (the persistent part of the refusal logit: record, Ego, Promoter Loyalty) is at or below this. |
 | `STORY_ANGLE_WEEKS` | 8 weeks | 4.13 |  | [0, 52] integer | Weeks a double-cross story angle boosts the offender–victim pair's heat buildup and hype. |
 | `SUSPENSION_WEEKS_MAX` | 8 weeks | 4.13 |  | [1, 52] integer | Longest suspension the owner may impose. |
 | `SUSPENSION_WEEKS_MIN` | 2 weeks | 4.13 |  | [1, 52] integer | Shortest suspension the owner may impose. |
@@ -157,5 +163,6 @@ Constants hash: `b211ec788986848b7ea1c76a58d5b757b242717310b9afadd4b852176d4d56d
 - `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest
 - `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
 - `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ
-- `RELIABILITY_BAND_LOW` ≤ `RELIABILITY_LINE` — the "trouble" band sits below the line of true reliability
-- `RELIABILITY_LINE` ≤ `RELIABILITY_BAND_HIGH` — the "reliable" band sits above it
+- `RELIABILITY_BAND_LOW` ≤ `RELIABILITY_BAND_HIGH` — the "trouble" band sits below the "reliable" band
+- `OWNER_PRIOR_RELIABLE_LOW` ≤ `OWNER_PRIOR_RELIABLE_DOUBTS` — a "trouble" record makes an owner less trusting than "some doubts"
+- `OWNER_PRIOR_RELIABLE_DOUBTS` ≤ `OWNER_PRIOR_RELIABLE_HIGH` — …and "some doubts" less than "reliable"

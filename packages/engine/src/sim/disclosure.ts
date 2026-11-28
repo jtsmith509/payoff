@@ -20,6 +20,10 @@ import type { Weekday } from '../model/types';
 import type { EventType, SimEvent } from './events';
 
 export type Audience = 'public' | 'office' | 'involved';
+/** The promotion's staff roles: an office fact names which of them may know it (the announcer knows the finishes, not the books) [override O97]. */
+export type Role = 'owner' | 'booker' | 'announcer';
+/** How the fact became known: seen happening, announced, reported by someone, or the promotion's own records. */
+export type Basis = 'observed' | 'announced' | 'reported' | 'records';
 
 export type FactClaim =
   | 'retirement' | 'departure' | 'prospect_available' | 'prospect_gone' | 'show_cancelled' | 'price_change'
@@ -27,7 +31,7 @@ export type FactClaim =
   | 'show' | 'segment' | 'match_result' | 'finish_deviation' | 'injured_in_match' | 'injury_report'
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
-  | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction';
+  | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -43,8 +47,14 @@ export interface Fact {
   readonly claim: FactClaim;
   /** Who the fact is about. */
   readonly subjects: readonly string[];
-  /** Named people who know it firsthand. */
+  /** Named people who know it firsthand (they saw it, or did it). Not the speaker: see `source`. */
   readonly witnesses: readonly string[];
+  /** For an office fact: the staff roles who may know it. */
+  readonly roles: readonly Role[];
+  /** For a private (involved) fact: exactly who it is told to. */
+  readonly recipients: readonly string[];
+  /** How it became known. */
+  readonly basis: Basis;
   /** Whether the show's spectators saw it happen. */
   readonly crowd: boolean;
   readonly audience: Audience;
@@ -56,7 +66,20 @@ export interface Fact {
   readonly content: Readonly<Record<string, unknown>>;
 }
 
-type Spec = Pick<Fact, 'claim' | 'audience' | 'inCharacter' | 'content'> & Partial<Pick<Fact, 'subjects' | 'witnesses' | 'crowd' | 'source'>>;
+type Spec = Pick<Fact, 'claim' | 'audience' | 'inCharacter' | 'content'> & Partial<Pick<Fact, 'subjects' | 'witnesses' | 'crowd' | 'source' | 'recipients' | 'basis'>>;
+
+const ALL_STAFF: readonly Role[] = ['owner', 'booker', 'announcer'];
+const MANAGEMENT: readonly Role[] = ['owner', 'booker'];
+/** Which staff may know each office claim [override O97]. Payoffs and books are the owner's; personnel and discipline the owner's and the booker's; what happens in the ring everyone's. */
+const OFFICE_ROLES: Partial<Readonly<Record<FactClaim, readonly Role[]>>> = {
+  cards_locked: ALL_STAFF, finish_deviation: ALL_STAFF, injury_report: ALL_STAFF, program_start: ALL_STAFF, blowoff: ALL_STAFF, program_end: ALL_STAFF,
+  night_books: ['owner'], week_books: ['owner'], year_books: ['owner'],
+};
+/** How each public claim reaches people: seen at the show, or announced by the promotion. */
+const PUBLIC_BASIS: Partial<Readonly<Record<FactClaim, Basis>>> = {
+  match_result: 'observed', segment: 'observed', injured_in_match: 'observed',
+  show: 'announced', retirement: 'announced', show_cancelled: 'announced', price_change: 'announced', substitution: 'announced', match_dropped: 'announced', fold: 'reported',
+};
 type Policy = (e: SimEvent, p: Readonly<Record<string, unknown>>) => readonly Spec[];
 
 const pick = (p: Readonly<Record<string, unknown>>, keys: readonly string[]) => Object.fromEntries(keys.filter((k) => k in p).map((k) => [k, p[k]]));
@@ -72,17 +95,17 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   unsigned_expiry: (e) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   show_cancelled: (_e, p) => [{ claim: 'show_cancelled', audience: 'public', inCharacter: false, crowd: true, content: pick(p, ['cardId']) }],
   price_change: (e, p) => [{ claim: 'price_change', audience: 'public', inCharacter: false, source: e.participants[0] ?? null, content: pick(p, ['from', 'to']) }],
-  release: (e, p) => [{ claim: 'release', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['reason']) }],
+  release: (e, p) => [{ claim: 'release', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['reason', 'incident']) }],
   hire: (e, p) => [{ claim: 'hire', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: {} }],
   refusal_check: NONE, // the roll and its probability are simulation truth
   refusal: (e, p) => [{ claim: 'refusal', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'response', 'outcome', 'cost']) }],
   double_cross_decision: NONE, // a private choice: only its consequences can be seen
   recovery: (e, p) => [{ claim: 'recovery', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], witnesses: e.participants, content: pick(p, ['incident', 'matchId', 'offenders', 'victim', 'storyAngle', 'suspendWeeks', 'makeItRight', 'fire']) }],
-  suspension: (e, p) => [{ claim: 'suspension', audience: 'office', inCharacter: false, subjects: e.participants, witnesses: e.participants, content: pick(p, ['weeks']) }],
+  suspension: (e, p) => [{ claim: 'suspension', audience: 'office', inCharacter: false, subjects: e.participants, witnesses: e.participants, content: pick(p, ['incident', 'weeks', 'returnWeek']) }],
   suspension_end: (e) => [{ claim: 'suspension_end', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   cards_locked: (_e, p) => [{ claim: 'cards_locked', audience: 'office', inCharacter: false, content: pick(p, ['loop', 'big']) }],
   // Announced attendance and the card are public; appeal and demand are model internals.
-  show: (_e, p) => [{ claim: 'show', audience: 'public', inCharacter: false, crowd: true, content: pick(p, ['cardId', 'kind', 'attendance', 'capacity', 'price', 'matches']) }],
+  show: (_e, p) => [{ claim: 'show', audience: 'public', inCharacter: false, crowd: true, content: { ...pick(p, ['cardId', 'kind', 'capacity', 'price', 'matches']), announcedAttendance: p.attendance } }],
   segment: (e, p) => (p.ran ? [{ claim: 'segment', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, content: pick(p, ['segmentId', 'wrestlerId', 'targetId']) }] : []),
   match_result: (e, p) => {
     const offenders = (p.offenders as string[] | undefined) ?? [];
@@ -113,12 +136,14 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   program_end: (e, p) => [{ claim: 'program_end', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['reason', 'weeks']) }],
   blown_finish: NONE, // covered by the match's own facts (public result, office deviation): one incident, reported once
   // An outside promoter phones the owner [override O91]: only the owner hears it. Whether he told the truth, and his stake, are hidden.
-  contact_call: (_e, p) => [{ claim: 'outside_account', audience: 'involved', inCharacter: false, subjects: [p.about as string], witnesses: [p.ownerId as string], source: p.contactId as string, content: pick(p, ['incident', 'about', 'account', 'contactId']) }],
+  contact_call: (_e, p) => [{ claim: 'outside_account', audience: 'involved', inCharacter: false, subjects: [p.about as string], recipients: [p.ownerId as string], source: p.contactId as string, basis: 'reported', content: pick(p, ['incident', 'about', 'account', 'contactId']) }],
   recovery_deferred: (_e, p) => [{ claim: 'recovery_deferred', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'offenders']) }],
   // The booker reports what he found [override O93]; whether he got it right is hidden.
-  booker_finding: (_e, p) => [{ claim: 'booker_finding', audience: 'office', inCharacter: false, subjects: [p.about as string], source: p.bookerId as string, content: pick(p, ['incident', 'about', 'account']) }],
-  // The office hears the locker room didn't like a firing; by how much each man's loyalty fell is hidden.
-  locker_room_reaction: (e, p) => [{ claim: 'locker_room_reaction', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['incident', 'wrestlerId']) }],
+  booker_finding: (_e, p) => [{ claim: 'booker_finding', audience: 'office', inCharacter: false, subjects: [p.about as string], source: p.bookerId as string, basis: 'reported', content: pick(p, ['incident', 'about', 'account']) }],
+  // The office hears the dressing room thinks a firing was a raw deal (what the boys believe, O96); the loyalty it cost is hidden.
+  locker_room_reaction: (e, p) => [{ claim: 'locker_room_reaction', audience: 'office', inCharacter: false, subjects: e.participants, basis: 'reported', content: pick(p, ['incident', 'wrestlerId']) }],
+  // A case closed without a decision: the promotion folded with it open [override O97].
+  case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 
 /** The facts disclosed by a week's events, in event order. Pure. */
@@ -132,16 +157,21 @@ export function discloseFacts(events: readonly SimEvent[]): Fact[] {
         id: `${e.id}.${k}`, eventRef: e.id, week: e.week, day: e.day, townId: e.townId, showId: e.showId,
         matchOccurrence: e.showId && matchId ? `${e.showId}/${matchId}` : null,
         claim: s.claim, subjects: s.subjects ?? [], witnesses: s.witnesses ?? [], crowd: s.crowd ?? false,
-        audience: s.audience, source: s.source ?? null, inCharacter: s.inCharacter, content: s.content,
+        audience: s.audience, roles: s.audience === 'office' ? OFFICE_ROLES[s.claim] ?? MANAGEMENT : [], recipients: s.recipients ?? [],
+        basis: s.basis ?? (s.audience === 'public' ? PUBLIC_BASIS[s.claim] ?? 'announced' : 'records'),
+        source: s.source ?? null, inCharacter: s.inCharacter, content: s.content,
       });
     });
   }
   return out;
 }
 
-/** Whether a fact reaches someone, given who they are relative to the promotion. Channels will refine reach and timing. */
-export function factReaches(f: Fact, who: { readonly id: string; readonly office: boolean }): boolean {
+/**
+ * Whether a fact may reach someone [override O97]: public facts reach anyone; an office fact reaches the staff in its
+ * roles and the people who witnessed it; a private fact reaches exactly its recipients. Channels refine reach and timing.
+ */
+export function factReaches(f: Fact, who: { readonly id: string; readonly roles: readonly Role[] }): boolean {
   if (f.audience === 'public') return true;
-  if (f.audience === 'office') return who.office || f.witnesses.includes(who.id);
-  return f.witnesses.includes(who.id);
+  if (f.audience === 'office') return who.roles.some((r) => f.roles.includes(r)) || f.witnesses.includes(who.id);
+  return f.recipients.includes(who.id);
 }

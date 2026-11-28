@@ -88,12 +88,33 @@ describe('disclosed facts', () => {
 });
 
 describe('who a fact reaches', () => {
-  const f = (audience: Fact['audience'], witnesses: string[] = []): Fact => ({ id: 'E1.0', eventRef: 'E1', week: 1, day: null, townId: null, showId: null, matchOccurrence: null, claim: 'refusal', subjects: [], witnesses, crowd: false, audience, source: null, inCharacter: false, content: {} });
-  it('public reaches everyone; office reaches the office and the witnesses; involved only the witnesses', () => {
-    const fan = { id: 'X', office: false }, booker = { id: 'B', office: true }, wrestler = { id: 'W', office: false };
-    expect([fan, booker, wrestler].map((x) => factReaches(f('public'), x))).toEqual([true, true, true]);
-    expect([fan, booker, wrestler].map((x) => factReaches(f('office', ['W']), x))).toEqual([false, true, true]);
-    expect([fan, booker, wrestler].map((x) => factReaches(f('involved', ['W']), x))).toEqual([false, false, true]);
+  const f = (audience: Fact['audience'], o: Partial<Fact> = {}): Fact => ({ id: 'E1.0', eventRef: 'E1', week: 1, day: null, townId: null, showId: null, matchOccurrence: null, claim: 'refusal', subjects: [], witnesses: [], roles: [], recipients: [], basis: 'records', crowd: false, audience, source: null, inCharacter: false, content: {}, ...o });
+  const fan = { id: 'X', roles: [] as const }, owner = { id: 'O', roles: ['owner'] as const }, announcer = { id: 'A', roles: ['announcer'] as const }, wrestler = { id: 'W', roles: [] as const };
+  it('public reaches everyone', () => {
+    expect([fan, owner, announcer, wrestler].map((x) => factReaches(f('public'), x))).toEqual([true, true, true, true]);
+  });
+  it('office reaches only the staff in its roles, and its witnesses: the announcer sees the finishes, not the books (Codex review)', () => {
+    expect([fan, owner, announcer, wrestler].map((x) => factReaches(f('office', { roles: ['owner', 'booker'], witnesses: ['W'] }), x))).toEqual([false, true, false, true]);
+    expect([fan, owner, announcer, wrestler].map((x) => factReaches(f('office', { roles: ['owner', 'booker', 'announcer'] }), x))).toEqual([false, true, true, false]);
+  });
+  it('a private fact reaches exactly its recipients: not its witnesses, not the office', () => {
+    const call = f('involved', { recipients: ['O'], witnesses: ['W'], source: 'X1' });
+    expect([fan, owner, announcer, wrestler].map((x) => factReaches(call, x))).toEqual([false, true, false, false]);
+    expect(factReaches(f('involved', { recipients: ['Z'] }), owner)).toBe(false); // the wrong recipient is rejected
+  });
+  it('every office fact names its roles; the books are the owner\'s alone; every private fact names recipients', () => {
+    for (const x of facts) {
+      if (x.audience === 'office') expect(x.roles.length).toBeGreaterThan(0);
+      if (x.audience === 'involved') expect(x.recipients.length).toBeGreaterThan(0);
+      if (x.claim === 'night_books' || x.claim === 'week_books' || x.claim === 'year_books') expect(x.roles).toEqual(['owner']);
+    }
+  });
+  it('public facts say how they became known: a result is seen, attendance is announced', () => {
+    expect(facts.find((x) => x.claim === 'match_result')!.basis).toBe('observed');
+    const show = facts.find((x) => x.claim === 'show')!;
+    expect(show.basis).toBe('announced');
+    expect(show.content).toHaveProperty('announcedAttendance');
+    expect(show.content).not.toHaveProperty('attendance');
   });
 });
 
