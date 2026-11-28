@@ -105,3 +105,16 @@ Every town and every venue gets letter-graded attributes and a few distinguishin
 - **Discovery:** grades are revealed through play (the town and the venue as estimates that tighten with shows run there, like the fog of war on wrestlers), so finding out your small-town hall is a legendary building is a moment.
 - **Hooks in M1a:** towns already have population, capacity, buzz and popularity (§5); venue atmosphere could feed match quality (a build or booth-like multiplier, §4.6) and the draw (appeal, §5.2); the per-town goodwill and the Codex audit's "keep a town's date" loop (backlog item 6) are the natural home for operators and rent terms; the name generator (item 3) supplies venue names.
 - **Design questions:** how many attributes are worth showing; how big a venue's edge may be against the roster's (a great building should matter, never decide); whether venues change over time (a fire, a renovation, a new operator); whether a promotion can move a town to a better venue, and at what cost.
+
+## 9. Statistics and records: cards, wrestlers, the promotion (raised 2026-11-28)
+
+Keep and show rich statistics, as a way to track performance and as part of the fun: the record book of your territory.
+
+- **Cards:** every card your promotion has run, sortable by the average star rating of its matches (and by its best match, attendance, gate, number of 4★+ and 5★ matches). The best cards of the year, the decade, the promotion's history.
+- **Wrestlers:** career and by-year records. Average star rating of the matches he's been in, best match, 4★+ and 5★ counts, win–loss by finish (clean, DQ, count-out, no contest), main events worked, title reigns once titles exist, Star Power peak, money drawn as a main-eventer.
+- **Pairs and feuds:** the best pairings by average stars, the hottest feuds (peak heat, weeks to blowoff, the blowoff's rating and gate).
+- **Towns and venues:** best-drawing towns, the best matches in each building (ties in with item 8), sellout streaks.
+- **Staff:** the booker's cards by average rating, the announcer's sells, the owner's year-by-year books and Method B scores.
+- **Leaderboards and milestones:** personal and promotion records ("first 5★ match", "best card ever") feed the milestone system (design doc §23) and, later, shared leaderboards (§20).
+- **What players see vs. the truth:** star ratings and records shown to the player follow the information rules (O88, O97). In-world sources (the paper, the programs) report results; ratings are labelled as game feedback. The developer view keeps exact values.
+- **Already within reach:** a full trace (`sim run`) writes every match with its stars (`matches.csv`), every show (`shows.csv`) and every wrestler's weekly state (`characters.csv`). A first version is a `sim stats` command or a harness report over those files, with no engine change. The game version needs a stored, queryable history: append-only per-match and per-card records kept with the save, never recomputed from the world.
