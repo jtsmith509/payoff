@@ -169,8 +169,8 @@ export const CONSTANT_SCHEMA = {
   MONEY_MAN_PAYOFF_GATE_SHARE: { section: '4.12', cal: false, description: 'A Money Man pays off a refuser when the payoff is at most this share of the gate the match\'s card is expected to draw this week.', min: 0, max: 10, override: 'O68' },
 
   // ---- §4.12–4.13 refusals and recovery ---------------------------------------------
-  REFUSAL_R0: { section: '4.12', cal: true, description: 'Intercept of the backstage refusal logit.', min: -20, max: 5 },
-  DOUBLE_CROSS_D0: { section: '4.12', cal: true, description: 'Intercept of the double-cross logit after a called bluff.', min: -20, max: 5 },
+  REFUSAL_R0: { section: '4.12', cal: true, description: 'Intercept of the backstage refusal logit.', min: -20, max: 5, override: 'O86' },
+  DOUBLE_CROSS_D0: { section: '4.12', cal: true, description: 'Intercept of the double-cross logit after a called bluff.', min: -20, max: 5, override: 'O86' },
   STORY_ANGLE_WEEKS: { section: '4.13', cal: false, description: 'Weeks a double-cross story angle boosts the offender–victim pair\'s heat buildup and hype.', min: 0, max: 52, integer: true, unit: 'weeks' },
   SUSPENSION_WEEKS_MIN: { section: '4.13', cal: false, description: 'Shortest suspension the owner may impose.', min: 1, max: 52, integer: true, unit: 'weeks' },
   // ---- §10 scoring ------------------------------------------------------------------
@@ -190,6 +190,10 @@ export const CONSTANT_SCHEMA = {
   POP_BUZZ_WEIGHT: { section: '5.8', cal: true, description: 'Weekly popularity change per unit of buzz.', min: 0, max: 100 },
   POP_REVERSION: { section: '5.8', cal: true, description: 'Weekly reversion of town popularity toward 50 (spec 0.005; tuned).', min: 0, max: 1, override: 'O83' },
   POP_NOISE: { section: '5.8', cal: true, description: 'Standard deviation of the weekly popularity noise.', min: 0, max: 10 },
+
+  // ---- §6.3 Do Business (named for tuning; spec values) ---------------------------------------
+  DB_RATE: { section: '6.3', cal: true, description: 'Share of the gap to 100 × coop_public that Do Business closes per match (× audience weight).', min: 0, max: 1, override: 'O86' },
+  DB_FINISH_MULT: { section: '6.3', cal: true, description: 'How many times the finish counts in coop_public, relative to its phase weight.', min: 0, max: 100 },
 
   // ---- §9 talent flow ----------------------------------------------------------------
   ARRIVAL_SCHOOL_RATE: { section: '9', cal: true, description: 'Mean local-school graduates arriving per week (Poisson).', min: 0, max: 10 },

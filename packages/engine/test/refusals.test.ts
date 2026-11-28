@@ -289,6 +289,6 @@ describe('seeded rates (reported; calibration is step 13)', () => {
     };
     const risky = rate(30), pro = rate(70);
     expect(risky).toBeGreaterThan(pro);
-    expect(pro).toBeLessThan(0.02);
+    expect(pro).toBeLessThan(0.05); // REFUSAL_R0 tuned to −3.75 (O86): about 2.3% a big match at DB 70
   });
 });

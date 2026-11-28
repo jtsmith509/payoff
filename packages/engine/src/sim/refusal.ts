@@ -49,9 +49,9 @@ export const refusalEntry = defineEntry<RefusalInput & { z: number }, number>({
   constants: ['REFUSAL_R0'],
   compute: ({ z, ...i }, c: Constants) => logistic(refusalLogit(i, c) + 0.5 * z),
   boundaryCases: [
-    { input: { doBusiness: 70, ego: 50, promoterLoyalty: 50, stakes: 1, biggerStar: false, precedent: 0, z: 0 }, expected: 1 / (1 + Math.exp(6)), note: 'spec illustration: a trustworthy wrestler (DB 70) at a big show: logit −6 → 0.25%' },
-    { input: { doBusiness: 30, ego: 70, promoterLoyalty: 50, stakes: 1, biggerStar: false, precedent: 0, z: 0 }, expected: 1 / (1 + Math.exp(3.4)), note: 'spec illustration: an unreliable one (DB 30, Ego 70): logit −3.4 → 3.2% per big match' },
-    { input: { doBusiness: 50, ego: 50, promoterLoyalty: 50, stakes: 0.09, biggerStar: false, precedent: 0, z: 0 }, expected: 1 / (1 + Math.exp(5.91)), note: 'the worked week: an average wrestler losing a loop main event by DQ' },
+    { input: { doBusiness: 70, ego: 50, promoterLoyalty: 50, stakes: 1, biggerStar: false, precedent: 0, z: 0 }, expected: 1 / (1 + Math.exp(3.75)), note: 'a trustworthy wrestler (DB 70) at a big show: logit −3.75 → 2.3% (REFUSAL_R0 tuned −6 → −3.75, O86)' },
+    { input: { doBusiness: 30, ego: 70, promoterLoyalty: 50, stakes: 1, biggerStar: false, precedent: 0, z: 0 }, expected: 1 / (1 + Math.exp(1.15)), note: 'an unreliable one (DB 30, Ego 70): logit −1.15 → 24% per big match' },
+    { input: { doBusiness: 50, ego: 50, promoterLoyalty: 50, stakes: 0.09, biggerStar: false, precedent: 0, z: 0 }, expected: 1 / (1 + Math.exp(3.66)), note: 'the worked week: an average wrestler losing a loop main event by DQ' },
     { input: { doBusiness: 30, ego: 70, promoterLoyalty: 50, stakes: 1, biggerStar: true, precedent: 1.1, z: 0 }, expected: (p) => p > 0.15, note: 'a bigger star with a history of refusals that paid' },
   ],
 });
@@ -141,9 +141,9 @@ export const doubleCrossEntry = defineEntry<DoubleCrossInput & { z: number }, nu
   constants: ['DOUBLE_CROSS_D0'],
   compute: ({ z, ...i }, c: Constants) => logistic(doubleCrossLogit(i, c) + 0.8 * z),
   boundaryCases: [
-    { input: { doBusiness: 50, ego: 50, stakes: 0, z: 0 }, expected: 1 / (1 + Math.exp(1.5)), note: 'an average wrestler, no stakes: 18%' },
-    { input: { doBusiness: 30, ego: 70, stakes: 1, z: 0 }, expected: 1 / (1 + Math.exp(-0.9)), note: 'the risky heel at a big show: logit −1.5 + 1.2 + 0.4 + 0.8 = 0.9 → 71%' },
-    { input: { doBusiness: 90, ego: 30, stakes: 0.3, z: 0 }, expected: (p) => p < 0.02, note: 'a pro was bluffing' },
+    { input: { doBusiness: 50, ego: 50, stakes: 0, z: 0 }, expected: 1 / (1 + Math.exp(0.5)), note: 'an average wrestler, no stakes: 38% (DOUBLE_CROSS_D0 tuned −1.5 → −0.5, O86)' },
+    { input: { doBusiness: 30, ego: 70, stakes: 1, z: 0 }, expected: 1 / (1 + Math.exp(-1.9)), note: 'the risky heel at a big show: logit −0.5 + 1.2 + 0.4 + 0.8 = 1.9 → 87%' },
+    { input: { doBusiness: 90, ego: 30, stakes: 0.3, z: 0 }, expected: (p) => p < 0.05, note: 'a pro was bluffing (≈ 4.5%)' },
   ],
 });
 

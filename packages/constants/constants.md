@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `56e35fc0fc65882f04219335a28bb3d092a2e2c83a1b612869710e50797589ce`
+Constants hash: `7d576b54a5ce12438901e960189f5bed4527e92b02fba9750b06da8fbdf8d425`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -45,9 +45,9 @@ Constants hash: `56e35fc0fc65882f04219335a28bb3d092a2e2c83a1b612869710e50797589c
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
 | `STAR_MID` | 0.68 | 4.8 (O85) | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.4 | 4.8 (O85) | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
-| `DOUBLE_CROSS_D0` | -1.5 | 4.12 | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
+| `DOUBLE_CROSS_D0` | -0.5 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
-| `REFUSAL_R0` | -6 | 4.12 | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
+| `REFUSAL_R0` | -3.75 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
 | `STORY_ANGLE_WEEKS` | 8 weeks | 4.13 |  | [0, 52] integer | Weeks a double-cross story angle boosts the offender–victim pair's heat buildup and hype. |
 | `SUSPENSION_WEEKS_MAX` | 8 weeks | 4.13 |  | [1, 52] integer | Longest suspension the owner may impose. |
 | `SUSPENSION_WEEKS_MIN` | 2 weeks | 4.13 |  | [1, 52] integer | Shortest suspension the owner may impose. |
@@ -89,6 +89,8 @@ Constants hash: `56e35fc0fc65882f04219335a28bb3d092a2e2c83a1b612869710e50797589c
 | `POP_BUZZ_WEIGHT` | 1.5 | 5.8 | [CAL] | [0, 100] | Weekly popularity change per unit of buzz. |
 | `POP_NOISE` | 0.2 | 5.8 | [CAL] | [0, 10] | Standard deviation of the weekly popularity noise. |
 | `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
+| `DB_FINISH_MULT` | 10 | 6.3 | [CAL] | [0, 100] | How many times the finish counts in coop_public, relative to its phase weight. |
+| `DB_RATE` | 0.001 | 6.3 (O86) | [CAL] | [0, 1] | Share of the gap to 100 × coop_public that Do Business closes per match (× audience weight). |
 | `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `INJ_P` | 0.00025 | 6.4 (O84) | [CAL] | [0, 1] | Base chance of an injury in one match. |

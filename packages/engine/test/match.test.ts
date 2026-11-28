@@ -288,8 +288,8 @@ describe('tick integration', () => {
     expect(ofType(r.events, 'blown_finish').map((e) => [e.day, e.payload.offenders])).toEqual([['Mon', ['W08']]]);
     // Do Business, match by match (§6.3): Monday's update then −35, then four honest matches (Tue–Fri crowds).
     const crowd = [2400, 1500, 1100, 700, 380];
-    let db = doBusinessStep(70, [true, true, true, false], crowd[0]!) - 35;
-    for (const att of crowd.slice(1)) db = doBusinessStep(db, [true, true, true, true], att);
+    let db = doBusinessStep(70, [true, true, true, false], crowd[0]!, C) - 35;
+    for (const att of crowd.slice(1)) db = doBusinessStep(db, [true, true, true, true], att, C);
     expect(r.world.wrestlers.W08!.doBusiness).toBeCloseTo(db, 9);
     // Compare with an identical week without the double-cross (same streams, so the same drift noise).
     const clean: SimHooks['resolveMatch'] = (ctx) => ({ ...STUB_RESOLVE_MATCH(ctx), starsRaw: 2, choices: { [ctx.match.wrestlers[0]]: [true, true, true, true], [ctx.match.wrestlers[1]]: [true, true, true, true] } });
