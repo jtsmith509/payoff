@@ -173,6 +173,12 @@ export const CONSTANT_SCHEMA = {
   DOUBLE_CROSS_D0: { section: '4.12', cal: true, description: 'Intercept of the double-cross logit after a called bluff.', min: -20, max: 5 },
   STORY_ANGLE_WEEKS: { section: '4.13', cal: false, description: 'Weeks a double-cross story angle boosts the offender–victim pair\'s heat buildup and hype.', min: 0, max: 52, integer: true, unit: 'weeks' },
   SUSPENSION_WEEKS_MIN: { section: '4.13', cal: false, description: 'Shortest suspension the owner may impose.', min: 1, max: 52, integer: true, unit: 'weeks' },
+  // ---- §10 scoring ------------------------------------------------------------------
+  SCORE_FLOOR_PROFIT: { section: '10', cal: true, description: 'Method B FLOOR for the owner\'s annual profit: 5% of the era\'s median (dollars) [provisional D80].', min: 0.01, max: 1e9, unit: '$' },
+  SCORE_FLOOR_PRESTIGE: { section: '10', cal: true, description: 'Method B FLOOR for year-end Organization Prestige: 5% of the era\'s median [provisional D80].', min: 1e-6, max: 1e9 },
+  SCORE_FLOOR_ANNOUNCER: { section: '10', cal: true, description: 'Method B FLOOR for the announcer\'s yearly Σ stars × attendance/1000: 5% of the era\'s median [provisional D80].', min: 1e-6, max: 1e9 },
+  SCORE_FLOOR_WRESTLER: { section: '10', cal: true, description: 'Method B FLOOR for a wrestler\'s yearly Σ perf × attendance/1000: 5% of the era\'s median [provisional D80].', min: 1e-6, max: 1e9 },
+
   // ---- §9 talent flow ----------------------------------------------------------------
   ARRIVAL_SCHOOL_RATE: { section: '9', cal: true, description: 'Mean local-school graduates arriving per week (Poisson).', min: 0, max: 10 },
   ARRIVAL_OTHER_RATE: { section: '9', cal: true, description: 'Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson).', min: 0, max: 10 },

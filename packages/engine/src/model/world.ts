@@ -1,6 +1,6 @@
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
-import type { Character, PastProspect, PoolEntry, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
+import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
 import type { EstimateRecord } from '../core/belief';
 
 /**
@@ -46,6 +46,10 @@ export interface World {
   readonly relationships: readonly Relationship[];
   readonly nextCharacterSeq: number;
   readonly promotion: Promotion | null;
+  /** Year records for Method B scoring (spec §10), oldest first. */
+  readonly years: readonly YearRecord[];
+  /** The year in progress; null before the first tick (set from the promotion's cash then). */
+  readonly yearToDate: YearToDate | null;
   /** The promotion's last eight weeks of books, oldest first (the owner's trailing data, spec §7.1) [override O56]. */
   readonly history: readonly WeekRecord[];
 }
@@ -90,6 +94,8 @@ export function createWorldShell(identity: RunIdentity): World {
     nextCharacterSeq: 1,
     promotion: null,
     history: Object.freeze([]),
+    years: Object.freeze([]),
+    yearToDate: null,
   });
 }
 

@@ -4,7 +4,7 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { openStreams, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
-import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState } from '../model/types';
+import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
@@ -20,6 +20,7 @@ import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './c
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
+import { scoreboard } from '../score/method-b';
 import { departureProbability, drawArrivals, generateProspect } from './talent';
 import { drawName } from '../gen/names';
 import { assignDebutAlignments } from '../ai/announcer';
@@ -87,6 +88,8 @@ export interface WeekSummary {
   readonly calendar: CalendarWeek;
   /** The cards as they locked, after refusals and the owner's responses. */
   readonly cards: WeekCards;
+  /** The year's scoring record, in week 52 (or a fold's week); otherwise null. */
+  readonly yearEnd: YearRecord | null;
   readonly nights: readonly NightSummary[];
   /** Nights worked this week, per wrestler who worked. */
   readonly appearances: Readonly<Record<string, number>>;
@@ -923,6 +926,42 @@ export function tick(world: World, ctx: TickContext): TickResult {
     week: cal.week, shows: Object.freeze(showRecords),
     outflow: cents(-ledger.reduce((a, e) => a + Math.min(0, e.amount), 0)), net: cents(cash - openingCash), pay: Object.freeze(weekPay),
   });
+  // Year-to-date scoring metrics (spec §10); at week 52 (or a fold) they become the year's record.
+  const ytd0: YearToDate = world.yearToDate ?? { openingCash: promo0.cash, weeks: 0, announcer: 0, wrestlers: {}, rosterWeeks: {} };
+  const ytdWrestlers: Record<string, number> = { ...ytd0.wrestlers };
+  let ytdAnnouncer = ytd0.announcer;
+  for (const wm of weekMatches) {
+    const k = wm.attendance / 1000;
+    if (wm.outcome.starsRaw !== null) ytdAnnouncer += wm.outcome.starsRaw * k;
+    for (const id of wm.match.wrestlers) {
+      const perf = wm.outcome.perf?.[id];
+      if (perf !== undefined) ytdWrestlers[id] = (ytdWrestlers[id] ?? 0) + perf * k;
+    }
+  }
+  const rosterWeeks: Record<string, number> = { ...ytd0.rosterWeeks };
+  for (const id of roster) rosterWeeks[id] = (rosterWeeks[id] ?? 0) + 1;
+  const weeksThisYear = ytd0.weeks + 1;
+  let yearRecord: YearRecord | null = null;
+  let yearToDate: YearToDate | null = Object.freeze({ openingCash: ytd0.openingCash, weeks: weeksThisYear, announcer: ytdAnnouncer, wrestlers: Object.freeze(ytdWrestlers), rosterWeeks: Object.freeze(rosterWeeks) });
+  if (cal.weekOfYear === 52 || folded) {
+    yearRecord = Object.freeze({
+      year: cal.year, weeks: weeksThisYear, folded, profit: cents(cash - ytd0.openingCash), prestige, announcer: ytdAnnouncer,
+      wrestlers: Object.freeze(ytdWrestlers),
+      fullYear: Object.freeze(Object.keys(rosterWeeks).filter((id) => rosterWeeks[id] === weeksThisYear && roster.includes(id)).sort(byId)),
+    });
+    yearToDate = folded ? null : Object.freeze({ openingCash: cents(cash), weeks: 0, announcer: 0, wrestlers: Object.freeze({}), rosterWeeks: Object.freeze({}) });
+  }
+  const years = yearRecord ? Object.freeze([...world.years, yearRecord]) : world.years;
+  if (yearRecord) {
+    const board = scoreboard({ years, promotion }, c);
+    const staffScore = (role: string) => board.find((b) => b.role === role)?.score ?? null;
+    emit('year_end', null, [], {
+      year: yearRecord.year, weeks: yearRecord.weeks, folded, profit: yearRecord.profit, prestige: yearRecord.prestige, announcer: yearRecord.announcer,
+      fullYearWrestlers: yearRecord.fullYear.length,
+      scores: { owner: staffScore('owner'), booker: staffScore('booker'), announcer: staffScore('announcer') },
+    });
+  }
+
   const frozenWrestlers: Record<string, WrestlerState> = { ...world.wrestlers };
   for (const pp of pastProspects) delete frozenWrestlers[pp.wrestler.id];
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
@@ -943,6 +982,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pastProspects: pastProspects.length ? Object.freeze([...world.pastProspects, ...pastProspects]) : world.pastProspects,
     nextCharacterSeq,
     history: Object.freeze([...world.history.slice(-(HISTORY_WEEKS - 1)), weekRecord]),
+    years,
+    yearToDate,
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };
@@ -951,7 +992,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     world: next,
     events,
     ledger,
-    summary: { calendar: cal, cards, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
+    summary: { calendar: cal, cards, yearEnd: yearRecord, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
   };
 
   // ---- substitution: the legal-card fallback for tonight (O4) ----------------

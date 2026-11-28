@@ -36,6 +36,7 @@ export * from './ai/booker';
 export * from './ai/backstage';
 export * from './sim/refusal';
 export * from './sim/talent';
+export * from './score/method-b';
 export * from './sim/phases';
 export * from './rel/relationships';
 export * from './rel/employment';

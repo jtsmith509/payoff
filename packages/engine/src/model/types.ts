@@ -250,6 +250,35 @@ export interface PastProspect {
   readonly leftWeek: number;
 }
 
+/** One calendar year's scoring metrics (spec §10), written at week 52 (or at a fold). */
+export interface YearRecord {
+  readonly year: number;
+  /** Weeks of the year simulated (52 for a complete year; fewer if the run started mid-year or folded). */
+  readonly weeks: number;
+  /** True when the promotion folded this year. */
+  readonly folded: boolean;
+  /** Owner: the year's profit, Δcash in cents. */
+  readonly profit: Cents;
+  /** Booker: Organization Prestige at year end. */
+  readonly prestige: number;
+  /** Announcer: Σ starsRaw × attendance/1000 over the matches he called. */
+  readonly announcer: number;
+  /** Wrestlers: Σ perf × attendance/1000, for everyone who worked this year. */
+  readonly wrestlers: Readonly<Record<string, number>>;
+  /** Wrestlers on the roster at the end of every week of the year, sorted (their year counts for scoring). */
+  readonly fullYear: readonly string[];
+}
+
+/** Running totals for the year in progress. */
+export interface YearToDate {
+  readonly openingCash: Cents;
+  readonly weeks: number;
+  readonly announcer: number;
+  readonly wrestlers: Readonly<Record<string, number>>;
+  /** Weeks each wrestler ended on the roster this year. */
+  readonly rosterWeeks: Readonly<Record<string, number>>;
+}
+
 // ---- the promotion's recent records (for the owner's decisions, spec §7.1) ----
 
 /** One show as the promotion's books record it. */

@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `255d6bbd5ccad6f8c4a5791c62619c66e99c19c62a97901a429ed3c89ea5671b`
+Constants hash: `7e802424031d006e6fc03e4f571b7c256e9f099c40f1f61478baaaaa32d57bf8`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -103,6 +103,10 @@ Constants hash: `255d6bbd5ccad6f8c4a5791c62619c66e99c19c62a97901a429ed3c89ea5671
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
 | `DEPART_BASE` | 0.002 | 9 | [CAL] | [0, 1] | Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked). |
 | `UNSIGNED_WEEKS` | 8 weeks | 9 |  | [1, 104] integer | Weeks a prospect stays available to sign before leaving unsigned. |
+| `SCORE_FLOOR_ANNOUNCER` | 90.5 | 10 | [CAL] | [0.000001, 1000000000] | Method B FLOOR for the announcer's yearly Σ stars × attendance/1000: 5% of the era's median [provisional D80]. |
+| `SCORE_FLOOR_PRESTIGE` | 44.1 | 10 | [CAL] | [0.000001, 1000000000] | Method B FLOOR for year-end Organization Prestige: 5% of the era's median [provisional D80]. |
+| `SCORE_FLOOR_PROFIT` | 6860 $ | 10 | [CAL] | [0.01, 1000000000] | Method B FLOOR for the owner's annual profit: 5% of the era's median (dollars) [provisional D80]. |
+| `SCORE_FLOOR_WRESTLER` | 3.84 | 10 | [CAL] | [0.000001, 1000000000] | Method B FLOOR for a wrestler's yearly Σ perf × attendance/1000: 5% of the era's median [provisional D80]. |
 | `PRICE_FLOOR` | 0.5 $ | 12 |  | [0.01, 100] | Lowest allowed ticket price. |
 | `PRICE_STEP` | 0.25 $ | 12 |  | [0.01, 100] | Ticket prices move in steps of this size. |
 

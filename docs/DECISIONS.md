@@ -9,7 +9,21 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 10 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: D78–D80 (step 11, scoring).** Each is implemented as its provisional rule (marked `[provisional Dxx]` in the code) and tested; the designer's answers will turn them into overrides.
+
+### Open: step 11 items
+
+**D78. The baseline without pre-simulated history** — spec §10: "Baseline X_0: the trailing 52 weeks before the career starts (from pre-simulated history); if none exists, year 1 is the baseline and scoring begins in year 2." M1a has no pre-simulated history. **Provisional:** the spec's fallback, applied per character. Staff take year 1 as the baseline; each wrestler takes his first complete year on the roster. *Measured side effect:* year 1 is a peak. The warmed-up veteran world starts above its steady state: median owner profit is $281k in year 1, $210k in year 2, then $125–150k from year 3 on, and the announcer's metric falls from 4,238 to about 2,000. So owner and announcer scores come out negative in every world (owner median −53%), while the booker's (Prestige, a growing stock) come out positive (+99%). *Alternatives:* (b) a one-year burn-in: year 1 isn't scored, year 2 is the baseline (still declining through year 5); (c) fix the starting world in calibration (step 13) so year 1 is typical, keeping the spec's rule.
+
+**D79. Which years count** — spec §10 ("flows are annual sums; Prestige is the year-end value"). **Provisional:**
+- Calendar years, closed at week 52.
+- Staff count every complete year, plus a fold's partial year. A year the run started mid-way (fixtures) is skipped.
+- A wrestler counts only calendar years he ended every week of on the roster; his first such year is his baseline.
+- The announcer's metric covers every rated match (he calls them all), no contests at their capped stars. A wrestler's covers his matches only (segments don't count).
+- Profit is the year's change in cash, everything included.
+
+**D80. FLOOR** — spec §10: "5% of the era's median value for that metric." **Provisional:** one constant per metric, set to 5% of the median measured over 12 standard-scenario worlds × 30 years (every year pooled; wrestlers: every full year): owner profit $6,860; Prestige 44.1; announcer 90.5; wrestler 3.84. They are `[CAL]` and get re-measured in calibration. *Alternative:* measure the median within each world (scores then aren't comparable across worlds).
+
 
 ### Decided by the designer: step 10 items (2026-11-28)
 
@@ -584,4 +598,13 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 - *The pool turns over.* 82% of arrivals leave unsigned: the owner signs only to fill the roster target.
 - *Booms.* "Other" recruits often hold top-quartile Star Power by year 30 (target: about 15% of signed "other" recruits reach the top quartile; measured in step 13).
 - *Speed.* 3.5 s per 30-year world on the real AI, flat over time (about 115 ms a year). Over the 1–2 s target; the optimization pass before the step-13 harness remains.
+
+### Step 11
+
+**I74. The module.** `score/method-b.ts`: `methodB` (registry entry `score.method_b`, with the brief's two cases), `scoreFloor` and `scoreboard` (every character's series and score from the world's year records). The tick keeps `World.yearToDate` (opening cash, weeks, the announcer's and each wrestler's running sums, weeks each wrestler ended on the roster) and appends a `YearRecord` to `World.years` at week 52 or a fold, with a `year_end` event carrying the staff scores so far; the week summary carries `yearEnd`. New constants `SCORE_FLOOR_PROFIT`, `SCORE_FLOOR_PRESTIGE`, `SCORE_FLOOR_ANNOUNCER`, `SCORE_FLOOR_WRESTLER`.
+
+**I75. Tests.** `test/scoring.test.ts`: the formula (the brief's 100 → 200 → 200 = 100% and 100 → 100 → 200 = 50%, floors, negative baselines); year records written only at week 52, with profit, Prestige, the announcer's and wrestlers' sums checked against the events; full-year membership; the scoreboard against hand-computed Method B; determinism; a mid-year start (not counted) and a fold (counted for staff).
+
+**I76. Calibration findings (for the calibration report).**
+- *Scores by role* (12 worlds × 30 years): owner median −53% (p10 −60%, p90 −45%); booker +99% (+51% to +185%); announcer −62%; wrestlers +36% (−28% to +113%, 600 scored careers). The owner and announcer figures reflect the year-1 peak (D78), not skill.
 
