@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v3)
+# Payoff — M1a Overrides (v4)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -88,6 +88,19 @@ A new override needs the designer's confirmation and a version bump of this file
 **O29. Debut alignment band (D31).** Each debut takes the side with the higher announcer estimate (ties toward 50/50). A batch outside 40–60% faces flips its smallest-margin wrestlers from the majority side until inside. A single debut that would breach the band takes the other side.
 
 **O30. Veteran Star Power until step 7 (D32).** Veterans start at 0 Star Power until the O9 warm-up exists. Card rank for O9 = mean of Physicality, Persona, Storytelling and the active alignment grade; percentile = rank / (n − 1).
+
+
+## Relationships (v4)
+
+**O31. Relationships begin at shared employment (D33).** Every pair of people employed by the same promotion (roster and staff) has a relationship from the week they first work together; the starting world creates all of them at week 0. Heat and cooperation memory exist only for wrestler pairs. *Settles spec §3.1 vs design doc §4.*
+
+**O32. Starting Affinity (D34).** One draw sets both directions' starting Affinity (spec §3.1's A_ij); they diverge afterward. Charisma and Ego enter as wrestlers' trait starts and staff's trait ceilings.
+
+**O33. Programs (D35).** A pair's program starts the first week they work together with none running, adds a week for each week they keep working together, and ends at a planned blowoff or after one week apart. A planned blowoff is a match the booker flags `blowoff`, allowed only on big-show and tentpole cards. A program loses E −0.4 in each week after `MAX_RUN`.
+
+**O34. Blowoff weeks (D36).** The week's chapter averages all the pair's matches that week, blowoff included; then only the blowoff spend applies. Without a blowoff, the loop spend uses the mean stars and mean finish factor of the pair's matches (non-blowoff big-show matches included).
+
+**O35. Heat update order and scope (D37).** For a pair that worked: program week → buildup → spend → staleness → same-town repeats → clamp E ≥ 0. For a pair apart: E × 0.95. Only relationships between current employees update or drift; the rest freeze.
 
 ---
 

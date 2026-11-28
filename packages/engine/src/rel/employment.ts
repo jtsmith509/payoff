@@ -40,7 +40,7 @@ export function freezeRelationship(r: Relationship): Relationship {
 /**
  * Create the missing relationships among people who share employment (spec
  * §3.1: "created at first interaction (match, segment, or shared employment)")
- * [provisional D33]. Pairs are visited in sorted order so the `relationship`
+ * [override O31]. Pairs are visited in sorted order so the `relationship`
  * stream advances deterministically. Mutates and returns `rels`.
  *
  * `newcomers`, when given, limits the scan to pairs involving at least one of

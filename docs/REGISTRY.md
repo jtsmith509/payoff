@@ -274,9 +274,9 @@ Boundary cases: 5
 
 ```
 skill = mean(Story_i, Persona_i, Story_j, Persona_j)/100;  u = clamp(0.35 + 0.30 × (skill − 0.5) × 2 + 0.18 z, 0, 1);  B = 1.02 + 0.23 u;  E = 0
-A_i←j = A_j←i = clamp(50 + 10 z′ + 0.1·(mean Charisma − 50) − 0.1·(mean Ego − 50))  (one z′ for both directions [provisional D34])
+A_i←j = A_j←i = clamp(50 + 10 z′ + 0.1·(mean Charisma − 50) − 0.1·(mean Ego − 50))  (one z′ for both directions [override O32])
 C_i←j = DoBusiness_j / 100;  heat and cooperation memory exist for wrestler pairs only
-created when two characters first share employment or interact [provisional D33]
+created when two characters first share employment or interact [override O31]
 ```
 
 Constants: none.

@@ -68,7 +68,7 @@ export function startingAffinity(meanCharisma: number, meanEgo: number, z: numbe
 /**
  * Create a relationship. Draws (stream: relationship): the heat z (wrestler
  * pairs only), then the Affinity z, which both directions share at creation
- * [provisional D34]. Cooperation memory C_i←j = DoBusiness_j / 100 (wrestler pairs).
+ * [override O32]. Cooperation memory C_i←j = DoBusiness_j / 100 (wrestler pairs).
  */
 export function createRelationship(input: CreateInput, rng: RngSource): Relationship {
   const [lo, hi] = input.a.id < input.b.id ? [input.a, input.b] : [input.b, input.a];
@@ -98,9 +98,9 @@ export const createEntry = defineEntry<{ story: [number, number]; persona: [numb
   description: 'Creates a relationship at first interaction: a heat Base above 1 from both wrestlers\' storytelling and persona plus natural chemistry, a starting Affinity, and private trust set to each other\'s Do Business.',
   formulaText: [
     'skill = mean(Story_i, Persona_i, Story_j, Persona_j)/100;  u = clamp(0.35 + 0.30 × (skill − 0.5) × 2 + 0.18 z, 0, 1);  B = 1.02 + 0.23 u;  E = 0',
-    'A_i←j = A_j←i = clamp(50 + 10 z′ + 0.1·(mean Charisma − 50) − 0.1·(mean Ego − 50))  (one z′ for both directions [provisional D34])',
+    'A_i←j = A_j←i = clamp(50 + 10 z′ + 0.1·(mean Charisma − 50) − 0.1·(mean Ego − 50))  (one z′ for both directions [override O32])',
     'C_i←j = DoBusiness_j / 100;  heat and cooperation memory exist for wrestler pairs only',
-    'created when two characters first share employment or interact [provisional D33]',
+    'created when two characters first share employment or interact [override O31]',
   ].join('\n'),
   constants: [],
   compute: (i, _c: Constants, rng?: RngSource) => {
@@ -301,12 +301,12 @@ export interface HeatWeekResult {
 
 /**
  * One week of heat for a wrestler pair (spec §3.2; brief §3a: one update per
- * pair per week). Order [provisional D36, D37]:
+ * pair per week). Order [overrides O34, O35]:
  *  1. worked (a match or segment): program starts or adds a week;
  *     buildup from the week's chapter; then spend: the blowoff spend if a
  *     planned blowoff was worked, otherwise the loop spend over the other matches;
  *     then staleness (programs past MAX_RUN), same-town repeats; a blowoff ends the program
- *  2. apart: E × 0.95 and the program ends (the booker moved on) [provisional D35]
+ *  2. apart: E × 0.95 and the program ends (the booker moved on) [override O33]
  * A week whose matches have no star rating yet (before step 5) skips buildup and
  * spend but still counts as worked.
  */

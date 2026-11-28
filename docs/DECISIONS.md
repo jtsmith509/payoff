@@ -9,41 +9,39 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D33–D37** (raised in step 4; provisional rules are in place and tested). Everything through step 3 has been decided by the designer (2026-11-27 and 2026-11-28).
+**Open items: none.** Everything raised through step 4 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
-### Open: raised in step 4 (provisional rules in place)
+### Decided by the designer: step 4 items (2026-11-28)
 
-**D33. When relationships are created** — spec §3.1, design doc §4. *Affects Affinity before first meetings, and the relationship stream.*
-- Ambiguity: spec §3.1 says a relationship is created "at first interaction (match, segment, or shared employment)"; the design doc says "no value exists until two characters first interact".
-- Options: (a) at shared employment: every pair of employees (roster + owner, booker, announcer) has a record from the week they first work for the same promotion; (b) only at a first match or segment between the pair; (c) wrestler pairs at first match, staff–wrestler pairs at shared employment.
-- Provisional: (a), as spec §3.1 lists it. The starting world creates all 136 pairs at week 0; later hires get theirs at the start of their first week. Heat and cooperation memory exist only for wrestler pairs (the formulas use wrestler grades and Do Business). Staff pairs carry Affinity, which §4.5 and §4.9 need (promoter toward announcer, booker and owner toward an offender).
+All five confirmed the provisional rule already implemented and tested in step 4, so no code changed.
 
-**D34. Starting Affinity in each direction** — spec §3.1, §3.3. *Affects cooperation (§4.4) from step 5.*
-- Ambiguity: §3.1 gives one starting value "A_ij", but Affinity is per direction (A_i←j).
-- Options: (a) one draw shared by both directions; (b) an independent draw per direction.
-- Provisional: (a). Directions diverge from the first match (§3.3) and the weekly random walk. Charisma and Ego come from wrestlers' trait starts and staff's trait ceilings (O24, O26).
+**D33. When relationships are created** — spec §3.1, design doc §4.
+**Decision:** at shared employment. Every pair of people employed by the same promotion (wrestlers plus owner, booker and announcer) gets a record in the week they first work together: 136 pairs in the starting world, created at week 0. Heat and cooperation memory exist for wrestler pairs only; staff pairs carry Affinity. → override O31.
 
-**D35. What a "program" is** — spec §3.2 (staleness, planned blowoff), §7.2. *Affects heat staleness and blowoffs.*
-- Ambiguity: staleness counts "a program running more than MAX_RUN weeks without a blowoff", and spend distinguishes a "planned blowoff (big show, program ending)", but the spec doesn't define when a program starts or ends. The booker will manage programs from step 8.
-- Provisional:
-  - A pair's program starts the first week they work a match (or segment) together with no program running, and adds a week each week they work together.
-  - It ends at a planned blowoff, or after a week apart (the booker moved on).
-  - A blowoff is a match the booker flags `blowoff: true`, allowed only on big-show and tentpole cards.
-  - Staleness (−0.4) applies in every week after week 10 of a program.
+**D34. Starting Affinity in each direction** — spec §3.1, §3.3.
+**Decision:** both directions start equal (one draw), then diverge through matches and the weekly random walk. Charisma and Ego come from wrestlers' trait starts and staff's trait ceilings. → override O32.
 
-**D36. A week with both loop matches and a blowoff** — spec §3.2, brief §3a. *Affects heat.*
-- Brief §3a says "buildup first, then the blowoff spend".
-- Provisional:
-  - The week's chapter uses the average stars of *all* the pair's matches that week, the blowoff included.
-  - Then only the blowoff spend applies; there is no separate loop spend that week.
-  - In a week without a blowoff, the loop spend uses the average stars and average finish factor of the pair's matches; a non-blowoff big-show match counts with the loop matches.
+**D35. What a program is** — spec §3.2, §7.2.
+**Decision:**
+- A program starts the first week a pair works together with none running and adds a week each week they keep working together.
+- It ends at a planned blowoff (`blowoff: true`, big-show and tentpole cards only) or after one week apart.
+- Staleness (−0.4) applies every week after week 10.
 
-**D37. Order within the weekly heat update, and who drifts** — spec §3.2–3.3. *Affects heat and Affinity.*
-- Provisional order for a pair that worked: program week → buildup → spend → staleness → same-town repeat (−0.25 each) → clamp E ≥ 0. A pair that didn't work: E × 0.95, then clamp.
-- Only relationships between current employees update or drift; a retired or departed wrestler's relationships freeze.
-- Affinity and cooperation memory from match choices are applied at end of week in match order (brief §3a); Affinity drift happens in weekly drift, after the fold check.
+→ override O33.
+
+**D36. A week with loop matches and a blowoff** — spec §3.2, brief §3a.
+**Decision:** the chapter averages the stars of all the pair's matches that week, blowoff included; then only the blowoff spend applies. In weeks without a blowoff, the loop spend uses the average stars and average finish factor of the pair's matches, with non-blowoff big-show matches included. → override O34.
+
+**D37. Update order and who drifts** — spec §3.2–3.3.
+**Decision:**
+- A pair that worked: program week → buildup → spend → staleness → same-town repeat (−0.25 each) → clamp E ≥ 0.
+- A pair apart: E × 0.95.
+- Only relationships between current employees update or drift; a departed or retired wrestler's relationships freeze until he returns.
+- Match-choice Affinity and memory updates apply at end of week in match order; Affinity drift happens in weekly drift.
+
+→ override O35.
 
 ### Decided by the designer: step 3 items (2026-11-28)
 
