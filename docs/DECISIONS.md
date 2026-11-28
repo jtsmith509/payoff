@@ -9,9 +9,41 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 3 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: D33–D37** (raised in step 4; provisional rules are in place and tested). Everything through step 3 has been decided by the designer (2026-11-27 and 2026-11-28).
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
+
+### Open: raised in step 4 (provisional rules in place)
+
+**D33. When relationships are created** — spec §3.1, design doc §4. *Affects Affinity before first meetings, and the relationship stream.*
+- Ambiguity: spec §3.1 says a relationship is created "at first interaction (match, segment, or shared employment)"; the design doc says "no value exists until two characters first interact".
+- Options: (a) at shared employment: every pair of employees (roster + owner, booker, announcer) has a record from the week they first work for the same promotion; (b) only at a first match or segment between the pair; (c) wrestler pairs at first match, staff–wrestler pairs at shared employment.
+- Provisional: (a), as spec §3.1 lists it. The starting world creates all 136 pairs at week 0; later hires get theirs at the start of their first week. Heat and cooperation memory exist only for wrestler pairs (the formulas use wrestler grades and Do Business). Staff pairs carry Affinity, which §4.5 and §4.9 need (promoter toward announcer, booker and owner toward an offender).
+
+**D34. Starting Affinity in each direction** — spec §3.1, §3.3. *Affects cooperation (§4.4) from step 5.*
+- Ambiguity: §3.1 gives one starting value "A_ij", but Affinity is per direction (A_i←j).
+- Options: (a) one draw shared by both directions; (b) an independent draw per direction.
+- Provisional: (a). Directions diverge from the first match (§3.3) and the weekly random walk. Charisma and Ego come from wrestlers' trait starts and staff's trait ceilings (O24, O26).
+
+**D35. What a "program" is** — spec §3.2 (staleness, planned blowoff), §7.2. *Affects heat staleness and blowoffs.*
+- Ambiguity: staleness counts "a program running more than MAX_RUN weeks without a blowoff", and spend distinguishes a "planned blowoff (big show, program ending)", but the spec doesn't define when a program starts or ends. The booker will manage programs from step 8.
+- Provisional:
+  - A pair's program starts the first week they work a match (or segment) together with no program running, and adds a week each week they work together.
+  - It ends at a planned blowoff, or after a week apart (the booker moved on).
+  - A blowoff is a match the booker flags `blowoff: true`, allowed only on big-show and tentpole cards.
+  - Staleness (−0.4) applies in every week after week 10 of a program.
+
+**D36. A week with both loop matches and a blowoff** — spec §3.2, brief §3a. *Affects heat.*
+- Brief §3a says "buildup first, then the blowoff spend".
+- Provisional:
+  - The week's chapter uses the average stars of *all* the pair's matches that week, the blowoff included.
+  - Then only the blowoff spend applies; there is no separate loop spend that week.
+  - In a week without a blowoff, the loop spend uses the average stars and average finish factor of the pair's matches; a non-blowoff big-show match counts with the loop matches.
+
+**D37. Order within the weekly heat update, and who drifts** — spec §3.2–3.3. *Affects heat and Affinity.*
+- Provisional order for a pair that worked: program week → buildup → spend → staleness → same-town repeat (−0.25 each) → clamp E ≥ 0. A pair that didn't work: E × 0.95, then clamp.
+- Only relationships between current employees update or drift; a retired or departed wrestler's relationships freeze.
+- Affinity and cooperation memory from match choices are applied at end of week in match order (brief §3a); Affinity drift happens in weekly drift, after the fold check.
 
 ### Decided by the designer: step 3 items (2026-11-28)
 
@@ -258,3 +290,21 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 **I37. Development and aging built now.** `dev.wrestler` (§6.1 drivers) and `dev.physicality_aging` (§2.3, O8) are registry entries used by the veteran fast-forward; step 7 reuses them in the live simulation.
 
 **I38. Names.** Fictional first and last names from fixed lists (86 × 80 combinations), drawn without repeats within a world. Two wrestlers can share a surname.
+
+### Step 4
+
+**I39. Relationships live in `/rel`.** `rel/relationships.ts` (formulas and registry entries) and `rel/employment.ts` (creation at shared employment, lookup). The brief's layout sketch has no relationships folder; they don't fit `/sim` or `/dev` cleanly.
+
+**I40. Relationship storage (performance).**
+- `World.relationships` is an array sorted by pair key, looked up with `findRelationship` (binary search), not a key → record object.
+- Per-direction values are fixed fields (`affinity.a` / `.b`, `.a` = the lower ID's), read with `affinityOf` / `coopOf`.
+- Reason: V8 handles objects with 100+ string keys, and objects keyed by character IDs, as slow dictionaries. Those were most of the tick's cost.
+- The week's frozen relationships reach hooks as a `ReadonlyMap` by pair key.
+- New relationships are created only for newly employed people (a full pass only if the world has none yet).
+- Measured: a 30-year run (stand-in match model with stars and choices) went from 1.31 s to about 0.41 s warm (0.6 s cold).
+
+**I41. Weeks without star ratings.** Until the match model (step 5) supplies `starsRaw`, a pair's week skips heat buildup and spend but still counts as worked: the program continues, there's no apart decay, and staleness applies. The `heat` event says `rated: false`. Affinity and cooperation memory update only when a match outcome includes per-phase `choices`.
+
+**I42. New event types.** `program_start`, `heat` (one per pair that worked: E before/after, chapter, spend, staleness), `blowoff` (the brief's "feud blowoff") and `program_end` (apart). Relationship creation emits no event (136 at week 0).
+
+**I43. Calibration note (not a decision).** The spec's strength target says six weeks of "average chapters" at B = 1.10 reach E ≈ 5.7 (Heat ≈ 1.72). That needs chapter ≈ 1.0, for example 3★ matches plus a segment. An ordinary 2★ loop week without a segment gives chapter 0.64, and six such weeks reach E ≈ 4.3 (Heat ≈ 1.50, ≈ +18% match quality, ≈ +32% draw). The calibration report should check which one the target means; the test uses chapter 1.0, which reproduces the spec's numbers exactly.

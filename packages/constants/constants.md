@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `94c2fb6e2e59e3510df7eec66f74d9ebcba07033cb9b9756c3daaaa82f3449a1`
+Constants hash: `1bcee4cd007a0c4fc2084c3cae5c9ece315202314d667756044a03d8bddd86ec`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -19,6 +19,10 @@ Constants hash: `94c2fb6e2e59e3510df7eec66f74d9ebcba07033cb9b9756c3daaaa82f3449a
 | `PHYS_AGING_LATE_RATE` | 1.5 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_LATE_AGE. |
 | `PHYS_AGING_RATE` | 1 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_START_AGE. |
 | `PHYS_AGING_START_AGE` | 32 years | 2.3 | [CAL] | [0, 100] | Age at which the Physicality ceiling starts to decline. |
+| `HEAT_E_MAX` | 8 | 3.2 | [CAL] | [0.01, 100] | Asymptote of the heat exponent E: buildup shrinks as E nears it. |
+| `HEAT_G` | 1.5 | 3.2 | [CAL] | [0, 20] | Weekly heat buildup rate G (the E increment at E = 0, average planning, chapter 1). |
+| `HEAT_R_MIN` | 0.5 | 3.2 |  | [0, 1] | Minimum share of heat a planned blowoff spends, before the finish factor. |
+| `MAX_RUN` | 10 weeks | 3.2 |  | [1, 520] integer | Weeks a program can run without a blowoff before it goes stale. |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
 | `W_POS_FOURTH` | 0.3 | 5.2 |  | [0, 5] | Card-position weight of the fourth match from the top. |
 | `W_POS_MAIN` | 1 | 5.2 |  | [0, 5] | Card-position weight of the main event (appeal and payoff split). |

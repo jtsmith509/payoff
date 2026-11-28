@@ -12,6 +12,7 @@ import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './de
 import { drawName } from './names';
 import { STANDARD_LOOP } from './towns';
 import { fastForwardVeteran } from './veteran';
+import { byKey, employees, ensureRelationships } from '../rel/employment';
 
 /**
  * The starting world (brief §1: one promotion, five towns, a roster, staff, a
@@ -26,6 +27,7 @@ import { fastForwardVeteran } from './veteran';
  *  4. fast-forward each veteran through his years worked (development)
  *  5. veteran Star Power = 200 × typical_weekly_gain × card_rank_percentile (O9)
  *  6. promotion: standard loop, STARTING_CASH, PRICE_REF, dials normal; empty talent pool
+ *  7. relationships among everyone employed together (relationship), spec §3.1
  */
 export const OWNER_ARCHETYPES: readonly OwnerArchetype[] = ['old_schooler', 'money_man', 'showman', 'expansionist'];
 export const STANDARD_SCENARIO = 'standard-1950s';
@@ -150,6 +152,11 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     ticketPrice: cents(toCents(c.PRICE_REF)),
   };
 
+  // 7. relationships at shared employment (§3.1)
+  const byId = Object.fromEntries(characters.map((ch) => [ch.id, ch]));
+  const wById = Object.fromEntries(roster.map((w) => [w.id, w]));
+  const relationships = [...ensureRelationships(new Map(), employees(promotion), byId, wById, week, rng.relationship).values()].sort(byKey);
+
   return createWorld(identity, {
     week,
     towns: STANDARD_LOOP,
@@ -158,6 +165,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     promotion,
     talentPool: [],
     estimates: book.toRecord(),
+    relationships,
     rng: snapshotStreams(rng),
     nextCharacterSeq: seq,
   });

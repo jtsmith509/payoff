@@ -30,3 +30,6 @@ export * from './gen/veteran';
 export * from './gen/world';
 export * from './dev/development';
 export * from './ai/announcer';
+export * from './sim/phases';
+export * from './rel/relationships';
+export * from './rel/employment';

@@ -111,6 +111,12 @@ export const CONSTANT_SCHEMA = {
   PHYS_AGING_RATE: { section: '2.3', cal: true, description: 'Yearly Physicality-ceiling decline from PHYS_AGING_START_AGE.', min: 0, max: 20, unit: 'per year' },
   PHYS_AGING_LATE_AGE: { section: '2.3', cal: true, description: 'Age at which the decline speeds up.', min: 0, max: 100, unit: 'years' },
   PHYS_AGING_LATE_RATE: { section: '2.3', cal: true, description: 'Yearly Physicality-ceiling decline from PHYS_AGING_LATE_AGE.', min: 0, max: 20, unit: 'per year' },
+
+  // ---- §3 relationships ------------------------------------------------------
+  HEAT_G: { section: '3.2', cal: true, description: 'Weekly heat buildup rate G (the E increment at E = 0, average planning, chapter 1).', min: 0, max: 20 },
+  HEAT_E_MAX: { section: '3.2', cal: true, description: 'Asymptote of the heat exponent E: buildup shrinks as E nears it.', min: 0.01, max: 100 },
+  HEAT_R_MIN: { section: '3.2', cal: false, description: 'Minimum share of heat a planned blowoff spends, before the finish factor.', min: 0, max: 1 },
+  MAX_RUN: { section: '3.2', cal: false, description: 'Weeks a program can run without a blowoff before it goes stale.', min: 1, max: 520, integer: true, unit: 'weeks' },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;

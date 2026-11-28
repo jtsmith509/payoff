@@ -149,6 +149,8 @@ export interface MatchBooking {
   readonly plannedWinner: string;
   readonly finish: FinishType;
   readonly minutes: number;
+  /** The planned blowoff of this pair's program (spec §3.2). Only on big-show and tentpole cards. */
+  readonly blowoff?: boolean;
 }
 
 export interface Card {
@@ -164,6 +166,9 @@ export interface WeekCards {
   readonly big?: Card;
 }
 
+/** One wrestler's choice in each of the four phases (opening, heat, comeback, finish): true = cooperate. */
+export type PhaseChoices = readonly [boolean, boolean, boolean, boolean];
+
 /** What actually happened in a match. `winnerId` is null for a no contest. */
 export interface MatchOutcome {
   readonly winnerId: string | null;
@@ -171,4 +176,40 @@ export interface MatchOutcome {
   readonly minutes: number;
   /** Unrounded star rating; null until the match model exists (step 5). */
   readonly starsRaw: number | null;
+  /** Each wrestler's per-phase choices, keyed by wrestler ID; absent until the match model exists (step 5). */
+  readonly choices?: Readonly<Record<string, PhaseChoices>>;
+}
+
+// ---- relationships (spec §3) -----------------------------------------------
+
+/** A per-direction value: `a` held by the pair's lower ID, `b` by the higher. */
+export interface PairValues {
+  readonly a: number;
+  readonly b: number;
+}
+
+/**
+ * One record per pair, keyed by the sorted pair of IDs (brief §3.6). Created at
+ * first interaction (spec §3.1). Per-direction values have fixed fields: `.a` is
+ * held by the lower ID toward the higher, `.b` the reverse. So `affinity.a` is
+ * A_a←b (a's affinity toward b) and `coopMemory.a` is C_a←b (a's memory of b's
+ * cooperation). Use `affinityOf` / `coopOf` to read by holder ID.
+ */
+export interface Relationship {
+  readonly key: string;
+  /** The lower ID. */
+  readonly a: string;
+  /** The higher ID. */
+  readonly b: string;
+  readonly createdWeek: number;
+  /** Wrestler pairs only: Heat = base ^ exponent (spec §3.2). Null when either side is not a wrestler. */
+  readonly heat: { readonly base: number; readonly exponent: number } | null;
+  readonly affinity: PairValues;
+  /** Wrestler pairs only. */
+  readonly coopMemory: PairValues | null;
+  /** The pair's current program: the week it started and how many weeks it has run. */
+  readonly program: { readonly startWeek: number; readonly weeks: number } | null;
+  /** Weeks left in a double-cross story angle (spec §4.13; step 9). */
+  readonly storyAngleWeeksLeft: number;
+  readonly lastWorkedWeek: number | null;
 }

@@ -19,7 +19,11 @@ export type EventType =
   | 'roster_shortage'
   | 'night_settled'
   | 'week_settled'
-  | 'fold';
+  | 'fold'
+  | 'program_start'
+  | 'heat'
+  | 'blowoff'
+  | 'program_end';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */
