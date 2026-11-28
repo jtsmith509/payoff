@@ -43,3 +43,13 @@ A letter-graded "talent scout" / "talent recognition" skill that reduces the fog
   - how "proved right" is judged, and over what horizon (ceilings reveal slowly);
   - whether it can be gamed;
   - how it interacts with Talent Evaluation (replace it, or sit on top of it).
+
+## 5. Hosting a playable demo (raised 2026-11-28)
+
+The engine is pure TypeScript with no file, network or clock access, so it can run entirely in the visitor's browser: a 30-year world takes about 3 s, a single year about 0.1 s. A demo needs no server.
+
+- **Front end (to build):** a simple page that shows a week's cards and results, the books and the year-end scores. Run the simulation in a web worker so the page stays responsive. Save games in the browser (IndexedDB); a demo needs no accounts.
+- **Static hosting (free):** Cloudflare Pages is the first choice (free, deploys from a private GitHub repo, free `*.pages.dev` address, custom domain optional). Netlify and Vercel offer similar free tiers. GitHub Pages is free only for public repos.
+- **Prerequisite:** the code in a GitHub repo (in progress).
+- **Quickest share:** a demo built as a single page can be published as a private claude.ai page and shared by link.
+- **Later, if needed:** a custom domain (about $10–15 a year); a backend (e.g. Supabase's free tier) only for shared leaderboards or accounts.
