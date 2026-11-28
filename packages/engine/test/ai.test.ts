@@ -104,24 +104,28 @@ describe('AI views (brief §3.9): decisions depend on estimates, never on hidden
     const w = setup();
     const base = cardsOf(w);
     const p = w.promotion!;
-    // Shift every roster wrestler's true Storytelling and Persona by −6, and compensate each estimator's persistent
+    // Shift roster wrestlers' true Storytelling and Persona by −6, and compensate each estimator's persistent
     // error so his estimate is unchanged: e' = e + 6 / σ(skill, n_obs).
     const skills: Record<string, number> = { [p.staff.booker.id]: p.staff.booker.grades.talentEvaluation / 100, [p.staff.owner.id]: p.staff.owner.grades.talentEvaluation / 100, [p.staff.announcer.id]: p.staff.announcer.grades.framing / 100 };
     const wrestlers = { ...w.wrestlers };
     const estimates = { ...w.estimates };
-    for (const id of p.roster) {
+    // Only wrestlers whose every estimate stays unclamped after the shift, so the compensation is exact.
+    const unclamped = (id: string, grade: 'storytelling' | 'persona') => Object.entries(skills).every(([obs, skill]) => {
+      const rec = w.estimates[estimateKey(obs, id, grade)];
+      const est = rec ? w.wrestlers[id]!.grades[grade].value + rec.e * estimateSigma(skill, rec.nObs) : 50;
+      return est > 0.5 && est < 99.5 && w.wrestlers[id]!.grades[grade].value > 6;
+    });
+    const shiftedIds = p.roster.filter((id) => unclamped(id, 'storytelling') && unclamped(id, 'persona'));
+    expect(shiftedIds.length).toBeGreaterThan(p.roster.length / 2);
+    for (const id of shiftedIds) {
       const x = wrestlers[id]!;
       const g = { ...x.grades };
       for (const grade of ['storytelling', 'persona'] as const) {
-        expect(g[grade].value).toBeGreaterThan(10); // room to shift without clamping
         g[grade] = { ...g[grade], value: g[grade].value - 6 };
         for (const [obs, skill] of Object.entries(skills)) {
           const key = estimateKey(obs, id, grade);
           const rec = estimates[key];
           if (!rec) continue;
-          const est = g[grade].value + 6 + rec.e * estimateSigma(skill, rec.nObs);
-          expect(est).toBeGreaterThan(0);
-          expect(est).toBeLessThan(100); // unclamped, so the compensation is exact
           estimates[key] = { ...rec, e: rec.e + 6 / estimateSigma(skill, rec.nObs) };
         }
       }

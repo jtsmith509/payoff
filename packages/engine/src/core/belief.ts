@@ -78,6 +78,19 @@ export class EstimateBook {
     }
   }
 
+  /**
+   * Drop every record about someone who has left the territory (as the target, or either side of a pair target
+   * `a&b`): nobody estimates them again, so the records only cost time [override O75].
+   */
+  forget(gone: ReadonlySet<string>): void {
+    if (gone.size === 0) return;
+    for (const key of [...this.recs.keys()]) {
+      const target = key.slice(key.indexOf('|') + 1, key.lastIndexOf('|'));
+      const amp = target.indexOf('&');
+      if (amp < 0 ? gone.has(target) : gone.has(target.slice(0, amp)) || gone.has(target.slice(amp + 1))) this.recs.delete(key);
+    }
+  }
+
   /** Snapshot sorted by key, for the world state (assumes the initial records were in key order, as every snapshot is). */
   toRecord(): Record<string, EstimateRecord> {
     const entries = [...this.recs.entries()];

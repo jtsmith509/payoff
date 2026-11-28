@@ -1,6 +1,6 @@
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
-import type { Character, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
+import type { Character, PastProspect, PoolEntry, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
 import type { EstimateRecord } from '../core/belief';
 
 /**
@@ -28,8 +28,13 @@ export interface World {
   readonly characters: Readonly<Record<string, Character>>;
   /** Wrestler state for every character who has wrestled, keyed by character ID. */
   readonly wrestlers: Readonly<Record<string, WrestlerState>>;
+  /**
+   * Prospects who left unsigned, oldest first (spec §9). Kept out of `characters` and `wrestlers` so the live
+   * maps stay small (copying a large object every week dominated the tick) [override O75].
+   */
+  readonly pastProspects: readonly PastProspect[];
   /** Unsigned prospects available to sign (spec §9; arrivals from step 10). */
-  readonly talentPool: readonly string[];
+  readonly talentPool: readonly PoolEntry[];
   /** Persistent estimate errors per (observer, target, attribute) (spec §1.6). */
   readonly estimates: Readonly<Record<string, EstimateRecord>>;
   /**
@@ -51,7 +56,7 @@ export interface Territory {
   readonly characters?: readonly Character[];
   readonly wrestlers: readonly WrestlerState[];
   readonly promotion: Omit<Promotion, 'prestige' | 'rosterPrecedent'> & Partial<Pick<Promotion, 'prestige' | 'rosterPrecedent'>>;
-  readonly talentPool?: readonly string[];
+  readonly talentPool?: readonly PoolEntry[];
   readonly estimates?: Readonly<Record<string, EstimateRecord>>;
   readonly relationships?: readonly Relationship[];
   /** Overrides the shell's RNG state (generation advances the streams before week 0). */
@@ -79,6 +84,7 @@ export function createWorldShell(identity: RunIdentity): World {
     characters: Object.freeze({}),
     wrestlers: Object.freeze({}),
     talentPool: Object.freeze([]),
+    pastProspects: Object.freeze([]),
     estimates: Object.freeze({}),
     relationships: Object.freeze([]),
     nextCharacterSeq: 1,
@@ -115,7 +121,7 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
     towns: Object.freeze(territory.towns.map((t) => Object.freeze({ buzz: 0, popularity: 50, ...t }))),
     characters: Object.freeze(characters),
     wrestlers: Object.freeze(wrestlers),
-    talentPool: Object.freeze([...(territory.talentPool ?? [])].sort()),
+    talentPool: deepFreezeCopy([...(territory.talentPool ?? [])].sort((x, y) => (x.id < y.id ? -1 : 1))),
     estimates: Object.freeze({ ...(territory.estimates ?? {}) }),
     relationships: deepFreezeCopy([...(territory.relationships ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,

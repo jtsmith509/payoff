@@ -44,7 +44,7 @@ const W = (id: string, name: string, alignment: 'face' | 'heel', starPower: numb
   id, name, alignment, starPower,
   grades: { physicality: G(50), persona: G(50), storytelling: G(50), face: G(alignment === 'face' ? 55 : 35), heel: G(alignment === 'heel' ? 55 : 35) },
   longevity: 60, longevityStart: 60, promoterLoyalty: 50, doBusiness: 70, refusalPrecedent: 0,
-  status: 'active', suspendedWeeksLeft: 0, pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500, recentNights: [5, 5, 5, 5],
+  status: 'active', suspendedWeeksLeft: 0, pendingRetirement: false, pendingDeparture: false, weeksUnbooked: 0, careerMatches: 500, lifetimeAppearances: 500, recentNights: [5, 5, 5, 5],
 });
 
 export const WRESTLERS: readonly WrestlerState[] = [
@@ -91,11 +91,19 @@ export const PROMOTION: Omit<Promotion, 'prestige' | 'rosterPrecedent'> = {
   ticketPrice: cents(150),
 };
 
-export function fixtureWorld(opts: { week?: number; seed?: number; wrestlers?: readonly WrestlerState[]; promotion?: Partial<Promotion> } = {}): World {
+export interface FixtureProspect { readonly character: Character; readonly wrestler: WrestlerState; readonly arrivedWeek: number }
+
+export function fixtureWorld(opts: { week?: number; seed?: number; wrestlers?: readonly WrestlerState[]; promotion?: Partial<Promotion>; pool?: readonly FixtureProspect[] } = {}): World {
   const wrestlers = opts.wrestlers ?? WRESTLERS;
+  const pool = opts.pool ?? [];
   return createWorld(
     { seed: opts.seed ?? 1950, scenarioId: 'fixture-territory', engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) },
-    { week: opts.week ?? 22, towns: TOWNS, characters: CHARACTERS, wrestlers, promotion: { ...PROMOTION, roster: wrestlers.map((w) => w.id), ...opts.promotion } },
+    {
+      week: opts.week ?? 22, towns: TOWNS, characters: [...CHARACTERS, ...pool.map((p) => p.character)], wrestlers: [...wrestlers, ...pool.map((p) => p.wrestler)],
+      promotion: { ...PROMOTION, roster: wrestlers.map((w) => w.id), ...opts.promotion },
+      talentPool: pool.map((p) => ({ id: p.wrestler.id, arrivedWeek: p.arrivedWeek })),
+      nextCharacterSeq: 100,
+    },
   );
 }
 

@@ -74,6 +74,11 @@ export function generateCharacter(input: { id: string; name: string; source: Cha
   };
 }
 
+/** A character's stable ID from the world's sequence number: C0001, C0002, … */
+export function characterId(seq: number): string {
+  return `C${String(seq).padStart(4, '0')}`;
+}
+
 export function ageAt(ch: Pick<Character, 'birthWeek'>, week: number): number {
   return (week - ch.birthWeek) / 52;
 }
