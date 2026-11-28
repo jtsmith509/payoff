@@ -70,6 +70,9 @@ describe('constants loader and validation (brief §4)', () => {
       ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.002,
       // §10 scoring FLOORs: 5% of the era's measured median (D80)
       SCORE_FLOOR_PROFIT: 6860, SCORE_FLOOR_PRESTIGE: 44.1, SCORE_FLOOR_ANNOUNCER: 90.5, SCORE_FLOOR_WRESTLER: 3.84,
+      // §5.4, §4.8, §5.8 buzz, finish crowd costs and popularity; dirty/DQ costs and reversion tuned (O83)
+      BUZZ_RETENTION: 0.85, BUZZ_STARS_WEIGHT: 0.05, BUZZ_STARS_PIVOT: 2, FINISH_COST_DIRTY: 0.003, FINISH_COST_DQ: 0.006, FINISH_COST_NO_CONTEST: 0.1, PLUG_VALUE: 0.02,
+      POP_BUZZ_WEIGHT: 1.5, POP_REVERSION: 0.02, POP_NOISE: 0.2,
     });
   });
 

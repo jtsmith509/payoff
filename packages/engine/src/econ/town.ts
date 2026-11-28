@@ -9,13 +9,13 @@ import type { FinishType } from '../model/types';
  * week, even without a show (buzz still decays).
  */
 
-/** Crowd (buzz) cost of a finish (spec §4.8): clean 0 · dirty −0.015 · DQ −0.03 · no contest −0.10 × (1 − 0.4 × DamageControl/100). */
-export function finishCrowdCost(finish: FinishType | 'no_contest', damageControl: number): number {
+/** Crowd (buzz) cost of a finish (spec §4.8): clean 0 · dirty −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100). */
+export function finishCrowdCost(finish: FinishType | 'no_contest', damageControl: number, c: Constants): number {
   switch (finish) {
     case 'clean': return 0;
-    case 'dirty': return -0.015;
-    case 'dq': return -0.03;
-    case 'no_contest': return -0.1 * (1 - 0.4 * (clamp(damageControl, 0, 100) / 100));
+    case 'dirty': return -c.FINISH_COST_DIRTY;
+    case 'dq': return -c.FINISH_COST_DQ;
+    case 'no_contest': return -c.FINISH_COST_NO_CONTEST * (1 - 0.4 * (clamp(damageControl, 0, 100) / 100));
   }
 }
 
@@ -44,20 +44,20 @@ export interface BuzzInput {
  * plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town's show [override O45];
  * clamp to [−1, 1]. A town without a show only decays. A show with no rated match adds no stars term.
  */
-export function nextBuzz(i: BuzzInput): number {
-  let b = 0.85 * i.buzz;
+export function nextBuzz(i: BuzzInput, c: Constants): number {
+  let b = c.BUZZ_RETENTION * i.buzz;
   const s = i.show;
   if (s) {
-    if (s.stars.length > 0) b += 0.05 * (s.stars.reduce((x, y) => x + y, 0) / s.stars.length - 2) * s.occupancy;
-    for (const f of s.finishes) b += finishCrowdCost(f, i.damageControl);
-    if (s.boothPhases > 0) b += 0.02 * (clamp(i.credibility, 0, 100) / 100) * (s.sells / s.boothPhases);
+    if (s.stars.length > 0) b += c.BUZZ_STARS_WEIGHT * (s.stars.reduce((x, y) => x + y, 0) / s.stars.length - c.BUZZ_STARS_PIVOT) * s.occupancy;
+    for (const f of s.finishes) b += finishCrowdCost(f, i.damageControl, c);
+    if (s.boothPhases > 0) b += c.PLUG_VALUE * (clamp(i.credibility, 0, 100) / 100) * (s.sells / s.boothPhases);
   }
   return clamp(b, -1, 1);
 }
 
-/** Pop ← clamp(Pop + 1.5 × buzz + events − 0.005 × (Pop − 50) + 0.2 × z, 0, 100), using this week's updated buzz. */
-export function nextPopularity(popularity: number, buzz: number, events: number, z: number): number {
-  return clamp(popularity + 1.5 * buzz + events - 0.005 * (popularity - 50) + 0.2 * z, 0, 100);
+/** Pop ← clamp(Pop + POP_BUZZ_WEIGHT × buzz + events − POP_REVERSION × (Pop − 50) + POP_NOISE × z, 0, 100), using this week's updated buzz. */
+export function nextPopularity(popularity: number, buzz: number, events: number, z: number, c: Constants): number {
+  return clamp(popularity + c.POP_BUZZ_WEIGHT * buzz + events - c.POP_REVERSION * (popularity - 50) + c.POP_NOISE * z, 0, 100);
 }
 
 const show = (p: Partial<TownShowWeek>): TownShowWeek => ({ stars: [2, 2, 2], occupancy: 0.6, finishes: ['clean', 'clean', 'clean'], boothPhases: 12, sells: 0, ...p });
@@ -67,18 +67,18 @@ export const buzzEntry = defineEntry<BuzzInput, number>({
   specSection: '5.4',
   description: 'How last week felt in a town: good matches in a full house raise buzz, screwy finishes and no contests cost it, the announcer\'s plugs add a little, and it fades 15% a week.',
   formulaText: [
-    'buzz_m ← 0.85 × buzz_m + 0.05 × (avg_stars_town_week − 2.0) × occupancy + Σ finish crowd costs + plug_value;  clamp [−1, 1]',
-    'finish crowd cost: clean 0 · dirty −0.015 · DQ −0.03 · no contest −0.10 × (1 − 0.4 × DamageControl/100)',
-    'plug_value = 0.02 × (Credibility/100) × (sells / phases called) at that town\'s show  [override O45]',
+    'buzz_m ← BUZZ_RETENTION × buzz_m + BUZZ_STARS_WEIGHT × (avg_stars_town_week − BUZZ_STARS_PIVOT) × occupancy + Σ finish crowd costs + plug_value;  clamp [−1, 1]',
+    'finish crowd cost: clean 0 · dirty −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100)  (spec: 0.85, 0.05, 2.0; 0.015, 0.03, 0.10; dirty and DQ tuned to 0.003 and 0.006, O83)',
+    'plug_value = PLUG_VALUE × (Credibility/100) × (sells / phases called) at that town\'s show  [override O45]',
     'a town without a show this week only decays',
   ].join('\n'),
-  constants: [],
-  compute: (i: BuzzInput, _c: Constants) => nextBuzz(i),
+  constants: ['BUZZ_RETENTION', 'BUZZ_STARS_WEIGHT', 'BUZZ_STARS_PIVOT', 'FINISH_COST_DIRTY', 'FINISH_COST_DQ', 'FINISH_COST_NO_CONTEST', 'PLUG_VALUE'],
+  compute: (i: BuzzInput, c: Constants) => nextBuzz(i, c),
   boundaryCases: [
     { input: { buzz: 0, show: show({}), credibility: 50, damageControl: 50 }, expected: 0, note: 'a 2★ week with clean finishes and no plugs leaves buzz at 0' },
     { input: { buzz: 0.4, show: null, credibility: 50, damageControl: 50 }, expected: 0.34, note: 'no show: buzz decays 15%' },
     { input: { buzz: 0, show: show({ stars: [4, 4], occupancy: 1 }), credibility: 50, damageControl: 50 }, expected: 0.1, note: 'a 4★ show in a full house: +0.05 × 2 × 1' },
-    { input: { buzz: 0, show: show({ finishes: ['dirty', 'dq'] }), credibility: 50, damageControl: 50 }, expected: -0.045, note: 'a dirty finish and a DQ cost 0.045' },
+    { input: { buzz: 0, show: show({ finishes: ['dirty', 'dq'] }), credibility: 50, damageControl: 50 }, expected: -0.009, note: 'a dirty finish and a DQ cost 0.009 (tuned costs 0.003 and 0.006, O83)' },
     { input: { buzz: 0, show: show({ finishes: ['no_contest'] }), credibility: 50, damageControl: 100 }, expected: -0.06, note: 'a no contest costs 0.10, softened 40% by a top Damage Control' },
     { input: { buzz: 0, show: show({ sells: 6 }), credibility: 100, damageControl: 50 }, expected: 0.01, note: 'half the phases sold by a fully credible announcer: +0.01' },
     { input: { buzz: 0.99, show: show({ stars: [5, 5], occupancy: 1, sells: 12 }), credibility: 100, damageControl: 50 }, expected: 1, note: 'clamped to 1' },
@@ -90,19 +90,19 @@ export const popularityEntry = defineEntry<{ popularity: number; buzz: number; e
   specSection: '5.8',
   description: 'A town\'s long-term goodwill: it follows buzz, jumps with how disasters are handled, reverts slowly to 50, and scales the town\'s fan base.',
   formulaText: [
-    'Pop_m ← clamp(Pop_m + 1.5 × buzz_m + events − 0.005 × (Pop_m − 50) + 0.2 × N(0,1), 0, 100)  (uses this week\'s updated buzz)',
+    'Pop_m ← clamp(Pop_m + POP_BUZZ_WEIGHT × buzz_m + events − POP_REVERSION × (Pop_m − 50) + POP_NOISE × N(0,1), 0, 100)  (uses this week\'s updated buzz; spec 1.5, 0.005, 0.2; reversion tuned to 0.02, O83)',
     'events: made it right after a no contest +5 · declined to make it right −8  (step 9)',
     'fans_m = population × FAN_SHARE × (0.6 + 0.8 × Pop_m/100)',
   ].join('\n'),
-  constants: [],
-  compute: ({ popularity, buzz, events }, _c: Constants, rng?: RngSource) => {
+  constants: ['POP_BUZZ_WEIGHT', 'POP_REVERSION', 'POP_NOISE'],
+  compute: ({ popularity, buzz, events }, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('econ.town_popularity needs an RNG stream');
-    return nextPopularity(popularity, buzz, events, rng.normal());
+    return nextPopularity(popularity, buzz, events, rng.normal(), c);
   },
   boundaryCases: [
     { input: { popularity: 50, buzz: 0, events: 0 }, rng: { normals: [0] }, expected: 50, note: 'neutral: unchanged' },
     { input: { popularity: 50, buzz: 0.2, events: 0 }, rng: { normals: [0] }, expected: 50.3, note: 'buzz +0.2 lifts popularity 0.3 a week' },
-    { input: { popularity: 90, buzz: 0, events: 0 }, rng: { normals: [0] }, expected: 89.8, note: 'reverts 0.5% of the gap to 50' },
+    { input: { popularity: 90, buzz: 0, events: 0 }, rng: { normals: [0] }, expected: 89.2, note: 'reverts 2% of the gap to 50 (tuned from 0.5%, O83)' },
     { input: { popularity: 50, buzz: 0, events: -8 }, rng: { normals: [0] }, expected: 42, note: 'declining to make it right costs 8' },
     { input: { popularity: 1, buzz: -1, events: -8 }, rng: { normals: [-2] }, expected: 0, note: 'clamped to 0' },
   ],

@@ -11,7 +11,7 @@ export interface ReportInput {
   readonly identity: { scenarioId: string; engineVersion: string; rulesetVersion: string; constantsHash: string };
   readonly years: number;
   readonly aggregate: Aggregate;
-  readonly reruns: ReadonlyArray<{ key: string; value: number; from: number; baseline: Aggregate; variant: Aggregate }>;
+  readonly reruns: ReadonlyArray<{ key: string; value: number; from: number; set?: Readonly<Record<string, number>>; fromSet?: Readonly<Record<string, number>>; baseline: Aggregate; variant: Aggregate }>;
   readonly benchmark: { machine: { cpu: string; cores: number; node: string }; workers: number; wallSeconds: number; runs: number; secondsPer30YearWorld: { median: number | null } };
   readonly rerunSeeds: number;
   readonly fixedPriceSeeds: number;
@@ -41,7 +41,8 @@ export function renderReport(r: ReportInput): string {
     for (const x of r.reruns) {
       for (const id of RERUN_MEASURES) {
         const b = x.baseline.metrics.find((m) => m.id === id), v = x.variant.metrics.find((m) => m.id === id);
-        if (b && v) out.push(`| \`${x.key}\` ${x.from} → ${x.value} | ${cell(b.title)} | ${cell(b.measured)} | ${cell(v.measured)} |`);
+        const change = x.set && x.fromSet ? Object.keys(x.set).map((k) => `\`${k}\` ${x.fromSet![k]} → ${x.set![k]}`).join(', ') : `\`${x.key}\` ${x.from} → ${x.value}`;
+        if (b && v) out.push(`| ${change} | ${cell(b.title)} | ${cell(b.measured)} | ${cell(v.measured)} |`);
       }
     }
     out.push('');
@@ -56,4 +57,4 @@ export function renderReport(r: ReportInput): string {
 }
 
 /** The measures shown for each controlled rerun. */
-export const RERUN_MEASURES = ['refusals_rate', 'double_cross_rate', 'career_median', 'career_any', 'occupancy_mature', 'stars_median', 'top_star_power', 'popularity_band'] as const;
+export const RERUN_MEASURES = ['popularity_band', 'occupancy_launch', 'refusals_rate', 'double_cross_rate', 'career_median', 'career_any', 'occupancy_mature', 'stars_median', 'top_star_power'] as const;

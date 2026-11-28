@@ -823,8 +823,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const towns: Town[] = world.towns.map((t) => {
     const show = townShows.get(t.id);
     const tw: TownShowWeek | null = show ?? null;
-    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl });
-    const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal()); // events: make it right +5, declined −8 (§4.13)
+    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl }, c);
+    const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity });
     return Object.freeze({ ...t, buzz, popularity });
   });

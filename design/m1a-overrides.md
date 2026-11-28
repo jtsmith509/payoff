@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v12)
+# Payoff — M1a Overrides (v13)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -216,6 +216,10 @@ A new override needs the designer's confirmation and a version bump of this file
 **O81. Heat targets (D83).** Lift from each planned blowoff's start-of-week Heat (heat_mult − 1; Heat^HEAT_APPEAL_EXP − 1), comparison set B ∈ [1.08, 1.12]. Drop: the share of the week's built-up E the blowoff spends (`reset`).
 
 **O82. Elite and concentrated (D84).** Elite: top decile of pre-show Prestige among seeds that year, year ≥ 5 (also the elite cut for concentration). Concentrated: a big or tentpole card whose main event got ≥ 80% of the focus share.
+
+## Tuning (v13)
+
+**O83. Finish crowd costs and town popularity reversion (T1).** The §4.8 finish crowd costs become `FINISH_COST_DIRTY` = 0.003 (spec 0.015) and `FINISH_COST_DQ` = 0.006 (spec 0.03); the no contest's 0.10 is unchanged. The §5.8 reversion becomes `POP_REVERSION` = 0.02 per week (spec 0.005). The other buzz and popularity terms keep their spec values, now named constants (`BUZZ_RETENTION`, `BUZZ_STARS_WEIGHT`, `BUZZ_STARS_PIVOT`, `FINISH_COST_NO_CONTEST`, `PLUG_VALUE`, `POP_BUZZ_WEIGHT`, `POP_NOISE`).
 
 ## Amendment to the brief's worked week (§3a)
 

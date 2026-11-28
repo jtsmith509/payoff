@@ -30,10 +30,15 @@ function args(all: readonly string[], name: string): string[] {
 
 async function harness(rest: readonly string[]): Promise<number> {
   const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-100');
-  const reruns = args(rest, 'rerun').map((s) => {
-    const [key, value] = s.split('=');
-    if (!key || value === undefined || !Number.isFinite(Number(value))) throw new Error(`--rerun must be KEY=VALUE, got ${s}`);
-    return { key, value: Number(value) };
+  // --rerun KEY=VALUE or KEY=VALUE,KEY2=VALUE2 (one variant changing several constants together)
+  const reruns = args(rest, 'rerun').map((spec) => {
+    const set: Record<string, number> = {};
+    for (const part of spec.split(',')) {
+      const [key, value] = part.split('=');
+      if (!key || value === undefined || !Number.isFinite(Number(value))) throw new Error(`--rerun must be KEY=VALUE[,KEY=VALUE…], got ${spec}`);
+      set[key] = Number(value);
+    }
+    return set;
   });
   const out = arg(rest, 'out') ?? 'out/harness';
   const agg = await runHarness({

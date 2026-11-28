@@ -144,7 +144,7 @@ describe('the draw inside the week (brief §3a: frozen inputs)', () => {
         show: { stars: matches.map((e) => e.payload.starsRaw as number), finishes: matches.map((e) => e.payload.finish as 'clean'), occupancy: night.attendance / w0.towns.find((x) => x.id === t.townId)!.capacity, boothPhases: night.boothPhases, sells: night.sells },
         credibility: ann.credibility,
         damageControl: ann.damageControl,
-      });
+      }, C);
       expect(t.buzzAfter).toBeCloseTo(expected, 12);
     }
   });

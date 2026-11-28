@@ -9,7 +9,33 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 13 has been decided by the designer (2026-11-27 and 2026-11-28). M1a's build steps are complete; tuning with the calibration report is the next phase.
+**Open items: none.** Everything raised through step 13 has been decided by the designer (2026-11-27 and 2026-11-28). M1a's build steps are complete; tuning with the calibration report is under way (see *Tuning* below).
+
+### Tuning (with the designer, from the calibration report)
+
+Each tuning change is a designer decision (brief §9.3: constants change only in `constants.json`, noted here or in the report), tested by controlled reruns on the same seeds before it is chosen.
+
+**T1. Town popularity collapse** (report item 1; 2026-11-28).
+- *Problem:* popularity fell to 0 in every town by year 3: 0% of town-years within 35–75, mature occupancy 38%.
+- *Experiments* (20 seeds × 30 years, same seeds; buzz and popularity terms first made into named constants at their spec values, outcomes verified identical to the cent):
+
+| Variant | Popularity by year (y1/2/3/5/10/20/30) | In 35–75 | Mature occupancy |
+|---|---|---|---|
+| Baseline | 29/9/0/0/0/0/0 | 0% | 38% |
+| Dirty/DQ cost 0 | 54/55/50/46/46/53/39 | 69% | 65% |
+| Dirty/DQ cost ÷5 | 49/46/39/31/27/30/21 | 36% | 57% |
+| Popularity buzz weight 1.5 → 0.5 | 43/36/30/22/15/13/12 | 6% | 44% |
+| Reversion 0.005 → 0.02 | 35/27/22/20/22/22/21 | 3% | 49% |
+| Stars pivot 2 → 1 | 40/25/10/0/0/0/0 | 9% | 44% |
+| Costs ÷5 + reversion 0.02 | 49/47/43/42/45/45/41 | 93% | 62% |
+| Costs ÷10 + reversion 0.01 | 52/50/45/41/44/44/39 | 78% | 62% |
+| Costs 0 + reversion 0.02 | 53/52/49/47/50/49/47 | 97% | 66% |
+
+- *Cause (controlled):* the per-match finish crowd costs. With the booker's 2–3 protective finishes a show, they held buzz near −0.37. The weak §5.8 reversion then let popularity run to 0.
+- *Decision:* costs ÷5 (dirty 0.003, DQ 0.006) and reversion 0.02. Finishes still cost the crowd; a −8 dent keeps about a third of its effect after a year. → override O83.
+- *Result* (100 seeds × 30 years): 92.5% of town-years within 35–75 (median 43); occupancy 74% at launch, 62% from year 5, 77% → 70% at fixed prices. 12 of 29 measures now meet their target (from 9).
+- *Side effects:* median final cash rises from about $4.3M to about $10M (tuning item 5, money). Buzz still runs slightly negative because ordinary matches average 0.75★, below the 2★ pivot; fixing the star distribution (item 2) should lift it.
+
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
