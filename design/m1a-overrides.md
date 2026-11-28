@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v16)
+# Payoff — M1a Overrides (v17)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -205,7 +205,7 @@ A new override needs the designer's confirmation and a version bump of this file
 
 **O77. Counted years (D79).** Calendar years, closed at week 52 (`YearRecord`). Staff count every 52-week year plus the year of a fold; a shorter first year (a run started mid-year) is not counted. A wrestler counts only calendar years he ended every week of on the roster. Metrics: owner = the year's Δcash (cents); booker = Organization Prestige at the year's end; announcer = Σ starsRaw × attendance/1000 over rated matches (no contests at their capped stars); wrestler = Σ perf × attendance/1000 over his matches (segments excluded).
 
-**O78. FLOOR (D80).** Per-metric constants set to 5% of the standard scenario's median (12 worlds × 30 years, all counted years pooled): `SCORE_FLOOR_PROFIT` $6,860, `SCORE_FLOOR_PRESTIGE` 44.1, `SCORE_FLOOR_ANNOUNCER` 90.5, `SCORE_FLOOR_WRESTLER` 3.84; re-measured in calibration.
+**O78. FLOOR (D80).** Per-metric constants set to 5% of the standard scenario's median (12 worlds × 30 years, all counted years pooled): first `SCORE_FLOOR_PROFIT` $6,860, `SCORE_FLOOR_PRESTIGE` 44.1, `SCORE_FLOOR_ANNOUNCER` 90.5, `SCORE_FLOOR_WRESTLER` 3.84; re-measured in calibration. Re-measured after tuning T1–T5 (100 seeds × 30 years): $9,600, 161, 224, 7.52.
 
 ## Calibration metric definitions (v12)
 
@@ -226,6 +226,8 @@ A new override needs the designer's confirmation and a version bump of this file
 **O85. The star curve (T3).** `STAR_MID` = 0.68 (spec 0.58), `STAR_WIDTH` = 0.4 (spec 0.1). The §4.8 formula is unchanged: starsRaw = clamp(5.3 / (1 + exp(−(M_out − STAR_MID)/STAR_WIDTH)), 0, 5). At M_out = 0 a match now rates about 0.82★.
 
 **O86. Do Business, refusals and double-crosses (T4).** `DB_RATE` = 0.001 (spec 0.01: §6.3's per-match rate), `REFUSAL_R0` = −3.75 (spec −6), `DOUBLE_CROSS_D0` = −0.5 (spec −1.5). `DB_FINISH_MULT` keeps the spec's 10×. The formulas are unchanged.
+
+**O87. Costs (T5).** Every fixed and per-show cost in §5.6 ×5: `RETAINER_WEEKLY` $75 (spec $15), `STAFF_BOOKER_WEEKLY` $750 ($150), `STAFF_ANNOUNCER_WEEKLY` $375 ($75), `OVERHEAD_WEEKLY` $500 ($100), `TRAVEL_PER_CREW` $15 ($3), `PRODUCTION_PER_SHOW` $100 ($20), `PROMOTION_SPEND_LOW/NORMAL/HIGH` $125/$375/$1,000 ($25/$75/$200), `RENT_PER_SHOW` $250 ($50; the 10% gate share is unchanged). `PROMO_BASE` ×5 with them ($375, from D13's $75) so promotion buys the same draw. Payoff percentages, concessions, prices, demand and starting cash are unchanged.
 
 ## Amendment to the brief's worked week (§3a)
 

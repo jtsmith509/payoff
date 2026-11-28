@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `7d576b54a5ce12438901e960189f5bed4527e92b02fba9750b06da8fbdf8d425`
+Constants hash: `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0a`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -52,7 +52,7 @@ Constants hash: `7d576b54a5ce12438901e960189f5bed4527e92b02fba9750b06da8fbdf8d42
 | `SUSPENSION_WEEKS_MAX` | 8 weeks | 4.13 |  | [1, 52] integer | Longest suspension the owner may impose. |
 | `SUSPENSION_WEEKS_MIN` | 2 weeks | 4.13 |  | [1, 52] integer | Shortest suspension the owner may impose. |
 | `HEAT_APPEAL_EXP` | 0.69 | 5.2 | [CAL] | [0, 5] | Exponent turning Heat into drawing power in match appeal (Heat ^ exp). |
-| `PROMO_BASE` | 75 $ | 5.2 | [CAL] | [0.01, 100000] | Promotion spend at which the spend term reaches ln 2 (set to the normal weekly spend, D13). |
+| `PROMO_BASE` | 375 $ | 5.2 (O87) | [CAL] | [0.01, 100000] | Promotion spend at which the spend term reaches ln 2 (set to the normal weekly spend, D13). |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
 | `W_POS_FOURTH` | 0.3 | 5.2 |  | [0, 5] | Card-position weight of the fourth match from the top. |
 | `W_POS_MAIN` | 1 | 5.2 |  | [0, 5] | Card-position weight of the main event (appeal and payoff split). |
@@ -67,24 +67,24 @@ Constants hash: `7d576b54a5ce12438901e960189f5bed4527e92b02fba9750b06da8fbdf8d42
 | `BUZZ_STARS_WEIGHT` | 0.05 | 5.4 | [CAL] | [0, 10] | Buzz per star above the pivot, times occupancy, at a town's show. |
 | `PLUG_VALUE` | 0.02 | 5.4 | [CAL] | [0, 1] | Buzz from a fully credible announcer selling every phase of a town's show. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
-| `OVERHEAD_WEEKLY` | 100 $ | 5.6 | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
+| `OVERHEAD_WEEKLY` | 500 $ | 5.6 (O87) | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
 | `PAYOFF_PCT_HIGH` | 0.4 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
 | `PAYOFF_PCT_LOW` | 0.3 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the low payoff dial. |
 | `PAYOFF_PCT_NORMAL` | 0.35 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the normal payoff dial. |
 | `PRODUCTION_DIAL_HIGH` | 1.5 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the high dial. |
 | `PRODUCTION_DIAL_LOW` | 0.7 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the low dial. |
 | `PRODUCTION_DIAL_NORMAL` | 1 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the normal dial. |
-| `PRODUCTION_PER_SHOW` | 20 $ | 5.6 | [CAL] | [0, 100000] | Production cost per show before the production dial. |
-| `PROMOTION_SPEND_HIGH` | 200 $ | 5.6 | [CAL] | [0, 100000] | Weekly promotion spend at the high dial. |
-| `PROMOTION_SPEND_LOW` | 25 $ | 5.6 | [CAL] | [0, 100000] | Weekly promotion spend at the low dial. |
-| `PROMOTION_SPEND_NORMAL` | 75 $ | 5.6 | [CAL] | [0, 100000] | Weekly promotion spend at the normal dial. |
+| `PRODUCTION_PER_SHOW` | 100 $ | 5.6 (O87) | [CAL] | [0, 100000] | Production cost per show before the production dial. |
+| `PROMOTION_SPEND_HIGH` | 1000 $ | 5.6 (O87) | [CAL] | [0, 100000] | Weekly promotion spend at the high dial. |
+| `PROMOTION_SPEND_LOW` | 125 $ | 5.6 (O87) | [CAL] | [0, 100000] | Weekly promotion spend at the low dial. |
+| `PROMOTION_SPEND_NORMAL` | 375 $ | 5.6 (O87) | [CAL] | [0, 100000] | Weekly promotion spend at the normal dial. |
 | `RENT_GATE_SHARE` | 0.1 | 5.6 | [CAL] | [0, 1] | Venue's share of the gate, on top of the flat rent. |
-| `RENT_PER_SHOW` | 50 $ | 5.6 | [CAL] | [0, 100000] | Flat venue rent per show. |
-| `RETAINER_WEEKLY` | 15 $ | 5.6 | [CAL] | [0, 10000] | Weekly retainer per roster wrestler before the Negotiation factor (none while suspended). |
-| `STAFF_ANNOUNCER_WEEKLY` | 75 $ | 5.6 | [CAL] | [0, 100000] | Announcer salary per week. |
-| `STAFF_BOOKER_WEEKLY` | 150 $ | 5.6 | [CAL] | [0, 100000] | Booker salary per week. |
+| `RENT_PER_SHOW` | 250 $ | 5.6 (O87) | [CAL] | [0, 100000] | Flat venue rent per show. |
+| `RETAINER_WEEKLY` | 75 $ | 5.6 (O87) | [CAL] | [0, 10000] | Weekly retainer per roster wrestler before the Negotiation factor (none while suspended). |
+| `STAFF_ANNOUNCER_WEEKLY` | 375 $ | 5.6 (O87) | [CAL] | [0, 100000] | Announcer salary per week. |
+| `STAFF_BOOKER_WEEKLY` | 750 $ | 5.6 (O87) | [CAL] | [0, 100000] | Booker salary per week. |
 | `STARTING_CASH` | 10000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
-| `TRAVEL_PER_CREW` | 3 $ | 5.6 | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
+| `TRAVEL_PER_CREW` | 15 $ | 5.6 (O87) | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
 | `FAN_SHARE` | 0.03 | 5.8 |  | [0, 1] | Share of a town's population that are wrestling fans (1950s). |
 | `POP_BUZZ_WEIGHT` | 1.5 | 5.8 | [CAL] | [0, 100] | Weekly popularity change per unit of buzz. |
 | `POP_NOISE` | 0.2 | 5.8 | [CAL] | [0, 10] | Standard deviation of the weekly popularity noise. |
@@ -115,10 +115,10 @@ Constants hash: `7d576b54a5ce12438901e960189f5bed4527e92b02fba9750b06da8fbdf8d42
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
 | `DEPART_BASE` | 0.001 | 9 (O84) | [CAL] | [0, 1] | Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked). |
 | `UNSIGNED_WEEKS` | 8 weeks | 9 |  | [1, 104] integer | Weeks a prospect stays available to sign before leaving unsigned. |
-| `SCORE_FLOOR_ANNOUNCER` | 90.5 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for the announcer's yearly Σ stars × attendance/1000: 5% of the era's median. |
-| `SCORE_FLOOR_PRESTIGE` | 44.1 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for year-end Organization Prestige: 5% of the era's median. |
-| `SCORE_FLOOR_PROFIT` | 6860 $ | 10 (O78) | [CAL] | [0.01, 1000000000] | Method B FLOOR for the owner's annual profit: 5% of the era's median (dollars). |
-| `SCORE_FLOOR_WRESTLER` | 3.84 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for a wrestler's yearly Σ perf × attendance/1000: 5% of the era's median. |
+| `SCORE_FLOOR_ANNOUNCER` | 224 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for the announcer's yearly Σ stars × attendance/1000: 5% of the era's median. |
+| `SCORE_FLOOR_PRESTIGE` | 161 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for year-end Organization Prestige: 5% of the era's median. |
+| `SCORE_FLOOR_PROFIT` | 9600 $ | 10 (O78) | [CAL] | [0.01, 1000000000] | Method B FLOOR for the owner's annual profit: 5% of the era's median (dollars). |
+| `SCORE_FLOOR_WRESTLER` | 7.52 | 10 (O78) | [CAL] | [0.000001, 1000000000] | Method B FLOOR for a wrestler's yearly Σ perf × attendance/1000: 5% of the era's median. |
 | `PRICE_FLOOR` | 0.5 $ | 12 |  | [0.01, 100] | Lowest allowed ticket price. |
 | `PRICE_STEP` | 0.25 $ | 12 |  | [0.01, 100] | Ticket prices move in steps of this size. |
 
