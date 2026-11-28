@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `ff59d53af3ded997d2a6d36811b9c140053d8159907a74f91871c6bf9c93f060`
+Constants hash: `d1ce3a21ee4d962f0deda7680f6c50598713c5b196222cc24e900c973857ebab`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -42,6 +42,12 @@ Constants hash: `ff59d53af3ded997d2a6d36811b9c140053d8159907a74f91871c6bf9c93f06
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
 | `STAR_MID` | 0.58 | 4.8 | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.1 | 4.8 | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
+| `DOUBLE_CROSS_D0` | -1.5 | 4.12 | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
+| `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
+| `REFUSAL_R0` | -6 | 4.12 | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
+| `STORY_ANGLE_WEEKS` | 8 weeks | 4.13 |  | [0, 52] integer | Weeks a double-cross story angle boosts the offender–victim pair's heat buildup and hype. |
+| `SUSPENSION_WEEKS_MAX` | 8 weeks | 4.13 |  | [1, 52] integer | Longest suspension the owner may impose. |
+| `SUSPENSION_WEEKS_MIN` | 2 weeks | 4.13 |  | [1, 52] integer | Shortest suspension the owner may impose. |
 | `HEAT_APPEAL_EXP` | 0.69 | 5.2 | [CAL] | [0, 5] | Exponent turning Heat into drawing power in match appeal (Heat ^ exp). |
 | `PROMO_BASE` | 75 $ | 5.2 | [CAL] | [0.01, 100000] | Promotion spend at which the spend term reaches ln 2 (set to the normal weekly spend, D13). |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
@@ -118,3 +124,4 @@ Constants hash: `ff59d53af3ded997d2a6d36811b9c140053d8159907a74f91871c6bf9c93f06
 - `PROGRAMS_MIN` ≤ `PROGRAMS_MAX` — minimum feuds must not exceed the maximum
 - `ROSTER_TARGET` ≤ `ROSTER_TARGET_EXPANSIONIST` — an Expansionist hires at least as aggressively as the rule
 - `BLOWOFF_MIN_WEEKS` ≤ `MAX_RUN` — a program must be able to blow off before it goes stale
+- `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest

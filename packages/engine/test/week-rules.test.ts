@@ -68,14 +68,14 @@ describe('big-show and tentpole weeks (O1, O2)', () => {
 describe('substitution ladder and emergency cards (O4)', () => {
   it('no opposite-alignment substitute → a same-alignment substitute, flagged', () => {
     // Spare heel W14 suspended, so the only spare is face W07 against face W03.
-    const w = fixtureWorld({ wrestlers: withStatus(['W14'], { status: 'suspended' }) });
+    const w = fixtureWorld({ wrestlers: withStatus(['W14'], { status: 'suspended', suspendedWeeksLeft: 1 }) });
     const { events } = tick(w, { constants: C, hooks: hooks({ bookCards: week23Card, rollInjuries: injureOn('Wed', 'W10', 11) }) });
     const s = ofType(events, 'substitution');
     expect(s.map((e) => [e.day, e.payload.in, e.payload.sameAlignment])).toEqual([['Thu', 'W07', true], ['Fri', 'W07', true]]);
   });
 
   it('no substitute at all → the match is dropped for the rest of the week; positions recompute on the smaller card', () => {
-    const w = fixtureWorld({ wrestlers: withStatus(['W07', 'W14'], { status: 'suspended' }) });
+    const w = fixtureWorld({ wrestlers: withStatus(['W07', 'W14'], { status: 'suspended', suspendedWeeksLeft: 1 }) });
     const { events, summary, ledger } = tick(w, { constants: C, hooks: hooks({ bookCards: week23Card, rollInjuries: injureOn('Wed', 'W10', 11) }) });
     expect(ofType(events, 'match_dropped').map((e) => [e.day, e.payload.matchId])).toEqual([['Thu', 'C23-L-4']]);
     expect(summary.nights.map((n) => n.matches)).toEqual([6, 6, 6, 5, 5]);
@@ -89,7 +89,7 @@ describe('substitution ladder and emergency cards (O4)', () => {
 
   it('a 4-match card that loses a match with no substitute runs as a 3-match emergency card, logged once', () => {
     const rows = WEEK23_ROWS.slice(2); // 4 matches: W04/W11, W03/W10, W02/W09, W01/W08
-    const w = fixtureWorld({ wrestlers: withStatus(['W05', 'W06', 'W07', 'W12', 'W13', 'W14'], { status: 'suspended' }) });
+    const w = fixtureWorld({ wrestlers: withStatus(['W05', 'W06', 'W07', 'W12', 'W13', 'W14'], { status: 'suspended', suspendedWeeksLeft: 1 }) });
     const { events, summary } = tick(w, { constants: C, hooks: hooks({ bookCards: () => ({ loop: card('C23-L', 'loop', rows) }), rollInjuries: injureOn('Tue', 'W10', 9) }) });
     expect(summary.nights.map((n) => [n.matches, n.emergency])).toEqual([[4, false], [4, false], [3, true], [3, true], [3, true]]);
     const shortage = ofType(events, 'roster_shortage');
@@ -112,7 +112,7 @@ describe('substitution ladder and emergency cards (O4)', () => {
 
 describe('suspension (spec §5.6, §4.13)', () => {
   it('a suspended wrestler gets no retainer, is never offered as a substitute and cannot be booked', () => {
-    const w = fixtureWorld({ wrestlers: withStatus(['W14'], { status: 'suspended' }) });
+    const w = fixtureWorld({ wrestlers: withStatus(['W14'], { status: 'suspended', suspendedWeeksLeft: 1 }) });
     const r = tick(w, { constants: C, hooks: hooks({ bookCards: week23Card }) });
     const retainers = r.ledger.filter((e) => e.account === 'retainer').map((e) => e.party);
     expect(retainers).toHaveLength(13);

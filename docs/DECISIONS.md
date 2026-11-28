@@ -9,7 +9,41 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 8 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: none.** Everything raised through step 9 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+
+### Decided by the designer: step 9 items (2026-11-28)
+
+Five confirmed the provisional rule as built; D68 changed (a random night), implemented and tested.
+
+**D67. "Change the finish"** — spec §4.12: "Refuser doesn't take the clean loss (finish becomes a win, DQ or count-out); program plan disrupted." **Decision:** as built. a clean or dirty loss becomes a DQ loss (he isn't pinned); a booked DQ loss becomes a DQ win for him. A planned blowoff is called off (the program keeps building). *Alternatives:* (b) he always wins (dirty); (c) clean → DQ loss, dirty/DQ → he wins. → override O65.
+
+**D68. When a called bluff is decided** — spec §4.12: "At the finish, his choice is decided by the double-cross formula." A loop main event runs five nights. *Provisional was:* decided once, the first night he works the match. Doing business holds for the week; a double-cross happens that night, and later nights run normally (unless he's suspended or fired). *Side effect:* called-bluff double-crosses always land on the week's first show of that card: Monday in Town A (the biggest town), or Tuesday in Town B in big-show weeks, which matters for the Money Man's make-it-right rule (D71). *Alternatives:* (b) decided on a night drawn uniformly from the nights he works it; (c) re-decided every night. **Decision:** (b) a random night: when the bluff is called, one `refusal` float picks the night, uniformly over the card's nights that week; if he's out that night, it's decided on his next night in the match. Double-crosses now spread across all five towns. → override O66.
+
+**D69. Making it right** — spec §4.13: "Free return show (rent and payoffs, no gate) or 50% discount on the next visit; town popularity +5." **Decision:** as built. always the free return show, charged in the weekly settlement but not simulated as a show: rent's base (no gate, so no gate share and no payoffs) + that night's travel + production, about $1–2. Popularity +5 in that town; declining −8. *Alternatives:* (b) the 50% discount on the next visit (halves that town's price for one show: changes demand and gate); (c) simulate the return show as an extra Saturday night (fatigue, stars, Star Power). → override O67.
+
+**D70. How each owner answers a refusal** — spec §4.12 "AI owner policy". **Decision:** as built.
+- Old-Schooler: calls the bluff of a wrestler with Do Business ≥ 50 (expects him to do business); threatens the rest.
+- Money Man: pays when the payoff is ≤ 10% (`MONEY_MAN_PAYOFF_GATE_SHARE`) of the card's expected gate this week (trailing mean gate per show × the card's shows this week); otherwise calls the bluff.
+- Showman: changes the finish.
+- Expansionist: calls the bluff.
+
+Do Business is the public record (§6.3), so no estimate is needed. With no books yet, his trailing pay is the retainer and the expected gate is 0 (the Money Man calls the bluff). → override O68.
+
+**D71. How each owner recovers** — spec §4.13 "archetype-driven defaults". **Decision:** as built.
+- Old-Schooler: fires an offender with Do Business < 40; suspends the rest for 4 weeks; makes it right.
+- Money Man: suspends for 2 weeks (no retainer while out); makes it right only in a town at or above the loop's median population.
+- Showman: runs the story angle (when there's a victim) and makes it right.
+- Expansionist: suspends for 2 weeks and makes it right.
+- Nobody is suspended or fired if that would leave fewer than 8 available wrestlers (the card would fall below 4 matches); the owner runs the story angle instead (with a victim). → override O69.
+
+**D72. Recovery mechanics** — spec §4.13 leaves several details open. **Decision:** as built.
+- Recovery follows *every* blown finish: after a called bluff, an unannounced double-cross, or a mutual one (both competed: no victim, so no story angle).
+- *Suspension of N weeks:* the rest of this week plus N full weeks (`suspendedWeeksLeft` counts down at each week's start). Its effects are drawn when it starts: the Promoter Loyalty change applies at once; the Do Business change joins the week's other DB events after the per-match updates and the −35 shock (§6.3 order).
+- *Story angle:* covers the offender–victim pair only, for the next 8 weeks (from next week).
+- *Firing:* release at once (from the next night). DB −20 joins the week's DB events; Star Power × 0.6 after the week's Star Power update; Promoter Loyalty → 0 at once. He leaves the territory.
+- *Precedent:* doing business after a called bluff subtracts 0.2 and can take p_i below 0 (the spec sets no floor).
+- *Refusal check inputs:* his true Do Business, Ego and Promoter Loyalty (it's his own decision), plus the roster-wide precedent.
+ → override O70.
 
 ### Decided by the designer: step 8 items (2026-11-28)
 
@@ -494,4 +528,17 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 - *Quality.* The greedy booker's median match is about 2.0★ (1.4–3.2 by world), up from 1.32★ on the step-5 ordinary card.
 - *Programs.* About 25 blowoffs a year (two per big show) and two or three segments a night.
 - *Speed.* About 0.25 s per 3-year world with the real AI.
+
+### Step 9
+
+**I66. The modules.** `sim/refusal.ts` holds the §4.12–4.13 formulas (refusal logit, responses, double-cross, suspension, firing, make-it-right cost, precedent decay) as registry entries `match.refusal`, `match.refusal_response`, `match.double_cross`, `match.recovery`. `ai/backstage.ts` holds the owner's archetype policies (`ai.owner.refusal`, `ai.owner.recovery`). New hooks `refusalResponse` and `recoveryDecision`; `refusalCheck` now receives the wrestler's logit inputs and defaults to `rollRefusal`. The match model takes an optional forced finish choice for a called bluff (its normal draws still happen, so stream positions never depend on it).
+
+**I67. Draws on `refusal` (O16), in order.** Each refusal check: 1 normal, 1 float. Pay: 1 float. Threaten: 1 float. A called bluff: 1 float when it's called (its night, O66), then 1 normal and 1 float the night it's decided. A suspension: 2 normals. Start-of-week checks run card by card (loop, then big), significant matches in card order.
+
+**I68. Model additions.** `WrestlerState.suspendedWeeksLeft`; `Promotion.rosterPrecedent`; events `refusal`, `double_cross_decision`, `recovery`, `suspension`, `suspension_end` (and `release` with a reason); ledger accounts `refusal_payoff` (weekly, party = the refuser) and `make_it_right` (weekly, by town); the week summary carries the locked cards.
+
+**I69. Tests.** `test/refusals.test.ts` forces every branch, as the brief requires: the four responses (change the finish; pay, both outcomes; threaten, both outcomes; call the bluff, both outcomes) and the recovery options (story angle, suspension, make it right vs declining, cut your losses, automatic damage control). Each asserts the proposed card, the refusal, the final legal card, the cost in cents and the persistent effects (precedent, Do Business, Promoter Loyalty, Affinity, popularity, suspension status), exactly where a control run isolates them. Stress probe: 24 worlds × up to 30 years with refusals forced common (R0 = 0, D0 = +1): 5,165 refusals, 2,501 called bluffs, 1,261 recoveries across all four archetypes, no errors.
+
+**I70. Calibration findings (for the calibration report).**
+- *Do Business climbs to 100.* The median goes from 69 at launch to 91 after 26 weeks, 97 after a year and 100 after three; nobody stays below 63. Cooperation at the finish is near-certain and counts 10× in §6.3, so the public record converges up. As a result, refusals are rare: 8 in 150 territory-years (0.05 a year; target "a few per year"), and DB < 40 never occurs after the first months. No double-cross occurred in 150 territory-years (target: one every 5–10 years). The refusal model itself matches the spec's illustrations (DB 70 at a big show 0.25%; DB 30, Ego 70: 3.2%). The fix belongs to the DB dynamics or the refusal intercept, in calibration (step 13).
 

@@ -129,6 +129,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
       doBusiness: derived.doBusiness,
       refusalPrecedent: 0,
       status: 'active',
+      suspendedWeeksLeft: 0,
       pendingRetirement: false,
       careerMatches: ff.careerMatches,
       lifetimeAppearances: ff.careerMatches,
@@ -152,6 +153,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     dials: { production: 'normal', promotion: 'normal' },
     ticketPrice: cents(toCents(c.PRICE_REF)),
     prestige: 0,
+    rosterPrecedent: 0,
   };
 
   // 7. relationships at shared employment (§3.1)

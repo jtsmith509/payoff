@@ -44,7 +44,7 @@ const W = (id: string, name: string, alignment: 'face' | 'heel', starPower: numb
   id, name, alignment, starPower,
   grades: { physicality: G(50), persona: G(50), storytelling: G(50), face: G(alignment === 'face' ? 55 : 35), heel: G(alignment === 'heel' ? 55 : 35) },
   longevity: 60, longevityStart: 60, promoterLoyalty: 50, doBusiness: 70, refusalPrecedent: 0,
-  status: 'active', pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500, recentNights: [5, 5, 5, 5],
+  status: 'active', suspendedWeeksLeft: 0, pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500, recentNights: [5, 5, 5, 5],
 });
 
 export const WRESTLERS: readonly WrestlerState[] = [
@@ -77,7 +77,7 @@ export const CHARACTERS: readonly Character[] = [
   CH('S-ANN', 'Al Nolan', 'staff'),
 ];
 
-export const PROMOTION: Omit<Promotion, 'prestige'> = {
+export const PROMOTION: Omit<Promotion, 'prestige' | 'rosterPrecedent'> = {
   id: 'P1',
   name: 'Harbor City Wrestling',
   staff: {

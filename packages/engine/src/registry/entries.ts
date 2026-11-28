@@ -29,6 +29,8 @@ import { doBusinessEntry, injuryEntry, longevityEntry, loyaltyEntry, payoffEntry
 import { debutAlignmentEntry } from '../ai/announcer';
 import { ownerBudgetEntry, ownerPriceEntry } from '../ai/owner';
 import { bookerEntry } from '../ai/booker';
+import { recoveryPolicyEntry, refusalPolicyEntry } from '../ai/backstage';
+import { doubleCrossEntry, recoveryEntry, refusalEntry, responseEntry } from '../sim/refusal';
 import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/quality';
 import { cooperationEntry } from '../match/dilemma';
 import { boothEntry, sellEntry } from '../match/booth';
@@ -47,13 +49,13 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry, beliefEntry),
   '2 Characters': group(generateEntry, deriveWrestlerEntry, agingEntry, deriveStaffEntry, startingWorldEntry),
   '3 Relationships': group(createEntry, heatEntry, buildupEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
-  '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry),
+  '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
-  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
+  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
   '12 Definitions': group(priceValidEntry),
 };
 

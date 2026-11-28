@@ -12,6 +12,8 @@ import type { BookerView, OwnerView } from '../ai/view';
 import { greedyBooker, matchValue } from '../ai/booker';
 import { ownerPolicy, type OwnerDecisions } from '../ai/owner';
 import { pairKey } from '../rel/relationships';
+import { rollRefusal, type RecoveryPlan, type RefusalInput, type RefusalResponse } from './refusal';
+import { recoveryPolicy, refusalPolicy, type Incident, type RefusalSituation } from '../ai/backstage';
 
 /**
  * Pluggable parts of the weekly tick. Step 2 builds the timing contract (brief
@@ -23,7 +25,9 @@ import { pairKey } from '../rel/relationships';
  * | ownerDecisions        | built (8)   | §7.1 budget rule: `ownerPolicy`          |
  * | bookCards             | built (8)   | §7.2 greedy booker: `greedyBooker`       |
  * | chooseSubstitute      | built (8)   | booker's estimated value: `substituteByValue` |
- * | refusalCheck          | step 9      | §4.12 refusal logit + owner responses   |
+ * | refusalCheck          | built (9)   | §4.12 refusal logit: `rollRefusal`       |
+ * | refusalResponse       | built (9)   | §4.12 owner policy: `refusalPolicy`      |
+ * | recoveryDecision      | built (9)   | §4.13 owner policy: `recoveryPolicy`     |
  * | attendance            | built (6)   | §5.2–5.3 appeal and demand: `attendanceModel` |
  * | resolveMatch          | built (5)   | §4 four-phase match: `resolveMatchModel` |
  * | rollInjuries          | built (7)   | §6.4 injury roll (charged nightly, O3)  |
@@ -96,6 +100,21 @@ export interface MatchContext {
   readonly aiRng: RngSource;
   /** The announcer's estimate of a wrestler's grade (§1.6): his AI view, never the truth. */
   readonly announcerEstimate: (wrestlerId: string, grade: 'physicality' | 'storytelling' | 'persona') => number;
+  /** A called bluff decided tonight (§4.12): this wrestler's finish-phase choice is forced (true = does business). */
+  readonly forcedFinish?: { readonly wrestlerId: string; readonly cooperate: boolean };
+}
+
+/** One backstage refusal check (spec §4.12): the booked loser of a significant match. */
+export interface RefusalContext {
+  readonly constants: Constants;
+  readonly wrestlerId: string;
+  readonly opponentId: string;
+  readonly match: MatchBooking;
+  readonly card: Card;
+  readonly stakes: number;
+  /** His state for the logit (true values: it's his own decision). */
+  readonly wrestler: RefusalInput;
+  readonly rng: RngSource;
 }
 
 /** Everything the draw needs for one show (spec §5.2–5.3). */
@@ -162,7 +181,11 @@ export interface SimHooks {
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: { constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
   /** Start of week: does the booked loser of a significant match refuse? Stream: refusal. */
-  refusalCheck(input: { wrestlerId: string; match: MatchBooking; card: Card; stakes: number; rng: RngSource }): { refused: boolean };
+  refusalCheck(input: RefusalContext): { refused: boolean; p?: number };
+  /** Start of week, after a refusal: the owner's response (spec §4.12). Pure: no stream. */
+  refusalResponse(input: { constants: Constants; view: OwnerView; situation: RefusalSituation }): RefusalResponse;
+  /** Right after a night with a blown finish: the owner's recovery (spec §4.13, O5). Pure: no stream. */
+  recoveryDecision(input: { constants: Constants; view: OwnerView; incident: Incident }): RecoveryPlan;
   /** Each night: paying attendance, an integer in [0, capacity] (spec §5.2–5.3). Stream: draw. */
   attendance(input: AttendanceContext): number | AttendanceResult;
   /** Each match: what happened (spec §4). Streams: match (noise), ai (decisions). */
@@ -200,13 +223,14 @@ export function substituteByValue(input: Parameters<SimHooks['chooseSubstitute']
 export const FIXED_OWNER: SimHooks['ownerDecisions'] = ({ view }) => ({ ticketPrice: view.ticketPrice, release: null, hire: null });
 
 /**
- * Default hooks: the real systems where they exist, and placeholders for those
- * still to come (refusals: step 9).
+ * Default hooks: the real systems.
  */
 export const DEFAULT_HOOKS: SimHooks = {
   ownerDecisions: ({ constants, view }) => ownerPolicy(view, constants),
   bookCards: ({ constants, view, rng }) => greedyBooker(view, constants, rng),
-  refusalCheck: () => ({ refused: false }),
+  refusalCheck: (ctx) => rollRefusal(ctx.wrestler, ctx.constants, ctx.rng),
+  refusalResponse: ({ constants, view, situation }) => refusalPolicy(view.archetype, situation, constants),
+  recoveryDecision: ({ constants, view, incident }) => recoveryPolicy(view.archetype, incident, constants),
   attendance: (ctx) => attendanceModel(ctx),
   resolveMatch: (ctx) => resolveMatchModel(ctx),
   rollInjuries: (input) => rollInjuriesModel(input),

@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v8)
+# Payoff — M1a Overrides (v9)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -172,6 +172,20 @@ A new override needs the designer's confirmation and a version bump of this file
 **O63. Segments and tentpole allocation (D65).** Each building program (not blowing off) gets one segment on the loop card: the heel speaks, aimed at the face (same alignment: the higher estimated Persona speaks). Big cards have no segments. Allocation is the §4.7 default, except on the tentpole card: programs with estimated Heat ≥ HOT_HEAT (1.3) get all focus, production and hype (one: 100%; two hottest: 60/40).
 
 **O64. Substitutes (D66).** Within each O4 fallback tier, the booker picks the candidate with the highest estimated match value (O60, without noise) against the remaining opponent; ties by ID; no draw.
+
+## Refusals and recovery (v9)
+
+**O65. Change the finish (D67).** A booked clean or dirty loss becomes a DQ loss for the refuser; a booked DQ loss becomes a DQ win for him. A planned blowoff is called off (the program continues). Other effects per spec §4.12.
+
+**O66. When a called bluff is decided (D68).** When the bluff is called, one `refusal` float picks the night it is decided, uniformly over the card's nights that week. On that night (or, if he isn't in the match that night, his next night in it) the double-cross formula decides his finish (1 normal, 1 float). Doing business holds for the week; on every other night the match runs normally.
+
+**O67. Making it right (D69).** Always the free return show, charged in the weekly settlement (`make_it_right`, by town) and not simulated as a show: rent's base (no gate) + that night's travel + production. Popularity +5 in that town; declining −8. When the offender is fired, it is free (+5, no charge).
+
+**O68. Owner refusal responses (D70).** Old-Schooler: call the bluff if Do Business ≥ 50, else threaten. Money Man: pay if the payoff ≤ `MONEY_MAN_PAYOFF_GATE_SHARE` (0.10) × the card's expected gate this week (trailing 4-week mean gate per show × the card's shows this week), else call the bluff. Showman: change the finish. Expansionist: call the bluff. Do Business is the public record. Trailing pay is the mean weekly retainer + payoffs over the last 4 weeks of books (the retainer when there are none); with no books the expected gate is 0.
+
+**O69. Owner recovery (D71).** Old-Schooler: fire an offender with Do Business < 40, else suspend 4 weeks; make it right. Money Man: suspend 2 weeks; make it right only if the town's population ≥ the loop's median. Showman: story angle (with a victim) + make it right. Expansionist: suspend 2 weeks + make it right. No suspension or firing that would leave fewer than 2 × MIN_CARD_MATCHES available; then the story angle instead (with a victim). Lengths are clamped to [SUSPENSION_WEEKS_MIN, SUSPENSION_WEEKS_MAX] = [2, 8].
+
+**O70. Recovery mechanics (D72).** Recovery is decided right after the night of every blown finish (called bluff, unannounced or mutual; mutual has no victim and no story angle). A suspension of N weeks covers the rest of that week plus N full weeks; its Promoter Loyalty change applies at once and its Do Business change joins the week's other DB events, applied after the per-match updates and blown-finish shocks (with doing business +3 and firing −20). A story angle sets the offender–victim pair's storyAngleWeeksLeft to STORY_ANGLE_WEEKS (8) after that week's drift. Firing: released from the next night, Star Power × 0.6 after the week's Star Power update, Promoter Loyalty 0 at once; he leaves the territory. Precedent has no floor. The refusal check uses the wrestler's true Do Business, Ego and Promoter Loyalty plus p_i + the roster-wide precedent; all draws are on `refusal` in the order of DECISIONS I67 (plus O66's night draw).
 
 ## Amendment to the brief's worked week (§3a)
 

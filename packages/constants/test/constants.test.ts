@@ -64,6 +64,8 @@ describe('constants loader and validation (brief §4)', () => {
       // §7 AI (Showman/Expansionist buffers, Expansionist target, blowoff timing and hot-heat threshold provisional)
       OWNER_BUFFER_WEEKS_OLD_SCHOOLER: 12, OWNER_BUFFER_WEEKS_MONEY_MAN: 4, OWNER_BUFFER_WEEKS_SHOWMAN: 8, OWNER_BUFFER_WEEKS_EXPANSIONIST: 8,
       ROSTER_TARGET: 12, ROSTER_TARGET_EXPANSIONIST: 14, PROGRAMS_MIN: 2, PROGRAMS_MAX: 3, BLOWOFF_MIN_WEEKS: 4, HOT_HEAT: 1.3,
+      // §4.12–4.13 refusals and recovery (the Money Man's payoff threshold provisional)
+      REFUSAL_R0: -6, DOUBLE_CROSS_D0: -1.5, STORY_ANGLE_WEEKS: 8, SUSPENSION_WEEKS_MIN: 2, SUSPENSION_WEEKS_MAX: 8, MONEY_MAN_PAYOFF_GATE_SHARE: 0.1,
     });
   });
 
