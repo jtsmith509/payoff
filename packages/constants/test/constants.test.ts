@@ -66,6 +66,8 @@ describe('constants loader and validation (brief §4)', () => {
       ROSTER_TARGET: 12, ROSTER_TARGET_EXPANSIONIST: 14, PROGRAMS_MIN: 2, PROGRAMS_MAX: 3, BLOWOFF_MIN_WEEKS: 4, HOT_HEAT: 1.3,
       // §4.12–4.13 refusals and recovery (the Money Man's payoff threshold provisional)
       REFUSAL_R0: -6, DOUBLE_CROSS_D0: -1.5, STORY_ANGLE_WEEKS: 8, SUSPENSION_WEEKS_MIN: 2, SUSPENSION_WEEKS_MAX: 8, MONEY_MAN_PAYOFF_GATE_SHARE: 0.1,
+      // §9 talent flow
+      ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.002,
     });
   });
 

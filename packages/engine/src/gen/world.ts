@@ -7,7 +7,7 @@ import { assignDebutAlignments } from '../ai/announcer';
 import type { Character, OwnerArchetype, Promotion, WrestlerState } from '../model/types';
 import type { RunIdentity } from '../model/run-identity';
 import { createWorld, type World } from '../model/world';
-import { ageAt, generateCharacter, uniform } from './character';
+import { ageAt, characterId, generateCharacter, uniform } from './character';
 import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './derive';
 import { drawName } from './names';
 import { STANDARD_LOOP } from './towns';
@@ -50,7 +50,7 @@ export function isCompetentOwner(owner: Pick<Character, 'traits'>): boolean {
   return owner.traits.businessSense.ceiling >= 50;
 }
 
-const pad = (n: number): string => `C${String(n).padStart(4, '0')}`;
+const pad = characterId;
 
 /** Card-rank score for O9's percentile: mean of Physicality, Persona, Storytelling and the active alignment grade [override O30]. */
 export function cardRankScore(w: Pick<WrestlerState, 'grades' | 'alignment'>): number {
@@ -131,6 +131,8 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
       status: 'active',
       suspendedWeeksLeft: 0,
       pendingRetirement: false,
+      pendingDeparture: false,
+      weeksUnbooked: 0,
       careerMatches: ff.careerMatches,
       lifetimeAppearances: ff.careerMatches,
       recentNights: [5, 5, 5, 5], // veterans arrive off a full schedule [override O50]

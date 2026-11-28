@@ -70,7 +70,8 @@ export interface WrestlerGrades {
   readonly heel: BoundedGrade;
 }
 
-export type WrestlerStatus = 'active' | 'suspended' | 'retired' | 'released' | 'departed';
+/** 'prospect': in the talent pool, unsigned; 'unsigned': left after the signing window (spec §9). */
+export type WrestlerStatus = 'prospect' | 'active' | 'suspended' | 'retired' | 'released' | 'departed' | 'unsigned';
 
 export interface WrestlerState {
   /** The character's ID. */
@@ -93,6 +94,10 @@ export interface WrestlerState {
   readonly suspendedWeeksLeft: number;
   /** Set when Longevity falls below the retirement threshold; takes effect at the start of next week (spec §0). */
   readonly pendingRetirement: boolean;
+  /** Set by the weekly off-map departure roll (spec §9); takes effect at the start of next week. */
+  readonly pendingDeparture: boolean;
+  /** Consecutive weeks on neither card (suspension weeks neither count nor reset it), for §9 departures. */
+  readonly weeksUnbooked: number;
   readonly careerMatches: number;
   readonly lifetimeAppearances: number;
   /** Nights worked in each of the last four completed weeks, oldest first (for the injury chance, spec §6.4). */
@@ -229,6 +234,20 @@ export interface MatchOutcome {
   readonly perf?: Readonly<Record<string, number>>;
   /** Wrestlers who competed at the finish, causing a no contest (spec §4.9). */
   readonly offenders?: readonly string[];
+}
+
+/** A prospect in the talent pool and the week he arrived (spec §9). */
+export interface PoolEntry {
+  readonly id: string;
+  readonly arrivedWeek: number;
+}
+
+/** A prospect who left unsigned (spec §9): archived with his state when he left [provisional D77]. */
+export interface PastProspect {
+  readonly character: Character;
+  readonly wrestler: WrestlerState;
+  readonly arrivedWeek: number;
+  readonly leftWeek: number;
 }
 
 // ---- the promotion's recent records (for the owner's decisions, spec §7.1) ----

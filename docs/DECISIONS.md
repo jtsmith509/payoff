@@ -9,7 +9,35 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 9 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: D73–D77 (step 10, talent flow).** Each is implemented as its provisional rule (marked `[provisional Dxx]` in the code) and tested; the designer's answers will turn them into overrides.
+
+### Open: step 10 items
+
+**D73. Timing and stream of talent flow** — spec §9 and brief §3a ("start of week: retirements and departures from last week take effect; talent arrivals; unsigned expiries"). **Provisional:**
+- Start of week, in order: retirements, then departures rolled last week, then suspensions, then arrivals, then unsigned expiries, then owner decisions. The owner can sign a prospect the week he arrives.
+- Arrivals: one Poisson count for school graduates, then one for "other" recruits, each from one float by inversion.
+- Departures: rolled at the end of each week after the Promoter Loyalty update, one float per roster wrestler (sorted), skipped for anyone retiring; they take effect at the start of the next week.
+- All on the `talent` stream: generation's stream, continued into the run. O16 names no stream for talent flow.
+
+**D74. A new prospect** — spec §2.2–2.3, §7.3. **Provisional:**
+- A rookie per §2.2–2.3: Star Power 0, Do Business 70 + N(0, 5), precedent 0, no matches, no recent nights (O50). Status `prospect` while unsigned.
+- His debut alignment is set by the announcer's estimates when he arrives, balanced against the current roster (40–60% faces).
+- Names come from the current name lists (`gen/names.ts`) until the new naming generator is reviewed and wired in.
+
+**D75. Departure inputs** — spec §9. **Provisional:**
+- "Bottom-quartile pay": this week's pay rank ≤ 0.25 (O52).
+- "Unbooked 3+ consecutive weeks": weeks on neither locked card. Suspension weeks neither count nor reset the streak.
+- Suspended wrestlers can still drift off.
+- P is capped at 1.
+
+**D76. Roster shortage** — brief §6 step 10, O4: "the engine takes a legal, documented action (smaller card, same-alignment matches) and logs it." **Provisional:** with fewer than 2 × MIN_CARD_MATCHES (8) available, the booker books as many matches as it can (same-alignment allowed). The short card is legal and logged once as a roster shortage. A card with no possible match (fewer than 2 available) means that week's shows are cancelled: no gate and no show costs (rent, travel, production, payoffs). Weekly costs are still charged, and buzz decays as in a week with no show. With a full roster, a short card is still an error.
+
+**D77. Keeping the world small** — not a spec question, but it changes what the world keeps. **Provisional:**
+- Prospects who leave unsigned (82% of arrivals) move out of `characters` and `wrestlers` into an append-only `World.pastProspects`, with their state when they left.
+- Every observer's estimates of anyone who has left the territory (retired, departed, released, unsigned) are forgotten: nobody estimates them again.
+- Neither changes any outcome: worlds are identical to the cent with and without it. Together they cut a 30-year world from 9 s to 3.5 s; copying a 7,500-key map every week dominated.
+- *Alternative:* keep everything in the live maps and accept the cost, or archive only for outputs.
+
 
 ### Decided by the designer: step 9 items (2026-11-28)
 
@@ -541,4 +569,17 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 
 **I70. Calibration findings (for the calibration report).**
 - *Do Business climbs to 100.* The median goes from 69 at launch to 91 after 26 weeks, 97 after a year and 100 after three; nobody stays below 63. Cooperation at the finish is near-certain and counts 10× in §6.3, so the public record converges up. As a result, refusals are rare: 8 in 150 territory-years (0.05 a year; target "a few per year"), and DB < 40 never occurs after the first months. No double-cross occurred in 150 territory-years (target: one every 5–10 years). The refusal model itself matches the spec's illustrations (DB 70 at a big show 0.25%; DB 30, Ego 70: 3.2%). The fix belongs to the DB dynamics or the refusal intercept, in calibration (step 13).
+
+### Step 10
+
+**I71. The module.** `sim/talent.ts`: Poisson arrivals by inversion (`talent.arrivals`), prospect generation (§2.2–2.3 through the existing `generateCharacter` and `deriveWrestler`), the departure chance (`talent.departure`). New constants `ARRIVAL_SCHOOL_RATE` 0.30, `ARRIVAL_OTHER_RATE` 0.10, `UNSIGNED_WEEKS` 8, `DEPART_BASE` 0.002 (spec values). New statuses `prospect` and `unsigned`; wrestler fields `pendingDeparture` and `weeksUnbooked`; `World.talentPool` entries carry their arrival week; events `arrival`, `unsigned_expiry`, `departure`, `show_cancelled`; character IDs keep the `C0001` sequence (`characterId`).
+
+**I72. Tests.** `test/talent.test.ts`: Poisson rates; rookie entry values by source (and boom share); unique names and IDs; the unsigned window (expires at the start of the ninth week, archived, estimates forgotten); a hire joining the roster with relationships to every employee; the real owner signing prospects; departures (end-of-week roll, next-week effect, retirement first); the unbooked streak with suspension; roster shortage (short legal card; cancelled shows; a short card with a full roster is still an error); 15 years of a generated world with no shortage week.
+
+**I73. Calibration findings (for the calibration report).**
+- *Survival.* 12 worlds × 30 years on the real AI: all survive, rosters hold at the owner's target (median 12; Expansionist 14; minimum 9), no shortage weeks. Cash reaches $3–5M.
+- *Departures dominate careers.* 3.3 departures per territory-year against 0.5 retirements. The roster's Promoter Loyalty sits low (median 40, 10th percentile 25), and the departure chance doubles about every 10 points below 50. School recruits who do retire have a median career of 7 years (target 14–22; p90 13 vs ≥ 25). Many careers are censored or end in departure. The fix is in the Promoter Loyalty dynamics (§6.6) or DEPART_BASE.
+- *The pool turns over.* 82% of arrivals leave unsigned: the owner signs only to fill the roster target.
+- *Booms.* "Other" recruits often hold top-quartile Star Power by year 30 (target: about 15% of signed "other" recruits reach the top quartile; measured in step 13).
+- *Speed.* 3.5 s per 30-year world on the real AI, flat over time (about 115 ms a year). Over the 1–2 s target; the optimization pass before the step-13 harness remains.
 

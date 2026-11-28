@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `d1ce3a21ee4d962f0deda7680f6c50598713c5b196222cc24e900c973857ebab`
+Constants hash: `255d6bbd5ccad6f8c4a5791c62619c66e99c19c62a97901a429ed3c89ea5671b`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -99,6 +99,10 @@ Constants hash: `d1ce3a21ee4d962f0deda7680f6c50598713c5b196222cc24e900c973857eba
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
+| `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
+| `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
+| `DEPART_BASE` | 0.002 | 9 | [CAL] | [0, 1] | Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked). |
+| `UNSIGNED_WEEKS` | 8 weeks | 9 |  | [1, 104] integer | Weeks a prospect stays available to sign before leaving unsigned. |
 | `PRICE_FLOOR` | 0.5 $ | 12 |  | [0.01, 100] | Lowest allowed ticket price. |
 | `PRICE_STEP` | 0.25 $ | 12 |  | [0.01, 100] | Ticket prices move in steps of this size. |
 
