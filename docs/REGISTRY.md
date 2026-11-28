@@ -1507,11 +1507,11 @@ Boundary cases: 4
 
 ```
 score = (1/T) × Σ_{y=1..T} (X_y − X_0) / max(|X_0|, FLOOR)
-X_0: the trailing 52 weeks before the career starts; with no pre-simulated history, the first complete year is X_0 and scoring begins the year after  [provisional D78]
+X_0: the trailing 52 weeks before the career starts; with no pre-simulated history, the first complete year is X_0 and scoring begins the year after  [override O76]
 flows (owner profit, announcer and wrestler performance) are calendar-year sums; Organization Prestige is the year-end value
 owner: annual profit (Δcash) · booker: Prestige at year end · announcer: Σ starsRaw × attendance/1000 over matches called · wrestler: Σ perf × attendance/1000
-FLOOR = 5% of the era's median for the metric: SCORE_FLOOR_PROFIT, SCORE_FLOOR_PRESTIGE, SCORE_FLOOR_ANNOUNCER, SCORE_FLOOR_WRESTLER  [provisional D80]
-staff count every complete calendar year plus a fold's partial year; wrestlers count only calendar years spent entirely on the roster  [provisional D79]
+FLOOR = 5% of the era's median for the metric: SCORE_FLOOR_PROFIT, SCORE_FLOOR_PRESTIGE, SCORE_FLOOR_ANNOUNCER, SCORE_FLOOR_WRESTLER  [override O78]
+staff count every complete calendar year plus a fold's partial year; wrestlers count only calendar years spent entirely on the roster  [override O77]
 ```
 
 | Constant | Current value |

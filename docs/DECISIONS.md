@@ -9,21 +9,23 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D78–D80 (step 11, scoring).** Each is implemented as its provisional rule (marked `[provisional Dxx]` in the code) and tested; the designer's answers will turn them into overrides.
+**Open items: none.** Everything raised through step 11 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
-### Open: step 11 items
+### Decided by the designer: step 11 items (2026-11-28)
 
-**D78. The baseline without pre-simulated history** — spec §10: "Baseline X_0: the trailing 52 weeks before the career starts (from pre-simulated history); if none exists, year 1 is the baseline and scoring begins in year 2." M1a has no pre-simulated history. **Provisional:** the spec's fallback, applied per character. Staff take year 1 as the baseline; each wrestler takes his first complete year on the roster. *Measured side effect:* year 1 is a peak. The warmed-up veteran world starts above its steady state: median owner profit is $281k in year 1, $210k in year 2, then $125–150k from year 3 on, and the announcer's metric falls from 4,238 to about 2,000. So owner and announcer scores come out negative in every world (owner median −53%), while the booker's (Prestige, a growing stock) come out positive (+99%). *Alternatives:* (b) a one-year burn-in: year 1 isn't scored, year 2 is the baseline (still declining through year 5); (c) fix the starting world in calibration (step 13) so year 1 is typical, keeping the spec's rule.
+All three confirmed the provisional rule as built. For D78 the designer chose (c): keep the spec's rule and fix the starting world's year-1 peak in calibration (step 13).
 
-**D79. Which years count** — spec §10 ("flows are annual sums; Prestige is the year-end value"). **Provisional:**
+**D78. The baseline without pre-simulated history** — spec §10: "Baseline X_0: the trailing 52 weeks before the career starts (from pre-simulated history); if none exists, year 1 is the baseline and scoring begins in year 2." M1a has no pre-simulated history. **Decision:** as built. the spec's fallback, applied per character. Staff take year 1 as the baseline; each wrestler takes his first complete year on the roster. *Measured side effect:* year 1 is a peak. The warmed-up veteran world starts above its steady state: median owner profit is $281k in year 1, $210k in year 2, then $125–150k from year 3 on, and the announcer's metric falls from 4,238 to about 2,000. So owner and announcer scores come out negative in every world (owner median −53%), while the booker's (Prestige, a growing stock) come out positive (+99%). *Alternatives:* (b) a one-year burn-in: year 1 isn't scored, year 2 is the baseline (still declining through year 5); (c) fix the starting world in calibration (step 13) so year 1 is typical, keeping the spec's rule. → override O76.
+
+**D79. Which years count** — spec §10 ("flows are annual sums; Prestige is the year-end value"). **Decision:** as built.
 - Calendar years, closed at week 52.
 - Staff count every complete year, plus a fold's partial year. A year the run started mid-way (fixtures) is skipped.
 - A wrestler counts only calendar years he ended every week of on the roster; his first such year is his baseline.
 - The announcer's metric covers every rated match (he calls them all), no contests at their capped stars. A wrestler's covers his matches only (segments don't count).
-- Profit is the year's change in cash, everything included.
+- Profit is the year's change in cash, everything included. → override O77.
 
-**D80. FLOOR** — spec §10: "5% of the era's median value for that metric." **Provisional:** one constant per metric, set to 5% of the median measured over 12 standard-scenario worlds × 30 years (every year pooled; wrestlers: every full year): owner profit $6,860; Prestige 44.1; announcer 90.5; wrestler 3.84. They are `[CAL]` and get re-measured in calibration. *Alternative:* measure the median within each world (scores then aren't comparable across worlds).
-
+**D80. FLOOR** — spec §10: "5% of the era's median value for that metric." **Decision:** as built. one constant per metric, set to 5% of the median measured over 12 standard-scenario worlds × 30 years (every year pooled; wrestlers: every full year): owner profit $6,860; Prestige 44.1; announcer 90.5; wrestler 3.84. They are `[CAL]` and get re-measured in calibration. *Alternative:* measure the median within each world (scores then aren't comparable across worlds).
+ → override O78.
 
 ### Decided by the designer: step 10 items (2026-11-28)
 
