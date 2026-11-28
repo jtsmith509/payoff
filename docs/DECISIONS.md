@@ -971,3 +971,14 @@ An external review (Codex) of steps 2–13 and T1–T5 reported three high and f
   - the Old-Schooler verifies some calls;
   - unjust firings dip loyalty.
   The `info` stream leaves every other stream unchanged. `ENGINE_VERSION` goes to 0.5.0 and the report is regenerated (I100).
+
+**I100. Recalibration on engine 0.5.0.** 100 seeds × 30 years, as before.
+- *Same verdicts:* 18 meet, 5 miss, the same measures.
+- *Small shifts, consistent with a change that only touches runs with broken finishes:*
+  - ≥ 4★ 3.24% → 3.61%;
+  - 5★ territory-wide 0.001% → 0.008% (0.2.0 read 0.006%);
+  - career median 15.9 → 16.5 years, p90 22.8 → 22.6;
+  - "other" recruits 28.6% → 29.2%;
+  - double-crosses 0.164 → 0.170 a year.
+- *Why they move at all:* a decision taken a week later, and an offender who works the rest of his week, send a run down a different path from that point. The 5★ count is small enough to swing with that.
+- No constant changed.

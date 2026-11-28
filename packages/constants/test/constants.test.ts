@@ -66,6 +66,9 @@ describe('constants loader and validation (brief §4)', () => {
       ROSTER_TARGET: 12, ROSTER_TARGET_EXPANSIONIST: 14, PROGRAMS_MIN: 2, PROGRAMS_MAX: 3, BLOWOFF_MIN_WEEKS: 4, HOT_HEAT: 1.3,
       // §4.12–4.13 refusals and recovery (the Money Man's payoff threshold provisional)
       REFUSAL_R0: -3.75, DOUBLE_CROSS_D0: -0.5, STORY_ANGLE_WEEKS: 8, SUSPENSION_WEEKS_MIN: 2, SUSPENSION_WEEKS_MAX: 8, MONEY_MAN_PAYOFF_GATE_SHARE: 0.1,
+      // owner prototype [overrides O91–O93]
+      RELIABILITY_LINE: 50, RELIABILITY_BAND_LOW: 40, RELIABILITY_BAND_HIGH: 60, CONTACT_OFFICES: 4, CONTACT_TIE_P_OTHER: 0.8, CONTACT_STAKE_FRIEND: 0.4, CONTACT_STAKE_GRUDGE: 0.3,
+      CONTACT_HONESTY_MEAN: 60, CONTACT_HONESTY_SD: 20, UNJUST_FIRING_LOYALTY: 3,
       // §9 talent flow
       ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.001,
       // §10 scoring FLOORs: 5% of the era's measured median (D80, O78), re-measured after tuning T1–T5
