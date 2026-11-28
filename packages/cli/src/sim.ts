@@ -86,9 +86,14 @@ function main(argv: readonly string[]): number | Promise<number> {
     const week = Number(arg(args, 'week'));
     if (!dir) throw new Error('replay needs --dir <run directory>');
     const r = replay(dir, week, c);
-    for (const x of r.checks) console.log(`ok  ${x}`);
-    for (const x of r.problems) console.error(`FAIL ${x}`);
-    console.log(r.ok ? `replay of week ${week}: identical (${r.events.length} events → ${join(dir, `replay-week-${week}.jsonl`)})` : `replay of week ${week}: NOT identical`);
+    for (const x of r.checks) console.log(`verified       ${x}`);
+    for (const x of r.reconstructed) console.log(`reconstructed  ${x}`);
+    for (const x of r.warnings) console.warn(`warning        ${x}`);
+    for (const x of r.problems) console.error(`FAIL           ${x}`);
+    const files = `${join(dir, `replay-week-${week}.jsonl`)}, ${join(dir, `replay-week-${week}-world.json`)}, manifest ${join(dir, `replay-week-${week}.json`)}`;
+    if (!r.ok) console.log(`replay of week ${week}: DIFFERS from the recording`);
+    else if (r.verified) console.log(`replay of week ${week}: verified against the recording (closing state and ${r.events.length} events) → ${files}`);
+    else console.log(`replay of week ${week}: reconstructed; no comparison failed, but not everything could be checked (see above) → ${files}`);
     return r.ok ? 0 : 1;
   }
   console.error('usage:\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W');

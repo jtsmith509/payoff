@@ -25,7 +25,7 @@ pnpm gen:docs    # regenerate docs/REGISTRY.md and packages/constants/constants.
 pnpm sim run --seed 7 --years 30
 ```
 
-Runs one seed on the real AI and writes a **full trace** to `out/seed-7/`: `shows.csv`, `matches.csv`, `characters.csv` (weekly snapshots with each observer's estimates), `relationships.csv`, `refusals.csv`, `ledger.csv` (cents), `events.jsonl` and `summary.json`.
+Runs one seed on the real AI and writes a **full trace** to `out/seed-7/`: `shows.csv`, `matches.csv`, `characters.csv` (weekly snapshots with each observer's estimates), `relationships.csv`, `refusals.csv`, `ledger.csv` (cents), `events.jsonl` and `summary.json` (with a closing-state digest for every week), plus `runtime.json` (Node/V8 version, platform, arch).
 
 ```bash
 pnpm sim run --seeds 1-100 --years 30 --mode summary
@@ -37,9 +37,9 @@ Runs many seeds in **summary mode**: a `summary.json` per seed and one `harness.
 pnpm sim replay --dir out/seed-7 --week 523
 ```
 
-Re-simulates a recorded run from its identity and checks it reproduces exactly: the world at every year end up to week 523, and week 523's events line for line against `events.jsonl`. It writes `replay-week-523.jsonl` and exits non-zero on any difference. It refuses a run made with another engine version, ruleset, scenario or constants.
+Re-simulates a recorded run from its identity and checks what it can against the recording: the closing-state digest of every week up to 523, the full world at every year end, and week 523's events line for line against `events.jsonl`. Each result is labelled **verified** (compared and equal) or **reconstructed** (produced with nothing recorded to compare against, e.g. the events of a summary-mode run). It warns if the recording was made on a different runtime, since float results can differ between Node versions. It writes `replay-week-523.jsonl` (events), `replay-week-523-world.json` (the reconstructed closing world) and `replay-week-523.json` (the manifest), and exits non-zero on any difference. It refuses a run made with another engine version, ruleset, scenario or constants.
 
-Every output records the run identity (seed, scenario, engine and ruleset versions, constants hash): CSVs on a leading `#` line (pandas: `comment='#'`), `events.jsonl` on its first line, and `summary.json` in `identity`. Outputs are byte-identical for the same identity. Timings go to `out/benchmark.json` (machine, worker count, mode), which is not part of the deterministic set.
+Every output records the run identity (seed, scenario, engine and ruleset versions, constants hash): CSVs on a leading `#` line (pandas: `comment='#'`), `events.jsonl` on its first line, and `summary.json` in `identity`. Outputs are byte-identical for the same identity. Timings go to `out/benchmark.json` (machine, worker count, mode) and the runtime to each run's `runtime.json`; neither is part of the deterministic set.
 
 ## The calibration harness
 
@@ -54,5 +54,5 @@ Runs every seed in summary mode on worker threads (about 2 minutes for 100 × 30
 - `calibration-report.md`: every Formula Spec §11.2 measure with its target, value, counts and status, a diagnosis of each miss, and the controlled reruns;
 - `benchmark.json`.
 
-`--rerun KEY=VALUE` (repeatable) reruns the `--rerun-seeds` with one constant changed, for controlled comparisons. The current report is [`docs/CALIBRATION-REPORT.md`](docs/CALIBRATION-REPORT.md).
+`--rerun KEY=VALUE` (repeatable) reruns the `--rerun-seeds` with one constant changed, for controlled comparisons. The current report is [`docs/CALIBRATION-REPORT.md`](docs/CALIBRATION-REPORT.md); `pnpm check:docs` fails if its engine, ruleset or constants hash differs from what ships, so copy a fresh harness report after changing any of them.
 

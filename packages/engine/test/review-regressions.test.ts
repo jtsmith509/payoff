@@ -82,8 +82,8 @@ describe('RNG seeding uses the full (seed, stream) pair (review #3)', () => {
     expect(() => seedStream(1, '')).toThrow();
   });
 
-  it('engine version was bumped for the new mapping', () => {
-    expect(ENGINE_VERSION).toBe('0.2.0');
+  it('engine version was bumped for the new mapping (and again, to 0.3.0, for the M1a review fixes)', () => {
+    expect(ENGINE_VERSION).not.toBe('0.1.0');
   });
 });
 

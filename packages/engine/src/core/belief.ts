@@ -113,7 +113,9 @@ export class EstimateBook {
     const keys = [...this.recs.keys()];
     if (this.added) keys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
     const out = Object.freeze(keys.map((key) => { const r = this.recs.get(key)!; return Object.freeze({ key, e: r.e, nObs: r.nObs }); }));
-    SNAPSHOT_MAPS.set(out, new Map(this.recs));
+    // Cache the map in the snapshot's (sorted) order, exactly what a book rebuilt from the snapshot would hold:
+    // a world reloaded from JSON must evolve identically (Codex review #1).
+    SNAPSHOT_MAPS.set(out, new Map(out.map((x) => [x.key, { e: x.e, nObs: x.nObs }])));
     return out;
   }
 

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, generateWorld, tick, type SimEvent } from '@payoff/engine';
-import { SeedCollector, aggregate, kaplanMeierQuantile, renderReport, runSeed, type Aggregate } from '../src';
+import { SeedCollector, aggregate, diagnose, kaplanMeierQuantile, renderReport, reportIdentity, runSeed, type Aggregate } from '../src';
 
 const C = loadPinnedConstants();
 
@@ -96,5 +96,93 @@ describe('aggregation and the report', () => {
 
   it('is deterministic', () => {
     expect(JSON.stringify(runSeed(2, 6, 'owner', C))).toBe(JSON.stringify(runs[1]));
+  });
+});
+
+describe('M1a review #4: the elite cut and the concentration verdict', () => {
+  const base = runSeed(1, 1, 'owner', C);
+  const seeds = (n: number, f: (seed: number) => Partial<typeof base>) =>
+    Array.from({ length: n }, (_, k) => ({ ...base, identity: { ...base.identity, seed: k + 1 }, tentpoles: [], bigShows: [], ...f(k + 1) }));
+
+  it('elite is exactly the top tenth by Prestige, ties broken by the lower seed', () => {
+    // 20 seeds with a year-5 tentpole; seeds 18, 19 and 20 tie at the top, so exactly 18 and 19 are elite.
+    const runs = seeds(20, (s) => ({ tentpoles: [{ year: 5, prestigeBefore: s >= 18 ? 100 : s, fiveStars: s === 18 ? 2 : 0, matches: 6 }] }));
+    const pc = aggregate(runs).metrics.find((m) => m.id === 'perfect_card')!;
+    expect(pc.values.eligible).toBe(2);
+    expect(pc.values.rate).toBe(0.5);
+  });
+
+  const show = (mainFocus: number, mainStars: number, undercardMean: number) => ({ kind: 'big', year: 1, prestigeBefore: 0, mainFocus, mainStars, undercardMean });
+  const conc = (runs: ReturnType<typeof seeds>) => aggregate(runs).metrics.find((m) => m.id === 'concentration')!;
+
+  it('meets only when both the 5★ rate and the undercard drop hold', () => {
+    // 20 concentrated shows, 2 with a 5★ main event (10%, in band); the undercard is no lower than unconcentrated shows.
+    const flat = seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 2), show(0.3, 3, 2)] }));
+    expect(conc(flat).status).toBe('misses');
+    const dropped = seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 1), show(0.3, 3, 2)] }));
+    expect(conc(dropped).status).toBe('meets');
+    const tooMany = seeds(20, (s) => ({ bigShows: [show(1, s <= 10 ? 5 : 3, 1), show(0.3, 3, 2)] }));
+    expect(conc(tooMany).status).toBe('misses');
+  });
+
+  it('without an unconcentrated show to compare against, the verdict is unavailable', () => {
+    const lone = seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 1)] }));
+    const m = conc(lone);
+    expect(m.status).toBe('unavailable');
+    expect(m.note).toMatch(/no unconcentrated big show/);
+  });
+});
+
+describe('M1a review #3: the report derives its claims from the data and identifies its constants', () => {
+  const metric = (id: string, status: 'meets' | 'misses', values: Record<string, number | null>, bounds?: { key: string; lo: number; hi: number }) =>
+    ({ id, title: id, target: 't', measured: `${Object.values(values)[0]}`, basis: 'b', status, values, ...(bounds ? { bounds } : {}) });
+  const synthetic = (metrics: ReturnType<typeof metric>[], evidence: Record<string, unknown> = {}): Aggregate => ({ seeds: 1, territoryYears: 1, metrics, evidence });
+  const titles = (a: Aggregate) => diagnose(a, []).map((s) => s.title);
+
+  it('a section is written only when one of its own measures misses', () => {
+    // occupancy at a fixed price misses; popularity meets: no popularity section, and no "collapse" claim
+    const a = synthetic([
+      metric('popularity_band', 'meets', { share: 1, median: 48 }),
+      metric('occupancy_launch', 'meets', { rate: 0.78 }, { key: 'rate', lo: 0.4, hi: 0.8 }),
+      metric('occupancy_mature', 'meets', { rate: 0.66 }, { key: 'rate', lo: 0.4, hi: 0.8 }),
+      metric('occupancy_fixed', 'misses', { mature: 0.84 }, { key: 'mature', lo: 0.4, hi: 0.8 }),
+    ]);
+    const d = diagnose(a, []);
+    expect(d.map((s) => s.title)).toEqual(['Occupancy at a fixed price is too high']);
+    const text = d.flatMap((s) => s.lines).join('\n');
+    expect(text).toMatch(/owners charge more than \$1\.50/);
+    expect(text).not.toMatch(/collapse|popularity/i);
+  });
+
+  it('says which side of the target a miss is on', () => {
+    const band = { key: 'perYear', lo: 1, hi: 6 };
+    expect(titles(synthetic([metric('refusals_rate', 'misses', { perYear: 0.2 }, band)]))).toEqual(['Refusals are too rare']);
+    expect(titles(synthetic([metric('refusals_rate', 'misses', { perYear: 9 }, band)]))).toEqual(['Refusals are too frequent']);
+    expect(titles(synthetic([metric('stars_5', 'misses', { share: 0.07 }, { key: 'share', lo: 0, hi: 0.005 })]))).toEqual(['Star distribution: too many 5★']);
+  });
+
+  it('cites the constants it was run with, and a controlled rerun only when there is one', () => {
+    const a = synthetic([metric('popularity_band', 'misses', { share: 0.2, median: 20 })], { buzzByYear: [{ year: 5, median: -0.2 }], finishShares: { dirty: 0.5, dq: 0.25 } });
+    const lines = diagnose(a, [], { POP_BUZZ_WEIGHT: 1.5, POP_REVERSION: 0.02, FINISH_COST_DIRTY: 0.004, FINISH_COST_DQ: 0.008 }).flatMap((s) => s.lines).join('\n');
+    expect(lines).toContain('predicts 35'); // 50 + (1.5 / 0.02) × −0.2
+    expect(lines).toContain('0.0040 of buzz per match'); // 0.5 × 0.004 + 0.25 × 0.008
+    expect(lines).toContain('**Untested.**');
+    const after = synthetic([metric('popularity_band', 'misses', { share: 0.5, median: 30 })]);
+    const withRerun = diagnose(a, [{ key: 'POP_REVERSION', value: 0.04, from: 0.02, baseline: a, variant: after }]).flatMap((s) => s.lines).join('\n');
+    expect(withRerun).toContain('`POP_REVERSION` 0.02 → 0.04 on the same seeds: popularity_band 0.2 → 0.5');
+    expect(withRerun).not.toContain('**Untested.**');
+  });
+
+  it('the year-1 peak is reported only when year 1 beats the mature years', () => {
+    const peak = { profitByYear: [{ year: 1, median: 300 }, { year: 5, median: 100 }, { year: 10, median: 120 }] };
+    expect(titles(synthetic([], peak))).toEqual(['Other findings for tuning (not §11.2 targets)']);
+    expect(titles(synthetic([], { profitByYear: [{ year: 1, median: 50 }, { year: 5, median: 100 }] }))).toEqual([]);
+  });
+
+  it('the report carries the full constants hash, and reportIdentity reads it back', () => {
+    const id = { scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) };
+    const md = renderReport({ identity: id, years: 1, aggregate: synthetic([]), reruns: [], benchmark: { machine: { cpu: 'test', cores: 1, node: 'v0' }, workers: 1, wallSeconds: 1, runs: 1, secondsPer30YearWorld: { median: 1 } }, rerunSeeds: 0, fixedPriceSeeds: 0 });
+    expect(reportIdentity(md)).toEqual({ engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
+    expect(reportIdentity(md.replace(constantsHash(C), constantsHash(C).slice(0, 16) + '…'))).toBeNull();
   });
 });

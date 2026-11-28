@@ -903,8 +903,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     for (const id of roster) {
       const x = w(id);
       if (x.status !== 'suspended') x.weeksUnbooked = bookedThisWeek.has(id) ? 0 : x.weeksUnbooked + 1;
+      if (x.pendingRetirement) continue; // a retiring wrestler takes no departure draw [override O71] (Codex review #7)
       const u = rng.talent.nextFloat();
-      if (x.pendingRetirement) continue;
       const p = departureProbability({ promoterLoyalty: x.promoterLoyalty, bottomQuartilePay: payRank[id]! <= 0.25, longUnbooked: x.weeksUnbooked >= 3 }, c);
       if (u < p) x.pendingDeparture = true;
     }
@@ -1016,16 +1016,20 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const ws: [string, string] = [m.wrestlers[0], m.wrestlers[1]];
       let winner = m.plannedWinner;
       let ok = true;
+      // Substitutions stay provisional until both slots are filled: a match that can't be filled must not use up a
+      // spare another match could have had (Codex review #2).
+      const pending: Array<{ orig: string; sub: string; continuing: boolean }> = [];
+      const taken = new Set<string>();
       for (const k of [0, 1] as const) {
         const orig = m.wrestlers[k];
         if (available(orig)) continue;
         const kept = subs.get(m.id)?.get(orig);
-        let sub: string | null = kept !== undefined && available(kept) && !tonight.has(kept) ? kept : null;
+        let sub: string | null = kept !== undefined && available(kept) && !tonight.has(kept) && !taken.has(kept) ? kept : null;
         const continuing = sub !== null;
         if (sub === null) {
           const other = ws[1 - k]!;
-          const opponentAlignment = available(other) || tonight.has(other) ? w(other).alignment : null;
-          const candidates: SubCandidate[] = roster.filter((id) => available(id) && !tonight.has(id)).map((id) => ({ id, alignment: w(id).alignment }));
+          const opponentAlignment = available(other) || tonight.has(other) || taken.has(other) ? w(other).alignment : null;
+          const candidates: SubCandidate[] = roster.filter((id) => available(id) && !tonight.has(id) && !taken.has(id)).map((id) => ({ id, alignment: w(id).alignment }));
           const tiers = substitutionTiers(opponentAlignment, candidates);
           for (const tier of ['opposite', 'any'] as const) {
             const offer = tiers[tier];
@@ -1042,18 +1046,24 @@ export function tick(world: World, ctx: TickContext): TickResult {
           ok = false;
           break;
         }
-        if (!subs.has(m.id)) subs.set(m.id, new Map());
-        subs.get(m.id)!.set(orig, sub);
-        tonight.add(sub);
+        taken.add(sub);
         ws[k] = sub;
         if (winner === orig) winner = sub;
-        const sameAlignment = w(ws[0]).alignment === w(ws[1]).alignment;
-        emit('substitution', night.day, [orig, sub], { matchId: m.id, out: orig, in: sub, continuing, sameAlignment });
+        pending.push({ orig, sub, continuing });
       }
       if (!ok) {
         dropped.add(m.id);
+        // Its wrestlers who are still fit are free tonight: they can cover another match.
+        for (const id of m.wrestlers) tonight.delete(id);
         emit('match_dropped', night.day, m.wrestlers, { matchId: m.id, cardId: locked.id, reason: 'no legal substitute' });
         continue;
+      }
+      for (const p of pending) {
+        if (!subs.has(m.id)) subs.set(m.id, new Map());
+        subs.get(m.id)!.set(p.orig, p.sub);
+        tonight.add(p.sub);
+        const sameAlignment = w(ws[0]).alignment === w(ws[1]).alignment;
+        emit('substitution', night.day, [p.orig, p.sub], { matchId: m.id, out: p.orig, in: p.sub, continuing: p.continuing, sameAlignment });
       }
       out.push({ match: ws[0] === m.wrestlers[0] && ws[1] === m.wrestlers[1] ? m : { ...m, wrestlers: ws, plannedWinner: winner }, index: indexOf.get(m.id)! });
     }
