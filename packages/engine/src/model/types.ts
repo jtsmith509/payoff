@@ -242,7 +242,7 @@ export interface PoolEntry {
   readonly arrivedWeek: number;
 }
 
-/** A prospect who left unsigned (spec §9): archived with his state when he left [provisional D77]. */
+/** A prospect who left unsigned (spec §9): archived with his state when he left [override O75]. */
 export interface PastProspect {
   readonly character: Character;
   readonly wrestler: WrestlerState;

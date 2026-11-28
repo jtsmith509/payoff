@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v9)
+# Payoff — M1a Overrides (v10)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -186,6 +186,18 @@ A new override needs the designer's confirmation and a version bump of this file
 **O69. Owner recovery (D71).** Old-Schooler: fire an offender with Do Business < 40, else suspend 4 weeks; make it right. Money Man: suspend 2 weeks; make it right only if the town's population ≥ the loop's median. Showman: story angle (with a victim) + make it right. Expansionist: suspend 2 weeks + make it right. No suspension or firing that would leave fewer than 2 × MIN_CARD_MATCHES available; then the story angle instead (with a victim). Lengths are clamped to [SUSPENSION_WEEKS_MIN, SUSPENSION_WEEKS_MAX] = [2, 8].
 
 **O70. Recovery mechanics (D72).** Recovery is decided right after the night of every blown finish (called bluff, unannounced or mutual; mutual has no victim and no story angle). A suspension of N weeks covers the rest of that week plus N full weeks; its Promoter Loyalty change applies at once and its Do Business change joins the week's other DB events, applied after the per-match updates and blown-finish shocks (with doing business +3 and firing −20). A story angle sets the offender–victim pair's storyAngleWeeksLeft to STORY_ANGLE_WEEKS (8) after that week's drift. Firing: released from the next night, Star Power × 0.6 after the week's Star Power update, Promoter Loyalty 0 at once; he leaves the territory. Precedent has no floor. The refusal check uses the wrestler's true Do Business, Ego and Promoter Loyalty plus p_i + the roster-wide precedent; all draws are on `refusal` in the order of DECISIONS I67 (plus O66's night draw).
+
+## Talent flow (v10)
+
+**O71. Timing and stream (D73).** Start of week, in order: retirements, departures rolled last week, suspension countdowns, arrivals, unsigned expiries, owner decisions (the owner may sign a prospect the week he arrives). Arrivals: Poisson(ARRIVAL_SCHOOL_RATE) school graduates, then Poisson(ARRIVAL_OTHER_RATE) "other" recruits, one float each by inversion. Departures: rolled at the end of the week after the Promoter Loyalty update, one float per roster wrestler in ID order (skipped for a pending retirement), effective at the start of next week; a pending retirement takes precedence. All on the `talent` stream.
+
+**O72. A new prospect (D74).** Generated per spec §2.2–2.3 (rookie: Star Power 0, Do Business 70 + N(0, 5), precedent 0, no matches, recentNights all 0), status `prospect` in the pool. The announcer assigns his debut alignment on arrival from his own estimates, balanced against the current roster (§7.3, 40–60% faces). Names from the existing name lists until the naming generator is approved; names stay unique across the world, archive included. A prospect unsigned after UNSIGNED_WEEKS (8) leaves at the start of the following week (status `unsigned`).
+
+**O73. Departure inputs (D75).** Bottom-quartile pay: this week's pay rank ≤ 0.25 (O52). Unbooked streak: consecutive weeks on neither locked card; suspension weeks neither count nor reset it; the indicator is streak ≥ 3. Suspended wrestlers may depart. P is capped at 1.
+
+**O74. Roster shortage (D76).** With fewer than 2 × MIN_CARD_MATCHES available at booking, a card below MIN_CARD_MATCHES is legal (same-alignment matches allowed) and logged as a roster shortage; with 2 × MIN_CARD_MATCHES or more available it remains an error. A card with no match cancels that card's shows for the week: no attendance, gate or show costs (rent, travel, production, payoffs); weekly costs are charged and towns without a show decay as usual.
+
+**O75. World size (D77).** Prospects who leave unsigned move from `characters` and `wrestlers` to the append-only `World.pastProspects` (character, final state, arrival and departure weeks). Estimate records about anyone who has left the territory (as target, or either side of a pair target) are dropped at the end of the week they leave. Outcomes are unchanged.
 
 ## Amendment to the brief's worked week (§3a)
 

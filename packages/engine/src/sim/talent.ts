@@ -8,7 +8,7 @@ import { deriveWrestler } from '../gen/derive';
 /**
  * Talent flow (spec §9): arrivals from the local school and "other" sources,
  * the unsigned window, and off-map departures. Draws are on `talent`
- * [provisional D73].
+ * [override O71].
  */
 
 /** Poisson(λ) by inversion from one uniform u (one draw per count, whatever the result). */
@@ -65,8 +65,8 @@ export const arrivalsEntry = defineEntry<{ lambda: number; u: number }, number>(
   specSection: '9',
   description: 'New prospects each week: school graduates and the occasional bouncer or collegiate (a few of whom boom); each stays available to sign for eight weeks.',
   formulaText: [
-    'school graduates ~ Poisson(ARRIVAL_SCHOOL_RATE); "other" ~ Poisson(ARRIVAL_OTHER_RATE); one `talent` float each, by inversion  [provisional D73]',
-    'each arrival: §2.2 character (school U(18, 24), ceiling N(55, 15); other U(20, 30), boom p = 0.15), §2.3 entry grades, debut alignment by the announcer (§7.3)  [provisional D74]',
+    'school graduates ~ Poisson(ARRIVAL_SCHOOL_RATE); "other" ~ Poisson(ARRIVAL_OTHER_RATE); one `talent` float each, by inversion  [override O71]',
+    'each arrival: §2.2 character (school U(18, 24), ceiling N(55, 15); other U(20, 30), boom p = 0.15), §2.3 entry grades, debut alignment by the announcer (§7.3)  [override O72]',
     'available for UNSIGNED_WEEKS weeks; unsigned at the start of the week after that → leaves, counted as "unsigned"',
   ].join('\n'),
   constants: ['ARRIVAL_SCHOOL_RATE', 'ARRIVAL_OTHER_RATE', 'UNSIGNED_WEEKS'],
@@ -86,7 +86,7 @@ export const departureEntry = defineEntry<DepartureInput, number>({
   description: 'The weekly chance a wrestler drifts off the map: much higher when he\'s disloyal, badly paid or left off the card for weeks.',
   formulaText: [
     'P = DEPART_BASE × exp(−(PromoterLoyalty − 50)/15) × (1 + 0.5 × [bottom-quartile pay]) × (1 + 1.0 × [unbooked 3+ consecutive weeks])',
-    'checked at the end of each week after Promoter Loyalty (one `talent` float per roster wrestler, sorted); takes effect at the start of next week; logged apart from retirement  [provisional D73, D75]',
+    'checked at the end of each week after Promoter Loyalty (one `talent` float per roster wrestler, sorted); takes effect at the start of next week; logged apart from retirement  [overrides O71, O73]',
     'bottom-quartile pay: this week\'s pay rank ≤ 0.25 (O52); unbooked streak: weeks on neither card, suspension weeks neither count nor reset it',
   ].join('\n'),
   constants: ['DEPART_BASE'],

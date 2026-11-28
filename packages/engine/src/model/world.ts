@@ -30,7 +30,7 @@ export interface World {
   readonly wrestlers: Readonly<Record<string, WrestlerState>>;
   /**
    * Prospects who left unsigned, oldest first (spec §9). Kept out of `characters` and `wrestlers` so the live
-   * maps stay small (copying a large object every week dominated the tick) [provisional D77].
+   * maps stay small (copying a large object every week dominated the tick) [override O75].
    */
   readonly pastProspects: readonly PastProspect[];
   /** Unsigned prospects available to sign (spec §9; arrivals from step 10). */

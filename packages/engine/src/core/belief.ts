@@ -80,7 +80,7 @@ export class EstimateBook {
 
   /**
    * Drop every record about someone who has left the territory (as the target, or either side of a pair target
-   * `a&b`): nobody estimates them again, so the records only cost time [provisional D77].
+   * `a&b`): nobody estimates them again, so the records only cost time [override O75].
    */
   forget(gone: ReadonlySet<string>): void {
     if (gone.size === 0) return;

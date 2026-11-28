@@ -142,7 +142,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (!charactersCopied) { characters = { ...characters }; charactersCopied = true; }
     return characters;
   };
-  /** Prospects who left unsigned this week, archived out of the live maps [provisional D77]. */
+  /** Prospects who left unsigned this week, archived out of the live maps [override O75]. */
   const pastProspects: PastProspect[] = [];
   /** Everyone who left the territory this week (their estimates are forgotten at the week's end). */
   const gone = new Set<string>();
@@ -208,7 +208,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // alignments for arrivals, the owner's, the booker's (start of week), then the announcer's (during the nights).
   const book = new EstimateBook(world.estimates, rng.belief);
 
-  // Talent arrivals (§9): school graduates, then "other" recruits, into the pool [provisional D73, D74].
+  // Talent arrivals (§9): school graduates, then "other" recruits, into the pool [overrides O71, O72].
   let talentPool: PoolEntry[] = [...world.talentPool];
   const arrivals = drawArrivals(c, rng.talent);
   if (arrivals.school + arrivals.other > 0) {
@@ -339,7 +339,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     booker: bookerGrades,
   });
   const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai });
-  // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [provisional D76].
+  // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [override O74].
   const shortage = activeRoster.length < 2 * c.MIN_CARD_MATCHES;
   validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c, shortage);
 
@@ -558,7 +558,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       emit('roster_shortage', night.day, [], { cardId: locked.id, matches: card.length, minimum: c.MIN_CARD_MATCHES });
     }
     if (card.length === 0) {
-      // Nobody to put on: the show is cancelled (no gate, no show costs) [provisional D76].
+      // Nobody to put on: the show is cancelled (no gate, no show costs) [override O74].
       emit('show_cancelled', night.day, [], { townId: town.id, cardId: locked.id });
       continue;
     }
@@ -810,7 +810,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   for (const [id, d] of [...dbEvents.entries()].sort(([a], [b]) => byId(a, b))) w(id).doBusiness = clamp(w(id).doBusiness + d, 0, 100);
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
-  // Forget estimates of anyone who left the territory this week (retired, departed, released, unsigned) [provisional D77].
+  // Forget estimates of anyone who left the territory this week (retired, departed, released, unsigned) [override O75].
   book.forget(gone);
   // Buzz, then popularity, each town once (spec §5.4, §5.8; brief §3a). A town without a show only decays.
   const townSummaries: TownWeekSummary[] = [];
@@ -893,7 +893,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         ownerLockerRoomLeadership: promo0.staff.owner.grades.lockerRoomLeadership,
       }, rng.development.normal());
     }
-    // Off-map departures (§9): the unbooked streak, then one `talent` float per roster wrestler [provisional D73, D75].
+    // Off-map departures (§9): the unbooked streak, then one `talent` float per roster wrestler [overrides O71, O73].
     for (const id of roster) {
       const x = w(id);
       if (x.status !== 'suspended') x.weeksUnbooked = bookedThisWeek.has(id) ? 0 : x.weeksUnbooked + 1;

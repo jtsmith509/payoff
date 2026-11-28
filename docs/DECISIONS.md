@@ -9,35 +9,37 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D73–D77 (step 10, talent flow).** Each is implemented as its provisional rule (marked `[provisional Dxx]` in the code) and tested; the designer's answers will turn them into overrides.
+**Open items: none.** Everything raised through step 10 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
-### Open: step 10 items
+### Decided by the designer: step 10 items (2026-11-28)
 
-**D73. Timing and stream of talent flow** — spec §9 and brief §3a ("start of week: retirements and departures from last week take effect; talent arrivals; unsigned expiries"). **Provisional:**
+All five confirmed the provisional rule already implemented and tested in step 10, so no code changed.
+
+**D73. Timing and stream of talent flow** — spec §9 and brief §3a ("start of week: retirements and departures from last week take effect; talent arrivals; unsigned expiries"). **Decision:** as built.
 - Start of week, in order: retirements, then departures rolled last week, then suspensions, then arrivals, then unsigned expiries, then owner decisions. The owner can sign a prospect the week he arrives.
 - Arrivals: one Poisson count for school graduates, then one for "other" recruits, each from one float by inversion.
 - Departures: rolled at the end of each week after the Promoter Loyalty update, one float per roster wrestler (sorted), skipped for anyone retiring; they take effect at the start of the next week.
-- All on the `talent` stream: generation's stream, continued into the run. O16 names no stream for talent flow.
+- All on the `talent` stream: generation's stream, continued into the run. O16 names no stream for talent flow. → override O71.
 
-**D74. A new prospect** — spec §2.2–2.3, §7.3. **Provisional:**
+**D74. A new prospect** — spec §2.2–2.3, §7.3. **Decision:** as built.
 - A rookie per §2.2–2.3: Star Power 0, Do Business 70 + N(0, 5), precedent 0, no matches, no recent nights (O50). Status `prospect` while unsigned.
 - His debut alignment is set by the announcer's estimates when he arrives, balanced against the current roster (40–60% faces).
-- Names come from the current name lists (`gen/names.ts`) until the new naming generator is reviewed and wired in.
+- Names come from the current name lists (`gen/names.ts`) until the new naming generator is reviewed and wired in. → override O72.
 
-**D75. Departure inputs** — spec §9. **Provisional:**
+**D75. Departure inputs** — spec §9. **Decision:** as built.
 - "Bottom-quartile pay": this week's pay rank ≤ 0.25 (O52).
 - "Unbooked 3+ consecutive weeks": weeks on neither locked card. Suspension weeks neither count nor reset the streak.
 - Suspended wrestlers can still drift off.
-- P is capped at 1.
+- P is capped at 1. → override O73.
 
-**D76. Roster shortage** — brief §6 step 10, O4: "the engine takes a legal, documented action (smaller card, same-alignment matches) and logs it." **Provisional:** with fewer than 2 × MIN_CARD_MATCHES (8) available, the booker books as many matches as it can (same-alignment allowed). The short card is legal and logged once as a roster shortage. A card with no possible match (fewer than 2 available) means that week's shows are cancelled: no gate and no show costs (rent, travel, production, payoffs). Weekly costs are still charged, and buzz decays as in a week with no show. With a full roster, a short card is still an error.
+**D76. Roster shortage** — brief §6 step 10, O4: "the engine takes a legal, documented action (smaller card, same-alignment matches) and logs it." **Decision:** as built. with fewer than 2 × MIN_CARD_MATCHES (8) available, the booker books as many matches as it can (same-alignment allowed). The short card is legal and logged once as a roster shortage. A card with no possible match (fewer than 2 available) means that week's shows are cancelled: no gate and no show costs (rent, travel, production, payoffs). Weekly costs are still charged, and buzz decays as in a week with no show. With a full roster, a short card is still an error. → override O74.
 
-**D77. Keeping the world small** — not a spec question, but it changes what the world keeps. **Provisional:**
+**D77. Keeping the world small** — not a spec question, but it changes what the world keeps. **Decision:** as built.
 - Prospects who leave unsigned (82% of arrivals) move out of `characters` and `wrestlers` into an append-only `World.pastProspects`, with their state when they left.
 - Every observer's estimates of anyone who has left the territory (retired, departed, released, unsigned) are forgotten: nobody estimates them again.
 - Neither changes any outcome: worlds are identical to the cent with and without it. Together they cut a 30-year world from 9 s to 3.5 s; copying a 7,500-key map every week dominated.
 - *Alternative:* keep everything in the live maps and accept the cost, or archive only for outputs.
-
+ → override O75.
 
 ### Decided by the designer: step 9 items (2026-11-28)
 
