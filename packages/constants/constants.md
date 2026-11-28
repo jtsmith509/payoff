@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `7e802424031d006e6fc03e4f571b7c256e9f099c40f1f61478baaaaa32d57bf8`
+Constants hash: `8d84a1266bd44eaa579c82dbfd74f6e313eb0c57b64653a3267b394ad97706ba`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -39,6 +39,9 @@ Constants hash: `7e802424031d006e6fc03e4f571b7c256e9f099c40f1f61478baaaaa32d57bf
 | `PROMO_VALUE` | 5.39 | 4.5 | [CAL] | [0, 1000] | Value to the announcer of selling the promotion in one phase (gain_sell = 0.2 × PROMO_VALUE) [derived, D13]. |
 | `QUALITY_SCALE` | 141.5 | 4.5 | [CAL] | [0, 100000] | Weight the announcer puts on the match-quality gain of calling a phase [derived, D13]. |
 | `HEAT_MULT_EXP` | 0.41 | 4.6 | [CAL] | [0, 5] | Exponent turning Heat into the match-quality multiplier (Heat ^ exp). |
+| `FINISH_COST_DIRTY` | 0.003 | 4.8 (O83) | [CAL] | [0, 1] | Buzz a dirty finish costs the town it happens in (spec 0.015; tuned). |
+| `FINISH_COST_DQ` | 0.006 | 4.8 (O83) | [CAL] | [0, 1] | Buzz a DQ or count-out finish costs the town it happens in (spec 0.03; tuned). |
+| `FINISH_COST_NO_CONTEST` | 0.1 | 4.8 | [CAL] | [0, 1] | Buzz a no contest costs the town, before Damage Control softens it. |
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
 | `STAR_MID` | 0.58 | 4.8 | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.1 | 4.8 | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
@@ -59,6 +62,10 @@ Constants hash: `7e802424031d006e6fc03e4f571b7c256e9f099c40f1f61478baaaaa32d57bf
 | `APPEAL_SCALE` | 0.052 | 5.3 | [CAL] | [0, 100] | Scales show appeal into demand; derived so a profit-maximizing launch territory fills ~60% of the circuit (D13). |
 | `LAMBDA` | 0.8 | 5.3 |  | [0, 10] | Price elasticity of demand at the reference price (exponential demand). |
 | `PRICE_REF` | 1.5 $ | 5.3 |  | [0.01, 100] | Reference ticket price; the starting price. |
+| `BUZZ_RETENTION` | 0.85 | 5.4 | [CAL] | [0, 1] | Share of last week's buzz a town keeps (buzz ← retention × buzz + …). |
+| `BUZZ_STARS_PIVOT` | 2 | 5.4 | [CAL] | [0, 5] | Average stars at which a show neither raises nor lowers buzz. |
+| `BUZZ_STARS_WEIGHT` | 0.05 | 5.4 | [CAL] | [0, 10] | Buzz per star above the pivot, times occupancy, at a town's show. |
+| `PLUG_VALUE` | 0.02 | 5.4 | [CAL] | [0, 1] | Buzz from a fully credible announcer selling every phase of a town's show. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
 | `OVERHEAD_WEEKLY` | 100 $ | 5.6 | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
 | `PAYOFF_PCT_HIGH` | 0.4 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
@@ -79,6 +86,9 @@ Constants hash: `7e802424031d006e6fc03e4f571b7c256e9f099c40f1f61478baaaaa32d57bf
 | `STARTING_CASH` | 10000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
 | `TRAVEL_PER_CREW` | 3 $ | 5.6 | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
 | `FAN_SHARE` | 0.03 | 5.8 |  | [0, 1] | Share of a town's population that are wrestling fans (1950s). |
+| `POP_BUZZ_WEIGHT` | 1.5 | 5.8 | [CAL] | [0, 100] | Weekly popularity change per unit of buzz. |
+| `POP_NOISE` | 0.2 | 5.8 | [CAL] | [0, 10] | Standard deviation of the weekly popularity noise. |
+| `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
 | `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `INJ_P` | 0.0005 | 6.4 | [CAL] | [0, 1] | Base chance of an injury in one match. |
@@ -133,3 +143,5 @@ Constants hash: `7e802424031d006e6fc03e4f571b7c256e9f099c40f1f61478baaaaa32d57bf
 - `ROSTER_TARGET` ≤ `ROSTER_TARGET_EXPANSIONIST` — an Expansionist hires at least as aggressively as the rule
 - `BLOWOFF_MIN_WEEKS` ≤ `MAX_RUN` — a program must be able to blow off before it goes stale
 - `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest
+- `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
+- `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ

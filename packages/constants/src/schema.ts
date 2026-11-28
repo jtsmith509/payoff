@@ -179,6 +179,18 @@ export const CONSTANT_SCHEMA = {
   SCORE_FLOOR_ANNOUNCER: { section: '10', cal: true, description: 'Method B FLOOR for the announcer\'s yearly Σ stars × attendance/1000: 5% of the era\'s median.', min: 1e-6, max: 1e9, override: 'O78' },
   SCORE_FLOOR_WRESTLER: { section: '10', cal: true, description: 'Method B FLOOR for a wrestler\'s yearly Σ perf × attendance/1000: 5% of the era\'s median.', min: 1e-6, max: 1e9, override: 'O78' },
 
+  // ---- §5.4 buzz, §4.8 finish crowd costs, §5.8 town popularity (named for tuning; spec values) ----------
+  BUZZ_RETENTION: { section: '5.4', cal: true, description: 'Share of last week\'s buzz a town keeps (buzz ← retention × buzz + …).', min: 0, max: 1 },
+  BUZZ_STARS_WEIGHT: { section: '5.4', cal: true, description: 'Buzz per star above the pivot, times occupancy, at a town\'s show.', min: 0, max: 10 },
+  BUZZ_STARS_PIVOT: { section: '5.4', cal: true, description: 'Average stars at which a show neither raises nor lowers buzz.', min: 0, max: 5 },
+  FINISH_COST_DIRTY: { section: '4.8', cal: true, description: 'Buzz a dirty finish costs the town it happens in (spec 0.015; tuned).', min: 0, max: 1, override: 'O83' },
+  FINISH_COST_DQ: { section: '4.8', cal: true, description: 'Buzz a DQ or count-out finish costs the town it happens in (spec 0.03; tuned).', min: 0, max: 1, override: 'O83' },
+  FINISH_COST_NO_CONTEST: { section: '4.8', cal: true, description: 'Buzz a no contest costs the town, before Damage Control softens it.', min: 0, max: 1 },
+  PLUG_VALUE: { section: '5.4', cal: true, description: 'Buzz from a fully credible announcer selling every phase of a town\'s show.', min: 0, max: 1 },
+  POP_BUZZ_WEIGHT: { section: '5.8', cal: true, description: 'Weekly popularity change per unit of buzz.', min: 0, max: 100 },
+  POP_REVERSION: { section: '5.8', cal: true, description: 'Weekly reversion of town popularity toward 50 (spec 0.005; tuned).', min: 0, max: 1, override: 'O83' },
+  POP_NOISE: { section: '5.8', cal: true, description: 'Standard deviation of the weekly popularity noise.', min: 0, max: 10 },
+
   // ---- §9 talent flow ----------------------------------------------------------------
   ARRIVAL_SCHOOL_RATE: { section: '9', cal: true, description: 'Mean local-school graduates arriving per week (Poisson).', min: 0, max: 10 },
   ARRIVAL_OTHER_RATE: { section: '9', cal: true, description: 'Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson).', min: 0, max: 10 },
@@ -208,6 +220,8 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   { lower: 'ROSTER_TARGET', upper: 'ROSTER_TARGET_EXPANSIONIST', strict: false, note: 'an Expansionist hires at least as aggressively as the rule' },
   { lower: 'BLOWOFF_MIN_WEEKS', upper: 'MAX_RUN', strict: false, note: 'a program must be able to blow off before it goes stale' },
   { lower: 'SUSPENSION_WEEKS_MIN', upper: 'SUSPENSION_WEEKS_MAX', strict: false, note: 'the shortest suspension must not exceed the longest' },
+  { lower: 'FINISH_COST_DIRTY', upper: 'FINISH_COST_DQ', strict: false, note: 'a DQ costs the crowd at least as much as a dirty finish' },
+  { lower: 'FINISH_COST_DQ', upper: 'FINISH_COST_NO_CONTEST', strict: false, note: 'a no contest costs the crowd at least as much as a DQ' },
 ];
 
 /** A validated constants table. Only produced by `validateConstants`. */

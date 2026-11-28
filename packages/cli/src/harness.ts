@@ -23,7 +23,8 @@ export interface HarnessOptions {
   readonly years: number;
   readonly workers: number;
   readonly fixedPriceSeeds: readonly number[];
-  readonly reruns: ReadonlyArray<{ key: string; value: number }>;
+  /** Each rerun changes one or more constants together. */
+  readonly reruns: ReadonlyArray<Readonly<Record<string, number>>>;
   readonly rerunSeeds: readonly number[];
   readonly out: string;
 }
@@ -49,7 +50,7 @@ export async function runHarness(o: HarnessOptions): Promise<Aggregate> {
   const jobs: HarnessJob[] = [
     ...o.seeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: 'base', overrides: {} })),
     ...o.fixedPriceSeeds.map((seed) => ({ seed, years: o.years, variant: 'fixed-price' as const, label: 'fixed-price', overrides: {} })),
-    ...o.reruns.flatMap(({ key, value }) => o.rerunSeeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: `${key}=${value}`, overrides: { [key]: value } }))),
+    ...o.reruns.flatMap((set) => o.rerunSeeds.map((seed) => ({ seed, years: o.years, variant: 'owner' as const, label: rerunLabel(set), overrides: set }))),
   ];
   const results: Done[] = [];
   const t0 = performance.now();
@@ -66,10 +67,14 @@ export async function runHarness(o: HarnessOptions): Promise<Aggregate> {
   const of = (label: string) => results.filter((r) => r.job.label === label).map((r) => r.obs);
   const base = of('base');
   const agg = aggregate(base, of('fixed-price'));
-  const reruns = o.reruns.map(({ key, value }) => {
-    const label = `${key}=${value}`;
-    const seedsUsed = new Set(o.rerunSeeds);
-    return { key, value, from: c[key as keyof typeof c] as number, baseline: aggregate(base.filter((r) => seedsUsed.has(r.identity.seed))), variant: aggregate(of(label)) };
+  const seedsUsed = new Set(o.rerunSeeds);
+  const baselineSubset = aggregate(base.filter((r) => seedsUsed.has(r.identity.seed)));
+  const reruns = o.reruns.map((set) => {
+    const keys = Object.keys(set);
+    return {
+      key: keys.join(', '), value: keys.length === 1 ? set[keys[0]!]! : NaN, set, from: keys.length === 1 ? (c[keys[0] as keyof typeof c] as number) : NaN,
+      fromSet: Object.fromEntries(keys.map((k) => [k, c[k as keyof typeof c] as number])), baseline: baselineSubset, variant: aggregate(of(rerunLabel(set))),
+    };
   });
 
   // outputs
@@ -98,6 +103,10 @@ export async function runHarness(o: HarnessOptions): Promise<Aggregate> {
   writeFileSync(join(out, 'benchmark.json'), JSON.stringify(bench, null, 2) + '\n');
   writeFileSync(join(out, 'calibration-report.md'), renderReport({ identity, years: o.years, aggregate: agg, reruns, benchmark: bench, rerunSeeds: o.rerunSeeds.length, fixedPriceSeeds: o.fixedPriceSeeds.length }));
   return agg;
+}
+
+export function rerunLabel(set: Readonly<Record<string, number>>): string {
+  return Object.entries(set).map(([k, v]) => `${k}=${v}`).join(',');
 }
 
 function identityText(id: { scenarioId: string; engineVersion: string; rulesetVersion: string; constantsHash: string }): string {
