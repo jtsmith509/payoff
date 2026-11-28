@@ -16,6 +16,7 @@ import {
   faceBounds,
   fastForwardVeteran,
   generateTraits,
+  estimateIndex,
   generateWorld,
   isCompetentOwner,
   measureTypicalWeeklyGain,
@@ -83,10 +84,11 @@ describe('the starting world', () => {
   });
 
   it('the announcer holds one estimate record per veteran for Face and for Heel', () => {
-    expect(Object.keys(w.estimates)).toHaveLength(28);
+    expect(w.estimates).toHaveLength(28);
+    const est = estimateIndex(w.estimates);
     for (const id of p.roster) {
-      expect(w.estimates[`${p.staff.announcer.id}|${id}|face`]).toMatchObject({ nObs: 0 });
-      expect(w.estimates[`${p.staff.announcer.id}|${id}|heel`]).toBeDefined();
+      expect(est.get(`${p.staff.announcer.id}|${id}|face`)).toMatchObject({ nObs: 0 });
+      expect(est.get(`${p.staff.announcer.id}|${id}|heel`)).toBeDefined();
     }
   });
 

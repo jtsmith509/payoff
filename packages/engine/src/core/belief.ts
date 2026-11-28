@@ -42,12 +42,29 @@ export function estimateValue(trueValue: number, rec: EstimateRecord, skill01: n
  * A store of estimate records that draws missing errors lazily. Callers must ask
  * in a stable order (sorted IDs) so the belief stream advances deterministically.
  */
+/** A stored estimate record with its key (`observer|target|attribute`); the world keeps them sorted by key. */
+export interface EstimateEntry extends EstimateRecord {
+  readonly key: string;
+}
+
+/** The estimate records of a world, sorted by key, as a key → record map (for lookups outside the tick). */
+export function estimateIndex(entries: readonly EstimateEntry[]): ReadonlyMap<string, EstimateRecord> {
+  return new Map(entries.map((x) => [x.key, x]));
+}
+
+/**
+ * The Map behind each snapshot `snapshot` returned, so the next week's book starts from a Map copy instead of
+ * rebuilding one (a pure memo: same contents either way).
+ */
+const SNAPSHOT_MAPS = new WeakMap<object, ReadonlyMap<string, EstimateRecord>>();
+
 export class EstimateBook {
   private readonly recs: Map<string, EstimateRecord>;
   /** True once a record is added: the snapshot must be re-sorted. Existing keys keep their (sorted) order. */
   private added = false;
-  constructor(initial: Readonly<Record<string, EstimateRecord>>, private readonly rng: RngSource) {
-    this.recs = new Map(Object.entries(initial));
+  constructor(initial: readonly EstimateEntry[], private readonly rng: RngSource) {
+    const cached = SNAPSHOT_MAPS.get(initial);
+    this.recs = cached ? new Map(cached) : new Map(initial.map((x) => [x.key, { e: x.e, nObs: x.nObs }]));
   }
 
   record(observer: string, target: string, attribute: string): EstimateRecord {
@@ -92,11 +109,14 @@ export class EstimateBook {
   }
 
   /** Snapshot sorted by key, for the world state (assumes the initial records were in key order, as every snapshot is). */
-  toRecord(): Record<string, EstimateRecord> {
-    const entries = [...this.recs.entries()];
-    if (this.added) entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return Object.fromEntries(entries);
+  snapshot(): readonly EstimateEntry[] {
+    const keys = [...this.recs.keys()];
+    if (this.added) keys.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const out = Object.freeze(keys.map((key) => { const r = this.recs.get(key)!; return Object.freeze({ key, e: r.e, nObs: r.nObs }); }));
+    SNAPSHOT_MAPS.set(out, new Map(this.recs));
+    return out;
   }
+
 }
 
 export const beliefEntry = defineEntry<{ trueValue: number; skill: number; nObs: number }, number>({

@@ -83,8 +83,8 @@ describe('the unsigned window and signing (spec §9, §7.1)', () => {
     expect(r.world.wrestlers.P1).toBeUndefined();
     expect(r.world.characters.P1).toBeUndefined();
     expect(r.world.pastProspects.at(-1)).toMatchObject({ arrivedWeek: 15, leftWeek: 23, wrestler: { id: 'P1', status: 'unsigned' } });
-    expect(Object.keys(r.world.estimates).some((k) => k.includes('|P1|'))).toBe(false);
-    expect(Object.keys(r.world.estimates).some((k) => k.includes('|P2|'))).toBe(true); // the owner sized P2 up
+    expect(r.world.estimates.some((x) => x.key.includes('|P1|'))).toBe(false);
+    expect(r.world.estimates.some((x) => x.key.includes('|P2|'))).toBe(true); // the owner sized P2 up
   });
 
   it('a hire joins the roster at once: active, relationships with every employee, bookable that week', () => {
@@ -176,6 +176,6 @@ describe('thirty years with talent flow', () => {
     expect(w.status).toBe('running');
     expect(shortWeeks).toBe(0);
     expect(departures + retirements).toBeGreaterThan(5);
-    expect(Object.keys(w.estimates).length).toBeLessThan(600); // estimates of people who left are forgotten
+    expect(w.estimates.length).toBeLessThan(600); // estimates of people who left are forgotten
   });
 });

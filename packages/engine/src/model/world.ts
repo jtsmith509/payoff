@@ -2,7 +2,7 @@ import { sha256Hex } from '@payoff/constants';
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
 import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promotion, Relationship, Town, TownInput, WeekRecord, WrestlerState } from './types';
-import type { EstimateRecord } from '../core/belief';
+import type { EstimateEntry } from '../core/belief';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -37,7 +37,8 @@ export interface World {
   /** Unsigned prospects available to sign (spec §9; arrivals from step 10). */
   readonly talentPool: readonly PoolEntry[];
   /** Persistent estimate errors per (observer, target, attribute) (spec §1.6). */
-  readonly estimates: Readonly<Record<string, EstimateRecord>>;
+  /** Every live estimate record, sorted by key (see `estimateIndex`). */
+  readonly estimates: readonly EstimateEntry[];
   /**
    * Sparse, lazily created pair records (spec §3.1), each keyed by the sorted
    * pair of IDs and kept in key order. Look one up with `findRelationship`.
@@ -45,6 +46,8 @@ export interface World {
    * a slow dictionary, which dominated the weekly tick's cost.)
    */
   readonly relationships: readonly Relationship[];
+  /** Relationships of people who have left the territory, archived in the week they left, oldest first [override O75]. */
+  readonly pastRelationships: readonly Relationship[];
   readonly nextCharacterSeq: number;
   readonly promotion: Promotion | null;
   /** Year records for Method B scoring (spec §10), oldest first. */
@@ -62,7 +65,7 @@ export interface Territory {
   readonly wrestlers: readonly WrestlerState[];
   readonly promotion: Omit<Promotion, 'prestige' | 'rosterPrecedent'> & Partial<Pick<Promotion, 'prestige' | 'rosterPrecedent'>>;
   readonly talentPool?: readonly PoolEntry[];
-  readonly estimates?: Readonly<Record<string, EstimateRecord>>;
+  readonly estimates?: readonly EstimateEntry[];
   readonly relationships?: readonly Relationship[];
   /** Overrides the shell's RNG state (generation advances the streams before week 0). */
   readonly rng?: World['rng'];
@@ -90,7 +93,8 @@ export function createWorldShell(identity: RunIdentity): World {
     wrestlers: Object.freeze({}),
     talentPool: Object.freeze([]),
     pastProspects: Object.freeze([]),
-    estimates: Object.freeze({}),
+    pastRelationships: Object.freeze([]),
+    estimates: Object.freeze([]),
     relationships: Object.freeze([]),
     nextCharacterSeq: 1,
     promotion: null,
@@ -129,7 +133,7 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
     characters: Object.freeze(characters),
     wrestlers: Object.freeze(wrestlers),
     talentPool: deepFreezeCopy([...(territory.talentPool ?? [])].sort((x, y) => (x.id < y.id ? -1 : 1))),
-    estimates: Object.freeze({ ...(territory.estimates ?? {}) }),
+    estimates: deepFreezeCopy([...(territory.estimates ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     relationships: deepFreezeCopy([...(territory.relationships ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,
     promotion: Object.freeze({ prestige: 0, rosterPrecedent: 0, ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),

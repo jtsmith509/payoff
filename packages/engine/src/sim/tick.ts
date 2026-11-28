@@ -965,6 +965,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
     });
   }
 
+  // Relationships involving anyone who left the territory this week move to the archive: nobody uses them again,
+  // and the live list is indexed every week [override O75].
+  const liveRels: Relationship[] = [];
+  const archivedRels: Relationship[] = [];
+  for (const r of rels) (gone.has(r.a) || gone.has(r.b) ? archivedRels : liveRels).push(freezeRelationship(r));
+
   const frozenWrestlers: Record<string, WrestlerState> = { ...world.wrestlers };
   for (const pp of pastProspects) delete frozenWrestlers[pp.wrestler.id];
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
@@ -976,8 +982,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     nextEventSeq: eventSeq,
     nextLedgerSeq: ledgerSeq,
     wrestlers: Object.freeze(frozenWrestlers),
-    relationships: Object.freeze(rels.map(freezeRelationship)),
-    estimates: Object.freeze(book.toRecord()),
+    relationships: Object.freeze(liveRels),
+    pastRelationships: archivedRels.length ? Object.freeze([...world.pastRelationships, ...archivedRels]) : world.pastRelationships,
+    estimates: book.snapshot(),
     promotion: Object.freeze(promotion),
     towns: Object.freeze(towns),
     talentPool: Object.freeze(talentPool.map((e) => Object.freeze(e))),

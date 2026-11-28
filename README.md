@@ -41,3 +41,18 @@ Re-simulates a recorded run from its identity and checks it reproduces exactly: 
 
 Every output records the run identity (seed, scenario, engine and ruleset versions, constants hash): CSVs on a leading `#` line (pandas: `comment='#'`), `events.jsonl` on its first line, and `summary.json` in `identity`. Outputs are byte-identical for the same identity. Timings go to `out/benchmark.json` (machine, worker count, mode), which is not part of the deterministic set.
 
+## The calibration harness
+
+```bash
+pnpm sim harness --seeds 1-100 --years 30 --workers 4 --fixed-price-seeds 1-20 --rerun DEPART_BASE=0.0005 --rerun-seeds 1-20
+```
+
+Runs every seed in summary mode on worker threads (about 2 minutes for 100 × 30 years on 4 cores) and writes `out/harness/`:
+- `harness.csv`: a row per run;
+- `observations.jsonl`: each run's raw observations;
+- `metrics.json`;
+- `calibration-report.md`: every Formula Spec §11.2 measure with its target, value, counts and status, a diagnosis of each miss, and the controlled reruns;
+- `benchmark.json`.
+
+`--rerun KEY=VALUE` (repeatable) reruns the `--rerun-seeds` with one constant changed, for controlled comparisons. The current report is [`docs/CALIBRATION-REPORT.md`](docs/CALIBRATION-REPORT.md).
+
