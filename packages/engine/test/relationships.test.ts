@@ -19,6 +19,7 @@ import {
   heatValue,
   heatWeek,
   pairKey,
+  STUB_RESOLVE_MATCH,
   tick,
   type PairWeek,
   type PhaseChoices,
@@ -216,7 +217,7 @@ describe('tick integration (brief §3a: one heat update per pair per week)', () 
   const week23 = () => ({ loop: card('C23-L', 'loop', WEEK23_ROWS) });
 
   it('the worked week: every pair that worked gets exactly one heat update and a program start; unrated stubs leave E at 0', () => {
-    const r = tick(fixtureWorld(), { constants: C, hooks: hooks({ bookCards: week23, rollInjuries: ({ match, night }) => (night.day === 'Wed' && match.wrestlers.includes('W10') ? [{ wrestlerId: 'W10', drop: 11 }] : []) }) });
+    const r = tick(fixtureWorld(), { constants: C, hooks: hooks({ bookCards: week23, resolveMatch: STUB_RESOLVE_MATCH, rollInjuries: ({ match, night }) => (night.day === 'Wed' && match.wrestlers.includes('W10') ? [{ wrestlerId: 'W10', drop: 11 }] : []) }) });
     const heat = ofType(r.events, 'heat');
     const keys = heat.map((e) => e.payload.key);
     expect(new Set(keys).size).toBe(keys.length); // once per pair

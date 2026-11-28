@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v4)
+# Payoff — M1a Overrides (v5)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -101,6 +101,25 @@ A new override needs the designer's confirmation and a version bump of this file
 **O34. Blowoff weeks (D36).** The week's chapter averages all the pair's matches that week, blowoff included; then only the blowoff spend applies. Without a blowoff, the loop spend uses the mean stars and mean finish factor of the pair's matches (non-blowoff big-show matches included).
 
 **O35. Heat update order and scope (D37).** For a pair that worked: program week → buildup → spend → staleness → same-town repeats → clamp E ≥ 0. For a pair apart: E × 0.95. Only relationships between current employees update or drift; the rest freeze.
+
+
+## The match (v5)
+
+**O36. Slot timing and position multiplier (D38).** t_opt by slot: opener 8, 5th 10.4, 4th 12.8, 3rd 15.2, semi 17.6, main 20 minutes. Position multiplier: opener 0.95, 5th and 4th 0.98 ("lower"), 3rd 1.00 ("middle"), semi 1.05, main 1.10. *Settles spec §4.6.*
+
+**O37. Production dial (D39).** f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95 / 1.00 / 1.05), clamped to [0.9, 1.25]. *Settles spec §4.6's placement of the dial.*
+
+**O38. Allocation after a drop (D40).** If a match is dropped mid-week, a default allocation is recomputed from slot weights on the smaller card; a booker's custom allocation is rescaled over the surviving matches so each resource sums to 1 again.
+
+**O39. Individual execution skill (D41).** In spec §4.10, s_i = 0.8 × Storytelling_i/100 + 0.2 × MatchMaking_booker/100.
+
+**O40. The announcer's estimates; observation (D42).** The announcer's call/sell decision uses his own estimates (§1.6) of each wrestler's Physicality, Storytelling and Persona, with skill Framing/100. In M1a every observer sees every match the promotion runs: n_obs grows by each wrestler's matches worked, counted at end of week.
+
+**O41. Unfocused matches (D43).** With f_m = 0 the booth multiplier is 0.95, but the announcer still chooses call or sell, and sells still count for plug value and promoter Affinity.
+
+**O42. Segments (D44).** A segment features a wrestler (and optionally a target) booked in a match on the same card. It runs before that night's matches when they are on tonight's card, adds to the pair's heat chapter once that week, and earns no extra pay.
+
+**O43. Blown-finish shocks (D45).** The no contest and 2.0★ cap are applied on the night. The Affinity shocks (victim toward offender −20, both ways if both competed; booker and owner toward each offender −25) and the offender's Do Business −35 are applied at end of week, in match order, after that match's §3.3 Affinity change.
 
 ---
 

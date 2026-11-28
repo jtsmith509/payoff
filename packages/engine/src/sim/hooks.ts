@@ -1,8 +1,11 @@
 import type { RngSource } from '../core/rng';
 import type { Cents } from '../core/money';
-import type { Alignment, Card, Dials, MatchBooking, MatchOutcome, PairValues, Town, WeekCards, WrestlerState } from '../model/types';
+import type { Constants } from '@payoff/constants';
+import type { Alignment, AllocationShare, Card, CardKind, Dials, MatchBooking, MatchOutcome, PairValues, StaffSet, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
+import type { PositionLabel } from './card';
 import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
+import { resolveMatchModel } from '../match/resolve';
 
 /**
  * Pluggable parts of the weekly tick. Step 2 builds the timing contract (brief
@@ -15,7 +18,7 @@ import type { SubCandidate } from './card';
  * | chooseSubstitute      | step 8      | booker's estimated value                |
  * | refusalCheck          | step 9      | §4.12 refusal logit + owner responses   |
  * | attendance            | step 6      | §5.2–5.3 appeal and demand              |
- * | resolveMatch          | step 5      | §4 four-phase match                     |
+ * | resolveMatch          | built (5)   | §4 four-phase match: `resolveMatchModel` |
  * | rollInjuries          | step 7      | §6.4 injury roll (charged nightly, O3)  |
  * | weeklyLongevityDrift  | step 7      | §6.4 weekly update without injury (O3)  |
  *
@@ -24,10 +27,23 @@ import type { SubCandidate } from './card';
  * RNG stream.
  */
 
+/** A wrestler as frozen at the start of the week: what the resolvers read (true values). */
+export interface FrozenWrestler {
+  readonly alignment: Alignment;
+  readonly starPower: number;
+  readonly grades: WrestlerGrades;
+  /** Trait values (start, fixed in M1). */
+  readonly ego: number;
+  readonly charisma: number;
+  readonly promoterLoyalty: number;
+  readonly doBusiness: number;
+}
+
 /** Values frozen at the start of the week and read by every night (brief §3a). */
 export interface FrozenWeek {
   readonly calendar: CalendarWeek;
-  readonly wrestlers: Readonly<Record<string, { readonly alignment: Alignment; readonly starPower: number }>>;
+  readonly wrestlers: Readonly<Record<string, FrozenWrestler>>;
+  readonly staff: StaffSet;
   readonly towns: readonly Town[];
   readonly ticketPrice: Cents;
   readonly dials: Dials;
@@ -39,6 +55,7 @@ export interface FrozenRelationship {
   readonly a: string;
   readonly b: string;
   readonly heat: number | null;
+  readonly storyAngle: boolean;
   readonly affinity: PairValues;
   readonly coopMemory: PairValues | null;
 }
@@ -49,6 +66,28 @@ export interface BookerView {
   readonly roster: ReadonlyArray<{ readonly id: string; readonly name: string; readonly alignment: Alignment; readonly starPower: number }>;
 }
 
+/** Everything the match resolver needs for one match on one night (spec §4.1). */
+export interface MatchContext {
+  readonly constants: Constants;
+  /** The match as it runs tonight (after any substitution). */
+  readonly match: MatchBooking;
+  readonly night: NightPlan;
+  readonly town: Town;
+  readonly cardKind: CardKind;
+  readonly position: PositionLabel;
+  readonly indexFromOpener: number;
+  readonly matchCount: number;
+  /** This match's share of tonight's focus, production and hype. */
+  readonly shares: AllocationShare;
+  readonly frozen: FrozenWeek;
+  /** Noise draws (match quality, performance). */
+  readonly rng: RngSource;
+  /** Decision draws (wrestlers' choices, the announcer's call/sell). */
+  readonly aiRng: RngSource;
+  /** The announcer's estimate of a wrestler's grade (§1.6): his AI view, never the truth. */
+  readonly announcerEstimate: (wrestlerId: string, grade: 'physicality' | 'storytelling' | 'persona') => number;
+}
+
 export interface SimHooks {
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: { calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
@@ -56,8 +95,8 @@ export interface SimHooks {
   refusalCheck(input: { wrestlerId: string; match: MatchBooking; card: Card; stakes: number; rng: RngSource }): { refused: boolean };
   /** Each night: paying attendance, an integer in [0, capacity]. Stream: draw. */
   attendance(input: { night: NightPlan; town: Town; card: readonly MatchBooking[]; frozen: FrozenWeek; rng: RngSource }): number;
-  /** Each match: what happened. Stream: match. */
-  resolveMatch(input: { match: MatchBooking; night: NightPlan; frozen: FrozenWeek; rng: RngSource }): MatchOutcome;
+  /** Each match: what happened (spec §4). Streams: match (noise), ai (decisions). */
+  resolveMatch(input: MatchContext): MatchOutcome;
   /** After each match: injuries, as Longevity drops. Stream: longevity. */
   rollInjuries(input: { match: MatchBooking; outcome: MatchOutcome; night: NightPlan; frozen: FrozenWeek; rng: RngSource }): ReadonlyArray<{ wrestlerId: string; drop: number }>;
   /** Mid-week: pick a substitute from one fallback tier (O4), or null to try the next tier. Stream: ai. */
@@ -66,13 +105,17 @@ export interface SimHooks {
   weeklyLongevityDrift(input: { wrestler: WrestlerState; nightsWorked: number; rng: RngSource }): number;
 }
 
+/** A stand-in resolver for tests: the booked result, no stars, no choices. */
+export const STUB_RESOLVE_MATCH: SimHooks['resolveMatch'] = ({ match }) => ({ winnerId: match.plannedWinner, finish: match.finish, minutes: match.minutes, starsRaw: null });
+
 /**
- * Defaults for hooks whose real systems don't exist yet. `bookCards` and
- * `attendance` have no sensible default, so callers must supply them.
+ * Default hooks: the real systems where they exist (the match model), and
+ * placeholders for those still to come. `bookCards` and `attendance` have no
+ * sensible default yet, so callers must supply them.
  */
-export const PLACEHOLDER_HOOKS: Omit<SimHooks, 'bookCards' | 'attendance'> = {
+export const DEFAULT_HOOKS: Omit<SimHooks, 'bookCards' | 'attendance'> = {
   refusalCheck: () => ({ refused: false }),
-  resolveMatch: ({ match }) => ({ winnerId: match.plannedWinner, finish: match.finish, minutes: match.minutes, starsRaw: null }),
+  resolveMatch: (ctx) => resolveMatchModel(ctx),
   rollInjuries: () => [],
   chooseSubstitute: ({ candidates }) => candidates[0]?.id ?? null,
   weeklyLongevityDrift: () => 0,

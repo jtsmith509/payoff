@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `1bcee4cd007a0c4fc2084c3cae5c9ece315202314d667756044a03d8bddd86ec`
+Constants hash: `82051020f5909af79d7a479573fc7aa5cc13b3e0c22922e2315f59c3fc18f273`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -23,6 +23,24 @@ Constants hash: `1bcee4cd007a0c4fc2084c3cae5c9ece315202314d667756044a03d8bddd86e
 | `HEAT_G` | 1.5 | 3.2 | [CAL] | [0, 20] | Weekly heat buildup rate G (the E increment at E = 0, average planning, chapter 1). |
 | `HEAT_R_MIN` | 0.5 | 3.2 |  | [0, 1] | Minimum share of heat a planned blowoff spends, before the finish factor. |
 | `MAX_RUN` | 10 weeks | 3.2 |  | [1, 520] integer | Weeks a program can run without a blowoff before it goes stale. |
+| `COOP_BETA_0` | 1.5 | 4.4 | [CAL] | [-20, 20] | Intercept of the cooperation logit. |
+| `COOP_PHASE_BIAS_COMEBACK` | 0 | 4.4 | [CAL] | [-20, 20] | Cooperation-logit bias in the comeback. |
+| `COOP_PHASE_BIAS_FINISH` | 10.5 | 4.4 | [CAL] | [-20, 40] | Cooperation-logit bias at the finish (large: unannounced double-crosses are extremely rare). |
+| `COOP_PHASE_BIAS_HEAT` | 0.3 | 4.4 | [CAL] | [-20, 20] | Cooperation-logit bias in the heat/control phase. |
+| `COOP_PHASE_BIAS_OPENING` | 0 | 4.4 | [CAL] | [-20, 20] | Cooperation-logit bias in the opening. |
+| `COOP_W_AFFINITY` | 1 | 4.4 |  | [-20, 20] | Cooperation-logit weight on Affinity toward the opponent: (A − 50)/50. |
+| `COOP_W_EGO` | 1.5 | 4.4 |  | [-20, 20] | Cooperation-logit weight on low Ego: (50 − Ego)/50. |
+| `COOP_W_LOCKER_ROOM` | 0.5 | 4.4 |  | [-20, 20] | Cooperation-logit weight on the booker's Locker Room Mgmt: (LRM − 50)/50. |
+| `COOP_W_LOYALTY` | 0.5 | 4.4 |  | [-20, 20] | Cooperation-logit weight on Promoter Loyalty: (PL − 50)/50. |
+| `COOP_W_MEMORY` | 1.5 | 4.4 |  | [-20, 20] | Cooperation-logit weight on remembered opponent cooperation: (C − 0.5) × 2. |
+| `COOP_W_TEMPTATION` | 1 | 4.4 |  | [-20, 20] | Cooperation-logit weight on temptation (the Ego-scaled gain from competing). |
+| `ANNOUNCER_LOGIT_SCALE` | 6 | 4.5 |  | [0, 100] | Scale of the announcer's call/sell logit. |
+| `PROMO_VALUE` | 5.39 | 4.5 | [CAL] | [0, 1000] | Value to the announcer of selling the promotion in one phase (gain_sell = 0.2 × PROMO_VALUE) [derived, D13]. |
+| `QUALITY_SCALE` | 141.5 | 4.5 | [CAL] | [0, 100000] | Weight the announcer puts on the match-quality gain of calling a phase [derived, D13]. |
+| `HEAT_MULT_EXP` | 0.41 | 4.6 | [CAL] | [0, 5] | Exponent turning Heat into the match-quality multiplier (Heat ^ exp). |
+| `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
+| `STAR_MID` | 0.58 | 4.8 | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
+| `STAR_WIDTH` | 0.1 | 4.8 | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
 | `W_POS_FOURTH` | 0.3 | 5.2 |  | [0, 5] | Card-position weight of the fourth match from the top. |
 | `W_POS_MAIN` | 1 | 5.2 |  | [0, 5] | Card-position weight of the main event (appeal and payoff split). |

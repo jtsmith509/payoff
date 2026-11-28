@@ -1,0 +1,125 @@
+import { skewedNoise } from '../core/skewed-noise';
+import { clamp } from '../core/numeric';
+import type { BoothChoice, MatchOutcome, PhaseChoices } from '../model/types';
+import type { MatchContext } from '../sim/hooks';
+import { PHASES, PHASE_WEIGHTS } from '../sim/phases';
+import { pairKey } from '../rel/relationships';
+import { boothCall, boothSkill, boothValue, sellProbability } from './booth';
+import { coopProbability } from './dilemma';
+import { alignMult, build, damageControlled, dilemmaMult, heatMult, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
+
+/**
+ * The match (spec §4). One call resolves one match on one night.
+ *
+ * Draws, always in this order (fixed counts, so stream positions never depend on values):
+ *   ai:    8 floats: each phase k, wrestler i then j, cooperate if u < P(C)  (§4.4)
+ *          4 floats: each phase, the announcer sells if u < P(sell)        (§4.5)
+ *   match: 3 normals: match noise, then performance noise for i, then j     (§4.8, §4.10)
+ * A competed finish (either wrestler) is a blown finish: no contest, stars
+ * capped at 2.0 (§4.9). The shocks it causes are applied by the weekly tick.
+ */
+export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
+  const c = ctx.constants;
+  const { match, frozen, shares, matchCount } = ctx;
+  const [i, j] = match.wrestlers;
+  const wi = frozen.wrestlers[i], wj = frozen.wrestlers[j];
+  if (!wi || !wj) throw new Error(`resolveMatchModel: ${match.id}: no frozen state for ${wi ? j : i}`);
+  const booker = frozen.staff.booker.grades;
+  const ann = frozen.staff.announcer.grades;
+  const rel = frozen.relationships.get(pairKey(i, j));
+  if (!rel || !rel.coopMemory) throw new Error(`resolveMatchModel: ${match.id}: no wrestler relationship for ${i}|${j}`);
+  const iIsA = i === rel.a;
+
+  const work = (g: typeof wi.grades): WorkGrades => ({ physicality: g.physicality.value, storytelling: g.storytelling.value, persona: g.persona.value });
+  const gi = work(wi.grades), gj = work(wj.grades);
+  const qb = qbasePair(gi, gj);
+
+  // §4.4 the dilemma: each wrestler's choice per phase, from his own state.
+  const coopIn = (self: typeof wi, selfIsA: boolean) => ({
+    ego: self.ego,
+    affinity: selfIsA ? rel.affinity.a : rel.affinity.b,
+    memory: selfIsA ? rel.coopMemory!.a : rel.coopMemory!.b,
+    promoterLoyalty: self.promoterLoyalty,
+    lockerRoomMgmt: booker.lockerRoomMgmt,
+  });
+  const ini = coopIn(wi, iIsA), inj = coopIn(wj, !iIsA);
+  const ci: boolean[] = [], cj: boolean[] = [];
+  for (const phase of PHASES) {
+    ci.push(ctx.aiRng.nextFloat() < coopProbability({ ...ini, phase }, c));
+    cj.push(ctx.aiRng.nextFloat() < coopProbability({ ...inj, phase }, c));
+  }
+
+  // §4.5 the booth: call or sell each phase, judged on the announcer's own estimates.
+  const est = (id: string): WorkGrades => ({
+    physicality: ctx.announcerEstimate(id, 'physicality'),
+    storytelling: ctx.announcerEstimate(id, 'storytelling'),
+    persona: ctx.announcerEstimate(id, 'persona'),
+  });
+  const qbHat = qbasePair(est(i), est(j));
+  const callValue = boothCall(boothSkill(ann.framing, ann.sellingTheStory), shares.focus, matchCount);
+  const booth: BoothChoice[] = [];
+  const boothK: number[] = [];
+  PHASES.forEach((_, k) => {
+    const pSell = sellProbability({ weight: PHASE_WEIGHTS[k]!, qbaseEstimate: qbHat[k]!, callValue, promoterLoyalty: ann.promoterLoyalty }, c);
+    const choice: BoothChoice = ctx.aiRng.nextFloat() < pSell ? 'sell' : 'call';
+    booth.push(choice);
+    boothK.push(boothValue(choice, callValue, shares.focus));
+  });
+
+  // §4.6 multipliers.
+  const same = wi.alignment === wj.alignment;
+  const face = wi.alignment === 'face' ? wi : wj;
+  const heel = wi.alignment === 'heel' ? wi : wj;
+  const ALIGN = alignMult(face.grades.face.value, heel.grades.heel.value, same);
+  const HEAT = heatMult(rel.heat ?? 1, c);
+  const BUILD = build({
+    minutes: match.minutes,
+    label: ctx.position,
+    meanPhysicality: (gi.physicality + gj.physicality) / 2,
+    production: shares.production,
+    hype: shares.hype,
+    matchCount,
+    dial: frozen.dials.production,
+    storyAngle: rel.storyAngle,
+  });
+
+  // §4.8 result.
+  let raw = 0;
+  PHASES.forEach((_, k) => {
+    const dm = damageControlled(dilemmaMult(ci[k]!, cj[k]!), ann.damageControl);
+    raw += PHASE_WEIGHTS[k]! * qb[k]! * dm * boothK[k]!;
+  });
+  const M = raw * HEAT * ALIGN * BUILD;
+  const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
+  const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
+  let stars = starsFrom(mOut, c);
+
+  // §4.10 individual performance (own grades, own choices against the opponent's).
+  const perfOf = (g: WorkGrades, mine: boolean[], theirs: boolean[]) => {
+    const solo = qbaseSolo(g);
+    const si = clamp(0.8 * (g.storytelling / 100) + 0.2 * (booker.matchMaking / 100), 0, 1); // [override O39]
+    let sum = 0;
+    PHASES.forEach((_, k) => { sum += PHASE_WEIGHTS[k]! * solo[k]! * perfMult(mine[k]!, theirs[k]!) * boothK[k]!; });
+    return sum * ALIGN * (1 + skewedNoise(si, c, ctx.rng));
+  };
+  const perfI = perfOf(gi, ci, cj);
+  const perfJ = perfOf(gj, cj, ci);
+
+  // §4.9 blown finish: anyone who competed at the finish.
+  const offenders = [ci[3] ? null : i, cj[3] ? null : j].filter((x): x is string => x !== null);
+  const blown = offenders.length > 0;
+  if (blown) stars = Math.min(stars, 2);
+
+  return {
+    winnerId: blown ? null : match.plannedWinner,
+    finish: blown ? 'no_contest' : match.finish,
+    minutes: match.minutes,
+    starsRaw: stars,
+    starsDisplay: starsDisplay(stars),
+    mOut,
+    choices: { [i]: ci as unknown as PhaseChoices, [j]: cj as unknown as PhaseChoices },
+    booth: booth as unknown as readonly [BoothChoice, BoothChoice, BoothChoice, BoothChoice],
+    perf: { [i]: perfI, [j]: perfJ },
+    offenders,
+  };
+}

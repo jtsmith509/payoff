@@ -153,10 +153,30 @@ export interface MatchBooking {
   readonly blowoff?: boolean;
 }
 
+/** One match's share of the show's three finite resources (spec §4.7). Each sums to 1 across the card. */
+export interface AllocationShare {
+  /** Announcer focus f_m. */
+  readonly focus: number;
+  /** Production p_m. */
+  readonly production: number;
+  /** Hype h_m. */
+  readonly hype: number;
+}
+
+/** A promo segment: a wrestler, optionally aimed at a target (spec §4.11). Runs before the matches each night. */
+export interface SegmentBooking {
+  readonly id: string;
+  readonly wrestlerId: string;
+  readonly targetId?: string;
+}
+
 export interface Card {
   readonly id: string;
   readonly kind: CardKind;
   readonly matches: readonly MatchBooking[];
+  /** Per-match resource shares, aligned with `matches`. Omitted: proportional to card-position weight (spec §4.7 default). */
+  readonly allocation?: readonly AllocationShare[];
+  readonly segments?: readonly SegmentBooking[];
 }
 
 /** The cards the booker builds at the start of the week (brief §3a). */
@@ -169,15 +189,31 @@ export interface WeekCards {
 /** One wrestler's choice in each of the four phases (opening, heat, comeback, finish): true = cooperate. */
 export type PhaseChoices = readonly [boolean, boolean, boolean, boolean];
 
-/** What actually happened in a match. `winnerId` is null for a no contest. */
+/** The announcer's choice in one phase (spec §4.5). */
+export type BoothChoice = 'call' | 'sell';
+
+/**
+ * What actually happened in a match. `winnerId` is null for a no contest.
+ * Test resolvers may leave out the optional parts; the real match model (§4) fills them all.
+ */
 export interface MatchOutcome {
   readonly winnerId: string | null;
   readonly finish: FinishType | 'no_contest';
   readonly minutes: number;
-  /** Unrounded star rating; null until the match model exists (step 5). */
+  /** Unrounded star rating (every downstream rule uses this; brief §3.7). Null from stand-in resolvers. */
   readonly starsRaw: number | null;
-  /** Each wrestler's per-phase choices, keyed by wrestler ID; absent until the match model exists (step 5). */
+  /** Each wrestler's per-phase choices, keyed by wrestler ID. */
   readonly choices?: Readonly<Record<string, PhaseChoices>>;
+  /** Stars rounded to the nearest ¼, for output only. */
+  readonly starsDisplay?: number;
+  /** Raw match quality after noise (spec §4.8). */
+  readonly mOut?: number;
+  /** The announcer's call/sell choice per phase. */
+  readonly booth?: readonly [BoothChoice, BoothChoice, BoothChoice, BoothChoice];
+  /** Individual performance per wrestler (spec §4.10). */
+  readonly perf?: Readonly<Record<string, number>>;
+  /** Wrestlers who competed at the finish, causing a no contest (spec §4.9). */
+  readonly offenders?: readonly string[];
 }
 
 // ---- relationships (spec §3) -----------------------------------------------

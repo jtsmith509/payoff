@@ -23,7 +23,9 @@ export type EventType =
   | 'program_start'
   | 'heat'
   | 'blowoff'
-  | 'program_end';
+  | 'program_end'
+  | 'segment'
+  | 'blown_finish';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */
