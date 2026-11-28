@@ -11,6 +11,10 @@ import { traitValue } from '../rel/relationships';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
+import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
+import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
+import { dynamicUpdate } from '../core/dynamic-update';
+import { ageAt } from '../gen/character';
 import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
@@ -81,6 +85,10 @@ export interface WeekSummary {
   readonly folded: boolean;
   /** Each town's buzz and popularity before and after this week's update (in loop order). */
   readonly towns: readonly TownWeekSummary[];
+  /** Star Power changes this week per wrestler who had any (before the weekly 0.5% decay). */
+  readonly starPower: Readonly<Record<string, { readonly before: number; readonly gain: number; readonly transfer: number; readonly exposure: number; readonly after: number }>>;
+  readonly prestigeBefore: number;
+  readonly prestigeAfter: number;
 }
 
 export interface TickResult {
@@ -194,7 +202,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const x = w(id);
       const ch = world.characters[id];
       if (!ch) throw new Error(`tick: no character for wrestler ${id}`);
-      return [id, { alignment: x.alignment, starPower: x.starPower, grades: x.grades, ego: traitValue(ch, 'ego'), charisma: traitValue(ch, 'charisma'), promoterLoyalty: x.promoterLoyalty, doBusiness: x.doBusiness }];
+      return [id, {
+        alignment: x.alignment, starPower: x.starPower, grades: x.grades, ego: traitValue(ch, 'ego'), charisma: traitValue(ch, 'charisma'),
+        promoterLoyalty: x.promoterLoyalty, doBusiness: x.doBusiness, constitution: traitValue(ch, 'constitution'), nightsLast4: x.recentNights.reduce((a, b) => a + b, 0),
+      }];
     })),
     staff: promo0.staff,
     towns: world.towns.map((t) => ({ ...t })),
@@ -214,15 +225,20 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const annId = promo0.staff.announcer.id;
   const annSkill = promo0.staff.announcer.grades.framing / 100; // [override O40]
   // Within a week his estimates can't change (frozen truth; exposure counted at week's end), so memoize them.
-  const estCache = new Map<string, number>();
+  const estCache = new Map<string, { physicality: number; storytelling: number; persona: number }>();
   const announcerEstimate = (id: string, grade: 'physicality' | 'storytelling' | 'persona'): number => {
-    const k = `${id}|${grade}`;
-    let v = estCache.get(k);
+    let v = estCache.get(id);
     if (v === undefined) {
-      v = book.estimate(annId, id, grade, frozen.wrestlers[id]!.grades[grade].value, annSkill);
-      estCache.set(k, v);
+      const g = frozen.wrestlers[id]!.grades;
+      // Drawn in a fixed order the first time a wrestler is judged this week.
+      v = {
+        physicality: book.estimate(annId, id, 'physicality', g.physicality.value, annSkill),
+        storytelling: book.estimate(annId, id, 'storytelling', g.storytelling.value, annSkill),
+        persona: book.estimate(annId, id, 'persona', g.persona.value, annSkill),
+      };
+      estCache.set(id, v);
     }
-    return v;
+    return v[grade];
   };
 
   // ---- show nights -----------------------------------------------------------
@@ -235,7 +251,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const nights: NightSummary[] = [];
   const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
-  const blownOffenders: string[] = [];
+  /** Every match worked this week, in order, with what end-of-week ratings need. */
+  const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean }> = [];
+  /** Segments that ran: the wrestler, that night's crowd and his match's w_pos. */
+  const weekSegments: Array<{ wrestlerId: string; attendance: number; wPos: number }> = [];
+  const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches.flatMap((m) => [...m.wrestlers]) : [])));
   let weekSells = 0;
   const rosterSet = new Set(roster);
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
@@ -275,8 +295,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
     // Segments run before the matches (brief §3a); a segment adds to the pair's heat chapter this week (§4.11).
     const onCard = new Set(card.flatMap((m) => m.wrestlers));
+    const slotOf = new Map(card.flatMap((m, k) => m.wrestlers.map((id) => [id, k] as const)));
     for (const seg of locked.segments ?? []) {
       const ran = onCard.has(seg.wrestlerId) && (seg.targetId === undefined || onCard.has(seg.targetId));
+      if (ran) weekSegments.push({ wrestlerId: seg.wrestlerId, attendance, wPos: positionWeight(labels[slotOf.get(seg.wrestlerId)!]!, c) }); // [override O51]
       emit('segment', night.day, seg.targetId ? [seg.wrestlerId, seg.targetId] : [seg.wrestlerId], { segmentId: seg.id, townId: town.id, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, ran });
       if (ran && seg.targetId) {
         const key = pairKey(seg.wrestlerId, seg.targetId);
@@ -305,8 +327,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       if (outcome.offenders && outcome.offenders.length > 0) {
         emit('blown_finish', night.day, m.wrestlers, { matchId: m.id, townId: town.id, offenders: outcome.offenders, booked: { winner: m.plannedWinner, finish: m.finish } });
-        blownOffenders.push(...outcome.offenders);
       }
+      weekMatches.push({
+        match: m, outcome, attendance, wPos: positionWeight(label, c), kind: locked.kind,
+        position: card.length === 1 ? 1 : -1 + (2 * i) / (card.length - 1), // O12: opener −1 … main +1
+        focused: shares[i]!.focus >= 1 / card.length - 1e-12,
+      });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
       pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id });
@@ -323,7 +349,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         x.lifetimeAppearances += 1;
         recipients.push({ id, wPos: positionWeight(label, c), starPower: frozen.wrestlers[id]?.starPower ?? x.starPower });
       }
-      for (const inj of hooks.rollInjuries({ match: m, outcome, night, frozen, rng: rng.longevity })) {
+      for (const inj of hooks.rollInjuries({ constants: c, match: m, outcome, night, frozen, rng: rng.longevity })) {
         if (!m.wrestlers.includes(inj.wrestlerId)) throw new Error(`tick: injury to ${inj.wrestlerId}, who was not in ${m.id}`);
         if (!(assertFinite(inj.drop, 'injury drop') > 0)) throw new Error(`tick: injury drop must be positive, got ${inj.drop}`);
         const x = w(inj.wrestlerId);
@@ -378,7 +404,67 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
     rels[idx] = { ...r, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek };
   }
-  // (Star Power, development, payoffs: step 7.)
+  // Star Power (spec §6.5): per-match gains and transfers from start-of-week values, applied now (O6).
+  const ann = promo0.staff.announcer.grades;
+  const spDelta: Record<string, { gain: number; transfer: number; exposure: number }> = {};
+  const spOf = (id: string) => (spDelta[id] ??= { gain: 0, transfer: 0, exposure: 0 });
+  for (const wm of weekMatches) {
+    const [i, j] = wm.match.wrestlers;
+    const heat = frozen.relationships.get(pairKey(i, j))?.heat ?? 1;
+    const gi = starPowerGain(wm.outcome.perf?.[i] ?? 0, wm.attendance, wm.wPos, heat);
+    const gj = starPowerGain(wm.outcome.perf?.[j] ?? 0, wm.attendance, wm.wPos, heat);
+    spOf(i).gain += gi;
+    spOf(j).gain += gj;
+    const winner = wm.outcome.winnerId;
+    if (winner !== null) {
+      const loser = winner === i ? j : i;
+      const t = starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
+      spOf(winner).transfer += t + c.WIN_BONUS * (winner === i ? gi : gj);
+      spOf(loser).transfer -= t;
+    }
+  }
+  for (const sg of weekSegments) spOf(sg.wrestlerId).exposure += segmentExposure(frozen.wrestlers[sg.wrestlerId]!.grades.persona.value, ann.framing, sg.attendance, sg.wPos);
+  const spSummary: Record<string, { before: number; gain: number; transfer: number; exposure: number; after: number }> = {};
+  for (const id of Object.keys(spDelta).sort(byId)) {
+    const x = w(id), d = spDelta[id]!;
+    const before = x.starPower;
+    x.starPower = Math.max(0, before + d.gain + d.transfer + d.exposure);
+    spSummary[id] = { before, ...d, after: x.starPower };
+  }
+
+  // Development (§6.1) and payoffs (§6.2): one dynamic update per grade per wrestler, drivers summed over the week.
+  for (const id of roster) {
+    const x = w(id);
+    const ch = world.characters[id]!;
+    const we = traitValue(ch, 'workEthic'), charisma = traitValue(ch, 'charisma');
+    const mine = weekMatches.filter((wm) => wm.match.wrestlers.includes(id));
+    const career0 = x.careerMatches - mine.length;
+    const opp = (wm: (typeof mine)[number]) => frozen.wrestlers[wm.match.wrestlers[0] === id ? wm.match.wrestlers[1] : wm.match.wrestlers[0]]!.grades;
+    const drivers = (g: 'physicality' | 'storytelling' | 'persona') => {
+      let sum = 0;
+      mine.forEach((wm, k) => {
+        const d = devDrivers({ grade: frozen.wrestlers[id]!.grades[g].value, opponents: [opp(wm)[g].value], workEthic: we, careerMatches: career0 + k });
+        sum += g === 'persona' && wm.focused ? d * (1 + 0.1 * (ann.starMaking / 100)) : d; // Star Making (§8) [override O49]
+      });
+      return sum;
+    };
+    let persona = drivers('persona');
+    for (const wm of mine) {
+      const ch2 = wm.outcome.choices;
+      if (ch2) persona += payoffPersona(ch2[id]!, ch2[wm.match.wrestlers[0] === id ? wm.match.wrestlers[1] : wm.match.wrestlers[0]]!);
+    }
+    persona += weekSegments.filter((sg) => sg.wrestlerId === id).length * 0.04 * (charisma / 100); // §4.11
+    const age = ageAt(ch, cal.week);
+    const step = (g: typeof x.grades.physicality, d: number) => ({ ...g, value: dynamicUpdate({ g: g.value, floor: g.floor, ceiling: g.ceiling, drivers: d, sigma: DEV_SIGMA }, c, rng.development) });
+    const physAged = agePhysicalityWeek(x.grades.physicality, age, c);
+    const physicality = step(physAged, drivers('physicality'));
+    const personaG = step(x.grades.persona, persona);
+    const storytelling = step(x.grades.storytelling, drivers('storytelling'));
+    const align = alignmentDriver(charisma, mine.length);
+    const face = x.alignment === 'face' ? step(x.grades.face, align) : x.grades.face;
+    const heel = x.alignment === 'heel' ? step(x.grades.heel, align) : x.grades.heel;
+    x.grades = { physicality, persona: personaG, storytelling, face, heel };
+  }
   // Affinity (spec §3.3) and private cooperation memory (spec §3.4), in match order.
   const relAt = (x: string, y: string): number => {
     const idx = relIndex.get(pairKey(x, y));
@@ -415,10 +501,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // §4.5 each sold phase: +0.2 to the promoter's Affinity toward the announcer.
   if (weekSells > 0) shiftAffinity(promo0.staff.owner.id, promo0.staff.announcer.id, 0.2 * weekSells);
-  // §4.9 / §6.3 the blown-finish Do Business shock (the per-match Do Business update arrives in step 7).
-  for (const o of blownOffenders) {
-    const x = w(o);
-    x.doBusiness = clamp(x.doBusiness - 35, 0, 100);
+  // Do Business (§6.3), per match in match order: the public-record update, then that match's blown-finish shock (§4.9).
+  for (const wm of weekMatches) {
+    for (const id of wm.match.wrestlers) {
+      const x = w(id);
+      const mineChoices = wm.outcome.choices?.[id];
+      let db = mineChoices ? doBusinessStep(x.doBusiness, mineChoices, wm.attendance) : x.doBusiness;
+      if (wm.outcome.offenders?.includes(id)) db -= 35;
+      x.doBusiness = clamp(db, 0, 100);
+    }
   }
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
@@ -432,7 +523,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity });
     return Object.freeze({ ...t, buzz, popularity });
   });
-  // (Organization Prestige: step 7.)
+  // Organization Prestige (§6.7) from the week's crowds, stars and the towns' updated buzz.
+  const allStars = [...townShows.values()].flatMap((t) => t.stars);
+  const prestige = prestigeWeek(
+    promo0.prestige,
+    nights.reduce((a, n) => a + n.attendance, 0),
+    allStars.length ? allStars.reduce((a, b) => a + b, 0) / allStars.length : 0,
+    towns.reduce((a, t) => a + t.buzz, 0) / Math.max(1, towns.length),
+  );
   const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
   for (const id of roster) if (w(id).status !== 'suspended') post('retainer', cents(-retainerC), null, null, id);
   const staff = staffSalaries(c);
@@ -452,7 +550,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
   } else {
     for (const id of roster) {
       const x = w(id);
-      const d = assertFinite(hooks.weeklyLongevityDrift({ wrestler: { ...x }, nightsWorked: appearances[id] ?? 0, rng: rng.longevity }), 'longevity drift');
+      const matches = weekMatches.filter((wm) => wm.match.wrestlers.includes(id)).map((wm) => {
+        const other = wm.match.wrestlers[0] === id ? wm.match.wrestlers[1] : wm.match.wrestlers[0];
+        const oc = wm.outcome.choices?.[other];
+        return { minutes: wm.outcome.minutes, opponentCompetedPhases: oc ? oc.filter((ok) => !ok).length : 0 };
+      });
+      const d = assertFinite(hooks.weeklyLongevityDrift({ constants: c, wrestler: { ...x }, ageYears: ageAt(world.characters[id]!, cal.week), matches, nightsWorked: appearances[id] ?? 0, rng: rng.longevity }), 'longevity drift');
       const before = x.longevity;
       x.longevity = clamp(before + d, 0, 100);
       drift[id] = x.longevity - before;
@@ -465,14 +568,36 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const ab = affinityDrift(r.affinity.b, rng.relationship.normal());
       rels[idx] = { ...r, affinity: { a: aa, b: ab }, storyAngleWeeksLeft: Math.max(0, r.storyAngleWeeksLeft - 1) };
     }
-    // (Promoter Loyalty, precedent and Star Power decay: steps 7, 9. Week-52 scoring: step 11.)
+    // Promoter Loyalty (§6.6): pay rank this week (payoffs + retainer), card position, being left off the card.
+    const pay: Record<string, number> = {};
+    for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
+    const payRank = rankPercentile(roster.map((id) => ({ id, v: pay[id] ?? 0 })));
+    for (const id of roster) {
+      const x = w(id);
+      const mine = weekMatches.filter((wm) => wm.match.wrestlers.includes(id));
+      x.promoterLoyalty = promoterLoyaltyWeek({
+        promoterLoyalty: x.promoterLoyalty,
+        loyalty: traitValue(world.characters[id]!, 'loyalty'),
+        payRank: payRank[id]!,
+        cardPosition: mine.length ? mine.reduce((a, wm) => a + wm.position, 0) / mine.length : null,
+        unbooked: !bookedThisWeek.has(id) && x.status !== 'suspended',
+        ownerLockerRoomLeadership: promo0.staff.owner.grades.lockerRoomLeadership,
+      }, rng.development.normal());
+    }
+    // Star Power decay (§6.5) and the rolling count of nights worked.
+    for (const id of roster) {
+      const x = w(id);
+      x.starPower = Math.max(0, x.starPower * (1 - 0.005));
+      x.recentNights = [...x.recentNights.slice(-3), appearances[id] ?? 0];
+    }
+    // (Precedent decay: step 9. Week-52 scoring: step 11.)
   }
 
   // ---- ledger check: opening + Σ entries = closing, to the cent -------------
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash) };
+  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige };
   const frozenWrestlers: Record<string, WrestlerState> = {};
   for (const id of Object.keys(wrestlers)) frozenWrestlers[id] = Object.freeze({ ...wrestlers[id]! });
   const next: World = Object.freeze({
@@ -495,7 +620,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     world: next,
     events,
     ledger,
-    summary: { calendar: cal, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries },
+    summary: { calendar: cal, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
   };
 
   // ---- substitution: the legal-card fallback for tonight (O4) ----------------
@@ -584,6 +709,21 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
       }
     }
   }
+}
+
+/** Percentile rank 0 (lowest) … 1 (highest); ties share the mean of their ranks. */
+function rankPercentile(xs: ReadonlyArray<{ id: string; v: number }>): Record<string, number> {
+  const sorted = [...xs].sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1));
+  const out: Record<string, number> = {};
+  const n = sorted.length;
+  for (let i = 0; i < n; ) {
+    let j = i;
+    while (j + 1 < n && sorted[j + 1]!.v === sorted[i]!.v) j++;
+    const pct = n === 1 ? 0.5 : (i + j) / 2 / (n - 1);
+    for (let k = i; k <= j; k++) out[sorted[k]!.id] = pct;
+    i = j + 1;
+  }
+  return out;
 }
 
 function validateOutcome(m: MatchBooking, o: MatchOutcome): void {

@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `4ccfa8af857598a60f6c08f4c89c0ff2b1ecee3704a1b98815052ed3a7781c03`
+Constants hash: `69982272e20b3c59eb003f573cf34b48af870710384ef21d416dce87911fadd8`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -15,6 +15,7 @@ Constants hash: `4ccfa8af857598a60f6c08f4c89c0ff2b1ecee3704a1b98815052ed3a7781c0
 | `KAPPA` | 1 | 1.5 | [CAL] | [0, 10] | Extra downside spread of skewed noise at low skill (σ_down = σ_up × (1 + KAPPA × (1 − s))). |
 | `SIGMA_BASE` | 0.1 | 1.5 | [CAL] | [0, 1] | Upside standard deviation of skewed execution noise at skill 0. |
 | `STARTING_ROSTER_SIZE` | 14 | 2.2 |  | [2, 60] integer | Veterans on the starting roster [override O25]. |
+| `VETERAN_WARMUP_WEEKS` | 8 weeks | 2.2 (O9) |  | [1, 104] integer | Length of the discarded warm-up run that measures typical_weekly_gain for veteran Star Power. |
 | `PHYS_AGING_LATE_AGE` | 38 years | 2.3 | [CAL] | [0, 100] | Age at which the decline speeds up. |
 | `PHYS_AGING_LATE_RATE` | 1.5 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_LATE_AGE. |
 | `PHYS_AGING_RATE` | 1 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_START_AGE. |
@@ -49,7 +50,7 @@ Constants hash: `4ccfa8af857598a60f6c08f4c89c0ff2b1ecee3704a1b98815052ed3a7781c0
 | `W_POS_OPENER` | 0.15 | 5.2 |  | [0, 5] | Card-position weight of the opener (always the first match run). |
 | `W_POS_SEMI` | 0.6 | 5.2 |  | [0, 5] | Card-position weight of the semi-main. |
 | `W_POS_THIRD` | 0.4 | 5.2 |  | [0, 5] | Card-position weight of the third match from the top. |
-| `APPEAL_SCALE` | 0.145 | 5.3 | [CAL] | [0, 100] | Scales show appeal into demand; derived so a profit-maximizing launch territory fills ~60% of the circuit (D13). |
+| `APPEAL_SCALE` | 0.052 | 5.3 | [CAL] | [0, 100] | Scales show appeal into demand; derived so a profit-maximizing launch territory fills ~60% of the circuit (D13). |
 | `LAMBDA` | 0.8 | 5.3 |  | [0, 10] | Price elasticity of demand at the reference price (exponential demand). |
 | `PRICE_REF` | 1.5 $ | 5.3 |  | [0.01, 100] | Reference ticket price; the starting price. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
@@ -72,7 +73,14 @@ Constants hash: `4ccfa8af857598a60f6c08f4c89c0ff2b1ecee3704a1b98815052ed3a7781c0
 | `STARTING_CASH` | 10000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
 | `TRAVEL_PER_CREW` | 3 $ | 5.6 | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
 | `FAN_SHARE` | 0.03 | 5.8 |  | [0, 1] | Share of a town's population that are wrestling fans (1950s). |
+| `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
+| `INJ_P` | 0.0005 | 6.4 | [CAL] | [0, 1] | Base chance of an injury in one match. |
+| `SIGMA_L` | 0.1 | 6.4 | [CAL] | [0, 10] | Weekly random-walk σ of Longevity. |
+| `WEAR_PER_NIGHT` | 0.003 | 6.4 | [CAL] | [0, 1] | Longevity worn away by a 15-minute match (scaled by length and Physicality). |
+| `TAU_BIG` | 0.015 | 6.5 | [CAL] | [0, 1] | Share transferred by a clean big-show or tentpole loss. |
+| `TAU_LOOP` | 0.003 | 6.5 | [CAL] | [0, 1] | Share of the loser's Star Power transferred by a clean loop-match loss (before the upset factor). |
+| `WIN_BONUS` | 0.2 | 6.5 | [CAL] | [0, 10] | Extra Star Power for a decisive winner, as a share of his match gain. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PRICE_FLOOR` | 0.5 $ | 12 |  | [0.01, 100] | Lowest allowed ticket price. |
@@ -96,3 +104,4 @@ Constants hash: `4ccfa8af857598a60f6c08f4c89c0ff2b1ecee3704a1b98815052ed3a7781c0
 - `PRICE_FLOOR` ≤ `PRICE_REF` — the reference price must be at or above the floor
 - `PHYS_AGING_START_AGE` ≤ `PHYS_AGING_LATE_AGE` — aging speeds up later, not earlier
 - `PHYS_AGING_RATE` ≤ `PHYS_AGING_LATE_RATE` — the late decline is at least the early one
+- `TAU_LOOP` ≤ `TAU_BIG` — a big-show loss transfers at least as much as a loop loss

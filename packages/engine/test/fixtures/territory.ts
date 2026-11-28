@@ -43,7 +43,7 @@ const W = (id: string, name: string, alignment: 'face' | 'heel', starPower: numb
   id, name, alignment, starPower,
   grades: { physicality: G(50), persona: G(50), storytelling: G(50), face: G(alignment === 'face' ? 55 : 35), heel: G(alignment === 'heel' ? 55 : 35) },
   longevity: 60, longevityStart: 60, promoterLoyalty: 50, doBusiness: 70, refusalPrecedent: 0,
-  status: 'active', pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500,
+  status: 'active', pendingRetirement: false, careerMatches: 500, lifetimeAppearances: 500, recentNights: [5, 5, 5, 5],
 });
 
 export const WRESTLERS: readonly WrestlerState[] = [
@@ -117,21 +117,31 @@ export const WEEK23_ROWS: readonly Row[] = [
 
 /**
  * A simple deterministic test booker: pairs available faces and heels by Star
- * Power (top pair main event), up to `maxMatches`, opposite alignments only.
- * Big-show weeks get a big card with the same pairings.
+ * Power (top pair main event), up to `maxMatches`; if opposite-alignment pairs run
+ * short, it fills with same-alignment pairs (spec §7.2). Big-show weeks get a big
+ * card with the same pairings.
  */
 export function pairingBooker(maxMatches = 6): SimHooks['bookCards'] {
   return ({ calendar, view }: { calendar: { week: number; isBigShowWeek: boolean; isTentpole: boolean }; view: BookerView }): WeekCards => {
     const bySp = (a: { starPower: number; id: string }, b: { starPower: number; id: string }) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1);
     const faces = view.roster.filter((r) => r.alignment === 'face').sort(bySp);
     const heels = view.roster.filter((r) => r.alignment === 'heel').sort(bySp);
-    const n = Math.min(maxMatches, faces.length, heels.length);
+    const pairs: Array<[string, string]> = [];
+    while (pairs.length < maxMatches && faces.length && heels.length) pairs.push([faces.shift()!.id, heels.shift()!.id]);
+    const rest = [...faces, ...heels].sort(bySp);
+    while (pairs.length < maxMatches && rest.length >= 2) pairs.push([rest.shift()!.id, rest.shift()!.id]);
+    const n = pairs.length;
     const rows: Row[] = [];
-    for (let i = n - 1; i >= 0; i--) rows.push([faces[i]!.id, heels[i]!.id, faces[i]!.id, i === 0 ? 'dq' : 'clean', 8 + 2 * (n - i)]);
+    for (let i = n - 1; i >= 0; i--) rows.push([pairs[i]![0], pairs[i]![1], pairs[i]![0], i === 0 ? 'dq' : 'clean', 8 + 2 * (n - i)]);
     const loop = card(`C${calendar.week}-L`, 'loop', rows);
     if (!calendar.isBigShowWeek) return { loop };
     return { loop, big: card(`C${calendar.week}-B`, calendar.isTentpole ? 'tentpole' : 'big', rows.map(([a, b, , , m]) => [a, b, a, 'clean', m + 5] as const)) };
   };
+}
+
+/** True when the active roster can still fill a minimum card (2 × MIN_CARD_MATCHES wrestlers). Until talent arrivals (step 10), long runs end when this fails. */
+export function canBook(w: World): boolean {
+  return w.promotion!.roster.filter((id) => w.wrestlers[id]!.status === 'active' && !w.wrestlers[id]!.pendingRetirement).length >= 2 * C.MIN_CARD_MATCHES;
 }
 
 export function hooks(overrides: Partial<SimHooks> = {}): SimHooks {

@@ -2,7 +2,7 @@ import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import { EstimateBook } from '../core/belief';
 import { cents, toCents } from '../core/money';
-import { openStreams, seedStreams, snapshotStreams } from '../core/rng';
+import { STREAM_NAMES, openStreams, seedStream, seedStreams, snapshotStreams, type RngStates, type RngStreamState, type StreamName } from '../core/rng';
 import { assignDebutAlignments } from '../ai/announcer';
 import type { Character, OwnerArchetype, Promotion, WrestlerState } from '../model/types';
 import type { RunIdentity } from '../model/run-identity';
@@ -13,6 +13,11 @@ import { drawName } from './names';
 import { STANDARD_LOOP } from './towns';
 import { fastForwardVeteran } from './veteran';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
+import { tick } from '../sim/tick';
+import { DEFAULT_HOOKS, type SimHooks } from '../sim/hooks';
+import { positionLabel } from '../sim/card';
+import { tOpt } from '../match/quality';
+import type { Card, MatchBooking } from '../model/types';
 
 /**
  * The starting world (brief §1: one promotion, five towns, a roster, staff, a
@@ -34,9 +39,8 @@ export const STANDARD_SCENARIO = 'standard-1950s';
 
 export interface GenerateOptions {
   /**
-   * typical_weekly_gain for veteran Star Power (O9). It is measured by a warm-up
-   * run once the match, attendance and Star Power formulas exist (steps 5–7);
-   * until then the default is 0, so veterans start with no Star Power [O30].
+   * typical_weekly_gain for veteran Star Power (O9). Omitted: measured by the
+   * warm-up run (`measureTypicalWeeklyGain`). Pass a value to skip the warm-up.
    */
   readonly typicalWeeklyGain?: number;
 }
@@ -128,14 +132,11 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
       pendingRetirement: false,
       careerMatches: ff.careerMatches,
       lifetimeAppearances: ff.careerMatches,
+      recentNights: [5, 5, 5, 5], // veterans arrive off a full schedule [override O50]
     };
   });
 
-  // 5. veteran Star Power (O9)
-  const g = opts.typicalWeeklyGain ?? 0;
-  if (!Number.isFinite(g) || g < 0) throw new Error(`generateWorld: typicalWeeklyGain must be ≥ 0, got ${g}`);
-  const pct = rankPercentiles(wrestlers.map((w) => ({ id: w.id, score: cardRankScore(w) })));
-  const roster = wrestlers.map((w) => ({ ...w, starPower: 200 * g * pct[w.id]! }));
+  const roster = wrestlers;
 
   // 6. promotion
   const promotion: Promotion = {
@@ -158,7 +159,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
   const wById = Object.fromEntries(roster.map((w) => [w.id, w]));
   const relationships = [...ensureRelationships(new Map(), employees(promotion), byId, wById, week, rng.relationship).values()].sort(byKey);
 
-  return createWorld(identity, {
+  const world = createWorld(identity, {
     week,
     towns: STANDARD_LOOP,
     characters,
@@ -170,6 +171,53 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     rng: snapshotStreams(rng),
     nextCharacterSeq: seq,
   });
+
+  // 5. veteran Star Power = 200 × typical_weekly_gain × card_rank_percentile (O9, O30)
+  const g = opts.typicalWeeklyGain ?? measureTypicalWeeklyGain(world, c);
+  if (!Number.isFinite(g) || g < 0) throw new Error(`generateWorld: typicalWeeklyGain must be ≥ 0, got ${g}`);
+  const pct = rankPercentiles(roster.map((w) => ({ id: w.id, score: cardRankScore(w) })));
+  const wrestlersWithSp = Object.fromEntries(Object.entries(world.wrestlers).map(([id, w]) => [id, Object.freeze({ ...w, starPower: 200 * g * (pct[id] ?? 0) })]));
+  return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlersWithSp) });
+}
+
+/** Streams for the warm-up: derived from the world seed under separate names, so the real run's streams are untouched (O9: its own fixed seed derivation). */
+function warmupStreams(seed: number): RngStates {
+  const out = {} as Record<StreamName, RngStreamState>;
+  for (const name of STREAM_NAMES) out[name] = seedStream(seed, `warmup_${name}`);
+  return Object.freeze(out);
+}
+
+/**
+ * The O9 warm-up: run the generated world for VETERAN_WARMUP_WEEKS discarded
+ * weeks with the real match model and draw, booked by card rank (faces vs heels,
+ * best pair in the main event, clean finishes, optimal lengths). Returns the main
+ * event pair's average weekly Star Power gain from performances (transfers excluded).
+ */
+export function measureTypicalWeeklyGain(world: World, c: Constants): number {
+  const mains: Array<readonly [string, string]> = [];
+  const bookCards: SimHooks['bookCards'] = ({ calendar, view }) => {
+    const byRank = (ids: string[]) => ids.sort((a, b) => cardRankScore(world.wrestlers[b]!) - cardRankScore(world.wrestlers[a]!) || (a < b ? -1 : 1));
+    const faces = byRank(view.roster.filter((r) => r.alignment === 'face').map((r) => r.id));
+    const heels = byRank(view.roster.filter((r) => r.alignment === 'heel').map((r) => r.id));
+    const n = Math.min(c.MAX_CARD_MATCHES, faces.length, heels.length);
+    const pairs = Array.from({ length: n }, (_, k) => [faces[k]!, heels[k]!] as const).reverse(); // running order: weakest pair opens
+    const mk = (id: string, kind: Card['kind']): Card => ({
+      id, kind,
+      matches: pairs.map(([a, b], k): MatchBooking => ({ id: `${id}-${k + 1}`, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: Math.round(tOpt(positionLabel(k, n))) })),
+    });
+    mains.push(pairs[n - 1]!);
+    const loop = mk(`WU${calendar.week}-L`, 'loop');
+    return calendar.isBigShowWeek ? { loop, big: mk(`WU${calendar.week}-B`, calendar.isTentpole ? 'tentpole' : 'big') } : { loop };
+  };
+  let w: World = { ...world, rng: warmupStreams(world.identity.seed) };
+  const gains: number[] = [];
+  for (let k = 0; k < c.VETERAN_WARMUP_WEEKS && w.status === 'running'; k++) {
+    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, bookCards } });
+    const [a, b] = mains[mains.length - 1]!;
+    gains.push(((r.summary.starPower[a]?.gain ?? 0) + (r.summary.starPower[b]?.gain ?? 0)) / 2);
+    w = r.world;
+  }
+  return gains.length ? gains.reduce((x, y) => x + y, 0) / gains.length : 0;
 }
 
 export const startingWorldEntry = defineEntry<{ seed: number }, { roster: number; staff: number; cash: number; price: number; towns: number }>({
@@ -179,12 +227,12 @@ export const startingWorldEntry = defineEntry<{ seed: number }, { roster: number
   formulaText: [
     'staff: 3 characters (owner, booker, announcer); years in business U(2, 20); owner archetype uniform  [override O26]',
     'roster: STARTING_ROSTER_SIZE veterans [override O25]; grades at entry age U(18, 24); debut alignments (§7.3); fast-forward (§2.2)',
-    'Star Power = 200 × typical_weekly_gain × card_rank_percentile  [override O9; gain 0 until step 7, O30]',
+    'Star Power = 200 × typical_weekly_gain × card_rank_percentile;  gain = the main-event pair\'s mean weekly gain over a discarded VETERAN_WARMUP_WEEKS warm-up  [override O9]',
     'towns: the standard loop [override O27]; cash STARTING_CASH; price PRICE_REF; dials normal; talent pool empty',
   ].join('\n'),
-  constants: ['STARTING_ROSTER_SIZE', 'STARTING_CASH', 'PRICE_REF'],
+  constants: ['STARTING_ROSTER_SIZE', 'STARTING_CASH', 'PRICE_REF', 'VETERAN_WARMUP_WEEKS'],
   compute: ({ seed }: { seed: number }, c: Constants) => {
-    const w = generateWorld({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: 'n/a', rulesetVersion: 'n/a', constantsHash: 'n/a' }, c);
+    const w = generateWorld({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: 'n/a', rulesetVersion: 'n/a', constantsHash: 'n/a' }, c, { typicalWeeklyGain: 0 });
     return { roster: w.promotion!.roster.length, staff: 3, cash: w.promotion!.cash, price: w.promotion!.ticketPrice, towns: w.towns.length };
   },
   boundaryCases: [

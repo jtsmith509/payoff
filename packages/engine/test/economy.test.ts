@@ -25,7 +25,7 @@ import {
   type TickResult,
   type World,
 } from '@payoff/engine';
-import { C, hooks, pairingBooker } from './fixtures/territory';
+import { C, canBook, hooks, pairingBooker } from './fixtures/territory';
 
 const log = (msg: string): void => console.log(`[economy] ${msg}`);
 const ofType = (events: readonly SimEvent[], type: SimEvent['type']) => events.filter((e) => e.type === type);
@@ -36,7 +36,7 @@ const real = (over: Partial<SimHooks> = {}): SimHooks => hooks({ attendance: DEF
 function runWeeks(w0: World, n: number, h: SimHooks = real()): { world: World; results: TickResult[] } {
   let w = w0;
   const results: TickResult[] = [];
-  for (let i = 0; i < n && w.status === 'running'; i++) {
+  for (let i = 0; i < n && w.status === 'running' && canBook(w); i++) {
     const r = tick(w, { constants: C, hooks: h });
     results.push(r);
     w = r.world;
@@ -168,9 +168,11 @@ describe('the draw inside the week (brief §3a: frozen inputs)', () => {
 
   it('heat and Star Power lift the draw (§5.2)', () => {
     const w0 = generateWorld(identity(8), C);
-    const hot: World = { ...w0, relationships: w0.relationships.map((r) => (r.heat ? { ...r, heat: { base: r.heat.base, exponent: 6 } } : r)), wrestlers: Object.fromEntries(Object.entries(w0.wrestlers).map(([k, v]) => [k, { ...v, starPower: 20 }])) };
+    const hot: World = { ...w0, relationships: w0.relationships.map((r) => (r.heat ? { ...r, heat: { base: r.heat.base, exponent: 6 } } : r)) };
+    const stars: World = { ...w0, wrestlers: Object.fromEntries(Object.entries(w0.wrestlers).map(([k, v]) => [k, { ...v, starPower: v.starPower * 3 + 50 }])) };
     const appeal = (w: World) => tick(w, { constants: C, hooks: real() }).summary.nights.reduce((a, n) => a + (n.appeal ?? 0), 0);
-    expect(appeal(hot)).toBeGreaterThan(appeal(w0) * 1.3);
+    expect(appeal(hot)).toBeGreaterThan(appeal(w0) * 1.3); // Heat ≈ 1.1^6 ≈ 1.77 → × 1.48 on the advertised matches
+    expect(appeal(stars)).toBeGreaterThan(appeal(w0));
   });
 });
 
@@ -206,6 +208,7 @@ describe('calibration measurements (reported, not required; spec §11.2)', () =>
     }
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     log(`launch (weeks 1–4, ${seeds} seeds): circuit occupancy ${(100 * mean(launchOcc)).toFixed(1)}% (range ${(100 * Math.min(...launchOcc)).toFixed(0)}–${(100 * Math.max(...launchOcc)).toFixed(0)}%); profit $${mean(profits).toFixed(0)}/week`);
+    log(`(runs end early if retirements leave too few wrestlers: talent arrivals come in step 10)`);
     log(`after 5 years: circuit occupancy ${(100 * mean(occ5)).toFixed(1)}%, mean town popularity ${mean(pop5).toFixed(1)}, mean buzz ${mean(buzz5).toFixed(3)}, folds ${folds}/${seeds}`);
     expect(launchOcc.every((x) => x > 0 && x <= 1)).toBe(true);
   }, 120_000);

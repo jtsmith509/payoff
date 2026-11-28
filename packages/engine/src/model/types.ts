@@ -93,6 +93,8 @@ export interface WrestlerState {
   readonly pendingRetirement: boolean;
   readonly careerMatches: number;
   readonly lifetimeAppearances: number;
+  /** Nights worked in each of the last four completed weeks, oldest first (for the injury chance, spec §6.4). */
+  readonly recentNights: readonly number[];
 }
 
 // ---- staff (spec §2.4) ------------------------------------------------------

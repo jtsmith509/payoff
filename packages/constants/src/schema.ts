@@ -144,6 +144,16 @@ export const CONSTANT_SCHEMA = {
   LAMBDA: { section: '5.3', cal: false, description: 'Price elasticity of demand at the reference price (exponential demand).', min: 0, max: 10 },
   APPEAL_SCALE: { section: '5.3', cal: true, description: 'Scales show appeal into demand; derived so a profit-maximizing launch territory fills ~60% of the circuit (D13).', min: 0, max: 100 },
   FAN_SHARE: { section: '5.8', cal: false, description: "Share of a town's population that are wrestling fans (1950s).", min: 0, max: 1 },
+
+  // ---- §6 ratings over time --------------------------------------------------------
+  AGE_BASE: { section: '6.4', cal: true, description: 'Base weekly Longevity loss to age.', min: 0, max: 1, unit: 'per week' },
+  WEAR_PER_NIGHT: { section: '6.4', cal: true, description: 'Longevity worn away by a 15-minute match (scaled by length and Physicality).', min: 0, max: 1 },
+  INJ_P: { section: '6.4', cal: true, description: 'Base chance of an injury in one match.', min: 0, max: 1 },
+  SIGMA_L: { section: '6.4', cal: true, description: 'Weekly random-walk σ of Longevity.', min: 0, max: 10 },
+  TAU_LOOP: { section: '6.5', cal: true, description: 'Share of the loser\'s Star Power transferred by a clean loop-match loss (before the upset factor).', min: 0, max: 1 },
+  TAU_BIG: { section: '6.5', cal: true, description: 'Share transferred by a clean big-show or tentpole loss.', min: 0, max: 1 },
+  WIN_BONUS: { section: '6.5', cal: true, description: 'Extra Star Power for a decisive winner, as a share of his match gain.', min: 0, max: 10 },
+  VETERAN_WARMUP_WEEKS: { section: '2.2', cal: false, description: 'Length of the discarded warm-up run that measures typical_weekly_gain for veteran Star Power.', min: 1, max: 104, integer: true, unit: 'weeks', override: 'O9' },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;
@@ -162,6 +172,7 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   { lower: 'PRICE_FLOOR', upper: 'PRICE_REF', strict: false, note: 'the reference price must be at or above the floor' },
   { lower: 'PHYS_AGING_START_AGE', upper: 'PHYS_AGING_LATE_AGE', strict: false, note: 'aging speeds up later, not earlier' },
   { lower: 'PHYS_AGING_RATE', upper: 'PHYS_AGING_LATE_RATE', strict: false, note: 'the late decline is at least the early one' },
+  { lower: 'TAU_LOOP', upper: 'TAU_BIG', strict: false, note: 'a big-show loss transfers at least as much as a loop loss' },
 ];
 
 /** A validated constants table. Only produced by `validateConstants`. */

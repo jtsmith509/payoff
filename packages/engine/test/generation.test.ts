@@ -18,6 +18,7 @@ import {
   generateTraits,
   generateWorld,
   isCompetentOwner,
+  measureTypicalWeeklyGain,
   seedStream,
   tick,
   type CharacterSource,
@@ -89,13 +90,16 @@ describe('the starting world', () => {
     }
   });
 
-  it('veterans start with no Star Power until the warm-up exists (D32); a supplied gain scales by card rank', () => {
-    expect(p.roster.every((id) => w.wrestlers[id]!.starPower === 0)).toBe(true);
+  it('veterans start with Star Power from the warm-up (O9): 200 × typical weekly gain × card-rank percentile', () => {
+    const sp = p.roster.map((id) => w.wrestlers[id]!.starPower).sort((a, b) => a - b);
+    expect(sp[0]).toBe(0); // the lowest card rank → percentile 0
+    expect(sp[13]).toBeGreaterThan(0);
+    const g = measureTypicalWeeklyGain(generateWorld(identity(1950), C, { typicalWeeklyGain: 0 }), C);
+    expect(sp[13]).toBeCloseTo(200 * g, 9); // the top card rank → percentile 1
     const w2 = generateWorld(identity(1950), C, { typicalWeeklyGain: 0.5 });
-    const sp = p.roster.map((id) => w2.wrestlers[id]!.starPower).sort((a, b) => a - b);
-    expect(sp[0]).toBe(0); // lowest card rank → percentile 0
-    expect(sp[13]).toBeCloseTo(100, 9); // 200 × 0.5 × 1
+    expect(Math.max(...p.roster.map((id) => w2.wrestlers[id]!.starPower))).toBeCloseTo(100, 9);
     expect(JSON.stringify(w2.characters)).toBe(JSON.stringify(w.characters)); // only Star Power differs
+    expect(w2.rng).toEqual(w.rng); // the warm-up uses its own streams
   });
 });
 

@@ -28,6 +28,7 @@ import {
   type StaffSet,
   type WrestlerGrades,
   build,
+  doBusinessStep,
 } from '@payoff/engine';
 import { C, WEEK23_ROWS, card, fixtureWorld, hooks } from './fixtures/territory';
 
@@ -53,7 +54,7 @@ function ctxFor(sp: Spec = {}): MatchContext {
   const label = sp.label ?? 'main', n = sp.matchCount ?? 6;
   const labels = Array.from({ length: n }, (_, k) => positionLabel(k, n));
   const shares = sp.shares ?? defaultAllocation(labels, C)[labels.indexOf(label)]!;
-  const fw = (alignment: 'face' | 'heel') => ({ alignment, starPower: 0, grades: grades(work, align), ego: sp.ego ?? 50, charisma: 50, promoterLoyalty: sp.loyalty ?? 50, doBusiness: 70 });
+  const fw = (alignment: 'face' | 'heel') => ({ alignment, starPower: 0, grades: grades(work, align), ego: sp.ego ?? 50, charisma: 50, promoterLoyalty: sp.loyalty ?? 50, doBusiness: 70, constitution: 50, nightsLast4: 20 });
   const frozen: FrozenWeek = {
     calendar: { week: 23, year: 1, weekOfYear: 23, month: 6, monthName: 'Jun', weekOfMonth: 2, isBigShowWeek: false, isTentpole: false },
     wrestlers: { I: fw('face'), J: fw(sp.same ? 'face' : 'heel') },
@@ -285,7 +286,11 @@ describe('tick integration', () => {
     const w0 = fixtureWorld();
     const r = tick(w0, { constants: C, hooks: hooks({ bookCards: week23, resolveMatch: resolver, weeklyLongevityDrift: () => 0 }) });
     expect(ofType(r.events, 'blown_finish').map((e) => [e.day, e.payload.offenders])).toEqual([['Mon', ['W08']]]);
-    expect(r.world.wrestlers.W08!.doBusiness).toBe(35);
+    // Do Business, match by match (§6.3): Monday's update then −35, then four honest matches (Tue–Fri crowds).
+    const crowd = [2400, 1500, 1100, 700, 380];
+    let db = doBusinessStep(70, [true, true, true, false], crowd[0]!) - 35;
+    for (const att of crowd.slice(1)) db = doBusinessStep(db, [true, true, true, true], att);
+    expect(r.world.wrestlers.W08!.doBusiness).toBeCloseTo(db, 9);
     // Compare with an identical week without the double-cross (same streams, so the same drift noise).
     const clean: SimHooks['resolveMatch'] = (ctx) => ({ ...STUB_RESOLVE_MATCH(ctx), starsRaw: 2, choices: { [ctx.match.wrestlers[0]]: [true, true, true, true], [ctx.match.wrestlers[1]]: [true, true, true, true] } });
     const r0 = tick(w0, { constants: C, hooks: hooks({ bookCards: week23, resolveMatch: clean, weeklyLongevityDrift: () => 0 }) });
@@ -295,7 +300,7 @@ describe('tick integration', () => {
     expect(d('W01', 'W08', 'W01')).toBeCloseTo((-20 + 0.4 * (-1.2 - 0.45)) * 0.99, 6);
     expect(d('S-BKR', 'W08', 'S-BKR')).toBeCloseTo(-25 * 0.99, 6);
     expect(d('S-OWN', 'W08', 'S-OWN')).toBeCloseTo(-25 * 0.99, 6);
-    expect(r.world.wrestlers.W01!.doBusiness).toBe(70); // the victim's record is untouched
+    expect(r.world.wrestlers.W01!.doBusiness).toBe(r0.world.wrestlers.W01!.doBusiness); // the victim's record is untouched by the double-cross
   });
 
   it('segments run before the matches each night and add to the pair\'s heat chapter', () => {

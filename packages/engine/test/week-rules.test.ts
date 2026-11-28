@@ -148,7 +148,7 @@ describe('folding (spec §5.7)', () => {
 describe('retirement timing (spec §0; O3, O11)', () => {
   it('an injury that takes Longevity below the F− edge retires him at the start of next week; he gets that week\'s retainer, not the next', () => {
     const w = fixtureWorld({ wrestlers: WRESTLERS.map((x) => (x.id === 'W10' ? { ...x, longevity: 14 } : x)) });
-    const h = hooks({ bookCards: week23Card, rollInjuries: injureOn('Mon', 'W10', 10) });
+    const h = hooks({ bookCards: week23Card, rollInjuries: injureOn('Mon', 'W10', 10), weeklyLongevityDrift: () => 0 });
     const r1 = tick(w, { constants: C, hooks: h });
     expect(r1.world.wrestlers.W10).toMatchObject({ longevity: 4, pendingRetirement: true, status: 'active' });
     expect(r1.ledger.filter((e) => e.account === 'retainer' && e.party === 'W10')).toHaveLength(1);
@@ -161,10 +161,10 @@ describe('retirement timing (spec §0; O3, O11)', () => {
 
   it('the threshold is the F− edge 100/15, not 6.67: Longevity 6.668 does not retire', () => {
     const w = fixtureWorld({ wrestlers: WRESTLERS.map((x) => (x.id === 'W07' ? { ...x, longevity: 6.668 } : x)) });
-    const r = tick(w, { constants: C, hooks: hooks({ bookCards: week23Card }) });
+    const r = tick(w, { constants: C, hooks: hooks({ bookCards: week23Card, weeklyLongevityDrift: () => 0 }) });
     expect(r.world.wrestlers.W07!.pendingRetirement).toBe(false);
     const w2 = fixtureWorld({ wrestlers: WRESTLERS.map((x) => (x.id === 'W07' ? { ...x, longevity: 6.666 } : x)) });
-    expect(tick(w2, { constants: C, hooks: hooks({ bookCards: week23Card }) }).world.wrestlers.W07!.pendingRetirement).toBe(true);
+    expect(tick(w2, { constants: C, hooks: hooks({ bookCards: week23Card, weeklyLongevityDrift: () => 0 }) }).world.wrestlers.W07!.pendingRetirement).toBe(true);
   });
 });
 

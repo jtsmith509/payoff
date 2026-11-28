@@ -9,9 +9,29 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 6 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: none.** Everything raised through step 7 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
+
+### Decided by the designer: step 7 items (2026-11-28)
+
+All eight confirmed the provisional rule already implemented and tested in step 7, so no code changed.
+
+**D50. Who develops each week** — spec §6.1. **Decision:** every roster wrestler gets one dynamic update per grade weekly, worked or not. The Physicality ceiling ages first; the active alignment grade grows with Charisma per match; the inactive one is unchanged. → override O48.
+
+**D51. Star Making** — spec §8. **Decision:** +10% × StarMaking/100 on that match's Persona development drivers when its focus share ≥ 1/N. → override O49.
+
+**D52. Workload for the injury chance** — spec §6.4. **Decision:** nights worked in the previous four completed weeks, frozen at the start of the week. Starting veterans count a full schedule (5 nights a week); later recruits start at 0. → override O50.
+
+**D53. A segment's w_pos** — spec §4.11. **Decision:** the w_pos of the wrestler's match on that card that night. → override O51.
+
+**D54. Pay rank** — spec §6.6. **Decision:** this week's payoffs + retainer, ranked among the roster (0 lowest … 1 highest; ties share their mean rank). "Not booked" means on neither locked card. → override O52.
+
+**D55. Prestige inputs** — spec §6.7. **Decision:** all the week's attendance, the mean stars of all its rated matches, and the towns' mean buzz after this week's update; Prestige updates after buzz and popularity, before the weekly settlement. → override O53.
+
+**D56. Persona's weekly update** — spec §6.2, §4.11. **Decision:** development drivers, the §6.2 payoff deltas and the segment bonus are summed into one weekly Persona update. → override O54.
+
+**D57. The veteran warm-up** — override O9. **Decision:** as built. 8 discarded weeks on `warmup_*` streams, the real match model, draw and injuries, a card-rank booker (faces vs heels, best pair on top, clean finishes, optimal lengths). typical_weekly_gain = the main-event pair's mean weekly performance gain, transfers excluded. → override O55.
 
 ### Decided by the designer: step 6 items (2026-11-28)
 
@@ -210,6 +230,12 @@ Each decision is recorded with the question, the answer, and where it takes effe
   - **APPEAL_SCALE = 0.145** puts circuit occupancy at 59.8%, the middle of the 40–80% target. Per town: A 85%, B 51%, C 43%, D 36%, E 28%.
   - At that demand, $1.50 is the profit-maximizing $0.25 price step (contribution per head 0.55 × price + $0.25 after payoffs and rent): $1.25 gives $6,474 a night across the circuit, $1.50 $6,497, $1.75 $6,413. So a profit-maximizing owner at launch fills about 60%.
   - Measured over 40 generated worlds: 58.3% at launch (range 52–65%).
+- *Re-derivation, step 7 (APPEAL_SCALE 0.145 → **0.052**):*
+  - The step-6 reference assumed no Star Power at launch. With the O9 warm-up, veterans start with real Star Power (steady state 200 × weekly gain), which multiplies match appeal by (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))), roughly ×2–3, and launch occupancy jumped to 99%.
+  - The scale is re-derived against generated worlds: launch-week appeal and fans collected from 100 seeds (2,000 shows), solving for 60% circuit occupancy at $1.50.
+  - The warm-up's own crowds depend on the scale, so it was iterated to a fixed point: 0.047 → 54%, 0.060 → 69%, 0.065 → 73%, and **0.052 → 60.6%**.
+  - $1.50 remains the profit-maximizing step: contribution per show $1,282 at $1.25, $1,316 at $1.50, $1,303 at $1.75.
+  - Measured over 40 other worlds: 60.8% at launch (range 51–68%).
 
 **D14a. Veteran starting Star Power** — spec §2.2.
 **Decision:** simulated warm-up.
@@ -408,3 +434,24 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
   - Low stars: the ordinary-card median of 1.3★ is below buzz's 2.0★ break-even (I49).
   - Dirty and DQ finishes.
   - Popularity is very sensitive: +1.5 × buzz a week against 0.5% reversion gives an equilibrium of Pop ≈ 50 + 300 × buzz, so a steady buzz of −0.11 pins a town near 17.
+
+### Step 7
+
+**I55. Ratings live in `/dev`.** `dev/ratings.ts` (payoffs, Do Business, Longevity and the injury chance, Star Power, Promoter Loyalty, Prestige) beside `dev/development.ts`. The injury roll (`rollInjuriesModel`, two floats per wrestler per match on `longevity`) and the weekly Longevity update are now the default hooks.
+
+**I56. End-of-week order in the tick (brief §3a).**
+- End of week: heat → Star Power (frozen start-of-week values, O6) → development and payoffs (4 `development` draws per roster wrestler) → Affinity and cooperation memory → Do Business per match in match order, each followed by that match's blown-finish shock (§6.3's order) → estimates → buzz and popularity → Prestige → weekly settlement → fold check.
+- Weekly drift: Longevity (`longevity`) → Promoter Loyalty (`development`) → Star Power decay (× 0.995) and the rolling nights count → Affinity drift (`relationship`).
+
+**I57. Model additions.** Wrestlers carry `recentNights` (the last four completed weeks). The frozen week adds Constitution and nights in the last four weeks. The week summary adds Star Power changes per wrestler (before, gain, transfer, exposure, after) and Prestige before/after.
+
+**I58. Test booker and long runs.** The test booker now fills with same-alignment pairs when opposite pairs run short (spec §7.2). Long test runs stop cleanly once retirements leave fewer than 8 active wrestlers, since talent arrivals come in step 10.
+
+**I59. Benchmark.** A full 30-year world (1,560 weeks, test booker, real match model, draw, development and ratings, no retirements so the roster lasts) takes about 1.5 s warm from a bundled build on one worker (Node 22.23.5), in memory. The announcer's estimates are cached per wrestler per week. This is inside the 1–2 s target, but steps 8–10 add work, so an optimization pass before the step-13 harness is likely.
+
+**I60. Calibration findings (not decisions; for the calibration report).**
+- *Longevity budget.* Wrestlers under 30 lose about 4.2 Longevity a year, injuries included (spec budget ≈ 2.7/yr). Measured injury rate: 1.0 per 1,000 wrestler-matches.
+- *Careers end fast without arrivals.* About 6 retirements per world over the 6–7 years runs lasted, ending when fewer than 8 wrestlers remained (talent flow is step 10).
+- *Top Star Power concentration* (top-1 vs median of top-10) can't be measured yet: no world kept 10 wrestlers for 3 years without arrivals. Unavailable until step 10.
+- *Occupancy* rises from 61% at launch to 67% after five years as stars build Star Power. *Town popularity* still sinks (mean 25 after five years; target 35–75).
+- *No folds* in 24 worlds; profit about $5,500 a week at launch (I54).
