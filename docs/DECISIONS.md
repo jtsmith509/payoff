@@ -162,6 +162,8 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - (d) keep the spec targets as an open miss.
 - **Decision: (a).** → override O98.
 
+**D96. The occasion lift scales with Prestige** — O98; I104. The designer chose this over ×1.25 or a looser ordinary target: a prestigious promotion's big night is bigger, and a small one's December show is just another show. → override O99; tuned in T7.
+
 ### Decided by the designer: the owner-prototype review (2026-11-28)
 
 **D93. What a wrestler's reliability really is** — O92, O94. Codex showed that the owner's band settled the question outside the middle: "reliable" and "trouble" were cut from the same number that defined the truth, so calls and findings only mattered for Do Business 40–60. Worse, letting the finding override the record made the Old-Schooler fire a truly reliable man 25% of the time after a hostile call.
@@ -260,6 +262,25 @@ Codex audited the design and M1a against the territory era and against how infor
   (52 elite tentpoles per variant: about ±6 points.)
 - *Decision (D95):* preparation plus a ×1.3 occasion, with the peak target retargeted to a 5★ match at 20–35% of elite tentpoles (under 5% for ordinary ones). The perfect card becomes a rare legend, reported, not targeted. → override O98.
 - *The path to perfect cards* is talent: elite workers at the 75–80 the spec's fixture assumed. That is a development and ceilings question for a later round.
+
+**T7. The occasion lift scales with Prestige** (I104's open item; 2026-11-28).
+- *Problem:* with a flat ×1.3, ordinary tentpoles had a 5★ match 6.0% of the time (target under 5%).
+- *Change (D96):* the lift ramps with the promotion's Prestige (O99).
+- *Prestige at tentpoles* (20 seeds, years 5–30): p10 2,388, median 3,306, p90 4,136. It grows through a run (median 2,118 at year 5, about 3,700 from year 20), so the ramp is anchored to absolute values.
+- *Experiments* (40 seeds × 30 years, 104 elite tentpoles each, about ±4 points):
+
+  | Ramp and maximum lift | Elite ≥ one 5★ | Ordinary ≥ one 5★ | Elite perfect | Ordinary perfect | Ordinary ≥ 4★ |
+  |---|---|---|---|---|---|
+  | Flat ×1.3 (0.7.0) | 23.1% | 6.2% | 0.0% | 0.32% | 3.77% |
+  | **2,500 → 4,300, ×1.3** | **24.0%** | **4.2%** | **3.8%** | **0.11%** | **4.01%** |
+  | 2,000 → 4,300, ×1.3 | 23.1% | 4.2% | 4.8% | 0.11% | 3.82% |
+  | 3,000 → 4,500, ×1.4 | 33.7% | 4.4% | 4.8% | 0.32% | 3.98% |
+  | 2,500 → 4,300, ×1.4 | 32.7% | 5.8% | 7.7% | 0.32% | 3.77% |
+  | 2,000 → 4,000, ×1.35 | 35.6% | 5.9% | 4.8% | 0.21% | 3.86% |
+  | 2,500 → 4,300, ×1.5 | 34.6% | 9.7% | 6.7% | 1.07% | 3.73% |
+  | 3,000 → 4,500, ×1.5 | 39.4% | 7.8% | 4.8% | 0.75% | 3.82% |
+
+- *Chosen:* 2,500 → 4,300 at ×1.3. It keeps D95's ×1.3 maximum, meets both targets with the most room under the ordinary ceiling, and lets a few elite promotions reach a perfect card.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 

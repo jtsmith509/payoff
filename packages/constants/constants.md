@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `20399055652557c158763e8794cdf495758b9702b239ff047d6fd98e8d833d4e`
+Constants hash: `d9af0312a6335ad169b3f38dd45b9f751e8342abd78551e6ce8afdba7e5c66b6`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -43,9 +43,11 @@ Constants hash: `20399055652557c158763e8794cdf495758b9702b239ff047d6fd98e8d833d4
 | `FINISH_COST_DQ` | 0.006 | 4.8 (O83) | [CAL] | [0, 1] | Buzz a DQ or count-out finish costs the town it happens in (spec 0.03; tuned). |
 | `FINISH_COST_NO_CONTEST` | 0.1 | 4.8 | [CAL] | [0, 1] | Buzz a no contest costs the town, before Damage Control softens it. |
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
+| `OCCASION_PRESTIGE_HIGH` | 4300 | 4.8 (O99) | [CAL] | [0, 100000] | Prestige at or above which a tentpole gets the full occasion lift (linear in between). |
+| `OCCASION_PRESTIGE_LOW` | 2500 | 4.8 (O99) | [CAL] | [0, 100000] | Prestige at or below which a tentpole gets no occasion lift: a small promotion's big night is just another show. |
 | `STAR_MID` | 0.68 | 4.8 (O85) | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.4 | 4.8 (O85) | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
-| `TENTPOLE_OCCASION_MULT` | 1.3 | 4.8 (O98) | [CAL] | [1, 3] | The annual tentpole lifts its matches' quality (the big-night crowd and the extra production budget, spec §5). |
+| `TENTPOLE_OCCASION_MULT` | 1.3 | 4.8 (O99) | [CAL] | [1, 3] | The most a tentpole lifts its matches' quality (the big-night crowd and the extra production budget, spec §5), reached at OCCASION_PRESTIGE_HIGH. |
 | `DOUBLE_CROSS_D0` | -0.5 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -3.75 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
@@ -164,6 +166,7 @@ Constants hash: `20399055652557c158763e8794cdf495758b9702b239ff047d6fd98e8d833d4
 - `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest
 - `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
 - `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ
+- `OCCASION_PRESTIGE_LOW` < `OCCASION_PRESTIGE_HIGH` — the occasion lift ramps up from the low Prestige to the high one
 - `RELIABILITY_BAND_LOW` ≤ `RELIABILITY_BAND_HIGH` — the "trouble" band sits below the "reliable" band
 - `OWNER_PRIOR_RELIABLE_LOW` ≤ `OWNER_PRIOR_RELIABLE_DOUBTS` — a "trouble" record makes an owner less trusting than "some doubts"
 - `OWNER_PRIOR_RELIABLE_DOUBTS` ≤ `OWNER_PRIOR_RELIABLE_HIGH` — …and "some doubts" less than "reliable"
