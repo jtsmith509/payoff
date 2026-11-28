@@ -113,8 +113,8 @@ export const appealEntry = defineEntry<{ matches: MatchAppealInput[]; show: Omit
       expected: (a) => Math.abs(a - 1.454) < 0.002, note: 'spec target: a six-week feud (Heat 1.72) draws ≈ +45%',
     },
     {
-      input: { matches: [{ label: 'main', heat: 1, starPowerI: 0, starPowerJ: 0, alignMult: 1, fHype: 1 }], show: { prestige: 0, ownerPromotion: 50, promoSpend: 75, buzz: 0, extraShows: 0 } },
-      expected: 1 + 0.15 * Math.log(2), note: 'normal promotion spend ($75 = PROMO_BASE) at average Promotion: × (1 + 0.15 × ln 2)',
+      input: { matches: [{ label: 'main', heat: 1, starPowerI: 0, starPowerJ: 0, alignMult: 1, fHype: 1 }], show: { prestige: 0, ownerPromotion: 50, promoSpend: 375, buzz: 0, extraShows: 0 } },
+      expected: 1 + 0.15 * Math.log(2), note: 'normal promotion spend ($375 = PROMO_BASE, both ×5 with the costs, O87) at average Promotion: × (1 + 0.15 × ln 2)',
     },
     {
       input: { matches: [{ label: 'main', heat: 1, starPowerI: 0, starPowerJ: 0, alignMult: 1, fHype: 1 }], show: { prestige: Math.E - 1, ownerPromotion: 50, promoSpend: 0, buzz: 0.5, extraShows: 1 } },

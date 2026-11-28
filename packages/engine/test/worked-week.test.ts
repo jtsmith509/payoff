@@ -98,8 +98,8 @@ describe('worked week 23 (brief §3a + overrides amendment)', () => {
 
   it('nightly revenue and costs match hand calculation', () => {
     const mon = summary.nights[0]!;
-    // 2,400 × $1.50; concessions 2,400 × $0.25; pool 35%; rent $50 + 10%; travel 14 crew × $3; production $20.
-    expect(mon).toMatchObject({ attendance: 2400, gate: 360_000, concessions: 60_000, payoffPool: 126_000, rent: 41_000, travel: 4_200, production: 2_000, net: 246_800 });
+    // 2,400 × $1.50; concessions 2,400 × $0.25; pool 35%; rent $250 + 10%; travel 14 crew × $15; production $100 (costs ×5, O87).
+    expect(mon).toMatchObject({ attendance: 2400, gate: 360_000, concessions: 60_000, payoffPool: 126_000, rent: 61_000, travel: 21_000, production: 10_000, net: 202_000 });
     expect(summary.nights.map((n) => n.attendance)).toEqual(TOWNS.map((t) => FIXED_ATTENDANCE[t.id]));
     expect(summary.nights.map((n) => n.payoffPool)).toEqual([126_000, 78_750, 57_750, 36_750, 19_950]);
   });
@@ -108,23 +108,23 @@ describe('worked week 23 (brief §3a + overrides amendment)', () => {
     const weekly = ledger.filter((e) => e.day === null);
     const retainers = weekly.filter((e) => e.account === 'retainer');
     expect(retainers.map((e) => e.party)).toEqual(before.promotion!.roster);
-    expect(retainers.every((e) => e.amount === -1_500)).toBe(true);
+    expect(retainers.every((e) => e.amount === -7_500)).toBe(true);
     expect(weekly.filter((e) => e.account !== 'retainer').map((e) => [e.account, e.amount])).toEqual([
-      ['staff_booker', -15_000],
-      ['staff_announcer', -7_500],
-      ['promotion', -7_500],
-      ['overhead', -10_000],
+      ['staff_booker', -75_000],
+      ['staff_announcer', -37_500],
+      ['promotion', -37_500],
+      ['overhead', -50_000],
     ]);
   });
 
-  it('the ledger balances to the cent: opening + Σ entries = closing = $15,366.00', () => {
+  it('the ledger balances to the cent: opening + Σ entries = closing = $10,686.00', () => {
     const sum = ledger.reduce((a, e) => a + e.amount, 0);
     expect(summary.openingCash).toBe(1_000_000);
     expect(summary.openingCash + sum).toBe(summary.closingCash);
     expect(world.promotion!.cash).toBe(summary.closingCash);
-    // Nights: 9,120 gate + 1,520 concessions − 3,192 payoffs − 1,162 rent − 210 travel − 100 production = 5,976.
-    // Week: − 210 retainers − 225 staff − 75 promotion − 100 overhead = −610. Net +5,366.
-    expect(formatCents(summary.closingCash)).toBe('$15,366.00');
+    // Nights: 9,120 gate + 1,520 concessions − 3,192 payoffs − 2,162 rent − 1,050 travel − 500 production = 3,736.
+    // Week: − 1,050 retainers − 1,125 staff − 375 promotion − 500 overhead = −3,050. Net +686 (costs ×5, O87).
+    expect(formatCents(summary.closingCash)).toBe('$10,686.00');
     expect(ledger.every((e) => Number.isInteger(e.amount))).toBe(true);
   });
 

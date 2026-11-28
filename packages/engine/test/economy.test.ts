@@ -14,6 +14,7 @@ import {
   cents,
   generateWorld,
   nextBuzz,
+  production,
   rent,
   retainer,
   tick,
@@ -59,7 +60,7 @@ describe('one simulated month reconciles to the cent (brief §6 step 6)', () => 
         expect(n.gate).toBe(n.attendance * n.price);
         expect(n.concessions).toBe(toCents(n.attendance * 0.25));
         expect(n.rent).toBe(rent(n.gate, C));
-        expect(n.production).toBe(2_000);
+        expect(n.production).toBe(production(w0.promotion!.dials.production, C));
         const pay = r.ledger.filter((e) => e.week === r.summary.calendar.week && e.day === n.day && e.account === 'payoff');
         expect(-pay.reduce((a, e) => a + e.amount, 0)).toBe(n.payoffPool);
         expect(n.travel).toBe(travel(pay.length + 2, w0.promotion!.staff.owner.grades.financialMgmt, C));

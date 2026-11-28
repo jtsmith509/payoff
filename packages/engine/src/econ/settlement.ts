@@ -158,8 +158,8 @@ export const rentEntry = defineEntry<{ gate: Cents }, Cents>({
   constants: ['RENT_PER_SHOW', 'RENT_GATE_SHARE'],
   compute: ({ gate }: { gate: Cents }, c: Constants) => rent(gate, c),
   boundaryCases: [
-    { input: { gate: cents(360_000) }, expected: 41_000, note: '$50 + 10% of $3,600 = $410' },
-    { input: { gate: cents(0) }, expected: 5_000, note: 'empty house still pays the flat $50' },
+    { input: { gate: cents(360_000) }, expected: 61_000, note: '$250 + 10% of $3,600 = $610 (costs ×5, O87)' },
+    { input: { gate: cents(0) }, expected: 25_000, note: 'empty house still pays the flat $250' },
   ],
 });
 
@@ -176,9 +176,9 @@ export const travelEntry = defineEntry<{ crew: number; financialMgmt: number }, 
   constants: ['TRAVEL_PER_CREW'],
   compute: ({ crew, financialMgmt }: { crew: number; financialMgmt: number }, c: Constants) => travel(crew, financialMgmt, c),
   boundaryCases: [
-    { input: { crew: 14, financialMgmt: 50 }, expected: 4_200, note: '14 crew × $3 × 1.0 = $42' },
-    { input: { crew: 14, financialMgmt: 100 }, expected: 3_780, note: 'top Financial Mgmt: × 0.9' },
-    { input: { crew: 14, financialMgmt: 0 }, expected: 4_620, note: 'zero Financial Mgmt: × 1.1' },
+    { input: { crew: 14, financialMgmt: 50 }, expected: 21_000, note: '14 crew × $15 × 1.0 = $210 (costs ×5, O87)' },
+    { input: { crew: 14, financialMgmt: 100 }, expected: 18_900, note: 'top Financial Mgmt: × 0.9' },
+    { input: { crew: 14, financialMgmt: 0 }, expected: 23_100, note: 'zero Financial Mgmt: × 1.1' },
   ],
 });
 
@@ -195,9 +195,9 @@ export const productionEntry = defineEntry<{ dial: DialLevel }, Cents>({
   constants: ['PRODUCTION_PER_SHOW', 'PRODUCTION_DIAL_LOW', 'PRODUCTION_DIAL_NORMAL', 'PRODUCTION_DIAL_HIGH'],
   compute: ({ dial }: { dial: DialLevel }, c: Constants) => production(dial, c),
   boundaryCases: [
-    { input: { dial: 'normal' }, expected: 2_000, note: '$20' },
-    { input: { dial: 'low' }, expected: 1_400, note: '$14' },
-    { input: { dial: 'high' }, expected: 3_000, note: '$30' },
+    { input: { dial: 'normal' }, expected: 10_000, note: '$100 (costs ×5, O87)' },
+    { input: { dial: 'low' }, expected: 7_000, note: '$70' },
+    { input: { dial: 'high' }, expected: 15_000, note: '$150' },
   ],
 });
 
@@ -215,9 +215,9 @@ export const retainerEntry = defineEntry<{ negotiation: number }, Cents>({
   constants: ['RETAINER_WEEKLY'],
   compute: ({ negotiation }: { negotiation: number }, c: Constants) => retainer(negotiation, c),
   boundaryCases: [
-    { input: { negotiation: 50 }, expected: 1_500, note: '$15 × 1.0' },
-    { input: { negotiation: 100 }, expected: 1_350, note: '$15 × 0.9' },
-    { input: { negotiation: 25 }, expected: 1_575, note: '$15 × 1.05 = $15.75' },
+    { input: { negotiation: 50 }, expected: 7_500, note: '$75 × 1.0 (costs ×5, O87)' },
+    { input: { negotiation: 100 }, expected: 6_750, note: '$75 × 0.9' },
+    { input: { negotiation: 25 }, expected: 7_875, note: '$75 × 1.05 = $78.75' },
   ],
 });
 
@@ -232,7 +232,7 @@ export const staffEntry = defineEntry<Record<string, never>, { booker: Cents; an
   formulaText: 'booker = STAFF_BOOKER_WEEKLY;  announcer = STAFF_ANNOUNCER_WEEKLY',
   constants: ['STAFF_BOOKER_WEEKLY', 'STAFF_ANNOUNCER_WEEKLY'],
   compute: (_i: Record<string, never>, c: Constants) => staffSalaries(c),
-  boundaryCases: [{ input: {}, expected: { booker: 15_000, announcer: 7_500 }, note: '$150 and $75 a week' }],
+  boundaryCases: [{ input: {}, expected: { booker: 75_000, announcer: 37_500 }, note: '$750 and $375 a week (costs ×5, O87)' }],
 });
 
 export function promotionSpend(dial: DialLevel, c: Constants): Cents {
@@ -247,9 +247,9 @@ export const promotionSpendEntry = defineEntry<{ dial: DialLevel }, Cents>({
   constants: ['PROMOTION_SPEND_LOW', 'PROMOTION_SPEND_NORMAL', 'PROMOTION_SPEND_HIGH'],
   compute: ({ dial }: { dial: DialLevel }, c: Constants) => promotionSpend(dial, c),
   boundaryCases: [
-    { input: { dial: 'normal' }, expected: 7_500, note: '$75' },
-    { input: { dial: 'low' }, expected: 2_500, note: '$25' },
-    { input: { dial: 'high' }, expected: 20_000, note: '$200' },
+    { input: { dial: 'normal' }, expected: 37_500, note: '$375 (costs ×5, O87)' },
+    { input: { dial: 'low' }, expected: 12_500, note: '$125' },
+    { input: { dial: 'high' }, expected: 100_000, note: '$1,000' },
   ],
 });
 
@@ -265,7 +265,7 @@ export const overheadEntry = defineEntry<{ financialMgmt: number }, Cents>({
   constants: ['OVERHEAD_WEEKLY'],
   compute: ({ financialMgmt }: { financialMgmt: number }, c: Constants) => overhead(financialMgmt, c),
   boundaryCases: [
-    { input: { financialMgmt: 50 }, expected: 10_000, note: '$100 × 1.0' },
-    { input: { financialMgmt: 100 }, expected: 9_000, note: '$100 × 0.9' },
+    { input: { financialMgmt: 50 }, expected: 50_000, note: '$500 × 1.0 (costs ×5, O87)' },
+    { input: { financialMgmt: 100 }, expected: 45_000, note: '$500 × 0.9' },
   ],
 });

@@ -41,10 +41,10 @@ describe('constants loader and validation (brief §4)', () => {
       CONCESSION_PER_HEAD: 0.25, PRICE_FLOOR: 0.5, PRICE_STEP: 0.25,
       // §5.6 costs
       PAYOFF_PCT_LOW: 0.3, PAYOFF_PCT_NORMAL: 0.35, PAYOFF_PCT_HIGH: 0.4,
-      RETAINER_WEEKLY: 15, STAFF_BOOKER_WEEKLY: 150, STAFF_ANNOUNCER_WEEKLY: 75,
-      RENT_PER_SHOW: 50, RENT_GATE_SHARE: 0.1, TRAVEL_PER_CREW: 3,
-      PRODUCTION_PER_SHOW: 20, PRODUCTION_DIAL_LOW: 0.7, PRODUCTION_DIAL_NORMAL: 1.0, PRODUCTION_DIAL_HIGH: 1.5,
-      PROMOTION_SPEND_LOW: 25, PROMOTION_SPEND_NORMAL: 75, PROMOTION_SPEND_HIGH: 200, OVERHEAD_WEEKLY: 100,
+      RETAINER_WEEKLY: 75, STAFF_BOOKER_WEEKLY: 750, STAFF_ANNOUNCER_WEEKLY: 375,
+      RENT_PER_SHOW: 250, RENT_GATE_SHARE: 0.1, TRAVEL_PER_CREW: 15,
+      PRODUCTION_PER_SHOW: 100, PRODUCTION_DIAL_LOW: 0.7, PRODUCTION_DIAL_NORMAL: 1.0, PRODUCTION_DIAL_HIGH: 1.5,
+      PROMOTION_SPEND_LOW: 125, PROMOTION_SPEND_NORMAL: 375, PROMOTION_SPEND_HIGH: 1000, OVERHEAD_WEEKLY: 500,
       // §7.2 (O4), §6.4 (O3)
       MIN_CARD_MATCHES: 4, MAX_CARD_MATCHES: 6, INJURY_UNAVAILABLE_THRESHOLD: 8,
       // §2 generation and the starting world (§5.3 price, §5.6 cash; roster size O25)
@@ -58,7 +58,7 @@ describe('constants loader and validation (brief §4)', () => {
       COOP_W_EGO: 1.5, COOP_W_AFFINITY: 1.0, COOP_W_MEMORY: 1.5, COOP_W_LOYALTY: 0.5, COOP_W_LOCKER_ROOM: 0.5, COOP_W_TEMPTATION: 1.0,
       ANNOUNCER_LOGIT_SCALE: 6, PROMO_VALUE: 5.39, QUALITY_SCALE: 141.5,
       // §5.2–5.3, §5.8 draw (PROMO_BASE and APPEAL_SCALE per D13)
-      HEAT_APPEAL_EXP: 0.69, PROMO_BASE: 75, LAMBDA: 0.8, APPEAL_SCALE: 0.052, FAN_SHARE: 0.03,
+      HEAT_APPEAL_EXP: 0.69, PROMO_BASE: 375, LAMBDA: 0.8, APPEAL_SCALE: 0.052, FAN_SHARE: 0.03,
       // §6 ratings over time; VETERAN_WARMUP_WEEKS provisional (O9)
       AGE_BASE: 0.008, WEAR_PER_NIGHT: 0.0015, INJ_P: 0.00025, SIGMA_L: 0.1, TAU_LOOP: 0.003, TAU_BIG: 0.015, WIN_BONUS: 0.2, VETERAN_WARMUP_WEEKS: 8,
       // §7 AI (Showman/Expansionist buffers, Expansionist target, blowoff timing and hot-heat threshold provisional)
@@ -68,8 +68,8 @@ describe('constants loader and validation (brief §4)', () => {
       REFUSAL_R0: -3.75, DOUBLE_CROSS_D0: -0.5, STORY_ANGLE_WEEKS: 8, SUSPENSION_WEEKS_MIN: 2, SUSPENSION_WEEKS_MAX: 8, MONEY_MAN_PAYOFF_GATE_SHARE: 0.1,
       // §9 talent flow
       ARRIVAL_SCHOOL_RATE: 0.3, ARRIVAL_OTHER_RATE: 0.1, UNSIGNED_WEEKS: 8, DEPART_BASE: 0.001,
-      // §10 scoring FLOORs: 5% of the era's measured median (D80)
-      SCORE_FLOOR_PROFIT: 6860, SCORE_FLOOR_PRESTIGE: 44.1, SCORE_FLOOR_ANNOUNCER: 90.5, SCORE_FLOOR_WRESTLER: 3.84,
+      // §10 scoring FLOORs: 5% of the era's measured median (D80, O78), re-measured after tuning T1–T5
+      SCORE_FLOOR_PROFIT: 9600, SCORE_FLOOR_PRESTIGE: 161, SCORE_FLOOR_ANNOUNCER: 224, SCORE_FLOOR_WRESTLER: 7.52,
       // §6.3 Do Business (spec values, named for tuning)
       DB_RATE: 0.001, DB_FINISH_MULT: 10,
       // §5.4, §4.8, §5.8 buzz, finish crowd costs and popularity; dirty/DQ costs and reversion tuned (O83)

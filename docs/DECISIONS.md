@@ -123,6 +123,34 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - unannounced double-crosses still essentially never.
 - *Noted, not targeted:* a town's popularity 52 weeks after a double-cross is +1.4 on median. Most owners make it right (+5), and reversion is now 2% a week, so the "visible dent for a year" the spec describes only shows when the owner declines. Worth a look with the designer.
 
+**T5. The money** (report item 5; 2026-11-28).
+- *Problem:* a 52% profit margin. Revenue was about $15,300 a week; payoffs and rent (proportional) took about 43%, while the fixed and per-show costs (the spec's 1950s placeholders) were about $1,100 a week. Median final cash was $12.9M and nobody folded.
+- *Owner skill barely shows:* weak and competent owners earned the same (Business Sense moves only small cost lines by about ±10%).
+- *Experiments* (40 seeds × 30 years, same seeds; "costs ×k" multiplies every fixed and per-show cost and `PROMO_BASE`):
+
+| Variant | Margin | Profit y1/5/30 | Final cash | Competent survive | Weak fold | Short cards |
+|---|---|---|---|---|---|---|
+| Baseline | 52% | $414k/$401k/$452k | $12.9M | 100% | 0 of 12 | 0 |
+| ×4 | 29% | $232k/$225k/$258k | $7.6M | 100% | 0 of 12 | 0 |
+| ×5 | 21% | $171k/$172k/$199k | $5.8M | 100% | 0 of 12 | 1 |
+| ×6 | 14% | $110k/$103k/$151k | $3.4M | 96% | 0 of 12 | 316 |
+| ×7 | 10% | $83k/$64k/$115k | $1.5M | 50% | 4 of 12 | 471 |
+| Retainer $400 only | ~20% | $154k/$162k/$196k | $5.3M | 100% | 0 of 12 | 0 |
+
+- *Findings:*
+  - Costs alone cannot make weak owners fold while competent ones survive: at ×7 half of all owners fold whatever their skill.
+  - Past ×5 losing owners release to 8 wrestlers and never hire back, so rosters starve (hundreds of short cards).
+- *Decision:* costs ×5. → override O87.
+- *Result* (100 seeds × 30 years):
+  - Profit $169k in year 1, $215k in year 2, $173–192k after.
+  - Median final cash $5.8M (lowest $3.5M).
+  - Everything else unchanged: 18 of 29 measures meet; occupancy 79% at launch, 66% mature, 83% at fixed prices.
+  - The year-1 profit peak is gone (year 2 now exceeds year 1).
+- *Scoring floors re-measured* (O78's rule; they had been set before tuning): profit $9,600 (from $6,860), Prestige 161 (44.1), announcer 224 (90.5), wrestler 7.52 (3.84).
+- *Left for later, both structural:*
+  - making owner skill matter enough that weak owners can fail;
+  - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
+
 
 ### Decided by the designer: step 13 items (2026-11-28)
 

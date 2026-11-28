@@ -220,7 +220,7 @@ describe('the owner (spec §7.1)', () => {
   });
 
   it('a losing week with the fixture world: the real owner releases once he is below his buffer', () => {
-    const w = fixtureWorld({ week: 0, promotion: { cash: cents(1_000_000) } }); // $10k, losing ~$1.2k a week against an 8-week Showman buffer
+    const w = fixtureWorld({ week: 0, promotion: { cash: cents(5_000_000) } }); // $50k, losing ~$5.9k a week (costs ×5, O87) against an 8-week Showman buffer
     const { results } = run(w, 8, hooks({ ownerDecisions: DEFAULT_HOOKS.ownerDecisions, attendance: () => 0 }));
     const releases = results.flatMap((r) => r.events.filter((e) => e.type === 'release').map(() => r.summary.calendar.week));
     expect(releases[0]).toBe(5);
