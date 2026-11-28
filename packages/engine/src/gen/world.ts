@@ -229,7 +229,8 @@ export function measureTypicalWeeklyGain(world: World, c: Constants): number {
   let w: World = { ...world, rng: warmupStreams(world.identity.seed) };
   const gains: number[] = [];
   for (let k = 0; k < c.VETERAN_WARMUP_WEEKS && w.status === 'running'; k++) {
-    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, bookCards } });
+    // No refusals in the warm-up: it measures an ordinary week's gain, so no broken finish (and none of its handling) can reach the starting world.
+    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, bookCards, refusalCheck: () => ({ refused: false }) } });
     const main = mains[mains.length - 1];
     if (main) gains.push(((r.summary.starPower[main[0]]?.gain ?? 0) + (r.summary.starPower[main[1]]?.gain ?? 0)) / 2); // no card, no main event
     w = r.world;

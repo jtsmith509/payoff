@@ -152,6 +152,16 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
 
+### Decided by the designer: the owner-prototype review (2026-11-28)
+
+**D93. What a wrestler's reliability really is** — O92, O94. Codex showed that the owner's band settled the question outside the middle: "reliable" and "trouble" were cut from the same number that defined the truth, so calls and findings only mattered for Do Business 40–60. Worse, letting the finding override the record made the Old-Schooler fire a truly reliable man 25% of the time after a hostile call.
+- *Options:* (a) a hidden disposition: the record's band is strong evidence, never proof, and the owner weighs each source by what he knows of it (recommended); (b) keep the truth, allow checks only for doubtful records, and weigh the finding with the call; (c) build O89's dated examples first.
+- **Decision: (a).** → override O95.
+
+**D94. How the dressing room responds to a firing** — O93. The reaction appeared exactly when the fired man was truly reliable, so it told the player the hidden verdict.
+- *Options:* (a) what the boys believe: each man's noisy read, swayed by his Affinity with the fired man, while the loyalty cost still follows the truth (recommended); (b) keep it exact; (c) remove the memo and keep the cost silent.
+- **Decision: (a).** → override O96.
+
 ### Decided by the designer: the owner prototype's three-channel incident (2026-11-28)
 
 Backlog item 7's first build: one broken finish reaches the owner through three channels, and what he believes changes a decision that matters.
@@ -191,6 +201,38 @@ Codex audited the design and M1a against the territory era and against how infor
 **D88. Television in the 1950s** — design doc §23. §23 left TV for later eras; Codex cites archives of early-1950s wrestling broadcasts, syndicated films and station contracts.
 - *Options:* (a) TV exists as a footprint: a nearby station or syndicated show makes outside wrestlers known, with no TV business system (recommended); (b) keep §23 as written; (c) a full local TV slot as a business system in the first beta.
 - **Decision: (a).** Insider newsletters stay a later-era channel. → override O90.
+
+**T6. The 5★ ceiling** (Codex review of M1a's tuning note; 2026-11-28; *parked*).
+- *The question:* T3's curve puts 5★ (displayed, raw ≥ 4.875) at M_out ≥ 0.68 + 0.4 × 2.44 = 1.656. Perfect cards (two 5★ at an elite tentpole) read 0%.
+- *The spec's own fixture passes:* the "perfectly prepared tentpole" (§11) is elite workers, six-week strong feuds, full cooperation, concentrated allocation and a strong booth. Worked through the engine's multipliers, with two programs splitting the card 50/50:
+
+  | Both workers' grades | Main event M | Stars |
+  |---|---|---|
+  | 80 | ≈ 2.33 | 5★ almost always |
+  | 70 | ≈ 1.93 | 5★ usually |
+  | 60 | ≈ 1.57 | 5★ only with good luck |
+
+- *Rosters aren't the limit:* at year-ends 5–30 the best worker averages 65 across Physicality, Storytelling and Persona (p90 72), the second 60, against ceilings of 80. Halving or quartering `DEPART_BASE` barely moves this.
+- *The tentpole doesn't use them* (20 seeds, years 5–30):
+  - The best match's base quality at elite tentpoles is about 0.54. Its multipliers come to ×1.74 at the median, against about ×3 needed.
+  - It is the main event at only 33% of elite tentpoles, and 19% of the time a match that got no focus.
+  - O63 concentrates on programs with estimated Heat ≥ 1.3 (60/40) and gives every other match nothing.
+  - The second-best tentpole match never passed M 1.29 (p90 0.92).
+- *Experiments* (20 seeds × 30 years):
+
+  | Variant | Ordinary median | Ordinary ≥ 4★ | 5★ (all) | Elite perfect | Elite 2nd-best M (p50 / p90) |
+  |---|---|---|---|---|---|
+  | Baseline (0.68, 0.40), O63 | 2.00★ | 3.56% | 0.009% | 0 / 52 | 0.70 / 0.92 |
+  | Concentrate 50/50 on the main and semi | 2.00★ | 3.36% | 0.000% | 0 / 52 | 0.70 / 0.97 |
+  | Everything on the main | 2.00★ | 3.41% | 0.006% | 0 / 52 | 0.63 / 0.75 |
+  | Curve (0.60, 0.35) | 2.00★ | 5.99% | 0.066% | 0 / 52 | 0.70 / 1.06 |
+  | Curve (0.55, 0.40) | 2.50★ | 7.70% | 0.044% | 0 / 52 | 0.72 / 0.90 |
+  | 50/50 + (0.60, 0.35) | 2.00★ | 6.15% | 0.052% | 0 / 52 | 0.71 / 0.94 |
+  | 50/50 + (0.64, 0.35) | 2.00★ | 5.70% | 0.139% | 0 / 52 | 0.75 / 1.12 |
+  | 50/50 + (0.55, 0.40) | 2.25★ | 6.03% | 0.036% | 0 / 52 | 0.71 / 0.91 |
+
+- *Reading:* no variant produces a perfect card. Every looser curve breaks the ordinary ≥ 4★ ceiling (5%). The second tentpole match stays near M 0.7 whatever the curve or allocation, so the gap is in what reaches the tentpole's second match (its pair, its heat, its build), not in the curve.
+- *Status:* parked at Codex's advice until the paired 0.4.0 vs 0.5.0 comparison explained the 0.5.0 star shift (done: I102). The next experiments are on the tentpole's second match.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
@@ -981,4 +1023,47 @@ An external review (Codex) of steps 2–13 and T1–T5 reported three high and f
   - "other" recruits 28.6% → 29.2%;
   - double-crosses 0.164 → 0.170 a year.
 - *Why they move at all:* a decision taken a week later, and an offender who works the rest of his week, send a run down a different path from that point. The 5★ count is small enough to swing with that.
+- No constant changed.
+
+### The owner-prototype review (Codex, 2026-11-28)
+
+Codex reviewed engine 0.5.0: type checks, lint, 733 tests, docs; seeds 3 and 7 with other seeds and weeks sampled; replay of the five-year trace; the 100-seed baseline and 20 fixed-price runs. It found two P1 and three P2 issues, made design points on verification, and listed four groups of regression tests. Each finding was reproduced first.
+
+**I101. The fixes.**
+- *P1, a decision could resolve the wrong case.* `sim incident --seed 3 --week 162 --choose right` named Gus Pruitt (a natural Friday case), asked about Sam Wade (the forced Monday case, so the band read "undefined"), and applied the answer to both.
+  - Decision requests now carry the case's `id`, `phase` and `week` (O97). The CLI answers only its own case, by ID, and leaves the AI owner to answer any other.
+  - It shows only that case's items and effects, takes the headline's night from the case, reports a fold instead of crashing, and keeps exact modifiers (popularity ±) for the truth panel.
+  - Release and suspension events carry the case ID.
+- *P1, the prose invented evidence:* a packed hall, a promised rematch, "did every job I asked", "two of them won't work with him". `@payoff/media` now renders exactly the claim each item holds:
+  - the paper: the result and the referee stopping it;
+  - the call: "Says X is trouble" or "a reliable hand", attributed;
+  - the finding: "My read: …".
+  It uses the names as published (`InboxItem.names`) and a small `Directory` for towns and offices. There is one renderer per claim the channels carry, and anything else throws.
+- *P2, sanctions and lifecycle:*
+  - Overlapping suspensions keep the later return date (the event carries `returnWeek`).
+  - Only active offenders count against the card's depth.
+  - An offender who leaves closes the personnel side while the town is still answered.
+  - A fold emits `case_closed`.
+- *P2, recipients:* facts carry `roles`, `recipients` and `basis`, and `factReaches` and `routeFacts` enforce them (a private fact with the wrong recipient no longer routes). Witnesses and the speaker are separate. Attendance reaches the public as `announcedAttendance`. Items get their own delivery ID (`I<fact>@<recipient>`), a numeric `seq`, occurrence, publication and delivery times, `correctsRef` (reserved) and `recipient`. The stored inbox is sorted by delivery.
+- *P2, the information boundary:* the request the AI owner gets is the player's, with roster availability. The dressing room's reaction no longer reveals the verdict (O96).
+- *Verification (D93, O95):* the truth is the hidden disposition, and the owner multiplies evidence odds. The Old-Schooler verifies only when a finding could change his call. In the case Codex measured (Do Business 70, a hostile call, a grade-50 booker), he now fires only if the call and the finding both say unreliable.
+- *Tests:*
+  - `engine/test/incident.test.ts`, rewritten in Codex's four groups:
+    - identity and lifecycle: two cases due at once, a new case during a verification, repeat sanctions, a retirement, a fold;
+    - evidence and consequences;
+    - order and retention: delivery order, a Saturday paper arriving Monday, both sides of the eight-week cutoff with an open case;
+    - streams and replay: a tied offender changes only `info`; asking advances no stream; a finding draws one float; save and reload after the request.
+  - `disclosure.test.ts`: roles, recipients, the wrong recipient, and basis.
+  - `media.test.ts`: renderers against minimal items, with an invented-detail check.
+  - `cli.test.ts`: the seed 3 reproduction, the verify-then-fire case's identity, request parity between player and AI, and a fold.
+
+**I102. The paired comparison (Codex: before tuning the 5★ ceiling).** 40 seeds, engine 0.4.0 against 0.5.0, week by week, with events compared without the new fields and event types.
+- *Unrelated weeks are untouched:* 38 of 40 seeds are identical every week until their first broken finish, and 5★ counts before it are equal in every seed.
+- *Where the extra 5★ come from:* a few changed rosters, not a broad shift. 113 of them come from 6 seeds, 97 from three; seed 9 alone adds 62.
+- *Seeds 5 and 7 differed from week 1.* Each had a broken finish inside the O9 warm-up, whose handling changed in 0.5.0, so the measured typical gain (2.961 → 2.951 for seed 5) and every veteran's starting Star Power moved. The warm-up is a measurement of an ordinary week, so it now runs without refusals (O97).
+
+**I103. Recalibration on engine 0.6.0.** 100 seeds × 30 years, as before.
+- *Same verdicts:* 18 meet, 5 miss.
+- *Small shifts:* 5★ territory-wide 0.008% → 0.003%; ≥ 4★ 3.61% → 3.54%; "other" recruits 29.2% → 28.0%; refusals 1.18 → 1.16 a year; double-crosses 0.170 → 0.166.
+- *Why they move:* the refusal-free warm-up changes the starting world of seeds that had a warm-up incident, and the new evidence rule changes some Old-Schooler decisions. I102 showed that such changes move the 5★ count through a few seeds.
 - No constant changed.

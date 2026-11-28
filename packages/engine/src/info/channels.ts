@@ -13,7 +13,7 @@
  *   phone_call   an outside office, during the week: its account of the offender (involved: the owner only)
  */
 import type { Weekday } from '../model/types';
-import type { Audience, Fact, FactClaim } from '../sim/disclosure';
+import { factReaches, type Audience, type Fact, type FactClaim, type Role } from '../sim/disclosure';
 
 export type ChannelId = 'sports_page' | 'office_memo' | 'phone_call';
 
@@ -39,22 +39,31 @@ export interface Channel {
 
 export const CHANNELS: Readonly<Record<ChannelId, Channel>> = {
   sports_page: { id: 'sports_page', label: 'Sports page', eras: ['1950s'], sender: 'press', audience: 'public', claims: ['match_result'], delay: 'next_morning', reliability: 'exact', bias: 'none', inCharacter: true },
-  office_memo: { id: 'office_memo', label: 'Office memo', eras: ['1950s'], sender: 'booker', audience: 'office', claims: ['finish_deviation', 'booker_finding', 'recovery_deferred', 'locker_room_reaction'], delay: 'immediate', reliability: 'exact', bias: 'none', inCharacter: false },
+  office_memo: { id: 'office_memo', label: 'Office memo', eras: ['1950s'], sender: 'booker', audience: 'office', claims: ['finish_deviation', 'booker_finding', 'recovery_deferred', 'locker_room_reaction', 'case_closed'], delay: 'immediate', reliability: 'exact', bias: 'none', inCharacter: false },
   phone_call: { id: 'phone_call', label: 'Phone message', eras: ['1950s'], sender: 'outside_office', audience: 'involved', claims: ['outside_account'], delay: 'immediate', reliability: 'by_source', bias: 'source_stake', inCharacter: false },
 };
 
 export interface InboxItem {
-  /** `I<fact id>`. */
+  /** `I<fact id>@<recipient id>`: one delivery of one fact to one person. */
   readonly id: string;
+  /** Delivery order: the fact's event sequence × 10 + its index (a numeric tie-breaker). */
+  readonly seq: number;
   readonly channel: ChannelId;
+  /** Who received it. */
+  readonly recipient: string;
   /** The sender: `press:<town id>`, the booker's character ID, or an outside contact's ID. */
   readonly sender: string;
   readonly factRef: string;
   readonly eventRef: string;
+  /** Reserved for corrections and reprints: the item this one corrects or repeats. */
+  readonly correctsRef: string | null;
   readonly claim: FactClaim;
   readonly subjects: readonly string[];
   /** The incident it concerns (`<show id>/<match id>`), or null. */
   readonly incident: string | null;
+  /** When what it reports happened. */
+  readonly occurredWeek: number;
+  readonly occurredDay: Weekday | null;
   readonly publishedWeek: number;
   readonly publishedDay: Weekday | null;
   readonly deliveredWeek: number;
@@ -62,7 +71,19 @@ export interface InboxItem {
   readonly deliveredDay: Weekday | null;
   /** When in the week it arrived: before the owner's decisions, on a show night, or after the week's last show. */
   readonly deliveredPhase: 'start_of_week' | 'night' | 'end_of_week';
+  /** The names as published, for everyone it mentions: a later name change leaves the archive intact. */
+  readonly names: Readonly<Record<string, string>>;
   readonly content: Readonly<Record<string, unknown>>;
+}
+
+/** Who an inbox is for, and how to name people as of now. */
+export interface Recipient {
+  readonly id: string;
+  readonly roles: readonly Role[];
+  readonly bookerId: string;
+  /** This week's broken finishes (match occurrences): what the sports page covers. */
+  readonly incidents: ReadonlySet<string>;
+  readonly nameOf: (id: string) => string | undefined;
 }
 
 const DAYS: readonly Weekday[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -78,15 +99,30 @@ function carries(ch: Channel, f: Fact, incidents: ReadonlySet<string>): boolean 
   return true;
 }
 
+const seqOf = (factId: string): number => {
+  const m = /^E(\d+)\.(\d+)$/.exec(factId);
+  return m ? Number(m[1]) * 10 + Number(m[2]) : 0;
+};
+
+/** Everyone an item mentions: its subjects and the IDs in its content. */
+function mentioned(f: Fact): string[] {
+  const ids = new Set<string>(f.subjects);
+  const add = (v: unknown) => { if (typeof v === 'string') ids.add(v); else if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === 'object') Object.values(v).forEach(add); };
+  for (const k of ['about', 'wrestlerId', 'winnerId', 'victim', 'offenders', 'booked', 'actual', 'contactId', 'out', 'in']) add(f.content[k]);
+  if (f.source) ids.add(f.source);
+  return [...ids].sort();
+}
+
 /**
- * Route a week's facts to the owner's inbox. `incidents` are this week's broken finishes (match occurrences);
- * `bookerId` signs the office memos. Pure.
+ * Route a week's facts to one person's inbox [overrides O91, O97]: the facts that may reach him (`factReaches`) on the
+ * channels that carry them, each stamped with its delivery time and the names as published. Pure.
  */
-export function routeFacts(facts: readonly Fact[], ctx: { readonly bookerId: string; readonly incidents: ReadonlySet<string> }): InboxItem[] {
+export function routeFacts(facts: readonly Fact[], to: Recipient): InboxItem[] {
   const out: InboxItem[] = [];
   for (const f of facts) {
+    if (!factReaches(f, to)) continue;
     for (const ch of Object.values(CHANNELS)) {
-      if (!carries(ch, f, ctx.incidents)) continue;
+      if (!carries(ch, f, to.incidents)) continue;
       let deliveredWeek = f.week, deliveredDay: Weekday | null = f.day;
       // A call comes in after the week's shows; the booker's other memos (finding, deferral, the dressing room) at the start of the week.
       let deliveredPhase: InboxItem['deliveredPhase'] = f.day !== null ? 'night' : ch.id === 'phone_call' ? 'end_of_week' : 'start_of_week';
@@ -94,21 +130,24 @@ export function routeFacts(facts: readonly Fact[], ctx: { readonly bookerId: str
         const k = f.day === null ? -1 : DAYS.indexOf(f.day);
         if (k < 0 || k === DAYS.length - 1) { deliveredWeek = f.week + 1; deliveredDay = null; deliveredPhase = 'start_of_week'; } else deliveredDay = DAYS[k + 1]!;
       }
-      const sender = ch.sender === 'press' ? `press:${f.townId}` : ch.sender === 'booker' ? ctx.bookerId : (f.source ?? 'unknown');
+      const sender = ch.sender === 'press' ? `press:${f.townId}` : ch.sender === 'booker' ? to.bookerId : (f.source ?? 'unknown');
+      const names: Record<string, string> = {};
+      for (const id of [...mentioned(f), sender].sort()) { const n = to.nameOf(id); if (n !== undefined) names[id] = n; }
       out.push({
-        id: `I${f.id}`, channel: ch.id, sender, factRef: f.id, eventRef: f.eventRef, claim: f.claim, subjects: f.subjects, incident: incidentOf(f),
-        publishedWeek: f.week, publishedDay: f.day, deliveredWeek, deliveredDay, deliveredPhase, content: f.content,
+        id: `I${f.id}@${to.id}`, seq: seqOf(f.id), channel: ch.id, recipient: to.id, sender, factRef: f.id, eventRef: f.eventRef, correctsRef: null,
+        claim: f.claim, subjects: f.subjects, incident: incidentOf(f), occurredWeek: f.week, occurredDay: f.day,
+        publishedWeek: f.week, publishedDay: f.day, deliveredWeek, deliveredDay, deliveredPhase, names, content: f.content,
       });
     }
   }
-  return out;
+  return out.sort(byDelivery);
 }
 
 /** Whether an item has reached the owner by the start of `week` (before that week's decisions). */
 export const deliveredByStartOf = (it: InboxItem, week: number): boolean => it.deliveredWeek < week || (it.deliveredWeek === week && it.deliveredPhase === 'start_of_week');
 
-/** Orders items by when they arrived. */
+/** Orders items by when they arrived, then by their sequence: the one order for the stored inbox and every view of it. */
 export function byDelivery(a: InboxItem, b: InboxItem): number {
   const t = (x: InboxItem) => x.deliveredWeek * 100 + (x.deliveredPhase === 'start_of_week' ? 0 : x.deliveredPhase === 'night' ? 1 + DAYS.indexOf(x.deliveredDay!) : 50);
-  return t(a) - t(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return t(a) - t(b) || a.seq - b.seq;
 }

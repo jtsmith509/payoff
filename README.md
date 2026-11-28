@@ -52,7 +52,7 @@ Plays one broken finish the way the owner would live it. A wrestler with a past 
 - the town paper the next morning, reporting the result as sport;
 - a phone call from his old office, which may or may not be honest.
 
-At the start of the next week the owner decides: fire, suspend, story angle, make it right, or have the booker look into it first (the finding arrives a week later). The run ends with what happened and a labelled panel of the truth the owner never sees. Without `--choose` it prompts on a terminal (or lets the AI owner decide). With flags: `--choose verify --then fire`, or `--choose suspend:4+right`.
+At the start of the next week the owner decides: fire, suspend, story angle, make it right, or have the booker look into it first (the finding arrives a week later). The run ends with what happened to that case and a labelled panel of the truth the owner never sees: his hidden disposition, the caller's honesty and stake, whether the finding was right, and the exact effects. Without `--choose` it prompts on a terminal (or lets the AI owner decide). With flags: `--choose verify --then fire`, or `--choose suspend:4+right`.
 
 ## The calibration harness
 

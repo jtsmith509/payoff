@@ -210,19 +210,59 @@ describe('sim harness', () => {
 });
 
 describe('sim incident', () => {
-  it('plays a broken finish through the three channels, the decision and the truth (seed 7: verify, then fire)', async () => {
-    const { runIncident, parseChoice } = await import('../src/incident');
-    const specs = ['verify', 'fire'];
-    const r = await runIncident({ seed: 7, week: 104, constants: C, decide: async (ctx) => parseChoice(specs[ctx.round - 1]!) });
-    const text = r.lines.join('\n');
+  const script = (...specs: string[]) => async (ctx: { round: 1 | 2 }) => (await import('../src/incident')).parseChoice(specs[ctx.round - 1]!);
+
+  it('one case, one answer: the headline, the request, the effects and the truth are all the forced case (Codex seed 3 reproduction)', async () => {
+    const { runIncident } = await import('../src/incident');
+    const r = await runIncident({ seed: 3, week: 162, constants: C, decide: script('right') });
     expect(r.found).toBe(true);
+    const id = r.incident!;
+    const [, night, matchId] = /^W(\d+)-(\w{3})\/(.+)$/.exec(id)!.slice(1);
+    expect(night).toBe('Mon');
+    expect(matchId).toBeDefined();
+    expect(r.requests.map((q) => q.id)).toEqual([id]);
+    expect(r.requests[0]!.offenders).toHaveLength(1);
+    const offender = r.requests[0]!.offenders[0]!;
+    const text = r.lines.join('\n');
+    expect(text).toContain('Monday night');
+    expect(text).not.toContain('undefined');
+    expect(r.lines.filter((l) => l.includes('free return show') || l.includes('no return show'))).toHaveLength(1);
+    expect(r.caseEvents.filter((e) => e.type === 'recovery').map((e) => e.payload.offenders)).toEqual([[offender]]);
+    expect(r.caseEvents.every((e) => e.payload.incident === id)).toBe(true);
+  }, 120_000);
+
+  it('verify, then fire: the finding and the release are this case\'s; exact numbers appear only in the truth panel', async () => {
+    const { runIncident } = await import('../src/incident');
+    const r = await runIncident({ seed: 7, week: 104, constants: C, decide: script('verify', 'fire') });
+    const id = r.incident!;
+    expect(r.requests.map((q) => [q.id, q.phase])).toEqual([[id, 'first'], [id, 'after_finding']]);
+    const offender = r.requests[0]!.offenders[0]!;
+    expect(r.caseEvents.filter((e) => e.type === 'booker_finding').map((e) => e.payload.about)).toEqual([offender]);
+    expect(r.caseEvents.filter((e) => e.type === 'release').map((e) => e.payload.wrestlerId)).toEqual([offender]);
+    const text = r.lines.join('\n');
     for (const s of ['WHAT REACHED YOUR DESK THIS WEEK', 'NO DECISION IN MAT FEATURE', 'Office memo · from', 'While you were out', 'Re: looking into it', 'is released', 'BEHIND THE SCENES']) expect(text).toContain(s);
-    // the truth panel is the only place the record's number and the caller's honesty appear
     const before = text.slice(0, text.indexOf('BEHIND THE SCENES'));
-    expect(before).not.toMatch(/Do Business \d|honesty \d/);
-    const again = await runIncident({ seed: 7, week: 104, constants: C, decide: async (ctx) => parseChoice(specs[ctx.round - 1]!) });
+    expect(before).not.toMatch(/Do Business \d|honesty \d|popularity|[+−-]\d+ popularity/);
+    const again = await runIncident({ seed: 7, week: 104, constants: C, decide: script('verify', 'fire') });
     expect(again.lines).toEqual(r.lines);
-  }, 60_000);
+  }, 120_000);
+
+  it('the player\'s request is exactly the AI owner\'s: the same case, phase, evidence and roster availability', async () => {
+    const { runIncident } = await import('../src/incident');
+    const ai = await runIncident({ seed: 7, week: 104, constants: C, decide: async () => 'ai' });
+    const player = await runIncident({ seed: 7, week: 104, constants: C, decide: script('right') });
+    expect(player.requests[0]).toEqual(ai.requests[0]);
+    expect(ai.requests[0]!.available).toBeGreaterThan(0);
+  }, 120_000);
+
+  it('a fold during the incident week closes the case and is reported, not a crash', async () => {
+    const { runIncident } = await import('../src/incident');
+    const { validateConstants } = await import('@payoff/constants');
+    const broke = validateConstants({ ...C, STARTING_CASH: 0, OVERHEAD_WEEKLY: 100_000 });
+    const r = await runIncident({ seed: 7, week: 0, constants: broke, decide: script('right') });
+    expect(r.found).toBe(true);
+    expect(r.lines.join('\n')).toContain('The case closed unanswered');
+  }, 120_000);
 
   it('parses choices', async () => {
     const { parseChoice } = await import('../src/incident');
