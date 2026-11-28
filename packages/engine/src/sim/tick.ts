@@ -287,8 +287,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const allShows = recentBooks.flatMap((wk) => wk.shows);
   const gatePerShow = allShows.length ? allShows.reduce((a, sh) => a + sh.gate, 0) / allShows.length : 0;
   const nightsOf = (kind: Card['kind']) => weekNights(cal).filter((n) => (n.card === 'loop') === (kind === 'loop')).length;
-  /** Called bluffs by match ID: the refuser and the stakes; `decided` once he has worked the match. */
-  const calledBluffs = new Map<string, { wrestlerId: string; stakes: number; decided: boolean }>();
+  /** Called bluffs by match ID: the refuser, the stakes, the card night it's decided on (0-based), and `decided` once it is. */
+  const calledBluffs = new Map<string, { wrestlerId: string; stakes: number; night: number; decided: boolean }>();
   const refusalPayoffs: Array<{ id: string; cost: Cents }> = [];
   const resolveRefusals = (card: Card): Card => {
     let matches = [...card.matches];
@@ -334,7 +334,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
           outcome = 'bluff_called';
           break;
       }
-      if (outcome === 'bluff_called') calledBluffs.set(match.id, { wrestlerId: loser, stakes, decided: false });
+      if (outcome === 'bluff_called') {
+        // The night it's decided: uniform over the card's nights this week (1 `refusal` float) [override O66].
+        const night = Math.floor(rng.refusal.nextFloat() * nightsOf(card.kind));
+        calledBluffs.set(match.id, { wrestlerId: loser, stakes, night, decided: false });
+      }
       emit('refusal', null, [loser, winner, promo0.staff.owner.id], { matchId: match.id, cardId: card.id, wrestlerId: loser, stakes, response, outcome, cost });
     }
     return { ...card, matches };
@@ -467,12 +471,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
   const showsInTown = new Map<string, number>();
+  const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
 
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
     if (!town) throw new Error(`tick: no town at loop position ${night.townIndex}`);
     const locked = night.card === 'loop' ? cards.loop : cards.big!;
+    const cardNight = cardNights.get(locked.id) ?? 0; // this card's night index this week, 0-based
+    cardNights.set(locked.id, cardNight + 1);
     const tonight = effectiveCard(locked, night);
     const card = tonight.map((x) => x.match);
     const labels = card.map((_, i) => positionLabel(i, card.length));
@@ -518,10 +525,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
     let boothPhases = 0, sells = 0;
     card.forEach((m, i) => {
       const label: PositionLabel = labels[i]!;
-      // A called bluff is decided the first night he works the match (§4.12) [provisional D68].
+      // A called bluff is decided on its drawn night, or his next night in the match if he's out that night (§4.12) [override O66].
       let forcedFinish: { wrestlerId: string; cooperate: boolean } | undefined;
       const bluff = calledBluffs.get(m.id);
-      if (bluff && !bluff.decided && m.wrestlers.includes(bluff.wrestlerId)) {
+      if (bluff && !bluff.decided && cardNight >= bluff.night && m.wrestlers.includes(bluff.wrestlerId)) {
         bluff.decided = true;
         const b = w(bluff.wrestlerId);
         const dc = rollDoubleCross({ doBusiness: b.doBusiness, ego: traitValue(world.characters[bluff.wrestlerId]!, 'ego'), stakes: bluff.stakes }, c, rng.refusal);
@@ -608,7 +615,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
     });
     weekSells += sells;
-    // Recovery after a double-cross (§4.13), right after the night (O5): suspension and firing count from the next night [provisional D72].
+    // Recovery after a double-cross (§4.13), right after the night (O5): suspension and firing count from the next night [override O70].
     for (const inc of incidents) recover(inc, night, town, recipients.length + 2);
     showRecords.push(Object.freeze({
       week: cal.week, townId: town.id, kind: night.cardKind, capacity: town.capacity, attendance, price: ticketPrice, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC,

@@ -74,7 +74,7 @@ export function threatComplyProbability(lockerRoomLeadership: number, ego: numbe
 export const PAYOFF_RESOLVES = 0.9;
 
 /**
- * "Change the finish" [provisional D67]: the refuser doesn't take the clean loss. A clean or dirty loss
+ * "Change the finish" [override O65]: the refuser doesn't take the clean loss. A clean or dirty loss
  * becomes a DQ loss; an existing DQ loss becomes a DQ win for him. A planned blowoff is called off.
  */
 export function changeFinish(m: MatchBooking, refuser: string): MatchBooking {
@@ -88,11 +88,11 @@ export const responseEntry = defineEntry<{ response: RefusalResponse; lockerRoom
   specSection: '4.12',
   description: 'What each owner response to a refusal costs and does: change the finish, pay him off, threaten him, or call his bluff.',
   formulaText: [
-    'change the finish: clean or dirty loss → DQ loss; DQ loss → DQ win for him; any blowoff is called off  [provisional D67];  refuser precedent +0.3; opponent Promoter Loyalty −2 and Affinity toward the refuser −5',
+    'change the finish: clean or dirty loss → DQ loss; DQ loss → DQ win for him; any blowoff is called off  [override O65];  refuser precedent +0.3; opponent Promoter Loyalty −2 and Affinity toward the refuser −5',
     'pay him off: cost = 2 × his trailing average weekly pay (retainer + payoffs, last 4 weeks of books); resolves with P = 0.9, else a called bluff; precedent +0.2',
     'threaten: P(comply) = logistic(0.5 + 2 × (LockerRoomLeadership_owner − Ego_i)/50); complies → loses as booked; refuses → a called bluff; Promoter Loyalty −8 either way',
     'call his bluff: booked as planned; his finish is decided by the double-cross formula',
-    'draws (`refusal`): pay 1 float; threaten 1 float; call the bluff none here',
+    'draws (`refusal`): pay 1 float; threaten 1 float; a called bluff 1 float (its night)',
   ].join('\n'),
   constants: [],
   compute: ({ response, lockerRoomLeadership = 50, ego = 50, trailingPay = 0 }): Record<string, number | string> => {
@@ -136,7 +136,7 @@ export const doubleCrossEntry = defineEntry<DoubleCrossInput & { z: number }, nu
   formulaText: [
     'logit P(double-cross) = DOUBLE_CROSS_D0 + 3.0 × (50 − DB)/50 + 1.0 × (Ego − 50)/50 + 0.8 × stakes + 0.8 × N(0,1)',
     'double-cross → his finish phase competes: §4.9 blown finish;  does business → loses as booked, DB +3, precedent −0.2',
-    'decided once per called bluff, the first night he works that match (`refusal`: 1 normal, then 1 float); later nights run normally  [provisional D68]',
+    'decided once per called bluff, on a night drawn uniformly from the card\'s nights this week (`refusal`: 1 float when the bluff is called), or his next night in the match if he\'s out that night (`refusal`: 1 normal, then 1 float); other nights run normally  [override O66]',
   ].join('\n'),
   constants: ['DOUBLE_CROSS_D0'],
   compute: ({ z, ...i }, c: Constants) => logistic(doubleCrossLogit(i, c) + 0.8 * z),
@@ -168,7 +168,7 @@ export function suspensionEffects(loyalty: number, ego: number, z1: number, z2: 
 /** The firing: DB −20, Star Power × 0.6, Promoter Loyalty toward this promotion → 0. */
 export const FIRING = { doBusiness: -20, starPowerMult: 0.6 } as const;
 
-/** Make it right with a free return show: rent and payoffs, no gate (so rent's base only) plus that show's travel and production [provisional D69]. */
+/** Make it right with a free return show: rent and payoffs, no gate (so rent's base only) plus that show's travel and production [override O67]. */
 export function makeItRightCost(rentBase: number, travelC: number, productionC: number): number {
   return rentBase + travelC + productionC;
 }
@@ -181,10 +181,10 @@ export const recoveryEntry = defineEntry<{ option: 'story_angle' | 'suspension' 
   specSection: '4.13',
   description: 'What the owner can do after a double-cross: turn it into a story angle, suspend the offender, make it right with the town, or cut his losses.',
   formulaText: [
-    'decided right after the night (O5), after every blown finish  [provisional D72]; suspension and firing take effect from the next night',
+    'decided right after the night (O5), after every blown finish  [override O70]; suspension and firing take effect from the next night',
     'story angle: STORY_ANGLE_WEEKS (8) of heat buildup × 1.3 and hype +0.05 for the offender–victim pair, from next week; offender precedent +0.8, roster-wide precedent +0.2',
-    'suspension (2–8 weeks: the rest of this week plus that many full weeks  [provisional D72]): not booked, no retainer;  ΔDB = N(+4, 6) + 2 × (Loyalty − 50)/50;  ΔPromoterLoyalty = N(−4, 5) − 2 × (Ego − 50)/50  (`refusal`: 2 normals)',
-    'make it right (that town): a free return show costing rent base + travel + production, no gate  [provisional D69];  popularity +5;  declining: popularity −8',
+    'suspension (2–8 weeks: the rest of this week plus that many full weeks  [override O70]): not booked, no retainer;  ΔDB = N(+4, 6) + 2 × (Loyalty − 50)/50;  ΔPromoterLoyalty = N(−4, 5) − 2 × (Ego − 50)/50  (`refusal`: 2 normals)',
+    'make it right (that town): a free return show costing rent base + travel + production, no gate  [override O67];  popularity +5;  declining: popularity −8',
     'cut your losses: release him; make it right becomes free (+5 at no cost);  his DB −20, Star Power × 0.6, Promoter Loyalty → 0',
     'precedent (personal and roster-wide) decays 50% a year: × 0.5^(1/52) weekly',
   ].join('\n'),

@@ -43,7 +43,7 @@ Constants hash: `d1ce3a21ee4d962f0deda7680f6c50598713c5b196222cc24e900c973857eba
 | `STAR_MID` | 0.58 | 4.8 | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.1 | 4.8 | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
 | `DOUBLE_CROSS_D0` | -1.5 | 4.12 | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
-| `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week [provisional D70]. |
+| `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -6 | 4.12 | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
 | `STORY_ANGLE_WEEKS` | 8 weeks | 4.13 |  | [0, 52] integer | Weeks a double-cross story angle boosts the offender–victim pair's heat buildup and hype. |
 | `SUSPENSION_WEEKS_MAX` | 8 weeks | 4.13 |  | [1, 52] integer | Longest suspension the owner may impose. |

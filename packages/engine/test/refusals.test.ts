@@ -114,7 +114,7 @@ describe('owner responses to a refusal (spec §4.12): forced branches', () => {
     expect(ofType(refuse.r.events, 'double_cross_decision')).toHaveLength(1);
   });
 
-  it('call his bluff: decided on his first night in the match; does business → loses as booked, DB +3, precedent −0.2; double-cross → a blown finish', () => {
+  it('call his bluff: decided on a random night of the week; does business → loses as booked, DB +3, precedent −0.2; double-cross → a blown finish', () => {
     const make = (seed: number) => run(world({ seed }), forced('call_bluff'));
     const business = seedWhere(make, (r) => ofType(r.events, 'double_cross_decision')[0]!.payload.doubleCross === false);
     // A low-Do-Business, high-Ego refuser is likelier to go through with it.
@@ -123,7 +123,6 @@ describe('owner responses to a refusal (spec §4.12): forced branches', () => {
 
     const d = ofType(business.r.events, 'double_cross_decision');
     expect(d).toHaveLength(1);
-    expect(d[0]!.day).toBe('Mon');
     const refuser = d[0]!.payload.wrestlerId as string;
     const control = run(world({ seed: business.seed }), forced(null));
     expect(business.r.world.wrestlers[refuser]!.doBusiness - control.world.wrestlers[refuser]!.doBusiness).toBeCloseTo(3, 6);
@@ -132,11 +131,19 @@ describe('owner responses to a refusal (spec §4.12): forced branches', () => {
 
     const dc = ofType(cross.r.events, 'double_cross_decision')[0]!;
     const blown = ofType(cross.r.events, 'blown_finish');
-    expect(blown[0]!.day).toBe('Mon');
+    expect(blown[0]!.day).toBe(dc.day);
     expect(blown[0]!.payload).toMatchObject({ matchId: dc.payload.matchId });
     expect(blown[0]!.payload.offenders).toContain(dc.payload.wrestlerId);
-    expect(ofType(cross.r.events, 'match_result').find((e) => e.day === 'Mon' && e.payload.matchId === dc.payload.matchId)!.payload.finish).toBe('no_contest');
+    expect(ofType(cross.r.events, 'match_result').find((e) => e.day === dc.day && e.payload.matchId === dc.payload.matchId)!.payload.finish).toBe('no_contest');
+    // other nights run normally
+    expect(ofType(cross.r.events, 'match_result').filter((e) => e.payload.matchId === dc.payload.matchId && e.payload.finish === 'no_contest')).toHaveLength(1);
     expect(ofType(cross.r.events, 'recovery')).toHaveLength(1);
+  });
+
+  it('the decision night is spread across the week', () => {
+    const days = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) for (const e of ofType(run(world({ seed }), forced('call_bluff')).events, 'double_cross_decision')) days.add(e.day!);
+    expect([...days].sort()).toEqual(['Fri', 'Mon', 'Thu', 'Tue', 'Wed']);
   });
 
   it('no refusal: the card locks as proposed and nothing is charged', () => {

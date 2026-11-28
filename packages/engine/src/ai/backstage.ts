@@ -27,7 +27,7 @@ export interface RefusalSituation {
 }
 
 /**
- * Refusal responses [provisional D70]:
+ * Refusal responses [override O68]:
  * - Old-Schooler: calls the bluff of a wrestler with Do Business ≥ 50 (he expects him to do business); threatens the rest;
  * - Money Man: pays when the cost is at most MONEY_MAN_PAYOFF_GATE_SHARE of the card's expected gate; otherwise calls the bluff;
  * - Showman: changes the finish to protect the show;
@@ -60,7 +60,7 @@ export interface Incident {
 }
 
 /**
- * Recovery [provisional D71]:
+ * Recovery [override O69]:
  * - Old-Schooler: fires an offender with Do Business < 40, suspends the rest 4 weeks; makes it right;
  * - Money Man: suspends 2 weeks (no retainer while out); makes it right only in a town at or above the loop's median population;
  * - Showman: runs the story angle (when there's a victim) and makes it right;
@@ -99,7 +99,7 @@ export const refusalPolicyEntry = defineEntry<{ archetype: OwnerArchetype; doBus
   specSection: '4.12',
   description: 'How each kind of owner answers a refusal: the Old-Schooler threatens or calls the bluff, the Money Man pays when it\'s cheap, the Showman changes the finish, the Expansionist calls the bluff.',
   formulaText: [
-    'Old-Schooler: DB ≥ 50 → call the bluff; else threaten  [provisional D70]',
+    'Old-Schooler: DB ≥ 50 → call the bluff; else threaten  [override O68]',
     'Money Man: payoff cost ≤ MONEY_MAN_PAYOFF_GATE_SHARE × the card\'s expected gate this week → pay; else call the bluff',
     'Showman: change the finish;  Expansionist: call the bluff',
     'expected gate = trailing mean gate per show (last 4 weeks of books) × the card\'s shows this week; Do Business is the public record',
@@ -125,7 +125,7 @@ export const recoveryPolicyEntry = defineEntry<{ archetype: OwnerArchetype; doBu
   specSection: '4.13',
   description: 'How each kind of owner recovers from a double-cross: the Old-Schooler fires or suspends, the Money Man suspends and only makes it right in big towns, the Showman turns it into a story angle, the Expansionist suspends.',
   formulaText: [
-    'Old-Schooler: fire if DB < 40, else suspend 4 weeks; make it right  [provisional D71]',
+    'Old-Schooler: fire if DB < 40, else suspend 4 weeks; make it right  [override O69]',
     'Money Man: suspend 2 weeks; make it right only if the town\'s population ≥ the loop\'s median',
     'Showman: story angle (if there is a victim) + make it right;  Expansionist: suspend 2 weeks + make it right',
     'no suspension or firing that would leave fewer than 2 × MIN_CARD_MATCHES available: story angle instead (with a victim)',

@@ -166,7 +166,7 @@ export const CONSTANT_SCHEMA = {
   PROGRAMS_MAX: { section: '7.2', cal: false, description: 'The booker runs at most this many feuds.', min: 0, max: 10, integer: true },
   BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks.', min: 1, max: 52, integer: true, unit: 'weeks', override: 'O61' },
   HOT_HEAT: { section: '7.2', cal: false, description: 'Estimated Heat at which the booker concentrates tentpole resources on a program.', min: 1, max: 100, override: 'O63' },
-  MONEY_MAN_PAYOFF_GATE_SHARE: { section: '4.12', cal: false, description: 'A Money Man pays off a refuser when the payoff is at most this share of the gate the match\'s card is expected to draw this week [provisional D70].', min: 0, max: 10 },
+  MONEY_MAN_PAYOFF_GATE_SHARE: { section: '4.12', cal: false, description: 'A Money Man pays off a refuser when the payoff is at most this share of the gate the match\'s card is expected to draw this week.', min: 0, max: 10, override: 'O68' },
 
   // ---- §4.12–4.13 refusals and recovery ---------------------------------------------
   REFUSAL_R0: { section: '4.12', cal: true, description: 'Intercept of the backstage refusal logit.', min: -20, max: 5 },
