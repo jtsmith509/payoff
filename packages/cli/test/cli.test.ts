@@ -264,10 +264,31 @@ describe('sim incident', () => {
     expect(r.lines.join('\n')).toContain('The case closed unanswered');
   }, 120_000);
 
+  it('refuses conflicting or illegal commands before the week runs (Codex 0.7.0 review)', async () => {
+    const { runIncident } = await import('../src/incident');
+    const conflict = await runIncident({ seed: 7, week: 104, constants: C, decide: script('verify+fire') });
+    expect(conflict.rejected).toMatch(/can't be combined/);
+    expect(conflict.caseEvents.some((e) => e.type === 'recovery' || e.type === 'recovery_deferred')).toBe(false);
+    const long = await runIncident({ seed: 7, week: 104, constants: C, decide: script('suspend:9') });
+    expect(long.rejected).toMatch(/2–8 weeks/);
+    expect(long.lines.join('\n')).toContain('Not allowed: a suspension is 2–8 weeks');
+  }, 120_000);
+
+  it('a firing is described as the engine applies it: goodwill without a return show', async () => {
+    const { runIncident } = await import('../src/incident');
+    const r = await runIncident({ seed: 7, week: 104, constants: C, decide: script('fire') });
+    const text = r.lines.join('\n');
+    expect(text).toContain('no return show needed');
+    expect(text).not.toContain('a free return show is promised');
+    expect(r.caseFacts.find((f) => f.claim === 'recovery')!.content).toMatchObject({ fire: true });
+  }, 120_000);
+
   it('parses choices', async () => {
     const { parseChoice } = await import('../src/incident');
     expect(parseChoice('suspend:4+right')).toMatchObject({ suspendWeeks: 4, makeItRight: true, fire: false, verify: false });
     expect(parseChoice('ai')).toBe('ai');
     expect(() => parseChoice('banish')).toThrow(/unknown choice/);
+    expect(() => parseChoice('verify+right')).toThrow(/can't be combined/);
+    expect(() => parseChoice('fire+suspend:4')).toThrow(/not both/);
   });
 });

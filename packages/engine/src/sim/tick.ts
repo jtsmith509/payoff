@@ -28,7 +28,7 @@ import { assignDebutAlignments } from '../ai/announcer';
 import { clampGrade } from '../core/grades';
 import { changeFinish, FIRING, makeItRightCost, payoffCost, PAYOFF_RESOLVES, PRECEDENT_WEEKLY_DECAY, rollDoubleCross, suspensionEffects, threatComplyProbability } from './refusal';
 import { discloseFacts, type Fact } from './disclosure';
-import { reliabilityBand, type Incident } from '../ai/backstage';
+import { checkRecoveryPlan, recoveryLegal, reliabilityBand, type Incident } from '../ai/backstage';
 import { byDelivery, deliveredByStartOf, routeFacts, type Recipient } from '../info/channels';
 import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
 import type { PendingRecovery } from '../model/world';
@@ -340,17 +340,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
       canVerify: !p.verifying && Object.keys(accounts).length > 0,
       available: roster.filter((id) => w(id).status === 'active').length,
       activeOffenders: offenders.filter((o) => w(o).status === 'active').length,
+      legal: recoveryLegal({ offenders, victim: p.victim !== null && roster.includes(p.victim) ? p.victim : null, canVerify: !p.verifying && Object.keys(accounts).length > 0 }, c),
     };
     const plan = hooks.recoveryDecision({ constants: c, view, incident, items });
+    const illegal = checkRecoveryPlan(incident.legal, plan);
+    if (illegal) throw new Error(`tick: ${p.incident}: illegal recovery plan: ${illegal}`);
     if (plan.verify) {
-      if (!incident.canVerify) throw new Error(`tick: ${p.incident}: the owner can only ask the booker to look into it once, after an outside call`);
       carried.push({ ...p, decideWeek: cal.week + 1, verifying: true });
       emit('recovery_deferred', null, [promo0.staff.owner.id, bookerId], { incident: p.incident, matchId: p.matchId, offenders });
       return;
-    }
-    if (plan.fire && plan.suspendWeeks > 0) throw new Error('tick: a recovery plan can\'t both fire and suspend');
-    if (plan.suspendWeeks !== 0 && (!Number.isInteger(plan.suspendWeeks) || plan.suspendWeeks < c.SUSPENSION_WEEKS_MIN || plan.suspendWeeks > c.SUSPENSION_WEEKS_MAX)) {
-      throw new Error(`tick: suspension of ${plan.suspendWeeks} weeks is outside [${c.SUSPENSION_WEEKS_MIN}, ${c.SUSPENSION_WEEKS_MAX}]`);
     }
     const victim = incident.victim;
     for (const o of offenders) {

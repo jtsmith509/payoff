@@ -266,9 +266,9 @@ describe('recovery after a double-cross (spec §4.13): forced options, answered 
   });
 
   it('a recovery plan must be legal', () => {
-    expect(() => twoWeeks('Wed', { suspendWeeks: 9 })).toThrow(/suspension/);
-    expect(() => twoWeeks('Wed', { suspendWeeks: 2, fire: true })).toThrow(/both fire and suspend/);
-    expect(() => twoWeeks('Wed', { verify: true })).toThrow(/only ask the booker/); // no outside call in the fixture
+    expect(() => twoWeeks('Wed', { suspendWeeks: 9 })).toThrow(/a suspension is 2–8 weeks/);
+    expect(() => twoWeeks('Wed', { suspendWeeks: 2, fire: true })).toThrow(/fire or suspend, not both/);
+    expect(() => twoWeeks('Wed', { verify: true })).toThrow(/only have the booker look into it once/); // no outside call in the fixture
   });
 });
 

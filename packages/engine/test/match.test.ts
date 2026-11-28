@@ -46,6 +46,7 @@ interface Spec {
   work?: number; align?: number; heat?: number; affinity?: number; memory?: number; ego?: number; loyalty?: number;
   booth?: number; booker?: number; label?: PositionLabel; matchCount?: number; shares?: AllocationShare; minutes?: number;
   same?: boolean; rng?: MatchContext['rng']; aiRng?: MatchContext['aiRng']; estimate?: MatchContext['announcerEstimate'];
+  cardKind?: MatchContext['cardKind'];
 }
 
 /** A one-match context: I (face) vs J (heel), main event of a 6-match card unless told otherwise. */
@@ -68,9 +69,9 @@ function ctxFor(sp: Spec = {}): MatchContext {
   return {
     constants: C,
     match: { id: 'M1', wrestlers: ['I', 'J'], plannedWinner: 'I', finish: 'clean', minutes: sp.minutes ?? 20 },
-    night: { day: 'Mon', townIndex: 0, card: 'loop', cardKind: 'loop' },
+    night: { day: 'Mon', townIndex: 0, card: sp.cardKind && sp.cardKind !== 'loop' ? 'big' : 'loop', cardKind: sp.cardKind ?? 'loop' },
     town: { id: 'T-A', name: 'A', population: 1, capacity: 1, buzz: 0, popularity: 50 },
-    cardKind: 'loop', position: label, indexFromOpener: labels.indexOf(label), matchCount: n, shares, frozen,
+    cardKind: sp.cardKind ?? 'loop', position: label, indexFromOpener: labels.indexOf(label), matchCount: n, shares, frozen,
     rng: sp.rng ?? new ScriptedRng({ normals: [0, 0, 0] }),
     aiRng: sp.aiRng ?? new ScriptedRng({ floats: [...Array(8).fill(0), ...Array(4).fill(0.999)] }), // all cooperate, all call
     announcerEstimate: sp.estimate ?? ((id, g) => frozen.wrestlers[id]!.grades[g].value),
@@ -228,23 +229,34 @@ describe('target measurements (reported, not required; spec §11.2)', () => {
     }
   });
 
-  it('the perfectly prepared tentpole (target: ≥ 2 five-star matches on 40–70% of elite tentpoles)', () => {
-    // Elite workers (90), six-week strong-chemistry feuds (B = 1.25, E ≈ 5.7 → Heat ≈ 3.57), trusting and friendly, a strong booth,
-    // focus/production/hype concentrated on the top two matches.
+  it('the perfectly prepared tentpole: elite workers on a real tentpole card reach the spec\'s perfect-card rate (Codex 0.7.0 review)', () => {
+    // The spec's fixture (§11): elite workers (90), six-week strong-chemistry feuds (B = 1.25, E ≈ 5.7 → Heat ≈ 3.57) in the main
+    // and the semi, trusting and friendly, a strong booth, the tentpole's 50/50 split (O98), lengths within stamina. Run as a
+    // tentpole card (the occasion applies), and assert it actually reaches the peak, not merely that it runs.
     const labels: PositionLabel[] = ['opener', 'fifth', 'fourth', 'third', 'semi', 'main'];
-    const shares: AllocationShare[] = labels.map((l) => (l === 'main' ? { focus: 0.6, production: 0.6, hype: 0.6 } : l === 'semi' ? { focus: 0.4, production: 0.4, hype: 0.4 } : { focus: 0, production: 0, hype: 0 }));
-    const cards = 1000;
+    const shares: AllocationShare[] = labels.map((l) => (l === 'main' || l === 'semi' ? { focus: 0.5, production: 0.5, hype: 0.5 } : { focus: 0, production: 0, hype: 0 }));
+    const cards = 400;
     let perfect = 0;
     for (let s = 0; s < cards; s++) {
       let fives = 0;
       labels.forEach((label, k) => {
-        const o = resolveMatchModel(ctxFor({ work: 90, align: 90, heat: k >= 4 ? Math.pow(1.25, 5.7) : 1.3, affinity: 70, memory: 0.9, ego: 40, booth: 90, booker: 90, label, minutes: [8, 10, 12, 15, 18, 22][k], shares: shares[k], aiRng: new RngStream(seedStream(7_000 + s * 6 + k, 'ai')), rng: new RngStream(seedStream(7_000 + s * 6 + k, 'match')) }));
+        const o = resolveMatchModel(ctxFor({ cardKind: 'tentpole', work: 90, align: 90, heat: k >= 4 ? Math.pow(1.25, 5.7) : 1.3, affinity: 70, memory: 0.9, ego: 40, booth: 90, booker: 90, label, minutes: [8, 10, 12, 15, 18, 20][k], shares: shares[k], aiRng: new RngStream(seedStream(7_000 + s * 6 + k, 'ai')), rng: new RngStream(seedStream(7_000 + s * 6 + k, 'match')) }));
         if (o.starsRaw! >= C.FIVE_STAR_DISPLAY_THRESHOLD) fives++;
       });
       if (fives >= 2) perfect++;
     }
     log(`perfectly prepared tentpole: ≥ 2 five-star matches on ${(100 * perfect / cards).toFixed(1)}% of ${cards} cards`);
-    expect(perfect).toBeGreaterThanOrEqual(0);
+    expect(perfect / cards).toBeGreaterThanOrEqual(0.4);
+  });
+
+  it('the same match as a loop and as a tentpole: quality × the occasion exactly, individual performance unchanged (Codex 0.7.0 review)', () => {
+    const shares: AllocationShare = { focus: 0.5, production: 0.5, hype: 0.5 };
+    const spec = (cardKind: MatchContext['cardKind']) => ctxFor({ cardKind, work: 60, heat: 1.5, label: 'main', shares, rng: new ScriptedRng({ normals: [0.4, 0, 0] }) });
+    const loop = resolveMatchModel(spec('loop')), tent = resolveMatchModel(spec('tentpole'));
+    expect(tent.mOut! / loop.mOut!).toBeCloseTo(C.TENTPOLE_OCCASION_MULT, 12);
+    expect(tent.perf).toEqual(loop.perf);
+    expect(tent.choices).toEqual(loop.choices);
+    expect(tent.booth).toEqual(loop.booth);
   });
 });
 

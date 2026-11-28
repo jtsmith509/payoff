@@ -81,6 +81,40 @@ export interface Incident {
   readonly available: number;
   /** How many of the offenders are active (only they leave the card if he sidelines them). */
   readonly activeOffenders: number;
+  /** What he may do in this request (Codex 0.7.0 review): checked by `checkRecoveryPlan` before the week runs. */
+  readonly legal: RecoveryLegal;
+}
+
+/** The actions open to the owner on one request. Making it right (or declining) is always open. */
+export interface RecoveryLegal {
+  readonly fire: boolean;
+  /** Suspension lengths allowed, or null when there's nobody to suspend. */
+  readonly suspendWeeks: readonly [number, number] | null;
+  readonly storyAngle: boolean;
+  readonly verify: boolean;
+}
+
+export function recoveryLegal(i: Pick<Incident, 'offenders' | 'victim' | 'canVerify'>, c: Constants): RecoveryLegal {
+  const personnel = i.offenders.length > 0;
+  return { fire: personnel, suspendWeeks: personnel ? [c.SUSPENSION_WEEKS_MIN, c.SUSPENSION_WEEKS_MAX] : null, storyAngle: personnel && i.victim !== null, verify: i.canVerify };
+}
+
+/** Why a plan isn't allowed on this request, or null if it is (Codex 0.7.0 review: reject before rerunning the week). */
+export function checkRecoveryPlan(legal: RecoveryLegal, plan: RecoveryPlan): string | null {
+  if (plan.verify) {
+    if (!legal.verify) return 'he can only have the booker look into it once, and only after an outside office has called';
+    if (plan.fire || plan.suspendWeeks > 0 || plan.storyAngle || plan.makeItRight) return '"verify" defers the decision: it can\'t be combined with anything else';
+    return null;
+  }
+  if (plan.fire && plan.suspendWeeks > 0) return 'he can fire or suspend, not both';
+  if (plan.fire && !legal.fire) return 'there is nobody left to fire';
+  if (plan.suspendWeeks !== 0) {
+    if (!legal.suspendWeeks) return 'there is nobody left to suspend';
+    const [lo, hi] = legal.suspendWeeks;
+    if (!Number.isInteger(plan.suspendWeeks) || plan.suspendWeeks < lo || plan.suspendWeeks > hi) return `a suspension is ${lo}–${hi} weeks`;
+  }
+  if (plan.storyAngle && !legal.storyAngle) return 'a story angle needs the offender and a wronged opponent still on the roster';
+  return null;
 }
 
 /**
@@ -183,7 +217,8 @@ export const refusalPolicyEntry = defineEntry<{ archetype: OwnerArchetype; doBus
 
 const inc = (o: Partial<Incident>): Incident => ({
   id: 'W1-Mon/M', phase: 'first', week: 2, matchId: 'M', offenders: ['W1'], victim: 'W2', townId: 'A', townPopulation: 100_000, loopMedianPopulation: 80_000,
-  reliability: { W1: 'doubts' }, accounts: {}, findings: {}, bookerAccuracy: 0.75, canVerify: false, available: 12, activeOffenders: 1, ...o,
+  reliability: { W1: 'doubts' }, accounts: {}, findings: {}, bookerAccuracy: 0.75, canVerify: false, available: 12, activeOffenders: 1,
+  legal: { fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: o.canVerify ?? false }, ...o,
 });
 
 type RecoveryCase = { archetype: OwnerArchetype; doBusiness?: number; townPopulation?: number; available?: number; bothCompeted?: boolean; account?: 'reliable' | 'unreliable'; finding?: 'reliable' | 'unreliable'; canVerify?: boolean; bookerAccuracy?: number };

@@ -78,8 +78,8 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
   m.push({ id: 'stars_5', title: '5★ rate, territory-wide (all shows)', target: '≤ 0.5%', measured: pc(five / completed, 3), basis: `${five} / ${completed} completed matches`, status: five / completed <= 0.005 ? 'meets' : 'misses', bounds: { key: 'share', lo: 0, hi: 0.005 }, values: { share: five / completed, n: five } });
 
   // ---- perfect card: top decile of Prestige among seeds that year, year ≥ 5 ----
-  const byYear = new Map<number, Array<{ seed: number; prestige: number; fiveStars: number }>>();
-  for (const r of runs) for (const t of r.tentpoles) if (t.year >= 5) (byYear.get(t.year) ?? byYear.set(t.year, []).get(t.year)!).push({ seed: r.identity.seed, prestige: t.prestigeBefore, fiveStars: t.fiveStars });
+  const byYear = new Map<number, Array<{ seed: number; prestige: number; fiveStars: number; mainFive: boolean }>>();
+  for (const r of runs) for (const t of r.tentpoles) if (t.year >= 5) (byYear.get(t.year) ?? byYear.set(t.year, []).get(t.year)!).push({ seed: r.identity.seed, prestige: t.prestigeBefore, fiveStars: t.fiveStars, mainFive: t.mainFive ?? false });
   // Elite = exactly the top tenth of seeds by pre-show Prestige that year (at least one), ties broken by lower seed
   // [override O82] (Codex review #4: a percentile threshold could admit more than a tenth).
   const elite = new Set<string>();
@@ -87,11 +87,11 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
     const ranked = [...list].sort((a, b) => b.prestige - a.prestige || a.seed - b.seed);
     for (const x of ranked.slice(0, eliteCount(ranked.length))) elite.add(`${x.seed}:${year}`);
   }
-  let elig = 0, eligHit = 0, ord = 0, ordHit = 0, eligOne = 0, ordOne = 0;
+  let elig = 0, eligHit = 0, ord = 0, ordHit = 0, eligOne = 0, ordOne = 0, eligMain = 0, ordMain = 0;
   for (const [year, list] of byYear) {
     for (const x of list) {
-      if (elite.has(`${x.seed}:${year}`)) { elig++; if (x.fiveStars >= 2) eligHit++; if (x.fiveStars >= 1) eligOne++; }
-      else { ord++; if (x.fiveStars >= 2) ordHit++; if (x.fiveStars >= 1) ordOne++; }
+      if (elite.has(`${x.seed}:${year}`)) { elig++; if (x.fiveStars >= 2) eligHit++; if (x.fiveStars >= 1) eligOne++; if (x.mainFive) eligMain++; }
+      else { ord++; if (x.fiveStars >= 2) ordHit++; if (x.fiveStars >= 1) ordOne++; if (x.mainFive) ordMain++; }
     }
   }
   const eliteBasis = 'top decile of Prestige among seeds that year, year ≥ 5';
@@ -99,6 +99,8 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
   // and the big night lifts. Two on one card (the perfect card) is a rare legend: reported, not targeted.
   m.push({ id: 'tentpole_five', title: 'Tentpole peak: a 5★ match at an elite tentpole', target: '20–35% of eligible tentpoles', measured: elig ? pc(eligOne / elig) : 'n/a', basis: `${eligOne} / ${elig} eligible tentpoles (${eliteBasis})`, status: elig ? within(eligOne / elig, 0.2, 0.35) : 'unavailable', note: elig ? undefined : 'no run reached year 5', bounds: { key: 'rate', lo: 0.2, hi: 0.35 }, values: { rate: elig ? eligOne / elig : null, eligible: elig } });
   m.push({ id: 'tentpole_five_ordinary', title: 'Tentpole peak: ordinary promotions', target: '< 5%', measured: ord ? pc(ordOne / ord) : 'n/a', basis: `${ordOne} / ${ord} other tentpoles, year ≥ 5`, status: ord ? (ordOne / ord < 0.05 ? 'meets' : 'misses') : 'unavailable', bounds: { key: 'rate', lo: 0, hi: 0.05 }, values: { rate: ord ? ordOne / ord : null, n: ord } });
+  // Beside the target (any match, D95): the main event alone, which says whether the best match is going on last (Codex 0.7.0 review).
+  m.push({ id: 'tentpole_five_main', title: 'Tentpole peak: a 5★ main event (elite · ordinary)', target: 'reported', measured: elig && ord ? `${pc(eligMain / elig)} · ${pc(ordMain / ord)}` : 'n/a', basis: `${eligMain} / ${elig} elite and ${ordMain} / ${ord} ordinary tentpoles, year ≥ 5`, status: elig ? 'reported' : 'unavailable', values: { elite: elig ? eligMain / elig : null, ordinary: ord ? ordMain / ord : null } });
   m.push({ id: 'perfect_card', title: 'Perfect card: ≥ 2 five-star matches at an elite tentpole', target: 'a rare legend (reported)', measured: elig ? pc(eligHit / elig) : 'n/a', basis: `${eligHit} / ${elig} eligible tentpoles (${eliteBasis})`, status: elig ? 'reported' : 'unavailable', note: elig ? undefined : 'no run reached year 5', values: { rate: elig ? eligHit / elig : null, eligible: elig } });
   m.push({ id: 'perfect_card_ordinary', title: 'Perfect card: ordinary promotions', target: '< 2%', measured: ord ? pc(ordHit / ord) : 'n/a', basis: `${ordHit} / ${ord} other tentpoles, year ≥ 5`, status: ord ? (ordHit / ord < 0.02 ? 'meets' : 'misses') : 'unavailable', bounds: { key: 'rate', lo: 0, hi: 0.02 }, values: { rate: ord ? ordHit / ord : null, n: ord } });
 
@@ -117,10 +119,10 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
   // than the same promotion's unconcentrated big shows. Without a comparison the drop, and so the verdict, is unavailable.
   const concRate = conc.length ? concHits / conc.length : null;
   const meanDrop = drops.length ? sum(drops) / drops.length : null;
-  const concStatus: Status = conc.length < 20 || meanDrop === null ? 'unavailable' : concRate! >= 0.05 && concRate! <= 0.15 && meanDrop <= -0.5 ? 'meets' : 'misses';
-  const concNote = conc.length < 20
-    ? `only ${conc.length} big shows had ≥ 80% focus on the main event: the M1a booker concentrates only at the tentpole, on hot programs (O63)`
-    : meanDrop === null ? 'no unconcentrated big show in the same promotions to compare the undercard against' : undefined;
+  // Unavailable by design until a paired same-card experiment measures it (Codex 0.7.0 review): under O98 the tentpole splits
+  // 50/50, so the few ≥ 80%-focus shows are exceptions (a headliner dropping out), compared against ordinary big shows.
+  const concStatus: Status = 'unavailable';
+  const concNote = `not comparable in live runs: under O98 the booker splits the tentpole 50/50, so the ${conc.length} big shows with ≥ 80% focus on the main event are exceptions (a headliner drops out), set against ordinary big shows; it needs a paired same-card experiment`;
   m.push({
     id: 'concentration', title: 'Concentration: 5★ main event when ≥ 80% of focus is on it (non-elite)', target: '5–15% of such big shows; undercard ≥ 0.5★ lower',
     measured: conc.length ? `${pc(concRate!)}; undercard ${meanDrop === null ? 'n/a (no comparison)' : `${f(meanDrop)}★`} vs unconcentrated` : 'n/a',
@@ -238,6 +240,14 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
       buzzByYear: byYr((r) => r.buzzYearEnd, (x) => x.mean),
       popularityByYear: byYr((r) => r.popularityYearEnd, (x) => x.popularity),
       finishShares: Object.fromEntries(Object.entries(fin).map(([k, v]) => [k, v / Math.max(1, finTotal)])),
+      fiveStarsByKind: Object.fromEntries((['loop', 'big', 'tentpole'] as const).map((k) => [k, sum(runs.map((r) => r.fiveStarsByKind?.[k] ?? 0))])),
+      fiveStarsTopSeeds: [...runs].map((r) => ({ seed: r.identity.seed, outsideTentpoles: (r.fiveStarsByKind?.loop ?? 0) + (r.fiveStarsByKind?.big ?? 0), tentpole: r.fiveStarsByKind?.tentpole ?? 0 }))
+        .sort((a, b) => b.outsideTentpoles - a.outsideTentpoles || a.seed - b.seed).slice(0, 5),
+      byMonthPerTerritoryYear: Array.from({ length: 12 }, (_, k) => {
+        const t = (f: (x: SeedObservations['byMonth'][number]) => number) => sum(runs.map((r) => (r.byMonth?.[k] ? f(r.byMonth[k]!) : 0)));
+        const weeks = t((x) => x.programWeeks);
+        return { month: k + 1, blowoffs: t((x) => x.blowoffs) / Math.max(1, ty), promos: t((x) => x.promos) / Math.max(1, ty), cleanProgram: t((x) => x.cleanProgram) / Math.max(1, ty), meanProgramE: weeks ? t((x) => x.programE) / weeks : null };
+      }),
       refusalChecksByBand: checks, refusalsByBand: refs, wrestlerYearsByBand: Object.fromEntries(DB_BANDS.map((b) => [b, wweeks[b]! / 52])),
     },
   };

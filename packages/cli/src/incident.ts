@@ -11,7 +11,7 @@
  * request for this case and stops, then run again with the answer. `tick` is pure, so both runs see the same request.
  */
 import type { Constants } from '@payoff/constants';
-import { DEFAULT_HOOKS, byDelivery, generateWorld, reliabilityBand, tick, tieOf, troubleScore, trulyReliable, type Incident, type InboxItem, type MatchOutcome, type RecoveryPlan, type SimEvent, type SimHooks, type TickResult, type World } from '@payoff/engine';
+import { DEFAULT_HOOKS, byDelivery, checkRecoveryPlan, generateWorld, reliabilityBand, tick, tieOf, troubleScore, trulyReliable, type Fact, type Incident, type InboxItem, type MatchOutcome, type RecoveryPlan, type SimEvent, type SimHooks, type TickResult, type World } from '@payoff/engine';
 import { renderItem, type Directory } from '@payoff/media';
 import { runIdentity } from './run';
 
@@ -38,12 +38,15 @@ export function parseChoice(spec: string): Choice {
     else if (part === 'verify') plan.verify = true;
     else if (part !== 'none') throw new Error(`unknown choice "${part}" (fire, suspend:N, angle, right, verify, none, ai; combine with +)`);
   }
+  // Conflicting commands are refused, never silently resolved (Codex 0.7.0 review).
+  if (plan.verify && (plan.fire || plan.suspendWeeks > 0 || plan.storyAngle || plan.makeItRight)) throw new Error('"verify" defers the decision: it can\'t be combined with anything else');
+  if (plan.fire && plan.suspendWeeks > 0) throw new Error('fire or suspend, not both');
   return plan;
 }
 
 export const describePlan = (p: RecoveryPlan): string => {
   if (p.verify) return 'have the booker look into it first';
-  const town = p.fire ? 'firing him makes it right with the town for free' : p.makeItRight ? 'make it right with the town' : 'don\'t make it right with the town';
+  const town = p.fire ? 'with him gone the town needs no return show' : p.makeItRight ? 'make it right with the town' : 'don\'t make it right with the town';
   return [p.fire ? 'fire him' : null, p.suspendWeeks ? `suspend him ${p.suspendWeeks} weeks` : null, p.storyAngle ? 'turn it into a story angle' : null, town].filter(Boolean).join(', ');
 };
 
@@ -54,8 +57,12 @@ export interface IncidentResult {
   /** The forced case's ID, and every event the incident and decision weeks produced about it. */
   readonly incident: string | null;
   readonly caseEvents: readonly SimEvent[];
+  /** The facts disclosed about it. */
+  readonly caseFacts: readonly Fact[];
   /** Every decision request shown, in order. */
   readonly requests: readonly Incident[];
+  /** A choice the request didn't allow, if the session stopped on one. */
+  readonly rejected?: string;
 }
 
 const RULE = '─'.repeat(72);
@@ -100,11 +107,13 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
   }
   if (!incident || !incidentWeek) {
     say(`No wrestler with an outside past was booked to lose on a Monday in the year after week ${o.week}.`);
-    return { lines: out, found: false, incident: null, caseEvents: [], requests };
+    return { lines: out, found: false, incident: null, caseEvents: [], caseFacts: [], requests };
   }
   const id: string = incident;
   const mine = (e: SimEvent) => e.payload.incident === id;
   const caseEvents: SimEvent[] = incidentWeek.events.filter(mine);
+  /** What the office was told about this case: the outcome is rendered from these, not from raw events (Codex 0.7.0 review). */
+  const caseFacts: Fact[] = incidentWeek.facts.filter((f) => f.content.incident === id);
 
   const blown = incidentWeek.events.find((e) => e.type === 'match_result' && e.showId !== null && `${e.showId}/${String(e.payload.matchId)}` === id)!;
   const offender = (blown.payload.offenders as string[])[0]!;
@@ -118,7 +127,7 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
   show(w.inbox.filter((it) => it.incident === id));
   if (w.status !== 'running') {
     say('', 'The promotion folded at the end of that week. The case closed unanswered.');
-    return { lines: out, found: true, incident: id, caseEvents, requests };
+    return { lines: out, found: true, incident: id, caseEvents, caseFacts, requests };
   }
   const pending = w.pendingRecoveries.find((p) => p.incident === id)!;
 
@@ -140,9 +149,18 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
     say('', `YOUR DECISION (${cal(req.week)}, Monday morning)`, RULE);
     if (req.offenders.length) for (const x of req.offenders) say(`  ${nameNow(x)}'s record, as you know it: ${BAND_WORDS[req.reliability[x]!]}.`);
     else say(`  ${nameNow(offender)} is gone; only ${town} is left to answer.`);
-    say(`  On the roster and able to work: ${req.available}.`,
-      `  Options: fire · suspend:2–8 · angle · right (make it right with ${town})${req.canVerify ? ' · verify (have the booker look into it)' : ''}; combine with +.`);
-    const choice = await o.decide(ctx);
+    const opts = [req.legal.fire ? 'fire' : null, req.legal.suspendWeeks ? `suspend:${req.legal.suspendWeeks[0]}–${req.legal.suspendWeeks[1]}` : null, req.legal.storyAngle ? 'angle' : null, `right (make it right with ${town})`, req.legal.verify ? 'verify (have the booker look into it; alone)' : null].filter(Boolean);
+    say(`  On the roster and able to work: ${req.available}.`, `  Options: ${opts.join(' · ')}; combine with +.`);
+    // The request's legal actions are checked before the week runs; a refused choice is asked again (Codex 0.7.0 review).
+    let choice: Choice = 'ai';
+    let refusal: string | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { choice = await o.decide(ctx); } catch (e) { refusal = (e as Error).message; say(`  Not allowed: ${refusal}.`); continue; }
+      refusal = choice === 'ai' ? null : checkRecoveryPlan(req.legal, choice);
+      if (!refusal) break;
+      say(`  Not allowed: ${refusal}.`);
+    }
+    if (refusal) return { lines: out, found: true, incident: id, caseEvents, caseFacts, requests, rejected: refusal };
     let chosen: RecoveryPlan | null = null;
     const hook: SimHooks['recoveryDecision'] = (input) => {
       if (input.incident.id !== id) return DEFAULT_HOOKS.recoveryDecision(input);
@@ -151,19 +169,21 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
     };
     const r = step(w, { recoveryDecision: hook });
     caseEvents.push(...r.events.filter(mine));
+    caseFacts.push(...r.facts.filter((f) => f.content.incident === id));
     w = r.world;
     const plan = chosen as RecoveryPlan | null;
     say(`  ${choice === 'ai' ? 'The owner' : 'You'}: ${plan ? describePlan(plan) : 'nothing to decide'}.`);
     if (plan?.verify) show(w.inbox.filter((it) => it.incident === id && it.claim === 'recovery_deferred'));
   }
 
-  // Consequences of this case only, as the office would see them; the exact modifiers wait for the truth panel.
+  // Consequences of this case only, rendered from what the office was told; the exact modifiers wait for the truth panel.
   say('', 'WHAT HAPPENED', RULE);
-  for (const e of caseEvents) {
-    if (e.type === 'release') say(`  ${nameNow(e.payload.wrestlerId as string)} is released.`);
-    if (e.type === 'suspension') say(`  ${nameNow(e.payload.wrestlerId as string)} is suspended ${e.payload.weeks} weeks without pay.`);
-    if (e.type === 'recovery') say(`  ${town}: ${e.payload.fire || e.payload.makeItRight ? 'a free return show is promised.' : 'no return show.'}${e.payload.storyAngle ? ' The feud becomes a story angle.' : ''}`);
-    if (e.type === 'case_closed') say(`  The case closed: ${e.payload.reason === 'fold' ? 'the promotion folded' : String(e.payload.reason)}.`);
+  for (const f of caseFacts) {
+    const c = f.content;
+    if (f.claim === 'release') say(`  ${nameNow(f.subjects[0]!)} is released.`);
+    if (f.claim === 'suspension') say(`  ${nameNow(f.subjects[0]!)} is suspended ${c.weeks} weeks without pay.`);
+    if (f.claim === 'recovery') say(`  ${town}: ${c.fire ? 'with him gone, the town is satisfied; no return show needed.' : c.makeItRight ? 'a free return show is promised.' : 'no return show.'}${c.storyAngle ? ' The feud becomes a story angle.' : ''}`);
+    if (f.claim === 'case_closed') say(`  The case closed: ${c.reason === 'fold' ? 'the promotion folded' : String(c.reason)}.`);
   }
   show(w.inbox.filter((it) => it.incident === id && it.claim === 'locker_room_reaction'));
 
@@ -181,5 +201,5 @@ export async function runIncident(o: IncidentOptions): Promise<IncidentResult> {
   if (rec) say(`  ${town}'s goodwill: ${(rec.payload.popularity as number) > 0 ? '+' : ''}${rec.payload.popularity} popularity.`);
   if (reaction) say(`  The dressing room: ${reaction.payload.rawDeal} of ${reaction.payload.of} thought it a raw deal; the roster's loyalty ${(reaction.payload.loyalty as number) < 0 ? `fell ${-(reaction.payload.loyalty as number)} each (he was truly reliable)` : 'didn\'t suffer (he was truly unreliable)'}.`);
   else if (caseEvents.some((e) => e.type === 'release') && trulyReliable(d, c)) say(`  The dressing room said little, but the roster's loyalty fell ${c.UNJUST_FIRING_LOYALTY} each: he was truly reliable.`);
-  return { lines: out, found: true, incident: id, caseEvents, requests };
+  return { lines: out, found: true, incident: id, caseEvents, caseFacts, requests };
 }

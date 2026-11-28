@@ -106,7 +106,7 @@ describe('M1a review #4: the elite cut and the concentration verdict', () => {
 
   it('elite is exactly the top tenth by Prestige, ties broken by the lower seed', () => {
     // 20 seeds with a year-5 tentpole; seeds 18, 19 and 20 tie at the top, so exactly 18 and 19 are elite.
-    const runs = seeds(20, (s) => ({ tentpoles: [{ year: 5, prestigeBefore: s >= 18 ? 100 : s, fiveStars: s === 18 ? 2 : 0, matches: 6 }] }));
+    const runs = seeds(20, (s) => ({ tentpoles: [{ year: 5, prestigeBefore: s >= 18 ? 100 : s, fiveStars: s === 18 ? 2 : 0, matches: 6, mainFive: false }] }));
     const pc = aggregate(runs).metrics.find((m) => m.id === 'perfect_card')!;
     expect(pc.values.eligible).toBe(2);
     expect(pc.values.rate).toBe(0.5);
@@ -115,21 +115,25 @@ describe('M1a review #4: the elite cut and the concentration verdict', () => {
   const show = (mainFocus: number, mainStars: number, undercardMean: number) => ({ kind: 'big', year: 1, prestigeBefore: 0, mainFocus, mainStars, undercardMean });
   const conc = (runs: ReturnType<typeof seeds>) => aggregate(runs).metrics.find((m) => m.id === 'concentration')!;
 
-  it('meets only when both the 5★ rate and the undercard drop hold', () => {
-    // 20 concentrated shows, 2 with a 5★ main event (10%, in band); the undercard is no lower than unconcentrated shows.
-    const flat = seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 2), show(0.3, 3, 2)] }));
-    expect(conc(flat).status).toBe('misses');
-    const dropped = seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 1), show(0.3, 3, 2)] }));
-    expect(conc(dropped).status).toBe('meets');
-    const tooMany = seeds(20, (s) => ({ bigShows: [show(1, s <= 10 ? 5 : 3, 1), show(0.3, 3, 2)] }));
-    expect(conc(tooMany).status).toBe('misses');
+  it('concentration is unavailable in live runs under O98, with a note saying why (Codex 0.7.0 review)', () => {
+    for (const runs of [seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 1), show(0.3, 3, 2)] })), seeds(20, () => ({ bigShows: [show(1, 5, 1)] }))]) {
+      const m = conc(runs);
+      expect(m.status).toBe('unavailable');
+      expect(m.note).toMatch(/O98.*paired same-card experiment/);
+    }
   });
 
-  it('without an unconcentrated show to compare against, the verdict is unavailable', () => {
-    const lone = seeds(20, (s) => ({ bigShows: [show(1, s <= 2 ? 5 : 3, 1)] }));
-    const m = conc(lone);
-    expect(m.status).toBe('unavailable');
-    expect(m.note).toMatch(/no unconcentrated big show/);
+  it('the peak counts a 5★ anywhere on the card; the main event is reported beside it (Codex 0.7.0 review)', () => {
+    // 20 seeds, year 5: seeds 19 and 20 are elite (top tenth). Seed 20: a 5★ semi only. Seed 19: a 5★ main only.
+    // Ordinary seeds 1–3: a 5★ main and semi (a perfect card, seed 1), a 5★ semi (seed 2), nothing else.
+    const t = (s: number) => ({ year: 5, prestigeBefore: s, matches: 6, ...(s === 20 ? { fiveStars: 1, mainFive: false } : s === 19 ? { fiveStars: 1, mainFive: true } : s === 1 ? { fiveStars: 2, mainFive: true } : s === 2 ? { fiveStars: 1, mainFive: false } : { fiveStars: 0, mainFive: false }) });
+    const ms = aggregate(seeds(20, (s) => ({ tentpoles: [t(s)] }))).metrics;
+    const get = (id: string) => ms.find((m) => m.id === id)!.values;
+    expect(get('tentpole_five')).toMatchObject({ rate: 1, eligible: 2 }); // both elite cards had a 5★ somewhere
+    expect(get('tentpole_five_main')).toMatchObject({ elite: 0.5, ordinary: 1 / 18 }); // only seed 19's was the main; seed 1's among ordinary
+    expect(get('tentpole_five_ordinary')).toMatchObject({ rate: 2 / 18, n: 18 });
+    expect(get('perfect_card')).toMatchObject({ rate: 0 });
+    expect(get('perfect_card_ordinary')).toMatchObject({ rate: 1 / 18 });
   });
 });
 

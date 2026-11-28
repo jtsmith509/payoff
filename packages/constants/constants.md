@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `20399055652557c158763e8794cdf495758b9702b239ff047d6fd98e8d833d4e`
+Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c7`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -122,6 +122,7 @@ Constants hash: `20399055652557c158763e8794cdf495758b9702b239ff047d6fd98e8d833d4
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
 | `TENTPOLE_BUILD_MONTHS` | 2 | 7.2 (O98) | [CAL] | [0, 11] integer | Months before the December tentpole in which the booker saves programs for it: no blowoffs on those months' big shows. |
+| `TENTPOLE_SAVED_FEUDS` | 2 | 7.2 (O100) | [CAL] | [0, 6] integer | At most this many feuds the booker saves for the December tentpole (only feuds that can reach it without going stale; the rest blow off on schedule). |
 | `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
 | `CONTACT_HONESTY_MEAN` | 60 | 9 (O91) | [CAL] | [0, 100] | Mean honesty of an outside promoter: the chance, ×1/100, that his account of a wrestler is the truth rather than his stake talking. |

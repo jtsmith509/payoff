@@ -38,7 +38,12 @@ export interface SeedObservations {
   readonly completedMatches: number;
   readonly noContests: number;
   readonly fiveStarMatches: number;
-  readonly tentpoles: Array<{ year: number; prestigeBefore: number; fiveStars: number; matches: number }>;
+  readonly tentpoles: Array<{ year: number; prestigeBefore: number; fiveStars: number; matches: number; mainFive: boolean }>;
+  /** Completed 5★ matches by card kind (Codex 0.7.0 review: where the tail is). */
+  readonly fiveStarsByKind: Record<'loop' | 'big' | 'tentpole', number>;
+  /** By calendar month (index 0 = January), summed over the run: blowoffs, promos that ran, clean finishes in program
+   *  matches, and running programs' heat exponent E (sum and count of program-weeks) [the October–December build, O98, O100]. */
+  readonly byMonth: Array<{ blowoffs: number; promos: number; cleanProgram: number; programE: number; programWeeks: number }>;
   readonly bigShows: Array<{ kind: string; year: number; prestigeBefore: number; mainFocus: number; mainStars: number | null; undercardMean: number | null }>;
   readonly refusalChecks: Record<DbBand, number>;
   readonly refusals: Record<DbBand, number>;
@@ -94,6 +99,7 @@ export class SeedCollector {
     this.o = {
       identity: world0.identity, variant, archetype: p.staff.owner.archetype, competentOwner: isCompetentOwner(world0.characters[p.staff.owner.id]!),
       loopStarsHist: new Array<number>(21).fill(0), completedMatches: 0, noContests: 0, fiveStarMatches: 0, tentpoles: [], bigShows: [],
+      fiveStarsByKind: { loop: 0, big: 0, tentpole: 0 }, byMonth: Array.from({ length: 12 }, () => ({ blowoffs: 0, promos: 0, cleanProgram: 0, programE: 0, programWeeks: 0 })),
       refusalChecks: bands(), refusals: bands(), wrestlerWeeks: bands(), calledBluffs: 0, doubleCrosses: 0, unannouncedBlownFinishes: 0,
       careers: [], arrivals: {}, signings: {}, unsignedExpiries: 0, occupancy: {}, blowoffs: [], blowoffExponents: [], programEnds: [],
       topStarPower: [], mainEventShare: [], popularityYearEnd: [], popularityAfterIncident: this.pendingPop, rosterShortages: 0, cancelledShows: 0,
@@ -116,7 +122,7 @@ export class SeedCollector {
       if (p.finish === 'no_contest') o.noContests++;
       else {
         o.completedMatches++;
-        if (p.starsDisplay === 5) o.fiveStarMatches++;
+        if (p.starsDisplay === 5) { o.fiveStarMatches++; o.fiveStarsByKind[p.cardKind as 'loop' | 'big' | 'tentpole']++; }
         if (p.cardKind === 'loop' && p.starsDisplay !== null) { o.loopStarsHist[Math.round(p.starsDisplay * 4)]!++; this.yearStars.push(p.starsDisplay); }
       }
       if (p.position === 'main') { for (const id of e.participants) this.mainCounts.set(id, (this.mainCounts.get(id) ?? 0) + 1); this.mainTotal++; }
@@ -127,13 +133,23 @@ export class SeedCollector {
       }
     }
     for (const e of of('blown_finish')) if (!dcMatches.has(`${e.day}|${e.payload.matchId as string}`)) o.unannouncedBlownFinishes++;
+    // the month's build: blowoffs, promos, clean finishes in program matches, and running programs' heat
+    const mo = o.byMonth[cal.month - 1]!;
+    mo.blowoffs += of('blowoff').length;
+    mo.promos += of('segment').filter((e) => e.payload.ran).length;
+    for (const e of of('match_result')) {
+      if (e.payload.finish !== 'clean') continue;
+      const [a, b] = e.participants as [string, string];
+      if (before.relationships.some((x) => x.program && ((x.a === a && x.b === b) || (x.a === b && x.b === a)))) mo.cleanProgram++;
+    }
+    for (const rel of after.relationships) if (rel.program && rel.heat) { mo.programE += rel.heat.exponent; mo.programWeeks++; }
     // big shows: concentration and the tentpole
     for (const [cardId, ms] of bigCards) {
       const kind = r.summary.cards.big?.id === cardId ? r.summary.cards.big.kind : 'big';
       const main = ms.find((m) => m.index === m.count - 1);
       const under = ms.filter((m) => m !== main && m.stars !== null).map((m) => m.stars!);
       o.bigShows.push({ kind, year: cal.year, prestigeBefore: r.summary.prestigeBefore, mainFocus: main?.focus ?? 0, mainStars: main?.stars ?? null, undercardMean: under.length ? under.reduce((a, b) => a + b, 0) / under.length : null });
-      if (kind === 'tentpole') o.tentpoles.push({ year: cal.year, prestigeBefore: r.summary.prestigeBefore, fiveStars: ms.filter((m) => m.stars === 5).length, matches: ms.length });
+      if (kind === 'tentpole') o.tentpoles.push({ year: cal.year, prestigeBefore: r.summary.prestigeBefore, fiveStars: ms.filter((m) => m.stars === 5).length, matches: ms.length, mainFive: main?.stars === 5 });
       // heat at each planned blowoff (start-of-week heat, as the match saw it)
       for (const m of ms.filter((x) => x.booked.blowoff)) {
         const rel = before.relationships.find((x) => (x.a === m.pair[0] && x.b === m.pair[1]) || (x.a === m.pair[1] && x.b === m.pair[0]));

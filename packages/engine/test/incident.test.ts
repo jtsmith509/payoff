@@ -275,3 +275,18 @@ describe('random streams and replay', () => {
     expect(worldHash(y.world)).toBe(worldHash(x.world));
   });
 });
+
+describe('legal actions on the request (Codex 0.7.0 review)', () => {
+  it('the request says what is allowed, and the engine refuses anything else', async () => {
+    const { checkRecoveryPlan } = await import('../src');
+    const a = step(setup({ doBusiness: 45, contacts: office(0, 'grudge') }), { resolveMatch: crossOn() });
+    const seen: Incident[] = [];
+    step(a.world, { recoveryDecision: byCase({}, seen) });
+    const req = seen[0]!;
+    expect(req.legal).toEqual({ fire: true, suspendWeeks: [C.SUSPENSION_WEEKS_MIN, C.SUSPENSION_WEEKS_MAX], storyAngle: true, verify: true });
+    expect(checkRecoveryPlan(req.legal, plan({ verify: true, fire: true }))).toMatch(/can't be combined/);
+    expect(checkRecoveryPlan(req.legal, plan({ suspendWeeks: 9 }))).toMatch(/2–8 weeks/);
+    expect(checkRecoveryPlan(req.legal, plan({ fire: true, makeItRight: true }))).toBeNull();
+    expect(() => step(a.world, { recoveryDecision: byCase({ [req.id]: plan({ verify: true, fire: true }) }) })).toThrow(/illegal recovery plan/);
+  });
+});
