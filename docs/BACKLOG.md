@@ -94,3 +94,14 @@ The audit's main finding: Payoff models the economics of touring but not how a t
 - **What the owner never sees:** exact ceilings, private thoughts, hidden relationships, unseen incidents, the probabilities the simulation used. Star ratings, if shown in playtests, are labelled as game feedback and kept off the in-world sports page.
 - **The web build renders the owner's view from the start** (item 5), with diagnostic truth available to developers only.
 - **Event fields still to add when their systems arrive:** public announcements and corrections (before news depends on them), offers, references, official notices and obligations; billed identity on the date, so old articles keep the right ring name.
+
+## 8. Towns and venues with letter grades and character (raised 2026-11-28)
+
+Every town and every venue gets letter-graded attributes and a few distinguishing characteristics, generated so territories differ: a legendary venue in a small town, a hot wrestling town with a cramped hall, a big city with a dead building. Part of the joy is **discovering** what your territory holds, and what a great venue lets you do even with an ordinary roster.
+
+- **Towns (graded):** size, wrestling appetite (how hot the town runs), spending power, media (a paper that covers wrestling, a radio or TV footprint, O90), rival attractions, and travel distance in the loop.
+- **Venues (graded):** capacity, atmosphere (how much the building lifts a crowd and a match), prestige or legend (history, past great nights), acoustics and sightlines, rent terms and the operator's goodwill (the date agreement, backlog item 6), condition, and availability (other bookings that compete for your dates).
+- **Characteristics:** short tags with mechanical effects, e.g. "the old armory where the crowd sits on top of the ring" (a match-quality lift), "a legendary building" (draws on its name; Prestige grows faster), "a fight town" (loves brawls, punishes dull finishes), "a fickle crowd" (buzz swings wider), "the operator's nephew wrestles" (strings attached).
+- **Discovery:** grades are revealed through play (the town and the venue as estimates that tighten with shows run there, like the fog of war on wrestlers), so finding out your small-town hall is a legendary building is a moment.
+- **Hooks in M1a:** towns already have population, capacity, buzz and popularity (§5); venue atmosphere could feed match quality (a build or booth-like multiplier, §4.6) and the draw (appeal, §5.2); the per-town goodwill and the Codex audit's "keep a town's date" loop (backlog item 6) are the natural home for operators and rent terms; the name generator (item 3) supplies venue names.
+- **Design questions:** how many attributes are worth showing; how big a venue's edge may be against the roster's (a great building should matter, never decide); whether venues change over time (a fire, a renovation, a new operator); whether a promotion can move a town to a better venue, and at what cost.
