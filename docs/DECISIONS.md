@@ -9,11 +9,13 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D81–D84 (step 13, calibration metric definitions).** Each is implemented as its provisional rule in `packages/harness/src/aggregate.ts` and tested; they change what the report counts, not the simulation.
+**Open items: none.** Everything raised through step 13 has been decided by the designer (2026-11-27 and 2026-11-28). M1a's build steps are complete; tuning with the calibration report is the next phase.
 
-### Open: step 13 items
+### Decided by the designer: step 13 items (2026-11-28)
 
-**D81. Pass bands for qualitative targets** — §11.2 states several targets in words. **Provisional:**
+All four confirmed the provisional definitions as built.
+
+**D81. Pass bands for qualitative targets** — §11.2 states several targets in words. **Decision:** as built.
 - "a few refusals per year per territory" = 1–6 a year;
 - "≈ 15%" of signed "other" recruits = 10–20%;
 - "≈ +25% quality / +45% draw" = within ±10 / ±15 points;
@@ -22,21 +24,21 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 - "weak owners can fold in 5–15 years" = at least one weak owner folds in years 5–15;
 - "E drops ≥ 50% after a blowoff" = at least 95% of blowoffs (see D83).
 
-*Alternative:* tighter or looser bands, set by the designer per target.
+*Alternative:* tighter or looser bands, set by the designer per target. → override O79.
 
-**D82. Career cohorts** — §11.2, brief §7a. **Provisional:**
+**D82. Career cohorts** — §11.2, brief §7a. **Decision:** as built.
 - A career starts when the owner signs him. The starting veterans' careers are excluded from career length, since they began before the run.
 - Career length to retirement uses Kaplan–Meier with retirement as the event; departures, releases, folds and careers still active at the horizon are censored. Career length to any exit is reported alongside, and the exits are counted by kind.
-- An "other" recruit "reaches top-quartile Star Power" if at any week's end he is in the top quarter of the active roster by Star Power (and above 0).
+- An "other" recruit "reaches top-quartile Star Power" if at any week's end he is in the top quarter of the active roster by Star Power (and above 0). → override O80.
 
-**D83. Reading the heat targets** — §11.2 "pre-blowoff lift ≈ +25% quality / +45% draw at B ≈ 1.10; post-blowoff E drops ≥ 50%". **Provisional:**
+**D83. Reading the heat targets** — §11.2 "pre-blowoff lift ≈ +25% quality / +45% draw at B ≈ 1.10; post-blowoff E drops ≥ 50%". **Decision:** as built.
 - *Lift:* computed from each planned blowoff's start-of-week Heat: heat_mult − 1 for quality, Heat^0.69 − 1 for draw. Pairs with B in [1.08, 1.12] are the comparison set.
-- *Drop:* the share of the built-up E the blowoff spends (the engine's `reset`). The week's buildup comes before the spend (brief §3a), so against the week's opening E the ratio reads 0.52. Every blowoff spends at least half of what it has.
+- *Drop:* the share of the built-up E the blowoff spends (the engine's `reset`). The week's buildup comes before the spend (brief §3a), so against the week's opening E the ratio reads 0.52. Every blowoff spends at least half of what it has. → override O81.
 
-**D84. Elite and concentrated shows** — §11.2 and brief §7a. **Provisional:**
+**D84. Elite and concentrated shows** — §11.2 and brief §7a. **Decision:** as built.
 - "Elite" = the top decile of Prestige among seeds in that year, year ≥ 5, measured before the show. The same cut marks elite big shows for the concentration measure.
 - "Concentrated" = a big or tentpole card whose main event got ≥ 80% of the focus share.
-
+ → override O82.
 
 ### Decided by the designer: step 11 items (2026-11-28)
 

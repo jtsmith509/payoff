@@ -3,6 +3,9 @@
  * §7a). Every metric carries its target, the measured value, its counts and
  * denominators, and a status: meets, misses, reported (no numeric target) or
  * unavailable (with the reason). Pure.
+ *
+ * Definitions: pass bands [override O79], career cohorts [override O80], heat
+ * readings [override O81], elite and concentrated shows [override O82].
  */
 import { DB_BANDS, type Career, type SeedObservations } from './collect';
 
