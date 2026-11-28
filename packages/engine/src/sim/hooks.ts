@@ -7,6 +7,7 @@ import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
 import { resolveMatchModel } from '../match/resolve';
 import { attendanceModel } from '../econ/attendance-model';
+import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
 
 /**
  * Pluggable parts of the weekly tick. Step 2 builds the timing contract (brief
@@ -20,8 +21,8 @@ import { attendanceModel } from '../econ/attendance-model';
  * | refusalCheck          | step 9      | §4.12 refusal logit + owner responses   |
  * | attendance            | built (6)   | §5.2–5.3 appeal and demand: `attendanceModel` |
  * | resolveMatch          | built (5)   | §4 four-phase match: `resolveMatchModel` |
- * | rollInjuries          | step 7      | §6.4 injury roll (charged nightly, O3)  |
- * | weeklyLongevityDrift  | step 7      | §6.4 weekly update without injury (O3)  |
+ * | rollInjuries          | built (7)   | §6.4 injury roll (charged nightly, O3)  |
+ * | weeklyLongevityDrift  | built (7)   | §6.4 weekly update without injury (O3)  |
  *
  * Each hook receives only what it may see: AI hooks get a view of public
  * information, resolvers get the week's frozen inputs. Each gets its own named
@@ -38,6 +39,10 @@ export interface FrozenWrestler {
   readonly charisma: number;
   readonly promoterLoyalty: number;
   readonly doBusiness: number;
+  /** Trait value, for the injury chance. */
+  readonly constitution: number;
+  /** Nights worked in the previous four completed weeks (spec §6.4 injury chance). */
+  readonly nightsLast4: number;
 }
 
 /** Values frozen at the start of the week and read by every night (brief §3a). */
@@ -115,6 +120,41 @@ export interface AttendanceResult {
   readonly demand?: number;
 }
 
+export interface InjuryContext {
+  readonly constants: Constants;
+  readonly match: MatchBooking;
+  readonly outcome: MatchOutcome;
+  readonly night: NightPlan;
+  readonly frozen: FrozenWeek;
+  readonly rng: RngSource;
+}
+
+/**
+ * The §6.4 injury roll for one match: for each wrestler, in match order, two
+ * floats (the chance, then the drop U(4, 16)), always drawn.
+ */
+export function rollInjuriesModel(ctx: InjuryContext): Array<{ wrestlerId: string; drop: number }> {
+  const out: Array<{ wrestlerId: string; drop: number }> = [];
+  for (const id of ctx.match.wrestlers) {
+    const fw = ctx.frozen.wrestlers[id];
+    if (!fw) throw new Error(`rollInjuriesModel: no frozen state for ${id}`);
+    const u = ctx.rng.nextFloat();
+    const v = ctx.rng.nextFloat();
+    if (u < injuryChance(fw.nightsLast4, fw.constitution, ctx.constants)) out.push({ wrestlerId: id, drop: injuryDrop(v) });
+  }
+  return out;
+}
+
+/** One wrestler's week for the weekly Longevity update (spec §6.4). */
+export interface LongevityContext {
+  readonly constants: Constants;
+  readonly wrestler: WrestlerState;
+  readonly ageYears: number;
+  readonly matches: readonly LongevityMatch[];
+  readonly nightsWorked: number;
+  readonly rng: RngSource;
+}
+
 export interface SimHooks {
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: { calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
@@ -125,11 +165,11 @@ export interface SimHooks {
   /** Each match: what happened (spec §4). Streams: match (noise), ai (decisions). */
   resolveMatch(input: MatchContext): MatchOutcome;
   /** After each match: injuries, as Longevity drops. Stream: longevity. */
-  rollInjuries(input: { match: MatchBooking; outcome: MatchOutcome; night: NightPlan; frozen: FrozenWeek; rng: RngSource }): ReadonlyArray<{ wrestlerId: string; drop: number }>;
+  rollInjuries(input: InjuryContext): ReadonlyArray<{ wrestlerId: string; drop: number }>;
   /** Mid-week: pick a substitute from one fallback tier (O4), or null to try the next tier. Stream: ai. */
   chooseSubstitute(input: { match: MatchBooking; outId: string; tier: 'opposite' | 'any'; candidates: readonly SubCandidate[]; view: BookerView; rng: RngSource }): string | null;
-  /** End of week, after the fold check: Longevity drift (no injury term, O3). Stream: longevity. */
-  weeklyLongevityDrift(input: { wrestler: WrestlerState; nightsWorked: number; rng: RngSource }): number;
+  /** End of week, after the fold check: the change in Longevity (no injury term, O3). Stream: longevity. */
+  weeklyLongevityDrift(input: LongevityContext): number;
 }
 
 /** A stand-in resolver for tests: the booked result, no stars, no choices. */
@@ -144,7 +184,7 @@ export const DEFAULT_HOOKS: Omit<SimHooks, 'bookCards'> = {
   refusalCheck: () => ({ refused: false }),
   attendance: (ctx) => attendanceModel(ctx),
   resolveMatch: (ctx) => resolveMatchModel(ctx),
-  rollInjuries: () => [],
+  rollInjuries: (input) => rollInjuriesModel(input),
   chooseSubstitute: ({ candidates }) => candidates[0]?.id ?? null,
-  weeklyLongevityDrift: () => 0,
+  weeklyLongevityDrift: (ctx) => longevityWeek({ longevity: ctx.wrestler.longevity, longevityStart: ctx.wrestler.longevityStart, ageYears: ctx.ageYears, physicality: ctx.wrestler.grades.physicality.value, matches: ctx.matches, nightsWorked: ctx.nightsWorked }, ctx.rng.normal(), ctx.constants).next - ctx.wrestler.longevity,
 };

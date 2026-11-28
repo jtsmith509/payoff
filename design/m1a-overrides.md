@@ -87,7 +87,7 @@ A new override needs the designer's confirmation and a version bump of this file
 
 **O29. Debut alignment band (D31).** Each debut takes the side with the higher announcer estimate (ties toward 50/50). A batch outside 40–60% faces flips its smallest-margin wrestlers from the majority side until inside. A single debut that would breach the band takes the other side.
 
-**O30. Veteran Star Power until step 7 (D32).** Veterans start at 0 Star Power until the O9 warm-up exists. Card rank for O9 = mean of Physicality, Persona, Storytelling and the active alignment grade; percentile = rank / (n − 1).
+**O30. Veteran card rank (D32).** Card rank for O9 = mean of Physicality, Persona, Storytelling and the active alignment grade; percentile = rank / (n − 1). (The interim "0 Star Power until step 7" lapsed when step 7 built the O9 warm-up.)
 
 
 ## Relationships (v4)

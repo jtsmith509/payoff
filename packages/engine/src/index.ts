@@ -41,3 +41,4 @@ export * from './match/resolve';
 export * from './econ/draw';
 export * from './econ/town';
 export * from './econ/attendance-model';
+export * from './dev/ratings';

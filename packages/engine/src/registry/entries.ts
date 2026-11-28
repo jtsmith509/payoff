@@ -25,6 +25,7 @@ import { generateEntry } from '../gen/character';
 import { deriveStaffEntry, deriveWrestlerEntry } from '../gen/derive';
 import { startingWorldEntry } from '../gen/world';
 import { agingEntry, devEntry } from '../dev/development';
+import { doBusinessEntry, injuryEntry, longevityEntry, loyaltyEntry, payoffEntry, prestigeEntry, starPowerEntry } from '../dev/ratings';
 import { debutAlignmentEntry } from '../ai/announcer';
 import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/quality';
 import { cooperationEntry } from '../match/dilemma';
@@ -49,7 +50,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
   ),
-  '6 Development & Ratings': group(devEntry, injuryUnavailableEntry),
+  '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
   '7 AI Decision Rules': group(cardLegalEntry, debutAlignmentEntry),
   '12 Definitions': group(priceValidEntry),
 };
