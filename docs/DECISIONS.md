@@ -162,6 +162,12 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - (d) keep the spec targets as an open miss.
 - **Decision: (a).** → override O98.
 
+**D96. Scale the occasion lift with Prestige** (2026-11-28) — tried in T7, *superseded by D97 before adoption*.
+
+**D97. The occasion lift comes from an event budget** — O98; T7; Codex's 0.7.0 review. Codex's review called Prestige self-feeding and asked for the December booking to be fixed before the lift is retuned.
+- *Options:* (a) keep the Prestige ramp and retune it after the booking fixes (recommended); (b) a flat ×1.3 during the fixes, then decide the driver; (c) tie the lift to a separately funded tentpole budget the owner chooses to spend, so the lift is earned and accounted for.
+- **Decision: (c)**, designed after the booking fixes. Until then `main` keeps O98's flat ×1.3. The event budget needs its own design: how much the owner may spend, what it buys, and how its benefit relates to the production share already in BUILD (Codex). → designer items to come.
+
 ### Decided by the designer: the owner-prototype review (2026-11-28)
 
 **D93. What a wrestler's reliability really is** — O92, O94. Codex showed that the owner's band settled the question outside the middle: "reliable" and "trouble" were cut from the same number that defined the truth, so calls and findings only mattered for Do Business 40–60. Worse, letting the finding override the record made the Old-Schooler fire a truly reliable man 25% of the time after a hostile call.
@@ -260,6 +266,25 @@ Codex audited the design and M1a against the territory era and against how infor
   (52 elite tentpoles per variant: about ±6 points.)
 - *Decision (D95):* preparation plus a ×1.3 occasion, with the peak target retargeted to a 5★ match at 20–35% of elite tentpoles (under 5% for ordinary ones). The perfect card becomes a rare legend, reported, not targeted. → override O98.
 - *The path to perfect cards* is talent: elite workers at the 75–80 the spec's fixture assumed. That is a development and ceilings question for a later round.
+
+**T7. Scaling the occasion lift with Prestige** (I104's open item; 2026-11-28; *not adopted*: superseded by D97).
+- *Problem:* with a flat ×1.3, ordinary tentpoles had a 5★ match 6.0% of the time (target under 5%).
+- *Tried (D96):* a ramp, lift = 1 + 0.3 × clamp((Prestige − 2,500)/1,800, 0, 1). Prestige at tentpoles (20 seeds, years 5–30): p10 2,388, median 3,306, p90 4,136; it grows through a run.
+- *Experiments* (40 seeds × 30 years, 104 elite tentpoles each, about ±4 points):
+
+  | Ramp and maximum lift | Elite ≥ one 5★ | Ordinary ≥ one 5★ | Elite perfect | Ordinary ≥ 4★ |
+  |---|---|---|---|---|
+  | Flat ×1.3 (0.7.0) | 23.1% | 6.2% | 0.0% | 3.77% |
+  | 2,500 → 4,300, ×1.3 | 24.0% | 4.2% | 3.8% | 4.01% |
+  | 2,000 → 4,300, ×1.3 | 23.1% | 4.2% | 4.8% | 3.82% |
+  | 3,000 → 4,500, ×1.4 | 33.7% | 4.4% | 4.8% | 3.98% |
+  | 2,500 → 4,300, ×1.4 | 32.7% | 5.8% | 7.7% | 3.77% |
+  | 2,000 → 4,000, ×1.35 | 35.6% | 5.9% | 4.8% | 3.86% |
+  | 2,500 → 4,300, ×1.5 | 34.6% | 9.7% | 6.7% | 3.73% |
+  | 3,000 → 4,500, ×1.5 | 39.4% | 7.8% | 4.8% | 3.82% |
+
+- *Confirmation* of 2,500 → 4,300 at ×1.3 (100 seeds, engine 0.8.0 on branch `occasion-prestige`): elite 24.2% (63 of 260), ordinary 3.1% (72 of 2,340), elite perfect cards 3.1%. Both targets met.
+- *Not adopted:* Codex's 0.7.0 review warned that Prestige is a self-feeding driver (5★ matches already raise Prestige) and that the December booking itself needs fixing first. The designer chose to tie the lift to an event budget instead (D97). The ramp stays on its branch as a record; `main` keeps O98's flat ×1.3 during the booking fixes.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
