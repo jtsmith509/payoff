@@ -44,6 +44,8 @@ export function estimateValue(trueValue: number, rec: EstimateRecord, skill01: n
  */
 export class EstimateBook {
   private readonly recs: Map<string, EstimateRecord>;
+  /** True once a record is added: the snapshot must be re-sorted. Existing keys keep their (sorted) order. */
+  private added = false;
   constructor(initial: Readonly<Record<string, EstimateRecord>>, private readonly rng: RngSource) {
     this.recs = new Map(Object.entries(initial));
   }
@@ -54,6 +56,7 @@ export class EstimateBook {
     if (!r) {
       r = { e: this.rng.normal(), nObs: 0 };
       this.recs.set(key, r);
+      this.added = true;
     }
     return r;
   }
@@ -62,9 +65,24 @@ export class EstimateBook {
     return estimateValue(trueValue, this.record(observer, target, attribute), skill01);
   }
 
-  /** Snapshot sorted by key, for the world state. */
+  /**
+   * Add observations: every record whose target worked gains that many matches
+   * seen (n_obs). In M1a every observer sees every match the promotion runs
+   * [provisional D42].
+   */
+  observe(matchesWorked: Readonly<Record<string, number>>): void {
+    for (const [key, r] of this.recs) {
+      const target = key.slice(key.indexOf('|') + 1, key.lastIndexOf('|'));
+      const n = matchesWorked[target];
+      if (n) this.recs.set(key, { e: r.e, nObs: r.nObs + n });
+    }
+  }
+
+  /** Snapshot sorted by key, for the world state (assumes the initial records were in key order, as every snapshot is). */
   toRecord(): Record<string, EstimateRecord> {
-    return Object.fromEntries([...this.recs.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    const entries = [...this.recs.entries()];
+    if (this.added) entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return Object.fromEntries(entries);
   }
 }
 

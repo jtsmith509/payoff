@@ -33,3 +33,8 @@ export * from './ai/announcer';
 export * from './sim/phases';
 export * from './rel/relationships';
 export * from './rel/employment';
+export * from './match/quality';
+export * from './match/dilemma';
+export * from './match/booth';
+export * from './match/allocation';
+export * from './match/resolve';

@@ -3,7 +3,7 @@
 Deterministic, headless TypeScript simulation of a 1950s wrestling territory.
 Source documents are in `/design`, in order of precedence: `m1a-overrides.md` (the designer's
 confirmed rulings), formula spec v0.3 (behavior), build brief v1.1 (implementation), design doc v0.9 (intent).
-Status: **build steps 0–4 complete** (scaffold, core, one complete week with the ledger, world generation, relationships).
+Status: **build steps 0–5 complete** (scaffold, core, one complete week with the ledger, world generation, relationships, the match).
 
 ```
 pnpm install

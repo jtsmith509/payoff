@@ -7,7 +7,7 @@
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION,
-  PLACEHOLDER_HOOKS,
+  DEFAULT_HOOKS,
   RULESET_VERSION,
   cents,
   createWorld,
@@ -136,7 +136,7 @@ export function pairingBooker(maxMatches = 6): SimHooks['bookCards'] {
 
 export function hooks(overrides: Partial<SimHooks> = {}): SimHooks {
   return {
-    ...PLACEHOLDER_HOOKS,
+    ...DEFAULT_HOOKS,
     bookCards: pairingBooker(),
     attendance: ({ town }) => FIXED_ATTENDANCE[town.id] ?? 0,
     ...overrides,

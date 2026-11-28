@@ -117,6 +117,26 @@ export const CONSTANT_SCHEMA = {
   HEAT_E_MAX: { section: '3.2', cal: true, description: 'Asymptote of the heat exponent E: buildup shrinks as E nears it.', min: 0.01, max: 100 },
   HEAT_R_MIN: { section: '3.2', cal: false, description: 'Minimum share of heat a planned blowoff spends, before the finish factor.', min: 0, max: 1 },
   MAX_RUN: { section: '3.2', cal: false, description: 'Weeks a program can run without a blowoff before it goes stale.', min: 1, max: 520, integer: true, unit: 'weeks' },
+
+  // ---- §4 matches --------------------------------------------------------------
+  STAR_MID: { section: '4.8', cal: true, description: 'Match quality M_out at the midpoint of the star curve (2.65★).', min: 0, max: 10 },
+  STAR_WIDTH: { section: '4.8', cal: true, description: 'Width of the star curve: smaller is steeper.', min: 0.001, max: 10 },
+  FIVE_STAR_DISPLAY_THRESHOLD: { section: '4.8', cal: false, description: 'Unrounded stars at which a match displays as 5★ and counts as a five-star match.', min: 0, max: 5, override: 'O10' },
+  HEAT_MULT_EXP: { section: '4.6', cal: true, description: 'Exponent turning Heat into the match-quality multiplier (Heat ^ exp).', min: 0, max: 5 },
+  COOP_BETA_0: { section: '4.4', cal: true, description: 'Intercept of the cooperation logit.', min: -20, max: 20 },
+  COOP_PHASE_BIAS_OPENING: { section: '4.4', cal: true, description: 'Cooperation-logit bias in the opening.', min: -20, max: 20 },
+  COOP_PHASE_BIAS_HEAT: { section: '4.4', cal: true, description: 'Cooperation-logit bias in the heat/control phase.', min: -20, max: 20 },
+  COOP_PHASE_BIAS_COMEBACK: { section: '4.4', cal: true, description: 'Cooperation-logit bias in the comeback.', min: -20, max: 20 },
+  COOP_PHASE_BIAS_FINISH: { section: '4.4', cal: true, description: 'Cooperation-logit bias at the finish (large: unannounced double-crosses are extremely rare).', min: -20, max: 40 },
+  COOP_W_EGO: { section: '4.4', cal: false, description: 'Cooperation-logit weight on low Ego: (50 − Ego)/50.', min: -20, max: 20 },
+  COOP_W_AFFINITY: { section: '4.4', cal: false, description: 'Cooperation-logit weight on Affinity toward the opponent: (A − 50)/50.', min: -20, max: 20 },
+  COOP_W_MEMORY: { section: '4.4', cal: false, description: 'Cooperation-logit weight on remembered opponent cooperation: (C − 0.5) × 2.', min: -20, max: 20 },
+  COOP_W_LOYALTY: { section: '4.4', cal: false, description: 'Cooperation-logit weight on Promoter Loyalty: (PL − 50)/50.', min: -20, max: 20 },
+  COOP_W_LOCKER_ROOM: { section: '4.4', cal: false, description: "Cooperation-logit weight on the booker's Locker Room Mgmt: (LRM − 50)/50.", min: -20, max: 20 },
+  COOP_W_TEMPTATION: { section: '4.4', cal: false, description: 'Cooperation-logit weight on temptation (the Ego-scaled gain from competing).', min: -20, max: 20 },
+  ANNOUNCER_LOGIT_SCALE: { section: '4.5', cal: false, description: 'Scale of the announcer\'s call/sell logit.', min: 0, max: 100 },
+  PROMO_VALUE: { section: '4.5', cal: true, description: 'Value to the announcer of selling the promotion in one phase (gain_sell = 0.2 × PROMO_VALUE) [derived, D13].', min: 0, max: 1000 },
+  QUALITY_SCALE: { section: '4.5', cal: true, description: 'Weight the announcer puts on the match-quality gain of calling a phase [derived, D13].', min: 0, max: 100000 },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;

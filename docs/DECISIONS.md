@@ -9,9 +9,48 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 4 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: D38–D45** (raised in step 5; provisional rules are in place and tested). Everything through step 4 has been decided by the designer (2026-11-27 and 2026-11-28).
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
+
+### Open: raised in step 5 (provisional rules in place)
+
+**D38. Optimal match length and position multiplier by slot** — spec §4.6. *Affects every match's quality.*
+- Ambiguity: t_opt is given only as "opener 8 → main 20 min"; the position multiplier has five steps (opener, lower, middle, semi, main) for six slots.
+- Provisional: t_opt is evenly spaced by slot (opener 8, 5th 10.4, 4th 12.8, 3rd 15.2, semi 17.6, main 20 minutes). Position multiplier: opener 0.95, 5th and 4th "lower" 0.98, 3rd "middle" 1.00, semi 1.05, main 1.10. With the short-card labels (O17), a 4-match card is opener / 3rd / semi / main.
+
+**D39. How the production dial enters f_prod** — spec §4.6. *Affects match quality and the production dial's value.*
+- Ambiguity: "f_prod = 1 + 0.08 × (p_m × N_matches − 1) × dial (0.95 / 1.00 / 1.05)". Read literally, the dial multiplies only the increment, which is zero for an evenly shared match, so the dial would do nothing under default allocation.
+- Options: (a) the dial multiplies the whole factor: (1 + 0.08 × (p_m N − 1)) × dial; (b) the literal reading.
+- Provisional: (a). Clamped to [0.9, 1.25] after the dial.
+
+**D40. Allocation after a mid-week drop** — spec §4.7. *Affects match quality on short cards.*
+- Provisional: with the default allocation, shares are recomputed from w_pos on the shrunken card. With a booker's custom allocation, each resource is rescaled over the surviving matches to sum to 1 again (split evenly if they had none).
+
+**D41. Execution skill for individual performance** — spec §4.10. *Affects performance (Star Power and wrestler scores from step 7).*
+- Ambiguity: perf_i uses skewed_noise(s_i), but s_i isn't defined; the match uses s = 0.8 × mean(Story)/100 + 0.2 × MatchMaking/100.
+- Provisional: s_i = 0.8 × Story_i/100 + 0.2 × MatchMaking/100 (the match formula with i's own Storytelling).
+
+**D42. The announcer's grade estimates and who observes** — spec §1.6, §4.5, §7. *Affects call/sell choices and every AI estimate.*
+- Ambiguity: §4.5's decision uses Qbase_k, and §7 says all AI uses its own estimates; but §1.6 gives the announcer's skill only for alignment aptitudes (Framing). It also doesn't say who counts as having "seen" a match for n_obs.
+- Provisional: the announcer estimates the pair's Physicality, Storytelling and Persona with skill Framing/100 and decides from those estimates (tested: changing true grades with fixed estimates leaves his choices unchanged). In M1a every observer sees every match the promotion runs, so n_obs grows by each wrestler's matches worked, counted at the end of the week.
+
+**D43. Selling in an unfocused match** — spec §4.5. *Affects buzz (step 6) and the owner–announcer Affinity.*
+- Ambiguity: "Unfocused matches (f_m = 0): booth_k = 0.95 regardless of choice."
+- Provisional: the announcer still makes his call/sell choice; a sell still counts for plug value and promoter Affinity; the multiplier is 0.95 either way.
+
+**D44. Segments** — spec §4.11, brief §3a. *Affects heat now; Persona and Star Power from step 7.*
+- Provisional:
+  - A segment features a wrestler (and optionally a target) who are booked in a match on the same card. It runs before that night's matches, when both are on tonight's card.
+  - A segment with a target adds to that pair's heat chapter (§3.2) once for the week.
+  - Segments earn no extra pay; their Persona (+0.04 × Charisma/100) and Star Power exposure effects arrive with step 7.
+
+**D45. Blown-finish shocks: timing and order** — spec §4.9, §6.3, brief §3a. *Affects Affinity and Do Business.*
+- Provisional:
+  - The no contest, the 2.0★ cap and the event happen on the night.
+  - The Affinity shocks are applied at end of week in match order, after that match's §3.3 change: victim toward offender −20, both ways if both competed; booker and owner toward each offender −25.
+  - The offender's Do Business −35 follows, clamped to [0, 100]; step 7's per-match Do Business update will slot in before it, as §6.3 orders.
+  - The buzz hit (−0.10, softened by Damage Control) arrives with step 6.
 
 ### Decided by the designer: step 4 items (2026-11-28)
 
@@ -306,3 +345,22 @@ Every other stream is untouched at week 0. Draw counts per character are fixed (
 **I42. New event types.** `program_start`, `heat` (one per pair that worked: E before/after, chapter, spend, staleness), `blowoff` (the brief's "feud blowoff") and `program_end` (apart). Relationship creation emits no event (136 at week 0).
 
 **I43. Calibration note (not a decision).** The spec's strength target says six weeks of "average chapters" at B = 1.10 reach E ≈ 5.7 (Heat ≈ 1.72). That needs chapter ≈ 1.0, for example 3★ matches plus a segment. An ordinary 2★ loop week without a segment gives chapter 0.64, and six such weeks reach E ≈ 4.3 (Heat ≈ 1.50, ≈ +18% match quality, ≈ +32% draw). The calibration report should check which one the target means; the test uses chapter 1.0, which reproduces the spec's numbers exactly.
+
+### Step 5
+
+**I44. The match lives in `/match`.** `quality.ts` (phases, base quality, dilemma payoffs, multipliers, stars), `dilemma.ts` (the cooperation logit), `booth.ts`, `allocation.ts` and `resolve.ts` (`resolveMatchModel`). The tick passes a `MatchContext`: the match as it runs tonight, its slot, allocation shares, the frozen week, both streams and the announcer's estimate function. `DEFAULT_HOOKS.resolveMatch` is the real model; `STUB_RESOLVE_MATCH` (booked result, no stars) remains for tests.
+
+**I45. Streams in a match.** Decisions (each wrestler's choice per phase, the announcer's call/sell) draw from `ai`; noise (match quality, each wrestler's performance) from `match`. Fixed counts: 12 floats on `ai` and 3 normals on `match` per match, whatever the inputs (tested).
+
+**I46. Dilemma logit weights are constants.** Per the designer's I13 choice: `COOP_BETA_0`, `COOP_PHASE_BIAS_*`, `COOP_W_*` and `ANNOUNCER_LOGIT_SCALE`, plus the star curve (`STAR_MID`, `STAR_WIDTH`), `HEAT_MULT_EXP` and `FIVE_STAR_DISPLAY_THRESHOLD` (O10). Inline numbers inside formulas (e.g. the 0.12 booth gain, the 0.25/0.15 temptation terms) stay in code.
+
+**I47. Match outcome.** Outcomes now carry `starsRaw`, `starsDisplay` (nearest ¼★, output only), `mOut`, per-phase `choices`, the `booth` choices, individual `perf` and the blown-finish `offenders`. The tick checks that stars are in [0, 5] and that a competed finish is a no contest. Night summaries count booth phases and sells (for step 6's plug value). Events: `segment`, `blown_finish`.
+
+**I48. Benchmark.** 30 years (1,560 weeks, 46,800 matches: the brief's volume) with the real match model and stand-in attendance: about 0.85 s warm, 1.1 s cold, from a bundled build on one worker of a 4-core cloud container (Node 22.23.5), in memory, no output files. The announcer's estimates are memoized within each week (they can't change mid-week).
+
+**I49. Calibration findings (not decisions; for the calibration report).**
+- *Ordinary cards.* Measured: median 1.32★, 7.8% ≥ 4★, 1.9% 5★ (target 1.5–2.5★, 2–5%, ≤ 0.5%). The fixture is a 6-match card of grade-35–65 workers with real AI choices and booth, neutral heat. The star curve is steep (STAR_WIDTH 0.10) and the skewed noise has an upside tail, so the median runs low while the top is too generous.
+- *Concentration.* §4.7 says full concentration lifts a main event's build and booth by "up to roughly +40% combined", but the formulas allow more. Production and hype each clamp at 1.25 (+56% together over an even share) and the booth's focus multiplier adds ≈ +8%: about +69%. An average (grade-50) roster's fully concentrated main event reached 5★ in 80% of runs (target 5–15%); the undercard fell 0.61★ (target ≥ 0.5★).
+- *Perfect card.* The perfectly prepared elite tentpole had ≥ 2 five-star matches on 100% of cards (target 40–70%).
+- *Promoter Affinity toward the announcer.* +0.2 per sold phase is about +8 to +10 a week at normal sell rates, far more than the 1% weekly reversion can offset, so the owner's Affinity toward the announcer pins at 100 within weeks.
+- The formulas are implemented as written. These are inputs for tuning (and for the designer, on the concentration wording) in the calibration phase.
