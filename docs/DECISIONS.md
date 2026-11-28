@@ -36,6 +36,35 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 - *Result* (100 seeds × 30 years): 92.5% of town-years within 35–75 (median 43); occupancy 74% at launch, 62% from year 5, 77% → 70% at fixed prices. 12 of 29 measures now meet their target (from 9).
 - *Side effects:* median final cash rises from about $4.3M to about $10M (tuning item 5, money). Buzz still runs slightly negative because ordinary matches average 0.75★, below the 2★ pivot; fixing the star distribution (item 2) should lift it.
 
+**T2. Departures and careers** (report item 2; 2026-11-28).
+- *Problem:* school recruits who stayed retired after a median 10.5 years (target 14–22; p90 16.5, target ≥ 25), and most careers ended in departure after about 1.9 years.
+- *Measured causes* (6 seeds × 10 years, under-30 wrestlers):
+  - Longevity loss was about 4.45 a year against the spec's budget of about 2.7: injuries 2.94 (0.30 a year, 1.19 per 1,000 matches), wear 0.70, working stiff 0.43, age 0.42.
+  - Promoter Loyalty settled near 41 (Loyalty trait starts median 37), so departures ran at 10–17% a year.
+- *Experiments* (20 seeds × 30 years, same seeds):
+
+| Variant | Retire median | Retire p90 | Any exit | Median stars |
+|---|---|---|---|---|
+| Baseline | 10.5 | 16.5 | 1.9 | 0.75★ |
+| `INJ_P` 0.00025 | 13.7 | 20.3 | 1.8 | 1.00★ |
+| `DEPART_BASE` 0.001 | 10.3 | 16.9 | 3.3 | 1.00★ |
+| `DEPART_BASE` 0.0005 | 10.7 | 17.9 | 4.9 | 1.25★ |
+| `INJ_P` 0.00025 + `DEPART_BASE` 0.001 | 15.7 | 21.1 | 3.3 | 1.00★ |
+| … + `WEAR_PER_NIGHT` 0.0015 | 16.9 | 24.2 | 3.5 | 1.25★ |
+| `INJ_P` 0.00015 + `DEPART_BASE` 0.001 | 17.3 | 22.6 | 3.4 | 1.25★ |
+| `INJ_P` 0.0002 + `DEPART_BASE` 0.0005 | 15.4 | 21.8 | 5.4 | 1.50★ |
+
+- *Decision:* injuries, wear and departures each halved: `INJ_P` 0.00025, `WEAR_PER_NIGHT` 0.0015, `DEPART_BASE` 0.001. → override O84.
+- *Result* (100 seeds × 30 years):
+  - Career to retirement: median 16.6 years (meets); p90 23.0 (still under 25, limited by starting Longevity and the 30-year horizon).
+  - Career to any exit: 3.1 years. Median ordinary match: 1.25★ (from 0.75★).
+  - Popularity in band: 96.2%; mature occupancy 63.6%.
+- *Side effects:*
+  - "Other" recruits reaching the top quartile: 27% (target about 15%).
+  - Ordinary promotions' perfect-card rate edged to 2.1% (target < 2%).
+  - Median final cash about $11.0M.
+- *Left for later:* the Promoter Loyalty reversion target (the raw trait, median 37) is unchanged; departures still end most careers.
+
 
 ### Decided by the designer: step 13 items (2026-11-28)
 

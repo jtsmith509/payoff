@@ -92,9 +92,9 @@ export const departureEntry = defineEntry<DepartureInput, number>({
   constants: ['DEPART_BASE'],
   compute: departureProbability,
   boundaryCases: [
-    { input: { promoterLoyalty: 50, bottomQuartilePay: false, longUnbooked: false }, expected: 0.002, note: 'an average wrestler: 0.2% a week (about 10% a year)' },
-    { input: { promoterLoyalty: 80, bottomQuartilePay: false, longUnbooked: false }, expected: 0.002 * Math.exp(-2), note: 'a loyal one: × e^−2' },
-    { input: { promoterLoyalty: 20, bottomQuartilePay: true, longUnbooked: true }, expected: 0.002 * Math.exp(2) * 3, note: 'disloyal, underpaid and benched: ≈ 4.4% a week' },
+    { input: { promoterLoyalty: 50, bottomQuartilePay: false, longUnbooked: false }, expected: 0.001, note: 'an average wrestler: 0.1% a week (about 5% a year; DEPART_BASE tuned to 0.001, O84)' },
+    { input: { promoterLoyalty: 80, bottomQuartilePay: false, longUnbooked: false }, expected: 0.001 * Math.exp(-2), note: 'a loyal one: × e^−2' },
+    { input: { promoterLoyalty: 20, bottomQuartilePay: true, longUnbooked: true }, expected: 0.001 * Math.exp(2) * 3, note: 'disloyal, underpaid and benched: ≈ 2.2% a week' },
     { input: { promoterLoyalty: -1000, bottomQuartilePay: true, longUnbooked: true }, expected: 1, note: 'capped at 1' },
   ],
 });

@@ -123,11 +123,11 @@ describe('sim harness', () => {
   it('runs seeds on worker threads and writes the harness outputs and the report', async () => {
     const { runHarness } = await import('../src/harness');
     const dir = join(root, 'harness');
-    const agg = await runHarness({ seeds: [1, 2], years: 2, workers: 2, fixedPriceSeeds: [1], reruns: [{ DEPART_BASE: 0.001 }], rerunSeeds: [1], out: dir });
+    const agg = await runHarness({ seeds: [1, 2], years: 2, workers: 2, fixedPriceSeeds: [1], reruns: [{ DEPART_BASE: 0.0005 }], rerunSeeds: [1], out: dir });
     expect(readdirSync(dir).sort()).toEqual(['benchmark.json', 'calibration-report.md', 'harness.csv', 'metrics.json', 'observations.jsonl']);
     expect(agg.seeds).toBe(2);
     const csv = readFileSync(join(dir, 'harness.csv'), 'utf8').split('\n').filter(Boolean);
     expect(csv).toHaveLength(2 + 4); // comment + header + 2 base + 1 fixed-price + 1 rerun
-    expect(readFileSync(join(dir, 'calibration-report.md'), 'utf8')).toContain('`DEPART_BASE` 0.002 → 0.001');
+    expect(readFileSync(join(dir, 'calibration-report.md'), 'utf8')).toContain('`DEPART_BASE` 0.001 → 0.0005');
   }, 60_000);
 });

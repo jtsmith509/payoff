@@ -147,8 +147,8 @@ export const CONSTANT_SCHEMA = {
 
   // ---- §6 ratings over time --------------------------------------------------------
   AGE_BASE: { section: '6.4', cal: true, description: 'Base weekly Longevity loss to age.', min: 0, max: 1, unit: 'per week' },
-  WEAR_PER_NIGHT: { section: '6.4', cal: true, description: 'Longevity worn away by a 15-minute match (scaled by length and Physicality).', min: 0, max: 1 },
-  INJ_P: { section: '6.4', cal: true, description: 'Base chance of an injury in one match.', min: 0, max: 1 },
+  WEAR_PER_NIGHT: { section: '6.4', cal: true, description: 'Longevity worn away by a 15-minute match (scaled by length and Physicality).', min: 0, max: 1, override: 'O84' },
+  INJ_P: { section: '6.4', cal: true, description: 'Base chance of an injury in one match.', min: 0, max: 1, override: 'O84' },
   SIGMA_L: { section: '6.4', cal: true, description: 'Weekly random-walk σ of Longevity.', min: 0, max: 10 },
   TAU_LOOP: { section: '6.5', cal: true, description: 'Share of the loser\'s Star Power transferred by a clean loop-match loss (before the upset factor).', min: 0, max: 1 },
   TAU_BIG: { section: '6.5', cal: true, description: 'Share transferred by a clean big-show or tentpole loss.', min: 0, max: 1 },
@@ -195,7 +195,7 @@ export const CONSTANT_SCHEMA = {
   ARRIVAL_SCHOOL_RATE: { section: '9', cal: true, description: 'Mean local-school graduates arriving per week (Poisson).', min: 0, max: 10 },
   ARRIVAL_OTHER_RATE: { section: '9', cal: true, description: 'Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson).', min: 0, max: 10 },
   UNSIGNED_WEEKS: { section: '9', cal: false, description: 'Weeks a prospect stays available to sign before leaving unsigned.', min: 1, max: 104, integer: true, unit: 'weeks' },
-  DEPART_BASE: { section: '9', cal: true, description: 'Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked).', min: 0, max: 1 },
+  DEPART_BASE: { section: '9', cal: true, description: 'Weekly off-map departure chance for an average wrestler (Promoter Loyalty 50, fairly paid, booked).', min: 0, max: 1, override: 'O84' },
   SUSPENSION_WEEKS_MAX: { section: '4.13', cal: false, description: 'Longest suspension the owner may impose.', min: 1, max: 52, integer: true, unit: 'weeks' },
 } as const satisfies Record<string, ConstantSpec>;
 
