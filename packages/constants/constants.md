@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `4e358230ebe0c654fbd6f7df29b45a895d94cbda7b6e274d1e44b6dd270a5f2f`
+Constants hash: `94c2fb6e2e59e3510df7eec66f74d9ebcba07033cb9b9756c3daaaa82f3449a1`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -14,12 +14,18 @@ Constants hash: `4e358230ebe0c654fbd6f7df29b45a895d94cbda7b6e274d1e44b6dd270a5f2
 | `K_FLOOR` | 0.2 per week | 1.4 |  | [0, 1] | Weekly push back toward the hidden floor, per point a grade sits below it. |
 | `KAPPA` | 1 | 1.5 | [CAL] | [0, 10] | Extra downside spread of skewed noise at low skill (σ_down = σ_up × (1 + KAPPA × (1 − s))). |
 | `SIGMA_BASE` | 0.1 | 1.5 | [CAL] | [0, 1] | Upside standard deviation of skewed execution noise at skill 0. |
+| `STARTING_ROSTER_SIZE` | 14 | 2.2 |  | [2, 60] integer | Veterans on the starting roster [override O25]. |
+| `PHYS_AGING_LATE_AGE` | 38 years | 2.3 | [CAL] | [0, 100] | Age at which the decline speeds up. |
+| `PHYS_AGING_LATE_RATE` | 1.5 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_LATE_AGE. |
+| `PHYS_AGING_RATE` | 1 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_START_AGE. |
+| `PHYS_AGING_START_AGE` | 32 years | 2.3 | [CAL] | [0, 100] | Age at which the Physicality ceiling starts to decline. |
 | `W_POS_FIFTH` | 0.2 | 5.2 |  | [0, 5] | Card-position weight of the fifth match from the top. |
 | `W_POS_FOURTH` | 0.3 | 5.2 |  | [0, 5] | Card-position weight of the fourth match from the top. |
 | `W_POS_MAIN` | 1 | 5.2 |  | [0, 5] | Card-position weight of the main event (appeal and payoff split). |
 | `W_POS_OPENER` | 0.15 | 5.2 |  | [0, 5] | Card-position weight of the opener (always the first match run). |
 | `W_POS_SEMI` | 0.6 | 5.2 |  | [0, 5] | Card-position weight of the semi-main. |
 | `W_POS_THIRD` | 0.4 | 5.2 |  | [0, 5] | Card-position weight of the third match from the top. |
+| `PRICE_REF` | 1.5 $ | 5.3 |  | [0.01, 100] | Reference ticket price; the starting price. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
 | `OVERHEAD_WEEKLY` | 100 $ | 5.6 | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
 | `PAYOFF_PCT_HIGH` | 0.4 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
@@ -37,6 +43,7 @@ Constants hash: `4e358230ebe0c654fbd6f7df29b45a895d94cbda7b6e274d1e44b6dd270a5f2
 | `RETAINER_WEEKLY` | 15 $ | 5.6 | [CAL] | [0, 10000] | Weekly retainer per roster wrestler before the Negotiation factor (none while suspended). |
 | `STAFF_ANNOUNCER_WEEKLY` | 75 $ | 5.6 | [CAL] | [0, 100000] | Announcer salary per week. |
 | `STAFF_BOOKER_WEEKLY` | 150 $ | 5.6 | [CAL] | [0, 100000] | Booker salary per week. |
+| `STARTING_CASH` | 10000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
 | `TRAVEL_PER_CREW` | 3 $ | 5.6 | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
@@ -59,3 +66,6 @@ Constants hash: `4e358230ebe0c654fbd6f7df29b45a895d94cbda7b6e274d1e44b6dd270a5f2
 - `PROMOTION_SPEND_NORMAL` ≤ `PROMOTION_SPEND_HIGH` — promotion dial levels are ordered
 - `MIN_CARD_MATCHES` ≤ `MAX_CARD_MATCHES` — minimum card size must not exceed the maximum
 - `PRICE_STEP` ≤ `PRICE_FLOOR` — the price floor must be at least one price step
+- `PRICE_FLOOR` ≤ `PRICE_REF` — the reference price must be at or above the floor
+- `PHYS_AGING_START_AGE` ≤ `PHYS_AGING_LATE_AGE` — aging speeds up later, not earlier
+- `PHYS_AGING_RATE` ≤ `PHYS_AGING_LATE_RATE` — the late decline is at least the early one

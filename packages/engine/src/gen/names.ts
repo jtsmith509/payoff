@@ -1,0 +1,27 @@
+import type { RngSource } from '../core/rng';
+
+/** Fictional 1950s-style names. Drawn from the `talent` stream; never real people. */
+const FIRST = [
+  'Abe', 'Al', 'Art', 'Barney', 'Bert', 'Bill', 'Bob', 'Buck', 'Bud', 'Carl', 'Chet', 'Chuck', 'Clem', 'Cliff', 'Curt', 'Dale', 'Dan', 'Dean', 'Del', 'Dewey',
+  'Don', 'Doyle', 'Earl', 'Ed', 'Elmer', 'Emil', 'Ernie', 'Floyd', 'Frank', 'Fred', 'Gene', 'Gil', 'Glenn', 'Gus', 'Hal', 'Hank', 'Harv', 'Herb', 'Homer', 'Irv',
+  'Jack', 'Jake', 'Jim', 'Joe', 'Johnny', 'Karl', 'Ken', 'Lance', 'Lee', 'Lefty', 'Len', 'Lou', 'Mack', 'Marv', 'Max', 'Mel', 'Merle', 'Mike', 'Milt', 'Nick',
+  'Norm', 'Otis', 'Otto', 'Pat', 'Pete', 'Ralph', 'Ray', 'Red', 'Rex', 'Rocco', 'Roy', 'Russ', 'Sal', 'Sam', 'Sid', 'Sonny', 'Stan', 'Ted', 'Tex', 'Tom',
+  'Vern', 'Vic', 'Walt', 'Wes', 'Wiley', 'Woody',
+] as const;
+const LAST = [
+  'Abbott', 'Archer', 'Baker', 'Barlow', 'Becker', 'Boyle', 'Brandt', 'Brennan', 'Bruno', 'Burke', 'Calder', 'Carver', 'Cassidy', 'Colter', 'Conley', 'Cordell', 'Crane', 'Cullen', 'Dawes', 'Decker',
+  'Dolan', 'Doyle', 'Drummond', 'Dunbar', 'Easton', 'Farrell', 'Fenton', 'Flynn', 'Garrity', 'Graves', 'Hadley', 'Harlan', 'Hale', 'Hollis', 'Hogan', 'Jansen', 'Keller', 'Kincaid', 'Kowalski', 'Kruger',
+  'Landry', 'Logan', 'Lusk', 'Maddox', 'Malloy', 'Marsh', 'McCall', 'Mercer', 'Mullins', 'Nolan', 'Novak', 'Oakes', 'Pike', 'Pruitt', 'Quinn', 'Radford', 'Reilly', 'Roarke', 'Rourke', 'Sawyer',
+  'Shea', 'Slade', 'Steiger', 'Stroud', 'Sutter', 'Talbot', 'Thorne', 'Tolliver', 'Tully', 'Vance', 'Varga', 'Volkov', 'Vronsky', 'Wade', 'Walsh', 'Webb', 'Wilder', 'Yates', 'Zane', 'Zeller',
+] as const;
+
+/** Draw a name not already in `taken` (redraws on a clash; deterministic for a given stream state and `taken`). */
+export function drawName(rng: RngSource, taken: ReadonlySet<string>): string {
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const name = `${FIRST[Math.floor(rng.nextFloat() * FIRST.length)]!} ${LAST[Math.floor(rng.nextFloat() * LAST.length)]!}`;
+    if (!taken.has(name)) return name;
+  }
+  throw new Error('drawName: name space exhausted');
+}
+
+export const NAME_SPACE_SIZE = FIRST.length * LAST.length;

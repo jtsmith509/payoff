@@ -9,9 +9,46 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 2 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: none.** Everything raised through step 3 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
+
+### Decided by the designer: step 3 items (2026-11-28)
+
+Seven confirmed the provisional rule already built. D28 changed the code: staff now read trait ceilings. The first time D28 was asked, I misstated the owner distribution (I said about 37% of owners fall below Business Sense 50; under the rule as built it was 87%), so it was asked again with measured numbers.
+
+**D25. What "each + N(0, 5)" covers** — spec §2.3.
+**Decision:** an independent draw for every number in the table: each grade's start and ceiling separately, plus the Longevity, Promoter Loyalty and Do Business starts (13 draws). Face/Heel starts are based on half the base ceiling. Veterans' Do Business uses N(0, 8) in place of N(0, 5). → override O23.
+
+**D26. Order of the trait rules** — spec §2.2.
+**Decision:** ceilings are clamped to [0, 100] first; start = max(5, c − U(10, 40)); "other" recruits' +10 to Athleticism and Constitution starts is applied before the floor draw, so the floor sits below the boosted start; floor = max(0, start − U(5, 15)). → override O24.
+
+**D27. The starting roster** — spec §2.2, §7.1.
+**Decision:** 14 veterans (`STARTING_ROSTER_SIZE`); the talent pool starts empty and arrivals begin in week 1. → override O25.
+
+**D28. Staff generation** — spec §2.4, §7.1, §12.
+**Decision:** staff are characters with veteran-style trait draws (ceilings N(55, 15)), aged U(35, 60), with U(2, 20) years in the business and a uniform owner archetype (no archetype trait bounds). **Staff grades read trait ceilings**: staff are established people at their peak. The "competent owner" test (Business Sense ≥ 50) reads the ceiling too.
+- Measured over 2,000 seeds: Business Sense ceiling ≥ 50 in 63% of owners (mean 55). Had staff read starts, only 13% would qualify (mean 31).
+- → override O26.
+
+**D29. The towns** — spec §5.1.
+**Decision:** the same standard loop in every seed: A 400k/4,000, B 150k/2,500, C 90k/1,800, D 50k/1,200, E 20k/600. → override O27.
+
+**D30. Veteran fast-forward** — spec §2.2, §6.1, §2.3.
+**Decision (unchanged from the provisional rule):**
+- Grades are derived at entry age, then developed weekly: 5 matches against grade-50 opponents, the §6.1 drivers, `core.dynamic_update` (σ 0.3) and Physicality ceiling aging (O8).
+- The active alignment grade gets +0.06 × Charisma/100 per match; the inactive one is unchanged.
+- No §6.2 payoff deltas or Star Making.
+- Longevity is not fast-forwarded; it uses the current-age penalty.
+- The history alignment is the debut alignment.
+
+→ override O28.
+
+**D31. Debut alignment band** — spec §7.3.
+**Decision:** each debut takes the side with the higher announcer estimate (ties toward 50/50). If the roster is outside 40–60% faces, the wrestlers on the majority side with the smallest estimate margins flip until it's inside. A single later debut that would breach the band takes the other side. → override O29.
+
+**D32. Veteran Star Power before the warm-up** — override O9.
+**Decision:** veterans start with 0 Star Power until step 7 measures `typical_weekly_gain`. Card rank = mean of Physicality, Persona, Storytelling and the active alignment grade; percentile = rank / (n − 1). → override O30.
 
 ### Decided by the designer: step 2 items (2026-11-28)
 
@@ -204,3 +241,20 @@ Every week it also asserts that opening cash + Σ ledger = closing cash.
 **I32. Fixture territory.** 5 towns, 14 wrestlers (7 faces, 7 heels), showman owner, fixed $1.50 price. The brief says "~10 wrestlers", but a 6-match card needs 12 plus a spare for the worked week's substitution.
 
 **I33. Benchmark (stand-in hooks, no match model yet).** 1,560 weeks (30 years) in 188 ms: about 70,800 events and 160,700 ledger entries. Single worker, in-memory (no output files), Node 22.23.5, 4-core cloud container. This times the tick skeleton only; the brief's 1–2 s per world target applies once the match model and ratings exist.
+
+### Step 3
+
+**I34. Characters and roles.** `World.characters` holds every person (wrestlers and staff), with traits, leans, source, boom flag and birth week. Wrestler state is keyed by the same ID; staff grades live on the promotion's `StaffSet`, which now carries the owner, booker and announcer with their full §2.4 grade sets. Character IDs are `C0001`… in creation order (staff first), with `World.nextCharacterSeq` for later arrivals.
+
+**I35. Streams used by generation.** Generation uses three streams:
+- `talent`: names, traits, ages, years in business, archetype and grade noise;
+- `belief`: the announcer's estimate errors;
+- `development`: the veteran fast-forward.
+
+Every other stream is untouched at week 0. Draw counts per character are fixed (the boom draw is made for every source), except name redraws on a clash, which are still deterministic.
+
+**I36. Estimates (§1.6) built now.** `core.belief` and an `EstimateBook` that draws each (observer, target, attribute) error lazily, in sorted order, and stores it in `World.estimates`. The starting world needs it because the announcer assigns debut alignments from estimates. Brief §2 already lists estimates under `/core`.
+
+**I37. Development and aging built now.** `dev.wrestler` (§6.1 drivers) and `dev.physicality_aging` (§2.3, O8) are registry entries used by the veteran fast-forward; step 7 reuses them in the live simulation.
+
+**I38. Names.** Fictional first and last names from fixed lists (86 × 80 combinations), drawn without repeats within a world. Two wrestlers can share a surname.

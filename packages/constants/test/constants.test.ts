@@ -47,6 +47,9 @@ describe('constants loader and validation (brief §4)', () => {
       PROMOTION_SPEND_LOW: 25, PROMOTION_SPEND_NORMAL: 75, PROMOTION_SPEND_HIGH: 200, OVERHEAD_WEEKLY: 100,
       // §7.2 (O4), §6.4 (O3)
       MIN_CARD_MATCHES: 4, MAX_CARD_MATCHES: 6, INJURY_UNAVAILABLE_THRESHOLD: 8,
+      // §2 generation and the starting world (§5.3 price, §5.6 cash; roster size O25)
+      STARTING_ROSTER_SIZE: 14, STARTING_CASH: 10_000, PRICE_REF: 1.5,
+      PHYS_AGING_START_AGE: 32, PHYS_AGING_RATE: 1.0, PHYS_AGING_LATE_AGE: 38, PHYS_AGING_LATE_RATE: 1.5,
     });
   });
 

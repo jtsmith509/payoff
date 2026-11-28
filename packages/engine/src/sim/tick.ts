@@ -164,7 +164,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const injuryLoss: Record<string, number> = {};
   const nights: NightSummary[] = [];
   const available = (id: string): boolean => roster.includes(id) && w(id).status === 'active' && !outForWeek.has(id);
-  const payoffDial = payoffDialForArchetype(promo0.staff.ownerArchetype);
+  const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
 
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
@@ -219,7 +219,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const pool = payoffPool(rev.gate, payoffDial, c);
     for (const p of splitPayoffs(pool, recipients)) post('payoff', cents(-p.amount), night.day, town.id, p.id);
     const rentC = rent(rev.gate, c);
-    const travelC = travel(recipients.length + 2, promo0.staff.ownerFinancialMgmt, c);
+    const travelC = travel(recipients.length + 2, promo0.staff.owner.grades.financialMgmt, c);
     const prodC = production(promo0.dials.production, c);
     post('rent', cents(-rentC), night.day, town.id);
     post('travel', cents(-travelC), night.day, town.id);
@@ -232,19 +232,19 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // ---- end of week -----------------------------------------------------------
   // (Heat, Star Power, development, Affinity, cooperation, Do Business, estimates,
   //  buzz, popularity and Prestige: steps 4, 6, 7.)
-  const retainerC = retainer(promo0.staff.ownerNegotiation, c);
+  const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
   for (const id of roster) if (w(id).status !== 'suspended') post('retainer', cents(-retainerC), null, null, id);
   const staff = staffSalaries(c);
-  post('staff_booker', cents(-staff.booker), null, null, promo0.staff.bookerId);
-  post('staff_announcer', cents(-staff.announcer), null, null, promo0.staff.announcerId);
+  post('staff_booker', cents(-staff.booker), null, null, promo0.staff.booker.id);
+  post('staff_announcer', cents(-staff.announcer), null, null, promo0.staff.announcer.id);
   post('promotion', cents(-promotionSpend(promo0.dials.promotion, c)), null, null);
-  post('overhead', cents(-overhead(promo0.staff.ownerFinancialMgmt, c)), null, null);
+  post('overhead', cents(-overhead(promo0.staff.owner.grades.financialMgmt, c)), null, null);
   emit('week_settled', null, [], { openingCash, closingCash: cash });
 
   const folded = cash < 0;
   const drift: Record<string, number> = {};
   if (folded) {
-    emit('fold', null, [promo0.staff.ownerId], {
+    emit('fold', null, [promo0.staff.owner.id], {
       cash,
       settlement: { week: cal.week, openingCash, closingCash: cash, roster: [...roster], entries: ledger.length },
     });

@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v2)
+# Payoff — M1a Overrides (v3)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -69,6 +69,25 @@ A new override needs the designer's confirmation and a version bump of this file
 **O21. Retainers (D23).** Every roster wrestler is paid the weekly retainer except while suspended, including a wrestler sidelined by injury and one in his final week before retirement takes effect.
 
 **O22. Whole-number attendance (D24).** `attendance = floor(min(capacity, demand × exp(0.10 × N(0,1))))`. *Settles spec §5.3's rounding.*
+
+
+## Generation and the starting world (v3)
+
+**O23. Grade noise on entry (D25).** In spec §2.3 every number gets its own independent N(0, 5) draw: each grade's ceiling and start separately, and the Longevity, Promoter Loyalty and Do Business starts. Face and Heel starts are 0.5 × the base (pre-noise) ceiling. Veterans' Do Business is 70 + N(0, 8) instead.
+
+**O24. Trait rule order (D26).** Ceiling c ~ the source's distribution, clamped to [0, 100]; start = max(5, c − U(10, 40)); for "other" recruits, Athleticism and Constitution starts +10; floor = max(0, start − U(5, 15)); all clamped to [0, 100]. Wrestlers use trait starts (and ceilings) as spec §2.3 says.
+
+**O25. Starting roster (D27).** The starting world has `STARTING_ROSTER_SIZE` = 14 veterans and an empty talent pool; arrivals begin in week 1.
+
+**O26. Staff (D28).** Owner, booker and announcer are characters with veteran-style traits (ceilings N(55, 15)), aged U(35, 60), with U(2, 20) years in the business; the owner archetype is uniform over the four. **Staff grades (§2.4) read trait ceilings**, and so does the "competent owner" test (Business Sense ≥ 50, spec §12).
+
+**O27. Towns (D29).** Every world uses the same loop: A 400k pop / 4,000 seats, B 150k / 2,500, C 90k / 1,800, D 50k / 1,200, E 20k / 600.
+
+**O28. Veteran fast-forward (D30).** Grades are derived at entry age (entry age U(18, 24); years worked = current age − entry age) and developed weekly through the years worked: 5 matches against grade-50 opponents with the §6.1 drivers and `core.dynamic_update` (σ 0.3), Physicality ceiling aging (O8), and +0.06 × Charisma/100 per match on the active alignment grade (inactive unchanged). No §6.2 payoffs or Star Making. Longevity is not fast-forwarded; its age term uses current age.
+
+**O29. Debut alignment band (D31).** Each debut takes the side with the higher announcer estimate (ties toward 50/50). A batch outside 40–60% faces flips its smallest-margin wrestlers from the majority side until inside. A single debut that would breach the band takes the other side.
+
+**O30. Veteran Star Power until step 7 (D32).** Veterans start at 0 Star Power until the O9 warm-up exists. Card rank for O9 = mean of Physicality, Persona, Storytelling and the active alignment grade; percentile = rank / (n − 1).
 
 ---
 
