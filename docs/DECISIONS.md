@@ -921,3 +921,9 @@ An external review (Codex) of steps 2–13 and T1–T5 reported three high and f
 - `factReaches(fact, who)` is the first, simplest reach rule (public: everyone; office: the office and the witnesses; involved: the witnesses). Channels will refine reach and timing (backlog item 7).
 - *Tests:* `test/disclosure.test.ts`. Four years of seed 7 with every event type the AI produces: every fact traces to its event, time and place; no fact carries a truth key; silent events stay silent; public match facts never hold the booked finish; deviations appear exactly when someone broke a finish; disclosure is deterministic. Plus a forced injury and the reach rule.
 - *Effect:* outcomes are unchanged (same seeds, same gates, same careers). The outputs differ (new event fields, `facts.jsonl`) and the identity changes, so `ENGINE_VERSION` goes to 0.4.0 and the calibration report is regenerated with identical measures.
+
+**I98. A report fix found while regenerating it.** The engine 0.3.0 report on `main` said the career 90th percentile was "too long"; it is too short (22.8 years against ≥ 25).
+- *Cause:* that report was re-rendered from `metrics.json`, and JSON writes the "no upper limit" bound (`Infinity`) as `null`, which the direction test then compared against.
+- *Fix:* `bounds.hi` is `null` for no upper limit, in code as well as in JSON.
+- *Test:* a JSON round-trip test. A re-render from `metrics.json` is now byte-identical to the harness's own report.
+- The engine 0.4.0 report is otherwise identical to 0.3.0's: the same measures, diagnosis and reruns, as I97 expected.

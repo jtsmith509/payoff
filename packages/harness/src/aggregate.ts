@@ -24,7 +24,7 @@ export interface Metric {
   /** Numbers for the diagnosis and for machine reading. */
   readonly values: Readonly<Record<string, number | null>>;
   /** For a banded target: which value is compared with which bounds, so the diagnosis can say which side a miss is on. */
-  readonly bounds?: { readonly key: string; readonly lo: number; readonly hi: number };
+  readonly bounds?: { readonly key: string; readonly lo: number; readonly hi: number | null }; // hi null: no upper limit (JSON can't hold Infinity)
 }
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
@@ -146,7 +146,7 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
   const kmP90 = kaplanMeierQuantile(kmObs(signedSchool, (c) => c.exit === 'retirement'), 0.1);
   const exits = (cs: readonly Career[]) => ['retirement', 'release', 'departure', 'fold', 'censored'].map((e) => `${e} ${cs.filter((c) => c.exit === e).length}`).join(' · ');
   m.push({ id: 'career_median', title: 'Career length to retirement, school recruits (Kaplan–Meier median)', target: '14–22 years', measured: kmMed === null ? 'not reached' : `${f(kmMed, 1)} years`, basis: `${signedSchool.length} signed school recruits; exits: ${exits(signedSchool)} (departures, releases, folds and active careers censored)`, status: signedSchool.length < 20 ? 'unavailable' : kmMed === null ? 'misses' : within(kmMed, 14, 22), note: kmMed === null ? 'fewer than half retired before leaving another way or the horizon: the retirement curve never reaches 50%' : undefined, bounds: { key: 'median', lo: 14, hi: 22 }, values: { median: kmMed, n: signedSchool.length } });
-  m.push({ id: 'career_p90', title: 'Career length to retirement, school recruits: 90th percentile', target: '≥ 25 years', measured: kmP90 === null ? 'not reached' : `${f(kmP90, 1)} years`, basis: 'Kaplan–Meier, as above', status: kmP90 === null ? 'unavailable' : kmP90 >= 25 ? 'meets' : 'misses', note: kmP90 === null ? 'the retirement curve never reaches 90% within the horizon (too many careers censored or ended another way)' : undefined, bounds: { key: 'p90', lo: 25, hi: Infinity }, values: { p90: kmP90 } });
+  m.push({ id: 'career_p90', title: 'Career length to retirement, school recruits: 90th percentile', target: '≥ 25 years', measured: kmP90 === null ? 'not reached' : `${f(kmP90, 1)} years`, basis: 'Kaplan–Meier, as above', status: kmP90 === null ? 'unavailable' : kmP90 >= 25 ? 'meets' : 'misses', note: kmP90 === null ? 'the retirement curve never reaches 90% within the horizon (too many careers censored or ended another way)' : undefined, bounds: { key: 'p90', lo: 25, hi: null }, values: { p90: kmP90 } });
   const anyExit = kaplanMeierQuantile(kmObs(signedSchool, (c) => c.exit !== 'censored' && c.exit !== 'fold'), 0.5);
   const wy = sum(signedSchool.map((c) => (c.endWeek - c.startWeek) / 52));
   m.push({ id: 'career_any', title: 'Career length to any exit, school recruits (KM median); appearances per wrestler-year', target: 'reported', measured: `${anyExit === null ? 'not reached' : `${f(anyExit, 1)} years`}; ${f(sum(signedSchool.map((c) => c.appearances)) / Math.max(1, wy), 0)} appearances a year`, basis: `${signedSchool.length} careers, ${wy.toFixed(0)} wrestler-years`, status: 'reported', values: { median: anyExit } });
@@ -186,7 +186,7 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
   const tsp = runs.flatMap((r) => r.topStarPower).filter((x) => x.ratio !== null).map((x) => x.ratio!);
   const tspAll = runs.flatMap((r) => r.topStarPower).length;
   const mes = runs.flatMap((r) => r.mainEventShare.filter((x) => x.year >= 3).map((x) => x.topShare));
-  m.push({ id: 'top_star_power', title: 'Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible)', target: '≥ 2×', measured: tsp.length ? `${f(quantile(tsp, 0.5))}× median (p10 ${f(quantile(tsp, 0.1))}×); top main-eventer's share ${pc(quantile(mes, 0.5), 0)}` : 'n/a', basis: `${tsp.length} of ${tspAll} territory-years had ≥ 10 active wrestlers`, status: tsp.length < 10 ? 'unavailable' : quantile(tsp, 0.5) >= 2 ? 'meets' : 'misses', bounds: { key: 'median', lo: 2, hi: Infinity }, values: { median: tsp.length ? quantile(tsp, 0.5) : null, n: tsp.length } });
+  m.push({ id: 'top_star_power', title: 'Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible)', target: '≥ 2×', measured: tsp.length ? `${f(quantile(tsp, 0.5))}× median (p10 ${f(quantile(tsp, 0.1))}×); top main-eventer's share ${pc(quantile(mes, 0.5), 0)}` : 'n/a', basis: `${tsp.length} of ${tspAll} territory-years had ≥ 10 active wrestlers`, status: tsp.length < 10 ? 'unavailable' : quantile(tsp, 0.5) >= 2 ? 'meets' : 'misses', bounds: { key: 'median', lo: 2, hi: null }, values: { median: tsp.length ? quantile(tsp, 0.5) : null, n: tsp.length } });
 
   // ---- town popularity ----
   const pops = runs.flatMap((r) => r.popularityYearEnd.map((p) => p.popularity));

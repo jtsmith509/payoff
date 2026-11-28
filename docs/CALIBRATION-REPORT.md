@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.3.0, ruleset formula-spec-0.3, constants `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0a`.
+Scenario `standard-1950s`, engine 0.4.0, ruleset formula-spec-0.3, constants `6af5649b728c55024a5b2e166c758fbd06499ded5f6c175d0934c4aaaba80b0a`.
 100 seeds × 30 years on the real AI (owner pricing), 3000 territory-years; 20 fixed-price runs; controlled reruns on 20 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 18 measures meet their target, 5 miss, 5 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
@@ -57,7 +57,7 @@ For each missed target: the evidence, which side of the target it misses on, and
 - **Controlled rerun (causal for what it moves).** `DEPART_BASE` 0.001 → 0.0005 on the same seeds: Perfect card: ≥ 2 five-star matches at an elite tentpole 0.0% → 0.0%.
 - **Controlled rerun (causal for what it moves).** `REFUSAL_R0` -3.75 → -4.5 on the same seeds: Perfect card: ≥ 2 five-star matches at an elite tentpole 0.0% → 0.0%.
 
-### Careers to retirement: the 90th percentile is too long
+### Careers to retirement: the 90th percentile is too short
 
 - **Evidence.** Career length to retirement, school recruits: 90th percentile: 22.8 years (Kaplan–Meier, as above; target ≥ 25 years).
 - **Supporting series.** Signed recruits' exits: retirement 628 · release 3 · departure 5263 · fold 0 · censored 1246. Career to any exit: 3.0 years; 248 appearances a year. Roster Promoter Loyalty (median / p10): y1 36/25, y5 38/24, y10 41/27, y20 42/26, y30 42/26.
@@ -130,4 +130,4 @@ One constant changed, the same seeds, everything else equal. Each row compares t
 
 ## Benchmark
 
-160 runs on 4 worker threads in 116 s wall time; median 2.79 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+160 runs on 4 worker threads in 129 s wall time; median 2.93 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.10GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).

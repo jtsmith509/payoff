@@ -36,7 +36,7 @@ export function diagnose(a: Aggregate, reruns: readonly Rerun[], constants?: Con
     const x = m(id);
     const v = x?.bounds ? x.values[x.bounds.key] : null;
     if (!x?.bounds || v === null || v === undefined) return null;
-    return v > x.bounds.hi ? 'above' : v < x.bounds.lo ? 'below' : null;
+    return x.bounds.hi !== null && v > x.bounds.hi ? 'above' : v < x.bounds.lo ? 'below' : null;
   };
   const sideWord = (id: string, above: string, below: string, neither = 'outside its target') => {
     const s = side(id);
