@@ -11,6 +11,7 @@ import {
   RULESET_VERSION,
   STANDARD_SCENARIO,
   cents,
+  estimateIndex,
   estimateKey,
   estimateSigma,
   generateWorld,
@@ -29,6 +30,7 @@ import {
 } from '../src';
 import { C, fixtureWorld, hooks } from './fixtures/territory';
 
+const asEntries = (m: ReadonlyMap<string, { e: number; nObs: number }>) => [...m].map(([key, r]) => ({ key, e: r.e, nObs: r.nObs }));
 const gen = (seed: number): World => generateWorld({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
 
 const run = (w: World, weeks: number, h: SimHooks = DEFAULT_HOOKS) => {
@@ -108,10 +110,10 @@ describe('AI views (brief §3.9): decisions depend on estimates, never on hidden
     // error so his estimate is unchanged: e' = e + 6 / σ(skill, n_obs).
     const skills: Record<string, number> = { [p.staff.booker.id]: p.staff.booker.grades.talentEvaluation / 100, [p.staff.owner.id]: p.staff.owner.grades.talentEvaluation / 100, [p.staff.announcer.id]: p.staff.announcer.grades.framing / 100 };
     const wrestlers = { ...w.wrestlers };
-    const estimates = { ...w.estimates };
+    const estimates = new Map(estimateIndex(w.estimates));
     // Only wrestlers whose every estimate stays unclamped after the shift, so the compensation is exact.
     const unclamped = (id: string, grade: 'storytelling' | 'persona') => Object.entries(skills).every(([obs, skill]) => {
-      const rec = w.estimates[estimateKey(obs, id, grade)];
+      const rec = estimates.get(estimateKey(obs, id, grade));
       const est = rec ? w.wrestlers[id]!.grades[grade].value + rec.e * estimateSigma(skill, rec.nObs) : 50;
       return est > 0.5 && est < 99.5 && w.wrestlers[id]!.grades[grade].value > 6;
     });
@@ -124,14 +126,14 @@ describe('AI views (brief §3.9): decisions depend on estimates, never on hidden
         g[grade] = { ...g[grade], value: g[grade].value - 6 };
         for (const [obs, skill] of Object.entries(skills)) {
           const key = estimateKey(obs, id, grade);
-          const rec = estimates[key];
+          const rec = estimates.get(key);
           if (!rec) continue;
-          estimates[key] = { ...rec, e: rec.e + 6 / estimateSigma(skill, rec.nObs) };
+          estimates.set(key, { ...rec, e: rec.e + 6 / estimateSigma(skill, rec.nObs) });
         }
       }
       wrestlers[id] = { ...x, grades: g };
     }
-    const shifted = cardsOf({ ...w, wrestlers, estimates });
+    const shifted = cardsOf({ ...w, wrestlers, estimates: asEntries(estimates) });
     expect(shifted.view.roster.map((r) => r.est.storytelling)).toEqual(base.view.roster.map((r) => expect.closeTo(r.est.storytelling, 9)));
     expect(shifted.cards).toEqual(base.cards);
   });
@@ -141,15 +143,15 @@ describe('AI views (brief §3.9): decisions depend on estimates, never on hidden
     const base = cardsOf(w);
     const booker = w.promotion!.staff.booker;
     const scale = 0.08 * (1.1 - booker.grades.matchMaking / 100);
-    const estimates = { ...w.estimates };
+    const estimates = new Map(estimateIndex(w.estimates));
     const rels = w.relationships.map((r) => {
       const key = estimateKey(booker.id, `${r.a}&${r.b}`, 'heatBase');
-      const rec = estimates[key];
+      const rec = estimates.get(key);
       if (!r.heat || !rec) return r;
-      estimates[key] = { ...rec, e: rec.e - 0.05 / scale };
+      estimates.set(key, { ...rec, e: rec.e - 0.05 / scale });
       return { ...r, heat: { ...r.heat, base: r.heat.base + 0.05 } };
     });
-    const shifted = cardsOf({ ...w, relationships: rels, estimates });
+    const shifted = cardsOf({ ...w, relationships: rels, estimates: asEntries(estimates) });
     expect(shifted.cards).toEqual(base.cards);
   });
 

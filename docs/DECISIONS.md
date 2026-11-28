@@ -9,7 +9,34 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: none.** Everything raised through step 11 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
+**Open items: D81–D84 (step 13, calibration metric definitions).** Each is implemented as its provisional rule in `packages/harness/src/aggregate.ts` and tested; they change what the report counts, not the simulation.
+
+### Open: step 13 items
+
+**D81. Pass bands for qualitative targets** — §11.2 states several targets in words. **Provisional:**
+- "a few refusals per year per territory" = 1–6 a year;
+- "≈ 15%" of signed "other" recruits = 10–20%;
+- "≈ +25% quality / +45% draw" = within ±10 / ±15 points;
+- "town popularity stays within 35–75" = at least 80% of town-years;
+- "most competent owners survive 30 years" = more than half;
+- "weak owners can fold in 5–15 years" = at least one weak owner folds in years 5–15;
+- "E drops ≥ 50% after a blowoff" = at least 95% of blowoffs (see D83).
+
+*Alternative:* tighter or looser bands, set by the designer per target.
+
+**D82. Career cohorts** — §11.2, brief §7a. **Provisional:**
+- A career starts when the owner signs him. The starting veterans' careers are excluded from career length, since they began before the run.
+- Career length to retirement uses Kaplan–Meier with retirement as the event; departures, releases, folds and careers still active at the horizon are censored. Career length to any exit is reported alongside, and the exits are counted by kind.
+- An "other" recruit "reaches top-quartile Star Power" if at any week's end he is in the top quarter of the active roster by Star Power (and above 0).
+
+**D83. Reading the heat targets** — §11.2 "pre-blowoff lift ≈ +25% quality / +45% draw at B ≈ 1.10; post-blowoff E drops ≥ 50%". **Provisional:**
+- *Lift:* computed from each planned blowoff's start-of-week Heat: heat_mult − 1 for quality, Heat^0.69 − 1 for draw. Pairs with B in [1.08, 1.12] are the comparison set.
+- *Drop:* the share of the built-up E the blowoff spends (the engine's `reset`). The week's buildup comes before the spend (brief §3a), so against the week's opening E the ratio reads 0.52. Every blowoff spends at least half of what it has.
+
+**D84. Elite and concentrated shows** — §11.2 and brief §7a. **Provisional:**
+- "Elite" = the top decile of Prestige among seeds in that year, year ≥ 5, measured before the show. The same cut marks elite big shows for the concentration measure.
+- "Concentrated" = a big or tentpole card whose main event got ≥ 80% of the focus share.
+
 
 ### Decided by the designer: step 11 items (2026-11-28)
 
@@ -631,4 +658,24 @@ No step-12 item changes simulation outcomes, so none needed a designer decision 
 **I80. Replay.** `summary.json` records a world fingerprint (SHA-256 of the world's JSON; the engine's `worldHash`, computed in the CLI with Node's native SHA-256, which is about 1 s faster per 30-year run) at every year end and at the end. Replay regenerates the world from the identity, ticks to week W, checks every fingerprint on the way, and compares week W's events line for line with `events.jsonl` when present. A run made with another engine version, ruleset, scenario or constants hash is refused. Tested: a reproduced week, the final week, a tampered recording, mismatched constants, an out-of-range week.
 
 **I81. Sizes and speed** (one worker, Node 22, this container). A full trace is about 3 MB per simulated year (5 years: 16 MB in 1.3 s). Summary mode is about 3.9 s per 30-year world. The optimization pass comes before the step-13 harness.
+
+### Step 13
+
+**I82. Optimization pass.** Profiling (bundled build, line-level) showed three quarters of a world's time in the tick's own bookkeeping, spread over many lines at about 1% each. Two outcome-neutral changes went in, verified identical to the cent:
+- World estimates are a key-sorted array (`World.estimates: EstimateEntry[]`, looked up with `estimateIndex`) instead of an object with 240 string keys rebuilt each week. The next week's book starts from a memoized Map.
+- Relationships of people who left the territory move to `World.pastRelationships` (O75's rule extended to pairs).
+
+Gains were small: about 2.8–3.0 s per 30-year world on one worker (bundled), 3.5–3.9 s under tsx, against the 1–2 s target. A 2× gain needs a structural change (mutable working state instead of copy-and-freeze every week). It's left for later; the harness meets its own target (100 seeds × 30 years in about 2 minutes on 4 workers).
+
+**I83. The harness.** `pnpm sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE …] [--rerun-seeds 1-20] [--out out/harness]`. It runs on worker threads (`packages/cli/src/harness*.ts`) in summary mode and writes `harness.csv`, `observations.jsonl`, `metrics.json`, `calibration-report.md` and `benchmark.json`.
+- `packages/harness/src/collect.ts` gathers each run's raw observations (counts, lists, year-end series) from tick results.
+- `aggregate.ts` pools them into every §11.2 measure with counts, denominators and a status.
+- `report.ts` and `diagnosis.ts` render the report, with diagnoses written from the measured values.
+- Controlled reruns change one constant on the same seeds and are tabulated against the baseline. Fixed-price runs reprice never but hire and release as usual.
+
+**I84. Tests.** `packages/harness/test/harness.test.ts`: Kaplan–Meier, collector counts against the events, coverage of every §11.2 measure (each reported or unavailable with a reason), the report's sections, determinism. `regression.test.ts`: the fixed regression seed set (1, 2, 3, 5, 8, 13, 21, 34, 55, 89) to 30 years, horizon or valid fold, cash reconciled to the cent. `packages/cli/test/cli.test.ts`: a parallel harness run end to end.
+
+**I85. The calibration report** is committed at `docs/CALIBRATION-REPORT.md` (100 seeds × 30 years, 20 fixed-price runs, controlled reruns of `DEPART_BASE` 0.002 → 0.0005 and `REFUSAL_R0` −6 → −4 on 20 seeds). Its diagnosis section lists candidate drivers with evidence for every miss.
+
+**I86. The year-1 peak is not fixed in this step.** D78/O76 put the fix in the starting world. "Typical" can only be defined once the steady state is tuned (popularity, stars, careers and money all miss), so it is the first item of the tuning phase.
 

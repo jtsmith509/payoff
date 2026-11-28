@@ -300,12 +300,14 @@ describe('tick integration (brief §3a: one heat update per pair per week)', () 
     expect(seen).toMatchObject({ a: 'W01', b: 'W08', heat: 1, coopMemory: { a: 0.7, b: 0.7 } });
   });
 
-  it('only current employees drift: a retired wrestler\'s relationships freeze', () => {
+  it('only current employees drift: a retired wrestler\'s relationships freeze and are archived', () => {
     const w0 = fixtureWorld({ week: 22 });
     const r1 = tick(w0, { constants: C, hooks: hooks({ bookCards: week23, rollInjuries: ({ match, night }) => (night.day === 'Mon' && match.wrestlers.includes('W10') ? [{ wrestlerId: 'W10', drop: 60 }] : []) }) });
     expect(r1.world.wrestlers.W10!.pendingRetirement).toBe(true);
     const r2 = tick(r1.world, { constants: C, hooks: hooks({ bookCards: () => ({ loop: card('C24-L', 'loop', WEEK23_ROWS.map((row) => (row[1] === 'W10' ? (['W03', 'W14', 'W14', 'dirty', 12] as const) : row))) }) }) });
-    expect(findRelationship(r2.world.relationships, 'W01', 'W10')).toEqual(findRelationship(r1.world.relationships, 'W01', 'W10'));
+    // His pairs leave the live list for the archive in the week he retires (O75), unchanged.
+    expect(findRelationship(r2.world.relationships, 'W01', 'W10')).toBeUndefined();
+    expect(r2.world.pastRelationships.find((r) => r.key === 'W01|W10')).toEqual(findRelationship(r1.world.relationships, 'W01', 'W10'));
     expect(findRelationship(r2.world.relationships, 'W01', 'W02')).not.toEqual(findRelationship(r1.world.relationships, 'W01', 'W02'));
   });
 });

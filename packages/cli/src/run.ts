@@ -14,6 +14,7 @@ import {
   RULESET_VERSION,
   STANDARD_SCENARIO,
   ageAt,
+  estimateIndex,
   estimateKey,
   estimateValue,
   generateWorld,
@@ -124,6 +125,7 @@ class Trace {
       const staff = promo.staff;
       const skill = { owner: staff.owner.grades.talentEvaluation / 100, booker: staff.booker.grades.talentEvaluation / 100, announcer: staff.announcer.grades.framing / 100 };
       const obsId = { owner: staff.owner.id, booker: staff.booker.id, announcer: staff.announcer.id };
+      const est = estimateIndex(world.estimates);
       for (const id of [...promo.roster, ...world.talentPool.map((e) => e.id)].sort()) {
         const x = world.wrestlers[id]!;
         const ch = world.characters[id]!;
@@ -135,7 +137,7 @@ class Trace {
         for (const g of GRADES) {
           row[g] = x.grades[g].value; row[`${g}_floor`] = x.grades[g].floor; row[`${g}_ceiling`] = x.grades[g].ceiling;
           for (const o of OBSERVERS) {
-            const rec = world.estimates[estimateKey(obsId[o], id, g)];
+            const rec = est.get(estimateKey(obsId[o], id, g));
             row[`est_${o}_${g}`] = rec ? estimateValue(x.grades[g].value, rec, skill[o]) : null;
           }
         }

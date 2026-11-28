@@ -15,13 +15,38 @@ import { loadPinnedConstants } from '@payoff/constants';
 import { CsvWriter, ensureDir, identityLine } from './outputs';
 import { HARNESS_COLUMNS, harnessRow, parseSeeds, runWorld, type OutputMode } from './run';
 import { replay } from './replay';
+import { runHarness } from './harness';
 
 function arg(args: readonly string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : undefined;
 }
 
-function main(argv: readonly string[]): number {
+function args(all: readonly string[], name: string): string[] {
+  const out: string[] = [];
+  all.forEach((a, i) => { if (a === `--${name}` && all[i + 1] !== undefined) out.push(all[i + 1]!); });
+  return out;
+}
+
+async function harness(rest: readonly string[]): Promise<number> {
+  const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-100');
+  const reruns = args(rest, 'rerun').map((s) => {
+    const [key, value] = s.split('=');
+    if (!key || value === undefined || !Number.isFinite(Number(value))) throw new Error(`--rerun must be KEY=VALUE, got ${s}`);
+    return { key, value: Number(value) };
+  });
+  const out = arg(rest, 'out') ?? 'out/harness';
+  const agg = await runHarness({
+    seeds, years: Number(arg(rest, 'years') ?? 30), workers: Number(arg(rest, 'workers') ?? Math.max(1, cpus().length)),
+    fixedPriceSeeds: parseSeeds(arg(rest, 'fixed-price-seeds') ?? (seeds.length >= 20 ? seeds.slice(0, 20).join(',') : seeds.join(','))),
+    reruns, rerunSeeds: parseSeeds(arg(rest, 'rerun-seeds') ?? seeds.slice(0, 20).join(',')), out,
+  });
+  const n = (s: string) => agg.metrics.filter((m) => m.status === s).length;
+  console.log(`calibration report: ${n('meets')} meet, ${n('misses')} miss, ${n('reported')} reported, ${n('unavailable')} unavailable → ${join(out, 'calibration-report.md')}`);
+  return 0;
+}
+
+function main(argv: readonly string[]): number | Promise<number> {
   const [cmd, ...args] = argv;
   const c = loadPinnedConstants();
   if (cmd === 'run') {
@@ -50,6 +75,7 @@ function main(argv: readonly string[]): number {
     }, null, 2) + '\n');
     return 0;
   }
+  if (cmd === 'harness') return harness(args_(argv));
   if (cmd === 'replay') {
     const dir = arg(args, 'dir');
     const week = Number(arg(args, 'week'));
@@ -60,13 +86,13 @@ function main(argv: readonly string[]): number {
     console.log(r.ok ? `replay of week ${week}: identical (${r.events.length} events → ${join(dir, `replay-week-${week}.jsonl`)})` : `replay of week ${week}: NOT identical`);
     return r.ok ? 0 : 1;
   }
-  console.error('usage:\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W');
+  console.error('usage:\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W');
   return 2;
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2));
-} catch (e) {
-  console.error(`sim: ${(e as Error).message}`);
-  process.exitCode = 2;
-}
+function args_(argv: readonly string[]): string[] { return argv.slice(1); }
+
+Promise.resolve()
+  .then(() => main(process.argv.slice(2)))
+  .then((code) => { process.exitCode = code; })
+  .catch((e: Error) => { console.error(`sim: ${e.message}`); process.exitCode = 2; });

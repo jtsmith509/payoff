@@ -99,7 +99,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
   });
 
   // 3. debut alignments from the announcer's estimates (§1.6, §7.3)
-  const book = new EstimateBook({}, rng.belief);
+  const book = new EstimateBook([], rng.belief);
   const framing = announcerGrades.framing / 100;
   const alignment = assignDebutAlignments(
     vets.map(({ ch, derived }) => ({
@@ -170,7 +170,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     wrestlers: roster,
     promotion,
     talentPool: [],
-    estimates: book.toRecord(),
+    estimates: book.snapshot(),
     relationships,
     rng: snapshotStreams(rng),
     nextCharacterSeq: seq,

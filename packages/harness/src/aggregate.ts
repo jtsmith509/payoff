@@ -1,0 +1,210 @@
+/**
+ * Cross-seed aggregation for the calibration report (Formula Spec §11.2, brief
+ * §7a). Every metric carries its target, the measured value, its counts and
+ * denominators, and a status: meets, misses, reported (no numeric target) or
+ * unavailable (with the reason). Pure.
+ */
+import { DB_BANDS, type Career, type SeedObservations } from './collect';
+
+export type Status = 'meets' | 'misses' | 'reported' | 'unavailable';
+
+export interface Metric {
+  readonly id: string;
+  readonly title: string;
+  readonly target: string;
+  readonly measured: string;
+  /** Counts and denominators, in words. */
+  readonly basis: string;
+  readonly status: Status;
+  /** Why it's unavailable, or how it was measured. */
+  readonly note?: string;
+  /** Numbers for the diagnosis and for machine reading. */
+  readonly values: Readonly<Record<string, number | null>>;
+}
+
+const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+const quantile = (xs: readonly number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))]! : NaN; };
+const pc = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
+const f = (x: number | null, d = 2) => (x === null || Number.isNaN(x) ? 'n/a' : x.toFixed(d));
+const within = (x: number, lo: number, hi: number): Status => (x >= lo && x <= hi ? 'meets' : 'misses');
+
+/** Kaplan–Meier survival from (time, event) pairs; event false = censored. Returns the time S first falls to ≤ q (or null). */
+export function kaplanMeierQuantile(obs: ReadonlyArray<{ t: number; event: boolean }>, q: number): number | null {
+  const s = [...obs].sort((a, b) => a.t - b.t || Number(b.event) - Number(a.event));
+  let atRisk = s.length, surv = 1, i = 0;
+  while (i < s.length) {
+    const t = s[i]!.t;
+    let d = 0, n = 0;
+    while (i < s.length && s[i]!.t === t) { if (s[i]!.event) d++; n++; i++; }
+    if (d > 0) { surv *= 1 - d / atRisk; if (surv <= q + 1e-12) return t; }
+    atRisk -= n;
+  }
+  return null;
+}
+
+export interface Aggregate {
+  readonly seeds: number;
+  readonly territoryYears: number;
+  readonly metrics: Metric[];
+  /** Supporting series for the diagnosis. */
+  readonly evidence: Readonly<Record<string, unknown>>;
+}
+
+export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly SeedObservations[] = []): Aggregate {
+  const runs = all;
+  const ty = sum(runs.map((r) => r.weeksRun)) / 52;
+  const m: Metric[] = [];
+
+  // ---- star distribution (ordinary loop cards) ----
+  const hist = new Array<number>(21).fill(0);
+  for (const r of runs) r.loopStarsHist.forEach((v, i) => (hist[i] = hist[i]! + v));
+  const nLoop = sum(hist);
+  let acc = 0, med = NaN;
+  for (let i = 0; i < 21; i++) { acc += hist[i]!; if (acc >= nLoop / 2) { med = i / 4; break; } }
+  const ge4 = sum(hist.slice(16));
+  m.push({ id: 'stars_median', title: 'Star distribution: median (ordinary cards)', target: '1.5–2.5★', measured: `${f(med)}★`, basis: `${nLoop} completed loop matches`, status: nLoop ? within(med, 1.5, 2.5) : 'unavailable', values: { median: med, n: nLoop } });
+  m.push({ id: 'stars_4plus', title: 'Star distribution: ≥ 4★ share (ordinary cards)', target: '2–5%', measured: pc(ge4 / nLoop, 2), basis: `${ge4} / ${nLoop}`, status: within(ge4 / nLoop, 0.02, 0.05), values: { share: ge4 / nLoop, n: ge4 } });
+  const completed = sum(runs.map((r) => r.completedMatches)), five = sum(runs.map((r) => r.fiveStarMatches));
+  m.push({ id: 'stars_5', title: '5★ rate, territory-wide (all shows)', target: '≤ 0.5%', measured: pc(five / completed, 3), basis: `${five} / ${completed} completed matches`, status: five / completed <= 0.005 ? 'meets' : 'misses', values: { share: five / completed, n: five } });
+
+  // ---- perfect card: top decile of Prestige among seeds that year, year ≥ 5 ----
+  const byYear = new Map<number, Array<{ seed: number; prestige: number; fiveStars: number }>>();
+  for (const r of runs) for (const t of r.tentpoles) if (t.year >= 5) (byYear.get(t.year) ?? byYear.set(t.year, []).get(t.year)!).push({ seed: r.identity.seed, prestige: t.prestigeBefore, fiveStars: t.fiveStars });
+  let elig = 0, eligHit = 0, ord = 0, ordHit = 0;
+  for (const list of byYear.values()) {
+    const cut = quantile(list.map((x) => x.prestige), 0.9);
+    for (const x of list) { if (x.prestige >= cut) { elig++; if (x.fiveStars >= 2) eligHit++; } else { ord++; if (x.fiveStars >= 2) ordHit++; } }
+  }
+  m.push({ id: 'perfect_card', title: 'Perfect card: ≥ 2 five-star matches at an elite tentpole', target: '40–70% of eligible tentpoles', measured: elig ? pc(eligHit / elig) : 'n/a', basis: `${eligHit} / ${elig} eligible tentpoles (top decile of Prestige among seeds that year, year ≥ 5)`, status: elig ? within(eligHit / elig, 0.4, 0.7) : 'unavailable', note: elig ? undefined : 'no run reached year 5', values: { rate: elig ? eligHit / elig : null, eligible: elig } });
+  m.push({ id: 'perfect_card_ordinary', title: 'Perfect card: ordinary promotions', target: '< 2%', measured: ord ? pc(ordHit / ord) : 'n/a', basis: `${ordHit} / ${ord} other tentpoles, year ≥ 5`, status: ord ? (ordHit / ord < 0.02 ? 'meets' : 'misses') : 'unavailable', values: { rate: ord ? ordHit / ord : null, n: ord } });
+
+  // ---- concentration: big shows with ≥ 80% focus on the main event, non-elite ----
+  const conc: Array<{ main: number | null; under: number | null; seed: number }> = [], unconc = new Map<number, number[]>();
+  for (const r of runs) {
+    const eliteCut = new Map<number, number>(); // reuse the tentpole decile cut by year when available
+    for (const [y, list] of byYear) eliteCut.set(y, quantile(list.map((x) => x.prestige), 0.9));
+    for (const b of r.bigShows) {
+      const elite = b.year >= 5 && b.prestigeBefore >= (eliteCut.get(b.year) ?? Infinity);
+      if (elite) continue;
+      if (b.mainFocus >= 0.8) conc.push({ main: b.mainStars, under: b.undercardMean, seed: r.identity.seed });
+      else if (b.undercardMean !== null) (unconc.get(r.identity.seed) ?? unconc.set(r.identity.seed, []).get(r.identity.seed)!).push(b.undercardMean);
+    }
+  }
+  const concHits = conc.filter((x) => x.main === 5).length;
+  const drops = conc.filter((x) => x.under !== null && unconc.get(x.seed)?.length).map((x) => x.under! - sum(unconc.get(x.seed)!) / unconc.get(x.seed)!.length);
+  m.push({ id: 'concentration', title: 'Concentration: 5★ main event when ≥ 80% of focus is on it (non-elite)', target: '5–15% of such big shows; undercard ≥ 0.5★ lower', measured: conc.length ? `${pc(concHits / conc.length)}; undercard ${f(drops.length ? sum(drops) / drops.length : null)}★ vs unconcentrated` : 'n/a', basis: `${concHits} / ${conc.length} concentrated big shows`, status: conc.length < 20 ? 'unavailable' : within(concHits / conc.length, 0.05, 0.15), note: conc.length < 20 ? `only ${conc.length} big shows had ≥ 80% focus on the main event: the M1a booker concentrates only at the tentpole, on hot programs (O63)` : undefined, values: { rate: conc.length ? concHits / conc.length : null, n: conc.length, undercardDrop: drops.length ? sum(drops) / drops.length : null } });
+
+  // ---- refusals ----
+  const checks = Object.fromEntries(DB_BANDS.map((b) => [b, sum(runs.map((r) => r.refusalChecks[b]))]));
+  const refs = Object.fromEntries(DB_BANDS.map((b) => [b, sum(runs.map((r) => r.refusals[b]))]));
+  const wweeks = Object.fromEntries(DB_BANDS.map((b) => [b, sum(runs.map((r) => r.wrestlerWeeks[b]))]));
+  const totalRefs = sum(Object.values(refs));
+  m.push({ id: 'refusals_rate', title: 'Backstage refusals per territory-year', target: 'a few per year', measured: f(totalRefs / ty), basis: `${totalRefs} refusals in ${ty.toFixed(0)} territory-years`, status: totalRefs / ty >= 1 && totalRefs / ty <= 6 ? 'meets' : 'misses', values: { perYear: totalRefs / ty, n: totalRefs } });
+  m.push({ id: 'refusals_band', title: 'Refusals by Do Business band (concentrated below 40)', target: 'concentrated in DB < 40', measured: DB_BANDS.map((b) => `${b}: ${checks[b] ? pc(refs[b]! / checks[b]!, 2) : 'n/a'} (${refs[b]}/${checks[b]})`).join(' · '), basis: 'refusals / eligible refusal checks by the loser\'s Do Business at the start of the week', status: checks['<40']! < 20 ? 'unavailable' : (refs['<40']! / checks['<40']! > refs['70+']! / Math.max(1, checks['70+']!) ? 'meets' : 'misses'), note: checks['<40']! < 20 ? `only ${checks['<40']} checks involved a wrestler with DB < 40` : undefined, values: { checksLow: checks['<40']!, refsLow: refs['<40']!, checksHigh: checks['70+']!, refsHigh: refs['70+']! } });
+  const trustworthyPerDecade = wweeks['70+'] ? refs['70+']! / (wweeks['70+']! / 520) : null;
+  m.push({ id: 'refusals_trustworthy', title: 'Trustworthy wrestlers (DB ≥ 70): refusals per wrestler-decade', target: '< 1', measured: f(trustworthyPerDecade, 3), basis: `${refs['70+']} refusals in ${(wweeks['70+']! / 52).toFixed(0)} wrestler-years at DB ≥ 70`, status: trustworthyPerDecade === null ? 'unavailable' : trustworthyPerDecade < 1 ? 'meets' : 'misses', values: { perDecade: trustworthyPerDecade } });
+
+  // ---- double-crosses ----
+  const bluffs = sum(runs.map((r) => r.calledBluffs)), dcs = sum(runs.map((r) => r.doubleCrosses)), unann = sum(runs.map((r) => r.unannouncedBlownFinishes));
+  m.push({ id: 'double_cross_rate', title: 'In-ring double-crosses per territory-year', target: 'once every 5–10 years (0.10–0.20 a year)', measured: f(dcs / ty, 3), basis: `${dcs} double-crosses in ${ty.toFixed(0)} territory-years`, status: within(dcs / ty, 0.1, 0.2), values: { perYear: dcs / ty, n: dcs } });
+  m.push({ id: 'double_cross_bluffs', title: 'Double-crosses per called bluff', target: 'reported (almost all double-crosses follow a called bluff)', measured: bluffs ? pc(dcs / bluffs) : 'n/a', basis: `${dcs} / ${bluffs} called bluffs`, status: bluffs ? 'reported' : 'unavailable', note: bluffs ? undefined : 'no bluff was called', values: { rate: bluffs ? dcs / bluffs : null, bluffs } });
+  m.push({ id: 'double_cross_unannounced', title: 'Unannounced double-crosses', target: 'essentially never', measured: pc(unann / completed, 4), basis: `${unann} / ${completed} completed matches`, status: unann / completed < 1e-4 ? 'meets' : 'misses', values: { rate: unann / completed, n: unann } });
+  const ncs = sum(runs.map((r) => r.noContests));
+  m.push({ id: 'blown_finishes', title: 'Blown finishes (no contests)', target: 'reported', measured: pc(ncs / (completed + ncs), 4), basis: `${ncs} / ${completed + ncs} matches`, status: 'reported', values: { rate: ncs / (completed + ncs) } });
+
+  // ---- careers ----
+  const careers = runs.flatMap((r) => r.careers);
+  const signedSchool = careers.filter((c) => c.source === 'school' && c.startWeek > 0);
+  const kmObs = (cs: readonly Career[], event: (c: Career) => boolean) => cs.map((c) => ({ t: (c.endWeek - c.startWeek) / 52, event: event(c) }));
+  const kmMed = kaplanMeierQuantile(kmObs(signedSchool, (c) => c.exit === 'retirement'), 0.5);
+  const kmP90 = kaplanMeierQuantile(kmObs(signedSchool, (c) => c.exit === 'retirement'), 0.1);
+  const exits = (cs: readonly Career[]) => ['retirement', 'release', 'departure', 'fold', 'censored'].map((e) => `${e} ${cs.filter((c) => c.exit === e).length}`).join(' · ');
+  m.push({ id: 'career_median', title: 'Career length to retirement, school recruits (Kaplan–Meier median)', target: '14–22 years', measured: kmMed === null ? 'not reached' : `${f(kmMed, 1)} years`, basis: `${signedSchool.length} signed school recruits; exits: ${exits(signedSchool)} (departures, releases, folds and active careers censored)`, status: signedSchool.length < 20 ? 'unavailable' : kmMed === null ? 'misses' : within(kmMed, 14, 22), note: kmMed === null ? 'fewer than half retired before leaving another way or the horizon: the retirement curve never reaches 50%' : undefined, values: { median: kmMed, n: signedSchool.length } });
+  m.push({ id: 'career_p90', title: 'Career length to retirement, school recruits: 90th percentile', target: '≥ 25 years', measured: kmP90 === null ? 'not reached' : `${f(kmP90, 1)} years`, basis: 'Kaplan–Meier, as above', status: kmP90 === null ? 'unavailable' : kmP90 >= 25 ? 'meets' : 'misses', note: kmP90 === null ? 'the retirement curve never reaches 90% within the horizon (too many careers censored or ended another way)' : undefined, values: { p90: kmP90 } });
+  const anyExit = kaplanMeierQuantile(kmObs(signedSchool, (c) => c.exit !== 'censored' && c.exit !== 'fold'), 0.5);
+  const wy = sum(signedSchool.map((c) => (c.endWeek - c.startWeek) / 52));
+  m.push({ id: 'career_any', title: 'Career length to any exit, school recruits (KM median); appearances per wrestler-year', target: 'reported', measured: `${anyExit === null ? 'not reached' : `${f(anyExit, 1)} years`}; ${f(sum(signedSchool.map((c) => c.appearances)) / Math.max(1, wy), 0)} appearances a year`, basis: `${signedSchool.length} careers, ${wy.toFixed(0)} wrestler-years`, status: 'reported', values: { median: anyExit } });
+  const signedOther = careers.filter((c) => c.source === 'other' && c.startWeek > 0);
+  const booms = signedOther.filter((c) => c.topQuartile).length;
+  const unsigned = sum(runs.map((r) => r.unsignedExpiries)), arrivals = sum(runs.map((r) => sum(Object.values(r.arrivals))));
+  m.push({ id: 'other_recruits', title: '"Other" recruits reaching top-quartile Star Power (of signed)', target: '≈ 15%', measured: signedOther.length ? pc(booms / signedOther.length) : 'n/a', basis: `${booms} / ${signedOther.length} signed "other" recruits; unsigned expiries ${unsigned} of ${arrivals} arrivals`, status: signedOther.length < 20 ? 'unavailable' : within(booms / signedOther.length, 0.1, 0.2), values: { rate: signedOther.length ? booms / signedOther.length : null, n: signedOther.length } });
+
+  // ---- occupancy ----
+  const occ = (rs: readonly SeedObservations[], k: 'y1' | 'mature' | 'all') => {
+    let a = 0, c = 0;
+    for (const r of rs) for (const t of Object.values(r.occupancy)) { a += k === 'y1' ? t.y1Att : k === 'mature' ? t.matureAtt : t.allAtt; c += k === 'y1' ? t.y1Cap : k === 'mature' ? t.matureCap : t.allCap; }
+    return c ? a / c : NaN;
+  };
+  const towns = [...new Set(runs.flatMap((r) => Object.keys(r.occupancy)))].sort();
+  const byTown = towns.map((t) => { let a = 0, c = 0; for (const r of runs) { const x = r.occupancy[t]; if (x) { a += x.allAtt; c += x.allCap; } } return `${t} ${pc(a / c, 0)}`; }).join(' · ');
+  m.push({ id: 'occupancy_launch', title: 'Occupancy at launch (year 1), circuit-wide, owner pricing', target: '40–80%', measured: pc(occ(runs, 'y1')), basis: `attendance / capacity over every show in year 1, ${runs.length} runs`, status: within(occ(runs, 'y1'), 0.4, 0.8), values: { rate: occ(runs, 'y1') } });
+  m.push({ id: 'occupancy_mature', title: 'Occupancy after Prestige matures (year ≥ 5), owner pricing', target: '40–80%', measured: pc(occ(runs, 'mature')), basis: `by town over the whole run: ${byTown}`, status: within(occ(runs, 'mature'), 0.4, 0.8), values: { rate: occ(runs, 'mature') } });
+  m.push({ id: 'occupancy_fixed', title: 'Occupancy at fixed prices ($1.50), years 1 and ≥ 5', target: '40–80%', measured: fixedPrice.length ? `${pc(occ(fixedPrice, 'y1'))} → ${pc(occ(fixedPrice, 'mature'))}` : 'n/a', basis: `${fixedPrice.length} fixed-price runs (same seeds, owner never reprices)`, status: fixedPrice.length ? within(occ(fixedPrice, 'mature'), 0.4, 0.8) : 'unavailable', note: fixedPrice.length ? undefined : 'no fixed-price runs in this harness', values: { y1: fixedPrice.length ? occ(fixedPrice, 'y1') : null, mature: fixedPrice.length ? occ(fixedPrice, 'mature') : null } });
+
+  // ---- heat ----
+  const bl = runs.flatMap((r) => r.blowoffs);
+  const near = bl.filter((b) => b.base >= 1.08 && b.base <= 1.12);
+  const ql = (xs: typeof bl) => (xs.length ? sum(xs.map((x) => x.qualityLift)) / xs.length : NaN), dl = (xs: typeof bl) => (xs.length ? sum(xs.map((x) => x.drawLift)) / xs.length : NaN);
+  m.push({ id: 'heat_lift', title: 'Heat: pre-blowoff lift at B ≈ 1.10 (quality / draw)', target: '≈ +25% quality / +45% draw', measured: near.length ? `+${pc(ql(near), 0)} / +${pc(dl(near), 0)} (all blowoffs: +${pc(ql(bl), 0)} / +${pc(dl(bl), 0)})` : 'n/a', basis: `${near.length} blowoffs with B in [1.08, 1.12] of ${bl.length}`, status: near.length < 10 ? 'unavailable' : Math.abs(ql(near) - 0.25) <= 0.1 && Math.abs(dl(near) - 0.45) <= 0.15 ? 'meets' : 'misses', values: { quality: ql(near), draw: dl(near), n: near.length } });
+  const ex = runs.flatMap((r) => r.blowoffExponents);
+  const spentHalf = ex.length ? ex.filter((x) => x.spent >= 0.5 - 1e-9).length / ex.length : NaN;
+  const ratio = ex.filter((x) => x.before > 0).map((x) => x.after / x.before);
+  m.push({ id: 'heat_drop', title: 'Heat: E falls ≥ 50% after a blowoff', target: 'E drops ≥ 50%', measured: ex.length ? `${pc(spentHalf)} of blowoffs spend ≥ 50% of E (median ${pc(quantile(ex.map((x) => x.spent), 0.5), 0)})` : 'n/a', basis: `${ex.length} blowoffs; measured against the E built up that week (buildup comes first, brief §3a); against the week's opening E the median after/before is ${f(quantile(ratio, 0.5))}`, status: ex.length ? (spentHalf >= 0.95 ? 'meets' : 'misses') : 'unavailable', values: { share: spentHalf, n: ex.length } });
+
+  // ---- feuds ----
+  const ends = runs.flatMap((r) => r.programEnds);
+  const bo = ends.filter((e) => e.reason === 'blowoff').map((e) => e.weeks);
+  m.push({ id: 'feud_length', title: 'Feuds: weeks from program start to blowoff (median)', target: '4–10 weeks', measured: bo.length ? `${f(quantile(bo, 0.5), 0)} weeks (p10 ${quantile(bo, 0.1)}, p90 ${quantile(bo, 0.9)})` : 'n/a', basis: `${bo.length} blowoffs; programs ending by staleness ${pc(ends.filter((e) => e.reason === 'stale').length / Math.max(1, ends.length))} of ${ends.length} (apart before MAX_RUN ${ends.filter((e) => e.reason === 'apart').length})`, status: bo.length ? within(quantile(bo, 0.5), 4, 10) : 'unavailable', values: { median: bo.length ? quantile(bo, 0.5) : null, n: bo.length } });
+
+  // ---- top Star Power ----
+  const tsp = runs.flatMap((r) => r.topStarPower).filter((x) => x.ratio !== null).map((x) => x.ratio!);
+  const tspAll = runs.flatMap((r) => r.topStarPower).length;
+  const mes = runs.flatMap((r) => r.mainEventShare.filter((x) => x.year >= 3).map((x) => x.topShare));
+  m.push({ id: 'top_star_power', title: 'Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible)', target: '≥ 2×', measured: tsp.length ? `${f(quantile(tsp, 0.5))}× median (p10 ${f(quantile(tsp, 0.1))}×); top main-eventer's share ${pc(quantile(mes, 0.5), 0)}` : 'n/a', basis: `${tsp.length} of ${tspAll} territory-years had ≥ 10 active wrestlers`, status: tsp.length < 10 ? 'unavailable' : quantile(tsp, 0.5) >= 2 ? 'meets' : 'misses', values: { median: tsp.length ? quantile(tsp, 0.5) : null, n: tsp.length } });
+
+  // ---- town popularity ----
+  const pops = runs.flatMap((r) => r.popularityYearEnd.map((p) => p.popularity));
+  const inBand = pops.filter((p) => p >= 35 && p <= 75).length;
+  const inc = runs.flatMap((r) => r.popularityAfterIncident).filter((x) => x.after52 !== null);
+  m.push({ id: 'popularity_band', title: 'Town popularity stays within 35–75 (year-end, every town)', target: 'within 35–75 for a competent promotion', measured: `${pc(inBand / pops.length)} within; median ${f(quantile(pops, 0.5), 0)} (p10 ${f(quantile(pops, 0.1), 0)}, p90 ${f(quantile(pops, 0.9), 0)})`, basis: `${pops.length} town-years`, status: inBand / pops.length >= 0.8 ? 'meets' : 'misses', values: { share: inBand / pops.length, median: quantile(pops, 0.5) } });
+  m.push({ id: 'popularity_incident', title: 'Town popularity after a double-cross (52 weeks later vs before)', target: 'a mishandled one visibly dents a town for a year or more', measured: inc.length ? `median change ${f(quantile(inc.map((x) => x.after52! - x.before), 0.5), 1)}` : 'n/a', basis: `${inc.length} incidents with 52 weeks of follow-up`, status: inc.length < 5 ? 'unavailable' : 'reported', note: inc.length < 5 ? `only ${inc.length} double-crosses or blown finishes had a year of follow-up` : undefined, values: { n: inc.length } });
+
+  // ---- survival ----
+  const comp = runs.filter((r) => r.competentOwner), weak = runs.filter((r) => !r.competentOwner);
+  const survived = (rs: readonly SeedObservations[]) => rs.filter((r) => r.status === 'running').length;
+  const fold = runs.filter((r) => r.status === 'folded');
+  const arch = ['old_schooler', 'money_man', 'showman', 'expansionist'].map((a) => { const rs = runs.filter((r) => r.archetype === a); return `${a} ${survived(rs)}/${rs.length}`; }).join(' · ');
+  m.push({ id: 'survival_competent', title: 'Survival to the horizon: competent owners (Business Sense ≥ 50)', target: 'most seeds survive 30 years', measured: comp.length ? pc(survived(comp) / comp.length) : 'n/a', basis: `${survived(comp)} / ${comp.length} runs; by archetype: ${arch}`, status: comp.length ? (survived(comp) / comp.length > 0.5 ? 'meets' : 'misses') : 'unavailable', values: { rate: comp.length ? survived(comp) / comp.length : null, n: comp.length } });
+  m.push({ id: 'survival_weak', title: 'Weak owners (Business Sense < 50) can fold in 5–15 years', target: 'some fold in 5–15 years', measured: weak.length ? `${weak.length - survived(weak)} of ${weak.length} folded` : 'n/a', basis: `fold weeks: ${fold.map((r) => r.foldWeek).join(', ') || 'none'}`, status: weak.length < 3 ? 'unavailable' : weak.some((r) => r.foldWeek !== null && r.foldWeek >= 260 && r.foldWeek <= 780) ? 'meets' : 'misses', note: weak.length < 3 ? `only ${weak.length} runs drew a weak owner (trait ceilings make Business Sense < 50 rare, D28)` : undefined, values: { n: weak.length, folds: weak.length - survived(weak) } });
+  const shortages = sum(runs.map((r) => r.rosterShortages)), cancelled = sum(runs.map((r) => r.cancelledShows));
+  m.push({ id: 'roster_shortage', title: 'Roster shortages and emergency cards (reported apart from survival)', target: 'reported', measured: `${shortages} shortage cards, ${cancelled} cancelled shows`, basis: `${ty.toFixed(0)} territory-years`, status: 'reported', values: { shortages, cancelled } });
+
+  // ---- evidence for the diagnosis ----
+  const yearly = (pick: (y: SeedObservations['years'][number]) => number) => [1, 2, 3, 5, 10, 20, 30].map((y) => ({ year: y, median: quantile(runs.flatMap((r) => r.years.filter((x) => x.year === y && x.weeks === 52).map(pick)), 0.5) }));
+  const dbAt = [1, 5, 10, 20, 30].map((y) => ({ year: y, median: quantile(runs.flatMap((r) => r.doBusinessYearEnd.filter((x) => x.year === y).map((x) => x.median)), 0.5) }));
+  const plAt = [1, 5, 10, 20, 30].map((y) => ({ year: y, median: quantile(runs.flatMap((r) => r.loyaltyYearEnd.filter((x) => x.year === y).map((x) => x.median)), 0.5), p10: quantile(runs.flatMap((r) => r.loyaltyYearEnd.filter((x) => x.year === y).map((x) => x.p10)), 0.5) }));
+  const exitsAll = careers.filter((c) => c.startWeek > 0);
+  const byYr = <T extends { year: number }>(pick: (r: SeedObservations) => readonly T[], val: (x: T) => number) => [1, 2, 3, 5, 10, 20, 30].map((y) => ({ year: y, median: quantile(runs.flatMap((r) => pick(r).filter((x) => x.year === y).map(val)), 0.5) }));
+  const fin: Record<string, number> = {};
+  for (const r of runs) for (const [k, v] of Object.entries(r.finishes)) fin[k] = (fin[k] ?? 0) + v;
+  const finTotal = sum(Object.values(fin));
+  // Every unavailable measure says why (brief §10): the specific reason where one is known, else too few observations.
+  const metrics = m.map((x) => (x.status === 'unavailable' && !x.note ? { ...x, note: `too few eligible observations in these runs (${x.basis})` } : x));
+  return {
+    seeds: runs.length, territoryYears: ty, metrics,
+    evidence: {
+      profitByYear: yearly((y) => y.profit / 100), announcerByYear: yearly((y) => y.announcer), prestigeByYear: yearly((y) => y.prestige),
+      doBusinessMedianByYear: dbAt, loyaltyByYear: plAt,
+      finalCashMedian: quantile(runs.map((r) => r.finalCashCents / 100), 0.5),
+      exitsOfSignedRecruits: Object.fromEntries(['retirement', 'release', 'departure', 'fold', 'censored'].map((e) => [e, exitsAll.filter((c) => c.exit === e).length])),
+      loopStarsMedianByYear: byYr((r) => r.loopStarsMedianByYear, (x) => x.median),
+      rosterStorytellingByYear: byYr((r) => r.rosterYearEnd, (x) => x.storytelling),
+      rosterPersonaByYear: byYr((r) => r.rosterYearEnd, (x) => x.persona),
+      rosterCareerMatchesByYear: byYr((r) => r.rosterYearEnd, (x) => x.careerMatches),
+      buzzByYear: byYr((r) => r.buzzYearEnd, (x) => x.mean),
+      popularityByYear: byYr((r) => r.popularityYearEnd, (x) => x.popularity),
+      finishShares: Object.fromEntries(Object.entries(fin).map(([k, v]) => [k, v / Math.max(1, finTotal)])),
+      refusalChecksByBand: checks, refusalsByBand: refs, wrestlerYearsByBand: Object.fromEntries(DB_BANDS.map((b) => [b, wweeks[b]! / 52])),
+    },
+  };
+}
