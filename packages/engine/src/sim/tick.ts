@@ -177,9 +177,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   // Where each night's show is, so every event records its place and show occurrence [override O88].
   const nightTown = new Map(weekNights(cal).map((n) => [n.day, world.towns[n.townIndex]!.id]));
+  /** Where in the week the tick is, for events without a show night [override O100]. */
+  let weekPhase: 'start_of_week' | 'end_of_week' = 'start_of_week';
   const emit = (type: EventType, day: Weekday | null, participants: readonly string[], payload: Record<string, unknown>): void => {
     const townId = day === null ? null : nightTown.get(day) ?? null;
-    events.push({ id: `E${eventSeq++}`, week: cal.week, day, townId, showId: townId === null ? null : `W${cal.week}-${day}`, type, participants: [...participants].sort(byId), payload });
+    events.push({ id: `E${eventSeq++}`, week: cal.week, day, townId, showId: townId === null ? null : `W${cal.week}-${day}`, phase: day !== null ? 'night' : weekPhase, type, participants: [...participants].sort(byId), payload });
   };
   const post = (account: LedgerAccount, amount: Cents, day: Weekday | null, townId: string | null, party: string | null = null): void => {
     ledger.push({ seq: ledgerSeq++, week: cal.week, day, townId, account, amount, party });
@@ -799,6 +801,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
 
   // ---- end of week -----------------------------------------------------------
+  weekPhase = 'end_of_week';
   // Outside offices hear of this week's broken finishes and phone the owner about an offender who worked for them [override O91].
   for (const p of newIncidents) {
     for (const o of p.offenders) {

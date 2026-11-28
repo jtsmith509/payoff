@@ -11,7 +11,8 @@ import { C, card, fixtureWorld, hooks } from './fixtures/territory';
 let w: World = generateWorld({ seed: 7, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
 const events: SimEvent[] = [];
 const facts: Fact[] = [];
-for (let k = 0; k < 208; k++) {
+// At least four years, and on until the history holds a broken finish (at most ten years), so the test never depends on luck.
+for (let k = 0; k < 520 && (k < 208 || !events.some((e) => e.type === 'blown_finish')); k++) {
   const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
   events.push(...r.events);
   facts.push(...r.facts);
@@ -88,7 +89,7 @@ describe('disclosed facts', () => {
 });
 
 describe('who a fact reaches', () => {
-  const f = (audience: Fact['audience'], o: Partial<Fact> = {}): Fact => ({ id: 'E1.0', eventRef: 'E1', week: 1, day: null, townId: null, showId: null, matchOccurrence: null, claim: 'refusal', subjects: [], witnesses: [], roles: [], recipients: [], basis: 'records', crowd: false, audience, source: null, inCharacter: false, content: {}, ...o });
+  const f = (audience: Fact['audience'], o: Partial<Fact> = {}): Fact => ({ id: 'E1.0', eventRef: 'E1', week: 1, day: null, phase: 'start_of_week', townId: null, showId: null, matchOccurrence: null, claim: 'refusal', subjects: [], witnesses: [], roles: [], recipients: [], basis: 'records', crowd: false, audience, source: null, inCharacter: false, content: {}, ...o });
   const fan = { id: 'X', roles: [] as const }, owner = { id: 'O', roles: ['owner'] as const }, announcer = { id: 'A', roles: ['announcer'] as const }, wrestler = { id: 'W', roles: [] as const };
   it('public reaches everyone', () => {
     expect([fan, owner, announcer, wrestler].map((x) => factReaches(f('public'), x))).toEqual([true, true, true, true]);

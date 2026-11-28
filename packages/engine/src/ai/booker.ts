@@ -30,11 +30,19 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
  *  5. Segments: each building program gets one segment (heel aimed at face) on the loop card.
  *  6. Allocation: default, except at the tentpole, where the main event and the semi-final (his two
  *     best-valued matches) split the focus, production and hype 50/50 [override O98].
- *  7. Building to December: on the big shows of the TENTPOLE_BUILD_MONTHS months before the tentpole,
- *     programs don't blow off; they're saved for the tentpole [override O98].
+ *  7. Building to December: on the big shows of the TENTPOLE_BUILD_MONTHS months before the tentpole, the
+ *     booker saves at most TENTPOLE_SAVED_FEUDS of the hottest feuds that can reach the tentpole without going
+ *     stale; the rest blow off on schedule. Saved feuds keep their promos [overrides O98, O100].
+ *  8. Lengths: never past the pair's stamina as the booker estimates it [override O100].
  * Crowd Reading (§8): the booker's value estimates carry forecast noise
  * exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per candidate pair.
  */
+/** Weeks from `week` to this year's tentpole (0 if it is the tentpole; the next one's if this year's has passed). */
+export function weeksToTentpole(week: number): number {
+  for (let k = 0; k < 60; k++) if (calendarWeek(week + k).isTentpole) return k;
+  return 0;
+}
+
 export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): WeekCards {
   const cal = view.calendar;
   const roster = [...view.roster].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -59,10 +67,19 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
     .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
   const programs: Array<{ a: string; b: string; blowoff: boolean }> = [];
+  // Building to December [overrides O98, O100]: on the big shows of the build months, the booker saves at most
+  // TENTPOLE_SAVED_FEUDS of the hottest feuds that can still reach the tentpole without going stale (program weeks at
+  // the tentpole ≤ MAX_RUN); every other feud due a blowoff gets it on schedule. Saved feuds keep their promos.
+  const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
+  const toTentpole = building ? weeksToTentpole(cal.week) : 0;
+  let saved = 0;
   for (const p of running) {
     // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
     if (programs.length >= c.PROGRAMS_MAX || used.has(p.a) || used.has(p.b)) continue;
-    programs.push({ a: p.a, b: p.b, blowoff: cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS });
+    const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
+    const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
+    if (save) saved++;
+    programs.push({ a: p.a, b: p.b, blowoff: due && !save });
     used.add(p.a).add(p.b);
   }
   const candidates = (opposite: boolean) => {
@@ -111,8 +128,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const matches: MatchBooking[] = order.map((p, k) => {
       const label = positionLabel(k, n);
       const significant = kind !== 'loop' || label === 'main';
-      const saving = kind === 'big' && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12; // building to December [override O98]
-      const blowoff = kind !== 'loop' && p.blowoff && !saving;
+      const blowoff = kind !== 'loop' && p.blowoff;
       let [winner, loser] = prospect(p.a) >= prospect(p.b) ? [p.a, p.b] : [p.b, p.a];
       let finish: FinishType;
       if (blowoff) finish = 'clean';
@@ -127,7 +143,10 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
         else finish = 'dq';
       }
       const base = Math.round(tOpt(label));
-      const minutes = kind === 'loop' ? base : base + 5 + (blowoff && label === 'main' ? 3 : 0);
+      const planned = kind === 'loop' ? base : base + 5 + (blowoff && label === 'main' ? 3 : 0);
+      // Never past the pair's stamina as the booker estimates it (10 + 25 × mean estimated Physicality/100, §4.6) [override O100].
+      const stamina = 10 + 25 * ((byId.get(p.a)!.est.physicality + byId.get(p.b)!.est.physicality) / 2) / 100;
+      const minutes = Math.max(1, Math.min(planned, Math.floor(stamina)));
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: winner, finish, minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     const segments: SegmentBooking[] = kind === 'loop'
@@ -208,10 +227,11 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]',
     'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]',
     'segments: one per building program on the loop card, heel aimed at face;  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]',
-    'building to December: on the big shows of the TENTPOLE_BUILD_MONTHS months before the tentpole, programs don\'t blow off (DQ in the main event, dirty elsewhere)  [override O98]',
+    'building to December: on the build months\' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (DQ in the main event, dirty elsewhere; they keep their promos); the rest blow off  [overrides O98, O100]',
+    'minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair\'s estimated stamina  [override O100]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
   ].join('\n'),
-  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'MAX_RUN', 'MAX_CARD_MATCHES'],
+  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'TENTPOLE_SAVED_FEUDS', 'MAX_RUN', 'MAX_CARD_MATCHES'],
   compute: (i: BookerCaseInput, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('ai.booker needs an RNG stream');
     return greedyBooker(syntheticBookerView(i), c, rng);
@@ -234,13 +254,29 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     },
     {
       input: { week: 43, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
-      expected: (o) => { const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!; return !m.blowoff && m.finish !== 'clean'; },
-      note: 'October\'s big show saves the program for December: no blowoff [override O98]',
+      expected: (o) => { const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!; return m.blowoff === true && m.finish === 'clean'; },
+      note: 'October: a five-week feud would be thirteen weeks old by December (stale past MAX_RUN), so it blows off on schedule [override O100]',
     },
     {
-      input: { week: 51, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
+      input: { week: 47, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,
+      expected: (o) => {
+        const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!;
+        return !m.blowoff && m.finish !== 'clean' && (o.loop.segments ?? []).some((s) => [s.wrestlerId, s.targetId].includes('W10'));
+      },
+      note: 'November: a five-week feud reaches December at nine weeks, so it is saved, and keeps its promo on the loop card [override O100]',
+    },
+    {
+      input: { week: 47, roster: eight, programs: [[0, 1, 5, 1.6], [2, 3, 5, 1.5], [4, 5, 7, 1.4]] }, rng: ZEROS,
+      expected: (o) => {
+        const blown = o.big!.matches.filter((m) => m.blowoff).map((m) => [...m.wrestlers].sort().join('+'));
+        return blown.length === 1 && blown[0] === 'W14+W15';
+      },
+      note: 'at most two feuds are saved (the hottest that can reach December); a seven-week feud would be stale by then and blows off now',
+    },
+    {
+      input: { week: 51, roster: eight, programs: [[0, 1, 9, 1.5]] }, rng: ZEROS,
       expected: (o) => { const m = o.big!.matches.find((x) => x.wrestlers.includes('W10') && x.wrestlers.includes('W11'))!; return m.blowoff === true && m.finish === 'clean'; },
-      note: '…and the tentpole blows it off',
+      note: '…and the tentpole blows a saved feud off',
     },
     {
       input: { week: 51, roster: eight, programs: [[0, 1, 5, 1.5]] }, rng: ZEROS,

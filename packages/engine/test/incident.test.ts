@@ -135,6 +135,8 @@ describe('identity and lifecycle: one answer per case (Codex review)', () => {
     expect(a.world.status).toBe('folded');
     expect(a.world.pendingRecoveries).toEqual([]);
     expect(ofType(a, 'case_closed').map((e) => e.payload.reason)).toEqual(['fold']);
+    // emitted after the week's settlement: it happened, and arrives, at the end of that week (Codex 0.7.0 review)
+    expect(ofType(a, 'case_closed')[0]!.phase).toBe('end_of_week');
     expect(a.facts.find((f) => f.claim === 'case_closed')).toMatchObject({ audience: 'office' });
   });
 });
@@ -218,6 +220,8 @@ describe('order and retention', () => {
     const r = step(w, { resolveMatch: satCross });
     const page = r.world.inbox.find((it) => it.channel === 'sports_page');
     expect(page).toMatchObject({ occurredDay: 'Sat', deliveredWeek: r.world.week + 1, deliveredDay: null, deliveredPhase: 'start_of_week' });
+    // published the morning it's printed, not the night of the match (Codex 0.7.0 review)
+    expect(page).toMatchObject({ publishedWeek: r.world.week + 1, publishedDay: null });
   });
 
   it('items stay eight weeks after delivery, longer while their case is open', () => {

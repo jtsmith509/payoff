@@ -56,6 +56,8 @@ export interface SimEvent {
   readonly townId: string | null;
   /** The show occurrence, `W<week>-<day>` (one show a night), or null [override O88]. */
   readonly showId: string | null;
+  /** When in the week it happened: before the shows (the owner's and booker's decisions), on a show night, or after the last show [override O100]. */
+  readonly phase: 'start_of_week' | 'night' | 'end_of_week';
   readonly type: EventType;
   /** Character IDs involved, sorted. */
   readonly participants: readonly string[];
