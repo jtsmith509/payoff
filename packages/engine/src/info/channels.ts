@@ -58,8 +58,10 @@ export interface InboxItem {
   readonly publishedWeek: number;
   readonly publishedDay: Weekday | null;
   readonly deliveredWeek: number;
-  /** Null: the start of that week, before the owner's decisions. */
+  /** The show night it arrived, or null with `deliveredPhase` saying when in the week. */
   readonly deliveredDay: Weekday | null;
+  /** When in the week it arrived: before the owner's decisions, on a show night, or after the week's last show. */
+  readonly deliveredPhase: 'start_of_week' | 'night' | 'end_of_week';
   readonly content: Readonly<Record<string, unknown>>;
 }
 
@@ -86,14 +88,16 @@ export function routeFacts(facts: readonly Fact[], ctx: { readonly bookerId: str
     for (const ch of Object.values(CHANNELS)) {
       if (!carries(ch, f, ctx.incidents)) continue;
       let deliveredWeek = f.week, deliveredDay: Weekday | null = f.day;
+      // A call comes in after the week's shows; the booker's other memos (finding, deferral, the dressing room) at the start of the week.
+      let deliveredPhase: InboxItem['deliveredPhase'] = f.day !== null ? 'night' : ch.id === 'phone_call' ? 'end_of_week' : 'start_of_week';
       if (ch.delay === 'next_morning') {
         const k = f.day === null ? -1 : DAYS.indexOf(f.day);
-        if (k < 0 || k === DAYS.length - 1) { deliveredWeek = f.week + 1; deliveredDay = null; } else deliveredDay = DAYS[k + 1]!;
+        if (k < 0 || k === DAYS.length - 1) { deliveredWeek = f.week + 1; deliveredDay = null; deliveredPhase = 'start_of_week'; } else deliveredDay = DAYS[k + 1]!;
       }
       const sender = ch.sender === 'press' ? `press:${f.townId}` : ch.sender === 'booker' ? ctx.bookerId : (f.source ?? 'unknown');
       out.push({
         id: `I${f.id}`, channel: ch.id, sender, factRef: f.id, eventRef: f.eventRef, claim: f.claim, subjects: f.subjects, incident: incidentOf(f),
-        publishedWeek: f.week, publishedDay: f.day, deliveredWeek, deliveredDay, content: f.content,
+        publishedWeek: f.week, publishedDay: f.day, deliveredWeek, deliveredDay, deliveredPhase, content: f.content,
       });
     }
   }
@@ -101,4 +105,10 @@ export function routeFacts(facts: readonly Fact[], ctx: { readonly bookerId: str
 }
 
 /** Whether an item has reached the owner by the start of `week` (before that week's decisions). */
-export const deliveredByStartOf = (it: InboxItem, week: number): boolean => it.deliveredWeek < week || (it.deliveredWeek === week && it.deliveredDay === null);
+export const deliveredByStartOf = (it: InboxItem, week: number): boolean => it.deliveredWeek < week || (it.deliveredWeek === week && it.deliveredPhase === 'start_of_week');
+
+/** Orders items by when they arrived. */
+export function byDelivery(a: InboxItem, b: InboxItem): number {
+  const t = (x: InboxItem) => x.deliveredWeek * 100 + (x.deliveredPhase === 'start_of_week' ? 0 : x.deliveredPhase === 'night' ? 1 + DAYS.indexOf(x.deliveredDay!) : 50);
+  return t(a) - t(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}

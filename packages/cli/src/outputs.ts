@@ -20,7 +20,7 @@ export function fingerprint(w: World): string {
  * (Codex review #6). Hashing the whole world every week would triple a run's time (most of it is the
  * append-only archive); this covers everything the next week reads: calendar, RNG streams, sequence
  * counters, towns, promotion, the roster's and pool's wrestler records, estimates, relationships, the
- * year in progress and the books, plus the archives' lengths. Year-end fingerprints still cover the
+ * year in progress and the books, outside contacts, the owner's inbox and open incidents, plus the archives' lengths. Year-end fingerprints still cover the
  * archives in full. 16 hex characters (64 bits) of SHA-256.
  */
 export function closingDigest(w: World): string {
@@ -29,6 +29,7 @@ export function closingDigest(w: World): string {
     week: w.week, status: w.status, rng: w.rng, seqs: [w.nextEventSeq, w.nextLedgerSeq, w.nextCharacterSeq],
     towns: w.towns, promotion: w.promotion, talentPool: w.talentPool, wrestlers: live.map((id) => w.wrestlers[id] ?? null),
     estimates: w.estimates, relationships: w.relationships, yearToDate: w.yearToDate, history: w.history,
+    contacts: w.contacts, inbox: w.inbox, pendingRecoveries: w.pendingRecoveries,
     archive: [Object.keys(w.characters).length, Object.keys(w.wrestlers).length, w.pastProspects.length, w.pastRelationships.length, w.years.length],
   };
   return createHash('sha256').update(JSON.stringify(state), 'utf8').digest('hex').slice(0, 16);

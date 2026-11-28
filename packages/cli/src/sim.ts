@@ -15,6 +15,8 @@ import { loadPinnedConstants } from '@payoff/constants';
 import { CsvWriter, ensureDir, identityLine } from './outputs';
 import { HARNESS_COLUMNS, harnessRow, parseSeeds, runWorld, type OutputMode } from './run';
 import { replay } from './replay';
+import { createInterface } from 'node:readline/promises';
+import { parseChoice, runIncident, type Decide } from './incident';
 import { runHarness } from './harness';
 
 function arg(args: readonly string[], name: string): string | undefined {
@@ -81,6 +83,22 @@ function main(argv: readonly string[]): number | Promise<number> {
     return 0;
   }
   if (cmd === 'harness') return harness(args_(argv));
+  if (cmd === 'incident') {
+    // --choose / --then: the first and (after "verify") the second decision; without them, a prompt on a terminal, else the AI owner.
+    const specs = [arg(args, 'choose'), arg(args, 'then')];
+    const rl = specs[0] === undefined && process.stdin.isTTY === true ? createInterface({ input: process.stdin, output: process.stdout }) : null;
+    const decide: Decide = async (ctx) => {
+      const spec = specs[ctx.round - 1];
+      if (spec !== undefined) return parseChoice(spec);
+      if (!rl) return 'ai';
+      for (;;) {
+        const answer = (await rl.question('  Your decision (or "ai"): ')).trim();
+        try { return parseChoice(answer || 'ai'); } catch (e) { console.log(`  ${(e as Error).message}`); }
+      }
+    };
+    return runIncident({ seed: Number(arg(args, 'seed') ?? 7), week: Number(arg(args, 'week') ?? 104), constants: c, decide, print: (l) => console.log(l) })
+      .then((r) => { rl?.close(); return r.found ? 0 : 1; });
+  }
   if (cmd === 'replay') {
     const dir = arg(args, 'dir');
     const week = Number(arg(args, 'week'));
@@ -96,7 +114,7 @@ function main(argv: readonly string[]): number | Promise<number> {
     else console.log(`replay of week ${week}: reconstructed; no comparison failed, but not everything could be checked (see above) → ${files}`);
     return r.ok ? 0 : 1;
   }
-  console.error('usage:\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W');
+  console.error('usage:\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
   return 2;
 }
 

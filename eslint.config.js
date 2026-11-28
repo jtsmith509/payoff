@@ -34,7 +34,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/engine/src/**/*.ts', 'packages/constants/src/**/*.ts'],
+    files: ['packages/engine/src/**/*.ts', 'packages/constants/src/**/*.ts', 'packages/media/src/**/*.ts'],
     rules: purity,
   },
 );

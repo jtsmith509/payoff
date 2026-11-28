@@ -152,6 +152,26 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
 
+### Decided by the designer: the owner prototype's three-channel incident (2026-11-28)
+
+Backlog item 7's first build: one broken finish reaches the owner through three channels, and what he believes changes a decision that matters.
+
+**D89. How to build it.**
+- *Options:* (a) engine channels plus a CLI slice: channels as data in the engine, inbox items in world state so the AI decides from the same inbox the player would, prose in a separate package, a `sim incident` command (recommended); (b) presentation only, rendered from facts with no effect on decisions; (c) a scripted scenario.
+- **Decision: (a).** → override O91.
+
+**D90. Who phones, and where his account comes from.**
+- *Options:* (a) generated outside contacts: each wrestler with a past elsewhere is tied to a fictional neighbouring office with an honesty and a stake in him; its account is his true record bent by the stake and blurred by honesty (recommended); (b) one regional office for everyone; (c) a scripted caller.
+- **Decision: (a)**, the seed of the first beta's booking offices. → overrides O91, O92.
+
+**D91. The choice the information feeds.**
+- *Options:* (a) the recovery, with an option to have the booker look into the call first; the finding comes a week later with accuracy from his Locker Room Management, and consequences follow the truth (recommended); (b) only "act, verify or ignore"; (c) what the promoter tells the paper.
+- **Decision: (a).** → overrides O92, O93.
+
+**D92. When the owner decides.** For the call (and the finding) to inform the choice, the decision can't stay on the night of the incident.
+- *Options:* (a) the start of the next week, with the memo that night, the paper the next morning and the call during the week; the offender works on meanwhile (recommended); (b) the same night, with the call assumed to come in first; (c) the end of the same week.
+- **Decision: (a).** Amends brief §3a and O70. → override O94.
+
 ### Decided by the designer: the Codex design audit (2026-11-28)
 
 Codex audited the design and M1a against the territory era and against how information reaches people. Its report is summarized in `docs/BACKLOG.md` items 6–7; these are the rulings it called for now.
@@ -927,3 +947,27 @@ An external review (Codex) of steps 2–13 and T1–T5 reported three high and f
 - *Fix:* `bounds.hi` is `null` for no upper limit, in code as well as in JSON.
 - *Test:* a JSON round-trip test. A re-render from `metrics.json` is now byte-identical to the harness's own report.
 - The engine 0.4.0 report is otherwise identical to 0.3.0's: the same measures, diagnosis and reruns, as I97 expected.
+
+### The owner prototype's three-channel incident (2026-11-28)
+
+**I99. Building it (O91–O94).**
+- *Engine:*
+  - `info/contacts.ts`: offices, ties, `contactAccount`, `bookerFinding` and the unjust-firing rule, each a registry entry with boundary cases.
+  - `info/channels.ts`: `CHANNELS` as data, `routeFacts` and `InboxItem` (with `deliveredPhase`).
+  - `World.contacts`, `World.inbox` (8 weeks after delivery, longer while the incident is open) and `World.pendingRecoveries`.
+  - The tick queues broken finishes on the night, places the outside calls at the start of the end of the week, and decides recoveries at the start of the next week (a finding first if one was asked for). It rebuilds the owner's view afterwards; his estimates are memoized, so no new draws.
+- *New events, each with a disclosure policy (O88):* `contact_call` (involved: the owner only; the honesty and stake are hidden), `recovery_deferred`, `booker_finding` (whether it was right is hidden) and `locker_room_reaction` (the size of the loyalty dip is hidden).
+- *The record before the incident:* found while testing. A reliable wrestler's −35 shock for breaking the finish dropped him below the line before the owner decided, so the truth was being judged after the incident. Each pending incident now stores the offenders' Do Business from the start of that week (`record`). The band, the call, the finding and the locker room all use it, as O69 used the start-of-week value.
+- *Prose:* `@payoff/media` (pure, ESLint purity rules): the paper in character (its name derived from the town), the booker's memos, and the phone slip.
+- *CLI:* `pnpm sim incident [--seed N] [--week W] [--choose …] [--then …]`. It runs to week W and forces a no contest on the first Monday match whose booked loser has an outside past. It shows the desk, takes the decision (flags, a terminal prompt, or the AI owner) and ends with the consequences and a labelled truth panel.
+- *Tests:*
+  - `engine/test/incident.test.ts`: the three channels and their timing, who hears the call, the Old-Schooler verifying and then acting on the finding, O69 behaviour without a call, the player's inbox equal to the AI's, unjust and just firings, and a save/reload mid-incident.
+  - `refusals.test.ts`'s recovery cases are rewritten for the next-week timing.
+  - `media/test/media.test.ts` checks each voice.
+  - A `sim incident` CLI test checks determinism, and that the record's number and the caller's honesty appear only in the truth panel.
+- *Effect:* outcomes change for runs with broken finishes (about 0.2 a territory-year), and for those only:
+  - the decision is a week later;
+  - the offender works the rest of the incident week;
+  - the Old-Schooler verifies some calls;
+  - unjust firings dip loyalty.
+  The `info` stream leaves every other stream unchanged. `ENGINE_VERSION` goes to 0.5.0 and the report is regenerated (I100).
