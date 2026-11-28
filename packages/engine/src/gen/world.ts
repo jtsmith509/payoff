@@ -14,7 +14,7 @@ import { STANDARD_LOOP } from './towns';
 import { fastForwardVeteran } from './veteran';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
 import { tick } from '../sim/tick';
-import { DEFAULT_HOOKS, type SimHooks } from '../sim/hooks';
+import { DEFAULT_HOOKS, FIXED_OWNER, type SimHooks } from '../sim/hooks';
 import { positionLabel } from '../sim/card';
 import { tOpt } from '../match/quality';
 import type { Card, MatchBooking } from '../model/types';
@@ -189,7 +189,7 @@ function warmupStreams(seed: number): RngStates {
 
 /**
  * The O9 warm-up: run the generated world for VETERAN_WARMUP_WEEKS discarded
- * weeks with the real match model and draw, booked by card rank (faces vs heels,
+ * weeks with the real match model and draw, a fixed price and roster, booked by card rank (faces vs heels,
  * best pair in the main event, clean finishes, optimal lengths). Returns the main
  * event pair's average weekly Star Power gain from performances (transfers excluded).
  */
@@ -212,7 +212,7 @@ export function measureTypicalWeeklyGain(world: World, c: Constants): number {
   let w: World = { ...world, rng: warmupStreams(world.identity.seed) };
   const gains: number[] = [];
   for (let k = 0; k < c.VETERAN_WARMUP_WEEKS && w.status === 'running'; k++) {
-    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, bookCards } });
+    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, bookCards } });
     const [a, b] = mains[mains.length - 1]!;
     gains.push(((r.summary.starPower[a]?.gain ?? 0) + (r.summary.starPower[b]?.gain ?? 0)) / 2);
     w = r.world;

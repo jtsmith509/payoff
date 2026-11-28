@@ -8,6 +8,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION,
   DEFAULT_HOOKS,
+  FIXED_OWNER,
   RULESET_VERSION,
   cents,
   createWorld,
@@ -147,6 +148,7 @@ export function canBook(w: World): boolean {
 export function hooks(overrides: Partial<SimHooks> = {}): SimHooks {
   return {
     ...DEFAULT_HOOKS,
+    ownerDecisions: FIXED_OWNER,
     bookCards: pairingBooker(),
     attendance: ({ town }) => FIXED_ATTENDANCE[town.id] ?? 0,
     ...overrides,

@@ -8,6 +8,10 @@ import type { SubCandidate } from './card';
 import { resolveMatchModel } from '../match/resolve';
 import { attendanceModel } from '../econ/attendance-model';
 import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
+import type { BookerView, OwnerView } from '../ai/view';
+import { greedyBooker, matchValue } from '../ai/booker';
+import { ownerPolicy, type OwnerDecisions } from '../ai/owner';
+import { pairKey } from '../rel/relationships';
 
 /**
  * Pluggable parts of the weekly tick. Step 2 builds the timing contract (brief
@@ -16,8 +20,9 @@ import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '..
  *
  * | Hook                  | Replaced in | By                                      |
  * |-----------------------|-------------|-----------------------------------------|
- * | bookCards             | step 8      | greedy booker over the booker's AIView  |
- * | chooseSubstitute      | step 8      | booker's estimated value                |
+ * | ownerDecisions        | built (8)   | §7.1 budget rule: `ownerPolicy`          |
+ * | bookCards             | built (8)   | §7.2 greedy booker: `greedyBooker`       |
+ * | chooseSubstitute      | built (8)   | booker's estimated value: `substituteByValue` |
  * | refusalCheck          | step 9      | §4.12 refusal logit + owner responses   |
  * | attendance            | built (6)   | §5.2–5.3 appeal and demand: `attendanceModel` |
  * | resolveMatch          | built (5)   | §4 four-phase match: `resolveMatchModel` |
@@ -69,11 +74,7 @@ export interface FrozenRelationship {
   readonly coopMemory: PairValues | null;
 }
 
-/** What the booker may see (public information only; estimates arrive in step 8). */
-export interface BookerView {
-  readonly calendar: CalendarWeek;
-  readonly roster: ReadonlyArray<{ readonly id: string; readonly name: string; readonly alignment: Alignment; readonly starPower: number }>;
-}
+export type { BookerView, OwnerView } from '../ai/view';
 
 /** Everything the match resolver needs for one match on one night (spec §4.1). */
 export interface MatchContext {
@@ -156,8 +157,10 @@ export interface LongevityContext {
 }
 
 export interface SimHooks {
+  /** Start of week, before booking: price, release, hire (spec §7.1). Pure: no stream. */
+  ownerDecisions(input: { constants: Constants; view: OwnerView }): OwnerDecisions;
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
-  bookCards(input: { calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
+  bookCards(input: { constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
   /** Start of week: does the booked loser of a significant match refuse? Stream: refusal. */
   refusalCheck(input: { wrestlerId: string; match: MatchBooking; card: Card; stakes: number; rng: RngSource }): { refused: boolean };
   /** Each night: paying attendance, an integer in [0, capacity] (spec §5.2–5.3). Stream: draw. */
@@ -167,7 +170,7 @@ export interface SimHooks {
   /** After each match: injuries, as Longevity drops. Stream: longevity. */
   rollInjuries(input: InjuryContext): ReadonlyArray<{ wrestlerId: string; drop: number }>;
   /** Mid-week: pick a substitute from one fallback tier (O4), or null to try the next tier. Stream: ai. */
-  chooseSubstitute(input: { match: MatchBooking; outId: string; tier: 'opposite' | 'any'; candidates: readonly SubCandidate[]; view: BookerView; rng: RngSource }): string | null;
+  chooseSubstitute(input: { constants: Constants; match: MatchBooking; outId: string; tier: 'opposite' | 'any'; candidates: readonly SubCandidate[]; view: BookerView; rng: RngSource }): string | null;
   /** End of week, after the fold check: the change in Longevity (no injury term, O3). Stream: longevity. */
   weeklyLongevityDrift(input: LongevityContext): number;
 }
@@ -176,15 +179,37 @@ export interface SimHooks {
 export const STUB_RESOLVE_MATCH: SimHooks['resolveMatch'] = ({ match }) => ({ winnerId: match.plannedWinner, finish: match.finish, minutes: match.minutes, starsRaw: null });
 
 /**
- * Default hooks: the real systems where they exist (the match model, the
- * draw), and placeholders for those still to come. `bookCards` has no sensible
- * default until the booker (step 8), so callers must supply it.
+ * The substitute the booker rates best against the remaining opponent, by his estimated match value
+ * [override O64]. Ties: lower ID. No draw (the `ai` stream is left alone mid-week).
  */
-export const DEFAULT_HOOKS: Omit<SimHooks, 'bookCards'> = {
+export function substituteByValue(input: Parameters<SimHooks['chooseSubstitute']>[0], c: Constants): string | null {
+  const { match, outId, candidates, view } = input;
+  const oppId = match.wrestlers[0] === outId ? match.wrestlers[1] : match.wrestlers[0];
+  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
+  const opp = byId.get(oppId);
+  let best: string | null = null, bestV = -Infinity;
+  for (const cand of [...candidates].sort((x, y) => (x.id < y.id ? -1 : 1))) {
+    const r = byId.get(cand.id);
+    const v = r && opp ? matchValue(r, opp, view.pairs.get(pairKey(r.id, opp.id))?.estHeat ?? 1, c) : 0;
+    if (v > bestV) { best = cand.id; bestV = v; }
+  }
+  return best;
+}
+
+/** An owner who changes nothing: fixed price, no roster moves (tests and the O9 warm-up). */
+export const FIXED_OWNER: SimHooks['ownerDecisions'] = ({ view }) => ({ ticketPrice: view.ticketPrice, release: null, hire: null });
+
+/**
+ * Default hooks: the real systems where they exist, and placeholders for those
+ * still to come (refusals: step 9).
+ */
+export const DEFAULT_HOOKS: SimHooks = {
+  ownerDecisions: ({ constants, view }) => ownerPolicy(view, constants),
+  bookCards: ({ constants, view, rng }) => greedyBooker(view, constants, rng),
   refusalCheck: () => ({ refused: false }),
   attendance: (ctx) => attendanceModel(ctx),
   resolveMatch: (ctx) => resolveMatchModel(ctx),
   rollInjuries: (input) => rollInjuriesModel(input),
-  chooseSubstitute: ({ candidates }) => candidates[0]?.id ?? null,
+  chooseSubstitute: (input) => substituteByValue(input, input.constants),
   weeklyLongevityDrift: (ctx) => longevityWeek({ longevity: ctx.wrestler.longevity, longevityStart: ctx.wrestler.longevityStart, ageYears: ctx.ageYears, physicality: ctx.wrestler.grades.physicality.value, matches: ctx.matches, nightsWorked: ctx.nightsWorked }, ctx.rng.normal(), ctx.constants).next - ctx.wrestler.longevity,
 };

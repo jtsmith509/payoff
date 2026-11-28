@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v7)
+# Payoff — M1a Overrides (v8)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -152,6 +152,26 @@ A new override needs the designer's confirmation and a version bump of this file
 **O55. The veteran warm-up (D57).** typical_weekly_gain (O9) is measured by `VETERAN_WARMUP_WEEKS` (8) discarded weeks of the generated world on streams derived from the seed under separate names. It uses the real match model, draw and injuries, booked by card rank (faces vs heels, best pair on top, clean finishes, optimal lengths), and is the main-event pair's mean weekly performance gain, transfers excluded.
 
 ---
+
+## The AI (v8)
+
+**O56. Owner pricing (D58).** In the first week of each calendar month from month 2, with at least 4 weeks of books (the world keeps the last 8 weeks, `HISTORY_WEEKS`), the owner hill-climbs: split the loop shows (newest first) into the run at the current price and the run before it at the previous price; contribution per loop show = gate + concessions − payoff pool − rent. If the current price did at least as well, move PRICE_STEP further the same way; otherwise return to the previous price. With no earlier price in the books, probe +PRICE_STEP if loop occupancy ≥ 75%, else −PRICE_STEP. Never below PRICE_FLOOR. Dials stay normal.
+
+**O57. Owner value per cost (D59).** value_i = trailing 4-week mean weekly (gate + concessions) × (SP_i + 1) / Σ_roster (SP + 1); cost_i = trailing 4-week mean weekly retainer + payoffs paid to i (from the books, floor 1¢). The release candidate is the lowest value/cost among active wrestlers; ties by ID.
+
+**O58. Owner roster moves (D60).** buffer = buffer weeks × trailing 4-week mean weekly outflow (Old-Schooler 12, Money Man 4, Showman 8, Expansionist 8); forecast cash = cash + 4 × trailing mean weekly net. Release (O57) when cash < buffer **and** the trailing mean weekly net < 0, while more than 2 × MIN_CARD_MATCHES are active. Otherwise hire the pool prospect with the best estimated Physicality + Storytelling + Persona when the active roster < ROSTER_TARGET (12; Expansionist 14) and forecast > buffer. At most one roster move a week; none with fewer than 4 weeks of books. Released wrestlers leave the territory. Owner decisions run at the start of the week, after retirements and before booking.
+
+**O59. Booker programs (D61).** The booker's programs are the running pairs (spec §3.2 program set) among available wrestlers, hottest estimated Heat first, at most PROGRAMS_MAX, nobody in two; a program at MAX_RUN or beyond is kept only if it blows off this week (O61). If fewer than PROGRAMS_MIN remain, he starts disjoint opposite-alignment pairs ranked by estimated match value (O60) × estimated heat Base. The booker keeps no memory between weeks.
+
+**O60. Booker card building (D62).** Estimated match value = mean of the four Q_base phases from his estimated grades × ALIGN_MULT (estimated Face/Heel) × heat_mult(estimated Heat), × exp(σ_f × z) with σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` normal per roster pair in sorted order each week. Estimated Heat = B̂^E: the exponent E is observable. Programs first, then fill to MAX_CARD_MATCHES with the best remaining pairs, opposite alignments before same-alignment. Order: ascending value × estimated Heat (× 1.5 for programs); the highest is the main event. The big card uses the loop card's pairings.
+
+**O61. Finishes, lengths, blowoffs (D63).** On a big or tentpole card, a program that has run ≥ BLOWOFF_MIN_WEEKS (4) blows off: clean finish. Other program matches get DQ in the main event, dirty elsewhere; non-program matches are clean. Minutes: round(t_opt) of the slot on the loop; +5 on big cards; +3 more for a blowoff main event.
+
+**O62. Winners (D64).** The better prospect (estimated Persona + Storytelling) is booked to win. Outside a blowoff, a top-3 Star Power wrestler never loses a clean finish (the winner is swapped). In a significant match (loop main event; every big-show and tentpole match), if the loser's Do Business < 40, swap the winner unless the new loser is a protected star in a clean non-blowoff or also has Do Business < 40; otherwise the finish becomes a DQ.
+
+**O63. Segments and tentpole allocation (D65).** Each building program (not blowing off) gets one segment on the loop card: the heel speaks, aimed at the face (same alignment: the higher estimated Persona speaks). Big cards have no segments. Allocation is the §4.7 default, except on the tentpole card: programs with estimated Heat ≥ HOT_HEAT (1.3) get all focus, production and hype (one: 100%; two hottest: 60/40).
+
+**O64. Substitutes (D66).** Within each O4 fallback tier, the booker picks the candidate with the highest estimated match value (O60, without noise) against the remaining opponent; ties by ID; no draw.
 
 ## Amendment to the brief's worked week (§3a)
 

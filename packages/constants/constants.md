@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `69982272e20b3c59eb003f573cf34b48af870710384ef21d416dce87911fadd8`
+Constants hash: `ff59d53af3ded997d2a6d36811b9c140053d8159907a74f91871c6bf9c93f060`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -81,8 +81,18 @@ Constants hash: `69982272e20b3c59eb003f573cf34b48af870710384ef21d416dce87911fadd
 | `TAU_BIG` | 0.015 | 6.5 | [CAL] | [0, 1] | Share transferred by a clean big-show or tentpole loss. |
 | `TAU_LOOP` | 0.003 | 6.5 | [CAL] | [0, 1] | Share of the loser's Star Power transferred by a clean loop-match loss (before the upset factor). |
 | `WIN_BONUS` | 0.2 | 6.5 | [CAL] | [0, 10] | Extra Star Power for a decisive winner, as a share of his match gain. |
+| `OWNER_BUFFER_WEEKS_EXPANSIONIST` | 8 weeks | 7.1 (O58) |  | [0, 104] | Cash buffer, in weeks of costs, for an Expansionist. |
+| `OWNER_BUFFER_WEEKS_MONEY_MAN` | 4 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, for a Money Man. |
+| `OWNER_BUFFER_WEEKS_OLD_SCHOOLER` | 12 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, below which an Old-Schooler releases a wrestler. |
+| `OWNER_BUFFER_WEEKS_SHOWMAN` | 8 weeks | 7.1 (O58) |  | [0, 104] | Cash buffer, in weeks of costs, for a Showman. |
+| `ROSTER_TARGET` | 12 | 7.1 |  | [0, 60] integer | The owner hires while the roster is below this. |
+| `ROSTER_TARGET_EXPANSIONIST` | 14 | 7.1 (O58) |  | [0, 60] integer | Roster target for an aggressively hiring Expansionist. |
+| `BLOWOFF_MIN_WEEKS` | 4 weeks | 7.2 (O61) |  | [1, 52] integer | A program blows off at the next big show once it has built at least this many weeks. |
+| `HOT_HEAT` | 1.3 | 7.2 (O63) |  | [1, 100] | Estimated Heat at which the booker concentrates tentpole resources on a program. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
+| `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
+| `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
 | `PRICE_FLOOR` | 0.5 $ | 12 |  | [0.01, 100] | Lowest allowed ticket price. |
 | `PRICE_STEP` | 0.25 $ | 12 |  | [0.01, 100] | Ticket prices move in steps of this size. |
 
@@ -105,3 +115,6 @@ Constants hash: `69982272e20b3c59eb003f573cf34b48af870710384ef21d416dce87911fadd
 - `PHYS_AGING_START_AGE` ≤ `PHYS_AGING_LATE_AGE` — aging speeds up later, not earlier
 - `PHYS_AGING_RATE` ≤ `PHYS_AGING_LATE_RATE` — the late decline is at least the early one
 - `TAU_LOOP` ≤ `TAU_BIG` — a big-show loss transfers at least as much as a loop loss
+- `PROGRAMS_MIN` ≤ `PROGRAMS_MAX` — minimum feuds must not exceed the maximum
+- `ROSTER_TARGET` ≤ `ROSTER_TARGET_EXPANSIONIST` — an Expansionist hires at least as aggressively as the rule
+- `BLOWOFF_MIN_WEEKS` ≤ `MAX_RUN` — a program must be able to blow off before it goes stale

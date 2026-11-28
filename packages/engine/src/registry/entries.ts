@@ -27,6 +27,8 @@ import { startingWorldEntry } from '../gen/world';
 import { agingEntry, devEntry } from '../dev/development';
 import { doBusinessEntry, injuryEntry, longevityEntry, loyaltyEntry, payoffEntry, prestigeEntry, starPowerEntry } from '../dev/ratings';
 import { debutAlignmentEntry } from '../ai/announcer';
+import { ownerBudgetEntry, ownerPriceEntry } from '../ai/owner';
+import { bookerEntry } from '../ai/booker';
 import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/quality';
 import { cooperationEntry } from '../match/dilemma';
 import { boothEntry, sellEntry } from '../match/booth';
@@ -51,7 +53,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
-  '7 AI Decision Rules': group(cardLegalEntry, debutAlignmentEntry),
+  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
   '12 Definitions': group(priceValidEntry),
 };
 
