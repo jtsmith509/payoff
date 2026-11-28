@@ -164,7 +164,7 @@ export const injuryEntry = defineEntry<{ nightsLast4: number; constitution: numb
   id: 'dev.injury_chance',
   specSection: '6.4',
   description: 'The chance of an injury in one match: higher for a busy schedule and a weak constitution.',
-  formulaText: 'P = INJ_P × (1 + nights_last_4_weeks/20) × (1.5 − Constitution/100);  nights from the previous four completed weeks [provisional D52];  drop U(4, 16)',
+  formulaText: 'P = INJ_P × (1 + nights_last_4_weeks/20) × (1.5 − Constitution/100);  nights from the previous four completed weeks [override O50];  drop U(4, 16)',
   constants: ['INJ_P'],
   compute: ({ nightsLast4, constitution }, c: Constants) => injuryChance(nightsLast4, constitution, c),
   boundaryCases: [
@@ -209,7 +209,7 @@ export const starPowerEntry = defineEntry<{ perf: number; attendance: number; wP
     'decisive result: u = clamp(1 + (S_loser − S_winner)/(S_loser + S_winner + 1), 0.5, 2.0);  T = TAU × finish_factor × u × S_loser',
     'S_winner += gain + T + WIN_BONUS × gain;  S_loser += gain − T;  TAU_LOOP on the loop, TAU_BIG at big shows;  finish factor clean 1 · dirty 0.5 · DQ 0.2',
     'computed from start-of-week Star Power and applied at end of week [override O6];  weekly S ← S × 0.995;  S ≥ 0',
-    'segment exposure: 0.3 × (Persona/100) × framing_mult × attendance/1000 × w_pos  [w_pos of his match that night, provisional D53]',
+    'segment exposure: 0.3 × (Persona/100) × framing_mult × attendance/1000 × w_pos  [w_pos of his match that night, override O51]',
   ].join('\n'),
   constants: ['TAU_LOOP', 'TAU_BIG', 'WIN_BONUS'],
   compute: (i, c: Constants) => ({ gain: starPowerGain(i.perf, i.attendance, i.wPos, i.heat), transfer: starPowerTransfer(i.sWinner, i.sLoser, i.finish, i.kind, c) }),
@@ -255,7 +255,7 @@ export const loyaltyEntry = defineEntry<LoyaltyWeekInput, number>({
   description: 'Loyalty to the promoter drifts up with good pay, high card spots and a strong locker-room leader, down when left off the card, and reverts toward his Loyalty trait.',
   formulaText: [
     'weekly: +0.05 × (pay_rank_percentile − 0.5) + 0.03 × (avg card position, −1 opener … +1 main [O12]) − 0.3 × [not booked, excluding suspension] + 0.02 × (LRL_owner − 50)/50',
-    'reversion toward the Loyalty trait at 1%/week; σ = 0.3;  pay rank = this week\'s pay (payoffs + retainer) among the roster [provisional D54]',
+    'reversion toward the Loyalty trait at 1%/week; σ = 0.3;  pay rank = this week\'s pay (payoffs + retainer) among the roster [override O52]',
   ].join('\n'),
   constants: [],
   compute: (i, _c: Constants, rng?: RngSource) => {
@@ -284,7 +284,7 @@ export const prestigeEntry = defineEntry<{ op: number; attendance: number; avgSt
   description: 'Organization Prestige accumulates from the week\'s crowds and match quality, lifted by buzz, and decays slowly.',
   formulaText: [
     'OP ← OP × (1 − 0.003) + 0.002 × attendance_week × (avg_stars_week / 2.5) × max(0, 1 + buzz_avg);  OP ≥ 0',
-    'attendance_week = all the week\'s shows; avg_stars_week = all the week\'s rated matches; buzz_avg = mean of the towns\' updated buzz  [provisional D55]',
+    'attendance_week = all the week\'s shows; avg_stars_week = all the week\'s rated matches; buzz_avg = mean of the towns\' updated buzz  [override O53]',
   ].join('\n'),
   constants: [],
   compute: ({ op, attendance, avgStars, buzzAvg }, _c: Constants) => prestigeWeek(op, attendance, avgStars, buzzAvg),

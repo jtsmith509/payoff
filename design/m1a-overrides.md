@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v6)
+# Payoff — M1a Overrides (v7)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -131,6 +131,25 @@ A new override needs the designer's confirmation and a version bump of this file
 **O46. Buzz from a show (D48).** avg_stars_town_week is the mean unrounded stars of the matches at the town's show, no contests included at their capped stars. Occupancy is that show's attendance / capacity. Finish crowd costs are summed over the show's matches. A town without a show this week only decays.
 
 **O47. Buzz, then popularity (D49).** Each week each town updates buzz first, then popularity from the new buzz, in loop order.
+
+
+## Ratings over time (v7)
+
+**O48. Weekly development for everyone (D50).** Every roster wrestler gets one `core.dynamic_update` per grade each week (σ 0.3), whether or not he worked; the Physicality ceiling ages first (O8). The active alignment grade gets +0.06 × Charisma/100 per match; the inactive alignment grade is unchanged.
+
+**O49. Star Making (D51).** In matches whose announcer-focus share is at least the average (1/N), the wrestler's Persona development drivers for that match are multiplied by 1 + 0.10 × StarMaking/100. *Settles spec §8.*
+
+**O50. Workload for injuries (D52).** "nights_last_4_weeks" counts nights worked in the previous four completed weeks, frozen at the start of the week. Starting-world veterans begin with 5 nights in each of those weeks; later recruits begin with 0.
+
+**O51. Segment exposure weight (D53).** A segment's w_pos for Star Power exposure (§4.11) is the w_pos of the wrestler's match on the same card that night.
+
+**O52. Pay rank (D54).** In spec §6.6, pay_rank_percentile ranks this week's payoffs plus retainer among the roster, from 0 (lowest) to 1 (highest), ties sharing their mean rank. "Not booked" means on neither of the week's locked cards (suspension excluded).
+
+**O53. Prestige inputs (D55).** In spec §6.7: attendance_week is all the week's shows; avg_stars_week is the mean unrounded stars of all the week's rated matches; buzz_avg is the towns' mean buzz after this week's update. Prestige updates after buzz and popularity, before the weekly settlement.
+
+**O54. One weekly Persona update (D56).** The §6.1 development drivers, the §6.2 payoff deltas and the §4.11 segment bonus (+0.04 × Charisma/100 per segment) are summed and applied in one weekly Persona update.
+
+**O55. The veteran warm-up (D57).** typical_weekly_gain (O9) is measured by `VETERAN_WARMUP_WEEKS` (8) discarded weeks of the generated world on streams derived from the seed under separate names. It uses the real match model, draw and injuries, booked by card rank (faces vs heels, best pair on top, clean finishes, optimal lengths), and is the main-event pair's mean weekly performance gain, transfers excluded.
 
 ---
 

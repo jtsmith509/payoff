@@ -298,7 +298,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const slotOf = new Map(card.flatMap((m, k) => m.wrestlers.map((id) => [id, k] as const)));
     for (const seg of locked.segments ?? []) {
       const ran = onCard.has(seg.wrestlerId) && (seg.targetId === undefined || onCard.has(seg.targetId));
-      if (ran) weekSegments.push({ wrestlerId: seg.wrestlerId, attendance, wPos: positionWeight(labels[slotOf.get(seg.wrestlerId)!]!, c) }); // [provisional D53]
+      if (ran) weekSegments.push({ wrestlerId: seg.wrestlerId, attendance, wPos: positionWeight(labels[slotOf.get(seg.wrestlerId)!]!, c) }); // [override O51]
       emit('segment', night.day, seg.targetId ? [seg.wrestlerId, seg.targetId] : [seg.wrestlerId], { segmentId: seg.id, townId: town.id, wrestlerId: seg.wrestlerId, targetId: seg.targetId ?? null, ran });
       if (ran && seg.targetId) {
         const key = pairKey(seg.wrestlerId, seg.targetId);
@@ -444,7 +444,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       let sum = 0;
       mine.forEach((wm, k) => {
         const d = devDrivers({ grade: frozen.wrestlers[id]!.grades[g].value, opponents: [opp(wm)[g].value], workEthic: we, careerMatches: career0 + k });
-        sum += g === 'persona' && wm.focused ? d * (1 + 0.1 * (ann.starMaking / 100)) : d; // Star Making (§8) [provisional D51]
+        sum += g === 'persona' && wm.focused ? d * (1 + 0.1 * (ann.starMaking / 100)) : d; // Star Making (§8) [override O49]
       });
       return sum;
     };

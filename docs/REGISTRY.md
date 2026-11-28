@@ -1047,7 +1047,7 @@ Boundary cases: 5
 **Spec §6.4.** The chance of an injury in one match: higher for a busy schedule and a weak constitution.
 
 ```
-P = INJ_P × (1 + nights_last_4_weeks/20) × (1.5 − Constitution/100);  nights from the previous four completed weeks [provisional D52];  drop U(4, 16)
+P = INJ_P × (1 + nights_last_4_weeks/20) × (1.5 − Constitution/100);  nights from the previous four completed weeks [override O50];  drop U(4, 16)
 ```
 
 | Constant | Current value |
@@ -1118,7 +1118,7 @@ per match: gain_i = perf_i × (attendance/1000) × w_pos × (1 + 0.5 × (Heat �
 decisive result: u = clamp(1 + (S_loser − S_winner)/(S_loser + S_winner + 1), 0.5, 2.0);  T = TAU × finish_factor × u × S_loser
 S_winner += gain + T + WIN_BONUS × gain;  S_loser += gain − T;  TAU_LOOP on the loop, TAU_BIG at big shows;  finish factor clean 1 · dirty 0.5 · DQ 0.2
 computed from start-of-week Star Power and applied at end of week [override O6];  weekly S ← S × 0.995;  S ≥ 0
-segment exposure: 0.3 × (Persona/100) × framing_mult × attendance/1000 × w_pos  [w_pos of his match that night, provisional D53]
+segment exposure: 0.3 × (Persona/100) × framing_mult × attendance/1000 × w_pos  [w_pos of his match that night, override O51]
 ```
 
 | Constant | Current value |
@@ -1142,7 +1142,7 @@ Boundary cases: 6
 
 ```
 weekly: +0.05 × (pay_rank_percentile − 0.5) + 0.03 × (avg card position, −1 opener … +1 main [O12]) − 0.3 × [not booked, excluding suspension] + 0.02 × (LRL_owner − 50)/50
-reversion toward the Loyalty trait at 1%/week; σ = 0.3;  pay rank = this week's pay (payoffs + retainer) among the roster [provisional D54]
+reversion toward the Loyalty trait at 1%/week; σ = 0.3;  pay rank = this week's pay (payoffs + retainer) among the roster [override O52]
 ```
 
 Constants: none.
@@ -1161,7 +1161,7 @@ Boundary cases: 5
 
 ```
 OP ← OP × (1 − 0.003) + 0.002 × attendance_week × (avg_stars_week / 2.5) × max(0, 1 + buzz_avg);  OP ≥ 0
-attendance_week = all the week's shows; avg_stars_week = all the week's rated matches; buzz_avg = mean of the towns' updated buzz  [provisional D55]
+attendance_week = all the week's shows; avg_stars_week = all the week's rated matches; buzz_avg = mean of the towns' updated buzz  [override O53]
 ```
 
 Constants: none.

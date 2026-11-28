@@ -9,48 +9,29 @@ rule it will get), and is listed at every checkpoint until the designer decides.
 
 ## Needs designer decision
 
-**Open items: D50–D57** (raised in step 7; provisional rules are in place and tested). Everything through step 6 has been decided by the designer (2026-11-27 and 2026-11-28).
+**Open items: none.** Everything raised through step 7 has been decided by the designer (2026-11-27 and 2026-11-28). New items will be added here as later steps raise them.
 
 **Where the rules live:** each designer decision that changes simulation behavior is stated as an implementable rule in [`design/m1a-overrides.md`](../design/m1a-overrides.md) (v1), which takes precedence over the formula spec and build brief. This file keeps the question, the options and the reasoning.
 
-### Open: raised in step 7 (provisional rules in place)
+### Decided by the designer: step 7 items (2026-11-28)
 
-**D50. Who develops each week** — spec §6.1, §1.4, §2.3. *Affects every career.*
-- Ambiguity: §6.1 sums per-match drivers "over the week, then applied with core.dynamic_update (σ = 0.3/week)", but doesn't say whether wrestlers who didn't work get the weekly update.
-- Provisional:
-  - Every roster wrestler gets one dynamic update per grade each week, including the injured, suspended and unbooked (drivers 0, plus noise and the floor/ceiling pulls).
-  - The Physicality ceiling ages weekly first (O8).
-  - The active alignment grade updates with +0.06 × Charisma/100 per match (σ 0.3); the inactive one is unchanged, as in the veteran fast-forward (O28).
-  - Opponents' grades are the frozen start-of-week values; the experience term counts career matches match by match.
+All eight confirmed the provisional rule already implemented and tested in step 7, so no code changed.
 
-**D51. Star Making** — spec §8. *Affects Persona development.*
-- Ambiguity: "+10% Persona development for wrestlers in matches he calls with focus ≥ average." Read literally, the bonus is a flat 10% and the Star Making grade itself has no effect.
-- Options: (a) +10% × StarMaking/100 (up to +10%); (b) a flat +10% whenever focus ≥ average.
-- Provisional: (a), applied to that match's Persona development drivers (opponent and experience terms) when the match's focus share ≥ 1/N (the average).
+**D50. Who develops each week** — spec §6.1. **Decision:** every roster wrestler gets one dynamic update per grade weekly, worked or not. The Physicality ceiling ages first; the active alignment grade grows with Charisma per match; the inactive one is unchanged. → override O48.
 
-**D52. Nights worked "in the last four weeks"** — spec §6.4. *Affects injuries.*
-- Provisional: the injury chance uses nights worked in the previous four completed weeks, frozen at the start of the week (O6's frozen-week principle). Veterans arrive having worked 5 nights in each of the last four weeks; later recruits (step 10) start at 0.
+**D51. Star Making** — spec §8. **Decision:** +10% × StarMaking/100 on that match's Persona development drivers when its focus share ≥ 1/N. → override O49.
 
-**D53. A segment's w_pos for Star Power exposure** — spec §4.11. *Affects Star Power.*
-- Ambiguity: exposure = 0.3 × (Persona/100) × framing_mult × attendance/1000 × w_pos, but a segment has no card slot.
-- Provisional: the w_pos of that wrestler's match on the same card that night (O42 guarantees he has one).
+**D52. Workload for the injury chance** — spec §6.4. **Decision:** nights worked in the previous four completed weeks, frozen at the start of the week. Starting veterans count a full schedule (5 nights a week); later recruits start at 0. → override O50.
 
-**D54. "Pay rank" for Promoter Loyalty** — spec §6.6. *Affects loyalty, departures (step 10).*
-- Provisional: this week's total pay (nightly payoffs + retainer) ranked among the roster, as a percentile from 0 (lowest) to 1 (highest), ties sharing their mean rank.
-- Also: "not booked this week" means not on either locked card (an injured wrestler who was booked doesn't count as unbooked); "avg card position" uses O12.
+**D53. A segment's w_pos** — spec §4.11. **Decision:** the w_pos of the wrestler's match on that card that night. → override O51.
 
-**D55. Prestige inputs** — spec §6.7. *Affects Prestige.*
-- Provisional: attendance_week = all the week's shows; avg_stars_week = mean unrounded stars of all the week's rated matches; buzz_avg = mean of the five towns' buzz after this week's update. Prestige updates after buzz and popularity, before the weekly settlement (brief §3a).
+**D54. Pay rank** — spec §6.6. **Decision:** this week's payoffs + retainer, ranked among the roster (0 lowest … 1 highest; ties share their mean rank). "Not booked" means on neither locked card. → override O52.
 
-**D56. Payoffs and segments in the Persona update** — spec §6.2, §4.11. *Affects Persona.*
-- Provisional: the §6.2 payoff deltas (phase-weighted, his own row) and the §4.11 segment bonus (+0.04 × Charisma/100 per segment) are added to the week's Persona drivers, so Persona gets one dynamic update per week ("one update per wrestler", §6.2).
+**D55. Prestige inputs** — spec §6.7. **Decision:** all the week's attendance, the mean stars of all its rated matches, and the towns' mean buzz after this week's update; Prestige updates after buzz and popularity, before the weekly settlement. → override O53.
 
-**D57. The veteran warm-up** — override O9 (supersedes O30's "0 until step 7").
-- Provisional:
-  - VETERAN_WARMUP_WEEKS = 8 discarded weeks of the generated world, on streams derived from the seed under separate names (`warmup_*`), so the real run is untouched.
-  - The real match model, draw and injuries run, with a card-rank booker (faces vs heels, best pair on top, clean finishes, optimal lengths).
-  - typical_weekly_gain = the main-event pair's mean weekly Star Power gain from performances (transfers excluded).
-  - Measured: top veteran Star Power median 528 (range 390–784) at the current APPEAL_SCALE.
+**D56. Persona's weekly update** — spec §6.2, §4.11. **Decision:** development drivers, the §6.2 payoff deltas and the segment bonus are summed into one weekly Persona update. → override O54.
+
+**D57. The veteran warm-up** — override O9. **Decision:** as built. 8 discarded weeks on `warmup_*` streams, the real match model, draw and injuries, a card-rank booker (faces vs heels, best pair on top, clean finishes, optimal lengths). typical_weekly_gain = the main-event pair's mean weekly performance gain, transfers excluded. → override O55.
 
 ### Decided by the designer: step 6 items (2026-11-28)
 

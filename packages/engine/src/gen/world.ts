@@ -132,7 +132,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
       pendingRetirement: false,
       careerMatches: ff.careerMatches,
       lifetimeAppearances: ff.careerMatches,
-      recentNights: [5, 5, 5, 5], // veterans arrive off a full schedule [provisional D52]
+      recentNights: [5, 5, 5, 5], // veterans arrive off a full schedule [override O50]
     };
   });
 
