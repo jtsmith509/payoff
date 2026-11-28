@@ -1061,3 +1061,9 @@ Codex reviewed engine 0.5.0: type checks, lint, 733 tests, docs; seeds 3 and 7 w
 - *Unrelated weeks are untouched:* 38 of 40 seeds are identical every week until their first broken finish, and 5★ counts before it are equal in every seed.
 - *Where the extra 5★ come from:* a few changed rosters, not a broad shift. 113 of them come from 6 seeds, 97 from three; seed 9 alone adds 62.
 - *Seeds 5 and 7 differed from week 1.* Each had a broken finish inside the O9 warm-up, whose handling changed in 0.5.0, so the measured typical gain (2.961 → 2.951 for seed 5) and every veteran's starting Star Power moved. The warm-up is a measurement of an ordinary week, so it now runs without refusals (O97).
+
+**I103. Recalibration on engine 0.6.0.** 100 seeds × 30 years, as before.
+- *Same verdicts:* 18 meet, 5 miss.
+- *Small shifts:* 5★ territory-wide 0.008% → 0.003%; ≥ 4★ 3.61% → 3.54%; "other" recruits 29.2% → 28.0%; refusals 1.18 → 1.16 a year; double-crosses 0.170 → 0.166.
+- *Why they move:* the refusal-free warm-up changes the starting world of seeds that had a warm-up incident, and the new evidence rule changes some Old-Schooler decisions. I102 showed that such changes move the 5★ count through a few seeds.
+- No constant changed.
