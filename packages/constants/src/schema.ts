@@ -166,6 +166,14 @@ export const CONSTANT_SCHEMA = {
   PROGRAMS_MAX: { section: '7.2', cal: false, description: 'The booker runs at most this many feuds.', min: 0, max: 10, integer: true },
   BLOWOFF_MIN_WEEKS: { section: '7.2', cal: false, description: 'A program blows off at the next big show once it has built at least this many weeks.', min: 1, max: 52, integer: true, unit: 'weeks', override: 'O61' },
   HOT_HEAT: { section: '7.2', cal: false, description: 'Estimated Heat at which the booker concentrates tentpole resources on a program.', min: 1, max: 100, override: 'O63' },
+  MONEY_MAN_PAYOFF_GATE_SHARE: { section: '4.12', cal: false, description: 'A Money Man pays off a refuser when the payoff is at most this share of the gate the match\'s card is expected to draw this week [provisional D70].', min: 0, max: 10 },
+
+  // ---- §4.12–4.13 refusals and recovery ---------------------------------------------
+  REFUSAL_R0: { section: '4.12', cal: true, description: 'Intercept of the backstage refusal logit.', min: -20, max: 5 },
+  DOUBLE_CROSS_D0: { section: '4.12', cal: true, description: 'Intercept of the double-cross logit after a called bluff.', min: -20, max: 5 },
+  STORY_ANGLE_WEEKS: { section: '4.13', cal: false, description: 'Weeks a double-cross story angle boosts the offender–victim pair\'s heat buildup and hype.', min: 0, max: 52, integer: true, unit: 'weeks' },
+  SUSPENSION_WEEKS_MIN: { section: '4.13', cal: false, description: 'Shortest suspension the owner may impose.', min: 1, max: 52, integer: true, unit: 'weeks' },
+  SUSPENSION_WEEKS_MAX: { section: '4.13', cal: false, description: 'Longest suspension the owner may impose.', min: 1, max: 52, integer: true, unit: 'weeks' },
 } as const satisfies Record<string, ConstantSpec>;
 
 export type ConstantKey = keyof typeof CONSTANT_SCHEMA;
@@ -188,6 +196,7 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   { lower: 'PROGRAMS_MIN', upper: 'PROGRAMS_MAX', strict: false, note: 'minimum feuds must not exceed the maximum' },
   { lower: 'ROSTER_TARGET', upper: 'ROSTER_TARGET_EXPANSIONIST', strict: false, note: 'an Expansionist hires at least as aggressively as the rule' },
   { lower: 'BLOWOFF_MIN_WEEKS', upper: 'MAX_RUN', strict: false, note: 'a program must be able to blow off before it goes stale' },
+  { lower: 'SUSPENSION_WEEKS_MIN', upper: 'SUSPENSION_WEEKS_MAX', strict: false, note: 'the shortest suspension must not exceed the longest' },
 ];
 
 /** A validated constants table. Only produced by `validateConstants`. */

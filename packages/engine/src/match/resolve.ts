@@ -48,6 +48,13 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     ci.push(ctx.aiRng.nextFloat() < coopProbability({ ...ini, phase }, c));
     cj.push(ctx.aiRng.nextFloat() < coopProbability({ ...inj, phase }, c));
   }
+  // A called bluff (§4.12): the refuser's finish is the double-cross decision, drawn by the tick (the normal draw still happens).
+  if (ctx.forcedFinish) {
+    const f = ctx.forcedFinish;
+    if (f.wrestlerId === i) ci[3] = f.cooperate;
+    else if (f.wrestlerId === j) cj[3] = f.cooperate;
+    else throw new Error(`resolveMatchModel: ${match.id}: forced finish for ${f.wrestlerId}, who isn't in the match`);
+  }
 
   // §4.5 the booth: call or sell each phase, judged on the announcer's own estimates.
   const est = (id: string): WorkGrades => ({

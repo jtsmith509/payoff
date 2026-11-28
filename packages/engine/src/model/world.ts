@@ -50,7 +50,7 @@ export interface Territory {
   readonly towns: readonly TownInput[];
   readonly characters?: readonly Character[];
   readonly wrestlers: readonly WrestlerState[];
-  readonly promotion: Omit<Promotion, 'prestige'> & Partial<Pick<Promotion, 'prestige'>>;
+  readonly promotion: Omit<Promotion, 'prestige' | 'rosterPrecedent'> & Partial<Pick<Promotion, 'prestige' | 'rosterPrecedent'>>;
   readonly talentPool?: readonly string[];
   readonly estimates?: Readonly<Record<string, EstimateRecord>>;
   readonly relationships?: readonly Relationship[];
@@ -119,7 +119,7 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
     estimates: Object.freeze({ ...(territory.estimates ?? {}) }),
     relationships: deepFreezeCopy([...(territory.relationships ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,
-    promotion: Object.freeze({ prestige: 0, ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
+    promotion: Object.freeze({ prestige: 0, rosterPrecedent: 0, ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
   });
 }
 

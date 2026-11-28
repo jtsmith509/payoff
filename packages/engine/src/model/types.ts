@@ -89,6 +89,8 @@ export interface WrestlerState {
   /** Refusal precedent p_i (spec §4.12). */
   readonly refusalPrecedent: number;
   readonly status: WrestlerStatus;
+  /** Full weeks of suspension still to serve after this one (spec §4.13); 0 when not suspended. */
+  readonly suspendedWeeksLeft: number;
   /** Set when Longevity falls below the retirement threshold; takes effect at the start of next week (spec §0). */
   readonly pendingRetirement: boolean;
   readonly careerMatches: number;
@@ -148,6 +150,8 @@ export interface Promotion {
   readonly ticketPrice: Cents;
   /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
   readonly prestige: number;
+  /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */
+  readonly rosterPrecedent: number;
 }
 
 export type FinishType = 'clean' | 'dirty' | 'dq';

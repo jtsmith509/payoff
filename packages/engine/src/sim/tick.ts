@@ -4,7 +4,7 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { openStreams, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
-import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, ShowRecord, Town, Weekday, WeekRecord, WrestlerState } from '../model/types';
+import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, PhaseChoices, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
@@ -20,6 +20,8 @@ import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './c
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
+import { clampGrade } from '../core/grades';
+import { changeFinish, FIRING, makeItRightCost, payoffCost, PAYOFF_RESOLVES, PRECEDENT_WEEKLY_DECAY, rollDoubleCross, suspensionEffects, threatComplyProbability } from './refusal';
 import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -80,6 +82,8 @@ export interface TownWeekSummary {
 
 export interface WeekSummary {
   readonly calendar: CalendarWeek;
+  /** The cards as they locked, after refusals and the owner's responses. */
+  readonly cards: WeekCards;
   readonly nights: readonly NightSummary[];
   /** Nights worked this week, per wrestler who worked. */
   readonly appearances: Readonly<Record<string, number>>;
@@ -167,6 +171,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
   }
   roster = roster.filter((id) => w(id).status !== 'retired');
+  // Suspensions (§4.13): a wrestler serves the rest of the week he was suspended plus `suspendedWeeksLeft` full weeks.
+  for (const id of roster) {
+    const x = w(id);
+    if (x.status !== 'suspended') continue;
+    if (x.suspendedWeeksLeft > 0) x.suspendedWeeksLeft -= 1;
+    else { x.status = 'active'; emit('suspension_end', null, [id], {}); }
+  }
+  let rosterPrecedent = promo0.rosterPrecedent;
   // (Talent arrivals: step 10.)
 
   // AI estimates (§1.6): persistent errors drawn lazily on `belief`, in a fixed order: the owner's, then the
@@ -228,6 +240,18 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const relIndex = new Map<string, number>();
   rels.forEach((r, i) => relIndex.set(r.key, i));
   const active: number[] = []; // indices of relationships between current employees
+  const relAt = (x: string, y: string): number => {
+    const idx = relIndex.get(pairKey(x, y));
+    if (idx === undefined) throw new Error(`tick: no relationship for ${pairKey(x, y)}`);
+    return idx;
+  };
+  /** Add `delta` to holder's Affinity toward other, clamped to [0, 100]. */
+  const shiftAffinity = (holder: string, other: string, delta: number): void => {
+    const idx = relAt(holder, other);
+    const r = rels[idx]!;
+    const aff = holder === r.a ? { a: clamp(r.affinity.a + delta, 0, 100), b: r.affinity.b } : { a: r.affinity.a, b: clamp(r.affinity.b + delta, 0, 100) };
+    rels[idx] = { ...r, affinity: aff };
+  };
   rels.forEach((r, i) => { if (employed.has(r.a) && employed.has(r.b)) active.push(i); });
 
   // The booker's view (§7.2, brief §3.9): his estimates of grades and heat Bases, public records, no true values.
@@ -251,18 +275,74 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pairs,
     booker: bookerGrades,
   });
-  const cards = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai });
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c);
+  const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai });
+  validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c);
 
-  for (const card of [cards.loop, cards.big].filter((x): x is Card => x !== undefined)) {
+  // Backstage refusal checks and the owner's responses (§4.12), each card in turn, each significant match in card order.
+  const ownerLRL = promo0.staff.owner.grades.lockerRoomLeadership;
+  const recentBooks = world.history.slice(-4);
+  const trailingPay = (id: string): number => recentBooks.length
+    ? recentBooks.reduce((a, wk) => a + (wk.pay[id] ?? 0), 0) / recentBooks.length
+    : retainer(promo0.staff.owner.grades.negotiation, c);
+  const allShows = recentBooks.flatMap((wk) => wk.shows);
+  const gatePerShow = allShows.length ? allShows.reduce((a, sh) => a + sh.gate, 0) / allShows.length : 0;
+  const nightsOf = (kind: Card['kind']) => weekNights(cal).filter((n) => (n.card === 'loop') === (kind === 'loop')).length;
+  /** Called bluffs by match ID: the refuser and the stakes; `decided` once he has worked the match. */
+  const calledBluffs = new Map<string, { wrestlerId: string; stakes: number; decided: boolean }>();
+  const refusalPayoffs: Array<{ id: string; cost: Cents }> = [];
+  const resolveRefusals = (card: Card): Card => {
+    let matches = [...card.matches];
     for (const { match, setting } of significantMatches(card.kind, card.matches)) {
       const loser = match.wrestlers[0] === match.plannedWinner ? match.wrestlers[1] : match.wrestlers[0];
+      const winner = match.plannedWinner;
       const stakes = refusalStakes(setting, match.finish);
-      const r = hooks.refusalCheck({ wrestlerId: loser, match, card, stakes, rng: rng.refusal });
-      emit('refusal_check', null, [loser, match.plannedWinner], { matchId: match.id, cardId: card.id, loser, stakes, refused: r.refused });
-      if (r.refused) throw new Error('tick: refusals and owner responses arrive in build step 9');
+      const x = w(loser);
+      const r = hooks.refusalCheck({
+        constants: c, wrestlerId: loser, opponentId: winner, match, card, stakes, rng: rng.refusal,
+        wrestler: { doBusiness: x.doBusiness, ego: traitValue(world.characters[loser]!, 'ego'), promoterLoyalty: x.promoterLoyalty, stakes, biggerStar: x.starPower > w(winner).starPower, precedent: x.refusalPrecedent + rosterPrecedent },
+      });
+      emit('refusal_check', null, [loser, winner], { matchId: match.id, cardId: card.id, loser, stakes, refused: r.refused, p: r.p ?? null });
+      if (!r.refused) continue;
+      const situation = { wrestlerId: loser, opponentId: winner, matchId: match.id, cardKind: card.kind, finish: match.finish, stakes, doBusiness: x.doBusiness, starPower: x.starPower, payoffCost: payoffCost(trailingPay(loser)), expectedGate: gatePerShow * nightsOf(card.kind) };
+      const response = hooks.refusalResponse({ constants: c, view: ownerView, situation });
+      let outcome: 'finish_changed' | 'paid_off' | 'complied' | 'bluff_called';
+      let cost = 0;
+      switch (response) {
+        case 'change_finish': {
+          const changed = changeFinish(match, loser);
+          matches = matches.map((m) => (m.id === match.id ? changed : m));
+          x.refusalPrecedent += 0.3;
+          w(winner).promoterLoyalty = clampGrade(w(winner).promoterLoyalty - 2);
+          shiftAffinity(winner, loser, -5);
+          outcome = 'finish_changed';
+          break;
+        }
+        case 'pay': {
+          cost = payoffCost(trailingPay(loser));
+          refusalPayoffs.push({ id: loser, cost: cents(cost) });
+          x.refusalPrecedent += 0.2;
+          outcome = rng.refusal.nextFloat() < PAYOFF_RESOLVES ? 'paid_off' : 'bluff_called';
+          break;
+        }
+        case 'threaten': {
+          const comply = rng.refusal.nextFloat() < threatComplyProbability(ownerLRL, traitValue(world.characters[loser]!, 'ego'));
+          x.promoterLoyalty = clampGrade(x.promoterLoyalty - 8);
+          outcome = comply ? 'complied' : 'bluff_called';
+          break;
+        }
+        case 'call_bluff':
+          outcome = 'bluff_called';
+          break;
+      }
+      if (outcome === 'bluff_called') calledBluffs.set(match.id, { wrestlerId: loser, stakes, decided: false });
+      emit('refusal', null, [loser, winner, promo0.staff.owner.id], { matchId: match.id, cardId: card.id, wrestlerId: loser, stakes, response, outcome, cost });
     }
-  }
+    return { ...card, matches };
+  };
+  const loopCard = resolveRefusals(proposed.loop);
+  const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
+  const cards: WeekCards = bigCard ? { loop: loopCard, big: bigCard } : { loop: loopCard };
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -310,6 +390,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
 
   // ---- show nights -----------------------------------------------------------
+  /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
+  const dbEvents = new Map<string, number>();
+  /** Popularity events per town this week (§5.8): made it right +5, declined −8. */
+  const townEvents = new Map<string, number>();
+  const makeItRightCosts: Array<{ townId: string; cost: Cents; day: Weekday }> = [];
+  const fired = new Set<string>();
+  const pendingAngles: string[] = [];
   const outForWeek = new Set<string>();
   const subs = new Map<string, Map<string, string>>(); // matchId → (out → in), kept for the rest of the week
   const dropped = new Set<string>();
@@ -327,6 +414,56 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let weekSells = 0;
   const rosterSet = new Set(roster);
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
+  const loopPops = world.towns.map((t) => t.population).sort((a, b) => a - b);
+  const medianPop = loopPops.length % 2 ? loopPops[(loopPops.length - 1) / 2]! : (loopPops[loopPops.length / 2 - 1]! + loopPops[loopPops.length / 2]!) / 2;
+  const recover = (inc: { match: MatchBooking; offenders: readonly string[] }, night: NightPlan, town: Town, crew: number): void => {
+    const victim = inc.offenders.length === 1 ? (inc.match.wrestlers[0] === inc.offenders[0] ? inc.match.wrestlers[1] : inc.match.wrestlers[0]) : null;
+    const plan = hooks.recoveryDecision({
+      constants: c, view: ownerView,
+      incident: {
+        matchId: inc.match.id, offenders: inc.offenders, victim, townId: town.id, townPopulation: town.population, loopMedianPopulation: medianPop,
+        doBusiness: Object.fromEntries(inc.offenders.map((o) => [o, frozen.wrestlers[o]!.doBusiness])),
+        available: roster.filter((id) => available(id)).length,
+      },
+    });
+    if (plan.fire && plan.suspendWeeks > 0) throw new Error('tick: a recovery plan can\'t both fire and suspend');
+    if (plan.suspendWeeks !== 0 && (!Number.isInteger(plan.suspendWeeks) || plan.suspendWeeks < c.SUSPENSION_WEEKS_MIN || plan.suspendWeeks > c.SUSPENSION_WEEKS_MAX)) {
+      throw new Error(`tick: suspension of ${plan.suspendWeeks} weeks is outside [${c.SUSPENSION_WEEKS_MIN}, ${c.SUSPENSION_WEEKS_MAX}]`);
+    }
+    for (const o of inc.offenders) {
+      const x = w(o);
+      if (plan.fire) {
+        x.status = 'released';
+        x.promoterLoyalty = 0;
+        fired.add(o);
+        dbEvents.set(o, (dbEvents.get(o) ?? 0) + FIRING.doBusiness);
+        roster = roster.filter((id) => id !== o);
+        rosterSet.delete(o);
+        emit('release', night.day, [promo0.staff.owner.id, o], { wrestlerId: o, reason: 'double_cross' });
+      } else if (plan.suspendWeeks > 0) {
+        const fx = suspensionEffects(traitValue(world.characters[o]!, 'loyalty'), traitValue(world.characters[o]!, 'ego'), rng.refusal.normal(), rng.refusal.normal());
+        x.status = 'suspended';
+        x.suspendedWeeksLeft = plan.suspendWeeks;
+        x.promoterLoyalty = clampGrade(x.promoterLoyalty + fx.promoterLoyalty);
+        dbEvents.set(o, (dbEvents.get(o) ?? 0) + fx.doBusiness);
+        emit('suspension', night.day, [o], { wrestlerId: o, weeks: plan.suspendWeeks, doBusiness: fx.doBusiness, promoterLoyalty: fx.promoterLoyalty });
+      }
+      if (plan.storyAngle && victim !== null) {
+        x.refusalPrecedent += 0.8;
+        rosterPrecedent += 0.2;
+        pendingAngles.push(pairKey(o, victim));
+      }
+    }
+    // Make it right: free once he's fired; otherwise a free return show's costs, or −8 for declining.
+    let popularity: number;
+    if (plan.fire) popularity = 5;
+    else if (plan.makeItRight) {
+      popularity = 5;
+      makeItRightCosts.push({ townId: town.id, day: night.day, cost: cents(makeItRightCost(rent(cents(0), c), travel(crew, promo0.staff.owner.grades.financialMgmt, c), production(promo0.dials.production, c))) });
+    } else popularity = -8;
+    townEvents.set(town.id, (townEvents.get(town.id) ?? 0) + popularity);
+    emit('recovery', night.day, [...inc.offenders, ...(victim ? [victim] : [])], { matchId: inc.match.id, townId: town.id, offenders: inc.offenders, victim, ...plan, popularity });
+  };
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
   const showsInTown = new Map<string, number>();
@@ -377,13 +514,29 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
 
     const recipients: Array<{ id: string; wPos: number; starPower: number }> = [];
+    const incidents: Array<{ match: MatchBooking; offenders: readonly string[] }> = [];
     let boothPhases = 0, sells = 0;
     card.forEach((m, i) => {
       const label: PositionLabel = labels[i]!;
+      // A called bluff is decided the first night he works the match (§4.12) [provisional D68].
+      let forcedFinish: { wrestlerId: string; cooperate: boolean } | undefined;
+      const bluff = calledBluffs.get(m.id);
+      if (bluff && !bluff.decided && m.wrestlers.includes(bluff.wrestlerId)) {
+        bluff.decided = true;
+        const b = w(bluff.wrestlerId);
+        const dc = rollDoubleCross({ doBusiness: b.doBusiness, ego: traitValue(world.characters[bluff.wrestlerId]!, 'ego'), stakes: bluff.stakes }, c, rng.refusal);
+        forcedFinish = { wrestlerId: bluff.wrestlerId, cooperate: !dc.doubleCross };
+        if (!dc.doubleCross) {
+          dbEvents.set(bluff.wrestlerId, (dbEvents.get(bluff.wrestlerId) ?? 0) + 3);
+          b.refusalPrecedent -= 0.2;
+        }
+        emit('double_cross_decision', night.day, m.wrestlers, { matchId: m.id, townId: town.id, wrestlerId: bluff.wrestlerId, doubleCross: dc.doubleCross, p: dc.p });
+      }
       const outcome = hooks.resolveMatch({
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
-        shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate,
+        shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}),
       });
+      if (outcome.offenders && outcome.offenders.length > 0) incidents.push({ match: m, offenders: outcome.offenders });
       validateOutcome(m, outcome);
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
       if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
@@ -455,6 +608,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
     });
     weekSells += sells;
+    // Recovery after a double-cross (§4.13), right after the night (O5): suspension and firing count from the next night [provisional D72].
+    for (const inc of incidents) recover(inc, night, town, recipients.length + 2);
     showRecords.push(Object.freeze({
       week: cal.week, townId: town.id, kind: night.cardKind, capacity: town.capacity, attendance, price: ticketPrice, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC,
       lineup: Object.freeze(card.map((m, k) => Object.freeze({ label: labels[k]!, wrestlers: m.wrestlers }))),
@@ -504,6 +659,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     x.starPower = Math.max(0, before + d.gain + d.transfer + d.exposure);
     spSummary[id] = { before, ...d, after: x.starPower };
   }
+  for (const id of [...fired].sort(byId)) w(id).starPower *= FIRING.starPowerMult; // fired after a double-cross (§4.13)
 
   // Development (§6.1) and payoffs (§6.2): one dynamic update per grade per wrestler, drivers summed over the week.
   for (const id of roster) {
@@ -539,18 +695,6 @@ export function tick(world: World, ctx: TickContext): TickResult {
     x.grades = { physicality, persona: personaG, storytelling, face, heel };
   }
   // Affinity (spec §3.3) and private cooperation memory (spec §3.4), in match order.
-  const relAt = (x: string, y: string): number => {
-    const idx = relIndex.get(pairKey(x, y));
-    if (idx === undefined) throw new Error(`tick: no relationship for ${pairKey(x, y)}`);
-    return idx;
-  };
-  /** Add `delta` to holder's Affinity toward other, clamped to [0, 100]. */
-  const shiftAffinity = (holder: string, other: string, delta: number): void => {
-    const idx = relAt(holder, other);
-    const r = rels[idx]!;
-    const aff = holder === r.a ? { a: clamp(r.affinity.a + delta, 0, 100), b: r.affinity.b } : { a: r.affinity.a, b: clamp(r.affinity.b + delta, 0, 100) };
-    rels[idx] = { ...r, affinity: aff };
-  };
   for (const { i, j, ci, cj, offenders } of matchChoices) {
     const k = pairKey(i, j);
     const idx = relIndex.get(k);
@@ -584,6 +728,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.doBusiness = clamp(db, 0, 100);
     }
   }
+  // Then the week's other Do Business events (§6.3): doing business after a called bluff, suspension, firing.
+  for (const [id, d] of [...dbEvents.entries()].sort(([a], [b]) => byId(a, b))) w(id).doBusiness = clamp(w(id).doBusiness + d, 0, 100);
   // Estimates (§1.6): every observer saw this week's matches.
   book.observe(appearances);
   // Buzz, then popularity, each town once (spec §5.4, §5.8; brief §3a). A town without a show only decays.
@@ -592,7 +738,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const show = townShows.get(t.id);
     const tw: TownShowWeek | null = show ?? null;
     const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl });
-    const popularity = nextPopularity(t.popularity, buzz, 0, rng.town.normal()); // events (make it right): step 9
+    const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal()); // events: make it right +5, declined −8 (§4.13)
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity });
     return Object.freeze({ ...t, buzz, popularity });
   });
@@ -611,6 +757,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   post('staff_announcer', cents(-staff.announcer), null, null, promo0.staff.announcer.id);
   post('promotion', cents(-promotionSpend(promo0.dials.promotion, c)), null, null);
   post('overhead', cents(-overhead(promo0.staff.owner.grades.financialMgmt, c)), null, null);
+  for (const p of refusalPayoffs) post('refusal_payoff', cents(-p.cost), null, null, p.id);
+  for (const m of makeItRightCosts) post('make_it_right', cents(-m.cost), null, m.townId);
   emit('week_settled', null, [], { openingCash, closingCash: cash });
 
   const folded = cash < 0;
@@ -641,6 +789,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const ab = affinityDrift(r.affinity.b, rng.relationship.normal());
       rels[idx] = { ...r, affinity: { a: aa, b: ab }, storyAngleWeeksLeft: Math.max(0, r.storyAngleWeeksLeft - 1) };
     }
+    // Story angles from this week's double-crosses run the next STORY_ANGLE_WEEKS weeks (§4.13).
+    for (const key of pendingAngles) {
+      const idx = relIndex.get(key);
+      if (idx !== undefined) rels[idx] = { ...rels[idx]!, storyAngleWeeksLeft: c.STORY_ANGLE_WEEKS };
+    }
+    // Precedent decays 50% a year (§4.12), personal and roster-wide.
+    for (const id of roster) w(id).refusalPrecedent *= PRECEDENT_WEEKLY_DECAY;
+    rosterPrecedent *= PRECEDENT_WEEKLY_DECAY;
     // Promoter Loyalty (§6.6): pay rank this week (payoffs + retainer), card position, being left off the card.
     const pay: Record<string, number> = {};
     for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
@@ -670,7 +826,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice };
+  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
@@ -702,7 +858,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     world: next,
     events,
     ledger,
-    summary: { calendar: cal, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
+    summary: { calendar: cal, cards, nights, appearances, longevity, openingCash, closingCash: cents(cash), folded, towns: townSummaries, starPower: spSummary, prestigeBefore: promo0.prestige, prestigeAfter: prestige },
   };
 
   // ---- substitution: the legal-card fallback for tonight (O4) ----------------

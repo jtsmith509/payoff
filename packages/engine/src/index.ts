@@ -33,6 +33,8 @@ export * from './ai/announcer';
 export * from './ai/view';
 export * from './ai/owner';
 export * from './ai/booker';
+export * from './ai/backstage';
+export * from './sim/refusal';
 export * from './sim/phases';
 export * from './rel/relationships';
 export * from './rel/employment';

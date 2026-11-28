@@ -13,6 +13,11 @@ export type EventType =
   | 'release'
   | 'hire'
   | 'refusal_check'
+  | 'refusal'
+  | 'double_cross_decision'
+  | 'recovery'
+  | 'suspension'
+  | 'suspension_end'
   | 'cards_locked'
   | 'show'
   | 'match_result'
@@ -53,7 +58,9 @@ export type LedgerAccount =
   | 'staff_booker'
   | 'staff_announcer'
   | 'promotion'
-  | 'overhead';
+  | 'overhead'
+  | 'refusal_payoff'
+  | 'make_it_right';
 
 /**
  * One cash movement, in cents: positive in, negative out. The ledger balances
