@@ -1,6 +1,6 @@
 import { openStreams, seedStreams, snapshotStreams, type RngStates, type RngStreams } from '../core/rng';
 import type { RunIdentity } from './run-identity';
-import type { Character, Promotion, Relationship, Town, WrestlerState } from './types';
+import type { Character, Promotion, Relationship, Town, TownInput, WrestlerState } from './types';
 import type { EstimateRecord } from '../core/belief';
 
 /**
@@ -45,10 +45,10 @@ export interface World {
 
 export interface Territory {
   readonly week?: number;
-  readonly towns: readonly Town[];
+  readonly towns: readonly TownInput[];
   readonly characters?: readonly Character[];
   readonly wrestlers: readonly WrestlerState[];
-  readonly promotion: Promotion;
+  readonly promotion: Omit<Promotion, 'prestige'> & Partial<Pick<Promotion, 'prestige'>>;
   readonly talentPool?: readonly string[];
   readonly estimates?: Readonly<Record<string, EstimateRecord>>;
   readonly relationships?: readonly Relationship[];
@@ -109,14 +109,14 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
     ...shell,
     week,
     rng: territory.rng ?? shell.rng,
-    towns: Object.freeze(territory.towns.map((t) => Object.freeze({ ...t }))),
+    towns: Object.freeze(territory.towns.map((t) => Object.freeze({ buzz: 0, popularity: 50, ...t }))),
     characters: Object.freeze(characters),
     wrestlers: Object.freeze(wrestlers),
     talentPool: Object.freeze([...(territory.talentPool ?? [])].sort()),
     estimates: Object.freeze({ ...(territory.estimates ?? {}) }),
     relationships: deepFreezeCopy([...(territory.relationships ?? [])].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0))),
     nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,
-    promotion: Object.freeze({ ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
+    promotion: Object.freeze({ prestige: 0, ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
   });
 }
 

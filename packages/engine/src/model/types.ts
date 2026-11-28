@@ -17,7 +17,14 @@ export interface Town {
   readonly name: string;
   readonly population: number;
   readonly capacity: number;
+  /** Short-term buzz in [−1, 1] (spec §5.4). */
+  readonly buzz: number;
+  /** Longer-term popularity (goodwill toward the promotion) in [0, 100] (spec §5.8). */
+  readonly popularity: number;
 }
+
+/** A town as given to a new world: buzz defaults to 0 and popularity to 50 (spec §5.8: a new promotion). */
+export type TownInput = Omit<Town, 'buzz' | 'popularity'> & Partial<Pick<Town, 'buzz' | 'popularity'>>;
 
 // ---- characters (spec §2) ---------------------------------------------------
 
@@ -137,6 +144,8 @@ export interface Promotion {
   readonly dials: Dials;
   /** Ticket price in cents (floor and step: spec §12). */
   readonly ticketPrice: Cents;
+  /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
+  readonly prestige: number;
 }
 
 export type FinishType = 'clean' | 'dirty' | 'dq';

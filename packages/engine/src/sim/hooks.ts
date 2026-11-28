@@ -6,6 +6,7 @@ import type { PositionLabel } from './card';
 import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
 import { resolveMatchModel } from '../match/resolve';
+import { attendanceModel } from '../econ/attendance-model';
 
 /**
  * Pluggable parts of the weekly tick. Step 2 builds the timing contract (brief
@@ -17,7 +18,7 @@ import { resolveMatchModel } from '../match/resolve';
  * | bookCards             | step 8      | greedy booker over the booker's AIView  |
  * | chooseSubstitute      | step 8      | booker's estimated value                |
  * | refusalCheck          | step 9      | §4.12 refusal logit + owner responses   |
- * | attendance            | step 6      | §5.2–5.3 appeal and demand              |
+ * | attendance            | built (6)   | §5.2–5.3 appeal and demand: `attendanceModel` |
  * | resolveMatch          | built (5)   | §4 four-phase match: `resolveMatchModel` |
  * | rollInjuries          | step 7      | §6.4 injury roll (charged nightly, O3)  |
  * | weeklyLongevityDrift  | step 7      | §6.4 weekly update without injury (O3)  |
@@ -44,9 +45,12 @@ export interface FrozenWeek {
   readonly calendar: CalendarWeek;
   readonly wrestlers: Readonly<Record<string, FrozenWrestler>>;
   readonly staff: StaffSet;
+  /** Towns with their buzz and popularity as of the start of the week. */
   readonly towns: readonly Town[];
   readonly ticketPrice: Cents;
   readonly dials: Dials;
+  /** Organization Prestige at the start of the week. */
+  readonly prestige: number;
   /** Pairs of current employees by pair key: Heat (wrestler pairs), Affinity and cooperation memory per direction (`.a` = lower ID's). */
   readonly relationships: ReadonlyMap<string, FrozenRelationship>;
 }
@@ -88,13 +92,36 @@ export interface MatchContext {
   readonly announcerEstimate: (wrestlerId: string, grade: 'physicality' | 'storytelling' | 'persona') => number;
 }
 
+/** Everything the draw needs for one show (spec §5.2–5.3). */
+export interface AttendanceContext {
+  readonly constants: Constants;
+  readonly night: NightPlan;
+  /** The town, frozen at the start of the week (its buzz and popularity). */
+  readonly town: Town;
+  /** Tonight's card in running order, with each match's slot and resource shares. */
+  readonly card: readonly MatchBooking[];
+  readonly labels: readonly PositionLabel[];
+  readonly shares: readonly AllocationShare[];
+  /** Shows already held in this town this week (0 for the normal weekly visit). */
+  readonly extraShows: number;
+  readonly frozen: FrozenWeek;
+  readonly rng: RngSource;
+}
+
+/** An attendance model may report its working (logged on the show). */
+export interface AttendanceResult {
+  readonly attendance: number;
+  readonly appeal?: number;
+  readonly demand?: number;
+}
+
 export interface SimHooks {
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: { calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
   /** Start of week: does the booked loser of a significant match refuse? Stream: refusal. */
   refusalCheck(input: { wrestlerId: string; match: MatchBooking; card: Card; stakes: number; rng: RngSource }): { refused: boolean };
-  /** Each night: paying attendance, an integer in [0, capacity]. Stream: draw. */
-  attendance(input: { night: NightPlan; town: Town; card: readonly MatchBooking[]; frozen: FrozenWeek; rng: RngSource }): number;
+  /** Each night: paying attendance, an integer in [0, capacity] (spec §5.2–5.3). Stream: draw. */
+  attendance(input: AttendanceContext): number | AttendanceResult;
   /** Each match: what happened (spec §4). Streams: match (noise), ai (decisions). */
   resolveMatch(input: MatchContext): MatchOutcome;
   /** After each match: injuries, as Longevity drops. Stream: longevity. */
@@ -109,12 +136,13 @@ export interface SimHooks {
 export const STUB_RESOLVE_MATCH: SimHooks['resolveMatch'] = ({ match }) => ({ winnerId: match.plannedWinner, finish: match.finish, minutes: match.minutes, starsRaw: null });
 
 /**
- * Default hooks: the real systems where they exist (the match model), and
- * placeholders for those still to come. `bookCards` and `attendance` have no
- * sensible default yet, so callers must supply them.
+ * Default hooks: the real systems where they exist (the match model, the
+ * draw), and placeholders for those still to come. `bookCards` has no sensible
+ * default until the booker (step 8), so callers must supply it.
  */
-export const DEFAULT_HOOKS: Omit<SimHooks, 'bookCards' | 'attendance'> = {
+export const DEFAULT_HOOKS: Omit<SimHooks, 'bookCards'> = {
   refusalCheck: () => ({ refused: false }),
+  attendance: (ctx) => attendanceModel(ctx),
   resolveMatch: (ctx) => resolveMatchModel(ctx),
   rollInjuries: () => [],
   chooseSubstitute: ({ candidates }) => candidates[0]?.id ?? null,

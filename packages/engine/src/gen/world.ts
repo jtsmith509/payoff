@@ -150,6 +150,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     cash: toCents(c.STARTING_CASH),
     dials: { production: 'normal', promotion: 'normal' },
     ticketPrice: cents(toCents(c.PRICE_REF)),
+    prestige: 0,
   };
 
   // 7. relationships at shared employment (§3.1)
