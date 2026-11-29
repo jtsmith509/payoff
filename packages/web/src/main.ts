@@ -23,15 +23,36 @@ const CHALLENGE_TERRITORY = 2;
 const LAST_KEY = 'payoff-last-territory';
 /** The territory last set up, for the start screen's quick button (a convenience; nothing depends on it). */
 const lastTerritory = (): number | null => { try { const n = Number(localStorage.getItem(LAST_KEY)); return Number.isInteger(n) && n > 0 ? n : null; } catch { return null; } };
-/** The number typed on the start screen, kept across a failed setup (D119 item 14). */
-let seedText = '';
+/**
+ * The scenarios New Game offers (D120). One today; the screen lays out a list, so a second playable scenario (and, later,
+ * Open Play beside the scenarios) slots in without a redesign. Old saves name their scenario only by `id`.
+ */
+interface ScenarioEntry { id: string; title: string; badge: string; description: string; victory: readonly string[] }
+const SCENARIOS: readonly ScenarioEntry[] = [{
+  id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario',
+  description: 'Take over a territory in October. Build toward December\'s biggest show and finish the year ahead.',
+  victory: [
+    'Blow off a feud at the December tentpole (week 51) in a match rated 4★ or better. The official rating counts, not the critic\'s.',
+    'Draw 90% of the house at the tentpole.',
+    'End the year with more cash than you started with.',
+  ],
+}];
+const scenarioTitle = (id: string | undefined) => SCENARIOS.find((x) => x.id === id)?.title;
+/** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
+const setup = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard' as const };
+/** Why the last takeover failed, shown beside the territory field. */
+let setupError = '';
+/** Asking before a new run replaces a game in progress. */
+let confirmReplace = false;
+/** An element to focus after the next render (navigation between screens). */
+let focusAfter: string | null = null;
 
 // ---- state -------------------------------------------------------------------
 
 
 let game: Save | null = null;
 let step: StepResult | null = null;
-let screen: 'start' | 'busy' | 'play' | 'end' = 'start';
+let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' = 'title';
 let sideTab: 'calendar' | 'feuds' | 'inbox' | 'roster' | 'books' = 'calendar';
 /** On a phone, which view fills the screen (D119 item 13); a desktop shows all three. */
 let phoneView: 'desk' | 'files' | 'results' = 'desk';
@@ -117,10 +138,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
     focusDesk = false;
+    focusAfter = 'desk-title'; // Continue lands on the decision's heading (D120)
     render();
   } catch (e) {
     game = null;
-    screen = 'start';
+    screen = 'title';
     rejectedSave = `it couldn't be shown (${e instanceof Error ? e.message : String(e)})`;
     render();
   }
@@ -155,6 +177,8 @@ function openFile(tab: typeof sideTab): void {
 function newGame(seed: number): void {
   screen = 'busy';
   startNotice = '';
+  setupError = '';
+  confirmReplace = false;
   render();
   setTimeout(() => {
     try {
@@ -169,9 +193,12 @@ function newGame(seed: number): void {
       save();
     } catch (e) {
       game = null;
-      screen = 'start';
+      screen = 'setup';
       const folded = e instanceof Error && /folded/.test(e.message);
-      startNotice = folded ? `The promotion in territory ${seed} went out of business before you could take it over. Try another number.` : `Territory ${seed} couldn't be set up (${e instanceof Error ? e.message : String(e)}). Try another number.`;
+      // Keep the number and say why beside the field (D120).
+      setup.seedText = String(seed);
+      setupError = folded ? `The promotion in territory ${seed} went out of business before you could take it over. Try another number.` : `Territory ${seed} couldn't be set up (${e instanceof Error ? e.message : String(e)}). Try another number.`;
+      focusAfter = 'seed';
     }
     render();
   }, 30);
@@ -332,8 +359,10 @@ function render(): void {
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
   const newDecision = focusDesk;
   focusDesk = false;
-  app.replaceChildren(...(screen === 'start' ? startScreen() : screen === 'busy' ? [h('p', { class: 'busy', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
-  if (dialogFor && game && screen !== 'start') {
+  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'busy', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
+  if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
+  if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; el?.focus(); if (el) return; }
+  if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
@@ -342,7 +371,6 @@ function render(): void {
     dlg.showModal();
     return;
   }
-  if (screen === 'start' && startNotice) { document.getElementById('start-error')?.focus(); return; }
   if (newDecision) {
     // A new decision: bring its heading into view and give it focus (I111).
     const head = document.getElementById('desk-title');
@@ -354,37 +382,115 @@ function render(): void {
   }
 }
 
-function startScreen(): HTMLElement[] {
-  const saved = rejectedSave === null ? loadSave() : null;
-  const last = lastTerritory();
-  const seedInput = h('input', { type: 'number', id: 'seed', value: seedText, placeholder: 'e.g. 7', min: 1, max: 99999, 'aria-describedby': startNotice ? 'start-error' : undefined, oninput: (e: Event) => { seedText = (e.target as HTMLInputElement).value; } }) as HTMLInputElement;
-  const takeOver = () => { const n = Math.floor(Number(seedInput.value)); if (n >= 1) newGame(n); else { startNotice = 'Enter a territory number, 1 or more.'; render(); } };
-  return [h('section', { class: 'hero' },
-    h('div', { class: 'wordmark' }, 'Pay', h('span', {}, 'off')),
-    h('h2', {}, ROAD_TO_DECEMBER.title),
-    h('p', { class: 'lead' }, 'Autumn, year one. You\'ve just bought a wrestling promotion: run it to the December tentpole, and make that night pay off.'),
-    startNotice ? h('p', { class: 'error', role: 'alert', id: 'start-error', tabindex: -1 }, startNotice) : null,
-    rejectedSave ? h('div', { class: 'row', role: 'alert' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${rejectedSave}.`), h('button', { id: 'discard-save', onclick: () => { clearSave(); render(); } }, 'Discard it')) : null,
+// ---- the title screen and New Game (D120) -------------------------------------------------
+
+/** The save that Continue would resume: whole, from this build, and not finished. */
+function resumableSave(): (Save & { dropped?: Dropped }) | null {
+  const s = rejectedSave === null ? loadSave() : null;
+  return s && !s.verdict ? s : null;
+}
+/** "Road to December · Territory 2 · Week 43", from whatever the save provides (older saves have no menu labels). */
+function saveCaption(s: Save): string {
+  const territory = s.world?.identity?.seed;
+  const week = typeof s.world?.week === 'number' ? calendarWeek(s.world.week + 1).weekOfYear : null;
+  return [scenarioTitle(s.scenario?.id), territory ? `Territory ${territory}` : null, week ? `Week ${week}` : null].filter(Boolean).join(' · ');
+}
+function goTitle(focus: string): void { screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
+
+/** The title (D120): the wordmark, one line, and the menu framed by a thin rule. Continue leads when there is a game to resume. */
+function titleScreen(): HTMLElement[] {
+  const saved = resumableSave();
+  return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
+    h('p', { class: 'kicker' }, 'Beta'),
+    h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
+    h('p', { class: 'tagline' }, 'Run a wrestling territory in the 1950s.'),
+    h('nav', { class: 'menu', 'aria-label': 'Main menu' },
+      saved ? h('div', { class: 'menu-item' },
+        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, 'Continue'),
+        h('p', { class: 'note', id: 'continue-detail' }, saveCaption(saved))) : null,
+      h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
+    rejectedSave ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${rejectedSave}.`),
+      h('button', { id: 'discard-save', onclick: () => { clearSave(); render(); } }, 'Discard it')) : null)];
+}
+
+/** The territory New Game will set up: the challenge, or the number under Advanced setup; null if that number isn't valid. */
+function chosenTerritory(): number | null {
+  const t = setup.seedText.trim();
+  if (!t) return CHALLENGE_TERRITORY;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 1 && n <= 99999 ? n : null;
+}
+const territoryLine = () => {
+  const n = chosenTerritory();
+  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · the guided challenge` : n ? `Territory ${n} · from Advanced setup` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
+};
+
+/** Start scenario: check the territory, ask before replacing a game in progress, then take it over. */
+function startScenario(): void {
+  const n = chosenTerritory();
+  if (n === null) { setupError = 'Enter a whole number from 1 to 99,999.'; focusAfter = 'seed'; render(); return; }
+  if (resumableSave()) { confirmReplace = true; render(); return; }
+  newGame(n);
+}
+
+function replaceDialog(): HTMLElement {
+  const saved = resumableSave();
+  const keep = () => { confirmReplace = false; focusAfter = 'start-scenario'; render(); };
+  return h('dialog', { class: 'file-dialog replace', id: 'replace-dialog', 'aria-labelledby': 'replace-title', 'aria-describedby': 'replace-detail', oncancel: (e: Event) => { e.preventDefault(); keep(); } },
+    h('h3', { id: 'replace-title' }, 'Replace your game in progress?'),
+    h('p', { id: 'replace-detail' }, `Starting ${scenarioTitle(setup.scenarioId) ?? 'this scenario'} in territory ${chosenTerritory()} replaces your saved game${saved ? ` (${saveCaption(saved)})` : ''}. It can't be recovered.`),
     h('div', { class: 'row' },
-      saved ? h('button', { class: 'primary', id: 'continue', onclick: () => resume(saved) }, `Continue your game (week ${calendarWeek(saved.world.week + 1).weekOfYear})`) : null,
-      h('button', { class: saved ? '' : 'primary', id: 'start-challenge', onclick: () => newGame(CHALLENGE_TERRITORY) }, `Start the guided challenge (territory ${CHALLENGE_TERRITORY})`),
-      last && last !== CHALLENGE_TERRITORY ? h('button', { id: 'start-last', onclick: () => newGame(last) }, `Territory ${last} again`) : null),
-    h('div', { class: 'field', style: 'max-width: 22rem' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
-      h('div', { class: 'row' }, seedInput, h('button', { id: 'start-seed', onclick: takeOver }, 'Take it over'))),
-    h('details', { class: 'how' }, h('summary', {}, 'How to win'),
-      h('ul', { class: 'brief' },
-        h('li', {}, 'You run five towns a week, with a big show at the end of each month and the year\'s biggest night, the tentpole, in December. The booker proposes the cards; you approve them or change them.'),
-        h('li', {}, 'In week 40, set your December event budget: production makes the night\'s matches better, promotion fills the building.'),
-        h('li', {}, 'Build a feud through the October and November big shows and blow it off at the tentpole in week 51. A blowoff needs a feud that has run at least four weeks.'),
-        h('li', {}, 'You win if a blowoff at the tentpole rates 4★ or better, the tentpole draws 90% of the house, and you end with more cash than you started.')),
-      h('p', { class: 'note' }, 'Star ratings come from a ringside critic who is usually close but can be off by a quarter or half star. The official ratings are revealed at the end.')))];
+      h('button', { class: 'ghost', id: 'cancel-replace', onclick: keep }, 'Keep my game'),
+      h('button', { class: 'primary danger', id: 'confirm-replace', onclick: () => { const n = chosenTerritory(); confirmReplace = false; if (n !== null) newGame(n); } }, 'Replace it and start')));
+}
+
+/** New Game (D120): the scenarios on one side, a compact setup panel on the other; stacked on a phone. */
+function setupScreen(): HTMLElement[] {
+  const custom = setup.seedText.trim() !== '';
+  const last = lastTerritory();
+  const onSeed = (e: Event) => {
+    setup.seedText = (e.target as HTMLInputElement).value;
+    setupError = '';
+    const err = document.getElementById('seed-error'), line = document.getElementById('territory-choice');
+    if (err) { err.hidden = true; err.textContent = ''; }
+    (e.target as HTMLInputElement).setAttribute('aria-invalid', 'false');
+    if (line) line.textContent = territoryLine();
+  };
+  const useSeed = (v: string) => () => { setup.seedText = v; setupError = ''; focusAfter = 'seed'; render(); };
+  return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
+    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game')),
+    h('div', { class: 'setup-grid' },
+      h('fieldset', { class: 'scenarios' }, h('legend', { class: 'label' }, 'Scenarios'),
+        SCENARIOS.map((x) => h('label', { class: `scenario-card${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
+          h('div', { class: 'row', style: 'justify-content: space-between' },
+            h('span', { class: 'row', style: 'gap: 8px' }, h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; render(); } }), h('h3', {}, x.title)),
+            h('span', { class: 'chip' }, x.badge)),
+          h('p', {}, x.description),
+          h('details', { class: 'victory' }, h('summary', {}, 'Victory conditions'), h('ul', {}, x.victory.map((v) => h('li', {}, v))))))),
+      h('div', { class: 'panel setup-panel' },
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Territory'), h('p', { id: 'territory-choice' }, territoryLine())),
+        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Difficulty'), h('p', { id: 'difficulty' }, h('b', {}, 'Standard'), h('span', { class: 'note' }, ' · the current rules. More settings arrive once their effects are defined.'))),
+        h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' },
+          h('summary', {}, 'Advanced setup'),
+          h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
+            h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+            h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
+            h('p', { class: 'note', id: 'seed-help' }, 'The same number always sets up the same territory, so a run can be reproduced. Leave it empty for the guided challenge.'),
+            custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
+              custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
+              last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)),
+        h('div', { class: 'row setup-actions' },
+          h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario'),
+          h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, 'Back')))))];
 }
 
 function masthead(): HTMLElement {
   const w = game!.world, p = w.promotion;
   const shown = screen === 'end' ? w.week : w.week + 1;
   return h('header', { class: 'masthead' },
-    h('div', {}, h('div', { class: 'wordmark' }, 'Pay', h('span', {}, 'off')), h('div', { class: 'promo' }, p?.name ?? 'Out of business')),
+    h('div', {}, h('div', { class: 'wordmark' }, 'Pay', h('span', {}, 'off')), h('div', { class: 'promo' }, p?.name ?? 'Out of business'),
+      screen === 'play' ? h('button', { class: 'link to-menu', id: 'to-menu', onclick: () => { save(); goTitle('continue'); } }, 'Main menu (your game is saved)') : null),
     h('div', { class: 'ticker' },
       h('div', {}, h('span', { class: 'label' }, 'Week'), h('b', {}, `${calendarWeek(shown).weekOfYear}`), h('span', { class: 'note' }, calendarWeek(shown).monthName)),
       h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', {}, dollars(p?.cash ?? 0))),
@@ -1242,14 +1348,13 @@ function endScreen(): HTMLElement[] {
       h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
     h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'replay', onclick: () => newGame(seed) }, `Replay territory ${seed}`),
-      h('button', { id: 'play-again', onclick: () => { clearSave(); game = null; screen = 'start'; render(); } }, 'Choose another territory'))),
+      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => newGame(seed) }, 'Replay this scenario'),
+      h('button', { id: 'main-menu', onclick: () => { clearSave(); game = null; goTitle('new-game'); } }, 'Main menu')),
+    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, Standard difficulty.`)),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
 // ---- boot -----------------------------------------------------------------------------------
 
-const saved = loadSave();
-if (saved) resume(saved);
 
-if (!saved) render();
+render();
