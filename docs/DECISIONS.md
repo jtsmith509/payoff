@@ -1408,3 +1408,13 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Budgets: 89.6% of years that reached week 40, median $8,871, every prepaid tentpole ran.
   - Reputation: median 51 (p10 44). Promise gaps: shows beat their promise by 0.1–0.2★ on average, with about a third falling short.
 - *Fresh seeds 101–200 (Codex's stability check):* 22 meet, 1 miss. Elite 17.8% and ordinary 4.1% agree with seeds 1–100. The miss is the new launch floor: 4 of 37 weak owners folded in years 1–2 (10.8% against ≤ 10%; 3 would pass), within sampling noise. Weak owners fold more on these seeds overall (23 of 37; 45.9% in years 3–15, still in range).
+
+**I110. The playable owner review fixes, and recalibration on engine 0.13.0 (D114).** 100 seeds × 30 years: 23 meet, 0 miss.
+- *Code:*
+  - `sim/errors.ts`: `DecisionRejected`, thrown by the tick's checks on the owner's decisions, the cards, refusal answers and recovery plans.
+  - `play/session.ts`: returns `invalid` with the decision's own key, and `error` for anything else.
+  - `sim/tick.ts`: the blowoff rule in card validation, and substitutes no longer inherit a blowoff.
+  - `ai/advice.ts`: the booker's advice from public information.
+  - `ai/view.ts`: names on the owner's roster and pool entries.
+  - `packages/web`: `report.ts` (the week report and critic, tested), the reworked page, a standalone preview build, and `test-browser/smoke.cjs` (`pnpm test:web`: the territory 2 win, the territory 172 setup failure, a refresh mid-decision, blocked storage, and a single-click budget confirmation).
+- *Results:* identical to I109 on every measure except the ordinary peak, 4.7% (from 4.8%): a substitute no longer pays off a feud. Elite 18.1%, weak owners 15 of 39 folding with none in years 1–2.
