@@ -37,6 +37,8 @@ let startNotice = '';
 let storageWarning = '';
 let rejectedSave: string | null = null;
 let cardsNotice = '';
+/** Minutes fields holding text that isn't a whole number from 1 to 60, by field ID: shown as typed, and approval waits (D117). */
+const badMinutes = new Map<string, string>();
 /** Move keyboard focus to the desk's heading after the next render (a new decision is on the desk). */
 let focusDesk = false;
 
@@ -92,6 +94,8 @@ function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { 
 /** Resume a save; if anything in it breaks the first screen, turn it away and go back to the picker (I111). */
 function resume(saved: Save): void {
   try {
+    resetViews();
+    if ((saved as Save & { dropped?: boolean }).dropped) startNotice = 'Some unsubmitted decisions in your save belonged to another week, so this week starts from the office\'s proposals.';
     game = saved;
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
@@ -107,6 +111,15 @@ function resume(saved: Save): void {
 
 // ---- the game loop -------------------------------------------------------------
 
+/** A new campaign starts with no views, names or estimates from the last one (I114). */
+function resetViews(): void {
+  viewNames.clear();
+  lastOwnerView = null;
+  lastBookerView = null;
+  badMinutes.clear();
+  cardsNotice = '';
+}
+
 function newGame(seed: number): void {
   screen = 'busy';
   startNotice = '';
@@ -115,9 +128,9 @@ function newGame(seed: number): void {
     try {
       const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
       const { world, scenario } = startRoadToDecember(identity, C);
-      game = { v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, reports: [], verdict: null, draft: null };
+      game = { v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       clearSave();
-      viewNames.clear();
+      resetViews();
       afterChange();
       screen = 'play';
       save();
@@ -141,6 +154,7 @@ function afterChange(): void {
   }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
+  if (step.kind !== 'decision' || step.decision.kind !== 'cards') badMinutes.clear();
   focusDesk = true;
 }
 
@@ -179,7 +193,9 @@ function commitWeek(result: TickResult): void {
   game.reports.push(weekReport(game.world, result));
   game.world = result.world;
   game.answers = {};
+  game.answersWeek = result.world.week + 1;
   game.draft = null;
+  badMinutes.clear();
   if (result.world.status === 'folded' || result.world.week >= game.scenario.endWeek) {
     game.verdict = judgeRoadToDecember(game.scenario, result.world, result.events);
     screen = 'end';
@@ -192,12 +208,12 @@ function commitWeek(result: TickResult): void {
 
 function setDraft(key: string, value: unknown, rerender = true): void {
   if (!game) return;
-  game.draft = { key, value };
+  game.draft = { key, week: game.world.week + 1, value };
   save();
   if (rerender) render();
 }
 function draftFor<T>(key: string, init: () => T): T {
-  if (!game!.draft || game!.draft.key !== key) game!.draft = { key, value: init() };
+  if (!game!.draft || game!.draft.key !== key || game!.draft.week !== game!.world.week + 1) game!.draft = { key, week: game!.world.week + 1, value: init() };
   return game!.draft.value as T;
 }
 
@@ -257,6 +273,7 @@ function playScreen(): HTMLElement[] {
   const last = game!.reports.at(-1);
   return [masthead(),
     storageWarning ? h('p', { class: 'error', role: 'alert' }, storageWarning) : null,
+    startNotice && game ? h('p', { class: 'note', role: 'status' }, startNotice) : null,
     h('div', { class: 'layout' },
       h('main', { class: 'stack' }, desk(), last ? weekReportPanel(last, false) : null),
       h('aside', { class: 'stack' }, goalsPanel(), sidePanel()))].filter((x): x is HTMLElement => x !== null);
@@ -290,11 +307,21 @@ function feudOutlook(weeks: number): { now: boolean; december: boolean; stale: b
   return { now: weeks >= C.BLOWOFF_MIN_WEEKS, december: atTentpole >= C.BLOWOFF_MIN_WEEKS, stale: atTentpole > C.MAX_RUN, atTentpole };
 }
 
+/** The next week (from `week` on) with a big show, for "when can it be blown off". */
+function nextBigShow(week: number): number {
+  for (let k = 0; k < 6; k++) if (calendarWeek(week + k).isBigShowWeek) return week + k;
+  return week;
+}
+
 function feudsFile(): HTMLElement {
   const w = game!.world;
-  const onRoster = new Set(w.promotion?.roster ?? []);
+  const week = w.week + 1;
+  // The roster as it stands once this week's office decision is in: a man released this week can't be booked (I114).
+  const released = game!.answers.owner?.release ?? null;
+  const onRoster = new Set((w.promotion?.roster ?? []).filter((id) => id !== released));
   const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
-  const bv = lastBookerView;
+  // Heat is the booker's attributed estimate; one more than a week old is hidden and no longer used to rank (I114).
+  const bv = lastBookerView && lastBookerView.week >= week - 1 ? lastBookerView : null;
   const heat = (a: string, b: string) => bv?.view.pairs.get(pairKeyOf(a, b))?.estHeat ?? null;
   feuds.sort((x, y) => (heat(y.a, y.b) ?? 0) - (heat(x.a, x.b) ?? 0) || y.program!.weeks - x.program!.weeks);
   const ended = game!.reports.at(-1)?.feudsEnded ?? [];
@@ -303,19 +330,23 @@ function feudsFile(): HTMLElement {
     for (const r of [...game!.reports].reverse()) for (const n of r.nights) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) return `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${r.label.replace(/^Year \d+ · /, '')})`;
     return null;
   };
+  const big = nextBigShow(week);
+  const bigLabel = big === week ? 'this Saturday\'s big show' : `the big show in week ${calendarWeek(big).weekOfYear} (${calendarWeek(big).monthName})`;
   const endedList = ended.length ? h('div', { class: 'item' }, h('b', {}, 'Ended last week'), ended.map((e) => h('p', { class: 'note' }, `${e.a} vs ${e.b}: ${e.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}`))) : null;
   if (!feuds.length) return h('div', { class: 'list' }, endedList, h('p', { class: 'note' }, 'No feuds are running. The booker starts them on the cards; a blowoff needs one that has run four weeks.'));
   return h('div', { class: 'list' }, endedList, feuds.map((r) => {
     const o = feudOutlook(r.program!.weeks);
     const ht = heat(r.a, r.b);
     const last = lastFinish(r.a, r.b);
-    const status = o.now ? `Can be blown off now (${r.program!.weeks} weeks built).` : o.december ? `Can be blown off by December if it keeps running (${o.atTentpole} weeks by the tentpole).` : `Won't be ready by December (${o.atTentpole} weeks by the tentpole; needs ${C.BLOWOFF_MIN_WEEKS}).`;
+    const status = o.now
+      ? `Old enough for a blowoff (${r.program!.weeks} weeks built); the next chance is ${bigLabel}.`
+      : o.december ? `Can be blown off by December if it keeps running (${o.atTentpole} weeks by the tentpole).` : `Won't be ready by December (${o.atTentpole} weeks by the tentpole; needs ${C.BLOWOFF_MIN_WEEKS}).`;
     return h('div', { class: 'item' },
       h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`),
       h('p', { class: 'note' }, `Week ${r.program!.weeks + 1} of the feud${ht !== null ? ` · heat ${ht.toFixed(2)} (the booker's estimate, week ${calendarWeek(bv!.week).weekOfYear})` : ''}`),
       last ? h('p', { class: 'note' }, `Last time: ${last}`) : null,
       h('p', { class: o.now || o.december ? 'note good' : 'note' }, status),
-      o.stale ? h('p', { class: 'note' }, `By December it will be ${o.atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: its heat will stop building, though it can still be blown off.`) : null);
+      o.stale ? h('p', { class: 'note' }, `By December it will be ${o.atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null);
   }));
 }
 
@@ -507,12 +538,23 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const text = `Running time: ${used} of ${limit} minutes (${ring} in the ring${promos ? `, ${promos} promo${promos === 1 ? '' : 's'} × ${C.PROMO_MINUTES}` : ''}). ${used > limit ? `Cut ${used - limit} minute${used - limit === 1 ? '' : 's'} to approve.` : `${limit - used} to spare.`}`;
     return { over: used > limit, text };
   };
-  const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && timeOf(cd).over);
+  const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && timeOf(cd).over) || badMinutes.size > 0;
   /** Typing a length updates the running time and the Approve button in place (no re-render, so the field keeps focus). */
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`), btn = document.getElementById('approve-cards') as HTMLButtonElement | null;
-    if (el) { el.textContent = t.text; el.className = t.over ? 'error' : 'note'; }
+    if (el) { el.textContent = badMinutes.size ? `${t.text} Fix the flagged lengths to approve.` : t.text; el.className = t.over || badMinutes.size ? 'error' : 'note'; }
     if (btn) btn.disabled = anyOver();
+  };
+  /** A minutes field: whole minutes from 1 to 60 (D117). Anything else stays on screen, flagged, and holds approval. */
+  const onMinutes = (which: 'loop' | 'big', matchId: string, fieldId: string) => (e: Event) => {
+    const el = e.target as HTMLInputElement, raw = el.value.trim(), v = Number(raw);
+    const ok = /^\d+$/.test(raw) && v >= 1 && v <= 60;
+    const err = document.getElementById(`${fieldId}-error`);
+    if (ok) { badMinutes.delete(fieldId); byId(which, matchId, (x) => ({ ...x, minutes: v }), false); }
+    else badMinutes.set(fieldId, el.value);
+    el.setAttribute('aria-invalid', String(!ok));
+    if (err) err.hidden = ok;
+    refreshTime(which);
   };
   /** Swap in a wrestler: from the bench, or from another bout on this card (the two trade places). Either way the blowoff is off (D114). */
   const swapIn = (which: 'loop' | 'big', matchId: string, k: 0 | 1, id: string) => edit(which, (list) => {
@@ -561,8 +603,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w)))),
             h('label', { for: id('finish') }, 'Finish'), h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, finish: (e.target as HTMLSelectElement).value as FinishType })) },
               (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: m.finish === f }, FINISH_WORDS[f]))),
-            h('label', { for: id('minutes') }, 'Minutes'), h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, value: m.minutes, style: 'width: 4.5em',
-              oninput: (e: Event) => { const v = Math.round(Number((e.target as HTMLInputElement).value)); if (v >= 1 && v <= 60) { byId(which, m.id, (x) => ({ ...x, minutes: v }), false); refreshTime(which); } } }),
+            h('label', { for: id('minutes') }, 'Minutes'), h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, step: 1, style: 'width: 4.5em',
+              value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
+            h('span', { class: 'error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'whole minutes, 1 to 60'),
             which === 'big' ? h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
               h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
               ' blowoff', !canBlow ? h('span', { class: 'note' }, prog ? ' (feud too young)' : ' (no feud)') : null) : null),
@@ -623,7 +666,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
 
 function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement {
   const inc = d.incident;
-  const advice = bookerRecoveryAdvice(inc);
+  const advice = bookerRecoveryAdvice(inc, C);
   const none: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
   const plan = draftFor<RecoveryPlan>(d.key, () => ({ ...none }));
   const set = (patch: Partial<RecoveryPlan>) => setDraft(d.key, { ...plan, ...patch });

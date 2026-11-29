@@ -60,8 +60,48 @@ export const cardPositionEntry = defineEntry<{ indexFromOpener: number; matchCou
 
 export interface CardLegality { readonly legal: boolean; readonly emergency: boolean; readonly problems: string[] }
 
+/** A bout is booked in whole minutes, 1 to 60 (D117); one-hour broadways come with time-limit draws (BACKLOG 14). */
+export const MATCH_MINUTES_MIN = 1;
+export const MATCH_MINUTES_MAX = 60;
+
 /** The finishes a booking can call for (§4.8); a no contest only happens in the ring. */
 export const FINISHES: readonly string[] = ['clean', 'dirty', 'dq'];
+
+/**
+ * The shape of a card, before any booking rule (I114): an ID, matches with nonempty string IDs and exactly two wrestler
+ * IDs, a planned winner, promo segments with string IDs, and allocation entries of three finite shares. Problems, in words.
+ */
+export function cardShapeProblems(card: unknown): string[] {
+  const p: string[] = [];
+  const isStr = (x: unknown) => typeof x === 'string' && x.length > 0;
+  if (typeof card !== 'object' || card === null) return ['the card is missing'];
+  const cd = card as Record<string, unknown>;
+  if (!isStr(cd.id)) p.push('the card has no ID');
+  if (!Array.isArray(cd.matches)) return [...p, 'the card has no list of bouts'];
+  cd.matches.forEach((m: unknown, k: number) => {
+    if (typeof m !== 'object' || m === null) { p.push(`bout ${k + 1} is missing`); return; }
+    const x = m as Record<string, unknown>;
+    if (!isStr(x.id)) p.push(`bout ${k + 1} has no ID`);
+    if (!Array.isArray(x.wrestlers) || x.wrestlers.length !== 2 || !x.wrestlers.every(isStr)) p.push(`bout ${k + 1} must have exactly two wrestlers`);
+    if (!isStr(x.plannedWinner)) p.push(`bout ${k + 1} has no planned winner`);
+    if (x.blowoff !== undefined && typeof x.blowoff !== 'boolean') p.push(`bout ${k + 1}'s blowoff mark must be yes or no`);
+  });
+  if (cd.segments !== undefined) {
+    if (!Array.isArray(cd.segments)) p.push('the promos are not a list');
+    else cd.segments.forEach((sg: unknown, k: number) => {
+      const x = sg as Record<string, unknown> | null;
+      if (!x || typeof x !== 'object' || !isStr(x.id) || !isStr(x.wrestlerId) || (x.targetId !== undefined && !isStr(x.targetId))) p.push(`promo ${k + 1} is malformed`);
+    });
+  }
+  if (cd.allocation !== undefined) {
+    if (!Array.isArray(cd.allocation)) p.push('the allocation is not a list');
+    else cd.allocation.forEach((a: unknown, k: number) => {
+      const x = a as Record<string, unknown> | null;
+      if (!x || typeof x !== 'object' || !['focus', 'production', 'hype'].every((f) => typeof x[f] === 'number' && Number.isFinite(x[f]))) p.push(`allocation entry ${k + 1} is malformed`);
+    });
+  }
+  return p;
+}
 
 /**
  * A card is legal when it has MIN_CARD_MATCHES..MAX_CARD_MATCHES matches and no
@@ -74,7 +114,7 @@ export function checkCard(matches: readonly MatchBooking[], c: Constants): CardL
   for (const m of matches) {
     if (m.wrestlers[0] === m.wrestlers[1]) problems.push(`${m.id}: a wrestler can't face himself`);
     if (!m.wrestlers.includes(m.plannedWinner)) problems.push(`${m.id}: planned winner ${m.plannedWinner} is not in the match`);
-    if (!(Number.isFinite(m.minutes) && m.minutes > 0)) problems.push(`${m.id}: minutes must be a positive number`);
+    if (!(Number.isInteger(m.minutes) && m.minutes >= MATCH_MINUTES_MIN && m.minutes <= MATCH_MINUTES_MAX)) problems.push(`${m.id}: a bout is booked in whole minutes from ${MATCH_MINUTES_MIN} to ${MATCH_MINUTES_MAX}, not ${JSON.stringify(m.minutes)}`);
     if (!FINISHES.includes(m.finish)) problems.push(`${m.id}: unknown finish ${JSON.stringify(m.finish)} (clean, dirty or DQ)`);
     for (const w of m.wrestlers) {
       if (seen.has(w)) problems.push(`${w} is booked twice on one card`);

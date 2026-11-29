@@ -158,7 +158,7 @@ describe('a broken finish reaches the owner the next week, and his answer replay
       const d = s.decision;
       if (d.kind === 'recovery') {
         saw = true;
-        const advice = bookerRecoveryAdvice(d.incident);
+        const advice = bookerRecoveryAdvice(d.incident, C);
         const again = stepWeek(w41, C, { ...answers, recoveries: { ...answers.recoveries, [d.key]: advice.plan } });
         expect(again.kind === 'invalid').toBe(false);
         answers = { ...answers, recoveries: { ...answers.recoveries, [d.key]: advice.plan } };
@@ -186,18 +186,24 @@ describe('the booker\'s advice reads only the public record (D114, I111)', () =>
     reliability: { A: 'reliable' }, accounts: { A: 'unreliable' }, findings: {}, bookerAccuracy: 0.8, canVerify: true, available: 12, activeOffenders: 1,
     legal: { fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: true }, ...o,
   });
-  it('waits for a finding only when the sources disagree and the booker\'s finding is worth having', () => {
-    const r = bookerRecoveryAdvice(inc());
+  it('waits for a finding only when one could change the answer (I114)', () => {
+    const r = bookerRecoveryAdvice(inc(), C);
     expect(r.plan.verify).toBe(true);
-    expect(r.reason).toMatch(/otherwise/);
-    expect(bookerRecoveryAdvice(inc({ bookerAccuracy: 0.5 })).plan.verify).toBeFalsy(); // a coin-flip finding buys nothing
-    expect(bookerRecoveryAdvice(inc({ accounts: { A: 'reliable' } })).plan.verify).toBeFalsy(); // everything agrees
+    expect(r.reason).toMatch(/On him, the other office points to it being deliberate; his record points the other way/);
+    expect(bookerRecoveryAdvice(inc({ bookerAccuracy: 0.5 }), C).plan.verify).toBeFalsy(); // a coin-flip finding buys nothing
+    expect(bookerRecoveryAdvice(inc({ accounts: { A: 'reliable' } }), C).plan.verify).toBeFalsy(); // everything agrees
   });
   it('shows disagreement as disagreement, and weighs his own finding by his judgment', () => {
-    const r = bookerRecoveryAdvice(inc({ reliability: { A: 'doubts' }, findings: { A: 'reliable' }, canVerify: false, legal: { fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: false } }));
-    expect(r.reason).toMatch(/the other office says he did it on purpose; what I found say otherwise/);
-    expect(r.reason).not.toMatch(/Everything says/);
+    const r = bookerRecoveryAdvice(inc({ reliability: { A: 'doubts' }, findings: { A: 'reliable' }, canVerify: false, legal: { fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: false } }), C);
+    expect(r.reason).toMatch(/the other office points to it being deliberate; what I found point the other way/);
+    expect(r.reason).not.toMatch(/Everything we have/);
     expect(r.plan.suspendWeeks).toBe(0);
+  });
+  it('two offenders whose sources each agree are not a disagreement, and a finding that can\'t change the answer isn\'t waited for (Codex)', () => {
+    const r = bookerRecoveryAdvice(inc({ offenders: ['A', 'B'], reliability: { A: 'reliable', B: 'trouble' }, accounts: { A: 'reliable', B: 'unreliable' }, bookerAccuracy: 0.75 }), C);
+    expect(r.plan.verify).toBeFalsy();
+    expect(r.reason).not.toMatch(/On him/);
+    expect(r.plan.suspendWeeks).toBeGreaterThan(0);
   });
 });
 
@@ -253,5 +259,42 @@ describe('a show\'s running time (D116)', () => {
     expect(long.kind === 'invalid' && long.key).toBe('cards');
     expect(long.kind === 'invalid' && long.message).toMatch(/runs \d+ minutes .*the show has 100/);
     expect(untilCards(start, (p) => p).kind).toBe('done');
+  });
+});
+
+describe('the card boundary, round 3 (D117, I114)', () => {
+  const opener = (edit: (m: import('../src').MatchBooking) => unknown) => untilCards(start, (p) => ({ ...p, loop: { ...p.loop, matches: [edit(p.loop.matches[0]!) as import('../src').MatchBooking, ...p.loop.matches.slice(1)] } }));
+  it('a bout is booked in whole minutes from 1 to 60', () => {
+    for (const minutes of [61, 12.5, 0]) {
+      const r = opener((m) => ({ ...m, minutes }));
+      expect(r.kind === 'invalid' && r.key, `minutes ${minutes}`).toBe('cards');
+    }
+  });
+  it('malformed shapes are rejected against the cards before any booking rule', () => {
+    const cases: Array<(m: import('../src').MatchBooking) => unknown> = [
+      (m) => { const { id: _i, ...rest } = m; return rest; },
+      (m) => ({ ...m, id: 7 }),
+      (m) => ({ ...m, wrestlers: [...m.wrestlers, 'X'] }),
+    ];
+    for (const edit of cases) {
+      const r = opener(edit);
+      expect(r.kind === 'invalid' && r.key).toBe('cards');
+      expect(r.kind === 'invalid' && r.message).toMatch(/malformed/);
+    }
+    const seg = untilCards(start, (p) => ({ ...p, loop: { ...p.loop, segments: [null as never] } }));
+    expect(seg.kind === 'invalid' && seg.message).toMatch(/promo 1 is malformed/);
+    const alloc = untilCards(start, (p) => ({ ...p, loop: { ...p.loop, allocation: p.loop.matches.map(() => null as never) } }));
+    expect(alloc.kind === 'invalid' && alloc.message).toMatch(/allocation entry 1 is malformed/);
+  });
+  it('an illegal card from the booker himself is a simulation fault, found before it is offered', () => {
+    const faulty: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: { ...wc.loop, kind: 'big' } }; } };
+    let a: WeekAnswers = {};
+    for (let g = 0; g < 5; g++) {
+      const s = stepWeek(start, C, a, faulty);
+      if (s.kind === 'decision' && s.decision.kind === 'owner') { a = { ...a, owner: s.decision.proposal }; continue; }
+      expect(s.kind).toBe('error');
+      expect(s.kind === 'error' && s.message).toMatch(/the booker proposed cards the rules don't allow/);
+      return;
+    }
   });
 });

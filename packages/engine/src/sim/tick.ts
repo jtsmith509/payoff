@@ -20,7 +20,7 @@ import { dynamicUpdate } from '../core/dynamic-update';
 import { ageAt, characterId } from '../gen/character';
 import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
-import { cardMinutes, checkCard, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
+import { cardMinutes, cardShapeProblems, checkCard, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
@@ -1265,6 +1265,12 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
 function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program']): void {
+  // Shape first, then the booking rules (I114).
+  for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
+    if (label === 'big' && cd === undefined) continue;
+    const shape = cardShapeProblems(cd);
+    if (shape.length) throw cardRejected(`tick: the ${label} card is malformed: ${shape.join('; ')}`);
+  }
   if (loop.kind !== 'loop') throw cardRejected(`tick: loop card has kind ${loop.kind}`);
   if (cal.isBigShowWeek && !big) throw cardRejected(`tick: week ${cal.week} is a big-show week but no big card was booked`);
   if (!cal.isBigShowWeek && big) throw cardRejected(`tick: week ${cal.week} has no big show, but a big card was booked`);
