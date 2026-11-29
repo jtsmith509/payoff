@@ -178,3 +178,14 @@ Go back in time from the 1950s start: the carnival athletic shows ("AT shows"), 
 - **How the modern wrestler fits:** as a scenario (D102 E5: scenarios with win conditions) or a mode: a character from a later era's grade profile dropped into an earlier era's crowds.
 - *Ties:* era attributes (item 1), crowd character (item 16: carnival crowds are deep Mark, with no Smart fans), territory-era fidelity (item 6), the era data model (D105 H2), and promotion reputation (item 10: a carnival lives on its word).
 - *Status:* an idea for after the first release. Nothing to build now, but H2's data model should leave room for eras before the 1950s.
+
+## 19. Gimmicks that grow with the eras (raised 2026-11-29)
+
+Gimmicks should change over time: more kinds of gimmick, and more complex ones, era by era. Item 6 covers angles and match variety within the territory era; this item is about how the gimmick palette itself grows.
+- **Early (carnival and catch era, item 18):** little or no gimmick; the draw is the contest. At most a billed origin or title ("the Terrible Turk", "champion of the county").
+- **1950s (the starting era):** simple, broad characters: the clean-cut hero, the villainous foreigner, the masked man, the flamboyant showman, the brawler. One trait carries the character.
+- **Later eras:** layered gimmicks (a persona with a backstory, entrance, catchphrase and props), managers and stables, tag identities, characters that turn and evolve over years, and eventually meta and reality-based characters.
+- **How it could work:** each era unlocks gimmick types (data, not code), each with how complex it is to pull off (it needs Persona, Creativity and the booker's support), what it draws, and how it ages. Crowds react by era and crowd character (item 16): Mark crowds buy a simple gimmick; Smart crowds reward a complex one done well and punish one done badly.
+- **Fit with the prequel (item 18):** a modern performer's complex gimmick could fall flat, or look like the future, in an era that hasn't seen it.
+- *Ties:* era attributes (item 1), crowd character (item 16), crowd fatigue (item 11: gimmicks wear out too), the name generator (item 3: gimmick names), and the era data model (D105 H2).
+- *Status:* an idea; nothing to build yet. H2's data model should treat gimmick types as era data.
