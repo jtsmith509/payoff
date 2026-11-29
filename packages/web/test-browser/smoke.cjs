@@ -90,6 +90,8 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#start-seed');
     await page.waitForSelector('[role="alert"]', { timeout: 60000 });
     check(/out of business/.test(await page.textContent('[role="alert"]')), 'a territory that folds before the handover returns to the picker with a reason');
+    const kept = await page.inputValue('#seed'), focused = await page.evaluate(() => document.activeElement?.id);
+    check(kept === '172' && focused === 'start-error', `a failed setup keeps the number and focuses the reason (D119 item 14: ${kept}, ${focused})`);
     await ctx.close();
   }
 
@@ -339,6 +341,44 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const bar = await page.$eval('#card-actions', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom) }; });
     check(filesShown && /Tentpole \d+\/130/.test(tabText) && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
       `phone: the header's next show opens the Calendar in Files; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify(bar)})`);
+    await ctx.close();
+  }
+
+  // 15. Phase C (D119 items 11, 14): Roster search, a wrestler's file from his name, a past week from the Books, and the
+  // end screen's headline and Replay.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#start-challenge');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-roster');
+    const names = await page.$$eval('.roster .item b button.name', (els) => els.map((e) => e.textContent));
+    await page.fill('#roster-search', names[1].slice(0, 5).toLowerCase());
+    const shown = await page.$$eval('.roster .item', (els) => els.filter((e) => !e.hidden).map((e) => e.textContent));
+    check(shown.length >= 1 && shown.length < names.length && shown.some((t) => t.includes(names[1])), `the Roster search narrows the list (${names[1]}: ${shown.length} of ${names.length})`);
+    await page.click('.roster .item:not([hidden]) b button.name');
+    await page.waitForSelector('#file-dialog[open]');
+    const file = await page.textContent('#file-dialog');
+    await page.keyboard.press('Escape');
+    const closed = !(await page.$('#file-dialog[open]'));
+    check(/ring [A-F][+-]?, talk/.test(file) && /Recent results/.test(file) && closed, 'a name opens the wrestler\'s file, and Escape closes it');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner');
+    await page.click('#tab-books');
+    await page.click('[id^="books-week-"]');
+    await page.waitForSelector('#file-dialog[open]');
+    check(/Night by night/.test(await page.textContent('#file-dialog')), 'a week in the Books opens its night-by-night report');
+    await page.click('#dialog-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#delegate-run');
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    const end = await page.textContent('.panel.desk');
+    check(/The (blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#play-again')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
+    await page.click('#replay');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    check(Number(await page.textContent('.ticker b')) === 40 && errors.length === 0, `Replay starts the same territory over at week 40 (${errors.join('; ')})`);
     await ctx.close();
   }
 
