@@ -470,6 +470,8 @@ All four confirmed the provisional definitions as built.
 - *Round 6 (B1, dream matches at the tentpole):* 15.3/4.6 with the chosen budget, 14.4/3.9 at ×1.25, 9.4/2.9 at half shares; with no AI budget 0.9/0.2. *Not adopted:* no effect, and removed.
 - *Chosen:* the round-5 defaults: `EVENT_SPEND_SHARE` 1.6% (Old-Schooler), 0.65% (Money Man), 2.4% (Showman), 1.3% (Expansionist) of spare cash; `EVENT_PROD_SHARE` 75/50/40/50%; `EVENT_PROD_SCALE` $6,500; `TENTPOLE_OCCASION_MULT` 1.3 as the ceiling; `EVENT_PROMO_NIGHT_SHARE` 0.5; `EVENT_BUZZ_K` 0.02; `REP_PROMISE_BASE` 1.6★ (2.0 left reputation sagging to a median of 41), `REP_PROMISE_PER_LOG` 0.3, `REP_PROMISE_CARD` 0.5, `REP_K` 1, `REP_GAIN_SHARE` 0.3, `REP_REVERSION` 0.03, `REP_CROWD` 0.05. The elite target became 10–25% (D111).
 
+**T10. The production scale after the sellout rule** (D112; 2026-11-29). 100 seeds × 30 years. The sellout rule (O104) moves ad money to production, which lifted the ordinary peak to 7.0%. Variants: ceiling ×1.25 left ordinary at 5.2% (a miss); `EVENT_PROD_SCALE` $10,000 met every target; $14,000 dropped elite to 7.4%; `EVENT_SELLOUT_PROMO_KEEP` 1 (no move) also met every target. *Chosen:* $10,000 (from $6,500), which keeps the designer's sellout rule. Confirmed on seeds 1–100 (elite 18.1%, ordinary 4.8%) and fresh seeds 101–200 (17.8%, 4.1%), I109.
+
 **D81. Pass bands for qualitative targets** — §11.2 states several targets in words. **Decision:** as built.
 - "a few refusals per year per territory" = 1–6 a year;
 - "≈ 15%" of signed "other" recruits = 10–20%;
@@ -1360,3 +1362,22 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Reputation:* year-end median 50 (p10 44, p90 54), the same in the tentpole town.
 - *Unchanged:* careers (median 17.9, p90 25.7), competent survival (58/61), weak folds (16 of 39), and the rest.
 - *Code:* `econ/event.ts` (the production lift, the build weeks' buzz, promise vs delivery), `ai/owner.ts` (`eventBudgetPolicy`), the tick (commitment and payment, the frozen budget, each show's promise, the towns' reputation), and the draw (trust and the reputation demand multiplier). New ledger account and event `event_budget` (an office fact). Harness: `reputation` and `event_budget`, both reported.
+
+**I109. The 0.11.0 review fixes, and recalibration on engine 0.12.0 (O104, D112).** 100 seeds × 30 years: 23 meet, 0 miss.
+- *Code:*
+  - `sim/tick.ts`: the promise is made from the locked card, credited by replacement, and a cancellation is penalized; the books mark one-time spending; the promotion remembers its last tentpole.
+  - `ai/owner.ts`: recurring forecasts, the two-tier floor, and the sellout rule.
+  - `econ/settlement.ts`: the 75% cap on the talent's share of the gate.
+  - `econ/town.ts`: one buzz clamp.
+  - `harness/src/aging.ts`: the controlled aging test.
+  - `harness/src/aggregate.ts`: careers, weak-owner fold timing, adoption by years that reached week 40, and promise gaps.
+  - `disclosure.test.ts`: broken finishes are forced in weeks 30, 90 and 150 instead of found by seed hunting.
+  - New tests: promises on a changed card (substitution, drop, cancellation, exact reputation deltas), the night share and occasion only at this year's tentpole, a duplicate commitment, the build window by `TENTPOLE_BUILD_MONTHS`, and the week-41 roster regression.
+- *The production scale became $10,000 (T10).* The first 0.12.0 run put the ordinary peak at 7.0%: owners whose tentpole sells out moved their ad money to production. A 100-seed retune: ceiling ×1.25 left ordinary at 5.2%; scale $10k met every target; scale $14k dropped elite to 7.4%; leaving the sellout savings unspent also met every target. Chose $10k, which keeps the designer's sellout rule.
+- *Results (seeds 1–100):*
+  - Peak: elite 18.1% (39 of 216), ordinary 4.8% (94 of 1,972).
+  - Careers (controlled aging test): median 19.6 years, p90 27.8. Live careers: 2.8 years to any exit, 11% retired by 25 years.
+  - Weak owners: 15 of 39 fold, none in years 1–2, 35.9% in years 3–15. Competent owners: 57 of 61 survive.
+  - Budgets: 89.6% of years that reached week 40, median $8,871, every prepaid tentpole ran.
+  - Reputation: median 51 (p10 44). Promise gaps: shows beat their promise by 0.1–0.2★ on average, with about a third falling short.
+- *Fresh seeds 101–200 (Codex's stability check):* 22 meet, 1 miss. Elite 17.8% and ordinary 4.1% agree with seeds 1–100. The miss is the new launch floor: 4 of 37 weak owners folded in years 1–2 (10.8% against ≤ 10%; 3 would pass), within sampling noise. Weak owners fold more on these seeds overall (23 of 37; 45.9% in years 3–15, still in range).

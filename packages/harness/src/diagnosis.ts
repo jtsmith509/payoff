@@ -161,7 +161,7 @@ export function diagnose(a: Aggregate, reruns: readonly Rerun[], constants?: Con
     out.push({ title: `Careers to retirement: ${careers.map((id) => (id === 'career_median' ? `the median is ${sideWord(id, 'too long', 'too short')}` : `the 90th percentile is ${sideWord(id, 'too long', 'too short')}`)).join('; ')}`, lines: [
       ...careers.map((id) => `- **Evidence.** ${m(id)!.title}: ${measure(id)}.`),
       `- **Supporting series.** Signed recruits' exits: ${Object.entries((ev.exitsOfSignedRecruits as Record<string, number>) ?? {}).map(([k, n]) => `${k} ${n}`).join(' · ')}. Career to any exit: ${m('career_any')?.measured ?? 'n/a'}. Roster Promoter Loyalty (median / p10): ${((ev.loyaltyByYear as Array<{ year: number; median: number; p10: number }>) ?? []).map((x) => `y${x.year} ${fmt(x.median, 0)}/${fmt(x.p10, 0)}`).join(', ')}.`,
-      '- **Candidate drivers.** Retirement comes when Longevity runs out (§6.4: age, wear and injuries); departures, releases and folds censor careers before then, so the upper tail is set by how many careers survive departures (§9) long enough to retire.',
+      '- **Candidate drivers.** Retirement comes when Longevity runs out (§6.4: age, wear and injuries). The targets are judged on the controlled aging test (D112), so only `AGE_BASE`, `AGE_ACCEL`, `AGE_ACCEL_FROM`, `WEAR_PER_NIGHT`, `INJ_P` and `SIGMA_L` move them; live departures, releases and folds do not.',
       ...noRerun([...careers, 'career_any']),
     ] });
   }
