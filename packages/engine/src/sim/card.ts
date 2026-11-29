@@ -60,6 +60,9 @@ export const cardPositionEntry = defineEntry<{ indexFromOpener: number; matchCou
 
 export interface CardLegality { readonly legal: boolean; readonly emergency: boolean; readonly problems: string[] }
 
+/** The finishes a booking can call for (§4.8); a no contest only happens in the ring. */
+export const FINISHES: readonly string[] = ['clean', 'dirty', 'dq'];
+
 /**
  * A card is legal when it has MIN_CARD_MATCHES..MAX_CARD_MATCHES matches and no
  * wrestler appears twice. Below the minimum it is an emergency card (O4).
@@ -71,7 +74,8 @@ export function checkCard(matches: readonly MatchBooking[], c: Constants): CardL
   for (const m of matches) {
     if (m.wrestlers[0] === m.wrestlers[1]) problems.push(`${m.id}: a wrestler can't face himself`);
     if (!m.wrestlers.includes(m.plannedWinner)) problems.push(`${m.id}: planned winner ${m.plannedWinner} is not in the match`);
-    if (!(m.minutes > 0)) problems.push(`${m.id}: minutes must be positive`);
+    if (!(Number.isFinite(m.minutes) && m.minutes > 0)) problems.push(`${m.id}: minutes must be a positive number`);
+    if (!FINISHES.includes(m.finish)) problems.push(`${m.id}: unknown finish ${JSON.stringify(m.finish)} (clean, dirty or DQ)`);
     for (const w of m.wrestlers) {
       if (seen.has(w)) problems.push(`${w} is booked twice on one card`);
       seen.add(w);

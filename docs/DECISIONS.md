@@ -1418,3 +1418,21 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - `ai/view.ts`: names on the owner's roster and pool entries.
   - `packages/web`: `report.ts` (the week report and critic, tested), the reworked page, a standalone preview build, and `test-browser/smoke.cjs` (`pnpm test:web`: the territory 2 win, the territory 172 setup failure, a refresh mid-decision, blocked storage, and a single-click budget confirmation).
 - *Results:* identical to I109 on every measure except the ordinary peak, 4.7% (from 4.8%): a substitute no longer pays off a feud. Elite 18.1%, weak owners 15 of 39 folding with none in years 1–2.
+
+**I111. The play-fixes review (Codex's review of engine 0.13.0's page and fixes).** No ruling needed; engine outputs are unchanged for valid play, so the 0.13.0 calibration report stands.
+- *The card editor (P1):* every edit now reads the latest draft and changes a match by its ID, so several edits made without a re-render all reach the saved draft and the approved card. Before this, editing two lengths kept only the last.
+- *Saves (P2):* `packages/web/src/save.ts` (`checkSave`) checks every nested field the screens read: each report's nights, matches and items, the verdict's goals, and the draft. The first render of a resumed save runs inside a recovery path that returns to the picker with the reason.
+- *Feuds (P2):* the Feuds file lists running feuds from the world's relationships, so it is current even when the player delegates. Heat comes from the booker's latest view, labelled with its week. Eligibility is the engine's rule: "can be blown off now", "by December if it keeps running", or "won't be ready". Past `MAX_RUN` a feud is flagged as going stale, but still eligible. Feuds that ended last week (blown off, or over because the pair stopped working together) are listed.
+- *Card boundary (P2):* `checkCard` rejects an unknown finish and a non-finite length. `validateCards` raises `DecisionRejected('cards')` itself, so a fault inside the validator is no longer blamed on the player.
+- *Smaller fixes (P3):*
+  - A swap menu never offers the bout's own opponent.
+  - A new decision's heading is scrolled into view and focused; within one decision, focus is restored without scrolling.
+- *Advice:*
+  - The refusal request carries the public band (`reliability`), and the booker's advice reads only that; the exact number stays for the AI owner's rule.
+  - Recovery advice weighs the sources (record, outside account, his own finding, weighted by his judgment) and says when they disagree. It suggests waiting for a finding only when the sources disagree, none is in yet, and the booker is right at least 70% of the time.
+  - "Let the office decide the rest" says it hands the week to the office rather than following the booker's advice.
+- *Tests and CI:*
+  - Engine tests for an unknown finish and a NaN length, for a substituted tentpole blowoff (it loses its flag and pays nothing off), and for the advice rules.
+  - `save.test.ts` for the save checks.
+  - Nine more browser checks: several edits, then a refresh and approval; a cross-bout trade; the swap menu; Feuds at weeks 47 and 51; a damaged nested save; the focused heading in view at 390px.
+  - Playwright 1.63.0 is pinned in the workspace, and CI gets a separate `browser` job that installs Chromium and runs `pnpm test:web`.

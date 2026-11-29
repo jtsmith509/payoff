@@ -17,8 +17,10 @@ export interface RefusalSituation {
   readonly cardKind: CardKind;
   readonly finish: FinishType;
   readonly stakes: number;
-  /** Public record. */
+  /** His Do Business, for the AI owner's rule (O68). A player-facing screen shows `reliability` instead (D115). */
   readonly doBusiness: number;
+  /** How reliable he looks from his public record: the band a player sees (O89, D115). */
+  readonly reliability: ReliabilityBand;
   readonly starPower: number;
   /** What paying him off would cost (cents): 2 × his trailing weekly pay. */
   readonly payoffCost: number;
@@ -190,7 +192,7 @@ export function recoveryPolicy(archetype: OwnerArchetype, i: Incident, c: Consta
 // ---- registry ----------------------------------------------------------------
 
 const sit = (o: Partial<RefusalSituation>): RefusalSituation => ({
-  wrestlerId: 'W1', opponentId: 'W2', matchId: 'M', cardKind: 'big', finish: 'clean', stakes: 1, doBusiness: 30, starPower: 10, payoffCost: 12_000, expectedGate: 200_000, ...o,
+  wrestlerId: 'W1', opponentId: 'W2', matchId: 'M', cardKind: 'big', finish: 'clean', stakes: 1, doBusiness: 30, reliability: 'trouble', starPower: 10, payoffCost: 12_000, expectedGate: 200_000, ...o,
 });
 
 export const refusalPolicyEntry = defineEntry<{ archetype: OwnerArchetype; doBusiness?: number; payoffCost?: number; expectedGate?: number }, RefusalResponse>({

@@ -519,7 +519,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [override O74].
   const shortage = activeRoster.length < 2 * c.MIN_CARD_MATCHES;
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
-  rejectAs('cards', 'cards', () => validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c, shortage, programOf));
+  validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c, shortage, programOf);
 
   // Backstage refusal checks and the owner's responses (§4.12), each card in turn, each significant match in card order.
   const ownerLRL = promo0.staff.owner.grades.lockerRoomLeadership;
@@ -546,7 +546,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       emit('refusal_check', null, [loser, winner], { matchId: match.id, cardId: card.id, loser, stakes, refused: r.refused, p: r.p ?? null });
       if (!r.refused) continue;
-      const situation = { wrestlerId: loser, opponentId: winner, matchId: match.id, cardKind: card.kind, finish: match.finish, stakes, doBusiness: x.doBusiness, starPower: x.starPower, payoffCost: payoffCost(trailingPay(loser)), expectedGate: gatePerShow * nightsOf(card.kind) };
+      const situation = { wrestlerId: loser, opponentId: winner, matchId: match.id, cardKind: card.kind, finish: match.finish, stakes, doBusiness: x.doBusiness, reliability: reliabilityBand(x.doBusiness, c), starPower: x.starPower, payoffCost: payoffCost(trailingPay(loser)), expectedGate: gatePerShow * nightsOf(card.kind) };
       const response = hooks.refusalResponse({ constants: c, view: ownerViewNow, situation });
       if (!['change_finish', 'pay', 'threaten', 'call_bluff'].includes(response)) throw new DecisionRejected('refusal', `refusal:${situation.matchId}:${situation.wrestlerId}`, `tick: unknown refusal response ${String(response)}`);
       let outcome: 'finish_changed' | 'paid_off' | 'complied' | 'bluff_called';
@@ -590,7 +590,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const loopCard = resolveRefusals(proposed.loop);
   const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
   const cards: WeekCards = bigCard ? { loop: loopCard, big: bigCard } : { loop: loopCard };
-  rejectAs('cards', 'cards', () => validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf));
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1257,44 +1257,43 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
   return rest;
 }
 
-/** Runs a check whose failures are the player's answer, rethrown as a rejection of that decision (D114). */
-function rejectAs(decision: 'cards', key: string, check: () => void): void {
-  try { check(); } catch (e) { throw new DecisionRejected(decision, key, e instanceof Error ? e.message : String(e)); }
-}
+
+/** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
+const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
 function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program']): void {
-  if (loop.kind !== 'loop') throw new Error(`tick: loop card has kind ${loop.kind}`);
-  if (cal.isBigShowWeek && !big) throw new Error(`tick: week ${cal.week} is a big-show week but no big card was booked`);
-  if (!cal.isBigShowWeek && big) throw new Error(`tick: week ${cal.week} has no big show, but a big card was booked`);
-  if (big && big.kind !== (cal.isTentpole ? 'tentpole' : 'big')) throw new Error(`tick: big card kind ${big.kind} doesn't match the calendar`);
+  if (loop.kind !== 'loop') throw cardRejected(`tick: loop card has kind ${loop.kind}`);
+  if (cal.isBigShowWeek && !big) throw cardRejected(`tick: week ${cal.week} is a big-show week but no big card was booked`);
+  if (!cal.isBigShowWeek && big) throw cardRejected(`tick: week ${cal.week} has no big show, but a big card was booked`);
+  if (big && big.kind !== (cal.isTentpole ? 'tentpole' : 'big')) throw cardRejected(`tick: big card kind ${big.kind} doesn't match the calendar`);
   const ids = new Set<string>();
   for (const card of [loop, big].filter((x): x is Card => x !== undefined)) {
     const check = checkCard(card.matches, c);
-    if (check.problems.length) throw new Error(`tick: illegal card ${card.id}: ${check.problems.join('; ')}`);
-    if (check.emergency && !shortage) throw new Error(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
+    if (check.problems.length) throw cardRejected(`tick: illegal card ${card.id}: ${check.problems.join('; ')}`);
+    if (check.emergency && !shortage) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
     if (card.allocation) {
-      if (card.allocation.length !== card.matches.length) throw new Error(`tick: card ${card.id}: allocation has ${card.allocation.length} entries for ${card.matches.length} matches`);
+      if (card.allocation.length !== card.matches.length) throw cardRejected(`tick: card ${card.id}: allocation has ${card.allocation.length} entries for ${card.matches.length} matches`);
       const problems = checkAllocation(card.allocation);
-      if (problems.length) throw new Error(`tick: card ${card.id}: ${problems.join('; ')}`);
+      if (problems.length) throw cardRejected(`tick: card ${card.id}: ${problems.join('; ')}`);
     }
     const booked = new Set(card.matches.flatMap((m) => m.wrestlers));
     for (const seg of card.segments ?? []) {
-      if (!booked.has(seg.wrestlerId)) throw new Error(`tick: segment ${seg.id}: ${seg.wrestlerId} is not on card ${card.id}`);
-      if (seg.targetId !== undefined && (seg.targetId === seg.wrestlerId || !booked.has(seg.targetId))) throw new Error(`tick: segment ${seg.id}: target ${seg.targetId} must be another wrestler on card ${card.id}`);
+      if (!booked.has(seg.wrestlerId)) throw cardRejected(`tick: segment ${seg.id}: ${seg.wrestlerId} is not on card ${card.id}`);
+      if (seg.targetId !== undefined && (seg.targetId === seg.wrestlerId || !booked.has(seg.targetId))) throw cardRejected(`tick: segment ${seg.id}: target ${seg.targetId} must be another wrestler on card ${card.id}`);
     }
     for (const m of card.matches) {
-      if (m.blowoff && card.kind === 'loop') throw new Error(`tick: ${m.id}: a planned blowoff belongs on a big-show card, not the loop`);
+      if (m.blowoff && card.kind === 'loop') throw cardRejected(`tick: ${m.id}: a planned blowoff belongs on a big-show card, not the loop`);
       // Only a running feud built at least BLOWOFF_MIN_WEEKS can be blown off (D114).
       if (m.blowoff) {
         const prog = programOf(m.wrestlers[0], m.wrestlers[1]);
-        if (!prog) throw new Error(`tick: ${m.id}: only a running feud can be blown off, and these two aren't feuding`);
-        if (prog.weeks < c.BLOWOFF_MIN_WEEKS) throw new Error(`tick: ${m.id}: this feud has run ${prog.weeks} week${prog.weeks === 1 ? '' : 's'}; a blowoff needs at least ${c.BLOWOFF_MIN_WEEKS}`);
+        if (!prog) throw cardRejected(`tick: ${m.id}: only a running feud can be blown off, and these two aren't feuding`);
+        if (prog.weeks < c.BLOWOFF_MIN_WEEKS) throw cardRejected(`tick: ${m.id}: this feud has run ${prog.weeks} week${prog.weeks === 1 ? '' : 's'}; a blowoff needs at least ${c.BLOWOFF_MIN_WEEKS}`);
       }
-      if (ids.has(m.id)) throw new Error(`tick: duplicate match id ${m.id}`);
+      if (ids.has(m.id)) throw cardRejected(`tick: duplicate match id ${m.id}`);
       ids.add(m.id);
       for (const id of m.wrestlers) {
-        if (!roster.includes(id)) throw new Error(`tick: ${id} is booked but not on the roster`);
-        if (wrestlers[id]!.status !== 'active') throw new Error(`tick: ${id} is booked but ${wrestlers[id]!.status}`);
+        if (!roster.includes(id)) throw cardRejected(`tick: ${id} is booked but not on the roster`);
+        if (wrestlers[id]!.status !== 'active') throw cardRejected(`tick: ${id} is booked but ${wrestlers[id]!.status}`);
       }
     }
   }

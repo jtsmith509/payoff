@@ -169,14 +169,80 @@ describe('a broken finish reaches the owner the next week, and his answer replay
   });
 });
 
-describe('the booker\'s advice reads only the public record (D114)', () => {
-  const s = { wrestlerId: 'A', opponentId: 'B', matchId: 'M', cardKind: 'loop' as const, finish: 'clean' as const, stakes: 0.3, doBusiness: 45, starPower: 3, payoffCost: 50_000, expectedGate: 300_000 };
-  it('two wrestlers in the same reliability band get the same advice, whatever the number behind it', () => {
-    expect(bookerRefusalAdvice({ ...s, doBusiness: 41 }, C)).toEqual(bookerRefusalAdvice({ ...s, doBusiness: 59 }, C));
-    expect(bookerRefusalAdvice({ ...s, doBusiness: 5 }, C)).toEqual(bookerRefusalAdvice({ ...s, doBusiness: 39 }, C));
+describe('the booker\'s advice reads only the public record (D114, D115)', () => {
+  const s = { wrestlerId: 'A', opponentId: 'B', matchId: 'M', cardKind: 'loop' as const, finish: 'clean' as const, stakes: 0.3, doBusiness: 45, reliability: 'doubts' as const, starPower: 3, payoffCost: 50_000, expectedGate: 300_000 };
+  it('reads the band, never the number behind it', () => {
+    expect(bookerRefusalAdvice({ ...s, doBusiness: 0 }, C)).toEqual(bookerRefusalAdvice({ ...s, doBusiness: 100 }, C));
+    expect(bookerRefusalAdvice({ ...s, reliability: 'trouble' }, C).suggests).toBe('change_finish');
+    expect(bookerRefusalAdvice({ ...s, reliability: 'reliable' }, C).suggests).toBe('call_bluff');
   });
   it('cheap peace is bought; a trouble record at the tentpole gets the finish changed', () => {
     expect(bookerRefusalAdvice({ ...s, payoffCost: 20_000 }, C).suggests).toBe('pay');
-    expect(bookerRefusalAdvice({ ...s, cardKind: 'tentpole', doBusiness: 20 }, C).suggests).toBe('change_finish');
+    expect(bookerRefusalAdvice({ ...s, cardKind: 'tentpole', reliability: 'trouble' }, C).suggests).toBe('change_finish');
+  });
+
+  const inc = (o: Partial<import('../src').Incident> = {}): import('../src').Incident => ({
+    id: 'W40-Mon/M', phase: 'first', week: 41, matchId: 'M', offenders: ['A'], victim: 'B', townId: 'T', townPopulation: 100_000, loopMedianPopulation: 90_000,
+    reliability: { A: 'reliable' }, accounts: { A: 'unreliable' }, findings: {}, bookerAccuracy: 0.8, canVerify: true, available: 12, activeOffenders: 1,
+    legal: { fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: true }, ...o,
+  });
+  it('waits for a finding only when the sources disagree and the booker\'s finding is worth having', () => {
+    const r = bookerRecoveryAdvice(inc());
+    expect(r.plan.verify).toBe(true);
+    expect(r.reason).toMatch(/otherwise/);
+    expect(bookerRecoveryAdvice(inc({ bookerAccuracy: 0.5 })).plan.verify).toBeFalsy(); // a coin-flip finding buys nothing
+    expect(bookerRecoveryAdvice(inc({ accounts: { A: 'reliable' } })).plan.verify).toBeFalsy(); // everything agrees
+  });
+  it('shows disagreement as disagreement, and weighs his own finding by his judgment', () => {
+    const r = bookerRecoveryAdvice(inc({ reliability: { A: 'doubts' }, findings: { A: 'reliable' }, canVerify: false, legal: { fire: true, suspendWeeks: [2, 8], storyAngle: true, verify: false } }));
+    expect(r.reason).toMatch(/the other office says he did it on purpose; what I found say otherwise/);
+    expect(r.reason).not.toMatch(/Everything says/);
+    expect(r.plan.suspendWeeks).toBe(0);
   });
 });
+
+describe('the card boundary (D115)', () => {
+  it('an unsupported finish or a non-numeric length is rejected against the cards, not run', () => {
+    const bad = (edit: (m: import('../src').MatchBooking) => import('../src').MatchBooking) => untilCards(start, (p) => ({ ...p, loop: { ...p.loop, matches: [edit(p.loop.matches[0]!), ...p.loop.matches.slice(1)] } }));
+    const f = bad((m) => ({ ...m, finish: 'pinfall' as never }));
+    expect(f.kind === 'invalid' && f.key).toBe('cards');
+    expect(f.kind === 'invalid' && f.message).toMatch(/unknown finish/);
+    const n = bad((m) => ({ ...m, minutes: Number.NaN }));
+    expect(n.kind === 'invalid' && n.key).toBe('cards');
+  });
+});
+
+describe('a substitute can\'t pay off someone else\'s feud (D114)', () => {
+  it('the tentpole blowoff with a man swapped in loses its flag and doesn\'t count toward the goal', () => {
+    let w = start;
+    while (w.week < 50) w = autoWeek(w, C).world;
+    // Free the openers' pairs so a substitute exists, and hurt one half of the first blowoff on Tuesday.
+    let target: string | null = null;
+    const base: SimHooks = {
+      ...DEFAULT_HOOKS,
+      bookCards: (input) => {
+        const wc = DEFAULT_HOOKS.bookCards(input);
+        const big = wc.big!;
+        const blow = big.matches.find((m) => m.blowoff);
+        if (blow) target = blow.wrestlers[0];
+        const keep = (cd: import('../src').Card) => ({ ...cd, matches: cd.matches.filter((m, k) => k !== 0 || m.blowoff), ...(cd.allocation ? { allocation: undefined } : {}) });
+        const loop = keep(wc.loop), bigK = keep(big);
+        return { loop: { ...loop, allocation: undefined } as import('../src').Card, big: { ...bigK, allocation: big.allocation ? import_alloc(bigK.matches.length) : undefined } as import('../src').Card };
+      },
+      rollInjuries: (ctx) => (ctx.night.day === 'Tue' && target && ctx.match.wrestlers.includes(target) ? [{ wrestlerId: target, drop: 16 }] : []),
+    };
+    const r = untilCards(w, (p) => p, base);
+    if (r.kind !== 'done') throw new Error(r.message);
+    expect(target).not.toBeNull(); // territory 2 books its saved feuds' blowoffs at the tentpole
+    const subbed = r.result.events.filter((e) => e.type === 'match_result' && e.payload.cardKind === 'tentpole' && !e.participants.includes(target!) && (e.payload.booked as { blowoff: boolean }).blowoff === false);
+    const ran = r.result.events.find((e) => e.type === 'substitution' && e.payload.out === target);
+    expect(ran).toBeDefined();
+    expect(subbed.length).toBeGreaterThan(0);
+    expect(r.result.events.some((e) => e.type === 'blowoff' && e.participants.includes(ran!.payload.in as string))).toBe(false);
+  });
+});
+
+/** The tentpole's 50/50 split for a card of n matches. */
+function import_alloc(n: number) {
+  return Array.from({ length: n }, (_, k) => { const x = k >= n - 2 ? 0.5 : 0; return { focus: x, production: x, hype: x }; });
+}
