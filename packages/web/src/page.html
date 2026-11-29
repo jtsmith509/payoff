@@ -191,6 +191,38 @@ details.files { display: grid; gap: 6px; }
 input[type="search"] { background: var(--panel); border: 1.5px solid var(--control); border-radius: 3px; padding: 6px 8px; width: 100%; }
 .hero .how { border-top: 1px solid var(--rule); padding-top: 10px; }
 #start-error:focus { outline: 3px solid var(--gold); outline-offset: 3px; }
+/* D120: the title screen, a printed program's cover; New Game, a scenario card beside a compact setup panel */
+.title-screen { min-height: min(calc(100svh - 64px), 760px); display: grid; align-content: center; justify-items: center; text-align: center; gap: 12px; padding-block: 16px; }
+.kicker { margin: 0; font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+.title-word { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(96px, 29vw, 216px); line-height: .8; letter-spacing: -.012em; margin: 0; }
+.tagline { font-size: clamp(16px, 4.4vw, 20px); max-width: 30ch; }
+.menu { width: min(100%, 21rem); display: grid; gap: 14px; padding: 20px 0; margin-top: 10px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); position: relative; }
+.menu::before, .menu::after { content: ""; position: absolute; left: 50%; width: 44px; height: 3px; background: var(--accent); transform: translateX(-50%); }
+.menu::before { top: -2px; } .menu::after { bottom: -2px; }
+.menu-item { display: grid; gap: 6px; }
+.menu button { width: 100%; padding: 12px 16px; font-size: 16px; letter-spacing: .08em; text-transform: uppercase; }
+.setup { display: grid; gap: 18px; width: 100%; max-width: 1000px; margin: 0 auto; }
+.setup-head { display: grid; gap: 4px; border-bottom: 4px solid var(--ink); padding-bottom: 10px; }
+.setup-head h2 { font-size: clamp(34px, 8vw, 48px); }
+.setup-grid { display: grid; gap: 18px; }
+@media (min-width: 760px) { .setup-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.scenarios { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
+.scenario-card { display: grid; gap: 10px; padding: 18px; background: var(--panel); border: 1px solid var(--rule); border-top: 4px solid var(--rule); border-radius: 4px; cursor: pointer; min-width: 0; }
+.scenario-card.selected { border-top-color: var(--accent); }
+.scenario-card:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+.scenario-card h3 { font-size: 28px; }
+.scenario-card input[type="radio"] { accent-color: var(--accent); width: 1.15em; height: 1.15em; margin: 0; }
+.victory > summary, .advanced > summary { cursor: pointer; font-weight: 600; }
+.victory ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.setup-panel { align-content: start; }
+.setup-panel .field p { margin: 0; }
+.advanced { border-top: 1px dashed var(--rule); padding-top: 10px; }
+.advanced > .field { margin-top: 10px; }
+.setup-actions { border-top: 1px solid var(--rule); padding-top: 14px; }
+.setup-actions .primary { flex: 1 1 auto; }
+button.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--accent-ink); }
+.replace { width: min(480px, calc(100vw - 32px)); }
+.to-menu { font-size: 13px; margin-top: 6px; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .25s ease-out; } @keyframes rise { from { transform: translateY(6px); } to { transform: none; } } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

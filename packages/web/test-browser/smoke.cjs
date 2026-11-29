@@ -24,9 +24,20 @@ async function fresh(browser, init) {
   return { ctx, page, errors };
 }
 const title = (page) => page.textContent('#desk-title');
+/** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Advanced setup. */
+async function newRun(page, territory) {
+  await page.click('#new-game');
+  if (territory !== undefined) { await page.click('#advanced summary'); await page.fill('#seed', String(territory)); }
+  await page.click('#start-scenario');
+}
+/** A reload opens the title screen; Continue resumes the saved game. */
+async function continueRun(page) {
+  await page.waitForSelector('#continue', { timeout: 30000 });
+  await page.click('#continue');
+}
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')));
 async function toCards(page) {
-  await page.click('#start-challenge');
+  await newRun(page);
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   await page.click('#confirm-owner');
   await page.waitForSelector('#approve-cards');
@@ -52,7 +63,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // 1. Territory 2: $3,000 production, then let the office decide every week. One click on Confirm must do it.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     check(/budget/.test(await title(page)), 'week 40 opens with the office and the December budget');
     await page.fill('#prod', '3000');
@@ -75,8 +86,8 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     check(/made it to December/.test(verdict), `territory 2 wins with $3,000 of production (${verdict.trim()})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
     // A second campaign in the same tab carries nothing over from the first (I114).
-    await page.click('#play-again');
-    await page.click('#start-challenge');
+    await page.click('#main-menu');
+    await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const aside = await page.textContent('aside');
     check(!/the booker's estimate, week 51/.test(aside), 'a second campaign in the same tab shows no heat estimates from the first');
@@ -86,25 +97,25 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // 2. Territory 172 folds before the handover: back to the picker with an explanation.
   {
     const { ctx, page } = await fresh(browser);
-    await page.fill('#seed', '172');
-    await page.click('#start-seed');
-    await page.waitForSelector('[role="alert"]', { timeout: 60000 });
-    check(/out of business/.test(await page.textContent('[role="alert"]')), 'a territory that folds before the handover returns to the picker with a reason');
-    const kept = await page.inputValue('#seed'), focused = await page.evaluate(() => document.activeElement?.id);
-    check(kept === '172' && focused === 'start-error', `a failed setup keeps the number and focuses the reason (D119 item 14: ${kept}, ${focused})`);
+    await newRun(page, 172);
+    await page.waitForSelector('#seed-error:not([hidden])', { timeout: 60000 });
+    check(/out of business/.test(await page.textContent('#seed-error')), 'a territory that folds before the handover returns to New Game with the reason beside the field');
+    const kept = await page.inputValue('#seed'), focused = await page.evaluate(() => document.activeElement?.id), invalid = await page.getAttribute('#seed', 'aria-invalid');
+    check(kept === '172' && focused === 'seed' && invalid === 'true', `a failed takeover keeps the number and focuses the field (D120: ${kept}, ${focused}, ${invalid})`);
     await ctx.close();
   }
 
   // 3. A refresh mid-decision keeps the unsubmitted card edit.
   {
     const { ctx, page } = await fresh(browser);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await page.waitForSelector('[id$="-minutes"]');
     const minutesId = await page.$eval('[id^="loop-"][id$="-minutes"]', (el) => el.id);
     await page.fill(`#${minutesId}`, '11');
-    await page.reload(); // the page resumes the saved game on load
+    await page.reload(); // the title screen opens; Continue resumes the saved game (D120)
+    await continueRun(page);
     await page.waitForSelector(`#${minutesId}`);
     check((await page.inputValue(`#${minutesId}`)) === '11', 'an unsubmitted card edit survives a refresh');
     await ctx.close();
@@ -113,7 +124,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // 4. Blocked storage: the game runs, and the warning stays on screen.
   {
     const { ctx, page } = await fresh(browser, () => { Storage.prototype.setItem = () => { throw new Error('blocked'); }; });
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     const alert = await page.textContent('[role="alert"]').catch(() => '');
     check(/isn't keeping a save/.test(alert), 'blocked storage shows a lasting warning on the play screen');
@@ -129,6 +140,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill(`#loop-${second}-minutes`, '13');
     await page.selectOption(`#loop-${second}-finish`, 'dq');
     await page.reload();
+    await continueRun(page);
     await page.waitForSelector('#approve-cards');
     const v1 = await page.inputValue(`#loop-${opener}-minutes`), v2 = await page.inputValue(`#loop-${second}-minutes`);
     await page.click('#approve-cards');
@@ -197,6 +209,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill(`#loop-${opener}-minutes`, '9');
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.answersWeek -= 1; s.draft.week -= 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
+    await continueRun(page);
     await page.waitForSelector('#desk-title');
     const t = await title(page), text = await page.textContent('#app');
     check(/office/i.test(t) && /belonged to another week/.test(text), `a save's answers from another week are dropped, not replayed (${t.trim()})`);
@@ -209,6 +222,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill(`#loop-${opener}-minutes`, '9');
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.draft.week -= 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
+    await continueRun(page);
     await page.waitForSelector('#desk-title');
     const t = await title(page), text = await page.textContent('#app');
     check(/cards/.test(t) && /unsaved edit .*dropped; the decisions you made this week are kept/.test(text) && (await page.inputValue(`#loop-${opener}-minutes`)) !== '9', `a stale draft is dropped with a notice, keeping this week's answers (${t.trim()})`);
@@ -218,7 +232,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // 7. The Feuds file: which feuds can reach December at week 47, and territory 7's long feud ready at week 51.
   {
     const { ctx, page } = await fresh(browser);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 47);
     const cal = await page.textContent('aside');
@@ -230,8 +244,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   }
   {
     const { ctx, page } = await fresh(browser);
-    await page.fill('#seed', '7');
-    await page.click('#start-seed');
+    await newRun(page, 7);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
     await page.click('#tab-feuds');
@@ -247,7 +260,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // 13. Roster and Feuds read one decision-stage roster: a man released this week leaves both (I116).
   {
     const { ctx, page } = await fresh(browser);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
     const options = await page.$$eval('#release option', (os) => os.map((o) => ({ v: o.value, t: o.textContent })));
@@ -269,7 +282,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // 8. A damaged report inside a current save is turned away with a reason and a Discard button.
   {
     const { ctx, page } = await fresh(browser);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.reports = [{}]; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
@@ -298,7 +311,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     await page.goto(PAGE);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const widths = [await page.evaluate(() => document.documentElement.scrollWidth)];
     await page.click('#confirm-owner');
@@ -348,7 +361,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // end screen's headline and Replay.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.click('#start-challenge');
+    await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-roster');
     const names = await page.$$eval('.roster .item b button.name', (els) => els.map((e) => e.textContent));
@@ -375,10 +388,67 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict', { timeout: 60000 });
     const end = await page.textContent('.panel.desk');
-    check(/The (blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#play-again')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
+    check(/The (blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
     await page.click('#replay');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     check(Number(await page.textContent('.ticker b')) === 40 && errors.length === 0, `Replay starts the same territory over at week 40 (${errors.join('; ')})`);
+    await ctx.close();
+  }
+
+  // 16. The title screen and New Game (D120), on a phone in both themes: a fresh launch, setup defaults, Back keeping the
+  // choices, focus after navigation, Continue from a mid-decision save, and asking before a new run replaces it.
+  for (const scheme of ['light', 'dark']) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(PAGE);
+    await page.waitForSelector('#new-game');
+    const fresh0 = { cont: !!(await page.$('#continue')), primary: await page.getAttribute('#new-game', 'class'), text: await page.textContent('.title-screen'),
+      inView: await page.$eval('#new-game', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), width: await page.evaluate(() => document.documentElement.scrollWidth) };
+    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Run a wrestling territory in the 1950s\./.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
+      `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
+    await page.click('#new-game');
+    const setup = { focus: await page.evaluate(() => document.activeElement?.id), checked: await page.isChecked('#scenario-road-to-december'), territory: await page.textContent('#territory-choice'),
+      badge: await page.textContent('.scenario-card .chip'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
+    await page.click('.victory summary');
+    const victory = await page.$$eval('.victory li', (els) => els.length);
+    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Standard/.test(setup.difficulty) && victory === 3 && setup.width <= 390,
+      `${scheme}: New Game focuses its heading, preselects Road to December (Beta scenario) with territory 2 and Standard, and lists three victory conditions (${JSON.stringify(setup)})`);
+    await page.click('#advanced summary');
+    await page.fill('#seed', '9');
+    await page.click('#back-to-title');
+    const backFocus = await page.evaluate(() => document.activeElement?.id);
+    await page.click('#new-game');
+    const keptSeed = await page.inputValue('#seed'), keptLine = await page.textContent('#territory-choice');
+    check(backFocus === 'new-game' && keptSeed === '9' && /Territory 9/.test(keptLine), `${scheme}: Back returns focus to New Game and keeps the setup for the session (${backFocus}, ${keptSeed})`);
+    await page.click('#seed-clear');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const startedAt = await page.textContent('.ticker b');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-run');
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    const cont = { primary: await page.getAttribute('#continue', 'class'), detail: await page.textContent('#continue-detail'), newGame: await page.getAttribute('#new-game', 'class') };
+    await page.click('#continue');
+    await page.waitForSelector('#approve-run');
+    const resumedFocus = await page.evaluate(() => document.activeElement?.id);
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && cont.detail === 'Road to December · Territory 2 · Week 40' && resumedFocus === 'desk-title',
+      `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading (${JSON.stringify(cont)}, ${resumedFocus})`);
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '5');
+    await page.click('#start-scenario');
+    const asked = await page.isVisible('#replace-dialog') && /Territory 2 · Week 40/.test(await page.textContent('#replace-dialog'));
+    await page.click('#cancel-replace');
+    const keptSave = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 2;
+    const backOnStart = await page.evaluate(() => document.activeElement?.id);
+    await page.click('#start-scenario');
+    await page.click('#confirm-replace');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const replaced = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 5;
+    check(asked && keptSave && backOnStart === 'start-scenario' && replaced && errors.length === 0, `${scheme}: replacing a saved game asks first; Keep leaves it, Replace starts territory 5 (${errors.join('; ')})`);
     await ctx.close();
   }
 
