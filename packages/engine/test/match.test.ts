@@ -30,6 +30,7 @@ import {
   build,
   doBusinessStep,
 } from '@payoff/engine';
+import { occasionLift } from '../src/econ/event';
 import { C, WEEK23_ROWS, card, fixtureWorld, hooks } from './fixtures/territory';
 
 const log = (msg: string): void => console.log(`[match] ${msg}`);
@@ -47,6 +48,8 @@ interface Spec {
   booth?: number; booker?: number; label?: PositionLabel; matchCount?: number; shares?: AllocationShare; minutes?: number;
   same?: boolean; rng?: MatchContext['rng']; aiRng?: MatchContext['aiRng']; estimate?: MatchContext['announcerEstimate'];
   cardKind?: MatchContext['cardKind'];
+  /** The event budget's production spend in dollars (this year's tentpole) [override O103]. */
+  eventProduction?: number;
 }
 
 /** A one-match context: I (face) vs J (heel), main event of a 6-match card unless told otherwise. */
@@ -64,13 +67,14 @@ function ctxFor(sp: Spec = {}): MatchContext {
     ticketPrice: 150 as never,
     dials: { production: 'normal', promotion: 'normal' },
     prestige: 0,
+    eventBudget: sp.eventProduction === undefined ? null : { year: 1, production: Math.round(sp.eventProduction * 100) as never, promotion: 0 as never },
     relationships: new Map([[pairKey('I', 'J'), { a: 'I', b: 'J', heat: sp.heat ?? 1, storyAngle: false, affinity: { a: sp.affinity ?? 50, b: sp.affinity ?? 50 }, coopMemory: { a: sp.memory ?? 0.7, b: sp.memory ?? 0.7 } }]]),
   };
   return {
     constants: C,
     match: { id: 'M1', wrestlers: ['I', 'J'], plannedWinner: 'I', finish: 'clean', minutes: sp.minutes ?? 20 },
     night: { day: 'Mon', townIndex: 0, card: sp.cardKind && sp.cardKind !== 'loop' ? 'big' : 'loop', cardKind: sp.cardKind ?? 'loop' },
-    town: { id: 'T-A', name: 'A', population: 1, capacity: 1, buzz: 0, popularity: 50 },
+    town: { id: 'T-A', name: 'A', population: 1, capacity: 1, buzz: 0, popularity: 50, reputation: 50 },
     cardKind: sp.cardKind ?? 'loop', position: label, indexFromOpener: labels.indexOf(label), matchCount: n, shares, frozen,
     rng: sp.rng ?? new ScriptedRng({ normals: [0, 0, 0] }),
     aiRng: sp.aiRng ?? new ScriptedRng({ floats: [...Array(8).fill(0), ...Array(4).fill(0.999)] }), // all cooperate, all call
@@ -240,7 +244,7 @@ describe('target measurements (reported, not required; spec §11.2)', () => {
     for (let s = 0; s < cards; s++) {
       let fives = 0;
       labels.forEach((label, k) => {
-        const o = resolveMatchModel(ctxFor({ cardKind: 'tentpole', work: 90, align: 90, heat: k >= 4 ? Math.pow(1.25, 5.7) : 1.3, affinity: 70, memory: 0.9, ego: 40, booth: 90, booker: 90, label, minutes: [8, 10, 12, 15, 18, 20][k], shares: shares[k], aiRng: new RngStream(seedStream(7_000 + s * 6 + k, 'ai')), rng: new RngStream(seedStream(7_000 + s * 6 + k, 'match')) }));
+        const o = resolveMatchModel(ctxFor({ cardKind: 'tentpole', eventProduction: 1e6, work: 90, align: 90, heat: k >= 4 ? Math.pow(1.25, 5.7) : 1.3, affinity: 70, memory: 0.9, ego: 40, booth: 90, booker: 90, label, minutes: [8, 10, 12, 15, 18, 20][k], shares: shares[k], aiRng: new RngStream(seedStream(7_000 + s * 6 + k, 'ai')), rng: new RngStream(seedStream(7_000 + s * 6 + k, 'match')) }));
         if (o.starsRaw! >= C.FIVE_STAR_DISPLAY_THRESHOLD) fives++;
       });
       if (fives >= 2) perfect++;
@@ -249,14 +253,18 @@ describe('target measurements (reported, not required; spec §11.2)', () => {
     expect(perfect / cards).toBeGreaterThanOrEqual(0.4);
   });
 
-  it('the same match as a loop and as a tentpole: quality × the occasion exactly, individual performance unchanged (Codex 0.7.0 review)', () => {
+  it('the same match as a loop and as a tentpole: quality × the event budget\'s production lift exactly, individual performance unchanged (Codex 0.7.0 review; O103)', () => {
     const shares: AllocationShare = { focus: 0.5, production: 0.5, hype: 0.5 };
-    const spec = (cardKind: MatchContext['cardKind']) => ctxFor({ cardKind, work: 60, heat: 1.5, label: 'main', shares, rng: new ScriptedRng({ normals: [0.4, 0, 0] }) });
-    const loop = resolveMatchModel(spec('loop')), tent = resolveMatchModel(spec('tentpole'));
-    expect(tent.mOut! / loop.mOut!).toBeCloseTo(C.TENTPOLE_OCCASION_MULT, 12);
+    const spec = (cardKind: MatchContext['cardKind'], eventProduction?: number) => ctxFor({ cardKind, work: 60, heat: 1.5, label: 'main', shares, rng: new ScriptedRng({ normals: [0.4, 0, 0] }), ...(eventProduction === undefined ? {} : { eventProduction }) });
+    const loop = resolveMatchModel(spec('loop', 5000)), tent = resolveMatchModel(spec('tentpole', 5000));
+    expect(tent.mOut! / loop.mOut!).toBeCloseTo(occasionLift(5000, C), 12);
+    expect(occasionLift(5000, C)).toBeGreaterThan(1.1);
     expect(tent.perf).toEqual(loop.perf);
     expect(tent.choices).toEqual(loop.choices);
     expect(tent.booth).toEqual(loop.booth);
+    // No budget, no lift; a fortune buys only the ceiling.
+    expect(resolveMatchModel(spec('tentpole')).mOut).toBeCloseTo(loop.mOut!, 12);
+    expect(resolveMatchModel(spec('tentpole', 1e9)).mOut! / loop.mOut!).toBeCloseTo(C.TENTPOLE_OCCASION_MULT, 9);
   });
 });
 

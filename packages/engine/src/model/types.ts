@@ -21,10 +21,12 @@ export interface Town {
   readonly buzz: number;
   /** Longer-term popularity (goodwill toward the promotion) in [0, 100] (spec §5.8). */
   readonly popularity: number;
+  /** Promotion reputation in [0, 100]: how far the town's fans trust the promotion to deliver what it advertises (D98, D109) [override O103]. Separate from popularity. */
+  readonly reputation: number;
 }
 
-/** A town as given to a new world: buzz defaults to 0 and popularity to 50 (spec §5.8: a new promotion). */
-export type TownInput = Omit<Town, 'buzz' | 'popularity'> & Partial<Pick<Town, 'buzz' | 'popularity'>>;
+/** A town as given to a new world: buzz defaults to 0, popularity and reputation to 50 (spec §5.8: a new promotion). */
+export type TownInput = Omit<Town, 'buzz' | 'popularity' | 'reputation'> & Partial<Pick<Town, 'buzz' | 'popularity' | 'reputation'>>;
 
 // ---- characters (spec §2) ---------------------------------------------------
 
@@ -157,6 +159,18 @@ export interface Promotion {
   readonly prestige: number;
   /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */
   readonly rosterPrecedent: number;
+  /** This year's December event budget, once the owner commits it in the autumn; null before then (D98, D109) [override O103]. */
+  readonly eventBudget: EventBudget | null;
+}
+
+/** The owner's December event budget (D98, D109) [override O103]: paid when committed, spent on the tentpole. */
+export interface EventBudget {
+  /** The calendar year whose tentpole it pays for. */
+  readonly year: number;
+  /** Production: lifts match quality on the night, with diminishing returns. */
+  readonly production: Cents;
+  /** Promotion: part spread over the build weeks as buzz in the tentpole town, the rest spent on the night. */
+  readonly promotion: Cents;
 }
 
 export type FinishType = 'clean' | 'dirty' | 'dq';

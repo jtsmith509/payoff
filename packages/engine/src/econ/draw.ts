@@ -39,6 +39,8 @@ export interface ShowAppealInput {
   readonly buzz: number;
   /** Shows already held in this town this week before this one (the normal weekly visit is not penalized). */
   readonly extraShows: number;
+  /** How far the town believes the promotion's advertising: reputation/50 on [0, 2] (1 if omitted) [override O103]. */
+  readonly trust?: number;
 }
 
 /** The three advertised matches are the three highest-appeal matches on the card [override O44]. */
@@ -46,13 +48,13 @@ export const ADVERTISED_MATCHES = 3;
 
 /**
  * appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige))
- *             × (1 + 0.15 × (0.5 + Promotion/100) × ln(1 + promo_spend/PROMO_BASE)) × exp(buzz) × fatigue
- * fatigue = 1 − 0.20 × (extra shows in this town this week)
+ *             × (1 + 0.15 × (0.5 + Promotion/100) × ln(1 + promo_spend/PROMO_BASE) × trust) × exp(buzz) × fatigue
+ * fatigue = 1 − 0.20 × (extra shows in this town this week);  trust = reputation/50 [override O103]
  */
 export function showAppeal(i: ShowAppealInput, c: Constants): number {
   const top = [...i.matchAppeals].sort((a, b) => b - a).slice(0, ADVERTISED_MATCHES).reduce((a, b) => a + b, 0);
   const prestige = 1 + 0.1 * standingInput(i.prestige);
-  const promo = 1 + 0.15 * (0.5 + clamp(i.ownerPromotion, 0, 100) / 100) * Math.log1p(Math.max(0, i.promoSpend) / c.PROMO_BASE);
+  const promo = 1 + 0.15 * (0.5 + clamp(i.ownerPromotion, 0, 100) / 100) * Math.log1p(Math.max(0, i.promoSpend) / c.PROMO_BASE) * clamp(i.trust ?? 1, 0, 2);
   const fatigue = Math.max(0, 1 - 0.2 * Math.max(0, i.extraShows));
   return top * prestige * promo * Math.exp(clamp(i.buzz, -1, 1)) * fatigue;
 }
@@ -62,9 +64,9 @@ export function fans(population: number, popularity: number, c: Constants): numb
   return assertFinite(population, 'population') * c.FAN_SHARE * (0.6 + 0.8 * (clamp(popularity, 0, 100) / 100));
 }
 
-/** demand = fans × APPEAL_SCALE × appeal^0.8 × exp(−LAMBDA × (price/PRICE_REF − 1)). */
-export function demand(fansM: number, appeal: number, priceDollars: number, c: Constants): number {
-  return fansM * c.APPEAL_SCALE * Math.pow(Math.max(0, appeal), 0.8) * Math.exp(-c.LAMBDA * (priceDollars / c.PRICE_REF - 1));
+/** demand = fans × APPEAL_SCALE × appeal^0.8 × exp(−LAMBDA × (price/PRICE_REF − 1)) × reputation multiplier (1 if omitted) [override O103]. */
+export function demand(fansM: number, appeal: number, priceDollars: number, c: Constants, repMult = 1): number {
+  return fansM * c.APPEAL_SCALE * Math.pow(Math.max(0, appeal), 0.8) * Math.exp(-c.LAMBDA * (priceDollars / c.PRICE_REF - 1)) * repMult;
 }
 
 /** attendance = floor(min(capacity, demand × exp(0.10 × z)))  (O22). Draws one normal. */
@@ -88,8 +90,9 @@ export const appealEntry = defineEntry<{ matches: MatchAppealInput[]; show: Omit
   description: 'How much a show draws: its three best-advertised matches (slot, heat, star power, alignment, hype), lifted by Prestige, promotion and buzz.',
   formulaText: [
     'match_appeal = w_pos × Heat^HEAT_APPEAL_EXP × (1 + 0.15 × (ln(1+S_i) + ln(1+S_j))) × ALIGN_MULT × f_hype',
-    'appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE)) × exp(buzz_m) × fatigue_m',
+    'appeal_show = Σ(top-3 advertised) match_appeal × (1 + 0.10 × ln(1 + OrgPrestige)) × (1 + 0.15 × (0.5 + Promotion_owner/100) × ln(1 + promo_spend/PROMO_BASE) × trust_m) × exp(buzz_m) × fatigue_m',
     'advertised = the three highest-appeal matches on the card [override O44];  fatigue_m = 1 − 0.20 × (extra shows in town m this week)',
+    'promo_spend = the weekly dial\'s spend, plus the event budget\'s night share at the tentpole;  trust_m = reputation_m/50 on [0, 2]  [override O103]',
   ].join('\n'),
   constants: ['HEAT_APPEAL_EXP', 'PROMO_BASE', 'W_POS_MAIN', 'W_POS_SEMI', 'W_POS_THIRD'],
   compute: ({ matches, show }, c: Constants) => showAppeal({ ...show, matchAppeals: matches.map((m) => matchAppeal(m, c)) }, c),
@@ -117,6 +120,10 @@ export const appealEntry = defineEntry<{ matches: MatchAppealInput[]; show: Omit
       expected: 1 + 0.15 * Math.log(2), note: 'normal promotion spend ($375 = PROMO_BASE, both ×5 with the costs, O87) at average Promotion: × (1 + 0.15 × ln 2)',
     },
     {
+      input: { matches: [{ label: 'main', heat: 1, starPowerI: 0, starPowerJ: 0, alignMult: 1, fHype: 1 }], show: { prestige: 0, ownerPromotion: 50, promoSpend: 375, buzz: 0, extraShows: 0, trust: 0.5 } },
+      expected: 1 + 0.075 * Math.log(2), note: 'a town at reputation 25 (trust 0.5) believes half the advertising [override O103]',
+    },
+    {
       input: { matches: [{ label: 'main', heat: 1, starPowerI: 0, starPowerJ: 0, alignMult: 1, fHype: 1 }], show: { prestige: Math.E - 1, ownerPromotion: 50, promoSpend: 0, buzz: 0.5, extraShows: 1 } },
       expected: 1.1 * Math.exp(0.5) * 0.8, note: 'Prestige e − 1 (+10%), buzz +0.5 (× e^0.5), a second show in town that week (× 0.8)',
     },
@@ -133,10 +140,10 @@ export const attendanceEntry = defineEntry<{ population: number; popularity: num
   description: 'Fans in town times appeal, priced on exponential demand so the best price sits below a sellout; capped at the venue and rounded down.',
   formulaText: [
     'fans_m = population × FAN_SHARE × (0.6 + 0.8 × Pop_m/100)',
-    'demand = fans_m × APPEAL_SCALE × appeal_show^0.8 × exp(−LAMBDA × (price/PRICE_REF − 1))',
+    'demand = fans_m × APPEAL_SCALE × appeal_show^0.8 × exp(−LAMBDA × (price/PRICE_REF − 1)) × (1 + REP_CROWD × (reputation_m − 50)/50)  [reputation: override O103]',
     'attendance = floor(min(capacity, demand × exp(0.10 × N(0,1))))  [override O22: round down]',
   ].join('\n'),
-  constants: ['FAN_SHARE', 'APPEAL_SCALE', 'LAMBDA', 'PRICE_REF'],
+  constants: ['FAN_SHARE', 'APPEAL_SCALE', 'LAMBDA', 'PRICE_REF', 'REP_CROWD'],
   compute: ({ population, popularity, capacity, appeal, price }, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('econ.attendance needs an RNG stream');
     const f = fans(population, popularity, c);

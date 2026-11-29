@@ -122,6 +122,8 @@ Keep and show rich statistics, as a way to track performance and as part of the 
 ## 10. Promotion reputation, per town (raised in the design interview, 2026-11-28; D98)
 
 A letter grade for each town: how far its fans trust the promotion to deliver what it advertises. It is separate from popularity, which measures how much they like it. It falls when an overhyped show disappoints (a big event budget, then a weak card) and when the business is exposed (D104, G7). It rises when the promotion keeps its promises. It works with the event budget's promotion share (D98) and the town and venue grades (item 8).
+- *Built (O103):* the per-town value, promise vs delivery, and its effects on promotion and demand. *Still to come:* showing it as a letter grade to the player, losses when the business is exposed (G7), and gains from keeping promises over a longer horizon.
+- *Raised while building it:* the tentpole usually sells out its 4,000 seats at the loop price, so promotion on the night is mostly wasted. A separate tentpole ticket price (a big night costs more) would let a big promotion budget pay through the gate.
 
 ## 11. Crowd fatigue, set by era (D99)
 

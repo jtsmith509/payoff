@@ -2,7 +2,7 @@ import type { RngSource } from '../core/rng';
 import type { Cents } from '../core/money';
 import type { InboxItem } from '../info/channels';
 import type { Constants } from '@payoff/constants';
-import type { Alignment, AllocationShare, Card, CardKind, Dials, MatchBooking, MatchOutcome, PairValues, StaffSet, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
+import type { Alignment, AllocationShare, Card, CardKind, Dials, EventBudget, MatchBooking, MatchOutcome, PairValues, StaffSet, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
 import type { PositionLabel } from './card';
 import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
@@ -66,6 +66,8 @@ export interface FrozenWeek {
   readonly dials: Dials;
   /** Organization Prestige at the start of the week. */
   readonly prestige: number;
+  /** The December event budget committed for this year, if any (D98, D109) [override O103]. */
+  readonly eventBudget: EventBudget | null;
   /** Pairs of current employees by pair key: Heat (wrestler pairs), Affinity and cooperation memory per direction (`.a` = lower ID's). */
   readonly relationships: ReadonlyMap<string, FrozenRelationship>;
 }

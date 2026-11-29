@@ -26,7 +26,7 @@ export type Role = 'owner' | 'booker' | 'announcer';
 export type Basis = 'observed' | 'announced' | 'reported' | 'records';
 
 export type FactClaim =
-  | 'retirement' | 'departure' | 'prospect_available' | 'prospect_gone' | 'show_cancelled' | 'price_change'
+  | 'retirement' | 'departure' | 'prospect_available' | 'prospect_gone' | 'show_cancelled' | 'price_change' | 'event_budget'
   | 'release' | 'hire' | 'refusal' | 'recovery' | 'suspension' | 'suspension_end' | 'cards_locked'
   | 'show' | 'segment' | 'match_result' | 'finish_deviation' | 'injured_in_match' | 'injury_report'
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
@@ -97,6 +97,8 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   unsigned_expiry: (e) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   show_cancelled: (_e, p) => [{ claim: 'show_cancelled', audience: 'public', inCharacter: false, crowd: true, content: pick(p, ['cardId']) }],
   price_change: (e, p) => [{ claim: 'price_change', audience: 'public', inCharacter: false, source: e.participants[0] ?? null, content: pick(p, ['from', 'to']) }],
+  // The owner's December budget is an office matter; fans only see the advertising it buys [override O103].
+  event_budget: (e, p) => [{ claim: 'event_budget', audience: 'office', inCharacter: false, source: e.participants[0] ?? null, content: pick(p, ['year', 'production', 'promotion']) }],
   release: (e, p) => [{ claim: 'release', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['reason', 'incident']) }],
   hire: (e, p) => [{ claim: 'hire', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: {} }],
   refusal_check: NONE, // the roll and its probability are simulation truth

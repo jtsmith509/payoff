@@ -203,6 +203,27 @@ export function aggregate(all: readonly SeedObservations[], fixedPrice: readonly
   const inBand = pops.filter((p) => p >= 35 && p <= 75).length;
   const inc = runs.flatMap((r) => r.popularityAfterIncident).filter((x) => x.after52 !== null);
   m.push({ id: 'popularity_band', title: 'Town popularity stays within 35–75 (year-end, every town)', target: 'within 35–75 for a competent promotion', measured: `${pc(inBand / pops.length)} within; median ${f(quantile(pops, 0.5), 0)} (p10 ${f(quantile(pops, 0.1), 0)}, p90 ${f(quantile(pops, 0.9), 0)})`, basis: `${pops.length} town-years`, status: inBand / pops.length >= 0.8 ? 'meets' : 'misses', values: { share: inBand / pops.length, median: quantile(pops, 0.5) } });
+  // Promotion reputation and the December event budgets [override O103].
+  const reps = runs.flatMap((r) => r.reputationYearEnd.map((p) => p.reputation));
+  const repTownA = runs.flatMap((r) => r.reputationYearEnd.filter((p) => p.townId === 'T-A').map((p) => p.reputation));
+  const dollars = (x: number) => `$${Math.round(x).toLocaleString('en-US')}`;
+  m.push({
+    id: 'reputation', title: 'Promotion reputation at year end (every town · the tentpole town)', target: 'reported (O103)',
+    measured: reps.length ? `median ${f(quantile(reps, 0.5), 0)} (p10 ${f(quantile(reps, 0.1), 0)}, p90 ${f(quantile(reps, 0.9), 0)}) · T-A median ${f(quantile(repTownA, 0.5), 0)} (p10 ${f(quantile(repTownA, 0.1), 0)})` : 'n/a',
+    basis: `${reps.length} town-years`, status: 'reported', values: { median: reps.length ? quantile(reps, 0.5) : null },
+  });
+  const budgets = runs.flatMap((r) => r.eventBudgets.map((b) => ({ ...b, archetype: r.archetype })));
+  const fullYears = runs.reduce((a, r) => a + r.years.filter((y) => y.weeks === 52).length, 0);
+  const totals = budgets.map((b) => b.production + b.promotion);
+  const byArch = (['old_schooler', 'money_man', 'showman', 'expansionist'] as const).map((a) => {
+    const xs = budgets.filter((b) => b.archetype === a).map((b) => b.production + b.promotion);
+    return `${a} ${xs.length ? dollars(quantile(xs, 0.5)) : '–'}`;
+  }).join(' · ');
+  m.push({
+    id: 'event_budget', title: 'December event budgets committed (median overall and by archetype)', target: 'reported (O103)',
+    measured: budgets.length ? `${pc(budgets.length / Math.max(1, fullYears))} of years; median ${dollars(quantile(totals, 0.5))} (p90 ${dollars(quantile(totals, 0.9))}); ${byArch}` : 'none',
+    basis: `${budgets.length} budgets in ${fullYears} full years`, status: 'reported', values: { median: totals.length ? quantile(totals, 0.5) : null },
+  });
   m.push({ id: 'popularity_incident', title: 'Town popularity after a double-cross (52 weeks later vs before)', target: 'a mishandled one visibly dents a town for a year or more', measured: inc.length ? `median change ${f(quantile(inc.map((x) => x.after52! - x.before), 0.5), 1)}` : 'n/a', basis: `${inc.length} incidents with 52 weeks of follow-up`, status: inc.length < 5 ? 'unavailable' : 'reported', note: inc.length < 5 ? `only ${inc.length} double-crosses or blown finishes had a year of follow-up` : undefined, values: { n: inc.length } });
 
   // ---- survival ----

@@ -6,6 +6,7 @@ import { PHASES, PHASE_WEIGHTS } from '../sim/phases';
 import { pairKey } from '../rel/relationships';
 import { boothCall, boothSkill, boothValue, sellProbability } from './booth';
 import { coopProbability } from './dilemma';
+import { occasionLift } from '../econ/event';
 import { alignMult, build, damageControlled, dilemmaMult, heatMult, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
 
 /**
@@ -96,8 +97,9 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     const dm = damageControlled(dilemmaMult(ci[k]!, cj[k]!), ann.damageControl);
     raw += PHASE_WEIGHTS[k]! * qb[k]! * dm * boothK[k]!;
   });
-  // The annual tentpole lifts its matches: the big-night crowd and the extra production budget [override O98].
-  const OCCASION = ctx.cardKind === 'tentpole' ? c.TENTPOLE_OCCASION_MULT : 1;
+  // The annual tentpole lifts its matches by the event budget's production spend, with diminishing returns [override O103, replacing O98].
+  const ev = frozen.eventBudget;
+  const OCCASION = ctx.cardKind === 'tentpole' && ev && ev.year === frozen.calendar.year ? occasionLift(ev.production / 100, c) : 1;
   const M = raw * HEAT * ALIGN * BUILD * OCCASION;
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
   const mOut = M * (1 + skewedNoise(s, c, ctx.rng));

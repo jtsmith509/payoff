@@ -1,18 +1,19 @@
+import type { Constants } from '@payoff/constants';
 import { pairKey } from '../rel/relationships';
-import type { AttendanceContext, AttendanceResult } from '../sim/hooks';
-import { attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
+import type { AttendanceContext, AttendanceResult, FrozenWeek } from '../sim/hooks';
+import type { NightPlan } from '../sim/calendar';
+import { ADVERTISED_MATCHES, attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
 import { alignMult, fHype } from '../match/quality';
+import { promotionPlan, reputationDemand, trust } from './event';
 
-/**
- * The draw for one show (spec §5.2–5.3) from the week's frozen inputs: heat,
- * Star Power, alignment, hype, Prestige, promotion, the town's buzz and
- * popularity, and the ticket price. Draws one normal from the `draw` stream.
- */
-export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
+type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'>;
+
+/** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype. */
+export function cardAppeals(ctx: CardInputs): number[] {
   const c = ctx.constants;
   const { frozen, card } = ctx;
   const n = card.length;
-  const appeals = card.map((m, k) => {
+  return card.map((m, k) => {
     const [i, j] = m.wrestlers;
     const wi = frozen.wrestlers[i], wj = frozen.wrestlers[j];
     if (!wi || !wj) throw new Error(`attendanceModel: ${m.id}: no frozen state for ${wi ? j : i}`);
@@ -28,14 +29,38 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
       fHype: fHype(ctx.shares[k]!.hype, n, rel?.storyAngle ?? false),
     }, c);
   });
+}
+
+/** The advertised matches: the three highest-appeal matches, by card index (ties to the later slot) [override O44]. */
+export function advertisedIndices(appeals: readonly number[]): number[] {
+  return appeals.map((a, k) => ({ a, k })).sort((x, y) => y.a - x.a || y.k - x.k).slice(0, ADVERTISED_MATCHES).map((x) => x.k);
+}
+
+/** Promotion selling tonight's show, in dollars: the weekly dial's spend, plus the event budget's night share at the tentpole [override O103]. */
+export function nightPromoSpend(frozen: FrozenWeek, night: NightPlan, c: Constants): number {
+  const dial = promoSpendDollars(frozen.dials.promotion, c);
+  const ev = frozen.eventBudget;
+  if (night.cardKind !== 'tentpole' || !ev || ev.year !== frozen.calendar.year) return dial;
+  return dial + promotionPlan(ev.promotion / 100, c).night;
+}
+
+/**
+ * The draw for one show (spec §5.2–5.3) from the week's frozen inputs: heat,
+ * Star Power, alignment, hype, Prestige, promotion, the town's buzz, popularity
+ * and reputation, and the ticket price. Draws one normal from the `draw` stream.
+ */
+export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
+  const c = ctx.constants;
+  const { frozen } = ctx;
   const appeal = showAppeal({
-    matchAppeals: appeals,
+    matchAppeals: cardAppeals(ctx),
     prestige: frozen.prestige,
     ownerPromotion: frozen.staff.owner.grades.promotion,
-    promoSpend: promoSpendDollars(frozen.dials.promotion, c),
+    promoSpend: nightPromoSpend(frozen, ctx.night, c),
     buzz: ctx.town.buzz,
     extraShows: ctx.extraShows,
+    trust: trust(ctx.town.reputation),
   }, c);
-  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, frozen.ticketPrice / 100, c);
+  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, frozen.ticketPrice / 100, c, reputationDemand(ctx.town.reputation, c));
   return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
 }

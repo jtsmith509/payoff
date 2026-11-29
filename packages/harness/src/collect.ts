@@ -65,6 +65,10 @@ export interface SeedObservations {
   readonly topStarPower: Array<{ year: number; eligible: number; ratio: number | null }>;
   readonly mainEventShare: Array<{ year: number; topShare: number }>;
   readonly popularityYearEnd: Array<{ year: number; townId: string; popularity: number }>;
+  /** Each town's promotion reputation at year end [override O103]. */
+  readonly reputationYearEnd: Array<{ year: number; townId: string; reputation: number }>;
+  /** Each December event budget committed, in dollars [override O103]. */
+  readonly eventBudgets: Array<{ year: number; production: number; promotion: number }>;
   readonly popularityAfterIncident: Array<{ townId: string; week: number; before: number; after52: number | null }>;
   readonly rosterShortages: number;
   readonly cancelledShows: number;
@@ -102,7 +106,7 @@ export class SeedCollector {
       fiveStarsByKind: { loop: 0, big: 0, tentpole: 0 }, byMonth: Array.from({ length: 12 }, () => ({ blowoffs: 0, promos: 0, cleanProgram: 0, programE: 0, programWeeks: 0 })),
       refusalChecks: bands(), refusals: bands(), wrestlerWeeks: bands(), calledBluffs: 0, doubleCrosses: 0, unannouncedBlownFinishes: 0,
       careers: [], arrivals: {}, signings: {}, unsignedExpiries: 0, occupancy: {}, blowoffs: [], blowoffExponents: [], programEnds: [],
-      topStarPower: [], mainEventShare: [], popularityYearEnd: [], popularityAfterIncident: this.pendingPop, rosterShortages: 0, cancelledShows: 0,
+      topStarPower: [], mainEventShare: [], popularityYearEnd: [], reputationYearEnd: [], eventBudgets: [], popularityAfterIncident: this.pendingPop, rosterShortages: 0, cancelledShows: 0,
       doBusinessYearEnd: [], loyaltyYearEnd: [], loopStarsMedianByYear: [], rosterYearEnd: [], buzzYearEnd: [], finishes: {},
     };
     for (const id of p.roster) this.open.set(id, { source: world0.characters[id]!.source, startWeek: 0, appearances: 0, top: false });
@@ -207,6 +211,7 @@ export class SeedCollector {
     const sp = active.map((x) => x.starPower).sort((a, b) => b - a);
     const cutoff = sp[Math.max(0, Math.ceil(sp.length / 4) - 1)] ?? Infinity;
     for (const x of active) { const car = this.open.get(x.id); if (car && x.starPower >= cutoff && x.starPower > 0) car.top = true; }
+    for (const e of of('event_budget')) o.eventBudgets.push({ year: e.payload.year as number, production: (e.payload.production as number) / 100, promotion: (e.payload.promotion as number) / 100 });
     // popularity after a double-cross: the incident town now and 52 weeks later
     for (const e of of('recovery')) {
       const t = before.towns.find((x) => x.id === e.payload.townId)!;
@@ -216,6 +221,7 @@ export class SeedCollector {
     // year end
     if (cal.weekOfYear === 52) {
       for (const t of after.towns) o.popularityYearEnd.push({ year: cal.year, townId: t.id, popularity: t.popularity });
+      for (const t of after.towns) o.reputationYearEnd.push({ year: cal.year, townId: t.id, reputation: t.reputation });
       if (cal.year >= 3) {
         const top10 = sp.slice(0, 10);
         o.topStarPower.push({ year: cal.year, eligible: sp.length, ratio: sp.length >= 10 && median(top10) > 0 ? top10[0]! / median(top10) : null });
