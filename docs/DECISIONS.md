@@ -167,6 +167,10 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 - *What reputation does:* **promotion and crowd.** It scales how well promotion sells shows in the town (burned fans ignore the ads) and adds a small direct demand multiplier. It recovers slowly.
 - → override O103.
 
+**D110. Crowd character** — raised by the designer on 2026-11-29. Each town's crowd gets "Mark" and "Smart" letter grades for its nature.
+- *Options:* two independent grades (recommended); one mark-to-smart scale; a mix of mark and smart fans in shares.
+- **Decision: two independent grades.** Mark scales how far heat, alignment and angles drive the draw and buzz. Smart scales how far match quality, finishes and repeats do. Both drift with the era and with what the promotion feeds the crowd. → BACKLOG item 16, scheduled after the event budget.
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.

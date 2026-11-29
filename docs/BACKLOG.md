@@ -144,3 +144,13 @@ Best-of-three falls and time-limit draws come before tag teams: simple multiplie
 ## 15. Learn from organizational sims (D106, I3)
 
 Survey other organizational sims for features they share and for how they support accomplishments and consequences. The goals: lots of accomplishments, hyper-realism, and events with lasting consequences, with the depth people love in GTA6 as the reference.
+
+## 16. Crowd character: Mark and Smart grades, per town (raised 2026-11-29; D110)
+
+Two independent letter grades for each town's crowd, on the usual scale (the designer chose independent grades over a single mark-to-smart slider or a mix of fan segments):
+- **Mark:** how far the crowd buys the show. It scales how much heat, faces and heels, angles and Star Power drive the draw and buzz.
+- **Smart:** how far it judges the work. It scales how much stars, match length, screwy finishes and repeated matchups move buzz and reputation.
+- A crowd can be high on both (hot and knowledgeable), low on both (apathetic), or anywhere between.
+- Both drift slowly: with the era (1950s crowds mostly mark; Smart rises in later eras), and with what the promotion feeds them (a diet of angles and screwy finishes, or of long, clean matches).
+- *Ties:* crowd fatigue by era (item 11: Smart crowds tire of repeats faster), promotion reputation (item 10: a Smart crowd sees through hype), exposure of the business (D104, G7: lowers Mark), the town and venue grades (item 8), and media (item 12: the critic writes for Smart fans).
+- *Still to decide:* the starting grades for each town and era, the exact effects and their sizes, how fast they drift, and how the player learns them (likely as fallible estimates, D99 B4).
