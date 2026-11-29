@@ -118,3 +118,27 @@ Keep and show rich statistics, as a way to track performance and as part of the 
 - **Leaderboards and milestones:** personal and promotion records ("first 5★ match", "best card ever") feed the milestone system (design doc §23) and, later, shared leaderboards (§20).
 - **What players see vs. the truth:** star ratings and records shown to the player follow the information rules (O88, O97). In-world sources (the paper, the programs) report results; ratings are labelled as game feedback. The developer view keeps exact values.
 - **Already within reach:** a full trace (`sim run`) writes every match with its stars (`matches.csv`), every show (`shows.csv`) and every wrestler's weekly state (`characters.csv`). A first version is a `sim stats` command or a harness report over those files, with no engine change. The game version needs a stored, queryable history: append-only per-match and per-card records kept with the save, never recomputed from the world.
+
+## 10. Promotion reputation, per town (raised in the design interview, 2026-11-28; D98)
+
+A letter grade for each town: how far its fans trust the promotion to deliver what it advertises. It is separate from popularity, which measures how much they like it. It falls when an overhyped show disappoints (a big event budget, then a weak card) and when the business is exposed (D104, G7). It rises when the promotion keeps its promises. It works with the event budget's promotion share (D98) and the town and venue grades (item 8).
+
+## 11. Crowd fatigue, set by era (D99)
+
+Repeated matchups lose their edge (one seed's red-hot loop feud produced 414 5★ matches in 30 years, I106). How fast crowds tire is an era attribute (item 1): 1950s crowds tolerate repeats, later eras much less.
+
+## 12. Media as the player's window (D100, C6)
+
+Media are the primary way the player learns what happens, beside his own rosters and clipboard. Across channels, every match result is covered and whole shows are described: promos, angles, the night's story. Backstage matters still travel only through those who could know (O88, O97). Ratings shown to the player are a fictional critic's fallible estimate (D99, B4).
+
+## 13. Display rules (D100, C5)
+
+Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures that must compare across eras (money, organization value) appear as numbers. Matches appear in stars at half- or quarter-star steps (step to choose).
+
+## 14. Falls and time-limit draws (D104, G3)
+
+Best-of-three falls and time-limit draws come before tag teams: simple multipliers on quality and draw that also absorb card time (with item 2, show time).
+
+## 15. Learn from organizational sims (D106, I3)
+
+Survey other organizational sims for features they share and for how they support accomplishments and consequences. The goals: lots of accomplishments, hyper-realism, and events with lasting consequences, with the depth people love in GTA6 as the reference.

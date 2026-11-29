@@ -152,6 +152,79 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
 
+### Decided by the designer: the design interview (2026-11-28)
+
+The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.
+
+**D98. The tentpole event budget** (A1–A6a; designs D97).
+- *When:* the owner sets one December budget each autumn (A1, rec.).
+- *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
+- *Returns:* production has diminishing returns, approaching the current ×1.3 at a big spend (A3, rec.). Note: since engine 0.9.0 a flat ×1.3 overshoots the targets (I106), so the curve will be retuned to the targets.
+- *Scale:* a share of the promotion's trailing gate, so small promotions can't afford big nights (A4, rec.).
+- *AI owners:* spend by archetype (A5, rec.).
+- *Downside:* a lavish spend on a disappointing show costs money *and* local goodwill (A6). The goodwill is a new **promotion reputation**: a letter grade per town for how far local fans trust the promotion to deliver what it promises, separate from popularity (A6a). An overhyped bad show lowers it.
+- *Still to specify:* the promotion share's effect, the trailing-gate window, and what triggers the reputation loss.
+
+**D99. Tentpole, stars and the peak** (B1–B4).
+- *Dream matches:* test letting the booker build the tentpole around his two strongest pairings from the whole roster (B1, rec.).
+- *Perfect cards:* the path is talent. Plan a later pass on development and ceilings (B2, rec.).
+- *Crowd fatigue:* repeated matchups lose their edge, with the strength **set by era**: early crowds tolerate repeats, later ones tire faster (B3, the designer's variant).
+- *The player sees stars as a fallible critic's estimate* (B4, option 2), not the true rating. The designer asked whether "five-star match" is a trademark. Answer given: star ratings are generic, but avoid naming or imitating a real critic or publication (the critic is fictional), and check with an IP lawyer before commercial release.
+
+**D100. Information and fog of war** (C1–C6a).
+- *Dated examples:* build them next in the information work (C1, rec.).
+- *Outside offices:* each has its own history with the wrestler and reports from it (C2, rec.).
+- *The dressing-room memo's accuracy* depends on the booker's Locker Room Management (C3).
+- *Waiting to verify:* the owner can keep the wrestler off important finishes during the check, at a booking cost (C4, rec.).
+- *Display rule (C5, rec. with the designer's rule):* era-agnostic traits (athleticism, the grades) as **letter grades**; measures that must scale through time (money, organization value) as **numbers**; matches as **stars in half- or quarter-star steps** (step to choose).
+- *Media are the player's primary window on the world* (C6). Across channels, cover **every match result and describe whole shows**: promos, angles, the night. Backstage matters still reach only those who could know (C6a, rec.).
+
+**D101. The calibration misses** (D1–D6).
+- *Careers:* lengthen the top end modestly toward the 25-year p90 (D1, rec.).
+- *"Other" recruits:* tone down their booms toward about 15% top-quartile (D2, rec.).
+- *Owners:* owner skill must matter more to the books, so weak owners can fold (D3, rec.).
+- *Roster floor:* AI owners keep a minimum roster (D4, rec.).
+- *Occupancy:* judge it against owner-priced runs; the fixed-price test is reported, not targeted (D5, rec.).
+- *Talent recognition:* build it with the playable owner for the first beta (D6, rec.).
+
+**D102. The owner prototype and core gameplay** (E1–E7).
+- *The first slice's decisions:* edit cards; accept, tweak or reject the booker's proposals; sign or pass on prospects; handle refusals and broken finishes (E1, rec.).
+- *The first playtest:* a guided 8–12-week feud scenario (E2, rec.).
+- *Turns:* one week per turn, with skip-ahead (E3, rec.).
+- *Delegation:* the AI booker proposes every card and the owner approves or edits (E4, rec.).
+- *Goals:* both open careers (scores, records, milestones; folding is a loss) and scenarios with win conditions (E5).
+- *Difficulty:* affects resources only, with separate leaderboards (E6, rec.).
+- *Milestones:* keep small, non-compounding boosts. The designer likes early standout matches giving a push, and flat debuts leaving momentum to build (E7, rec.).
+
+**D103. Towns, venues and statistics** (F1–F5).
+- *When:* town and venue grades come in the first beta (F1, rec.).
+- *Discovery:* they are revealed through play: "part of the game is understanding your territory" (F2, rec.).
+- *Venue edge:* noticeable but never decisive, about +10–15% to quality or draw (F3, rec.; which of the two is open).
+- *First statistics:* cards by average match stars, and wrestlers by the average stars of their matches (F4, rec.), first as a CLI report now (F5, rec.).
+
+**D104. Territory-era fidelity** (G1–G8), all in the first beta unless noted.
+- *Booking offices* as relationships (G1).
+- *The visiting champion*, after a local title exists (G2).
+- *Match variety:* best-of-three falls and time-limit draws first, as simple multipliers that also absorb card time; tag teams later (G3, option 2).
+- *Managers* (G4).
+- *Social history:* barriers on institutions, venues and routes, never on characters' abilities (G5).
+- *Women wrestlers* (G6).
+- *Kayfabe exposure:* hurts trust in the promoter more than interest in the show (G7).
+- *The early TV footprint* (G8).
+
+**D105. Structure and platform** (H2–H6).
+- *Later eras:* plan the data model for them now (H2). Era-specific crowd fatigue and cross-era numbers are the first concrete requirements.
+- *The first web screen:* an era-styled desk: the paper, memos, phone slips, the week's cards (H3, rec.).
+- *Seeds:* players can share seeds and compare (H4, rec.).
+- *The name generator:* review the branch soon and wire it in (H5, rec.).
+- *Next playable seat:* the booker (H6, rec.).
+- *Skipped:* H1 (the year-1 peak). The earlier ruling stands: fix the starting world.
+
+**D106. Process and goals** (I1–I3).
+- *Reviews:* Codex reviews more often than once per milestone (I1).
+- *Order of work:* the remaining calibration misses, then the event budget, then the playable owner prototype (I2: "2, then 1").
+- *Design goals (I3):* survey other organizational sims for features they share; lots of accomplishments; hyper-realism; events with real consequences. The reference for depth is GTA6.
+
 ### Decided by the designer: the 5★ ceiling (2026-11-28)
 
 **D95. The tentpole peak** — spec §11.2 (perfect card), O61, O63; T6. Two 5★ matches on one card need two pairs of truly elite workers, which simulated rosters don't hold, so the perfect card reads about 0% in every variant tested. A 5★ match at an elite tentpole is reachable.
