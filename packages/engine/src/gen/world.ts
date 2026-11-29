@@ -18,6 +18,7 @@ import { tick } from '../sim/tick';
 import { DEFAULT_HOOKS, FIXED_OWNER, type SimHooks } from '../sim/hooks';
 import { positionLabel } from '../sim/card';
 import { tOpt } from '../match/quality';
+import { billedName } from './ring';
 import type { Card, MatchBooking } from '../model/types';
 
 /**
@@ -141,7 +142,13 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     };
   });
 
-  const roster = wrestlers;
+  // Ring names for the starting roster (D118), from the naming stream only.
+  const billed = new Set<string>();
+  const roster = wrestlers.map((x) => {
+    const ring = billedName(rng.naming, identity.seed, x.name, x.alignment, billed).display;
+    billed.add(ring);
+    return { ...x, ringName: ring };
+  });
 
   // 6. promotion
   const promotion: Promotion = {

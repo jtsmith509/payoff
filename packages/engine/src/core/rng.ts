@@ -23,7 +23,7 @@ import { sha256Hex } from '@payoff/constants';
  * New streams go at the end; because each is seeded by name, adding one never
  * changes another stream's sequence.
  */
-export const STREAM_NAMES = ['talent', 'match', 'longevity', 'draw', 'ai', 'belief', 'refusal', 'relationship', 'development', 'town', 'info'] as const;
+export const STREAM_NAMES = ['talent', 'match', 'longevity', 'draw', 'ai', 'belief', 'refusal', 'relationship', 'development', 'town', 'info', 'naming'] as const;
 export type StreamName = (typeof STREAM_NAMES)[number];
 
 /** Serializable state of one stream: four uint32 words, never all zero. */

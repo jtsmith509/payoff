@@ -15,7 +15,7 @@ export interface WeekReport {
   feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart' }>;
 }
 
-export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
+export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.ringName ?? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
 export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id === id)?.name ?? id;
 export const weekLabel = (week: number): string => {
   const cal = calendarWeek(week);

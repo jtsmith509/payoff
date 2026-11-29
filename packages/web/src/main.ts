@@ -373,10 +373,11 @@ function rosterFile(): HTMLElement {
         r.alignment ? h('span', { class: `chip ${r.alignment}` }, r.alignment) : null,
         r.age !== undefined ? h('span', { class: 'note' }, `age ${r.age}`) : null,
         r.status !== 'active' ? h('span', { class: 'chip heel' }, r.status) : null),
+      r.legalName && !nameOf(r.id).includes(r.legalName) ? h('p', { class: 'note legal' }, `Real name ${r.legalName}`) : null,
       h('p', { class: 'note' }, `ring ${grade(r.est.physicality)} · talk ${grade(r.est.storytelling)} · look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
         r.record ? h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, ` · ${r.record === 'reliable' ? 'reliable record' : r.record === 'trouble' ? 'trouble record' : 'mixed record'}`) : null),
       feudOf.has(r.id) ? h('p', { class: 'note' }, `Feud: ${feudOf.get(r.id)}`) : null))),
-    h('p', { class: 'note' }, 'Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked.'));
+    h('p', { class: 'note' }, 'Wrestlers are billed under their ring names; your office knows the real ones. Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked.'));
 }
 
 function booksFile(): HTMLElement {

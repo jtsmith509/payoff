@@ -78,7 +78,10 @@ export type WrestlerStatus = 'prospect' | 'active' | 'suspended' | 'retired' | '
 export interface WrestlerState {
   /** The character's ID. */
   readonly id: string;
+  /** His legal name (on the office's records). */
   readonly name: string;
+  /** The name he's billed under, from the naming generator (D118); absent on worlds made before ring names. */
+  readonly ringName?: string;
   readonly alignment: Alignment;
   readonly grades: WrestlerGrades;
   /** Standing rating, ≥ 0 (spec §1.2, §6.5). */

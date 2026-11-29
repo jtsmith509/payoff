@@ -55,8 +55,10 @@ export interface BookerView {
 
 export interface OwnerRosterEntry {
   readonly id: string;
-  /** His ring name (public), so a prospect who arrived this week can be named (D114). */
+  /** The name he's billed under (public), so a prospect who arrived this week can be named (D114, D118). */
   readonly name?: string;
+  /** His legal name, when the ring name hides or changes it: the office knows who is under the mask (D118). */
+  readonly legalName?: string;
   /** Public details for the owner's roster file (I113): his side (none yet for a prospect), billed age, and his record's band (O89). */
   readonly alignment?: Alignment;
   readonly age?: number;

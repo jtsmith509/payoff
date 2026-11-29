@@ -202,8 +202,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
     const items = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
-    const row = items.find((t) => /Walt Sutter vs Mike Zeller|Mike Zeller vs Walt Sutter/.test(t)) ?? '';
-    check(/Old enough for a blowoff/.test(row) && /this Saturday's big show/.test(row), `week 51, territory 7: Walt Sutter vs Mike Zeller is ready for this Saturday (${row.slice(0, 120)})`);
+    const row = items.find((t) => /Walt Sutter vs Doctor Zeller|Doctor Zeller vs \S+ Walt Sutter/.test(t)) ?? '';
+    check(/Old enough for a blowoff/.test(row) && /this Saturday's big show/.test(row), `week 51, territory 7: "Smilin'" Walt Sutter vs Doctor Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
+    await page.click('#tab-roster');
+    const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^Doctor Zeller/.test(t)) ?? '';
+    check(/Real name Mike Zeller/.test(roster), `week 51, territory 7: the Roster file bills Doctor Zeller and gives his real name (${roster.slice(0, 120)})`);
     await ctx.close();
   }
 
