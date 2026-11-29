@@ -154,3 +154,13 @@ Two independent letter grades for each town's crowd, on the usual scale (the des
 - Both drift slowly: with the era (1950s crowds mostly mark; Smart rises in later eras), and with what the promotion feeds them (a diet of angles and screwy finishes, or of long, clean matches).
 - *Ties:* crowd fatigue by era (item 11: Smart crowds tire of repeats faster), promotion reputation (item 10: a Smart crowd sees through hype), exposure of the business (D104, G7: lowers Mark), the town and venue grades (item 8), and media (item 12: the critic writes for Smart fans).
 - *Still to decide:* the starting grades for each town and era, the exact effects and their sizes, how fast they drift, and how the player learns them (likely as fallible estimates, D99 B4).
+
+## 17. Difficulty and the owner's character creation (raised 2026-11-29; extends D102 E6)
+
+Difficulty may also shape how the player builds their owner. Character points count as a resource, so this fits the ruling that difficulty affects resources only (E6), with separate leaderboards. Ideas to choose from:
+- **How many points** to spread across the owner's grades (Talent Evaluation, Negotiation, Promotion, Financial Mgmt, Locker Room Leadership): generous on Easy, scarce on Hard.
+- **Initial maximums:** a cap on any one grade at the start, so Hard can't open with a 90 negotiator.
+- **Something else:** the floor for untouched grades; how fast grades grow with years in business; whether the archetype is chosen or drawn; how many rerolls of the drawn traits.
+- *Why it matters:* owner skill now moves the books (O102). Negotiation and Financial Mgmt decide whether a weak owner folds (D107, D108), so the point budget is a real difficulty lever.
+- *Ties:* starting cash by difficulty (T8: harder difficulties can start leaner), the playable owner prototype (D102), and the scoring leaderboards.
+- *Still to decide:* which levers, their values per difficulty, and whether hidden traits stay hidden from the player at creation.
