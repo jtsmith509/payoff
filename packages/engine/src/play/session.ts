@@ -9,6 +9,7 @@ import type { RefusalSituation } from '../ai/backstage';
 import type { RecoveryPlan, RefusalResponse } from '../sim/refusal';
 import { DEFAULT_HOOKS, type SimHooks } from '../sim/hooks';
 import { tick, type TickResult } from '../sim/tick';
+import { DecisionRejected } from '../sim/errors';
 
 /**
  * The playable owner (D102): one week per turn. The player owns the owner's decisions; the AI booker proposes every
@@ -16,8 +17,9 @@ import { tick, type TickResult } from '../sim/tick';
  *
  * A week is played by replay, the same deterministic way `sim incident` captures a decision: `stepWeek` runs the tick
  * with the answers given so far; the first decision without an answer stops it and is returned with the AI's own
- * proposal. `tick` is pure, so every replay reaches the same decision with the same information. The AI's proposal is
- * always computed (the booker draws from the `ai` stream), so a player's answer never shifts the random streams.
+ * proposal. `tick` is pure, so a replay with the same answers reaches the same decision with the same information. The AI's
+ * proposal is always computed (the booker draws from the `ai` stream). Different answers may legitimately draw differently
+ * later in the week (paying off a refusal and changing a finish use the refusal stream differently).
  */
 
 export type Decision =
@@ -36,7 +38,10 @@ export interface WeekAnswers {
 
 export type StepResult =
   | { readonly kind: 'decision'; readonly decision: Decision }
+  /** The engine refused one of the player's answers: `key` names the decision to change (D114). */
   | { readonly kind: 'invalid'; readonly key: string; readonly message: string }
+  /** Something went wrong that no answer caused: a simulation fault, reported as such. */
+  | { readonly kind: 'error'; readonly message: string }
   | { readonly kind: 'done'; readonly result: TickResult };
 
 export const refusalKey = (s: RefusalSituation): string => `refusal:${s.matchId}:${s.wrestlerId}`;
@@ -49,40 +54,35 @@ class NeedDecision extends Error {
 }
 
 /** The hooks a played week runs with: the real systems, except that the player's decisions come from `answers`. */
-export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS): { hooks: SimHooks; lastKey: () => string | null } {
-  let last: string | null = null;
+export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS): { hooks: SimHooks } {
   const hooks: SimHooks = {
     ...base,
     recoveryDecision: (input) => {
       const proposal = base.recoveryDecision(input);
       const key = recoveryKey(input.incident);
-      last = key;
       const a = answers.recoveries?.[key];
       if (!a) throw new NeedDecision({ kind: 'recovery', key, view: input.view, incident: input.incident, items: input.items, proposal });
       return a;
     },
     ownerDecisions: (input) => {
       const proposal = base.ownerDecisions(input);
-      last = 'owner';
       if (!answers.owner) throw new NeedDecision({ kind: 'owner', key: 'owner', view: input.view, proposal });
       return answers.owner;
     },
     bookCards: (input) => {
       const proposal = base.bookCards(input); // always drawn, so the ai stream advances the same way
-      last = 'cards';
       if (!answers.cards) throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal });
       return answers.cards;
     },
     refusalResponse: (input) => {
       const proposal = base.refusalResponse(input);
       const key = refusalKey(input.situation);
-      last = key;
       const a = answers.refusals?.[key];
       if (!a) throw new NeedDecision({ kind: 'refusal', key, view: input.view, situation: input.situation, proposal });
       return a;
     },
   };
-  return { hooks, lastKey: () => last };
+  return { hooks };
 }
 
 /**
@@ -90,13 +90,13 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
  * the engine rejected (with the key it belongs to, so the player can change it), or the finished week.
  */
 export function stepWeek(world: World, c: Constants, answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS): StepResult {
-  const { hooks, lastKey } = playerHooks(answers, base);
+  const { hooks } = playerHooks(answers, base);
   try {
     return { kind: 'done', result: tick(world, { constants: c, hooks }) };
   } catch (e) {
     if (e instanceof NeedDecision) return { kind: 'decision', decision: e.decision };
-    const message = e instanceof Error ? e.message : String(e);
-    return { kind: 'invalid', key: lastKey() ?? 'week', message };
+    if (e instanceof DecisionRejected) return { kind: 'invalid', key: e.key, message: e.message };
+    return { kind: 'error', message: e instanceof Error ? e.message : String(e) };
   }
 }
 

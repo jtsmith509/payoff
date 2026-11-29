@@ -1,0 +1,58 @@
+/**
+ * The page's week report and ringside critic (D113, D114): estimates per show night, names from the world after the
+ * week, cancellations, and unrated matches.
+ */
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { criticStars, matchLine, nameIn, weekReport } from '../src/report';
+
+const C = loadPinnedConstants();
+const { world: start } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
+
+function play(world: World, base: SimHooks = DEFAULT_HOOKS, owner?: (p: import('@payoff/engine').OwnerDecisions) => import('@payoff/engine').OwnerDecisions): TickResult {
+  let a: WeekAnswers = {};
+  for (let guard = 0; guard < 30; guard++) {
+    const s = stepWeek(world, C, a, base);
+    if (s.kind === 'done') return s.result;
+    if (s.kind !== 'decision') throw new Error(s.message);
+    const d = s.decision;
+    a = d.kind === 'owner' ? { ...a, owner: owner ? owner(d.proposal) : d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
+      : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } } : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+  }
+  throw new Error('too many decisions');
+}
+
+describe('the ringside critic', () => {
+  it('is deterministic, on quarter stars within 0–5, and judges each night of a loop match on its own', () => {
+    expect(criticStars(2, '40/Mon/M1', 3.1)).toBe(criticStars(2, '40/Mon/M1', 3.1));
+    const nights = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => criticStars(2, `40/${d}/C40-L-6`, 3.1));
+    expect(new Set(nights).size).toBeGreaterThan(1);
+    for (const x of [...nights, criticStars(1, 'x', 0), criticStars(1, 'y', 5)]) { expect(x * 4).toBe(Math.round(x * 4)); expect(x).toBeGreaterThanOrEqual(0); expect(x).toBeLessThanOrEqual(5); }
+  });
+
+  it('leaves an unrated match unrated', () => {
+    const e = { id: 'E1', week: 40, day: 'Mon', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: ['A', 'B'], payload: { matchId: 'M', position: 'main', winnerId: null, finish: 'no_contest', minutes: 10, starsRaw: null, starsDisplay: null, offenders: ['A'], booked: { blowoff: false } } } as unknown as SimEvent;
+    const m = matchLine(start, e, 2);
+    expect(m.critic).toBeNull();
+    expect(m.official).toBeNull();
+    expect(m.broken).toBe(true);
+  });
+});
+
+describe('the week\'s report', () => {
+  it('names a wrestler signed this week from the world after it', () => {
+    const s = stepWeek(start, C, {});
+    if (s.kind !== 'decision' || s.decision.kind !== 'owner' || !s.decision.view.pool.length) throw new Error('expected a prospect pool');
+    const id = s.decision.view.pool[0]!.id;
+    const r = play(start, DEFAULT_HOOKS, (p) => ({ ...p, hire: id, release: null }));
+    expect(nameIn(r.world, id)).not.toBe(id);
+    expect(weekReport(start, r).nights.length).toBeGreaterThan(0);
+  });
+
+  it('lists shows cancelled for want of wrestlers', () => {
+    const everyoneHurt: SimHooks = { ...DEFAULT_HOOKS, rollInjuries: (ctx) => (ctx.night.day === 'Mon' ? ctx.match.wrestlers.map((wrestlerId) => ({ wrestlerId, drop: 16 })) : []), chooseSubstitute: () => null };
+    const rep = weekReport(start, play(start, everyoneHurt));
+    expect(rep.cancelled.length).toBeGreaterThan(0);
+  });
+});

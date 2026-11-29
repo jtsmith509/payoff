@@ -6,17 +6,17 @@
 /* Layout: a promoter's office: a fight-poster masthead over the desk (the decision in front of you) and the side files (inbox, roster). */
 :root {
   --paper: #eceee8; --panel: #f8f9f5; --ink: #1d2331; --muted: #586072; --rule: #c7ccc2;
-  --accent: #b83d2a; --accent-ink: #fff; --gold: #9a7414; --good: #2c7a4b; --bad: #b0372f; --chip: #e1e5dc;
+  --accent: #b03a27; --accent-ink: #fff; --gold: #7a5a0c; --good: #1d6a3e; --bad: #a8322a; --chip: #e1e5dc; --control: #858d80;
   --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --paper: #131720; --panel: #1b2130; --ink: #e6e8ee; --muted: #9ba3b4; --rule: #2d3547;
-  --accent: #e0644d; --accent-ink: #160b08; --gold: #e2b955; --good: #5fbf86; --bad: #ef7a6e; --chip: #252d3f; color-scheme: dark } }
+  --accent: #e0644d; --accent-ink: #160b08; --gold: #e2b955; --good: #5fbf86; --bad: #ef7a6e; --chip: #252d3f; --control: #5d6880; color-scheme: dark } }
 :root[data-theme="dark"] {
   --paper: #131720; --panel: #1b2130; --ink: #e6e8ee; --muted: #9ba3b4; --rule: #2d3547;
-  --accent: #e0644d; --accent-ink: #160b08; --gold: #e2b955; --good: #5fbf86; --bad: #ef7a6e; --chip: #252d3f; color-scheme: dark }
+  --accent: #e0644d; --accent-ink: #160b08; --gold: #e2b955; --good: #5fbf86; --bad: #ef7a6e; --chip: #252d3f; --control: #5d6880; color-scheme: dark }
 body { background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
 * { box-sizing: border-box; }
 .wrap { max-width: 1120px; margin: 0 auto; padding-block: 16px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
@@ -30,10 +30,11 @@ p { margin: 0; }
 button, select, input { font: inherit; color: inherit; }
 button { cursor: pointer; border: 1.5px solid var(--ink); background: var(--panel); padding: 8px 14px; border-radius: 3px; font-weight: 600; }
 button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-button.ghost { border-color: var(--rule); }
+button.ghost { border-color: var(--control); }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-select, input[type="number"] { background: var(--panel); border: 1.5px solid var(--rule); border-radius: 3px; padding: 6px 8px; max-width: 100%; }
+select, input[type="number"] { background: var(--panel); border: 1.5px solid var(--control); border-radius: 3px; padding: 6px 8px; max-width: 100%; }
+input[type="checkbox"] { accent-color: var(--accent); width: 1.05em; height: 1.05em; }
 input[type="number"] { width: 7.5em; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .stack { display: grid; gap: 12px; }
@@ -72,7 +73,15 @@ input[type="number"] { width: 7.5em; }
 .error { color: var(--bad); font-weight: 600; }
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1.5px solid var(--rule); }
 .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
-.tabs button[aria-selected="true"] { border-bottom-color: var(--accent); }
+.tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); }
+.note.good { color: var(--good); }
+.advice { margin: 0; border-left: 4px solid var(--gold); padding: 6px 0 6px 14px; display: grid; gap: 6px; }
+.advice p:first-child { font-size: 16px; font-style: italic; }
+.advice button { justify-self: start; }
+fieldset { border: 1px solid var(--rule); border-radius: 4px; padding: 12px; margin: 0; }
+legend { padding: 0 6px; }
+h2[tabindex]:focus { outline: none; }
+h2[tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
 .list { display: grid; gap: 10px; }
 .item { border-left: 3px solid var(--rule); padding-left: 10px; }
 .item .mast { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }

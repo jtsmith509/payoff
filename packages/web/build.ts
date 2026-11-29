@@ -25,4 +25,6 @@ const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
 const page = shell.replace('<!-- SCRIPT -->', () => `<script>${js}</script>`);
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
-console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB)`);
+// A standalone copy for opening the build locally: the publisher adds the document skeleton and viewport; this does the same.
+writeFileSync(join(here, 'dist/payoff-preview.html'), `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n${page}\n</body></html>\n`);
+console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB) and dist/payoff-preview.html`);

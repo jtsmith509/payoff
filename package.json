@@ -16,7 +16,8 @@
     "check:docs": "tsx packages/cli/src/gen-docs.ts --check",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs",
     "sim": "tsx packages/cli/src/sim.ts",
-    "build:web": "pnpm --filter @payoff/web build"
+    "build:web": "pnpm --filter @payoff/web build",
+    "test:web": "pnpm build:web && NODE_PATH=$(npm root -g) node packages/web/test-browser/smoke.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

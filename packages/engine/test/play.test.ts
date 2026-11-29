@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, RULESET_VERSION, ROAD_TO_DECEMBER, STANDARD_SCENARIO, autoWeek, judgeRoadToDecember, startRoadToDecember, stepWeek, worldHash,
+  ENGINE_VERSION, RULESET_VERSION, ROAD_TO_DECEMBER, STANDARD_SCENARIO, autoWeek, calendarWeek, judgeRoadToDecember, startRoadToDecember, stepWeek, worldHash,
   type Decision, type SimEvent, type WeekAnswers, type World,
 } from '../src';
 
@@ -89,5 +89,94 @@ describe('Road to December', () => {
     expect(v.goals.map((g) => g.id)).toEqual(['blowoff', 'house', 'cash']);
     expect(v.won).toBe(v.goals.every((g) => g.met));
     expect(judgeRoadToDecember(scenario, start, []).finished).toBe(false);
+  });
+});
+
+// ---- Codex review of the playable owner (D114) ----
+
+import { bookerRecoveryAdvice, bookerRefusalAdvice, DEFAULT_HOOKS, resolveMatchModel, type SimHooks } from '../src';
+
+/** Answers for every decision but cards, accepting proposals; the cards come from `cards`. */
+function untilCards(world: World, edit: (p: import('../src').WeekCards) => import('../src').WeekCards, base: SimHooks = DEFAULT_HOOKS) {
+  let answers: WeekAnswers = {};
+  for (let guard = 0; guard < 30; guard++) {
+    const s = stepWeek(world, C, answers, base);
+    if (s.kind !== 'decision') return s;
+    const d = s.decision;
+    answers = d.kind === 'cards' ? { ...answers, cards: edit(d.proposal) } : d.kind === 'owner' ? { ...answers, owner: d.proposal }
+      : d.kind === 'refusal' ? { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } } : { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+  }
+  throw new Error('too many decisions');
+}
+
+describe('rejections name their own decision; faults are not the player\'s (D114)', () => {
+  it('an impossible hire comes back against the office decision', () => {
+    const s0 = stepWeek(start, C, {});
+    if (s0.kind !== 'decision' || s0.decision.kind !== 'owner') throw new Error('expected the owner decision');
+    const r = stepWeek(start, C, { owner: { ...s0.decision.proposal, hire: 'NOBODY' } });
+    expect(r.kind === 'invalid' && r.key).toBe('owner');
+  });
+
+  it('a fault in the simulation is reported as an error, not blamed on an answer', () => {
+    const broken: SimHooks = { ...DEFAULT_HOOKS, resolveMatch: () => { throw new Error('resolver fault'); } };
+    const r = untilCards(start, (p) => p, broken);
+    expect(r.kind).toBe('error');
+    expect(r.kind === 'error' && r.message).toMatch(/resolver fault/);
+  });
+
+  it('only a running feud built at least BLOWOFF_MIN_WEEKS can be blown off', () => {
+    let w = start;
+    while (!calendarWeek(w.week + 1).isBigShowWeek) w = autoWeek(w, C).world; // week 43, October's big show
+    // Trade wrestlers between the first two bouts: the new pairs have no feud, and one is marked as a blowoff.
+    const r = untilCards(w, (p) => {
+      const big = p.big!;
+      const [m0, m1] = big.matches as [import('../src').MatchBooking, import('../src').MatchBooking];
+      const a = { ...m0, wrestlers: [m0.wrestlers[0], m1.wrestlers[1]] as [string, string], plannedWinner: m0.wrestlers[0], blowoff: true };
+      const { blowoff: _b, ...b0 } = m1;
+      const b = { ...b0, wrestlers: [m1.wrestlers[0], m0.wrestlers[1]] as [string, string], plannedWinner: m1.wrestlers[0] };
+      return { ...p, big: { ...big, matches: [a, b, ...big.matches.slice(2)] } };
+    });
+    expect(r.kind === 'invalid' && r.key).toBe('cards');
+    expect(r.kind === 'invalid' && r.message).toMatch(/only a running feud can be blown off/);
+  });
+});
+
+describe('a broken finish reaches the owner the next week, and his answer replays (D114)', () => {
+  it('forced in week 40, decided in week 41 with the booker\'s plan', () => {
+    let forced = false;
+    const forcing: SimHooks = { ...DEFAULT_HOOKS, resolveMatch: (ctx) => {
+      if (!forced && ctx.position === 'main') { forced = true; return resolveMatchModel({ ...ctx, forcedFinish: { wrestlerId: ctx.match.wrestlers.find((id) => id !== ctx.match.plannedWinner)!, cooperate: false } }); }
+      return resolveMatchModel(ctx);
+    } };
+    const w41 = autoWeek(start, C, forcing).world;
+    let answers: WeekAnswers = {};
+    let saw = false;
+    for (let guard = 0; guard < 30; guard++) {
+      const s = stepWeek(w41, C, answers);
+      if (s.kind === 'done') break;
+      if (s.kind !== 'decision') throw new Error(s.kind === 'invalid' || s.kind === 'error' ? s.message : 'unexpected');
+      const d = s.decision;
+      if (d.kind === 'recovery') {
+        saw = true;
+        const advice = bookerRecoveryAdvice(d.incident);
+        const again = stepWeek(w41, C, { ...answers, recoveries: { ...answers.recoveries, [d.key]: advice.plan } });
+        expect(again.kind === 'invalid').toBe(false);
+        answers = { ...answers, recoveries: { ...answers.recoveries, [d.key]: advice.plan } };
+      } else answers = d.kind === 'owner' ? { ...answers, owner: d.proposal } : d.kind === 'cards' ? { ...answers, cards: d.proposal } : { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } };
+    }
+    expect(forced).toBe(true);
+    expect(saw).toBe(true);
+  });
+});
+
+describe('the booker\'s advice reads only the public record (D114)', () => {
+  const s = { wrestlerId: 'A', opponentId: 'B', matchId: 'M', cardKind: 'loop' as const, finish: 'clean' as const, stakes: 0.3, doBusiness: 45, starPower: 3, payoffCost: 50_000, expectedGate: 300_000 };
+  it('two wrestlers in the same reliability band get the same advice, whatever the number behind it', () => {
+    expect(bookerRefusalAdvice({ ...s, doBusiness: 41 }, C)).toEqual(bookerRefusalAdvice({ ...s, doBusiness: 59 }, C));
+    expect(bookerRefusalAdvice({ ...s, doBusiness: 5 }, C)).toEqual(bookerRefusalAdvice({ ...s, doBusiness: 39 }, C));
+  });
+  it('cheap peace is bought; a trouble record at the tentpole gets the finish changed', () => {
+    expect(bookerRefusalAdvice({ ...s, payoffCost: 20_000 }, C).suggests).toBe('pay');
+    expect(bookerRefusalAdvice({ ...s, cardKind: 'tentpole', doBusiness: 20 }, C).suggests).toBe('change_finish');
   });
 });
