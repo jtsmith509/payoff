@@ -405,14 +405,14 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#new-game');
     const fresh0 = { cont: !!(await page.$('#continue')), primary: await page.getAttribute('#new-game', 'class'), text: await page.textContent('.title-screen'),
       inView: await page.$eval('#new-game', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), width: await page.evaluate(() => document.documentElement.scrollWidth) };
-    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Run a wrestling territory in the 1950s\./.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
+    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Own the promotion\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
     const setup = { focus: await page.evaluate(() => document.activeElement?.id), checked: await page.isChecked('#scenario-road-to-december'), territory: await page.textContent('#territory-choice'),
       badge: await page.textContent('#scenario-badge'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Standard/.test(setup.difficulty) && victory === 3 && setup.width <= 390,
+    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Standard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
       `${scheme}: New Game focuses its heading, preselects Road to December (Beta scenario) with territory 2 and Standard, and lists three victory conditions (${JSON.stringify(setup)})`);
     await page.click('#advanced summary');
     await page.fill('#seed', '9');

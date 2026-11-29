@@ -302,6 +302,11 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *The suggested playtest:* book one match on each October and November big show and two at the tentpole, then see whether those four choices shape the season.
 - *Tests:* engine tests cover feud options and grades, a suggestion that keeps a chosen pair, completion around a locked 24-minute blowoff that the engine accepts, squeezing, a card that can't fit and its working fix, and wrestlers running out. Browser checks cover the brief's tentpole session end to end, the conflict note on a busy feud, the primary action on a big show, approval waiting while building, and an overlong loop card's fix.
 
+**D123. The title is for the game; eras belong to scenarios** (the designer: the landing page is for Payoff, not the 1950s; Road to December happens to be set in the 1950s, and other scenarios will explore other eras).
+- *Title:* no era. The line under PAYOFF reads "Own the promotion. Book the cards. Make the night pay off." The page title is "Payoff".
+- *New Game:* a scenario selector and a difficulty selector. Each scenario carries its own era and span. Road to December reads "The 1950s · Beta scenario" in the list and "Beta scenario · The 1950s · October to December, year one" in the detail pane.
+- *Difficulty:* a selector backed by a list of presets (`DIFFICULTIES`). Standard is the only preset with defined effects, so it is the only choice, with "More difficulty levels arrive once their effects are defined." Presets slot in as list entries once their effects are set; D120's labelled setting becomes this selector. The verdict's Replay line names the chosen difficulty.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
