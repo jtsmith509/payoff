@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `6d3cd6e1ab3dacde29c021ab3b7f33dd576997180e2bf7c890a4f0f2699531e7`
+Constants hash: `d577725c54f32cf357bbd7a689efa31a6ec3ee716e07764b59652ff0dd2ad9fc`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -147,7 +147,7 @@ Constants hash: `6d3cd6e1ab3dacde29c021ab3b7f33dd576997180e2bf7c890a4f0f2699531e
 | `ROSTER_TARGET_EXPANSIONIST` | 14 | 7.1 (O58) |  | [0, 60] integer | Roster target for an aggressively hiring Expansionist. |
 | `BLOWOFF_MIN_WEEKS` | 4 weeks | 7.2 (O61) |  | [1, 52] integer | A program blows off at the next big show once it has built at least this many weeks. |
 | `EVENT_BUZZ_K` | 0.02 | 7.2 (O103) | [CAL] | [0, 1] | Buzz a build week's event promotion adds in the tentpole town: K × ln(1 + weekly spend/PROMO_BASE) × trust. |
-| `EVENT_PROD_SCALE` | 6500 $ | 7.2 (O103) | [CAL] | [1, 10000000] | Event production spend at which the tentpole lift reaches 63% of its ceiling: × (1 + (TENTPOLE_OCCASION_MULT − 1) × (1 − e^(−spend/scale))). |
+| `EVENT_PROD_SCALE` | 10000 $ | 7.2 (O103) | [CAL] | [1, 10000000] | Event production spend at which the tentpole lift reaches 63% of its ceiling: × (1 + (TENTPOLE_OCCASION_MULT − 1) × (1 − e^(−spend/scale))). |
 | `EVENT_PROMO_NIGHT_SHARE` | 0.5 | 7.2 (O103) | [CAL] | [0, 1] | Share of the event promotion budget spent on the tentpole night; the rest is spread over the build weeks as buzz. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |

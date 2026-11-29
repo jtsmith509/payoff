@@ -116,7 +116,7 @@ export const occasionEntry = defineEntry<{ production: number }, number>({
   compute: ({ production }, c: Constants) => occasionLift(production, c),
   boundaryCases: [
     { input: { production: 0 }, expected: 1, note: 'no production budget: no lift' },
-    { input: { production: 6500 }, expected: (x) => Math.abs(x - (1 + 0.3 * (1 - Math.exp(-1)))) < 1e-12, note: '$6,500 (the scale): 63% of the way to ×1.3' },
+    { input: { production: 10000 }, expected: (x) => Math.abs(x - (1 + 0.3 * (1 - Math.exp(-1)))) < 1e-12, note: '$10,000 (the scale): 63% of the way to ×1.3 (retuned from $6,500 with the sellout rule, O104)' },
     { input: { production: 1e9 }, expected: (x) => Math.abs(x - 1.3) < 1e-9, note: 'a fortune buys no more than the ceiling' },
   ],
 });

@@ -300,7 +300,7 @@ A new override needs the designer's confirmation and a version bump of this file
 - *The roster floor:* below `ROSTER_FLOOR_HARD` (8) active wrestlers the AI owner always hires. Below `ROSTER_FLOOR` (10) he hires only if he isn't losing money or has `FLOOR_RUNWAY_WEEKS` (8) weeks of recurring outflow in cash. He still never releases below `ROSTER_FLOOR`.
 - *The talent's share of the gate:* pool = gate × min(`PAYOFF_SHARE_CAP` (0.75), PAYOFF_PCT × the Negotiation factor). The validator requires `PAYOFF_PCT_HIGH` ≤ the cap.
 - *Buzz:* the event budget's build-week buzz is added before the one clamp to [−1, 1].
-- *AI budgets after a sellout:* if the promotion's last tentpole sold out, the AI keeps `EVENT_SELLOUT_PROMO_KEEP` (0.5) of its promotion share and moves the rest to production. The promotion remembers its last tentpole's crowd.
+- *AI budgets after a sellout:* if the promotion's last tentpole sold out, the AI keeps `EVENT_SELLOUT_PROMO_KEEP` (0.5) of its promotion share and moves the rest to production. The promotion remembers its last tentpole's crowd. To offset the extra production, `EVENT_PROD_SCALE` became $10,000 (T10).
 - *Measures:* the career median and p90 come from the controlled aging test (2,000 school recruits, 5 nights a week of 12-minute matches, aging, wear and injuries only). Weak owners' folds are targeted at ≤ 10% in years 1–2 and 20–50% in years 3–15. Event-budget adoption counts years that reached the commitment week. Promise gaps are reported by show kind and spend.
 
 ## Amendment to the brief's worked week (§3a)
