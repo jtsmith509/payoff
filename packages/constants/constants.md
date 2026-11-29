@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed1`
+Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644a`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -47,7 +47,7 @@ Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed
 | `FIVE_STAR_DISPLAY_THRESHOLD` | 4.875 | 4.8 (O10) |  | [0, 5] | Unrounded stars at which a match displays as 5★ and counts as a five-star match. |
 | `STAR_MID` | 0.68 | 4.8 (O85) | [CAL] | [0, 10] | Match quality M_out at the midpoint of the star curve (2.65★). |
 | `STAR_WIDTH` | 0.4 | 4.8 (O85) | [CAL] | [0.001, 10] | Width of the star curve: smaller is steeper. |
-| `TENTPOLE_OCCASION_MULT` | 1.3 | 4.8 (O98) | [CAL] | [1, 3] | The annual tentpole lifts its matches' quality (the big-night crowd and the extra production budget, spec §5). |
+| `TENTPOLE_OCCASION_MULT` | 1.3 | 4.8 (O103) | [CAL] | [1, 3] | The ceiling of the tentpole's quality lift: production spend from the event budget approaches it with diminishing returns. |
 | `DOUBLE_CROSS_D0` | -0.5 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the double-cross logit after a called bluff. |
 | `MONEY_MAN_PAYOFF_GATE_SHARE` | 0.1 | 4.12 (O68) |  | [0, 10] | A Money Man pays off a refuser when the payoff is at most this share of the gate the match's card is expected to draw this week. |
 | `REFUSAL_R0` | -3.75 | 4.12 (O86) | [CAL] | [-20, 5] | Intercept of the backstage refusal logit. |
@@ -106,6 +106,13 @@ Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed
 | `POP_BUZZ_WEIGHT` | 1.5 | 5.8 | [CAL] | [0, 100] | Weekly popularity change per unit of buzz. |
 | `POP_NOISE` | 0.2 | 5.8 | [CAL] | [0, 10] | Standard deviation of the weekly popularity noise. |
 | `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
+| `REP_CROWD` | 0.05 | 5.8 (O103) | [CAL] | [0, 1] | Demand in a town × (1 + REP_CROWD × (reputation − 50)/50). |
+| `REP_GAIN_SHARE` | 0.3 | 5.8 (O103) | [CAL] | [0, 1] | Beating the promise earns this share of what missing it by as much costs. |
+| `REP_K` | 1 | 5.8 (O103) | [CAL] | [0, 100] | Reputation points per star of shortfall, per unit of √(promotion spend/PROMO_BASE). |
+| `REP_PROMISE_BASE` | 1.6 ★ | 5.8 (O103) | [CAL] | [0, 5] | Stars a show with no promotion and a plain card promises (promotion reputation, D109). |
+| `REP_PROMISE_CARD` | 0.5 ★ | 5.8 (O103) | [CAL] | [0, 5] | Stars promised per unit of ln(advertised appeal/2), the plain card's appeal. |
+| `REP_PROMISE_PER_LOG` | 0.3 ★ | 5.8 (O103) | [CAL] | [0, 5] | Stars promised per unit of ln(1 + promotion spend/PROMO_BASE). |
+| `REP_REVERSION` | 0.03 | 5.8 (O103) | [CAL] | [0, 1] | Weekly reversion of every town's reputation toward 50. |
 | `DB_FINISH_MULT` | 10 | 6.3 | [CAL] | [0, 100] | How many times the finish counts in coop_public, relative to its phase weight. |
 | `DB_RATE` | 0.001 | 6.3 (O86) | [CAL] | [0, 1] | Share of the gap to 100 × coop_public that Do Business closes per match (× audience weight). |
 | `AGE_ACCEL` | 0.0009 | 6.4 (O101) | [CAL] | [0, 0.01] | How fast aging wears Longevity past AGE_ACCEL_FROM: × (age − AGE_ACCEL_FROM)^1.5 a week (spec 0.0015). |
@@ -118,6 +125,14 @@ Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed
 | `TAU_BIG` | 0.015 | 6.5 | [CAL] | [0, 1] | Share transferred by a clean big-show or tentpole loss. |
 | `TAU_LOOP` | 0.003 | 6.5 | [CAL] | [0, 1] | Share of the loser's Star Power transferred by a clean loop-match loss (before the upset factor). |
 | `WIN_BONUS` | 0.2 | 6.5 | [CAL] | [0, 10] | Extra Star Power for a decisive winner, as a share of his match gain. |
+| `EVENT_PROD_SHARE_EXPANSIONIST` | 0.5 | 7.1 (O103) |  | [0, 1] | Share of an AI Expansionist's event budget put into production. |
+| `EVENT_PROD_SHARE_MONEY_MAN` | 0.5 | 7.1 (O103) |  | [0, 1] | Share of an AI Money Man's event budget put into production. |
+| `EVENT_PROD_SHARE_OLD_SCHOOLER` | 0.75 | 7.1 (O103) |  | [0, 1] | Share of an AI Old-Schooler's event budget put into production (the rest is promotion). |
+| `EVENT_PROD_SHARE_SHOWMAN` | 0.4 | 7.1 (O103) |  | [0, 1] | Share of an AI Showman's event budget put into production. |
+| `EVENT_SPEND_SHARE_EXPANSIONIST` | 0.013 | 7.1 (O103) | [CAL] | [0, 1] | An AI Expansionist's event budget as a share of his spare cash. |
+| `EVENT_SPEND_SHARE_MONEY_MAN` | 0.0065 | 7.1 (O103) | [CAL] | [0, 1] | An AI Money Man's event budget as a share of his spare cash. |
+| `EVENT_SPEND_SHARE_OLD_SCHOOLER` | 0.016 | 7.1 (O103) | [CAL] | [0, 1] | An AI Old-Schooler's event budget as a share of his spare cash (cash above his buffer): rich promotions go bigger. |
+| `EVENT_SPEND_SHARE_SHOWMAN` | 0.024 | 7.1 (O103) | [CAL] | [0, 1] | An AI Showman's event budget as a share of his spare cash. |
 | `OWNER_BUFFER_WEEKS_EXPANSIONIST` | 8 weeks | 7.1 (O58) |  | [0, 104] | Cash buffer, in weeks of costs, for an Expansionist. |
 | `OWNER_BUFFER_WEEKS_MONEY_MAN` | 4 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, for a Money Man. |
 | `OWNER_BUFFER_WEEKS_OLD_SCHOOLER` | 12 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, below which an Old-Schooler releases a wrestler. |
@@ -126,6 +141,9 @@ Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed
 | `ROSTER_TARGET` | 12 | 7.1 |  | [0, 60] integer | The owner hires while the roster is below this. |
 | `ROSTER_TARGET_EXPANSIONIST` | 14 | 7.1 (O58) |  | [0, 60] integer | Roster target for an aggressively hiring Expansionist. |
 | `BLOWOFF_MIN_WEEKS` | 4 weeks | 7.2 (O61) |  | [1, 52] integer | A program blows off at the next big show once it has built at least this many weeks. |
+| `EVENT_BUZZ_K` | 0.02 | 7.2 (O103) | [CAL] | [0, 1] | Buzz a build week's event promotion adds in the tentpole town: K × ln(1 + weekly spend/PROMO_BASE) × trust. |
+| `EVENT_PROD_SCALE` | 6500 $ | 7.2 (O103) | [CAL] | [1, 10000000] | Event production spend at which the tentpole lift reaches 63% of its ceiling: × (1 + (TENTPOLE_OCCASION_MULT − 1) × (1 − e^(−spend/scale))). |
+| `EVENT_PROMO_NIGHT_SHARE` | 0.5 | 7.2 (O103) | [CAL] | [0, 1] | Share of the event promotion budget spent on the tentpole night; the rest is spread over the build weeks as buzz. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |

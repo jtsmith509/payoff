@@ -171,6 +171,10 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 - *Options:* two independent grades (recommended); one mark-to-smart scale; a mix of mark and smart fans in shares.
 - **Decision: two independent grades.** Mark scales how far heat, alignment and angles drive the draw and buzz. Smart scales how far match quality, finishes and repeats do. Both drift with the era and with what the promotion feeds the crowd. → BACKLOG item 16, scheduled after the event budget.
 
+**D111. The tentpole peak under the event budget** — T9. No budget setting met both peak targets: elite promotions hit a 5★ tentpole about 3.3 times as often as ordinary ones whatever the spend, and the targets (20–35% and under 5%) need 4 times. The dream-match booking (B1) changed nothing, because the booker's weekly pairings already are his strongest.
+- *Options:* retarget elite to 10–25% (recommended); let AI owners scale their spend with Prestige (the feedback Codex warned about); loosen ordinary to under 8%; leave both and fix via talent (B2).
+- **Decision: retarget elite to 10–25%.** A 5★ tentpole becomes a real achievement even for a top promotion (about one December in six or seven); ordinary promotions stay under 5%. → O103; T9.
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.
@@ -439,6 +443,23 @@ Codex audited the design and M1a against the territory era and against how infor
 ### Decided by the designer: step 13 items (2026-11-28)
 
 All four confirmed the provisional definitions as built.
+
+
+**T9. The event budget** (D98, D109, D111; 2026-11-29). Experiments on 40 seeds (rounds 1–4), then 100 (rounds 5–6), × 30 years. Targets: elite tentpole 5★ 20–35% (before D111), ordinary under 5%.
+- *Round 1 (AI spends a share of gate):* defaults (1% of gate for an Old-Schooler, ceiling ×1.3, scale $5k) gave elite 10.2% / ordinary 4.7%; ceiling ×1.2 2.2/1.3; scale $15k 5.8/1.0; no AI spend 4.7/0.1. Budgets scale with gate, and every promotion plays the same towns, so elite and ordinary spend alike.
+- *Round 2:* gate shares ×3 34.5/7.4 (competent profit $40k); adding 2% of spare cash 29.8/7.0; 5% of spare cash 31.8/10.9.
+- *Rounds 3–4 (spare cash only):* 3% 30.5/7.6; 1.5% 28.8/5.2; 1.0% 21.2/7.1; 1.25% 21.2/6.9; 1.5% with scale $6.5k 24.8/6.3. The ordinary peak sat near 6–7% at 40 seeds whatever the setting.
+- *Round 5 (100 seeds; archetype shares of spare cash, promise base 1.6):*
+
+  | Variant | Elite | Ordinary | Competent profit | Median budget | Reputation median (p10–p90) |
+  |---|---|---|---|---|---|
+  | **Shares 1.6/0.65/2.4/1.3%, scale $6.5k, ×1.3** | **15.3%** | **4.7%** | **$62k** | **$9.2k** | **50 (44–54)** |
+  | Same, ceiling ×1.25 | 12.1% | 4.2% | $65k | $9.3k | 50 (44–54) |
+  | Half shares, ×1.35 | 10.3% | 4.7% | $75k | $4.8k | 51 (44–54) |
+  | Half shares, ×1.3 | 9.4% | 3.0% | $75k | $4.8k | 51 (44–54) |
+
+- *Round 6 (B1, dream matches at the tentpole):* 15.3/4.6 with the chosen budget, 14.4/3.9 at ×1.25, 9.4/2.9 at half shares; with no AI budget 0.9/0.2. *Not adopted:* no effect, and removed.
+- *Chosen:* the round-5 defaults: `EVENT_SPEND_SHARE` 1.6% (Old-Schooler), 0.65% (Money Man), 2.4% (Showman), 1.3% (Expansionist) of spare cash; `EVENT_PROD_SHARE` 75/50/40/50%; `EVENT_PROD_SCALE` $6,500; `TENTPOLE_OCCASION_MULT` 1.3 as the ceiling; `EVENT_PROMO_NIGHT_SHARE` 0.5; `EVENT_BUZZ_K` 0.02; `REP_PROMISE_BASE` 1.6★ (2.0 left reputation sagging to a median of 41), `REP_PROMISE_PER_LOG` 0.3, `REP_PROMISE_CARD` 0.5, `REP_K` 1, `REP_GAIN_SHARE` 0.3, `REP_REVERSION` 0.03, `REP_CROWD` 0.05. The elite target became 10–25% (D111).
 
 **D81. Pass bands for qualitative targets** — §11.2 states several targets in words. **Decision:** as built.
 - "a few refusals per year per territory" = 1–6 a year;
@@ -1323,3 +1344,10 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Now meeting:* the career p90 (25.8 years; median 17.4), "other" recruits (16.3%), ordinary ≥ 4★ (2.24%), owner-priced occupancy (67.7% mature, 79.4% at launch), competent survival (57/61), weak owners folding (17 of 39, all between years 3 and 22; none in the first two years), and the elite tentpole peak (31.0%).
 - *Still missing:* the ordinary tentpole peak, 11.2% against < 5%. The flat ×1.3 occasion lift serves every promotion alike; the event budget (D98) replaces it.
 - *Note:* 2531 territory-years rather than 3000, because folded promotions stop.
+
+**I108. Recalibration on engine 0.11.0 (the December event budget and promotion reputation, O103).** 100 seeds × 30 years: 23 meet, 0 miss.
+- *The peak:* a 5★ match at 15.3% of elite tentpoles (target 10–25%, D111) and 4.7% of ordinary ones (under 5%). With no AI budget it nearly vanishes (0.9% elite in T9), so the event budget now makes the peak.
+- *Budgets:* committed in 90.6% of years; median $9,188 (p90 $31,026); by archetype, the median Showman spends $18,906, the Money Man $6,305.
+- *Reputation:* year-end median 50 (p10 44, p90 54), the same in the tentpole town.
+- *Unchanged:* careers (median 17.9, p90 25.7), competent survival (58/61), weak folds (16 of 39), and the rest.
+- *Code:* `econ/event.ts` (the production lift, the build weeks' buzz, promise vs delivery), `ai/owner.ts` (`eventBudgetPolicy`), the tick (commitment and payment, the frozen budget, each show's promise, the towns' reputation), and the draw (trust and the reputation demand multiplier). New ledger account and event `event_budget` (an office fact). Harness: `reputation` and `event_budget`, both reported.
