@@ -169,7 +169,7 @@ describe('a broken finish reaches the owner the next week, and his answer replay
   });
 });
 
-describe('the booker\'s advice reads only the public record (D114, D115)', () => {
+describe('the booker\'s advice reads only the public record (D114, I111)', () => {
   const s = { wrestlerId: 'A', opponentId: 'B', matchId: 'M', cardKind: 'loop' as const, finish: 'clean' as const, stakes: 0.3, doBusiness: 45, reliability: 'doubts' as const, starPower: 3, payoffCost: 50_000, expectedGate: 300_000 };
   it('reads the band, never the number behind it', () => {
     expect(bookerRefusalAdvice({ ...s, doBusiness: 0 }, C)).toEqual(bookerRefusalAdvice({ ...s, doBusiness: 100 }, C));
@@ -201,7 +201,7 @@ describe('the booker\'s advice reads only the public record (D114, D115)', () =>
   });
 });
 
-describe('the card boundary (D115)', () => {
+describe('the card boundary (I111)', () => {
   it('an unsupported finish or a non-numeric length is rejected against the cards, not run', () => {
     const bad = (edit: (m: import('../src').MatchBooking) => import('../src').MatchBooking) => untilCards(start, (p) => ({ ...p, loop: { ...p.loop, matches: [edit(p.loop.matches[0]!), ...p.loop.matches.slice(1)] } }));
     const f = bad((m) => ({ ...m, finish: 'pinfall' as never }));
@@ -246,3 +246,12 @@ describe('a substitute can\'t pay off someone else\'s feud (D114)', () => {
 function import_alloc(n: number) {
   return Array.from({ length: n }, (_, k) => { const x = k >= n - 2 ? 0.5 : 0; return { focus: x, production: x, hype: x }; });
 }
+
+describe('a show\'s running time (D116)', () => {
+  it('a card longer than its show is rejected against the cards; the booker\'s own cards fit', () => {
+    const long = untilCards(start, (p) => ({ ...p, loop: { ...p.loop, matches: p.loop.matches.map((m) => ({ ...m, minutes: 30 })) } }));
+    expect(long.kind === 'invalid' && long.key).toBe('cards');
+    expect(long.kind === 'invalid' && long.message).toMatch(/runs \d+ minutes .*the show has 100/);
+    expect(untilCards(start, (p) => p).kind).toBe('done');
+  });
+});

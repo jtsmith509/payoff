@@ -19,6 +19,7 @@ Every show gets a fixed running time, set by era, promotion size and show type (
 - segments: interviews, announcer segments, backstage segments, promos.
 
 The booker allocates minutes and can't go over. This turns time into a real tradeoff alongside focus, production and hype (spec §4.7), and gives backstage segments a real cost and value.
+- *Started (D116, O105):* a hard running-time limit per show type (loop 100 minutes, big show and tentpole 130; matches plus 3 minutes per promo). Still to come: running times by era and promotion size, entrances, intermission, and the booker planning lengths to the time available.
 
 ## 3. A first-class name and place generator (raised 2026-11-28; started in parallel with step 8)
 

@@ -1,5 +1,5 @@
 /**
- * The saved game and its checks (D114, D115). A save is the world as JSON plus the scenario, this week's answers, the
+ * The saved game and its checks (D114, I111). A save is the world as JSON plus the scenario, this week's answers, the
  * weekly reports, the verdict and the decision draft. Everything a screen reads is checked here, so a damaged save is
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */

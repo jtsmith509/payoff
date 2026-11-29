@@ -12,7 +12,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-  # The playable owner page in Chromium (D115): kept apart so `pnpm check` stays fast and needs no browser download.
+  # The playable owner page in Chromium (I111): kept apart so `pnpm check` stays fast and needs no browser download.
   browser:
     runs-on: ubuntu-latest
     steps:

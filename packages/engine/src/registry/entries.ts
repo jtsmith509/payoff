@@ -18,7 +18,7 @@ import {
 import { calendarEntry } from '../sim/calendar';
 import { appealEntry, attendanceEntry } from '../econ/draw';
 import { buzzEntry, popularityEntry } from '../econ/town';
-import { cardLegalEntry, cardPositionEntry, refusalStakesEntry } from '../sim/card';
+import { cardLegalEntry, cardPositionEntry, refusalStakesEntry, showTimeEntry } from '../sim/card';
 import { injuryUnavailableEntry } from '../sim/injury';
 import { beliefEntry } from '../core/belief';
 import { generateEntry } from '../gen/character';
@@ -59,7 +59,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry, reputationEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
-  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, ownerEventBudgetEntry, occasionEntry, eventPromotionEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
+  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, ownerEventBudgetEntry, occasionEntry, eventPromotionEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, showTimeEntry, debutAlignmentEntry),
   '9 Talent Flow': group(arrivalsEntry, departureEntry, contactTieEntry, contactAccountEntry),
   '10 Scoring': group(methodBEntry),
   '12 Definitions': group(priceValidEntry),

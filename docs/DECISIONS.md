@@ -215,6 +215,10 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.
 
+**D116. A show's running time** (raised by the designer from the prototype, 2026-11-29: "a show can only be so long").
+- *Options:* a hard running-time limit (recommended); a soft limit with a cost (lost buzz, overtime); the full show-time model of BACKLOG item 2 now.
+- **Decision: a hard limit.** A show's matches plus `PROMO_MINUTES` (3) per promo must fit in `SHOW_MINUTES_LOOP` (100) on the loop card, or `SHOW_MINUTES_BIG` (130) at a big show or the tentpole. A longer card is rejected against the cards. The editor shows the minutes used and left, and approval waits until the card fits. The booker's own cards already fit: at most 84 match minutes plus 3 promos on the loop (93), and 114 at a big show. → override O105; engine 0.14.0. The full model (era, entrances, intermission) stays BACKLOG item 2.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -1436,3 +1440,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - `save.test.ts` for the save checks.
   - Nine more browser checks: several edits, then a refresh and approval; a cross-bout trade; the swap menu; Feuds at weeks 47 and 51; a damaged nested save; the focused heading in view at 390px.
   - Playwright 1.63.0 is pinned in the workspace, and CI gets a separate `browser` job that installs Chromium and runs `pnpm test:web`.
+
+**I112. Show running times, and the owner's own file on a wrestler (D116, O105; engine 0.14.0).** 100 seeds × 30 years: 23 meet, 0 miss, every figure identical to I110, because the booker's cards already fit their running time.
+- *Code:* `showMinutes` and `cardMinutes` in `sim/card.ts`, with the `sim.card.show_time` registry entry. `validateCards` rejects an overlong card. The page shows each card's running time, updates it as lengths are typed, and holds approval until the card fits. There are engine and browser checks for both.
+- *The owner's file:* asked for by the designer from the prototype. The refusal and broken-finish screens show "your file" on each wrestler involved: the office's grade estimates (ring, talk, look), Star Power, and the public record band. The release list shows the same estimates.

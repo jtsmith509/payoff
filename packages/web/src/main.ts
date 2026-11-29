@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  stepWeek, weeksToTentpole,
+  cardMinutes, showMinutes, stepWeek, weeksToTentpole,
   type BookerView, type Card, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
@@ -76,7 +76,7 @@ function save(): void {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); storageWarning = ''; } catch { storageWarning = 'This browser isn\'t keeping a save, so refreshing or closing the page will lose this game.'; }
 }
 
-/** The saved game, if it is whole and from this build; otherwise null, with the reason in `rejectedSave` (D115). */
+/** The saved game, if it is whole and from this build; otherwise null, with the reason in `rejectedSave` (I111). */
 function loadSave(): Save | null {
   let raw: string | null;
   try { raw = localStorage.getItem(SAVE_KEY); } catch { return null; }
@@ -89,7 +89,7 @@ function loadSave(): Save | null {
 }
 function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing kept */ } rejectedSave = null; }
 
-/** Resume a save; if anything in it breaks the first screen, turn it away and go back to the picker (D115). */
+/** Resume a save; if anything in it breaks the first screen, turn it away and go back to the picker (I111). */
 function resume(saved: Save): void {
   try {
     game = saved;
@@ -210,7 +210,7 @@ function render(): void {
   focusDesk = false;
   app.replaceChildren(...(screen === 'start' ? startScreen() : screen === 'busy' ? [h('p', { class: 'busy', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
   if (newDecision) {
-    // A new decision: bring its heading into view and give it focus (D115).
+    // A new decision: bring its heading into view and give it focus (I111).
     const head = document.getElementById('desk-title');
     head?.scrollIntoView({ block: 'start' });
     head?.focus({ preventScroll: true });
@@ -279,7 +279,7 @@ function sidePanel(): HTMLElement {
 }
 
 /**
- * A feud's December prospects (D114, D115). Eligibility is the engine's rule: a running feud with at least
+ * A feud's December prospects (D114, I111). Eligibility is the engine's rule: a running feud with at least
  * BLOWOFF_MIN_WEEKS completed weeks. Past MAX_RUN a feud goes stale (its heat stops building), but it can still be
  * blown off while it runs.
  */
@@ -473,7 +473,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const roster = d.view.roster;
   const est = new Map(roster.map((r) => [r.id, r] as const));
   const programOf = (a: string, b: string) => d.view.pairs.get(pairKeyOf(a, b))?.program ?? null;
-  /** The latest draft: every edit reads it, so earlier edits made without a re-render are never lost (D115). */
+  /** The latest draft: every edit reads it, so earlier edits made without a re-render are never lost (I111). */
   const latest = (): WeekCards => (game!.draft?.key === 'cards' ? game!.draft.value as WeekCards : cards);
   const cardOf = (which: 'loop' | 'big') => (which === 'loop' ? latest().loop : latest().big!);
   /** Apply an edit to one card of the latest draft; drops promos whose speaker or target left the card, and says so. */
@@ -489,6 +489,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     setDraft('cards', which === 'loop' ? { ...all, loop: next } : { ...all, big: next }, rerender || dropped.length > 0);
   };
   const byId = (which: 'loop' | 'big', id: string, fn: (m: MatchBooking) => MatchBooking, rerender = true) => edit(which, (list) => list.map((m) => (m.id === id ? fn(m) : m)), rerender);
+  /** The show's running time (D116): matches plus promos against its limit. */
+  const timeOf = (card: Card) => {
+    const used = cardMinutes(card, C), limit = showMinutes(card.kind, C);
+    const ring = card.matches.reduce((a, m) => a + m.minutes, 0), promos = card.segments?.length ?? 0;
+    const text = `Running time: ${used} of ${limit} minutes (${ring} in the ring${promos ? `, ${promos} promo${promos === 1 ? '' : 's'} × ${C.PROMO_MINUTES}` : ''}). ${used > limit ? `Cut ${used - limit} minute${used - limit === 1 ? '' : 's'} to approve.` : `${limit - used} to spare.`}`;
+    return { over: used > limit, text };
+  };
+  const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && timeOf(cd).over);
+  /** Typing a length updates the running time and the Approve button in place (no re-render, so the field keeps focus). */
+  const refreshTime = (which: 'loop' | 'big') => {
+    const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`), btn = document.getElementById('approve-cards') as HTMLButtonElement | null;
+    if (el) { el.textContent = t.text; el.className = t.over ? 'error' : 'note'; }
+    if (btn) btn.disabled = anyOver();
+  };
   /** Swap in a wrestler: from the bench, or from another bout on this card (the two trade places). Either way the blowoff is off (D114). */
   const swapIn = (which: 'loop' | 'big', matchId: string, k: 0 | 1, id: string) => edit(which, (list) => {
     type Mut = { -readonly [K in keyof MatchBooking]: MatchBooking[K] } & { wrestlers: [string, string] };
@@ -515,6 +529,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     return h('div', { class: 'stack' },
       h('h3', {}, card.kind === 'tentpole' ? 'The tentpole · Saturday' : card.kind === 'big' ? 'Big show · Saturday' : 'The loop card · Monday to Friday'),
       card.kind === 'tentpole' ? h('p', { class: 'note' }, 'The night\'s focus is split between the main event and the semi-final: whatever you move into those two slots gets the attention. Mark the feud you want to end tonight as the blowoff.') : null,
+      ((t) => h('p', { id: `${which}-time`, class: t.over ? 'error' : 'note', 'aria-live': 'polite' }, t.text))(timeOf(card)),
       h('div', { class: 'bill' }, ms.map((m, i) => {
         const slot = positionLabel(i, ms.length);
         const [a, b] = m.wrestlers;
@@ -536,7 +551,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('label', { for: id('finish') }, 'Finish'), h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, finish: (e.target as HTMLSelectElement).value as FinishType })) },
               (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: m.finish === f }, FINISH_WORDS[f]))),
             h('label', { for: id('minutes') }, 'Minutes'), h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, value: m.minutes, style: 'width: 4.5em',
-              oninput: (e: Event) => { const v = Math.round(Number((e.target as HTMLInputElement).value)); if (v >= 1 && v <= 60) byId(which, m.id, (x) => ({ ...x, minutes: v }), false); } }),
+              oninput: (e: Event) => { const v = Math.round(Number((e.target as HTMLInputElement).value)); if (v >= 1 && v <= 60) { byId(which, m.id, (x) => ({ ...x, minutes: v }), false); refreshTime(which); } } }),
             which === 'big' ? h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
               h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
               ' blowoff', !canBlow ? h('span', { class: 'note' }, prog ? ' (feud too young)' : ' (no feud)') : null) : null),
@@ -552,7 +567,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     h('p', { class: 'note' }, `${bookerName()} proposes these cards, main event first. Change winners, finishes, lengths, order or who works; the booker's estimates are shown. A swap calls off that bout's blowoff: a substitute can't pay off someone else's feud.`),
     cardEditor('loop'), latest().big ? cardEditor('big') : null,
     cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'approve-cards', onclick: () => answer((a) => ({ ...a, cards: latest() })) }, latest().big ? 'Approve both cards' : 'Approve the card'),
+    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'approve-cards', disabled: anyOver(), onclick: () => answer((a) => ({ ...a, cards: latest() })) }, latest().big ? 'Approve both cards' : 'Approve the card'),
       h('button', { class: 'ghost', id: 'reset-cards', onclick: () => { game!.draft = null; save(); render(); } }, 'Back to the booker\'s version')));
 }
 
@@ -565,6 +580,17 @@ function swap<T>(list: T[], i: number, j: number): T[] {
 }
 
 // ---- trouble ---------------------------------------------------------------------
+
+const RECORD_WORDS: Record<string, string> = { reliable: 'he has always done business', doubts: 'a mixed record', trouble: 'a record of trouble' };
+
+/** The owner's own file on a wrestler: his office's grade estimates, Star Power, and his public record (never the truth). */
+function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null {
+  const r = view.roster.find((x) => x.id === id);
+  if (!r) return null;
+  return h('p', { class: 'file' }, h('b', {}, `Your file on ${nameOf(id)}: `),
+    `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
+    band ? ` · ${RECORD_WORDS[band] ?? band}` : '');
+}
 
 function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const s = d.situation;
@@ -579,6 +605,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   ];
   return h('div', { class: 'stack' },
     h('p', {}, `${nameOf(s.wrestlerId)} won't lose to ${nameOf(s.opponentId)} ${s.finish === 'clean' ? 'clean' : `by ${FINISH_WORDS[s.finish]}`} on the ${s.cardKind === 'loop' ? 'loop card' : s.cardKind === 'tentpole' ? 'tentpole' : 'big show'}${blowoff ? ', in a feud\'s blowoff' : ''}. The card should draw about ${dollars(s.expectedGate)}.`),
+    h('div', { class: 'files' }, fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'list' }, options.map(([r, text]) => h('button', { id: `refusal-${r}`, style: 'text-align: left', onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) }, text))));
 }
@@ -597,6 +624,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const describe = (p: RecoveryPlan) => p.verify ? 'look into it first' : [p.storyAngle && 'make it a story angle', p.suspendWeeks > 0 && `suspend him for ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire him'].filter(Boolean).join(', ') || 'do nothing';
   return h('div', { class: 'stack' },
     h('p', {}, inc.offenders.length ? `The finish in ${townIn(w, inc.townId)} went wrong. Who broke it: ${inc.offenders.map((id) => `${nameOf(id)} (${record(id)})`).join(', ')}${inc.victim ? `; it cost ${nameOf(inc.victim)}` : ''}.` : `The finish in ${townIn(w, inc.townId)} went wrong, and everyone involved has left. Only the town is left to answer to.`),
+    inc.offenders.length ? h('div', { class: 'files' }, inc.offenders.map((id) => fileOn(d.view, id, inc.reliability[id])), inc.victim ? fileOn(d.view, inc.victim) : null) : null,
     Object.keys(inc.accounts).length ? h('p', { class: 'note' }, `An outside office says: ${Object.entries(inc.accounts).map(([id, v]) => `${nameOf(id)} is ${v}`).join('; ')}.`) : null,
     Object.keys(inc.findings).length ? h('p', { class: 'note' }, `Your booker found: ${Object.entries(inc.findings).map(([id, v]) => `${nameOf(id)} is ${v}`).join('; ')}. As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`) : null,
     items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: 'item' }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)))) : null,
