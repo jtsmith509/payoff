@@ -30,7 +30,7 @@ The generator should produce high-quality, varied names that fit their character
 - Invented organizations and regions are fine; real cities may be used.
 - Not repetitive across a world or across worlds.
 
-Status: being built as a standalone module (`packages/engine/src/gen/naming/`) on branch `feature/naming-generator`, to be reviewed by the designer and then wired into world generation (replacing `gen/names.ts` and the fixed fictional town names, O27).
+Status: the module (`packages/engine/src/gen/naming/`) is merged. **Ring names are wired in (D118, engine 0.15.0):** every wrestler is billed under a generated ring name, distinct in his territory, with his legal name kept on the record. Still to wire: legal names (`gen/names.ts`, which would move results), town, venue and promotion names (O27), and show, event and feud names.
 
 ## 4. Talent recognition as a graded, growing skill (raised 2026-11-28)
 

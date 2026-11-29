@@ -35,6 +35,7 @@ import { checkRecoveryPlan, recoveryLegal, reliabilityBand, type Incident } from
 import { byDelivery, deliveredByStartOf, routeFacts, type Recipient } from '../info/channels';
 import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
 import type { PendingRecovery } from '../model/world';
+import { billedName } from '../gen/ring';
 import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -263,11 +264,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
       estFace: book.estimate(annId0, x.id, 'face', x.grades.face.value, framing0),
       estHeel: book.estimate(annId0, x.id, 'heel', x.grades.heel.value, framing0),
     })), faces, roster.length);
+    const billed = new Set(Object.values(wrestlers).map((x) => x.ringName ?? x.name));
     for (const x of fresh) {
-      wrestlers[x.id] = { ...x, alignment: align[x.id]! };
+      const ringName = billedName(rng.naming, world.identity.seed, x.name, align[x.id]!, billed).display; // D118
+      billed.add(ringName);
+      wrestlers[x.id] = { ...x, alignment: align[x.id]!, ringName };
       talentPool.push({ id: x.id, arrivedWeek: cal.week });
       if (characters[x.id]!.source === 'other' && rng.info.nextFloat() < c.CONTACT_TIE_P_OTHER) contacts = tieWrestler(contacts, x.id, c, rng.info);
-      emit('arrival', null, [x.id], { wrestlerId: x.id, name: x.name, source: characters[x.id]!.source, alignment: align[x.id]!, age: ageAt(characters[x.id]!, cal.week) });
+      emit('arrival', null, [x.id], { wrestlerId: x.id, name: wrestlers[x.id]!.ringName ?? x.name, source: characters[x.id]!.source, alignment: align[x.id]!, age: ageAt(characters[x.id]!, cal.week) });
     }
   }
   // Unsigned expiries: a prospect stays UNSIGNED_WEEKS weeks.
@@ -289,7 +293,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const x = w(id);
     const g = x.grades;
     return Object.freeze({
-      id, name: x.name, starPower: x.starPower, status: x.status,
+      id, name: x.ringName ?? x.name, ...(x.ringName && x.ringName !== x.name ? { legalName: x.name } : {}), starPower: x.starPower, status: x.status,
       ...(x.alignment ? { alignment: x.alignment } : {}),
       ...(characters[id] ? { age: Math.floor(ageAt(characters[id]!, cal.week)) } : {}),
       record: reliabilityBand(x.doBusiness, c),
@@ -316,7 +320,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   /** The owner's inbox: what may reach him, named as of now [overrides O91, O97]. */
   const ownerRoute = (incidents: ReadonlySet<string>): Recipient => ({
     id: promo0.staff.owner.id, roles: ['owner'], bookerId: promo0.staff.booker.id, incidents,
-    nameOf: (id) => characters[id]?.name ?? world.characters[id]?.name ?? contacts.find((x) => x.id === id)?.name,
+    nameOf: (id) => wrestlers[id]?.ringName ?? characters[id]?.name ?? world.characters[id]?.name ?? contacts.find((x) => x.id === id)?.name,
   });
   const decideRecovery = (p: PendingRecovery, carried: PendingRecovery[], view: OwnerView): void => {
     // Only offenders still on the roster face a personnel decision; if they've all gone, the case is closed for
@@ -513,7 +517,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)) });
     })),
     pairs,
     booker: bookerGrades,

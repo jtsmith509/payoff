@@ -223,6 +223,13 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *Options:* whole minutes from 1 to 60 as a game rule (recommended); whole minutes of any length; an editor-only limit.
 - **Decision: a game rule.** A bout is booked in whole minutes, from 1 to 60. The engine rejects anything else against the cards, and the editor shows the error on the field and won't approve until it's fixed. One-hour broadways can come later, with time-limit draws (BACKLOG item 14).
 
+**D118. Ring names** (the designer, from the prototype: "it's hard to remember which wrestler is which without some monikers or nicknames"; completes the generator review, H5).
+- *Options:* wire in the naming generator (recommended); a quick nickname list; leave names as they are until the generator is reviewed.
+- **Decision: wire in the generator.** Every wrestler is billed under a ring name from `gen/naming`, matched to his side, his heritage (read from his legal name) and the territory's region, which the seed fixes. About half are decorated: a quoted nickname ("Smilin'" Walt Sutter), a title (Doctor Zeller, Captain Jim McCall), a masked man (The Masked Inquisitor) or a foreign-menace heel (Baron Gunther von Lindenau). The rest work under their own names.
+- *Telling men apart:* a ring name is unique in the territory and shares no gimmick word with a name already billed there: no second "Red", no Crimson Defender beside a Crimson Challenger.
+- *Records:* the legal name stays on the wrestler, and the office knows it. The owner's roster entry carries `legalName` when the ring name hides or changes it, and the Roster file shows "Real name …". Everything the fans, the papers and the cards see uses the ring name.
+- *No result moves:* ring names come from a new `naming` stream, and legal names are still drawn from `talent`. Engine 0.15.0, because names in event payloads and inbox items change.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -1465,3 +1472,9 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Engine: lengths of 61, 12.5 and 0; a missing ID, a numeric ID and three wrestlers; null promos and null allocation entries; a faulty booker reported as a fault; and Codex's two-offender advice case.
   - Saves: ended feuds, ratings, and answers from another week.
   - Browser: matches selected by ID with exact winners and lengths after a trade and a move; flagged invalid lengths; answers from another week; a second campaign in the same tab; territory 7's long feud named at week 51; and `playTo` failing loudly when it can't reach a week.
+
+**I115. Ring names wired in (D118; engine 0.15.0).** 100 seeds × 30 years: 23 meet, 0 miss, every figure identical to I112. Three seeds run for three years match main exactly in cash, attendance, stars and event counts.
+- *Code:* `gen/ring.ts`: `territoryRegion` (from the seed, on its own `naming_region` stream), `personFromLegal` (the first heritage the legal name fits, else Anglo-American), and `billedName`, which draws from `generateRingName` up to 60 times for a unique, distinct name, then settles for a unique one. `WrestlerState.ringName` is optional, so older worlds still load. The starting roster is billed in `generateWorld`, and arrivals are billed in the tick once their side is set.
+- *Where the ring name shows:* arrival events, the facts' `nameOf` (so news and memos), the booker's and owner's views, and the page's `nameIn`. `OwnerRosterEntry.legalName` is new.
+- *Tests:* `test/ring-names.test.ts` covers determinism, every man billed, uniqueness over two years of arrivals, no repeated gimmick word in ten territories, a refused clashing candidate, and the legal name never changing. The browser check for territory 7's long feud now reads "Smilin'" Walt Sutter vs. Doctor Zeller, and a new check finds "Real name Mike Zeller" in the Roster file.
+- *Still to do:* billed identity by date, so old articles keep the name used then (BACKLOG item 7's event fields); a ring-name change as a booking decision; the generator's town, venue and promotion names (O27).
