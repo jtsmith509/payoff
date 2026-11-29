@@ -10,7 +10,7 @@ const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
 const { world, scenario } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: id.constantsHash }, C);
 const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
-const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, reports: [report], verdict: null, draft: null }));
+const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
   it('loads a whole save', () => {
@@ -32,5 +32,21 @@ describe('checking a save', () => {
     expect(checkSave(k, id)).toMatch(/different rules/);
     for (const part of ['world', 'scenario', 'reports', 'answers']) { const m = whole(); delete m[part]; expect(typeof checkSave(m, id)).toBe('string'); }
     expect(checkSave('nonsense', id)).toMatch(/not a saved game/);
+  });
+  it('turns away an ended feud or a match missing its ratings (I114)', () => {
+    const f = whole(); f.reports[0].feudsEnded = [null];
+    expect(checkSave(f, id)).toMatch(/an ended feud/);
+    const m = whole(); delete m.reports[0].nights[0].matches[0].critic;
+    expect(checkSave(m, id)).toMatch(/ratings/);
+  });
+  it('keeps answers and a draft only for the week they were made in (I114)', () => {
+    const same = whole(); same.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; same.draft = { key: 'cards', week: world.week + 1, value: {} };
+    const ok = checkSave(same, id) as Exclude<ReturnType<typeof checkSave>, string>;
+    expect(ok.answers.owner).toBeDefined();
+    expect(ok.draft?.key).toBe('cards');
+    const old = whole(); old.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; old.answersWeek = world.week; old.draft = { key: 'cards', week: world.week, value: {} };
+    const dropped = checkSave(old, id) as Exclude<ReturnType<typeof checkSave>, string>;
+    expect(dropped.answers).toEqual({});
+    expect(dropped.draft).toBeNull();
   });
 });

@@ -90,6 +90,17 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
  * the engine rejected (with the key it belongs to, so the player can change it), or the finished week.
  */
 export function stepWeek(world: World, c: Constants, answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS): StepResult {
+  const r = runWeek(world, c, answers, base);
+  // Before the booker's cards are offered, check that the rules allow them as proposed: if not, the fault is the
+  // simulation's, not the player's (I114).
+  if (r.kind === 'decision' && r.decision.kind === 'cards') {
+    const probe = runWeek(world, c, { ...answers, cards: r.decision.proposal }, base);
+    if (probe.kind === 'invalid' && probe.key === 'cards') return { kind: 'error', message: `the booker proposed cards the rules don't allow: ${probe.message}` };
+  }
+  return r;
+}
+
+function runWeek(world: World, c: Constants, answers: WeekAnswers, base: SimHooks): StepResult {
   const { hooks } = playerHooks(answers, base);
   try {
     return { kind: 'done', result: tick(world, { constants: c, hooks }) };

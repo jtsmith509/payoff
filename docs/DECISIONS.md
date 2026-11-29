@@ -219,6 +219,10 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *Options:* a hard running-time limit (recommended); a soft limit with a cost (lost buzz, overtime); the full show-time model of BACKLOG item 2 now.
 - **Decision: a hard limit.** A show's matches plus `PROMO_MINUTES` (3) per promo must fit in `SHOW_MINUTES_LOOP` (100) on the loop card, or `SHOW_MINUTES_BIG` (130) at a big show or the tentpole. A longer card is rejected against the cards. The editor shows the minutes used and left, and approval waits until the card fits. The booker's own cards already fit: at most 84 match minutes plus 3 promos on the loop (93), and 114 at a big show. → override O105; engine 0.14.0. The full model (era, entrances, intermission) stays BACKLOG item 2.
 
+**D117. Match lengths are whole minutes, 1 to 60** (Codex's third review of the prototype found the engine accepting 61 and 12.5).
+- *Options:* whole minutes from 1 to 60 as a game rule (recommended); whole minutes of any length; an editor-only limit.
+- **Decision: a game rule.** A bout is booked in whole minutes, from 1 to 60. The engine rejects anything else against the cards, and the editor shows the error on the field and won't approve until it's fixed. One-hour broadways can come later, with time-limit draws (BACKLOG item 14).
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -1446,3 +1450,18 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *The owner's file:* asked for by the designer from the prototype. The refusal and broken-finish screens show "your file" on each wrestler involved: the office's grade estimates (ring, talk, look), Star Power, and the public record band. The release list shows the same estimates.
 
 **I113. A fuller roster file for the owner** (requested by the designer from the prototype). The owner's roster entries gain public details: his side (face or heel; none yet for an unsigned prospect), billed age, and his record's reliability band (O89). The page's Roster file shows, for each wrestler, his side, age, the office's ring, talk and look estimates, Star Power, record, and current feud with its week, laid out as stacked entries so nothing scrolls off the narrow sidebar. No engine output changes.
+
+**I114. The third review of the playable owner (Codex, on commit 8052055).** No engine output changes for valid play; the 0.14.0 report stands.
+- *What the player sees is what gets approved:* a minutes field keeps the text as typed. Anything but a whole number from 1 to 60 is flagged on the field and holds approval (D117).
+- *A saved decision replays only in its own week:* saves carry `answersWeek`, and drafts carry their week. On load, answers or a draft from another week are dropped with a note, and the current proposal opens. `checkSave` also checks each match's slot, winner, flags and ratings, the cancelled shows, the ended feuds and the December budget.
+- *The card boundary:* `cardShapeProblems` checks shape before any booking rule: card and match IDs, exactly two wrestlers per bout, a planned winner, promo entries and allocation entries. Before offering the booker's cards, `stepWeek` checks that the rules allow them as proposed. If not, that's a simulation fault, not the player's.
+- *The Feuds file:*
+  - It starts clean in each new campaign, and it follows the office decision's release.
+  - It says "old enough for a blowoff; the next chance is …" and names that big show.
+  - A heat estimate more than a week old is hidden and no longer ranks the list.
+  - Staleness reads "it gets harder to build heat", because buildup still happens and the 0.4 exponent penalty follows.
+- *Recovery advice:* evidence is judged per offender with the owner's own belief (`reliabilityBelief`, O95): the record's band as the prior, then each report by its source's accuracy. Waiting for a finding is suggested only when one could change the answer either way for some offender. Disagreement is shown per wrestler. The wording stays probabilistic, and the refusal advice says paying "almost always settles it".
+- *Tests:*
+  - Engine: lengths of 61, 12.5 and 0; a missing ID, a numeric ID and three wrestlers; null promos and null allocation entries; a faulty booker reported as a fault; and Codex's two-offender advice case.
+  - Saves: ended feuds, ratings, and answers from another week.
+  - Browser: matches selected by ID with exact winners and lengths after a trade and a move; flagged invalid lengths; answers from another week; a second campaign in the same tab; territory 7's long feud named at week 51; and `playTo` failing loudly when it can't reach a week.

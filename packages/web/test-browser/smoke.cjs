@@ -4,7 +4,8 @@
  * Uses the workspace's pinned Playwright. Checks: the territory 2 win with a $3,000 production budget (and a single click
  * on Confirm after typing), the territory 172 setup failure, a refresh mid-decision, blocked storage, several edits that
  * must all reach the approved card, a cross-bout trade, the Feuds file at weeks 47 and 51, a damaged nested save, and
- * the newly focused heading in view on a phone (D114, I111).
+ * the newly focused heading in view on a phone (D114, I111); flagged invalid lengths, answers from another week, a second
+ * campaign in the same tab, and territory 7's long feud (D117, I114).
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -30,14 +31,20 @@ async function toCards(page) {
   await page.click('#confirm-owner');
   await page.waitForSelector('#approve-cards');
 }
-/** Play on the office's proposals until the desk shows `week` of the year. */
+/** Play on the office's proposals until the desk shows `week` of the year; throws if it never gets there. */
 async function playTo(page, week) {
   for (let k = 0; k < 200; k++) {
     const w = await page.textContent('.ticker b');
     if (Number(w) >= week && !(await page.$('#run-week'))) return;
-    if (await page.$('#run-week')) await page.click('#run-week'); else await page.click('#accept-rest');
+    if (await page.$('.verdict')) break;
+    if (await page.$('#run-week')) await page.click('#run-week');
+    else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+    else break;
   }
+  throw new Error(`playTo: never reached week ${week}`);
 }
+/** The loop card's bouts in running order (opener first), by stable match ID, from the editor's minutes fields. */
+const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
 
 (async () => {
   const browser = await chromium.launch();
@@ -60,6 +67,12 @@ async function playTo(page, week) {
     const verdict = await page.textContent('.verdict').catch(() => '');
     check(/made it to December/.test(verdict), `territory 2 wins with $3,000 of production (${verdict.trim()})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
+    // A second campaign in the same tab carries nothing over from the first (I114).
+    await page.click('#play-again');
+    await page.click('#start-challenge');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const aside = await page.textContent('aside');
+    check(!/the booker's estimate, week 51/.test(aside), 'a second campaign in the same tab shows no heat estimates from the first');
     await ctx.close();
   }
 
@@ -102,50 +115,95 @@ async function playTo(page, week) {
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    const ids = await page.$$eval('[id$="-minutes"]', (els) => els.map((e) => e.id));
-    await page.fill(`#${ids[ids.length - 1]}`, '11'); // the loop opener (the editor lists the main event first)
-    await page.fill(`#${ids[ids.length - 2]}`, '13');
-    const finishId = ids[ids.length - 2].replace('-minutes', '-finish');
-    await page.selectOption(`#${finishId}`, 'dq');
+    const [opener, second] = await loopBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '11');
+    await page.fill(`#loop-${second}-minutes`, '13');
+    await page.selectOption(`#loop-${second}-finish`, 'dq');
     await page.reload();
     await page.waitForSelector('#approve-cards');
-    const v1 = await page.inputValue(`#${ids[ids.length - 1]}`), v2 = await page.inputValue(`#${ids[ids.length - 2]}`);
+    const v1 = await page.inputValue(`#loop-${opener}-minutes`), v2 = await page.inputValue(`#loop-${second}-minutes`);
     await page.click('#approve-cards');
-    const sv = await saved(page);
-    const ms = sv.answers.cards.loop.matches;
-    check(v1 === '11' && v2 === '13' && ms[0].minutes === 11 && ms[1].minutes === 13 && ms[1].finish === 'dq', `two lengths and a finish survive a refresh and are approved (${v1}, ${v2}; approved ${ms[0].minutes}, ${ms[1].minutes}, ${ms[1].finish})`);
+    const ms = (await saved(page)).answers.cards.loop.matches;
+    const a = ms.find((m) => m.id === opener), b = ms.find((m) => m.id === second);
+    check(v1 === '11' && v2 === '13' && a.minutes === 11 && b.minutes === 13 && b.finish === 'dq', `two lengths and a finish survive a refresh and are approved (${v1}, ${v2}; approved ${a.minutes}, ${b.minutes}, ${b.finish})`);
     await ctx.close();
   }
 
-  // 6. A cross-bout trade: both bouts change hands, and their winners follow the wrestlers.
+  // 6. Moves and trades keep each bout's length and send the winners with the wrestlers (by match ID).
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    const before = (await saved(page)).draft?.value ?? null;
-    const swapIds = await page.$$eval('[id$="-swap0"]', (els) => els.map((e) => e.id));
-    const opener = swapIds[swapIds.length - 1], second = swapIds[swapIds.length - 2];
-    const target = await page.$eval(`#${second}`, (el) => el.value);
-    await page.selectOption(`#${opener}`, target);
+    const [opener, second] = await loopBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '9');
+    const target = await page.$eval(`#loop-${second}-swap0`, (el) => el.value);
+    const before = (await saved(page)).draft.value.loop.matches;
+    const o0 = before.find((m) => m.id === opener), s0 = before.find((m) => m.id === second);
+    const openerWinnerTraded = o0.plannedWinner === o0.wrestlers[0];
+    await page.selectOption(`#loop-${opener}-swap0`, target);
+    await page.click(`#loop-${opener}-up`);
     const after = (await saved(page)).draft.value.loop.matches;
-    const [m0, m1] = after;
-    const ok = m0.wrestlers.includes(target) && !m1.wrestlers.includes(target) && m0.wrestlers.includes(m0.plannedWinner) && m1.wrestlers.includes(m1.plannedWinner);
-    check(ok && before === null, 'a cross-bout trade moves the wrestler and both winners follow');
-    const opts = await page.$$eval(`#${opener} option`, (os) => os.map((o) => o.value));
-    check(!opts.includes(m0.wrestlers[1]), 'a swap menu never offers the bout\'s own opponent');
+    const o1 = after.find((m) => m.id === opener), s1 = after.find((m) => m.id === second);
+    const ok = o1.minutes === 9 && s1.minutes === s0.minutes
+      && o1.wrestlers[0] === target && s1.wrestlers.includes(o0.wrestlers[0]) && !s1.wrestlers.includes(target)
+      && o1.plannedWinner === (openerWinnerTraded ? target : o0.plannedWinner)
+      && s1.plannedWinner === (s0.plannedWinner === target ? o0.wrestlers[0] : s0.plannedWinner)
+      && after.indexOf(o1) === 1 && after.indexOf(s1) === 0;
+    check(ok, 'a trade and a move keep both lengths, swap the right wrestlers, and send the winners with them');
+    const opts = await page.$$eval(`#loop-${opener}-swap0 option`, (os) => os.map((o) => o.value));
+    check(!opts.includes(o1.wrestlers[1]), 'a swap menu never offers the bout\'s own opponent');
     await ctx.close();
   }
 
-  // 7. The Feuds file at weeks 47 and 51 uses the engine's blowoff rule.
+  // 11. Lengths must be whole minutes from 1 to 60: anything else stays on screen, flagged, and holds approval (D117).
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    const [opener] = await loopBouts(page);
+    const field = `#loop-${opener}-minutes`;
+    const results = [];
+    for (const bad of ['61', '12.5', '']) {
+      await page.fill(field, bad);
+      results.push({ bad, shown: await page.inputValue(field), disabled: await page.$eval('#approve-cards', (b) => b.disabled), flagged: await page.$eval(`#loop-${opener}-minutes-error`, (e) => !e.hidden) });
+    }
+    await page.fill(field, '12');
+    const okAgain = !(await page.$eval('#approve-cards', (b) => b.disabled));
+    check(results.every((r) => r.shown === r.bad && r.disabled && r.flagged) && okAgain, `an invalid length is shown as typed, flagged, and blocks approval until fixed (${JSON.stringify(results)})`);
+    await ctx.close();
+  }
+
+  // 12. Answers and a draft saved for another week are not replayed: the current week's proposal opens, with a note (I114).
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    const [opener] = await loopBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '9');
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.answersWeek -= 1; s.draft.week -= 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#desk-title');
+    const t = await title(page), text = await page.textContent('#app');
+    check(/office/i.test(t) && /belonged to another week/.test(text), `a save's answers from another week are dropped, not replayed (${t.trim()})`);
+    await ctx.close();
+  }
+
+  // 7. The Feuds file: which feuds can reach December at week 47, and territory 7's long feud ready at week 51.
   {
     const { ctx, page } = await fresh(browser);
     await page.click('#start-challenge');
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 47);
     const at47 = await page.textContent('aside');
-    check(/Can be blown off (now|by December)/.test(at47), 'week 47: the Feuds file shows which feuds can reach December');
+    check(/(Old enough for a blowoff|Can be blown off by December)/.test(at47), 'week 47: the Feuds file shows which feuds can reach December');
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh(browser);
+    await page.fill('#seed', '7');
+    await page.click('#start-seed');
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
-    const at51 = await page.textContent('aside');
-    check(!/Won't be ready by December \(\d+ weeks by the tentpole; needs 4\)/.test(at51) || /Can be blown off now/.test(at51), 'week 51: a feud with four completed weeks shows as ready now');
+    const items = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
+    const row = items.find((t) => /Walt Sutter vs Mike Zeller|Mike Zeller vs Walt Sutter/.test(t)) ?? '';
+    check(/Old enough for a blowoff/.test(row) && /this Saturday's big show/.test(row), `week 51, territory 7: Walt Sutter vs Mike Zeller is ready for this Saturday (${row.slice(0, 120)})`);
     await ctx.close();
   }
 

@@ -6,8 +6,10 @@
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import type { WeekReport } from './report';
 
-export interface Draft { key: string; value: unknown }
-export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null }
+/** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
+export interface Draft { key: string; week: number; value: unknown }
+/** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
+export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null }
 
 export interface SaveIdentity { readonly engine: string; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioId: string }
 
@@ -23,9 +25,16 @@ function checkReport(r: unknown, k: number): void {
   if (!isArr(r.nights) || !isArr(r.cancelled) || !isArr(r.items) || !isArr(r.feudsEnded ?? [])) throw bad('lists');
   for (const n of r.nights) {
     if (!isObj(n) || !isStr(n.day) || !isStr(n.town) || !isNum(n.attendance) || !isNum(n.capacity) || !isNum(n.gate) || !isArr(n.matches)) throw bad('a show night');
-    for (const m of n.matches) if (!isObj(m) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
+    for (const m of n.matches) {
+      if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
+      if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');
+      if (!(m.critic === null || isNum(m.critic)) || !(m.official === null || isNum(m.official))) throw bad('a match\'s ratings');
+    }
   }
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body)) throw bad('an inbox item');
+  for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
+  for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || (f.how !== 'blowoff' && f.how !== 'apart')) throw bad('an ended feud');
+  if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
 }
 
 function checkVerdict(v: unknown): void {
@@ -51,10 +60,17 @@ export function checkSave(raw: unknown, id: SaveIdentity): Save | string {
     checkVerdict(raw.verdict);
     const draft = raw.draft;
     if (draft !== null && draft !== undefined && (!isObj(draft) || !isStr(draft.key))) throw new Error('the unsaved edit is damaged');
+    // This week's answers and draft count only for the week they were made in (I114): from another week, they're dropped.
+    const thisWeek = (w.week as number) + 1;
+    const answersFit = raw.answersWeek === thisWeek;
+    const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
     return {
-      v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState, answers: raw.answers as WeekAnswers,
-      reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null, draft: (draft ?? null) as Draft | null,
-    };
+      v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
+      answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
+      reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
+      draft: draftFits ? draft as unknown as Draft : null,
+      ...(!answersFit && (Object.keys(raw.answers as object).length > 0 || draft) ? { dropped: true } : {}),
+    } as Save;
   } catch (e) {
     return e instanceof Error ? e.message : 'it could not be read';
   }
