@@ -194,6 +194,23 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - one week per turn, with "let the office decide the rest";
   - star ratings shown as a ringside critic's estimate (D99 B4), with the official ratings revealed at the end.
 
+**D114. The playable owner review** (Codex's review of the prototype on engine 0.12.0; 2026-11-29). Two questions, both answered with the recommended option.
+- *When a match can be a blowoff:* **a running feud built long enough.** Only a pair in a running program of at least `BLOWOFF_MIN_WEEKS` (4) weeks can be blown off; the engine rejects anything else, and the editor shows which bouts qualify. A substitute can't inherit a feud's payoff: when someone is swapped in (by the player or mid-week), the blowoff is called off. Before this, the editor could start and end a feud in one week, and that bout would have counted toward the 4★ goal.
+- *Advice on the desk:* **attributed, with no tells.** Refusals and broken finishes come with the booker's opinion and a reason, drawn only from what the office knows: the public reliability band (O89), the stakes, the cost against the gate, outside accounts and his own findings. No option is marked as the right one, and his reliability shows as a broad label, not a percentage. Before this, the advisers' highlighted choice revealed which side of 50 a wrestler's hidden Do Business was on.
+- *Fixed without a ruling:*
+  - A territory that folds before the handover returns to the picker with a reason.
+  - A save is checked for shape, engine, rules and constants before it loads, and a rejected save can be discarded.
+  - A storage warning stays on the play screen.
+  - Typing no longer re-renders the page, so one click confirms. Focus moves to each new decision and is kept within one.
+  - Engine rejections name their own decision (`DecisionRejected`), and anything else is reported as a simulation fault.
+  - Names come from the decision views and from the world after the week, so a new hire is named.
+  - The fold end screen has its own heading.
+  - Contrast fixes, a standalone preview build, critic estimates per show night, and unsubmitted edits that survive a refresh.
+  - On the card editor: a cross-bout trade, a notice when a promo is dropped, and feud ages on the bouts.
+  - A Feuds file shows each feud's age, heat estimate, last finish, and whether it can reach a December blowoff.
+  - The office explains a zero budget suggestion, and territory 2 is offered as the named challenge.
+- *Deferred to the backlog:* a segment editor, adding and dropping bouts (with the minimum card size shown), and timing a week with several refusals and recoveries before optimizing the replay.
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.

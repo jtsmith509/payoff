@@ -20,7 +20,7 @@ function playAccepting(world: World, edit?: (d: Decision, a: WeekAnswers) => Wee
   for (let guard = 0; guard < 50; guard++) {
     const step = stepWeek(world, C, answers);
     if (step.kind === 'done') return { world: step.result.world, decisions, events: step.result.events };
-    if (step.kind === 'invalid') throw new Error(step.message);
+    if (step.kind === 'invalid' || step.kind === 'error') throw new Error(step.message);
     const d = step.decision;
     decisions.push(d);
     const accept: WeekAnswers = d.kind === 'owner' ? { ...answers, owner: d.proposal }
