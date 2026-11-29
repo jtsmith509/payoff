@@ -156,6 +156,10 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 - *Options:* (a) skill drives real money **and** the economy gets leaner, so a typical promotion earns a modest profit (recommended); (b) skill only, strongly, with the target changed to "weak owners clearly underperform"; (c) folds come from weak owners' bad decisions.
 - **Decision: (a).** → override O102; tuned in T8.
 
+**D108. When weak owners fold** — T8. At 100 seeds the first lean economy (J1) folded 28 of 39 weak owners, 12 within two years: a poor negotiator paid up to two-thirds of the gate to talent. The career p90 also slipped to 24.0 years.
+- *Options:* soften the skill effect so weak owners bleed slowly and retune aging (recommended); accept the early folds; or give weak owners a cushion (credit, a cheaper first year).
+- **Decision: soften and retune.** Most weak owners survive launch; the unlucky fold in years 5–15. → O101, O102 amended; tuned in T8 (rounds 5–6).
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.
@@ -398,6 +402,18 @@ Codex audited the design and M1a against the territory era and against how infor
   - `NEGOTIATION_PAYOFF_K`, `NEGOTIATION_COST_K` and `FINANCE_COST_K` 1.5 around `OWNER_SKILL_PIVOT` 60;
   - `STARTING_CASH` $100,000 ($10,000). Normal difficulty; harder difficulties can start leaner (D102, resources-only).
 - *Note:* competent owners' median profit is about $74k a year, above the "$20–40k" sketched in D107's question. Weak owners average a loss. The overall typical promotion sits between the two.
+- *100-seed check of J1, and the softening (D108).* J1 folded 28 of 39 weak owners at 100 seeds (12 in years 1–2) and left the career p90 at 24.0. Round 5 (40 seeds) softened the talent's-share effect alone; the career p90 at 40 seeds swung 22–26 years with no trend, so round 6 ran on 100 seeds:
+
+  | Variant (100 seeds) | Career median/p90 | "Other" | Ordinary ≥ 4★ | Profit: competent / weak | Competent folds | Weak folds (years 1–2 · 3–4 · 5–15 · 16+) |
+  |---|---|---|---|---|---|---|
+  | J1 (k 1.5, age accel 0.0012 from 30) | 17.6/24.0 | 17.0% | 2.14% | — | 4/61 | 28/39 (12 · 6 · 8 · 2) |
+  | k 1.0, accel 0.0010 | 17.5/23.8 | 17.8% | 2.22% | $72k / −$7k | 3/61 | 24/39 (4 · 5 · 12 · 3) |
+  | k 1.0, accel 0.0010 from 31 | 17.9/25.0 | 19.4% | 2.25% | $73k / −$3k | 3/61 | 20/39 (4 · 5 · 8 · 3) |
+  | k 1.0, accel 0.0009 from 31 | 18.3/25.7 | 18.8% | 2.10% | $72k / −$7k | 3/61 | 22/39 (4 · 5 · 11 · 2) |
+  | k 0.8, accel 0.0010 from 31 | 18.1/24.8 | 19.4% | 2.32% | $74k / +$4k | 4/61 | 16/39 (0 · 7 · 7 · 2) |
+
+  (k is `NEGOTIATION_PAYOFF_K`; the cost factors stay at 1.5.) Aging sets the career tail and the money sets the folds, nearly independently.
+- *Chosen:* `NEGOTIATION_PAYOFF_K` 0.8 with `AGE_ACCEL` 0.0009 from `AGE_ACCEL_FROM` 31: the fold timing of the k 0.8 row and the career tail of the 0.0009/31 row. Confirmed by the 100-seed calibration report (I107).
 - *Tests:* the hand-built fixture territory keeps the brief's worked-example economy (its tests check rules, not tuned levels). Registry boundary cases document the shipped values.
 
 ### Decided by the designer: step 13 items (2026-11-28)

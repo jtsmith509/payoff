@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `cb6aae374e613aad15f342cfda3bd545ae30812751a782b1102ba3b42bfcfc27`
+Constants hash: `cd2972248fdee3ce3adecd5b6946767dfd023c4f0997c6a40ac028e58e92062c`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -82,7 +82,7 @@ Constants hash: `cb6aae374e613aad15f342cfda3bd545ae30812751a782b1102ba3b42bfcfc2
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
 | `FINANCE_COST_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Financial Mgmt moves travel and overhead: × (1 + k × (pivot − Financial Mgmt)/100). |
 | `NEGOTIATION_COST_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves retainers: × (1 + k × (pivot − Negotiation)/100). |
-| `NEGOTIATION_PAYOFF_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves the talent's share of the gate: × (1 + k × (pivot − Negotiation)/100). |
+| `NEGOTIATION_PAYOFF_K` | 0.8 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves the talent's share of the gate: × (1 + k × (pivot − Negotiation)/100). |
 | `OVERHEAD_WEEKLY` | 500 $ | 5.6 (O87) | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
 | `OWNER_SKILL_PIVOT` | 60 | 5.6 (O102) | [CAL] | [0, 100] | The owner grade at which his skill neither saves nor costs money; above it he saves, below it he pays more. |
 | `PAYOFF_PCT_HIGH` | 0.56 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
@@ -108,8 +108,8 @@ Constants hash: `cb6aae374e613aad15f342cfda3bd545ae30812751a782b1102ba3b42bfcfc2
 | `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
 | `DB_FINISH_MULT` | 10 | 6.3 | [CAL] | [0, 100] | How many times the finish counts in coop_public, relative to its phase weight. |
 | `DB_RATE` | 0.001 | 6.3 (O86) | [CAL] | [0, 1] | Share of the gap to 100 × coop_public that Do Business closes per match (× audience weight). |
-| `AGE_ACCEL` | 0.0012 | 6.4 (O101) | [CAL] | [0, 0.01] | How fast aging wears Longevity past AGE_ACCEL_FROM: × (age − AGE_ACCEL_FROM)^1.5 a week (spec 0.0015). |
-| `AGE_ACCEL_FROM` | 30 | 6.4 (O101) | [CAL] | [18, 60] | The age at which aging starts to accelerate (spec 30). |
+| `AGE_ACCEL` | 0.0009 | 6.4 (O101) | [CAL] | [0, 0.01] | How fast aging wears Longevity past AGE_ACCEL_FROM: × (age − AGE_ACCEL_FROM)^1.5 a week (spec 0.0015). |
+| `AGE_ACCEL_FROM` | 31 | 6.4 (O101) | [CAL] | [18, 60] | The age at which aging starts to accelerate (spec 30). |
 | `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `INJ_P` | 0.00025 | 6.4 (O84) | [CAL] | [0, 1] | Base chance of an injury in one match. |
