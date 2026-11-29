@@ -453,7 +453,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     h('div', { class: 'row' }, h('label', { class: 'label', for: 'release' }, 'Release a wrestler'),
       h('select', { id: 'release', onchange: (e: Event) => set({ release: (e.target as HTMLSelectElement).value || null }) },
         h('option', { value: '', selected: o.release === null }, 'Nobody'),
-        active.map((r) => h('option', { value: r.id, selected: o.release === r.id }, `${r.name ?? nameOf(r.id)} · star power ${r.starPower.toFixed(1)}`)))),
+        active.map((r) => h('option', { value: r.id, selected: o.release === r.id }, `${r.name ?? nameOf(r.id)} · ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`)))),
     budgetWeek ? h('div', { class: 'stack', style: 'border-top: 1px dashed var(--rule); padding-top: 12px' },
       h('h3', {}, 'December event budget'),
       h('p', { class: 'note' }, 'Paid now, spent on the tentpole in week 51. Production lifts the night\'s match quality, with diminishing returns. Promotion builds buzz in your home town through the autumn and sells the night, but a sold-out building can\'t hold more. A big promise sets a big expectation: a disappointing show costs the town\'s trust.'),
