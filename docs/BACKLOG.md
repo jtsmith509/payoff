@@ -189,3 +189,24 @@ Gimmicks should change over time: more kinds of gimmick, and more complex ones, 
 - **Fit with the prequel (item 18):** a modern performer's complex gimmick could fall flat, or look like the future, in an era that hasn't seen it.
 - *Ties:* era attributes (item 1), crowd character (item 16), crowd fatigue (item 11: gimmicks wear out too), the name generator (item 3: gimmick names), and the era data model (D105 H2).
 - *Status:* an idea; nothing to build yet. H2's data model should treat gimmick types as era data.
+
+## 20. Objects characters carry (raised 2026-11-29)
+
+Items a character carries that give a buff, bonus or multiplier.
+- **Examples:** a title belt (draw and Star Power while held), a manager's cane or a foreign object (heel heat, at the risk of a DQ or a blown finish), a mask (persona and mystique, at stake in a mask match), a robe or other ring gear (entrance appeal), a lucky charm (a small, superstitious edge in the dressing room).
+- **Shape:** each object has an owner, what it modifies (which formula term, by how much), conditions (only in the ring, only when seen, only for heels), and whether it can be lost, stolen, won or broken. Objects with stories (a stolen belt, a torn-up mask) are angles in themselves.
+- *Ties:* gimmicks by era (item 19: what objects an era allows), angles and stipulations (item 6), the local and visiting champions (item 6), and milestones (D102 E7: small, non-compounding boosts, which objects should respect).
+
+## 21. Show production budgets: pyro and the rest (raised 2026-11-29)
+
+Spend on what makes a show feel bigger: in the 1950s lighting, a ring announcer, an organist or band, ring entrances and the building's dressing; later, entrance music, video, staging and pyro.
+- **Shape:** a per-show or per-event production budget, generalizing the December event budget's production share (O103) to any show. Diminishing returns, an era-gated menu (no pyro in 1955), and effects split between match quality on the night, crowd appeal and buzz.
+- **Today:** a weekly production dial (low/normal/high) exists but stays at normal. This would replace or extend it.
+- *Ties:* the event budget (O103), venue grades (item 8: what a building can stage), promotion reputation (item 10: a lavish show sets a bigger promise), crowd character (item 16: Mark crowds love spectacle, Smart crowds less so).
+
+## 22. More mega events: pay-per-views and the like (raised 2026-11-29)
+
+Big events besides the annual December tentpole.
+- **By era:** a summer spectacular or outdoor stadium show (any era), closed-circuit broadcasts (from the 1960s), pay-per-view (from the 1980s), and later a calendar of named events.
+- **Shape:** generalize the tentpole: any big event gets its own build window, saved feuds, event budget (production and promotion, O103) and promise to the crowd. More events dilute each one (crowd fatigue, item 11) and crowd the booker's feud calendar; broadcast events add revenue beyond the gate and reach beyond the loop towns.
+- *Ties:* the tentpole's booking (O98, O100), the event budget (O103), early TV as a footprint (O90), media (item 12), and statistics (item 9: event histories and records).
