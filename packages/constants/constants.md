@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644a`
+Constants hash: `6d3cd6e1ab3dacde29c021ab3b7f33dd576997180e2bf7c890a4f0f2699531e7`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -88,6 +88,7 @@ Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644
 | `PAYOFF_PCT_HIGH` | 0.56 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
 | `PAYOFF_PCT_LOW` | 0.46 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the low payoff dial. |
 | `PAYOFF_PCT_NORMAL` | 0.51 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the normal payoff dial. |
+| `PAYOFF_SHARE_CAP` | 0.75 | 5.6 (O104) | [CAL] | [0, 1] | The talent's share of the gate never exceeds this, however poor the negotiator (D112). |
 | `PRODUCTION_DIAL_HIGH` | 1.5 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the high dial. |
 | `PRODUCTION_DIAL_LOW` | 0.7 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the low dial. |
 | `PRODUCTION_DIAL_NORMAL` | 1 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the normal dial. |
@@ -106,6 +107,7 @@ Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644
 | `POP_BUZZ_WEIGHT` | 1.5 | 5.8 | [CAL] | [0, 100] | Weekly popularity change per unit of buzz. |
 | `POP_NOISE` | 0.2 | 5.8 | [CAL] | [0, 10] | Standard deviation of the weekly popularity noise. |
 | `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
+| `REP_CANCEL_STARS` | 0.5 ★ | 5.8 (O104) | [CAL] | [0, 5] | A cancelled show costs reputation as if it fell this many stars short, × √(spend/PROMO_BASE). |
 | `REP_CROWD` | 0.05 | 5.8 (O103) | [CAL] | [0, 1] | Demand in a town × (1 + REP_CROWD × (reputation − 50)/50). |
 | `REP_GAIN_SHARE` | 0.3 | 5.8 (O103) | [CAL] | [0, 1] | Beating the promise earns this share of what missing it by as much costs. |
 | `REP_K` | 1 | 5.8 (O103) | [CAL] | [0, 100] | Reputation points per star of shortfall, per unit of √(promotion spend/PROMO_BASE). |
@@ -129,15 +131,18 @@ Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644
 | `EVENT_PROD_SHARE_MONEY_MAN` | 0.5 | 7.1 (O103) |  | [0, 1] | Share of an AI Money Man's event budget put into production. |
 | `EVENT_PROD_SHARE_OLD_SCHOOLER` | 0.75 | 7.1 (O103) |  | [0, 1] | Share of an AI Old-Schooler's event budget put into production (the rest is promotion). |
 | `EVENT_PROD_SHARE_SHOWMAN` | 0.4 | 7.1 (O103) |  | [0, 1] | Share of an AI Showman's event budget put into production. |
+| `EVENT_SELLOUT_PROMO_KEEP` | 0.5 | 7.1 (O104) | [CAL] | [0, 1] | After a sold-out tentpole, an AI owner keeps this share of his event promotion (the build-up) and moves the rest to production. |
 | `EVENT_SPEND_SHARE_EXPANSIONIST` | 0.013 | 7.1 (O103) | [CAL] | [0, 1] | An AI Expansionist's event budget as a share of his spare cash. |
 | `EVENT_SPEND_SHARE_MONEY_MAN` | 0.0065 | 7.1 (O103) | [CAL] | [0, 1] | An AI Money Man's event budget as a share of his spare cash. |
 | `EVENT_SPEND_SHARE_OLD_SCHOOLER` | 0.016 | 7.1 (O103) | [CAL] | [0, 1] | An AI Old-Schooler's event budget as a share of his spare cash (cash above his buffer): rich promotions go bigger. |
 | `EVENT_SPEND_SHARE_SHOWMAN` | 0.024 | 7.1 (O103) | [CAL] | [0, 1] | An AI Showman's event budget as a share of his spare cash. |
+| `FLOOR_RUNWAY_WEEKS` | 8 weeks | 7.1 (O104) | [CAL] | [0, 104] | Between the hard and soft floors, a losing AI owner hires only with this many weeks of recurring outflow in cash. |
 | `OWNER_BUFFER_WEEKS_EXPANSIONIST` | 8 weeks | 7.1 (O58) |  | [0, 104] | Cash buffer, in weeks of costs, for an Expansionist. |
 | `OWNER_BUFFER_WEEKS_MONEY_MAN` | 4 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, for a Money Man. |
 | `OWNER_BUFFER_WEEKS_OLD_SCHOOLER` | 12 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, below which an Old-Schooler releases a wrestler. |
 | `OWNER_BUFFER_WEEKS_SHOWMAN` | 8 weeks | 7.1 (O58) |  | [0, 104] | Cash buffer, in weeks of costs, for a Showman. |
-| `ROSTER_FLOOR` | 10 | 7.1 (O101) | [CAL] | [1, 40] integer | Active wrestlers an AI owner always keeps: below this he hires from the pool whatever his cash, and he never releases down to it. |
+| `ROSTER_FLOOR` | 10 | 7.1 (O101) | [CAL] | [1, 40] integer | The soft floor (O104): Active wrestlers an AI owner always keeps: below this he hires from the pool whatever his cash, and he never releases down to it. |
+| `ROSTER_FLOOR_HARD` | 8 | 7.1 (O104) | [CAL] | [0, 30] integer | Below this many active wrestlers an AI owner always hires, whatever his cash (enough for a minimum card with cover). |
 | `ROSTER_TARGET` | 12 | 7.1 |  | [0, 60] integer | The owner hires while the roster is below this. |
 | `ROSTER_TARGET_EXPANSIONIST` | 14 | 7.1 (O58) |  | [0, 60] integer | Roster target for an aggressively hiring Expansionist. |
 | `BLOWOFF_MIN_WEEKS` | 4 weeks | 7.2 (O61) |  | [1, 52] integer | A program blows off at the next big show once it has built at least this many weeks. |
@@ -148,7 +153,7 @@ Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
-| `TENTPOLE_BUILD_MONTHS` | 2 | 7.2 (O98) | [CAL] | [0, 11] integer | Months before the December tentpole in which the booker saves programs for it: no blowoffs on those months' big shows. |
+| `TENTPOLE_BUILD_MONTHS` | 2 | 7.2 (O98) | [CAL] | [0, 11] integer | Months before the December tentpole in which the booker saves programs for it (no blowoffs on those months' big shows); the event budget is committed in the first week of the first of them (week 40 at 2). At 0 the commitment falls in December's first week (48, three build weeks); at 11 in week 1, before an AI owner has the four weeks of books he needs to spend. |
 | `TENTPOLE_SAVED_FEUDS` | 2 | 7.2 (O100) | [CAL] | [0, 6] integer | At most this many feuds the booker saves for the December tentpole (only feuds that can reach it without going stale; the rest blow off on schedule). |
 | `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
 | `ARRIVAL_SCHOOL_RATE` | 0.3 | 9 | [CAL] | [0, 10] | Mean local-school graduates arriving per week (Poisson). |
@@ -193,6 +198,8 @@ Constants hash: `a5d8d358d65c257fac1b254423dc300777f9910bc8262af3f2c01dc43810644
 - `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
 - `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ
 - `ROSTER_FLOOR` ≤ `ROSTER_TARGET` — an owner's floor sits at or below his target roster
+- `ROSTER_FLOOR_HARD` ≤ `ROSTER_FLOOR` — the hard floor sits at or below the soft floor
+- `PAYOFF_PCT_HIGH` ≤ `PAYOFF_SHARE_CAP` — the highest payoff dial stays within the cap on the talent's share of the gate
 - `RELIABILITY_BAND_LOW` ≤ `RELIABILITY_BAND_HIGH` — the "trouble" band sits below the "reliable" band
 - `OWNER_PRIOR_RELIABLE_LOW` ≤ `OWNER_PRIOR_RELIABLE_DOUBTS` — a "trouble" record makes an owner less trusting than "some doubts"
 - `OWNER_PRIOR_RELIABLE_DOUBTS` ≤ `OWNER_PRIOR_RELIABLE_HIGH` — …and "some doubts" less than "reliable"

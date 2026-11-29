@@ -12,7 +12,7 @@ import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
-import { buildBuzz, isBuildWeek, isEventBudgetWeek, nextReputation, promotionPlan, type ShowPromise } from '../econ/event';
+import { buildBuzz, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
 import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
 import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
 import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
@@ -92,6 +92,8 @@ export interface TownWeekSummary {
   readonly popularityAfter: number;
   readonly reputationBefore: number;
   readonly reputationAfter: number;
+  /** Each show's promise this week: kind, promotion spend ($), delivered − promised (0 if cancelled) [override O104]. */
+  readonly promises: ReadonlyArray<{ readonly kind: Card['kind']; readonly spend: number; readonly advertisedAppeal: number; readonly delivered: number; readonly gap: number; readonly cancelled: boolean }>;
 }
 
 export interface WeekSummary {
@@ -659,7 +661,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
   /** Each show's promise and what its advertised matches delivered, by town, for the towns' reputation [override O103]. */
-  const townPromises = new Map<string, ShowPromise[]>();
+  const townPromises = new Map<string, Array<ShowPromise & { kind: Card['kind'] }>>();
 
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
@@ -680,7 +682,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const advertised = advertisedIndices(lockedAppeals);
     const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
     const promise = { spend: promiseSpend, advertisedAppeal: advertised.reduce((a, k) => a + lockedAppeals[k]!, 0) };
-    const keepPromise = (p: ShowPromise) => { const list = townPromises.get(town.id) ?? []; list.push(p); townPromises.set(town.id, list); };
+    const keepPromise = (p: ShowPromise) => { const list = townPromises.get(town.id) ?? []; list.push({ ...p, kind: night.cardKind }); townPromises.set(town.id, list); };
     const emergency = card.length < c.MIN_CARD_MATCHES;
     if (emergency && !shortageLogged.has(locked.id)) {
       shortageLogged.add(locked.id);
@@ -988,7 +990,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz }, c);
     const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
-    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation });
+    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })) });
     return Object.freeze({ ...t, buzz, popularity, reputation });
   });
   // Organization Prestige (§6.7) from the week's crowds, stars and the towns' updated buzz.

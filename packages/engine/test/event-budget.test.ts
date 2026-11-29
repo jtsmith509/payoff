@@ -3,10 +3,11 @@
  * the build weeks' buzz, the tentpole's production lift, and the reputation an overhyped night costs.
  */
 import { describe, expect, it } from 'vitest';
-import { constantsHash } from '@payoff/constants';
+import { constantsHash, validateConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, generateWorld, isEventBudgetWeek, ownerPolicy, resolveMatchModel, tick,
-  type Cents, type EventBudget, type SimHooks, type TickResult, type World,
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, calendarWeek, eventWeeks, generateWorld, isBuildWeek, isEventBudgetWeek, nextReputation,
+  nightPromoSpend, ownerPolicy, reputationChange, resolveMatchModel, syntheticWeek, tick,
+  type Cents, type EventBudget, type OwnerView, type SimHooks, type TickResult, type World,
 } from '../src';
 import { C } from './fixtures/territory';
 
@@ -74,5 +75,101 @@ describe('the build weeks and the night', () => {
     const hyped = repChange(runTo(51, { production: 0, promotion: 8_000_000 }));
     expect(Math.abs(honest)).toBeLessThan(3);
     expect(hyped).toBeLessThan(honest - 3);
+  });
+});
+
+// ---- Codex 0.11.0 review: promises on a changed card, isolation, forecasting (D112) [override O104] ----
+
+/** Week 40 from `start`, with the given injuries on Monday night and substitute policy. */
+function week40(opts: { injure?: (matchId: string) => readonly string[]; noSubs?: boolean; spareOpener?: boolean } = {}): TickResult {
+  const extra: Partial<SimHooks> = {};
+  // Leave the opener's pair off the loop card, so a substitute is available.
+  if (opts.spareOpener) extra.bookCards = (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: { ...wc.loop, matches: wc.loop.matches.slice(1) } }; };
+  if (opts.injure) {
+    const injure = opts.injure;
+    extra.rollInjuries = (ctx) => (ctx.night.day === 'Mon' ? injure(ctx.match.id).map((wrestlerId) => ({ wrestlerId, drop: 16 })) : []);
+  }
+  if (opts.noSubs) extra.chooseSubstitute = () => null;
+  return tick(start, { constants: C, hooks: { ...DEFAULT_HOOKS, ownerDecisions: owner(null), ...extra } });
+}
+
+describe('a show is judged against the card as announced (credit by replacement, D112)', () => {
+  const base = week40();
+  const loop = base.summary.cards.loop;
+  const main = loop.matches.at(-1)!;
+  const promiseIn = (r: TickResult, townIndex: number) => r.summary.towns[townIndex]!.promises[0]!;
+
+  it('an injured headliner leaves the promise unchanged; a dropped main event counts 0★', () => {
+    const dropped = week40({ injure: (id) => (id === main.id ? main.wrestlers : []), noSubs: true });
+    const b = promiseIn(base, 1), d = promiseIn(dropped, 1); // Tuesday, Town B: after Monday's injury
+    expect(d.advertisedAppeal).toBeCloseTo(b.advertisedAppeal, 12);
+    expect(d.spend).toBe(b.spend);
+    expect(dropped.events.some((e) => e.type === 'match_dropped' && e.day === 'Tue')).toBe(true);
+    expect(d.delivered).toBeLessThan(b.delivered);
+  });
+
+  it('a substitute earns credit discounted by his lower appeal, never more than the advertised match', () => {
+    const plain = week40({ spareOpener: true });
+    const subbed = week40({ spareOpener: true, injure: (id) => (id === main.id ? [main.wrestlers[0]] : []) });
+    expect(subbed.events.some((e) => e.type === 'substitution' && e.day === 'Tue')).toBe(true);
+    expect(promiseIn(subbed, 1).advertisedAppeal).toBeCloseTo(promiseIn(plain, 1).advertisedAppeal, 12);
+    expect(promiseIn(subbed, 1).delivered).toBeLessThanOrEqual(promiseIn(plain, 1).delivered + 1);
+  });
+
+  it('a cancelled show costs the fixed penalty, and every town\'s reputation moves by exactly its promises', () => {
+    const cancelled = week40({ injure: (id) => loop.matches.find((m) => m.id === id)?.wrestlers ?? [], noSubs: true });
+    const tue = cancelled.summary.towns[1]!;
+    expect(cancelled.events.some((e) => e.type === 'show_cancelled' && e.day === 'Tue')).toBe(true);
+    expect(tue.promises.map((p) => p.cancelled)).toEqual([true]);
+    for (const r of [base, cancelled]) for (const t of r.summary.towns) {
+      const expected = nextReputation(t.reputationBefore, t.promises.map((p) => ({ spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, cancelled: p.cancelled })), C);
+      expect(t.reputationAfter).toBeCloseTo(expected, 12);
+    }
+    const p = tue.promises[0]!;
+    expect(reputationChange({ spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: 0, cancelled: true }, C)).toBeCloseTo(-C.REP_K * Math.sqrt(p.spend / C.PROMO_BASE) * C.REP_CANCEL_STARS, 12);
+  });
+});
+
+describe('the budget touches only this year\'s tentpole', () => {
+  const night = (cardKind: 'loop' | 'big' | 'tentpole') => ({ day: 'Sat' as const, townIndex: 0, card: cardKind === 'loop' ? 'loop' as const : 'big' as const, cardKind });
+  const frozenWith = (eventBudget: EventBudget | null) => ({ calendar: calendarWeek(51), dials: { production: 'normal', promotion: 'normal' }, eventBudget }) as never;
+  const budget = { year: 1, production: 650_000 as Cents, promotion: 1_000_000 as Cents };
+  it('the night\'s promotion share reaches only the tentpole, and only in its own year', () => {
+    const dial = C.PROMOTION_SPEND_NORMAL;
+    expect(nightPromoSpend(frozenWith(budget), night('tentpole'), C)).toBe(dial + 5_000);
+    expect(nightPromoSpend(frozenWith(budget), night('big'), C)).toBe(dial);
+    expect(nightPromoSpend(frozenWith(budget), night('loop'), C)).toBe(dial);
+    expect(nightPromoSpend(frozenWith({ ...budget, year: 0 }), night('tentpole'), C)).toBe(dial);
+    expect(nightPromoSpend(frozenWith(null), night('tentpole'), C)).toBe(dial);
+  });
+
+  it('a second commitment in the same year is refused', () => {
+    const committed = { ...start, promotion: { ...start.promotion!, eventBudget: { year: 1, production: 100 as Cents, promotion: 0 as Cents } } } as World;
+    expect(() => tick(committed, { constants: C, hooks: { ...DEFAULT_HOOKS, ownerDecisions: owner({ production: 100, promotion: 0 }) } })).toThrow(/already committed/);
+  });
+
+  it('the build window follows TENTPOLE_BUILD_MONTHS, through the week before the tentpole', () => {
+    const at = (months: number) => validateConstants({ ...C, TENTPOLE_BUILD_MONTHS: months });
+    expect(eventWeeks(C)).toEqual({ commit: 40, tentpole: 51 });
+    expect([39, 40, 50, 51].map((w) => isBuildWeek(calendarWeek(w), C))).toEqual([false, true, true, false]);
+    expect(eventWeeks(at(1))).toEqual({ commit: 44, tentpole: 51 });
+    expect(eventWeeks(at(0))).toEqual({ commit: 48, tentpole: 51 }); // December's own first week: three build weeks
+  });
+});
+
+describe('the owner forecasts from recurring books (Codex 0.11.0 review)', () => {
+  // Week 41, an Old-Schooler with $250,000, 11 active wrestlers, $20,000 a week out and $1,000 a week profit.
+  const view = (oneTime: boolean): OwnerView => ({
+    calendar: calendarWeek(41), cash: 25_000_000 as Cents, ticketPrice: 150 as Cents, archetype: 'old_schooler',
+    owner: { talentEvaluation: 50, negotiation: 50, promotion: 50, financialMgmt: 50, lockerRoomLeadership: 50 }, payoffPct: 0.51,
+    roster: Array.from({ length: 11 }, (_, k) => ({ id: `W${10 + k}`, starPower: k, status: 'active' as const, est: { physicality: 50, storytelling: 50, persona: 50 } })),
+    pool: [],
+    history: [37, 38, 39, 40].map((wk) => wk === 40
+      ? { ...syntheticWeek(wk, 150 as Cents, { outflow: 3_000_000, net: -900_000 }), ...(oneTime ? { oneTime: 1_000_000 as Cents } : {}) }
+      : syntheticWeek(wk, 150 as Cents, { outflow: 2_000_000, net: 100_000 })),
+  });
+  it('a week-40 event payment no longer makes a profitable owner cut talent', () => {
+    expect(ownerPolicy(view(false), C).release).not.toBeNull(); // the payment read as operations: a release
+    expect(ownerPolicy(view(true), C).release).toBeNull(); // marked one-time: the roster stays
   });
 });

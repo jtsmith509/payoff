@@ -69,6 +69,8 @@ export interface SeedObservations {
   readonly reputationYearEnd: Array<{ year: number; townId: string; reputation: number }>;
   /** Each December event budget committed, in dollars [override O103]. */
   readonly eventBudgets: Array<{ year: number; production: number; promotion: number }>;
+  /** Promise gaps (delivered − promised) by show kind and spend band: count, sum, misses, cancellations [override O104]. */
+  readonly promiseGaps: Record<string, { n: number; sum: number; misses: number; cancelled: number }>;
   readonly popularityAfterIncident: Array<{ townId: string; week: number; before: number; after52: number | null }>;
   readonly rosterShortages: number;
   readonly cancelledShows: number;
@@ -106,7 +108,7 @@ export class SeedCollector {
       fiveStarsByKind: { loop: 0, big: 0, tentpole: 0 }, byMonth: Array.from({ length: 12 }, () => ({ blowoffs: 0, promos: 0, cleanProgram: 0, programE: 0, programWeeks: 0 })),
       refusalChecks: bands(), refusals: bands(), wrestlerWeeks: bands(), calledBluffs: 0, doubleCrosses: 0, unannouncedBlownFinishes: 0,
       careers: [], arrivals: {}, signings: {}, unsignedExpiries: 0, occupancy: {}, blowoffs: [], blowoffExponents: [], programEnds: [],
-      topStarPower: [], mainEventShare: [], popularityYearEnd: [], reputationYearEnd: [], eventBudgets: [], popularityAfterIncident: this.pendingPop, rosterShortages: 0, cancelledShows: 0,
+      topStarPower: [], mainEventShare: [], popularityYearEnd: [], reputationYearEnd: [], eventBudgets: [], promiseGaps: {}, popularityAfterIncident: this.pendingPop, rosterShortages: 0, cancelledShows: 0,
       doBusinessYearEnd: [], loyaltyYearEnd: [], loopStarsMedianByYear: [], rosterYearEnd: [], buzzYearEnd: [], finishes: {},
     };
     for (const id of p.roster) this.open.set(id, { source: world0.characters[id]!.source, startWeek: 0, appearances: 0, top: false });
@@ -211,6 +213,11 @@ export class SeedCollector {
     const sp = active.map((x) => x.starPower).sort((a, b) => b - a);
     const cutoff = sp[Math.max(0, Math.ceil(sp.length / 4) - 1)] ?? Infinity;
     for (const x of active) { const car = this.open.get(x.id); if (car && x.starPower >= cutoff && x.starPower > 0) car.top = true; }
+    for (const t of r.summary.towns) for (const p of t.promises) {
+      const band = p.spend < 300 ? '<$300' : p.spend < 1_000 ? '$300–1k' : p.spend < 5_000 ? '$1k–5k' : '≥$5k';
+      const g = (o.promiseGaps[`${p.kind} ${band}`] ??= { n: 0, sum: 0, misses: 0, cancelled: 0 });
+      g.n++; g.sum += p.gap; if (p.gap < 0) g.misses++; if (p.cancelled) g.cancelled++;
+    }
     for (const e of of('event_budget')) o.eventBudgets.push({ year: e.payload.year as number, production: (e.payload.production as number) / 100, promotion: (e.payload.promotion as number) / 100 });
     // popularity after a double-cross: the incident town now and 52 weeks later
     for (const e of of('recovery')) {
