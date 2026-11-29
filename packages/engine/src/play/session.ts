@@ -47,6 +47,9 @@ export type StepResult =
 export const refusalKey = (s: RefusalSituation): string => `refusal:${s.matchId}:${s.wrestlerId}`;
 export const recoveryKey = (i: Incident): string => `recovery:${i.id}:${i.phase}`;
 
+/** A proposal from the AI that the rules reject: reported as a simulation fault (I116). */
+class ProposalFault extends Error {}
+
 class NeedDecision extends Error {
   constructor(readonly decision: Decision) {
     super(`decision needed: ${decision.key}`);
@@ -71,7 +74,15 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
     },
     bookCards: (input) => {
       const proposal = base.bookCards(input); // always drawn, so the ai stream advances the same way
-      if (!answers.cards) throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal });
+      if (!answers.cards) {
+        // The booker's proposal is checked against the week's rules before it is offered: if it breaks them, that's a
+        // simulation fault, not the player's (I114, I116).
+        try { input.check?.(proposal); } catch (e) {
+          if (e instanceof DecisionRejected) throw new ProposalFault(`the booker proposed cards the rules don't allow: ${e.message}`);
+          throw e;
+        }
+        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal });
+      }
       return answers.cards;
     },
     refusalResponse: (input) => {
@@ -90,17 +101,6 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
  * the engine rejected (with the key it belongs to, so the player can change it), or the finished week.
  */
 export function stepWeek(world: World, c: Constants, answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS): StepResult {
-  const r = runWeek(world, c, answers, base);
-  // Before the booker's cards are offered, check that the rules allow them as proposed: if not, the fault is the
-  // simulation's, not the player's (I114).
-  if (r.kind === 'decision' && r.decision.kind === 'cards') {
-    const probe = runWeek(world, c, { ...answers, cards: r.decision.proposal }, base);
-    if (probe.kind === 'invalid' && probe.key === 'cards') return { kind: 'error', message: `the booker proposed cards the rules don't allow: ${probe.message}` };
-  }
-  return r;
-}
-
-function runWeek(world: World, c: Constants, answers: WeekAnswers, base: SimHooks): StepResult {
   const { hooks } = playerHooks(answers, base);
   try {
     return { kind: 'done', result: tick(world, { constants: c, hooks }) };

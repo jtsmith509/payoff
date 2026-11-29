@@ -522,11 +522,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pairs,
     booker: bookerGrades,
   });
-  const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai });
   // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [override O74].
   const shortage = activeRoster.length < 2 * c.MIN_CARD_MATCHES;
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
-  validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c, shortage, programOf);
+  const checkCards = (cards: WeekCards): void => {
+    if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf);
+  };
+  const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai, check: checkCards });
+  checkCards(proposed);
 
   // Backstage refusal checks and the owner's responses (§4.12), each card in turn, each significant match in card order.
   const ownerLRL = promo0.staff.owner.grades.lockerRoomLeadership;

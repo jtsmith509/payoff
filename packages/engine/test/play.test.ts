@@ -203,7 +203,21 @@ describe('the booker\'s advice reads only the public record (D114, I111)', () =>
     const r = bookerRecoveryAdvice(inc({ offenders: ['A', 'B'], reliability: { A: 'reliable', B: 'trouble' }, accounts: { A: 'reliable', B: 'unreliable' }, bookerAccuracy: 0.75 }), C);
     expect(r.plan.verify).toBeFalsy();
     expect(r.reason).not.toMatch(/On him/);
-    expect(r.plan.suspendWeeks).toBeGreaterThan(0);
+  });
+  it('recommends discipline only when it fits everyone it falls on; a mixed case gets the town remedy, with names (I116)', () => {
+    const names = (id: string) => ({ A: 'Lou Tolliver', B: 'Sam Calder' })[id] ?? id;
+    // Codex's case: Lou's record and call support him (about 93%), Sam's are adverse (about 7%).
+    const mixed = bookerRecoveryAdvice(inc({ offenders: ['A', 'B'], reliability: { A: 'reliable', B: 'trouble' }, accounts: { A: 'reliable', B: 'unreliable' }, bookerAccuracy: 0.75 }), C, names);
+    expect(mixed.plan).toMatchObject({ suspendWeeks: 0, fire: false, makeItRight: true });
+    expect(mixed.plan.verify).toBeFalsy();
+    expect(mixed.reason).toMatch(/points to Sam Calder doing it on purpose, but not Lou Tolliver, and a suspension would sit them all down/);
+    // Both adverse: sit them all down.
+    const both = bookerRecoveryAdvice(inc({ offenders: ['A', 'B'], reliability: { A: 'trouble', B: 'trouble' }, accounts: { A: 'unreliable', B: 'unreliable' }, bookerAccuracy: 0.75 }), C, names);
+    expect(both.plan.suspendWeeks).toBeGreaterThan(0);
+    expect(both.reason).toMatch(/Sit them all down/);
+    // A finding is worth waiting for only if it could change the action: one on Lou could, if it made both look deliberate.
+    const open = bookerRecoveryAdvice(inc({ offenders: ['A', 'B'], reliability: { A: 'doubts', B: 'trouble' }, accounts: { B: 'unreliable' }, bookerAccuracy: 0.9 }), C, names);
+    expect(open.plan.verify).toBe(true);
   });
 });
 
@@ -286,15 +300,35 @@ describe('the card boundary, round 3 (D117, I114)', () => {
     const alloc = untilCards(start, (p) => ({ ...p, loop: { ...p.loop, allocation: p.loop.matches.map(() => null as never) } }));
     expect(alloc.kind === 'invalid' && alloc.message).toMatch(/allocation entry 1 is malformed/);
   });
-  it('an illegal card from the booker himself is a simulation fault, found before it is offered', () => {
-    const faulty: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: { ...wc.loop, kind: 'big' } }; } };
-    let a: WeekAnswers = {};
-    for (let g = 0; g < 5; g++) {
-      const s = stepWeek(start, C, a, faulty);
-      if (s.kind === 'decision' && s.decision.kind === 'owner') { a = { ...a, owner: s.decision.proposal }; continue; }
-      expect(s.kind).toBe('error');
-      expect(s.kind === 'error' && s.message).toMatch(/the booker proposed cards the rules don't allow/);
-      return;
+  it('an illegal or missing card from the booker himself is a simulation fault, found before it is offered (I116)', () => {
+    const faults: Array<SimHooks['bookCards']> = [
+      (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: { ...wc.loop, kind: 'big' } }; },
+      (input) => { DEFAULT_HOOKS.bookCards(input); return null as never; },
+      (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: null as never }; },
+    ];
+    for (const bookCards of faults) {
+      const faulty: SimHooks = { ...DEFAULT_HOOKS, bookCards };
+      let a: WeekAnswers = {}, seen = false;
+      for (let g = 0; g < 5 && !seen; g++) {
+        const s = stepWeek(start, C, a, faulty);
+        if (s.kind === 'decision' && s.decision.kind === 'owner') { a = { ...a, owner: s.decision.proposal }; continue; }
+        expect(s.kind).toBe('error');
+        expect(s.kind === 'error' && s.message).toMatch(/the booker proposed cards the rules don't allow/);
+        seen = true;
+      }
+      expect(seen).toBe(true);
     }
+  });
+  it('offers the booker\'s cards without simulating the week\'s shows first (I116)', () => {
+    let a: WeekAnswers = {}, resolved = -1;
+    const counting: SimHooks = { ...DEFAULT_HOOKS, resolveMatch: (input) => { resolved++; return DEFAULT_HOOKS.resolveMatch(input); } };
+    for (let g = 0; g < 5; g++) {
+      resolved = 0;
+      const s = stepWeek(start, C, a, counting);
+      if (s.kind === 'decision' && s.decision.kind === 'owner') { a = { ...a, owner: s.decision.proposal }; continue; }
+      expect(s.kind === 'decision' && s.decision.kind).toBe('cards');
+      break;
+    }
+    expect(resolved).toBe(0);
   });
 });

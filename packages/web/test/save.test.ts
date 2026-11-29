@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave } from '../src/save';
+import { checkSave, droppedNotice } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
@@ -48,5 +48,16 @@ describe('checking a save', () => {
     const dropped = checkSave(old, id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(dropped.answers).toEqual({});
     expect(dropped.draft).toBeNull();
+    expect(droppedNotice(dropped.dropped!)).toMatch(/decisions and an unsaved edit in the save belonged to another week/);
+  });
+  it('says so when only a stale draft is dropped, and that this week\'s answers are kept (I116)', () => {
+    const s = whole(); s.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; s.draft = { key: 'cards', week: world.week, value: {} };
+    const r = checkSave(s, id) as Exclude<ReturnType<typeof checkSave>, string>;
+    expect(r.answers.owner).toBeDefined();
+    expect(r.draft).toBeNull();
+    expect(r.dropped).toEqual({ answers: false, draft: true, keptAnswers: true });
+    expect(droppedNotice(r.dropped!)).toMatch(/unsaved edit .* dropped; the decisions you made this week are kept/);
+    const clean = checkSave(whole(), id) as Exclude<ReturnType<typeof checkSave>, string>;
+    expect(clean.dropped).toBeUndefined();
   });
 });

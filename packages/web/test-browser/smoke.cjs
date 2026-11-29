@@ -59,11 +59,17 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
     check(/cards/.test(await title(page)), 'a single click on Confirm after typing the budget moves on to the cards');
-    for (let k = 0; k < 40 && !(await page.$('.verdict')); k++) {
+    let estimateAt51 = false;
+    for (let k = 0; k < 60 && !(await page.$('.verdict')); k++) {
+      // Confirm the office each week so the booker's cards (and his heat estimates) are seen before delegating the rest.
       if (await page.$('#run-week')) await page.click('#run-week');
-      else if (await page.$('#accept-rest')) await page.click('#accept-rest');
-      else break;
+      else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      else if (await page.$('#accept-rest')) {
+        if (/the booker's estimate, week 51/.test(await page.textContent('aside'))) estimateAt51 = true;
+        await page.click('#accept-rest');
+      } else break;
     }
+    check(estimateAt51, 'the first campaign showed a week-51 heat estimate (so the next check means something)');
     const verdict = await page.textContent('.verdict').catch(() => '');
     check(/made it to December/.test(verdict), `territory 2 wins with $3,000 of production (${verdict.trim()})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
@@ -168,6 +174,14 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill(field, '12');
     const okAgain = !(await page.$eval('#approve-cards', (b) => b.disabled));
     check(results.every((r) => r.shown === r.bad && r.disabled && r.flagged) && okAgain, `an invalid length is shown as typed, flagged, and blocks approval until fixed (${JSON.stringify(results)})`);
+    // "Back to the booker's version" clears flagged text too, and approval comes back with the running time (I116).
+    const [, second] = await loopBouts(page);
+    const original = await page.inputValue(`#loop-${second}-minutes`);
+    await page.fill(`#loop-${second}-minutes`, '13');
+    await page.fill(field, '61');
+    await page.click('#reset-cards');
+    const after = { opener: await page.inputValue(field), second: await page.inputValue(`#loop-${second}-minutes`), disabled: await page.$eval('#approve-cards', (b) => b.disabled), flagged: await page.$eval(`#loop-${opener}-minutes-error`, (e) => !e.hidden), time: await page.textContent('#loop-time') };
+    check(after.opener !== '61' && after.second === original && !after.disabled && !after.flagged && !/Fix the flagged/.test(after.time), `the booker's version clears invalid lengths and enables approval (${JSON.stringify(after)})`);
     await ctx.close();
   }
 
@@ -182,6 +196,18 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#desk-title');
     const t = await title(page), text = await page.textContent('#app');
     check(/office/i.test(t) && /belonged to another week/.test(text), `a save's answers from another week are dropped, not replayed (${t.trim()})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    const [opener] = await loopBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '9');
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.draft.week -= 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#desk-title');
+    const t = await title(page), text = await page.textContent('#app');
+    check(/cards/.test(t) && /unsaved edit .*dropped; the decisions you made this week are kept/.test(text) && (await page.inputValue(`#loop-${opener}-minutes`)) !== '9', `a stale draft is dropped with a notice, keeping this week's answers (${t.trim()})`);
     await ctx.close();
   }
 
@@ -207,6 +233,28 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#tab-roster');
     const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^Doctor Zeller/.test(t)) ?? '';
     check(/Real name Mike Zeller/.test(roster), `week 51, territory 7: the Roster file bills Doctor Zeller and gives his real name (${roster.slice(0, 120)})`);
+    await ctx.close();
+  }
+
+  // 13. Roster and Feuds read one decision-stage roster: a man released this week leaves both (I116).
+  {
+    const { ctx, page } = await fresh(browser);
+    await page.click('#start-challenge');
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    await playTo(page, 51);
+    const options = await page.$$eval('#release option', (os) => os.map((o) => ({ v: o.value, t: o.textContent })));
+    await page.click('#tab-feuds');
+    const feudsBefore = await page.textContent('aside');
+    // Release someone who is in a running feud, so both files have something to drop.
+    const target = options.find((o) => o.v && feudsBefore.includes(o.t.split(' (')[0].split(' · ')[0])) ?? options.find((o) => o.v);
+    const name = target.t.split(' (')[0].split(' · ')[0];
+    await page.selectOption('#release', target.v);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const feuds = await page.textContent('aside');
+    await page.click('#tab-roster');
+    const roster = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
+    check(!feuds.includes(`${name} vs`) && !feuds.includes(`vs ${name}`) && !roster.some((t) => t.startsWith(name) || t.includes(`vs ${name},`)), `a wrestler released this week (${name}) is gone from both the Feuds and Roster files`);
     await ctx.close();
   }
 
