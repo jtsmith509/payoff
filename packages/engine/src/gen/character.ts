@@ -42,12 +42,16 @@ export interface GeneratedTraits {
   readonly heelLean: number;
 }
 
-export function generateTraits(source: CharacterSource, rng: RngSource): GeneratedTraits {
+/** How "other" recruits boom [override O101]: the chance, and the mean ceiling of a boom. */
+export interface BoomRule { readonly p: number; readonly mean: number }
+export const DEFAULT_BOOM: BoomRule = { p: BOOM_P, mean: 78 };
+
+export function generateTraits(source: CharacterSource, rng: RngSource, boomRule: BoomRule = DEFAULT_BOOM): GeneratedTraits {
   const [a0, a1] = AGE_RANGE[source];
   const ageYears = uniform(rng, a0, a1);
   const boomDraw = rng.nextFloat(); // drawn for every source so draw counts never depend on the source's values
-  const boom = source === 'other' ? boomDraw < BOOM_P : null;
-  const [mu, sd] = source === 'other' ? (boom ? [78, 8] : [38, 10]) : [55, 15];
+  const boom = source === 'other' ? boomDraw < boomRule.p : null;
+  const [mu, sd] = source === 'other' ? (boom ? [boomRule.mean, 8] : [38, 10]) : [55, 15];
   const traits = {} as Record<TraitName, TraitTriple>;
   for (const t of TRAIT_NAMES) {
     const ceiling = clamp(mu + sd * rng.normal(), 0, 100);
@@ -60,8 +64,8 @@ export function generateTraits(source: CharacterSource, rng: RngSource): Generat
   return { ageYears, boom, traits, faceLean: rng.nextFloat(), heelLean: rng.nextFloat() };
 }
 
-export function generateCharacter(input: { id: string; name: string; source: CharacterSource; week: number }, rng: RngSource): Character {
-  const g = generateTraits(input.source, rng);
+export function generateCharacter(input: { id: string; name: string; source: CharacterSource; week: number }, rng: RngSource, boomRule: BoomRule = DEFAULT_BOOM): Character {
+  const g = generateTraits(input.source, rng, boomRule);
   return {
     id: input.id,
     name: input.name,
@@ -100,14 +104,14 @@ export const generateEntry = defineEntry<{ source: CharacterSource }, GeneratedT
   description: 'Draws a new character\'s age, core-trait ceilings, starts and floors, and alignment leans by source; "other" recruits are boom or bust as a whole person.',
   formulaText: [
     'age: school U(18,24) · other U(20,30) · veteran U(25,40) · staff U(35,60) [override O26]',
-    'ceiling c: school/veteran/staff N(55,15) · other: boom (p = 0.15) N(78,8) for every trait, else N(38,10); clamp [0,100]',
+    'ceiling c: school/veteran/staff N(55,15) · other: boom (p = OTHER_BOOM_P) N(OTHER_BOOM_MEAN, 8) for every trait, else N(38,10); clamp [0,100]  [override O101]',
     'start = max(5, c − U(10,40)); other: +10 to Athleticism and Constitution starts; floor = max(0, start − U(5,15))',
     'leans f_lean, h_lean ~ U(0,1)',
   ].join('\n'),
-  constants: [],
-  compute: ({ source }: { source: CharacterSource }, _c: Constants, rng?: RngSource) => {
+  constants: ['OTHER_BOOM_P', 'OTHER_BOOM_MEAN'],
+  compute: ({ source }: { source: CharacterSource }, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('char.generate needs an RNG stream');
-    return generateTraits(source, rng);
+    return generateTraits(source, rng, { p: c.OTHER_BOOM_P, mean: c.OTHER_BOOM_MEAN });
   },
   boundaryCases: [
     {

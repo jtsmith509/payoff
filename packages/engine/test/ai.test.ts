@@ -4,7 +4,7 @@
  * only), and the books the owner reads.
  */
 import { describe, expect, it } from 'vitest';
-import { constantsHash } from '@payoff/constants';
+import { validateConstants, constantsHash } from '@payoff/constants';
 import {
   DEFAULT_HOOKS,
   ENGINE_VERSION,
@@ -211,8 +211,8 @@ describe('the owner (spec §7.1)', () => {
   });
 
   it('releases the wrestler who draws least per dollar', () => {
-    // C costs a quarter of A's pay but draws 11× as much by Star Power share.
-    expect(ownerPolicy(view(), C).release).toBe('A');
+    // C costs a quarter of A's pay but draws 11× as much by Star Power share. (A three-man view: the roster floor, O101, is lowered.)
+    expect(ownerPolicy(view(), validateConstants({ ...C, ROSTER_FLOOR: 2 })).release).toBe('A');
   });
 
   it('makes no roster move in the first month', () => {

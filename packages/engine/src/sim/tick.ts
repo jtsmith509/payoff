@@ -244,7 +244,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const id = characterId(nextCharacterSeq++);
       const name = drawName(rng.talent, taken);
       taken.add(name);
-      const p = generateProspect({ id, name, source, week: cal.week }, rng.talent);
+      const p = generateProspect({ id, name, source, week: cal.week }, rng.talent, { p: c.OTHER_BOOM_P, mean: c.OTHER_BOOM_MEAN });
       editCharacters()[id] = deepFreeze(p.character);
       fresh.push(p.wrestler);
     }
@@ -770,7 +770,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const rev = showRevenue({ attendance, ticketPrice: ticketPrice }, c);
     post('gate', rev.gate, night.day, town.id);
     post('concessions', rev.concessions, night.day, town.id);
-    const pool = payoffPool(rev.gate, payoffDial, c);
+    const pool = payoffPool(rev.gate, payoffDial, c, promo0.staff.owner.grades.negotiation);
     for (const p of splitPayoffs(pool, recipients)) post('payoff', cents(-p.amount), night.day, town.id, p.id);
     const rentC = rent(rev.gate, c);
     const travelC = travel(recipients.length + 2, promo0.staff.owner.grades.financialMgmt, c);
