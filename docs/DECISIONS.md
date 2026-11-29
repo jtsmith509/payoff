@@ -184,6 +184,16 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 - *AI spending:* **skip ads for a sure sellout.** If last year's tentpole sold out, the AI keeps `EVENT_SELLOUT_PROMO_KEEP` (half) of its promotion share for the build-up and moves the rest to production. Spare cash stays the affordability limit and the driver.
 - → override O104.
 
+**D113. The playable owner prototype** (D102; asked 2026-11-29).
+- *Interface:* **a web page** (rec.). The engine runs in the browser. The page is published as a private claude.ai page and can be played by link, including on a phone. It starts phase 1 of the release plan (BACKLOG item 5). Saves live in the browser's storage.
+- *The first scenario:* **Road to December** (rec.). The player takes over at the start of week 40, commits the December event budget, builds a feud through the October and November big shows, and blows it off at the tentpole in week 51. The win conditions: a tentpole blowoff rated 4★ or better, a tentpole crowd of at least 90% of the house, and more cash at the end than at the start of week 40.
+- *Built to the earlier rulings (D102):*
+  - the owner's weekly decisions (price, signing, release, and the December budget in week 40);
+  - the booker proposes every card and the owner approves or edits it (winners, finishes, lengths, order, who works, blowoffs);
+  - refusals and broken finishes come to the owner's desk;
+  - one week per turn, with "let the office decide the rest";
+  - star ratings shown as a ringside critic's estimate (D99 B4), with the official ratings revealed at the end.
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.

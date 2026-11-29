@@ -53,3 +53,5 @@ export * from './econ/town';
 export * from './econ/event';
 export * from './econ/attendance-model';
 export * from './dev/ratings';
+export * from './play/session';
+export * from './play/scenario';

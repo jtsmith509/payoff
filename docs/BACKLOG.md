@@ -54,6 +54,7 @@ Build the game once with web technology and ship it two ways: a browser version 
 
 **Phase 1: web version (demos and playtests)**
 - **Front end (to build):** a page that shows a week's cards and results, the books and the year-end scores. Run the simulation in a web worker so the page stays responsive.
+- *Started (D113):* the playable owner prototype, `packages/web` (`pnpm build:web` writes one self-contained page), published as a private claude.ai page. It runs on the main thread for now; a week takes a fraction of a second.
 - **Why first:** zero-friction feedback (a link, no install) for testers, early fans, publishers and outside reviewers, and every player always runs the newest build while tuning continues.
 - **Hosting (free):** Cloudflare Pages is the first choice (free, deploys from the private GitHub repo `jtsmith509/payoff`, free `*.pages.dev` address, custom domain optional). Netlify and Vercel offer similar free tiers. GitHub Pages is free only for public repos.
 - **Quickest share:** a single-page build can also be published as a private claude.ai page and shared by link.
