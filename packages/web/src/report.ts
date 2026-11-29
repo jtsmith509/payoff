@@ -11,7 +11,7 @@ export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
   budget: { production: number; promotion: number } | null; folded: boolean;
   items: Array<{ masthead: string; headline: string; body: string }>;
-  /** Feuds that ended this week: blown off, or ended because the pair stopped working together (D115). */
+  /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
   feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart' }>;
 }
 

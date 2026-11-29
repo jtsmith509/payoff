@@ -4,7 +4,7 @@
  * Uses the workspace's pinned Playwright. Checks: the territory 2 win with a $3,000 production budget (and a single click
  * on Confirm after typing), the territory 172 setup failure, a refresh mid-decision, blocked storage, several edits that
  * must all reach the approved card, a cross-bout trade, the Feuds file at weeks 47 and 51, a damaged nested save, and
- * the newly focused heading in view on a phone (D114, D115).
+ * the newly focused heading in view on a phone (D114, I111).
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -158,6 +158,20 @@ async function playTo(page, week) {
     await page.reload();
     await page.waitForSelector('#discard-save', { timeout: 30000 }).catch(() => null);
     check(!!(await page.$('#discard-save')), 'a save with a damaged report shows why, with a Discard button');
+    await ctx.close();
+  }
+
+  // 10. The running time: a card past its show's limit can't be approved, and says how much to cut (D116).
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    const ids = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    await page.fill(`#${ids[0]}`, '45');
+    const text = await page.textContent('#loop-time');
+    const disabled = await page.$eval('#approve-cards', (b) => b.disabled);
+    await page.fill(`#${ids[0]}`, '20');
+    const enabled = !(await page.$eval('#approve-cards', (b) => b.disabled));
+    check(/Cut \d+ minute/.test(text) && disabled && enabled, `an overlong card can't be approved until it fits (${text.trim()})`);
     await ctx.close();
   }
 

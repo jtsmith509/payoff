@@ -100,6 +100,9 @@ export const CONSTANT_SCHEMA = {
 
   // ---- cards and availability ----------------------------------------------
   MIN_CARD_MATCHES: { section: '7.2', cal: false, description: 'Smallest legal card; below this the card is a roster-shortage emergency.', min: 1, max: 20, integer: true, override: 'O4' },
+  SHOW_MINUTES_LOOP: { section: '7.2', cal: false, description: 'Running time of a loop show: its matches plus PROMO_MINUTES per promo must fit (D116).', min: 1, max: 600, unit: 'minutes', override: 'O105' },
+  SHOW_MINUTES_BIG: { section: '7.2', cal: false, description: 'Running time of a big show or the tentpole (D116).', min: 1, max: 600, unit: 'minutes', override: 'O105' },
+  PROMO_MINUTES: { section: '7.2', cal: false, description: 'Minutes a promo segment takes from the show\'s running time (D116).', min: 0, max: 60, unit: 'minutes', override: 'O105' },
   MAX_CARD_MATCHES: { section: '7.2', cal: false, description: 'Largest card the booker may build.', min: 1, max: 20, integer: true },
   INJURY_UNAVAILABLE_THRESHOLD: { section: '6.4', cal: false, description: 'An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week.', min: 0, max: 100, override: 'O3' },
 
@@ -265,6 +268,7 @@ export const CONSTANT_RELATIONS: readonly ConstantRelation<ConstantKey>[] = [
   ...chain(['PRODUCTION_DIAL_LOW', 'PRODUCTION_DIAL_NORMAL', 'PRODUCTION_DIAL_HIGH'], 'production dial levels are ordered'),
   ...chain(['PROMOTION_SPEND_LOW', 'PROMOTION_SPEND_NORMAL', 'PROMOTION_SPEND_HIGH'], 'promotion dial levels are ordered'),
   { lower: 'MIN_CARD_MATCHES', upper: 'MAX_CARD_MATCHES', strict: false, note: 'minimum card size must not exceed the maximum' },
+  { lower: 'SHOW_MINUTES_LOOP', upper: 'SHOW_MINUTES_BIG', strict: false, note: 'a big show runs at least as long as a loop show' },
   { lower: 'PRICE_STEP', upper: 'PRICE_FLOOR', strict: false, note: 'the price floor must be at least one price step' },
   { lower: 'PRICE_FLOOR', upper: 'PRICE_REF', strict: false, note: 'the reference price must be at or above the floor' },
   { lower: 'PHYS_AGING_START_AGE', upper: 'PHYS_AGING_LATE_AGE', strict: false, note: 'aging speeds up later, not earlier' },

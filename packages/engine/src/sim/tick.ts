@@ -20,7 +20,7 @@ import { dynamicUpdate } from '../core/dynamic-update';
 import { ageAt, characterId } from '../gen/character';
 import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
-import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
+import { cardMinutes, checkCard, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
@@ -1271,6 +1271,9 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     const check = checkCard(card.matches, c);
     if (check.problems.length) throw cardRejected(`tick: illegal card ${card.id}: ${check.problems.join('; ')}`);
     if (check.emergency && !shortage) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
+    // The show's running time (D116) [override O105].
+    const used = cardMinutes(card, c), limit = showMinutes(card.kind, c);
+    if (used > limit) throw cardRejected(`tick: card ${card.id} runs ${used} minutes (matches and promos); the show has ${limit}`);
     if (card.allocation) {
       if (card.allocation.length !== card.matches.length) throw cardRejected(`tick: card ${card.id}: allocation has ${card.allocation.length} entries for ${card.matches.length} matches`);
       const problems = checkAllocation(card.allocation);

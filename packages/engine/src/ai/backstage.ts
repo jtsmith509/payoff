@@ -17,9 +17,9 @@ export interface RefusalSituation {
   readonly cardKind: CardKind;
   readonly finish: FinishType;
   readonly stakes: number;
-  /** His Do Business, for the AI owner's rule (O68). A player-facing screen shows `reliability` instead (D115). */
+  /** His Do Business, for the AI owner's rule (O68). A player-facing screen shows `reliability` instead (I111). */
   readonly doBusiness: number;
-  /** How reliable he looks from his public record: the band a player sees (O89, D115). */
+  /** How reliable he looks from his public record: the band a player sees (O89, I111). */
   readonly reliability: ReliabilityBand;
   readonly starPower: number;
   /** What paying him off would cost (cents): 2 × his trailing weekly pay. */

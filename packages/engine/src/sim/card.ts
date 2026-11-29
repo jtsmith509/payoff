@@ -1,6 +1,6 @@
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
-import type { Alignment, CardKind, FinishType, MatchBooking } from '../model/types';
+import type { Alignment, Card, CardKind, FinishType, MatchBooking } from '../model/types';
 
 /**
  * Card positions, legality, refusal stakes and the legal-card fallback for
@@ -84,6 +84,34 @@ export function checkCard(matches: readonly MatchBooking[], c: Constants): CardL
   const emergency = matches.length < c.MIN_CARD_MATCHES;
   return { legal: problems.length === 0 && !emergency, emergency, problems };
 }
+
+/** A show's running time (D116) [override O105]: loop shows SHOW_MINUTES_LOOP; big shows and the tentpole SHOW_MINUTES_BIG. */
+export function showMinutes(kind: CardKind, c: Constants): number {
+  return kind === 'loop' ? c.SHOW_MINUTES_LOOP : c.SHOW_MINUTES_BIG;
+}
+
+/** Minutes a card takes: its matches' booked lengths plus PROMO_MINUTES for each promo segment. */
+export function cardMinutes(card: Pick<Card, 'matches' | 'segments'>, c: Constants): number {
+  return card.matches.reduce((a, m) => a + m.minutes, 0) + c.PROMO_MINUTES * (card.segments?.length ?? 0);
+}
+
+export const showTimeEntry = defineEntry<{ kind: CardKind; matchMinutes: number[]; promos: number }, { used: number; limit: number; fits: boolean }>({
+  id: 'sim.card.show_time',
+  specSection: '7.2',
+  description: 'Every show has a running time: its matches and promos must fit, or the card can\'t be run.',
+  formulaText: 'used = Σ booked match minutes + PROMO_MINUTES × promos;  limit = SHOW_MINUTES_LOOP (loop) or SHOW_MINUTES_BIG (big show, tentpole);  a card with used > limit is rejected  [override O105, D116]',
+  constants: ['SHOW_MINUTES_LOOP', 'SHOW_MINUTES_BIG', 'PROMO_MINUTES'],
+  compute: ({ kind, matchMinutes, promos }, c: Constants) => {
+    const used = matchMinutes.reduce((a, b) => a + b, 0) + c.PROMO_MINUTES * promos;
+    const limit = showMinutes(kind, c);
+    return { used, limit, fits: used <= limit };
+  },
+  boundaryCases: [
+    { input: { kind: 'loop', matchMinutes: [8, 10, 12, 15, 18, 20], promos: 3 }, expected: { used: 92, limit: 100, fits: true }, note: 'the booker\'s usual loop card: 83 match minutes and three promos fit in 100' },
+    { input: { kind: 'loop', matchMinutes: [10, 12, 14, 17, 20, 25], promos: 1 }, expected: { used: 101, limit: 100, fits: false }, note: 'one minute over: rejected' },
+    { input: { kind: 'tentpole', matchMinutes: [13, 15, 17, 20, 23, 28], promos: 0 }, expected: { used: 116, limit: 130, fits: true }, note: 'a big night has 130 minutes' },
+  ],
+});
 
 export const cardLegalEntry = defineEntry<{ matchCount: number }, { legal: boolean; emergency: boolean }>({
   id: 'sim.card.legal',

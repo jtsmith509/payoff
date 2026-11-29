@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `d577725c54f32cf357bbd7a689efa31a6ec3ee716e07764b59652ff0dd2ad9fc`
+Constants hash: `e3f6113b1192bb44a0a848e37ae4958da4deb33bd94cd1dd5d574a9760801ff5`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -153,6 +153,9 @@ Constants hash: `d577725c54f32cf357bbd7a689efa31a6ec3ee716e07764b59652ff0dd2ad9f
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
 | `PROGRAMS_MIN` | 2 | 7.2 |  | [0, 10] integer | The booker keeps at least this many feuds running. |
+| `PROMO_MINUTES` | 3 minutes | 7.2 (O105) |  | [0, 60] | Minutes a promo segment takes from the show's running time (D116). |
+| `SHOW_MINUTES_BIG` | 130 minutes | 7.2 (O105) |  | [1, 600] | Running time of a big show or the tentpole (D116). |
+| `SHOW_MINUTES_LOOP` | 100 minutes | 7.2 (O105) |  | [1, 600] | Running time of a loop show: its matches plus PROMO_MINUTES per promo must fit (D116). |
 | `TENTPOLE_BUILD_MONTHS` | 2 | 7.2 (O98) | [CAL] | [0, 11] integer | Months before the December tentpole in which the booker saves programs for it (no blowoffs on those months' big shows); the event budget is committed in the first week of the first of them (week 40 at 2). At 0 the commitment falls in December's first week (48, three build weeks); at 11 in week 1, before an AI owner has the four weeks of books he needs to spend. |
 | `TENTPOLE_SAVED_FEUDS` | 2 | 7.2 (O100) | [CAL] | [0, 6] integer | At most this many feuds the booker saves for the December tentpole (only feuds that can reach it without going stale; the rest blow off on schedule). |
 | `ARRIVAL_OTHER_RATE` | 0.1 | 9 | [CAL] | [0, 10] | Mean "other" recruits (bouncers, collegiates) arriving per week (Poisson). |
@@ -186,6 +189,7 @@ Constants hash: `d577725c54f32cf357bbd7a689efa31a6ec3ee716e07764b59652ff0dd2ad9f
 - `PROMOTION_SPEND_LOW` ≤ `PROMOTION_SPEND_NORMAL` — promotion dial levels are ordered
 - `PROMOTION_SPEND_NORMAL` ≤ `PROMOTION_SPEND_HIGH` — promotion dial levels are ordered
 - `MIN_CARD_MATCHES` ≤ `MAX_CARD_MATCHES` — minimum card size must not exceed the maximum
+- `SHOW_MINUTES_LOOP` ≤ `SHOW_MINUTES_BIG` — a big show runs at least as long as a loop show
 - `PRICE_STEP` ≤ `PRICE_FLOOR` — the price floor must be at least one price step
 - `PRICE_FLOOR` ≤ `PRICE_REF` — the reference price must be at or above the floor
 - `PHYS_AGING_START_AGE` ≤ `PHYS_AGING_LATE_AGE` — aging speeds up later, not earlier

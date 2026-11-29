@@ -3,7 +3,7 @@ import type { Incident, RefusalSituation } from './backstage';
 import type { RecoveryPlan, RefusalResponse } from '../sim/refusal';
 
 /**
- * The booker's advice to a player owner (D114, D115): an attributed opinion with a reason, built only from what the office
+ * The booker's advice to a player owner (D114, I111): an attributed opinion with a reason, built only from what the office
  * knows: the wrestler's public reliability band (O89), the stakes, the cost against the gate, what outside offices said
  * and what the booker found. It never reads hidden values, so it can't give them away.
  */
@@ -19,7 +19,7 @@ export interface RecoveryAdvice {
 
 /** Paying him is cheap when it costs at most this share of what the card should draw. */
 const CHEAP_PAYOFF_SHARE = 0.1;
-/** A finding is worth waiting a week for only from a booker at least this accurate (D115). */
+/** A finding is worth waiting a week for only from a booker at least this accurate (I111). */
 const USEFUL_FINDING = 0.7;
 
 export function bookerRefusalAdvice(s: RefusalSituation, _c: Constants): RefusalAdvice {
