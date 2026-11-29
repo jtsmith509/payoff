@@ -409,7 +409,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
     const setup = { focus: await page.evaluate(() => document.activeElement?.id), checked: await page.isChecked('#scenario-road-to-december'), territory: await page.textContent('#territory-choice'),
-      badge: await page.textContent('.scenario-card .chip'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
+      badge: await page.textContent('#scenario-badge'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
     check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Standard/.test(setup.difficulty) && victory === 3 && setup.width <= 390,

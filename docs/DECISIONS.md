@@ -258,6 +258,34 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *Unchanged:* the engine, the save format, the single-file build, and every gameplay control ID. Only the start-flow IDs changed: `#new-game`, `#continue`, `#start-scenario`, `#back-to-title`, `#seed` (now under Advanced setup), `#seed-error`, `#confirm-replace`, `#cancel-replace`, `#to-menu`, `#replay` and `#main-menu` (was `#play-again`). `#start-challenge` and `#start-seed` are gone.
 - *Tests:* the browser suite starts runs through New Game and resumes after a reload with Continue. New checks, in light and dark at 390 px: the fresh launch, the setup defaults and victory conditions, Back keeping the choices, focus after each step, Continue's caption and landing, and the replace question both ways. The territory-172 check now looks beside the field.
 
+**D121. A working-desk visual design** (the designer: replace the generated-dashboard look with the density and hierarchy of a PC management sim built for repeat play).
+- *Type and colour:* Public Sans in sentence case for everything a player reads or operates, with tabular figures and right-aligned numbers wherever values are compared. Big Shoulders Display only for the PAYOFF wordmark and event titles (the big show and tentpole bills, the scenario name, the verdict). A few neutral surfaces, thin dividers and one muted rust accent, in light and dark. Green, amber and red are kept for game states (goals, warnings, errors) and always come with words.
+- *Shared parts:* status messages (`.msg` with `bad`, `warn` and `ok`, a left rule, a tint and a leading word); one badge style, used only for actionable states (Eligible, Blowoff, Broken finish, Booker's advice); ruled lists; tables with right-aligned figures; and three button weights: primary, default and quiet (`ghost` and `link`) for switching views, resetting and going back. Every decorative pill is gone.
+- *The desk:*
+  - A compact sticky header shows the territory, week, next big show (linking to the Calendar), weeks to the tentpole and cash.
+  - A one-line strip covers last week: net, seats, gate and the best match, with broken finishes as linked warnings.
+  - The decision sits on the page's only raised surface, headed by the week's steps, with hand-off controls in a quiet footer.
+  - On desktop, the files are pinned on the right. On a phone, Desk, Files and Results are tabs.
+- *The cards:*
+  - On desktop, each card is a lineup: slot, matchup (with feud, estimate and heat underneath), winner, finish, minutes, blowoff on the big card (Eligible, or "3 of 4 wk", or "No feud"), and Edit.
+  - One bout opens below its row for swaps and moves. The running time sits beside the card's title, in red only when over.
+  - The sticky bar holds what needs fixing, "Back to the booker's version", "Approve and review" and "Approve and run", left to right in reading and keyboard order.
+  - At 390 px each bout stacks: slot and Edit, the matchup, then winner, finish and minutes, then blowoff.
+- *Other screens:*
+  - The Office is a form in ruled rows, with help beside each control.
+  - Refusal answers are ruled rows with their consequences; the payoff states its share of the gate.
+  - The receipt is three columns.
+  - The Calendar is a week list that opens to tables of nights.
+  - The Roster is a comparison table (Ring, Talk, Look, SP) with a detail line.
+  - The night-by-night report is a table with Min, Official and Critic right-aligned, and "sold out" beside a full house.
+- *Period styling with a purpose:*
+  - The title is a fight program's cover with double rules.
+  - Event bills use the display face.
+  - Newspaper clippings are set in a serif with a display masthead; office memos are typewritten.
+  - Booking controls and financial tables stay plain.
+- *New Game:* a list of scenarios (one entry) beside a detail and setup pane: the scenario's bill, description, victory conditions, then Territory and Difficulty rows, with Back on the left and Start scenario on the right. The flow of D120 is unchanged.
+- *Unchanged:* the simulation, saves, keyboard behaviour, the single-file build and every tested gameplay control ID. Reports now also record each inbox item's channel; older saves lack it and show plain items.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
