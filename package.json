@@ -8,14 +8,15 @@
     "node": "^22.13.0 || >=24.0.0"
   },
   "scripts": {
-    "typecheck": "tsc -p packages/engine && tsc -p packages/constants && tsc -p packages/cli && tsc -p packages/harness && tsc -p packages/media && tsc -p tsconfig.json",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/constants && tsc -p packages/cli && tsc -p packages/harness && tsc -p packages/media && tsc -p packages/web && tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "vitest run",
     "smoke": "vitest run --reporter=verbose packages/engine/test/smoke.test.ts",
     "gen:docs": "tsx packages/cli/src/gen-docs.ts",
     "check:docs": "tsx packages/cli/src/gen-docs.ts --check",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs",
-    "sim": "tsx packages/cli/src/sim.ts"
+    "sim": "tsx packages/cli/src/sim.ts",
+    "build:web": "pnpm --filter @payoff/web build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,17 @@
+{
+  "name": "@payoff/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsx build.ts"
+  },
+  "dependencies": {
+    "@payoff/constants": "workspace:*",
+    "@payoff/engine": "workspace:*",
+    "@payoff/media": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

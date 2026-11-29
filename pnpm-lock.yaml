@@ -71,6 +71,22 @@ importers:
         specifier: workspace:*
         version: link:../engine
 
+  packages/web:
+    dependencies:
+      '@payoff/constants':
+        specifier: workspace:*
+        version: link:../constants
+      '@payoff/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@payoff/media':
+        specifier: workspace:*
+        version: link:../media
+    devDependencies:
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+
 packages:
 
   '@cacheable/memory@2.2.0':
