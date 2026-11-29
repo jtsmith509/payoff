@@ -59,7 +59,7 @@ export interface OwnerRosterEntry {
   readonly name?: string;
   /** His legal name, when the ring name hides or changes it: the office knows who is under the mask (D118). */
   readonly legalName?: string;
-  /** Public details for the owner's roster file (I113): his side (none yet for a prospect), billed age, and his record's band (O89). */
+  /** Public details for the owner's roster file (I113): his side (none yet for a prospect), his age on the office's file (his true age: billed ages may diverge later, I116), and his record's band (O89). */
   readonly alignment?: Alignment;
   readonly age?: number;
   readonly record?: 'reliable' | 'doubts' | 'trouble';

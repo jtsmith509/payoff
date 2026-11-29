@@ -11,6 +11,15 @@ export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null }
 
+/** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
+export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean }
+
+/** The notice for a load that dropped something, saying what was dropped and what was kept (I116). */
+export function droppedNotice(d: Dropped): string {
+  if (d.answers) return `Your unsubmitted decisions${d.draft ? ' and an unsaved edit' : ''} in the save belonged to another week, so this week starts from the office's proposals.`;
+  return `An unsaved edit in the save belonged to another week, so it was dropped${d.keptAnswers ? '; the decisions you made this week are kept' : ''}.`;
+}
+
 export interface SaveIdentity { readonly engine: string; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioId: string }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -44,7 +53,7 @@ function checkVerdict(v: unknown): void {
 }
 
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
-export function checkSave(raw: unknown, id: SaveIdentity): Save | string {
+export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
     if (!isObj(raw)) throw new Error('it is not a saved game');
     if (raw.v !== 2 || raw.engine !== id.engine) throw new Error('it was made by an older version of the game');
@@ -64,13 +73,15 @@ export function checkSave(raw: unknown, id: SaveIdentity): Save | string {
     const thisWeek = (w.week as number) + 1;
     const answersFit = raw.answersWeek === thisWeek;
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
+    const hadAnswers = Object.keys(raw.answers as object).length > 0;
+    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers };
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
       reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? draft as unknown as Draft : null,
-      ...(!answersFit && (Object.keys(raw.answers as object).length > 0 || draft) ? { dropped: true } : {}),
-    } as Save;
+      ...(dropped.answers || dropped.draft ? { dropped } : {}),
+    } as Save & { dropped?: Dropped };
   } catch (e) {
     return e instanceof Error ? e.message : 'it could not be read';
   }

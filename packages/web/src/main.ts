@@ -8,12 +8,12 @@ import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
   cardMinutes, showMinutes, stepWeek, weeksToTentpole,
-  type BookerView, type Card, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerView, type RecoveryPlan,
+  type BookerView, type Card, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekReport } from './report';
-import { checkSave, type Save } from './save';
+import { checkSave, droppedNotice, type Dropped, type Save } from './save';
 
 const C = loadPinnedConstants();
 const SAVE_KEY = 'payoff-road-to-december';
@@ -92,10 +92,10 @@ function loadSave(): Save | null {
 function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing kept */ } rejectedSave = null; }
 
 /** Resume a save; if anything in it breaks the first screen, turn it away and go back to the picker (I111). */
-function resume(saved: Save): void {
+function resume(saved: Save & { dropped?: Dropped }): void {
   try {
     resetViews();
-    if ((saved as Save & { dropped?: boolean }).dropped) startNotice = 'Some unsubmitted decisions in your save belonged to another week, so this week starts from the office\'s proposals.';
+    if (saved.dropped) startNotice = droppedNotice(saved.dropped);
     game = saved;
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
@@ -151,6 +151,13 @@ function afterChange(): void {
     const d = step.decision;
     if (d.kind === 'cards') { lastBookerView = { week: d.view.calendar.week, view: d.view }; for (const r of d.view.roster) viewNames.set(r.id, r.name); }
     else { lastOwnerView = d.view; for (const r of [...d.view.roster, ...d.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
+  }
+  // After a resume past the office decision, recover this week's office view (it stops before any show), so the Roster
+  // and Feuds files read the decision-stage roster (I116).
+  if (game.answers.owner && !(lastOwnerView && lastOwnerView.calendar.week === game.world.week + 1)) {
+    const { owner: _o, ...rest } = game.answers;
+    const s = stepWeek(game.world, C, rest);
+    if (s.kind === 'decision' && s.decision.kind === 'owner') { lastOwnerView = s.decision.view; for (const r of [...s.decision.view.roster, ...s.decision.view.pool]) if (r.name) viewNames.set(r.id, r.name); }
   }
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
@@ -313,12 +320,30 @@ function nextBigShow(week: number): number {
   return week;
 }
 
+/**
+ * The roster at this week's decision stage, shared by the Roster and Feuds files (I116): the office's roster for this week
+ * (after departures and the recoveries decided before it), less this week's release and plus this week's hire; or the
+ * booker's roster once his cards are offered. `available` is who can work this week.
+ */
+function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } | null {
+  const week = game!.world.week + 1;
+  const ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
+  if (!ov) return null;
+  const o = game!.answers.owner;
+  const hired = o?.hire ? ov.pool.find((x) => x.id === o.hire) : undefined;
+  const entries = [...ov.roster.filter((r) => r.id !== o?.release && (r.status === 'active' || r.status === 'suspended')), ...(hired ? [{ ...hired, status: 'active' as const }] : [])];
+  const bv = lastBookerView && lastBookerView.week === week ? lastBookerView.view : null;
+  const available = new Set(bv ? bv.roster.map((r) => r.id) : entries.filter((r) => r.status === 'active').map((r) => r.id));
+  return { entries, available };
+}
+
 function feudsFile(): HTMLElement {
   const w = game!.world;
   const week = w.week + 1;
-  // The roster as it stands once this week's office decision is in: a man released this week can't be booked (I114).
-  const released = game!.answers.owner?.release ?? null;
-  const onRoster = new Set((w.promotion?.roster ?? []).filter((id) => id !== released));
+  // The decision-stage roster (I116): a man released, departed or fired this week is gone; one suspended is on hold.
+  const desk = deskRoster();
+  const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
+  const out = (id: string) => desk !== null && !desk.available.has(id);
   const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
   // Heat is the booker's attributed estimate; one more than a week old is hidden and no longer used to rank (I114).
   const bv = lastBookerView && lastBookerView.week >= week - 1 ? lastBookerView : null;
@@ -338,14 +363,17 @@ function feudsFile(): HTMLElement {
     const o = feudOutlook(r.program!.weeks);
     const ht = heat(r.a, r.b);
     const last = lastFinish(r.a, r.b);
-    const status = o.now
+    const away = [r.a, r.b].filter(out);
+    const status = away.length
+      ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'}).`
+      : o.now
       ? `Old enough for a blowoff (${r.program!.weeks} weeks built); the next chance is ${bigLabel}.`
       : o.december ? `Can be blown off by December if it keeps running (${o.atTentpole} weeks by the tentpole).` : `Won't be ready by December (${o.atTentpole} weeks by the tentpole; needs ${C.BLOWOFF_MIN_WEEKS}).`;
     return h('div', { class: 'item' },
       h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`),
       h('p', { class: 'note' }, `Week ${r.program!.weeks + 1} of the feud${ht !== null ? ` · heat ${ht.toFixed(2)} (the booker's estimate, week ${calendarWeek(bv!.week).weekOfYear})` : ''}`),
       last ? h('p', { class: 'note' }, `Last time: ${last}`) : null,
-      h('p', { class: o.now || o.december ? 'note good' : 'note' }, status),
+      h('p', { class: !away.length && (o.now || o.december) ? 'note good' : 'note' }, status),
       o.stale ? h('p', { class: 'note' }, `By December it will be ${o.atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null);
   }));
 }
@@ -357,17 +385,18 @@ function inboxFile(): HTMLElement {
 }
 
 function rosterFile(): HTMLElement {
-  const view = lastOwnerView;
-  if (!view) return h('p', { class: 'note' }, 'The roster appears with your first decision of the week.');
+  const desk = deskRoster();
+  if (!desk) return h('p', { class: 'note' }, 'The roster appears with your first decision of the week.');
   const w = game!.world;
+  const here = new Set(desk.entries.map((r) => r.id));
   /** Each wrestler's running feud, from the territory's records: the other man and the feud's week. */
   const feudOf = new Map<string, string>();
-  for (const r of w.relationships) if (r.program) {
+  for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) {
     feudOf.set(r.a, `vs ${nameOf(r.b)}, wk ${r.program.weeks + 1}`);
     feudOf.set(r.b, `vs ${nameOf(r.a)}, wk ${r.program.weeks + 1}`);
   }
   return h('div', { class: 'stack' },
-    h('div', { class: 'list roster' }, [...view.roster].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item' },
+    h('div', { class: 'list roster' }, [...desk.entries].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item' },
       h('div', { class: 'row', style: 'gap: 8px' },
         h('b', {}, nameOf(r.id)),
         r.alignment ? h('span', { class: `chip ${r.alignment}` }, r.alignment) : null,
@@ -623,8 +652,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     cardEditor('loop'), latest().big ? cardEditor('big') : null,
     cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'approve-cards', disabled: anyOver(), onclick: () => answer((a) => ({ ...a, cards: latest() })) }, latest().big ? 'Approve both cards' : 'Approve the card'),
-      h('button', { class: 'ghost', id: 'reset-cards', onclick: () => { game!.draft = null; save(); render(); } }, 'Back to the booker\'s version')));
+      h('button', { class: 'ghost', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version')));
 }
+
+const listNames = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
 function withBlowoff(m: MatchBooking, on: boolean): MatchBooking {
   const { blowoff: _b, ...rest } = m;
@@ -644,7 +675,7 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
   if (!r) return null;
   return h('p', { class: 'file' }, h('b', {}, `Your file on ${nameOf(id)}: `),
     `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
-    band ? ` · ${RECORD_WORDS[band] ?? band}` : '');
+    (band ?? r.record) ? ` · ${RECORD_WORDS[band ?? r.record!] ?? band ?? r.record}` : '');
 }
 
 function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
@@ -667,7 +698,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
 
 function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement {
   const inc = d.incident;
-  const advice = bookerRecoveryAdvice(inc, C);
+  const advice = bookerRecoveryAdvice(inc, C, nameOf);
   const none: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
   const plan = draftFor<RecoveryPlan>(d.key, () => ({ ...none }));
   const set = (patch: Partial<RecoveryPlan>) => setDraft(d.key, { ...plan, ...patch });
@@ -676,7 +707,9 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const w = game!.world;
   const items = d.items.filter((it) => it.incident === inc.id).map((it) => renderItem(it, directory(w)));
   const record = (id: string) => ({ reliable: 'a reliable record', doubts: 'a mixed record', trouble: 'a record of trouble' })[inc.reliability[id] ?? 'doubts'];
-  const describe = (p: RecoveryPlan) => p.verify ? 'look into it first' : [p.storyAngle && 'make it a story angle', p.suspendWeeks > 0 && `suspend him for ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire him'].filter(Boolean).join(', ') || 'do nothing';
+  // Discipline falls on every offender (I116): name them all wherever it's offered or confirmed.
+  const who = inc.offenders.length ? listNames(inc.offenders.map(nameOf)) : 'him';
+  const describe = (p: RecoveryPlan) => p.verify ? 'look into it first' : [p.storyAngle && 'make it a story angle', p.suspendWeeks > 0 && `suspend ${who} for ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && `fire ${who}`].filter(Boolean).join(', ') || 'do nothing';
   return h('div', { class: 'stack' },
     h('p', {}, inc.offenders.length ? `The finish in ${townIn(w, inc.townId)} went wrong. Who broke it: ${inc.offenders.map((id) => `${nameOf(id)} (${record(id)})`).join(', ')}${inc.victim ? `; it cost ${nameOf(inc.victim)}` : ''}.` : `The finish in ${townIn(w, inc.townId)} went wrong, and everyone involved has left. Only the town is left to answer to.`),
     inc.offenders.length ? h('div', { class: 'files' }, inc.offenders.map((id) => fileOn(d.view, id, inc.reliability[id])), inc.victim ? fileOn(d.view, inc.victim) : null) : null,
@@ -687,10 +720,11 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...advice.plan }) }, 'Fill in his plan')),
     h('fieldset', { class: 'stack' }, h('legend', { class: 'label' }, 'Your answer'),
       legal.storyAngle ? h('label', {}, h('input', { type: 'checkbox', id: 'rec-angle', checked: plan.storyAngle, onchange: (e: Event) => set({ storyAngle: (e.target as HTMLInputElement).checked }) }), ' Turn it into a story angle (it can happen again)') : null,
-      legal.suspendWeeks ? h('label', { for: 'rec-suspend' }, 'Suspend for ', h('select', { id: 'rec-suspend', onchange: (e: Event) => set({ suspendWeeks: Number((e.target as HTMLSelectElement).value) }) },
+      legal.suspendWeeks ? h('label', { for: 'rec-suspend' }, `Suspend ${who} for `, h('select', { id: 'rec-suspend', onchange: (e: Event) => set({ suspendWeeks: Number((e.target as HTMLSelectElement).value) }) },
         [0, ...Array.from({ length: legal.suspendWeeks[1] - legal.suspendWeeks[0] + 1 }, (_, k) => legal.suspendWeeks![0] + k)].map((n) => h('option', { value: n, selected: plan.suspendWeeks === n }, n === 0 ? 'no suspension' : `${n} weeks`)))) : null,
       h('label', {}, h('input', { type: 'checkbox', id: 'rec-right', checked: plan.makeItRight, onchange: (e: Event) => set({ makeItRight: (e.target as HTMLInputElement).checked }) }), ' Make it right with the town (refunds and a free show)'),
-      legal.fire ? h('label', {}, h('input', { type: 'checkbox', id: 'rec-fire', checked: plan.fire, onchange: (e: Event) => set({ fire: (e.target as HTMLInputElement).checked }) }), ' Fire him') : null,
+      legal.fire ? h('label', {}, h('input', { type: 'checkbox', id: 'rec-fire', checked: plan.fire, onchange: (e: Event) => set({ fire: (e.target as HTMLInputElement).checked }) }), ` Fire ${who}`) : null,
+      inc.offenders.length > 1 && (legal.suspendWeeks || legal.fire) ? h('p', { class: 'note' }, 'A suspension or a firing falls on everyone who broke the finish.') : null,
       legal.verify ? h('label', {}, h('input', { type: 'checkbox', id: 'rec-verify', checked: plan.verify === true, onchange: (e: Event) => set({ verify: (e.target as HTMLInputElement).checked }) }), ' Have the booker look into it first, and decide next week') : null),
     problem ? h('p', { class: 'error' }, problem) : null,
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'decide-recovery', disabled: problem !== null, onclick: () => answer((a) => ({ ...a, recoveries: { ...a.recoveries, [d.key]: plan } })) }, `Decide: ${describe(plan)}`)));

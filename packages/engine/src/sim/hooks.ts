@@ -182,7 +182,14 @@ export interface SimHooks {
   /** Start of week, before booking: price, release, hire (spec §7.1). Pure: no stream. */
   ownerDecisions(input: { constants: Constants; view: OwnerView }): OwnerDecisions;
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
-  bookCards(input: { constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource }): WeekCards;
+  bookCards(input: {
+    constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource;
+    /**
+     * The week's card rules against this roster and calendar: throws DecisionRejected('cards') if `cards` breaks them.
+     * Lets a hook check cards before it returns them, e.g. a booker's proposal before it is offered to a player (I116).
+     */
+    check?: (cards: WeekCards) => void;
+  }): WeekCards;
   /** Start of week: does the booked loser of a significant match refuse? Stream: refusal. */
   refusalCheck(input: RefusalContext): { refused: boolean; p?: number };
   /** Start of week, after a refusal: the owner's response (spec §4.12). Pure: no stream. */

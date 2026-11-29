@@ -48,30 +48,51 @@ function sources(i: Incident, o: string): { forHim: string[]; against: string[] 
 const listed = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const verb = (xs: string[]) => (xs.length === 1 && xs[0] !== 'what I found' ? 'points' : 'point');
 
-export function bookerRecoveryAdvice(i: Incident, c: Constants): RecoveryAdvice {
+/** What the booker would do, given each offender's belief that he's reliable. Discipline falls on every offender (I116). */
+type Action = 'suspend' | 'story' | 'town';
+function actionFor(beliefs: readonly number[], i: Incident): Action {
+  if (i.legal.suspendWeeks && beliefs.length > 0 && beliefs.every((b) => b < DOUBT)) return 'suspend';
+  if (i.legal.storyAngle && beliefs.every((b) => b > TRUST)) return 'story';
+  return 'town';
+}
+
+/**
+ * The booker's advice on a broken finish (I114, I116). Evidence is weighed per offender, but a suspension or a firing
+ * falls on every offender of the incident, so he recommends discipline only when the evidence points to deliberate
+ * trouble for all of them. In a mixed case he recommends the town remedy and says whose evidence differs. He suggests
+ * looking into it only when a finding could change what he'd recommend.
+ */
+export function bookerRecoveryAdvice(i: Incident, c: Constants, nameOf: (id: string) => string = (id) => id): RecoveryAdvice {
   const none: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
   const bigTown = i.townPopulation >= i.loopMedianPopulation;
   if (i.offenders.length === 0) return { plan: { ...none, makeItRight: true }, reason: 'There\'s nobody left to answer for it. Square things with the town so they come back.' };
+  const many = i.offenders.length > 1;
   // Per offender: the owner's belief that he's reliable, from his record and each report weighed by its source (O95).
   const per = i.offenders.map((o) => ({ o, belief: reliabilityBelief(o, i, c), ...sources(i, o) }));
   const conflicted = per.filter((x) => x.forHim.length > 0 && x.against.length > 0);
-  const split = conflicted.map((x) => `On him, ${listed(x.against)} ${verb(x.against)} to it being deliberate; ${listed(x.forHim)} ${verb(x.forHim)} the other way. `).join('');
-  // Wait for a finding only when one could change the answer: for some offender with no finding yet, a "reliable" finding
-  // would put him past TRUST and an "unreliable" one below DOUBT.
+  const on = (o: string) => (many ? `On ${nameOf(o)}` : 'On him');
+  const split = conflicted.map((x) => `${on(x.o)}, ${listed(x.against)} ${verb(x.against)} to it being deliberate; ${listed(x.forHim)} ${verb(x.forHim)} the other way. `).join('');
+  const action = actionFor(per.map((x) => x.belief), i);
+  // Wait for a finding only when one could change the recommendation: for some offender with no finding yet, a
+  // "reliable" finding and an "unreliable" one would lead to different actions.
   if (i.legal.verify) {
-    const decisive = per.some((x) => i.findings[x.o] === undefined
-      && reliabilityBelief(x.o, { ...i, findings: { ...i.findings, [x.o]: 'reliable' } }, c) > TRUST
-      && reliabilityBelief(x.o, { ...i, findings: { ...i.findings, [x.o]: 'unreliable' } }, c) < DOUBT);
+    const withFinding = (o: string, f: 'reliable' | 'unreliable') => actionFor(per.map((x) => (x.o === o ? reliabilityBelief(o, { ...i, findings: { ...i.findings, [o]: f } }, c) : x.belief)), i);
+    const decisive = per.some((x) => i.findings[x.o] === undefined && withFinding(x.o, 'reliable') !== withFinding(x.o, 'unreliable'));
     if (decisive) return { plan: { ...none, verify: true }, reason: `${split}It could go either way. Let me look into it before you decide; I'll know by next week, and it would change what I'd do.` };
   }
-  const doubtful = per.filter((x) => x.belief < DOUBT);
-  if (doubtful.length && i.legal.suspendWeeks) {
-    const sure = doubtful.every((x) => x.belief < 0.2);
-    const weeks = Math.min(i.legal.suspendWeeks[1], Math.max(i.legal.suspendWeeks[0], sure ? 6 : 4));
-    return { plan: { ...none, suspendWeeks: weeks, makeItRight: bigTown }, reason: `${split}${sure ? 'Everything we have makes it likely he did it on purpose. ' : 'On balance, it looks deliberate. '}Sit him down for ${weeks} weeks${bigTown ? ', and make it right with the town; it\'s too big to lose' : ''}.` };
+  if (action === 'suspend') {
+    const sure = per.every((x) => x.belief < 0.2);
+    const weeks = Math.min(i.legal.suspendWeeks![1], Math.max(i.legal.suspendWeeks![0], sure ? 6 : 4));
+    const who = many ? 'them all' : 'him';
+    return { plan: { ...none, suspendWeeks: weeks, makeItRight: bigTown }, reason: `${split}${sure ? `Everything we have makes it likely ${many ? 'they' : 'he'} did it on purpose. ` : 'On balance, it looks deliberate. '}Sit ${who} down for ${weeks} weeks${bigTown ? ', and make it right with the town; it\'s too big to lose' : ''}.` };
   }
-  if (per.every((x) => x.belief > TRUST) && i.legal.storyAngle) return { plan: { ...none, storyAngle: true }, reason: `${split}It most likely was a one-off. We can sell it as part of the feud and make money on it.` };
-  return { plan: { ...none, makeItRight: true }, reason: `${split}${conflicted.length ? 'I can\'t call it either way. ' : 'It most likely was a one-off. '}Square things with the town and move on.` };
+  if (action === 'story') return { plan: { ...none, storyAngle: true }, reason: `${split}It most likely was a one-off. We can sell it as part of the feud and make money on it.` };
+  // Mixed: some look deliberate and some don't; a suspension would sit them all down (I116).
+  const doubtful = per.filter((x) => x.belief < DOUBT), trusted = per.filter((x) => x.belief >= DOUBT);
+  const mixed = many && doubtful.length > 0 && trusted.length > 0 && i.legal.suspendWeeks
+    ? `The evidence points to ${listed(doubtful.map((x) => nameOf(x.o)))} doing it on purpose, but not ${listed(trusted.map((x) => nameOf(x.o)))}, and a suspension would sit them all down. `
+    : '';
+  return { plan: { ...none, makeItRight: true }, reason: `${split}${mixed}${mixed ? '' : conflicted.length ? 'I can\'t call it either way. ' : 'It most likely was a one-off. '}Square things with the town and move on.` };
 }
 
 /** How far the owner can trust his booker's findings, in words rather than the number (D114). */
