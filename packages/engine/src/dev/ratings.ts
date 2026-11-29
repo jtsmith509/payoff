@@ -152,7 +152,7 @@ export const longevityEntry = defineEntry<{ input: LongevityWeekInput }, number>
   boundaryCases: [
     { input: { input: lw({}) }, rng: { normals: [0] }, expected: 60 - 0.008 + 0.02, note: 'age 25, idle week: −0.008 age, +0.02 rest' },
     { input: { input: lw({ matches: five15, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 5 * 0.0008, note: 'a full 15-minute week at Physicality 50: wear 0.004 (WEAR_PER_NIGHT tuned to 0.0008, O101)' },
-    { input: { input: lw({ ageYears: 40, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - (0.008 + 0.0009 * Math.pow(9, 1.5)), note: 'age 40: drift 0.008 + 0.0009 × (40 − 31)^1.5 ≈ 0.032 (AGE_ACCEL tuned to 0.0009 from age 31, O101)' },
+    { input: { input: lw({ ageYears: 40, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - (0.008 + 0.0009 * Math.pow(8, 1.5)), note: 'age 40: drift 0.008 + 0.0009 × (40 − 32)^1.5 ≈ 0.028 (AGE_ACCEL tuned to 0.0009 from age 32, O101)' },
     { input: { input: lw({ matches: [{ minutes: 15, opponentCompetedPhases: 2 }], nightsWorked: 3 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 0.0008 - 0.02, note: 'an opponent who competed in two phases: +0.02 wear' },
     { input: { input: lw({ longevity: 70, longevityStart: 60, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 70 - 0.008 - 0.5, note: '5 above the soft ceiling (65): pulled down 0.5' },
     { input: { input: lw({ longevity: 0.001, nightsWorked: 5 }) }, rng: { normals: [-3] }, expected: 0, note: 'clamped at 0' },

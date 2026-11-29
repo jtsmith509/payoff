@@ -272,7 +272,7 @@ A new override needs the designer's confirmation and a version bump of this file
 **O101. Rosters, booms and aging (D101, T8).**
 - *Roster floor:* an AI owner keeps at least `ROSTER_FLOOR` (10) active wrestlers. He hires the best prospect below it whatever his cash, and never releases down to it.
 - *Booms:* an "other" recruit is a boom with probability `OTHER_BOOM_P` (0.08, spec 0.15), ceilings drawn around `OTHER_BOOM_MEAN` (78).
-- *Aging:* past `AGE_ACCEL_FROM` (31, spec 30), aging wears Longevity at `AGE_ACCEL` × (age − 31)^1.5 a week (0.0009, spec 0.0015; softened by D108).
+- *Aging:* past `AGE_ACCEL_FROM` (32, spec 30), aging wears Longevity at `AGE_ACCEL` × (age − 32)^1.5 a week (0.0009, spec 0.0015; softened by D108).
 - *Wear:* `WEAR_PER_NIGHT` 0.0008 (T2's 0.0015).
 - *Occupancy:* the fixed-price occupancy test is reported, not targeted; owner-priced occupancy is the target.
 

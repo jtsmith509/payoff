@@ -413,7 +413,16 @@ Codex audited the design and M1a against the territory era and against how infor
   | k 0.8, accel 0.0010 from 31 | 18.1/24.8 | 19.4% | 2.32% | $74k / +$4k | 4/61 | 16/39 (0 · 7 · 7 · 2) |
 
   (k is `NEGOTIATION_PAYOFF_K`; the cost factors stay at 1.5.) Aging sets the career tail and the money sets the folds, nearly independently.
-- *Chosen:* `NEGOTIATION_PAYOFF_K` 0.8 with `AGE_ACCEL` 0.0009 from `AGE_ACCEL_FROM` 31: the fold timing of the k 0.8 row and the career tail of the 0.0009/31 row. Confirmed by the 100-seed calibration report (I107).
+- *First choice:* `NEGOTIATION_PAYOFF_K` 0.8 with `AGE_ACCEL` 0.0009 from age 31. The 100-seed calibration report put its career p90 at 24.4 years (a miss): the softer economy keeps more promotions alive and changes which careers are censored. Round 7 (k 0.8, 100 seeds):
+
+  | Aging | Career median/p90 | "Other" | Ordinary ≥ 4★ | Weak folds (years 1–2 · 3–4 · 5–15 · 16+) |
+  |---|---|---|---|---|
+  | 0.0008 from 31 | 16.7/25.3 | 17.9% | 2.12% | 18/39 (0 · 7 · 7 · 4) |
+  | **0.0009 from 32** | **17.4/25.8** | **16.3%** | **2.24%** | **17/39 (0 · 7 · 7 · 3)** |
+  | 0.0007 from 31 | 17.5/not reached | 17.7% | 2.09% | 16/39 (0 · 7 · 7 · 2) |
+  | 0.0008 from 32 | 18.3/26.8 | 17.1% | 1.96% (miss) | 17/39 (0 · 7 · 7 · 3) |
+
+- *Chosen:* `NEGOTIATION_PAYOFF_K` 0.8 with `AGE_ACCEL` 0.0009 from `AGE_ACCEL_FROM` 32: the most room on the career tail without costing ≥ 4★. Confirmed by the 100-seed calibration report (I107).
 - *Tests:* the hand-built fixture territory keeps the brief's worked-example economy (its tests check rules, not tuned levels). Registry boundary cases document the shipped values.
 
 ### Decided by the designer: step 13 items (2026-11-28)

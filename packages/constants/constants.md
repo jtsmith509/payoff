@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `cd2972248fdee3ce3adecd5b6946767dfd023c4f0997c6a40ac028e58e92062c`
+Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed1`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -109,7 +109,7 @@ Constants hash: `cd2972248fdee3ce3adecd5b6946767dfd023c4f0997c6a40ac028e58e92062
 | `DB_FINISH_MULT` | 10 | 6.3 | [CAL] | [0, 100] | How many times the finish counts in coop_public, relative to its phase weight. |
 | `DB_RATE` | 0.001 | 6.3 (O86) | [CAL] | [0, 1] | Share of the gap to 100 × coop_public that Do Business closes per match (× audience weight). |
 | `AGE_ACCEL` | 0.0009 | 6.4 (O101) | [CAL] | [0, 0.01] | How fast aging wears Longevity past AGE_ACCEL_FROM: × (age − AGE_ACCEL_FROM)^1.5 a week (spec 0.0015). |
-| `AGE_ACCEL_FROM` | 31 | 6.4 (O101) | [CAL] | [18, 60] | The age at which aging starts to accelerate (spec 30). |
+| `AGE_ACCEL_FROM` | 32 | 6.4 (O101) | [CAL] | [18, 60] | The age at which aging starts to accelerate (spec 30). |
 | `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `INJ_P` | 0.00025 | 6.4 (O84) | [CAL] | [0, 1] | Base chance of an injury in one match. |
