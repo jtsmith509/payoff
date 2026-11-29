@@ -59,6 +59,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
     check(/cards/.test(await title(page)), 'a single click on Confirm after typing the budget moves on to the cards');
+    await page.click('#tab-feuds');
     let estimateAt51 = false;
     for (let k = 0; k < 60 && !(await page.$('.verdict')); k++) {
       // Confirm the office each week so the booker's cards (and his heat estimates) are seen before delegating the rest.
@@ -145,6 +146,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const before = (await saved(page)).draft.value.loop.matches;
     const o0 = before.find((m) => m.id === opener), s0 = before.find((m) => m.id === second);
     const openerWinnerTraded = o0.plannedWinner === o0.wrestlers[0];
+    await page.click(`#loop-${opener}-more`); // the compact lineup opens one bout at a time (D119)
     await page.selectOption(`#loop-${opener}-swap0`, target);
     await page.click(`#loop-${opener}-up`);
     const after = (await saved(page)).draft.value.loop.matches;
@@ -217,8 +219,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#start-challenge');
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 47);
+    const cal = await page.textContent('aside');
+    check(/Week 47/.test(cal) && /the tentpole/.test(cal), 'the Calendar is the first file, with the big shows and the tentpole');
+    await page.click('#tab-feuds');
     const at47 = await page.textContent('aside');
-    check(/(Old enough for a blowoff|Can be blown off by December)/.test(at47), 'week 47: the Feuds file shows which feuds can reach December');
+    check(/(Eligible|Ready by December)/.test(at47), 'week 47: the Feuds file leads with which feuds can reach December');
     await ctx.close();
   }
   {
@@ -227,9 +232,10 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#start-seed');
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
+    await page.click('#tab-feuds');
     const items = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
     const row = items.find((t) => /Walt Sutter vs Doctor Zeller|Doctor Zeller vs \S+ Walt Sutter/.test(t)) ?? '';
-    check(/Old enough for a blowoff/.test(row) && /this Saturday's big show/.test(row), `week 51, territory 7: "Smilin'" Walt Sutter vs Doctor Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
+    check(/^Eligible this Saturday · 2\d completed weeks/.test(row), `week 51, territory 7: "Smilin'" Walt Sutter vs Doctor Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^Doctor Zeller/.test(t)) ?? '';
     check(/Real name Mike Zeller/.test(roster), `week 51, territory 7: the Roster file bills Doctor Zeller and gives his real name (${roster.slice(0, 120)})`);
@@ -319,6 +325,20 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#recap');
     const week = await page.textContent('.ticker b'), t = await title(page);
     check(Number(week) === 51 && /office/i.test(t) && /Played \d+ weeks/.test(await page.textContent('#recap')), `Play ahead lands on week 51's first decision with a recap (week ${week}: ${t.trim()})`);
+    // Phase B (D119 items 6, 12, 13): phone views, the Calendar from the header, tabs for the two cards and a sticky bar.
+    await page.click('#next-show');
+    const filesShown = await page.isVisible('#tab-calendar') && !(await page.isVisible('#desk-title')) && /aria-pressed="true"/.test(await page.innerHTML('.views'));
+    await page.click('#view-desk');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    const tabText = await page.textContent('#card-tab-big');
+    const loopVisible = await page.isVisible('#loop-card'), bigHidden = !(await page.isVisible('#big-card'));
+    await page.click('#card-tab-big');
+    const swapped = await page.isVisible('#big-card') && !(await page.isVisible('#loop-card'));
+    await page.waitForTimeout(400); // let the desk's entrance animation finish
+    const bar = await page.$eval('#card-actions', (el) => { const r = el.getBoundingClientRect(); return { pos: getComputedStyle(el).position, bottom: Math.round(r.bottom) }; });
+    check(filesShown && /Tentpole \d+\/130/.test(tabText) && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
+      `phone: the header's next show opens the Calendar in Files; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify(bar)})`);
     await ctx.close();
   }
 

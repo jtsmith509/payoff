@@ -19,6 +19,7 @@
   --accent: #e0644d; --accent-ink: #160b08; --gold: #e2b955; --good: #5fbf86; --bad: #ef7a6e; --chip: #252d3f; --control: #5d6880; color-scheme: dark }
 body { background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 .wrap { max-width: 1120px; margin: 0 auto; padding-block: 16px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px; }
 h1, h2, h3 { font-family: var(--display); letter-spacing: .01em; text-wrap: balance; margin: 0; line-height: 1.05; }
 h2 { font-size: 30px; font-weight: 800; text-transform: uppercase; }
@@ -121,6 +122,49 @@ button.link { border: 0; background: none; padding: 0; color: inherit; text-deco
 .summary .good, .num.good { color: var(--good); } .summary .bad, .num.bad { color: var(--bad); }
 .summary > .row > b { font-size: 20px; }
 .recap { border-left: 4px solid var(--accent); }
+/* D119 phase B: the week's steps, desktop files pinned, phone views, the card lineup and its sticky bar, the calendar */
+.ticker .next-show { font-family: var(--mono); font-size: 20px; display: block; }
+.steps { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 13px; font-weight: 600; }
+.steps li { color: var(--muted); }
+.steps li + li::before { content: "→"; margin-right: 6px; color: var(--muted); font-weight: 400; }
+.steps li.done { color: var(--good); }
+.steps li.current { color: var(--ink); text-decoration: underline 3px var(--accent); text-underline-offset: 5px; }
+.views { display: none; }
+@media (min-width: 861px) {
+  .layout > aside { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+  .layout .results-only { display: none; }
+}
+@media (max-width: 860px) {
+  .views { display: flex; gap: 4px; position: sticky; top: 0; z-index: 6; background: var(--paper); border-bottom: 1.5px solid var(--rule); padding-top: 6px; }
+  .views button { flex: 1; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 6px; }
+  .views button[aria-pressed="true"] { border-bottom-color: var(--accent); }
+  .layout[data-view="desk"] > aside, .layout[data-view="desk"] > main > .report, .layout[data-view="desk"] > main > .results { display: none; }
+  .layout[data-view="files"] > main { display: none; }
+  .layout[data-view="results"] > aside, .layout[data-view="results"] > main > :not(.report):not(.summary):not(.results) { display: none; }
+  #desk-title, .layout [id^="tab-"] { scroll-margin-top: 56px; }
+}
+.actionbar { position: sticky; bottom: 0; z-index: 4; background: var(--panel); border-top: 1.5px solid var(--rule); margin: 0 -18px; padding: 10px 18px 12px; display: grid; gap: 8px; box-shadow: 0 -6px 12px -10px rgba(0, 0, 0, .35); }
+.actionbar .row { gap: 6px 8px; }
+.actionbar .row button:not(.link) { flex: 1 1 auto; padding: 8px 10px; font-size: 14px; }
+.actionbar .row .link { font-size: 13px; }
+.card-tabs button { font-weight: 700; }
+.card-tabs .num { font-size: 13px; color: var(--muted); }
+.card-tabs .num.bad { color: var(--bad); }
+.bout .versus { font-size: 19px; }
+.bout.main .versus { font-size: 24px; }
+.bout .more { font-size: 13px; }
+.bout .extra { padding-top: 6px; border-top: 1px dotted var(--rule); }
+.bout .extra[hidden] { display: none; }
+.swaps { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); width: 100%; }
+.swaps select { width: 100%; min-width: 0; }
+.item .status { font-size: 13px; font-weight: 700; }
+.item .status.good { color: var(--good); }
+.calendar { gap: 6px; }
+.cal-week { border-left: 3px solid var(--rule); padding: 4px 0 4px 10px; }
+.cal-week.big { border-left-color: var(--gold); }
+.cal-week.now { border-left-color: var(--accent); }
+.cal-week > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.cal-week .nights { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .25s ease-out; } @keyframes rise { from { transform: translateY(6px); } to { transform: none; } } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
