@@ -452,6 +452,70 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
+  // 17. Building a card bout by bout (D122), territory 7's tentpole: Walt Sutter vs Doctor Zeller from Feuds as a
+  // 24-minute blowoff main event, lock, a suggested semi-main, lock, then the booker completes the card for approval.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 7);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-big');
+    await page.click('#build-big');
+    const atMain = await page.evaluate(() => document.activeElement?.id === 'bout-title' && document.activeElement.textContent === 'Main event');
+    const grades = await page.$$eval('.feud-row', (els) => els.map((e) => e.textContent));
+    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.id);
+    await page.click('#' + feud);
+    await page.fill('#bout-minutes', '24');
+    if (!(await page.isChecked('#bout-blowoff'))) await page.check('#bout-blowoff');
+    const time = await page.textContent('#big-time');
+    await page.click('#lock-bout');
+    const atSemi = await page.evaluate(() => document.activeElement?.textContent);
+    const lineup = await page.textContent('.slots');
+    check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Walt Sutter vs Doctor Zeller.*24 min.*Blowoff/.test(lineup),
+      `the main event is booked from Feuds, locked as a 24-minute blowoff, and the editor moves to the semi-main (${time}; ${atSemi})`);
+    await page.click('#suggest-bout');
+    const semi = await page.textContent('.bout-editor .versus');
+    await page.click('#lock-bout');
+    const busy = await page.$$eval('.feud-row:disabled', (els) => els.map((e) => e.textContent));
+    const primary = await page.getAttribute('#complete-card', 'class');
+    check(busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
+      `a feud whose wrestlers are already booked says where they are; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card .bout');
+    const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
+    const after = await page.textContent('#big-time');
+    const mins = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
+    check(/Walt Sutter/.test(rows[0]) && mins[0] === '24' && /Cut|to spare/.test(after) && !/Cut/.test(after) && !(await page.$eval('#approve-run', (b) => b.disabled)),
+      `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
+    await page.click('#approve-cards');
+    await page.waitForSelector('#desk-title');
+    check(!/won't work/.test(await title(page)) && errors.length === 0, `the built card is accepted by the engine (${(await title(page)).trim()})`);
+    await ctx.close();
+  }
+  // 18. A card the booker can't fill in time says why and offers a fix that works.
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    await page.click('#build-loop');
+    await page.click('#suggest-bout'); await page.fill('#bout-minutes', '45'); await page.click('#lock-bout');
+    await page.click('#suggest-bout'); await page.fill('#bout-minutes', '40'); await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#build-problems');
+    const problem = await page.textContent('#build-problems');
+    const fixes = await page.$$eval('[id^="fix-"]', (els) => els.map((e) => e.textContent));
+    await page.click('#fix-0');
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card .bout');
+    const done = !(await page.$eval('#approve-run', (b) => b.disabled));
+    check(/Cut \d+ minute/.test(problem) && fixes.length > 0 && done, `an overlong card names what to cut and offers ${fixes.join(' / ')}; the fix lets the booker complete it`);
+    await ctx.close();
+  }
+
   // 9. On a phone, approving the card brings the next decision's heading into view.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });

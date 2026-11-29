@@ -7,8 +7,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, showMinutes, stepWeek, weeksToTentpole,
-  type BookerView, type Card, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
+  cardMinutes, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, boutsToMatches, completeCard, feudOptions, keptSegments, ringMinutes, suggestBout,
+  type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
@@ -59,6 +59,12 @@ let phoneView: 'desk' | 'files' | 'results' = 'desk';
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
 let openBout: string | null = null;
+/**
+ * A card being built bout by bout (D122): slots top-down (0 is the main event), the slot being booked, how the owner is
+ * picking, and what the booker said when he couldn't complete it. Kept for the session, per card, for one week.
+ */
+interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[] }
+let builds: { week: number; loop?: Build; big?: Build } = { week: -1 };
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | null = null;
 let lastOwnerView: OwnerView | null = null;
@@ -163,6 +169,7 @@ function resetViews(): void {
   cardTab = 'loop';
   openBout = null;
   dialogFor = null;
+  builds = { week: -1 };
 }
 
 /** Open a side file; on a phone, switch to the Files view (D119 items 10, 12). */
@@ -222,6 +229,7 @@ function afterChange(): void {
   if (game.draft && (step.kind !== 'decision' || step.decision.key !== game.draft.key)) game.draft = null;
   cardsNotice = '';
   if (step.kind !== 'decision' || step.decision.kind !== 'cards') { badMinutes.clear(); cardTab = 'loop'; openBout = null; }
+  if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
   focusDesk = true;
   phoneView = 'desk';
 }
@@ -1091,7 +1099,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
       h('div', { class: 'card-head' },
         h('div', { class: 'stack', style: 'gap: 2px' },
-          card.kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, card.kind === 'tentpole' ? 'The tentpole · Saturday' : 'Big show · Saturday'),
+          h('div', { class: 'row', style: 'gap: 12px; align-items: baseline' },
+            card.kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, card.kind === 'tentpole' ? 'The tentpole · Saturday' : 'Big show · Saturday'),
+            h('button', { id: `build-${which}`, onclick: () => startBuild(which) }, card.kind === 'loop' ? 'Book the main event' : 'Build the card')),
           card.kind === 'tentpole' ? h('p', { class: 'card-note' }, 'The night\'s focus is split between the main event and the semi-final. Mark the feud to end tonight as the blowoff.') : null),
         h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text)),
       h('div', { class: `lineup${big ? '' : ' loop'}` },
@@ -1145,20 +1155,179 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
                 h('span', { class: 'note' }, 'A trade swaps the two men between bouts; a swap calls off any blowoff in both.'))));
         }).reverse()));
   };
+  // ---- building a card bout by bout (D122) ----
+  const SLOT_TITLES: Record<string, string> = { main: 'Main event', semi: 'Semi-main', third: 'Third bout', fourth: 'Fourth bout', fifth: 'Fifth bout', opener: 'Opener' };
+  const slotTitle = (index: number, size: number) => SLOT_TITLES[positionLabel(size - 1 - index, size)] ?? `Bout ${index + 1}`;
+  const baseCard = (which: 'loop' | 'big') => (which === 'loop' ? d.proposal.loop : d.proposal.big!);
+  const assistFor = (which: 'loop' | 'big'): AssistCard => ({ view: d.view, kind: baseCard(which).kind, promos: baseCard(which).segments?.length ?? 0 });
+  const startBuild = (which: 'loop' | 'big') => {
+    builds[which] = { slots: new Array<BoutPlan | null>(baseCard(which).matches.length).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] };
+    cardTab = which; focusAfter = 'bout-title'; render();
+  };
+  /** The built card, in the engine's shape: the proposal's ID and kind, the promos still on it, the tentpole's split. */
+  const builtCard = (which: 'loop' | 'big', slots: readonly BoutPlan[]): Card => {
+    const base = baseCard(which);
+    const n = slots.length;
+    const allocation = base.allocation ? Array.from({ length: n }, (_, k) => { const x = n >= 2 ? (k >= n - 2 ? 0.5 : 0) : 1; return { focus: x, production: x, hype: x }; }) : undefined;
+    const segments = keptSegments(base.segments, slots);
+    return { id: base.id, kind: base.kind, matches: boutsToMatches(base.id, slots), ...(base.segments ? { segments } : {}), ...(allocation ? { allocation } : {}) };
+  };
+  const finishBuild = (which: 'loop' | 'big', slots: readonly BoutPlan[]) => {
+    delete builds[which];
+    const all = latest();
+    setDraft('cards', which === 'loop' ? { ...all, loop: builtCard('loop', slots) } : { ...all, big: builtCard('big', slots) }, false);
+    cardsNotice = `${cardName(which)} card complete: review it, then approve.`;
+    focusAfter = `${which}-time`; render();
+  };
+  const builderView = (which: 'loop' | 'big') => {
+    const b = builds[which]!;
+    const assist = assistFor(which);
+    const size = b.slots.length;
+    const cur: BoutPlan = b.slots[b.active] ?? {};
+    const reservedBy = new Map<string, number>();
+    b.slots.forEach((s, k) => { if (k !== b.active && s?.wrestlers) for (const w of s.wrestlers) reservedBy.set(w, k); });
+    const room = ringMinutes(assist, C);
+    const lockedMin = b.slots.reduce((a, s, k) => a + (k !== b.active && s?.locked ? s.minutes ?? 0 : 0), 0);
+    const open = b.slots.filter((s, k) => k !== b.active && !s?.locked).length;
+    const minNow = () => { const m = b.slots[b.active]?.minutes; return m !== undefined && Number.isFinite(m) ? m : 0; };
+    const timeLine = () => `${lockedMin + minNow()} of ${room} min booked in the ring · ${room - lockedMin - minNow()} left for ${open} open bout${open === 1 ? '' : 's'}${assist.promos ? ` (after ${assist.promos} promo${assist.promos === 1 ? '' : 's'})` : ''}`;
+    const tight = () => room - lockedMin - minNow() < open * 5;
+    const set = (patch: BoutPlan | null, rerender = true) => { b.slots[b.active] = patch; b.problems = []; b.fixes = []; if (rerender) render(); };
+    /** Picking a pairing fills the booker's details for it, which the owner then edits. */
+    const pickPair = (a: string, bb: string) => { const with_ = [...b.slots]; with_[b.active] = { wrestlers: [a, bb] }; set(suggestBout(assist, with_, b.active, C)); };
+    const feuds = feudOptions(assist, C);
+    const program = cur.wrestlers ? feuds.find((f) => (f.a === cur.wrestlers![0] && f.b === cur.wrestlers![1]) || (f.a === cur.wrestlers![1] && f.b === cur.wrestlers![0])) : undefined;
+    /** Why the bout can't be locked yet, or null: the reason sits beside the disabled button. */
+    const whyNot = (): string | null => {
+      const s = b.slots[b.active];
+      const m = s?.minutes;
+      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a feud or two wrestlers first.';
+      if (!(m !== undefined && Number.isInteger(m) && m >= MATCH_MINUTES_MIN && m <= MATCH_MINUTES_MAX)) return 'Book it in whole minutes, 1 to 60.';
+      if (lockedMin + m > room) return `That puts ${lockedMin + m} minutes in the ring; the show has ${room}. Shorten this bout or an earlier one.`;
+      return null;
+    };
+    const why = whyNot();
+    const over = lockedMin + minNow() > room;
+    /** Typing a length updates the time and the lock button in place, so the field keeps what's typed. */
+    const refreshBout = () => {
+      const t = document.getElementById(`${which}-time`), w = whyNot(), y = document.getElementById('lock-why'), btn = document.getElementById('lock-bout') as HTMLButtonElement | null;
+      if (t) { t.textContent = timeLine(); t.className = `runtime num ${lockedMin + minNow() > room ? 'error' : 'note'}`; }
+      if (y) { y.textContent = w ?? (tight() ? 'Locks in. The booker will have little time left for the open bouts.' : 'Ready to lock.'); y.className = w ? 'note' : 'note good'; }
+      if (btn) btn.disabled = w !== null;
+      document.getElementById('bout-minutes')?.setAttribute('aria-invalid', String(w === 'Book it in whole minutes, 1 to 60.'));
+    };
+    const lockedCount = b.slots.filter((s) => s?.locked).length;
+    const completeFirst = which === 'big' && lockedCount > 0;
+    const lock = () => {
+      if (whyNot()) return;
+      b.slots[b.active] = { ...b.slots[b.active]!, locked: true };
+      b.problems = []; b.fixes = [];
+      const next = b.slots.findIndex((s) => !s?.locked);
+      if (next < 0) { finishBuild(which, b.slots as BoutPlan[]); return; }
+      b.active = next; focusAfter = 'bout-title'; render();
+    };
+    const complete = () => {
+      const res = completeCard(assist, b.slots, C);
+      if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; render(); return; }
+      finishBuild(which, res.slots);
+    };
+    const applyFix = (f: CardFix) => {
+      if (f.kind === 'shorten') { const s = b.slots[f.index]; if (s) b.slots[f.index] = { ...s, minutes: f.to }; }
+      else { b.slots = b.slots.slice(0, f.size); b.active = Math.min(b.active, f.size - 1); }
+      b.problems = []; b.fixes = []; render();
+    };
+    const resize = (n: number) => {
+      if (n < b.slots.length) b.slots = b.slots.slice(0, n);
+      else while (b.slots.length < n) b.slots.push(null);
+      b.active = Math.min(b.active, n - 1); b.problems = []; b.fixes = []; render();
+    };
+    const name = (id: string) => nameOf(id);
+    const option = (id: string, k: 0 | 1) => {
+      const at = reservedBy.get(id);
+      const other = cur.wrestlers?.[1 - k];
+      return h('option', { value: id, selected: cur.wrestlers?.[k] === id, disabled: at !== undefined || id === other }, at !== undefined ? `${name(id)} (in the ${slotTitle(at, size).toLowerCase()})` : name(id));
+    };
+    const pickSelect = (k: 0 | 1) => h('select', { id: `bout-${k ? 'b' : 'a'}`, 'aria-label': k ? 'Second wrestler' : 'First wrestler', onchange: (e: Event) => {
+      const v = (e.target as HTMLSelectElement).value;
+      const pair: [string, string] = k ? [cur.wrestlers?.[0] ?? '', v] : [v, cur.wrestlers?.[1] ?? ''];
+      if (pair[0] && pair[1]) pickPair(pair[0], pair[1]); else set({ wrestlers: pair as unknown as [string, string] }, true);
+    } }, h('option', { value: '', selected: !cur.wrestlers?.[k] }, 'Choose…'), [...roster].sort((x, y) => x.name.localeCompare(y.name)).map((r) => option(r.id, k)));
+    return h('div', { class: 'stack builder', id: `${which}-card`, hidden: which !== active },
+      h('div', { class: 'card-head' },
+        h('div', {}, baseCard(which).kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, baseCard(which).kind === 'tentpole' ? 'The tentpole · Saturday' : 'Big show · Saturday'),
+          h('p', { class: 'card-note' }, `Building from the top · ${lockedCount} of ${size} bouts locked`))),
+      // The compact lineup: what's locked, what's open, what's being booked now.
+      h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => h('li', { class: `slot-row${k === b.active ? ' active' : ''}${s?.locked ? ' locked' : ''}` },
+        h('span', { class: 'slot-name' }, slotTitle(k, size)),
+        k === b.active ? h('span', { class: 'now' }, s?.wrestlers ? `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])} · booking now` : 'Booking now')
+          : s?.locked && s.wrestlers ? h('span', {}, h('b', {}, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'note' }, ` · ${name(s.plannedWinner ?? '')} wins, ${FINISH_WORDS[s.finish ?? 'clean']} · ${s.minutes} min`), s.blowoff ? [' ', h('span', { class: 'badge' }, 'Blowoff')] : null)
+          : h('span', { class: 'note' }, 'Open'),
+        k !== b.active && s?.locked ? h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s, locked: false }; b.active = k; focusAfter = 'bout-title'; render(); } }, 'Edit') : h('span', {})))),
+      // The active bout.
+      h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
+        h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
+        h('div', { class: 'modes' },
+          h('button', { id: 'pick-feuds', 'aria-pressed': String(b.pick === 'feuds'), onclick: () => { b.pick = 'feuds'; render(); } }, 'From feuds'),
+          h('button', { id: 'pick-wrestlers', 'aria-pressed': String(b.pick === 'wrestlers'), onclick: () => { b.pick = 'wrestlers'; render(); } }, 'Pick wrestlers')),
+        b.pick === 'feuds'
+          ? (feuds.length ? h('div', { class: 'feud-pick', role: 'radiogroup', 'aria-label': 'Running feuds' },
+            h('div', { class: 'feud-head', 'aria-hidden': 'true' }, h('span', {}, 'Feud'), h('span', { class: 'r' }, 'Booker\'s grade'), h('span', { class: 'r' }, 'Built'), h('span', {}, 'On this show')),
+            feuds.map((f) => {
+              const busy = [f.a, f.b].filter((w) => reservedBy.has(w));
+              const chosen = cur.wrestlers !== undefined && program === f;
+              return h('button', { class: `feud-row${chosen ? ' chosen' : ''}`, role: 'radio', 'aria-checked': String(chosen), id: `feud-${f.a}-${f.b}`, disabled: busy.length > 0, onclick: () => pickPair(f.a, f.b) },
+                h('span', {}, h('b', {}, `${name(f.a)} vs ${name(f.b)}`), busy.length ? h('span', { class: 'note' }, ` · ${busy.map((w) => `${name(w)} is in the ${slotTitle(reservedBy.get(w)!, size).toLowerCase()}`).join('; ')}`) : null),
+                h('span', { class: 'r', title: 'The booker\'s estimate of the feud\'s heat, not a match rating' }, f.grade),
+                h('span', { class: 'r num' }, `${f.weeks} wk`),
+                h('span', {}, f.canBlowoff ? h('span', { class: 'badge ok' }, 'Can end tonight') : h('span', { class: 'note' }, assist.kind === 'loop' ? 'Builds this week' : `${C.BLOWOFF_MIN_WEEKS - f.weeks} more wk to end`)));
+            }),
+            h('p', { class: 'note' }, 'The grade is the booker\'s estimate of the feud\'s heat, not a match rating.'))
+            : h('p', { class: 'note' }, 'No feuds are running. Pick two wrestlers instead.'))
+          : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1))),
+        cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · booker's grade ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
+        cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px' },
+          h('div', { class: 'versus', style: 'font-size: 16px' }, who(cur.wrestlers[0]), h('em', {}, 'vs'), who(cur.wrestlers[1])),
+          h('div', { class: 'fields finish-fields' },
+            h('label', { class: 'field' }, h('span', { class: 'label' }, 'Winner'), h('select', { id: 'bout-winner', onchange: (e: Event) => set({ ...cur, plannedWinner: (e.target as HTMLSelectElement).value }) },
+              cur.wrestlers.map((w) => h('option', { value: w, selected: cur.plannedWinner === w }, name(w))))),
+            h('label', { class: 'field' }, h('span', { class: 'label' }, 'Finish'), h('select', { id: 'bout-finish', onchange: (e: Event) => set({ ...cur, finish: (e.target as HTMLSelectElement).value as FinishType }) },
+              (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: cur.finish === f }, FINISH_WORDS[f])))),
+            h('label', { class: 'field' }, h('span', { class: 'label' }, 'Minutes'), h('input', { type: 'number', id: 'bout-minutes', min: 1, max: 60, step: 1, inputmode: 'numeric', value: cur.minutes !== undefined && Number.isFinite(cur.minutes) ? cur.minutes : '', 'aria-invalid': String(why === 'Book it in whole minutes, 1 to 60.'), 'aria-describedby': 'lock-why',
+              oninput: (e: Event) => { const raw = (e.target as HTMLInputElement).value.trim(); b.slots[b.active] = { ...(b.slots[b.active] ?? cur), minutes: /^\d+$/.test(raw) ? Number(raw) : Number.NaN }; refreshBout(); } }))),
+          program?.canBlowoff ? h('label', {}, h('input', { type: 'checkbox', id: 'bout-blowoff', checked: cur.blowoff === true, onchange: (e: Event) => set({ ...cur, blowoff: (e.target as HTMLInputElement).checked, ...((e.target as HTMLInputElement).checked ? { finish: cur.finish ?? 'clean' } : {}) }) }), ' End the feud in this match') : null) : null,
+        b.problems.length ? h('div', { class: 'msg bad', id: 'build-problems', tabindex: -1, role: 'alert' }, b.problems.map((p) => h('p', {}, p)),
+          b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => applyFix(f) },
+            f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null,
+        h('div', { class: 'builder-bar' },
+        h('p', { id: `${which}-time`, class: `runtime num ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
+        h('p', { class: why ? 'note' : 'note good', id: 'lock-why' }, why ?? (tight() ? 'Locks in. The booker will have little time left for the open bouts.' : 'Ready to lock.')),
+        h('div', { class: 'row builder-actions' },
+          h('button', { class: completeFirst ? '' : 'primary', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card'),
+          h('button', { id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) set(s); } }, cur.wrestlers ? 'Booker fills in the details' : 'Booker suggests this bout'),
+          h('button', { class: completeFirst ? 'primary' : '', id: 'complete-card', onclick: complete }, 'Booker completes the card')))),
+      h('div', { class: 'row card-settings' },
+        h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
+          Array.from({ length: C.MAX_CARD_MATCHES - C.MIN_CARD_MATCHES + 1 }, (_, k) => C.MIN_CARD_MATCHES + k).filter((n) => n >= lockedCount).map((n) => h('option', { value: n, selected: n === size }, n)))),
+        h('button', { class: 'link', id: 'use-proposal', onclick: () => { delete builds[which]; render(); } }, 'Use the booker\'s proposal instead')));
+  };
+  const building = () => (['loop', 'big'] as const).filter((x) => builds[x] && (x === 'loop' || latest().big));
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
-      `${cardName(which)} `, h('span', { id: `${which}-tab-time`, class: `num${over ? ' bad' : ''}` }, `${cardMinutes(cd, C)}/${showMinutes(cd.kind, C)}`));
+      `${cardName(which)} `, builds[which] ? h('span', { id: `${which}-tab-time`, class: 'num' }, 'building') : h('span', { id: `${which}-tab-time`, class: `num${over ? ' bad' : ''}` }, `${cardMinutes(cd, C)}/${showMinutes(cd.kind, C)}`));
   })) : null;
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, `${bookerName()}'s proposal, main event first. Edit a row to swap or move a bout.`),
-    tabs, cardEditor('loop'), latest().big ? cardEditor('big') : null,
+    h('p', { class: 'note' }, `${bookerName()}'s proposal, main event first. Edit a row to swap or move a bout, or build a card yourself from the main event down.`),
+    tabs,
+    builds.loop ? builderView('loop') : cardEditor('loop'),
+    latest().big ? (builds.big ? builderView('big') : cardEditor('big')) : null,
     cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
-    h('div', { class: 'actionbar', id: 'card-actions' }, cardStatus(),
+    h('div', { class: `actionbar${building().length ? ' static' : ''}`, id: 'card-actions' },
+      building().length ? h('div', { class: 'row', id: 'card-status' }, h('span', { class: 'note' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`)) : cardStatus(),
       h('div', { class: 'row' },
         h('button', { class: 'link', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version'),
-        h('button', { id: 'approve-cards', disabled: anyOver(), onclick: () => answer((a) => ({ ...a, cards: latest() })) }, 'Approve and review'),
-        h('button', { class: 'primary', id: 'approve-run', disabled: anyOver(), onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, 'Approve and run'))));
+        h('button', { id: 'approve-cards', disabled: anyOver() || building().length > 0, onclick: () => answer((a) => ({ ...a, cards: latest() })) }, 'Approve and review'),
+        h('button', { class: building().length ? '' : 'primary', id: 'approve-run', disabled: anyOver() || building().length > 0, onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, 'Approve and run'))));
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
