@@ -284,6 +284,44 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
+  // 14. Phase A of the UI/UX pass (D119): the phone Office fits, delegation keeps a valid edit and says so, Approve and
+  // run runs the week, and Play ahead lands on week 51's first decision with a recap.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await ctx.newPage();
+    await page.goto(PAGE);
+    await page.click('#start-challenge');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const widths = [await page.evaluate(() => document.documentElement.scrollWidth)];
+    await page.click('#confirm-owner');
+    await page.click('#approve-run');
+    await page.waitForSelector('#desk-title');
+    const ran = await page.textContent('.ticker b');
+    widths.push(await page.evaluate(() => document.documentElement.scrollWidth));
+    check(widths.every((x) => x <= 390), `the Office fits a 390 px phone in weeks 40 and 41 (${widths.join(', ')} px)`);
+    check(Number(ran) === 41 && !!(await page.$('#results-summary')), `Approve and run plays the week and shows last week's summary above the desk (week ${ran})`);
+    if (await page.$('#price')) {
+      const options = await page.$$eval('#price option', (os) => os.map((o) => ({ v: o.value, t: o.textContent, s: o.selected })));
+      const pick = options.find((o) => !o.s);
+      await page.selectOption('#price', pick.v);
+      const two = !!(await page.$('#keep-delegate')) && /Use the office/.test(await page.textContent('#accept-rest'));
+      await page.click('#keep-delegate');
+      const receipt = await page.textContent('#receipt');
+      await page.click('#run-week');
+      await page.waitForSelector('#price-now');
+      const now = await page.textContent('#price-now');
+      check(two && /yours/.test(receipt) && receipt.includes(pick.t) && now.includes(`Current ${pick.t}`), `delegating keeps an edited price, the receipt marks it yours, and it is next week's price (${pick.t}; ${now})`);
+    } else check(false, 'week 41 opened on the office');
+    await page.click('#play-ahead summary');
+    const last = await page.$$eval('#play-target option', (os) => os.at(-1).value);
+    await page.selectOption('#play-target', last);
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const week = await page.textContent('.ticker b'), t = await title(page);
+    check(Number(week) === 51 && /office/i.test(t) && /Played \d+ weeks/.test(await page.textContent('#recap')), `Play ahead lands on week 51's first decision with a recap (week ${week}: ${t.trim()})`);
+    await ctx.close();
+  }
+
   // 9. On a phone, approving the card brings the next decision's heading into view.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });

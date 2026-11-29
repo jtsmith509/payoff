@@ -101,6 +101,26 @@ td.r, th.r { text-align: right; }
 .verdict { font-family: var(--display); font-size: clamp(40px, 8vw, 64px); font-weight: 800; text-transform: uppercase; }
 .verdict.won { color: var(--good); } .verdict.lost { color: var(--bad); }
 .busy { font-family: var(--display); font-size: 28px; text-transform: uppercase; }
+/* D119 phase A: stacked fields that never widen the page, the delegation box, play ahead, the receipt, the summary */
+.fields { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.field { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.field select, .field input[type="number"] { width: 100%; min-width: 0; }
+.budget { border-top: 1px dashed var(--rule); padding-top: 12px; }
+.delegate { display: grid; gap: 8px; border-top: 1px dashed var(--rule); padding-top: 12px; }
+.play-ahead > summary, details.night > summary { cursor: pointer; font-weight: 600; }
+.play-ahead > .stack { margin-top: 10px; }
+details.night { border-top: 1px solid var(--rule); padding-top: 8px; }
+details.night > summary { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+details.night > .scroll { margin-top: 6px; }
+summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.receipt { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.receipt li { border-left: 3px solid var(--rule); padding-left: 10px; }
+.chip.mine { background: var(--accent); color: var(--accent-ink); }
+button.link { border: 0; background: none; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; text-align: left; }
+.summary { border-left: 4px solid var(--gold); }
+.summary .good, .num.good { color: var(--good); } .summary .bad, .num.bad { color: var(--bad); }
+.summary > .row > b { font-size: 20px; }
+.recap { border-left: 4px solid var(--accent); }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .25s ease-out; } @keyframes rise { from { transform: translateY(6px); } to { transform: none; } } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

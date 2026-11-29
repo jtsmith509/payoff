@@ -41,6 +41,11 @@ let cardsNotice = '';
 const badMinutes = new Map<string, string>();
 /** Move keyboard focus to the desk's heading after the next render (a new decision is on the desk). */
 let focusDesk = false;
+/** What "Play to week…" did, shown above the desk until dismissed or the next week is run (D119 item 5). */
+interface Recap { rows: Array<{ label: string; gate: number; net: number; notes: string[] }>; stop: string }
+let recap: Recap | null = null;
+/** The Ready screen's receipt, cached for the answers it was built from. */
+let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
 
 // ---- helpers -----------------------------------------------------------------
 
@@ -118,6 +123,8 @@ function resetViews(): void {
   lastBookerView = null;
   badMinutes.clear();
   cardsNotice = '';
+  recap = null;
+  receiptCache = null;
 }
 
 function newGame(seed: number): void {
@@ -174,16 +181,74 @@ function answer(update: (a: WeekAnswers) => WeekAnswers): void {
   render();
 }
 
-/** Accept the office's proposal for every decision left this week. */
-function acceptRest(): void {
-  if (!game) return;
-  let a = game.answers;
+/** The answers with the office's proposal for every decision left this week, and where that leaves the week. */
+function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResult } {
+  let a = start;
   for (let guard = 0; guard < 40; guard++) {
-    const s = stepWeek(game.world, C, a);
-    if (s.kind !== 'decision') break;
+    const s = stepWeek(game!.world, C, a);
+    if (s.kind !== 'decision') return { answers: a, step: s };
     a = withProposal(a, s.decision);
   }
-  answer(() => a);
+  return { answers: a, step: stepWeek(game!.world, C, a) };
+}
+
+/**
+ * Hand the rest of the week to the office (D119 items 3, 4): `prep` keeps or drops the player's unsaved edit first. With
+ * `run`, a finished week runs at once; otherwise the Ready screen shows the receipt.
+ */
+function delegate(prep: (a: WeekAnswers) => WeekAnswers, run: boolean): void {
+  if (!game) return;
+  const r = officeRest(prep(game.answers));
+  if (run && r.step.kind === 'done') { game.answers = r.answers; game.draft = null; commitWeek(r.step.result); return; }
+  answer(() => r.answers);
+}
+
+/** Approve an answer and, if nothing else is owed this week, run it (D119 item 4); a refusal or broken finish still owed opens first. */
+function answerAndRun(update: (a: WeekAnswers) => WeekAnswers): void {
+  if (!game) return;
+  game.answers = update(game.answers);
+  game.draft = null;
+  afterChange();
+  if (step?.kind === 'done') { commitWeek(step.result); return; }
+  save();
+  render();
+}
+
+/**
+ * Play ahead to the first decision of week `target` (absolute), the office deciding everything between with the normal
+ * simulation (D119 item 5). Stops early at a fold, the end, a rejected answer, or (with `pause`) a refusal or broken finish.
+ */
+function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => WeekAnswers): void {
+  if (!game) return;
+  const rows: Recap['rows'] = [];
+  let a = prep(game.answers), stop = '';
+  game.draft = null;
+  badMinutes.clear();
+  for (let guard = 0; guard < 600; guard++) {
+    if (screen === 'end') { stop = 'The scenario ended.'; break; }
+    if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
+    const s = stepWeek(game.world, C, a);
+    if (s.kind === 'decision') {
+      if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
+      a = withProposal(a, s.decision);
+      continue;
+    }
+    if (s.kind !== 'done') { stop = 'Stopped: something needs your attention.'; break; }
+    const rep = applyWeek(s.result);
+    a = {};
+    const notes = [
+      ...rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${n.day}: ${m.a} vs ${m.b}, broken finish`)),
+      ...rep.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'blown off' : 'ended'}`),
+      ...rep.cancelled.map((c) => `cancelled: ${c}`),
+    ];
+    rows.push({ label: rep.label.replace(/^Year \d+ · /, ''), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
+  }
+  game.answers = a;
+  recap = { rows, stop };
+  afterChange();
+  save();
+  render();
+  window.scrollTo({ top: 0 });
 }
 
 function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
@@ -195,18 +260,27 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
   }
 }
 
-function commitWeek(result: TickResult): void {
-  if (!game) return;
-  game.reports.push(weekReport(game.world, result));
-  game.world = result.world;
-  game.answers = {};
-  game.answersWeek = result.world.week + 1;
-  game.draft = null;
+/** Record a played week: its report, the new world, a fresh set of answers, and the verdict at the end. */
+function applyWeek(result: TickResult): WeekReport {
+  const g = game!;
+  const rep = weekReport(g.world, result);
+  g.reports.push(rep);
+  g.world = result.world;
+  g.answers = {};
+  g.answersWeek = result.world.week + 1;
+  g.draft = null;
   badMinutes.clear();
-  if (result.world.status === 'folded' || result.world.week >= game.scenario.endWeek) {
-    game.verdict = judgeRoadToDecember(game.scenario, result.world, result.events);
+  if (result.world.status === 'folded' || result.world.week >= g.scenario.endWeek) {
+    g.verdict = judgeRoadToDecember(g.scenario, result.world, result.events);
     screen = 'end';
   }
+  return rep;
+}
+
+function commitWeek(result: TickResult): void {
+  if (!game) return;
+  applyWeek(result);
+  recap = null;
   afterChange();
   save();
   render();
@@ -282,7 +356,7 @@ function playScreen(): HTMLElement[] {
     storageWarning ? h('p', { class: 'error', role: 'alert' }, storageWarning) : null,
     startNotice && game ? h('p', { class: 'note', role: 'status' }, startNotice) : null,
     h('div', { class: 'layout' },
-      h('main', { class: 'stack' }, desk(), last ? weekReportPanel(last, false) : null),
+      h('main', { class: 'stack' }, recap ? recapPanel(recap) : null, last ? resultsSummary(last) : null, desk(), last ? weekReportPanel(last, false) : null),
       h('aside', { class: 'stack' }, goalsPanel(), sidePanel()))].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -420,15 +494,98 @@ function booksFile(): HTMLElement {
 function desk(): HTMLElement {
   const w = game!.world;
   const s = step!;
-  const head = h('div', { class: 'row', style: 'justify-content: space-between' },
-    h('div', {}, h('span', { class: 'label' }, weekLabel(w.week + 1)), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))),
-    s.kind === 'decision' ? h('button', { class: 'ghost', id: 'accept-rest', onclick: acceptRest, title: 'Hand the rest of this week to your office. They decide by their own lights, which may not be what the booker advised.' }, 'Let the office decide the rest') : null);
+  const head = h('div', {}, h('span', { class: 'label' }, weekLabel(w.week + 1)), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s)));
   let body: Child;
   if (s.kind === 'done') body = runWeekPanel(s.result);
   else if (s.kind === 'invalid') body = invalidPanel(s.key, s.message);
   else if (s.kind === 'error') body = errorPanel(s.message);
   else body = decisionPanel(s.decision);
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, body);
+  // Built after the body, which creates this decision's draft.
+  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, body, s.kind === 'decision' ? delegationBox() : playAheadBox());
+}
+
+const NO_PLAN: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
+
+/** The player's unsaved edit to the decision on the desk, if it differs from where it started (D119 item 3). */
+function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers } | null {
+  const s = step;
+  if (!game || !s || s.kind !== 'decision' || !game.draft || game.draft.key !== s.decision.key || game.draft.week !== game.world.week + 1) return null;
+  const d = s.decision, v = game.draft.value;
+  switch (d.kind) {
+    case 'owner': {
+      const o = v as OwnerDraft, init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
+      if (o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
+      return { valid: !ownerOver(d, o), apply: (a) => ({ ...a, owner: ownerDecisionOf(d, o) }) };
+    }
+    case 'cards': {
+      const wc = v as WeekCards;
+      if (JSON.stringify(wc) === JSON.stringify(d.proposal) && badMinutes.size === 0) return null;
+      return { valid: badMinutes.size === 0 && [wc.loop, wc.big].every((cd) => !cd || cardMinutes(cd, C) <= showMinutes(cd.kind, C)), apply: (a) => ({ ...a, cards: wc }) };
+    }
+    case 'recovery': {
+      const plan = v as RecoveryPlan;
+      if (JSON.stringify(plan) === JSON.stringify(NO_PLAN)) return null;
+      return { valid: checkRecoveryPlan(d.incident.legal, plan) === null, apply: (a) => ({ ...a, recoveries: { ...a.recoveries, [d.key]: plan } }) };
+    }
+    case 'refusal': return null;
+  }
+}
+
+/** Handing the rest of the week to the office (D119 items 3, 4), after the decision's own controls. */
+function delegationBox(): HTMLElement {
+  const edit = pendingEdit();
+  return h('div', { class: 'delegate', id: 'delegate-row' },
+    h('span', { class: 'label' }, 'Or hand the rest of this week to your office'),
+    edit
+      ? h('div', { class: 'row' },
+        h('button', { id: 'keep-delegate', disabled: !edit.valid, onclick: () => delegate(edit.apply, false) }, 'Keep my edits and delegate the rest'),
+        h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate((a) => a, false) }, 'Use the office\'s proposals'))
+      : h('div', { class: 'row' },
+        h('button', { id: 'delegate-run', onclick: () => delegate((a) => a, true) }, 'Delegate and run this week'),
+        h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate((a) => a, false) }, 'Delegate, then review')),
+    edit && !edit.valid ? h('p', { class: 'note' }, 'Your edit has a problem, so it can\'t be kept as it is: fix it, or use the office\'s proposals.') : null,
+    h('p', { class: 'note' }, 'The office decides by its own lights, which may not be what the booker advised.'),
+    playAheadBox(edit));
+}
+/** Redraw the delegation box in place after an edit that doesn't re-render (typing a length or a budget). */
+function refreshDelegation(): void {
+  const el = document.getElementById('delegate-row');
+  if (el && step?.kind === 'decision') el.replaceWith(delegationBox());
+}
+
+/** "Play to week…" (D119 item 5): the office decides every week up to the target's first decision. */
+function playAheadBox(edit: ReturnType<typeof pendingEdit> = null): HTMLElement | null {
+  const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
+  if (now >= end) return null;
+  const weeks = Array.from({ length: end - now }, (_, k) => now + 1 + k);
+  const nextBig = weeks.find((wk) => calendarWeek(wk).isBigShowWeek) ?? end;
+  const label = (wk: number) => { const c = calendarWeek(wk); return `Week ${c.weekOfYear} · ${c.monthName}${c.isTentpole ? ' · the tentpole' : c.isBigShowWeek ? ' · big show' : ''}`; };
+  const go = (prep: (a: WeekAnswers) => WeekAnswers) => () => {
+    const target = Number((document.getElementById('play-target') as HTMLSelectElement).value);
+    const pause = (document.getElementById('play-pause') as HTMLInputElement).checked;
+    playAhead(target, pause, prep);
+  };
+  return h('details', { class: 'play-ahead', id: 'play-ahead' },
+    h('summary', {}, 'Play ahead…'),
+    h('div', { class: 'stack' },
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Play to'),
+        h('select', { id: 'play-target' }, weeks.map((wk) => h('option', { value: wk, selected: wk === nextBig }, label(wk))))),
+      h('label', {}, h('input', { type: 'checkbox', id: 'play-pause' }), ' Pause for refusals and broken finishes'),
+      h('p', { class: 'note' }, 'The office decides every week until the first decision of the week you pick, with the normal simulation. It stops early if the promotion folds.'),
+      edit
+        ? h('div', { class: 'row' },
+          h('button', { id: 'play-keep', disabled: !edit.valid, onclick: go(edit.apply) }, 'Keep my edits and play ahead'),
+          h('button', { class: 'ghost', id: 'play-office', onclick: go((a) => a) }, 'Use the office\'s proposals and play ahead'))
+        : h('button', { id: 'play-go', onclick: go((a) => a) }, 'Play ahead')));
+}
+
+function recapPanel(r: Recap): HTMLElement {
+  return h('section', { class: 'panel recap', id: 'recap', 'aria-label': 'What happened while you played ahead' },
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', {}, r.rows.length ? `Played ${r.rows.length} week${r.rows.length === 1 ? '' : 's'}` : 'Play ahead'),
+      h('button', { class: 'ghost', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')),
+    r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'Notable')),
+      r.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
+    h('p', { class: 'note' }, r.stop));
 }
 
 function deskTitle(s: StepResult): string {
@@ -464,9 +621,35 @@ function clearKey(a: WeekAnswers, key: string): WeekAnswers {
   return { ...a, refusals, recoveries };
 }
 
+/** One line of the Ready screen's receipt: what will run, and whether it is the office's proposal or the player's own. */
+interface ReceiptRow { what: string; detail: string; mine: boolean; key: string }
+
+/** What will run this week (D119 item 3), each answer compared with what the office proposed at that point. */
+function receipt(): ReceiptRow[] {
+  const g = game!, a = g.answers, ck = JSON.stringify(a);
+  if (receiptCache?.key === ck) return receiptCache.rows;
+  const proposalOf = (key: string): unknown => { const s = stepWeek(g.world, C, clearKey(a, key)); return s.kind === 'decision' && s.decision.key === key ? s.decision.proposal : undefined; };
+  const mine = (key: string, value: unknown) => JSON.stringify(proposalOf(key)) !== JSON.stringify(value);
+  const rows: ReceiptRow[] = [];
+  if (a.owner) {
+    const o = a.owner, b = o.eventBudget;
+    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
+  }
+  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top, ${cardMinutes(cd, C)} min`).join(' · ') });
+  for (const [key, r] of Object.entries(a.refusals ?? {})) rows.push({ what: `Refusal by ${nameOf(key.split(':')[2])}`, key, mine: mine(key, r), detail: REFUSAL_WORDS[r] ?? r });
+  for (const [key, p] of Object.entries(a.recoveries ?? {})) rows.push({ what: 'Broken finish', key, mine: mine(key, p), detail: p.verify ? 'look into it first' : [p.storyAngle && 'story angle', p.suspendWeeks > 0 && `suspend ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire'].filter(Boolean).join(', ') || 'nothing' });
+  receiptCache = { key: ck, rows };
+  return rows;
+}
+const REFUSAL_WORDS: Record<string, string> = { pay: 'pay him', change_finish: 'change the finish', threaten: 'lean on him', call_bluff: 'call his bluff' };
+
 function runWeekPanel(r: TickResult): HTMLElement {
+  const rows = receipt();
   return h('div', { class: 'stack' },
     h('p', {}, `Your decisions for ${weekLabel(r.summary.calendar.week)} are in. The shows run Monday to Friday${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
+    rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
+      h('b', {}, x.what), ' ', h('span', { class: `chip${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'), h('div', { class: 'note' }, x.detail),
+      x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => answer((a) => clearKey(a, x.key)) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null,
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'run-week', onclick: () => commitWeek(r) }, 'Run the week'),
       h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over')));
 }
@@ -484,57 +667,71 @@ function decisionPanel(d: Decision): Child {
 
 interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number }
 
+const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
+const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
+const ownerOver = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => isEventBudgetWeek(d.view.calendar, C) && ownerTotal(o) * 100 > d.view.cash;
+function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): OwnerDecisions {
+  return {
+    ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
+    ...(isEventBudgetWeek(d.view.calendar, C) ? { eventBudget: ownerTotal(o) > 0 ? { production: (Math.round(o.production) * 100) as Cents, promotion: (Math.round(o.promotion) * 100) as Cents } : null } : {}),
+  };
+}
+const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
+/** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
+const fileLine = (r: OwnerRosterEntry) => `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}${r.record ? ` · ${RECORD_SHORT[r.record] ?? r.record}` : ''}${r.age !== undefined ? ` · age ${r.age}` : ''}`;
+
 function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const v = d.view, p = d.proposal;
-  const o = draftFor<OwnerDraft>('owner', () => ({ price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) }));
+  const o = draftFor<OwnerDraft>('owner', () => ownerInit(p));
   const budgetWeek = isEventBudgetWeek(v.calendar, C);
   const stepC = Math.round(C.PRICE_STEP * 100);
   const prices = Array.from({ length: 9 }, (_, k) => o.price + (k - 4) * stepC).filter((x) => isValidPrice(x as Cents, C));
   const active = v.roster.filter((r) => r.status === 'active');
   const estSum = (r: { est: { physicality: number; storytelling: number; persona: number } }) => r.est.physicality + r.est.storytelling + r.est.persona;
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
-  const total = () => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
-  const over = () => budgetWeek && total() * 100 > v.cash;
+  const over = () => ownerOver(d, o);
+  const totalLine = () => over() ? `That's ${dollars(ownerTotal(o) * 100)}, more than the ${dollars(v.cash)} you have.` : `Committed ${dollars(ownerTotal(o) * 100)} · cash left ${dollars(v.cash - ownerTotal(o) * 100)}`;
   /** Typing in a budget field updates the figures in place, so the Confirm button stays put for the next click. */
   const refreshBudget = () => {
     const lift = document.getElementById('lift'), sum = document.getElementById('budget-total'), btn = document.getElementById('confirm-owner') as HTMLButtonElement | null;
-    if (lift) lift.textContent = `lifts tentpole matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)}`;
-    if (sum) { sum.textContent = over() ? `That's ${dollars(total() * 100)}, more than the ${dollars(v.cash)} you have.` : `Total ${dollars(total() * 100)} of ${dollars(v.cash)}.`; sum.className = over() ? 'error' : 'note'; }
+    if (lift) lift.textContent = `Production lifts the tentpole's matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`;
+    if (sum) { sum.textContent = totalLine(); sum.className = over() ? 'error' : 'note num'; }
     if (btn) btn.disabled = over();
-  };
-  const confirm = () => {
-    const decision: OwnerDecisions = {
-      ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
-      ...(budgetWeek ? { eventBudget: total() > 0 ? { production: (Math.round(o.production) * 100) as Cents, promotion: (Math.round(o.promotion) * 100) as Cents } : null } : {}),
-    };
-    answer((a) => ({ ...a, owner: decision }));
+    refreshDelegation();
   };
   const lastGate = v.history.slice(-4);
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
   const numberField = (id: string, label: string, key: 'production' | 'promotion') => h('input', { type: 'number', id, min: 0, step: 500, value: Math.round(o[key]), 'aria-label': label,
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } });
+  const hired = o.hire ? v.pool.find((r) => r.id === o.hire) : undefined, released = o.release ? active.find((r) => r.id === o.release) : undefined;
+  const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   return h('div', { class: 'stack' },
     h('p', { class: 'note' }, `Cash ${dollars(v.cash)}. Your shows have taken about ${dollars(gate4)} a week at the gate lately. The office's suggestions are filled in.`),
-    h('div', { class: 'row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
-      h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-      h('span', { class: 'note' }, `now ${price(v.ticketPrice)}`)),
-    h('div', { class: 'row' }, h('label', { class: 'label', for: 'hire' }, 'Sign a prospect'),
-      h('select', { id: 'hire', onchange: (e: Event) => set({ hire: (e.target as HTMLSelectElement).value || null }) },
-        h('option', { value: '', selected: o.hire === null }, 'Nobody this week'),
-        [...v.pool].sort((x, y) => estSum(y) - estSum(x)).map((r) => h('option', { value: r.id, selected: o.hire === r.id }, `${r.name ?? nameOf(r.id)} · ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)}`)))),
-    h('div', { class: 'row' }, h('label', { class: 'label', for: 'release' }, 'Release a wrestler'),
-      h('select', { id: 'release', onchange: (e: Event) => set({ release: (e.target as HTMLSelectElement).value || null }) },
-        h('option', { value: '', selected: o.release === null }, 'Nobody'),
-        active.map((r) => h('option', { value: r.id, selected: o.release === r.id }, `${r.name ?? nameOf(r.id)} · ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`)))),
-    budgetWeek ? h('div', { class: 'stack', style: 'border-top: 1px dashed var(--rule); padding-top: 12px' },
+    h('div', { class: 'fields' },
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
+        h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
+        h('p', { class: 'note num', id: 'price-now' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'hire' }, 'Sign a prospect'),
+        h('select', { id: 'hire', onchange: (e: Event) => set({ hire: (e.target as HTMLSelectElement).value || null }) },
+          h('option', { value: '', selected: o.hire === null }, 'Nobody this week'),
+          [...v.pool].sort((x, y) => estSum(y) - estSum(x)).map((r) => h('option', { value: r.id, selected: o.hire === r.id }, r.name ?? nameOf(r.id)))),
+        h('p', { class: 'note', id: 'hire-file' }, hired ? fileLine(hired) : `${v.pool.length} prospect${v.pool.length === 1 ? '' : 's'} waiting.`)),
+      h('div', { class: 'field' }, h('label', { class: 'label', for: 'release' }, 'Release a wrestler'),
+        h('select', { id: 'release', onchange: (e: Event) => set({ release: (e.target as HTMLSelectElement).value || null }) },
+          h('option', { value: '', selected: o.release === null }, 'Nobody'),
+          active.map((r) => h('option', { value: r.id, selected: o.release === r.id }, r.name ?? nameOf(r.id)))),
+        h('p', { class: 'note', id: 'release-file' }, released ? fileLine(released) : `${active.length} on the roster.`))),
+    budgetWeek ? h('div', { class: 'budget stack' },
       h('h3', {}, 'December event budget'),
-      h('p', { class: 'note' }, 'Paid now, spent on the tentpole in week 51. Production lifts the night\'s match quality, with diminishing returns. Promotion builds buzz in your home town through the autumn and sells the night, but a sold-out building can\'t hold more. A big promise sets a big expectation: a disappointing show costs the town\'s trust.'),
-      p.eventBudget ? null : h('p', { class: 'note' }, `The office suggests no budget: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve, and your spare cash is below that. You can still spend what you choose.`),
-      h('div', { class: 'row' }, h('label', { class: 'label', for: 'prod' }, 'Production $'), numberField('prod', 'Production budget in dollars', 'production'),
-        h('span', { class: 'note', id: 'lift' }, `lifts tentpole matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)}`)),
-      h('div', { class: 'row' }, h('label', { class: 'label', for: 'promo' }, 'Promotion $'), numberField('promo', 'Promotion budget in dollars', 'promotion')),
-      h('p', { class: over() ? 'error' : 'note', id: 'budget-total', 'aria-live': 'polite' }, over() ? `That's ${dollars(total() * 100)}, more than the ${dollars(v.cash)} you have.` : `Total ${dollars(total() * 100)} of ${dollars(v.cash)}.`)) : null,
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: confirm }, 'Confirm'),
+      h('p', { class: 'note' }, 'Paid now, spent on the tentpole in week 51.'),
+      p.eventBudget ? null : h('p', { class: 'note' }, `The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve, and your spare cash is below that. You can still spend what you choose.`),
+      h('div', { class: 'fields' },
+        h('div', { class: 'field' }, h('label', { class: 'label', for: 'prod' }, 'Production $'), numberField('prod', 'Production budget in dollars', 'production')),
+        h('div', { class: 'field' }, h('label', { class: 'label', for: 'promo' }, 'Promotion $'), numberField('promo', 'Promotion budget in dollars', 'promotion'))),
+      h('p', { class: over() ? 'error' : 'note num', id: 'budget-total', 'aria-live': 'polite' }, totalLine()),
+      h('p', { class: 'note', id: 'lift' }, `Production lifts the tentpole's matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`),
+      h('p', { class: 'note' }, 'Promotion sells the night, but a sold-out building can\'t hold more, and a big promise sets a big expectation: a disappointing show costs the town\'s trust.')) : null,
+    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })) }, 'Confirm and review cards'),
       h('button', { class: 'ghost', id: 'reset-owner', onclick: () => { game!.draft = null; save(); render(); } }, 'Reset to the suggestions')));
 }
 
@@ -574,6 +771,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`), btn = document.getElementById('approve-cards') as HTMLButtonElement | null;
     if (el) { el.textContent = badMinutes.size ? `${t.text} Fix the flagged lengths to approve.` : t.text; el.className = t.over || badMinutes.size ? 'error' : 'note'; }
     if (btn) btn.disabled = anyOver();
+    const run = document.getElementById('approve-run') as HTMLButtonElement | null;
+    if (run) run.disabled = anyOver();
+    refreshDelegation();
   };
   /** A minutes field: whole minutes from 1 to 60 (D117). Anything else stays on screen, flagged, and holds approval. */
   const onMinutes = (which: 'loop' | 'big', matchId: string, fieldId: string) => (e: Event) => {
@@ -651,7 +851,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     h('p', { class: 'note' }, `${bookerName()} proposes these cards, main event first. Change winners, finishes, lengths, order or who works; the booker's estimates are shown. A swap calls off that bout's blowoff: a substitute can't pay off someone else's feud.`),
     cardEditor('loop'), latest().big ? cardEditor('big') : null,
     cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'approve-cards', disabled: anyOver(), onclick: () => answer((a) => ({ ...a, cards: latest() })) }, latest().big ? 'Approve both cards' : 'Approve the card'),
+    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'approve-run', disabled: anyOver(), onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, 'Approve and run'),
+      h('button', { id: 'approve-cards', disabled: anyOver(), onclick: () => answer((a) => ({ ...a, cards: latest() })) }, 'Approve and review'),
       h('button', { class: 'ghost', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version')));
 }
 
@@ -732,21 +933,52 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
 
 // ---- reports ----------------------------------------------------------------------------
 
+const nightId = (r: WeekReport, day: string) => `night-${r.week}-${day}`;
+/** Open a night in the report and bring it into view (from the summary's incident links). */
+function showNight(id: string): void {
+  const el = document.getElementById(id) as HTMLDetailsElement | null;
+  if (!el) return;
+  el.open = true;
+  el.scrollIntoView({ block: 'start' });
+  el.querySelector('summary')?.focus({ preventScroll: true });
+}
+
+/** Last week at a glance, above the desk (D119 item 9): cash, nights, the best match, and anything that went wrong. */
+function resultsSummary(r: WeekReport): HTMLElement {
+  const net = r.cashAfter - r.cashBefore;
+  const att = r.nights.reduce((x, n) => x + n.attendance, 0), cap = r.nights.reduce((x, n) => x + n.capacity, 0);
+  const all = r.nights.flatMap((n) => n.matches.map((m) => ({ n, m })));
+  const best = all.filter((x) => x.m.critic !== null).sort((x, y) => (y.m.critic ?? 0) - (x.m.critic ?? 0))[0];
+  const broken = all.filter((x) => x.m.broken);
+  return h('section', { class: 'panel summary', id: 'results-summary', 'aria-label': 'Last week\'s results' },
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('div', {}, h('span', { class: 'label' }, 'Last week'), h('h3', {}, r.label.replace(/^Year \d+ · /, ''))),
+      h('b', { class: `num ${net >= 0 ? 'good' : 'bad'}` }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
+    h('p', { class: 'note num' }, `${r.nights.length} night${r.nights.length === 1 ? '' : 's'} · ${att.toLocaleString('en-US')} of ${cap.toLocaleString('en-US')} seats · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))} · cash ${dollars(r.cashAfter)}`),
+    best ? h('p', {}, h('span', { class: 'label' }, 'Best match '), `${best.m.a} vs ${best.m.b}, `, h('span', { class: 'stars' }, `${starText(best.m.critic)} critic`), ` · ${best.n.day}`) : null,
+    broken.map((x) => h('p', { class: 'error' }, '⚠ ', h('button', { class: 'link', onclick: () => showNight(nightId(r, x.n.day)) }, `${x.n.day} in ${x.n.town}: ${x.m.a} vs ${x.m.b}, broken finish`))),
+    r.feudsEnded.map((f) => h('p', { class: 'note' }, `${f.a} vs ${f.b}: ${f.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}.`)),
+    r.cancelled.length ? h('p', { class: 'error' }, `Cancelled for want of wrestlers: ${r.cancelled.join(', ')}.`) : null);
+}
+
 function weekReportPanel(r: WeekReport, final: boolean): HTMLElement {
-  const heading = final ? (r.folded ? 'The week it ended' : 'The tentpole week, with the official ratings') : 'Last week';
-  return h('section', { class: 'panel' },
+  const heading = final ? (r.folded ? 'The week it ended' : 'The tentpole week, with the official ratings') : 'Last week, night by night';
+  return h('section', { class: 'panel report' },
     h('div', {}, h('span', { class: 'label' }, heading), h('h3', {}, r.label)),
     h('p', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} (${r.cashAfter >= r.cashBefore ? '+' : '−'}${dollars(Math.abs(r.cashAfter - r.cashBefore))})`),
     r.budget ? h('p', { class: 'note' }, `December budget committed: ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     r.cancelled.length ? h('p', { class: 'error' }, `Cancelled for want of wrestlers: ${r.cancelled.join(', ')}.`) : null,
-    r.nights.map((n, ni) => h('div', { class: 'stack', style: 'gap: 4px' },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('b', {}, `${n.day} · ${n.town}${n.kind !== 'loop' ? ` · ${n.kind === 'tentpole' ? 'THE TENTPOLE' : 'big show'}` : ''}`),
-        h('span', { class: 'num note' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')} · gate ${dollars(n.gate)}`)),
-      n.kind !== 'loop' || ni === 0 ? h('div', { class: 'scroll' }, h('table', {}, n.matches.slice().reverse().map((m) => h('tr', {},
-        h('td', { class: 'note' }, m.slot), h('td', {}, `${m.winner ?? 'nobody'} over ${m.winner === m.a ? m.b : m.a}`, m.blowoff ? h('span', { class: 'chip' }, 'blowoff') : null, m.broken ? h('span', { class: 'chip heel' }, 'broken finish') : null),
-        h('td', { class: 'note' }, `${FINISH_WORDS[m.finish] ?? m.finish}, ${m.minutes} min`),
-        h('td', { class: 'r stars' }, final && !r.folded ? `${starText(m.official)} (critic ${starText(m.critic)})` : starText(m.critic)))))) : null)),
-    final ? null : h('p', { class: 'note' }, 'Stars are the ringside critic\'s estimates, which can be off by a quarter or half star. The loop card\'s results are shown for its first night; it runs all week.'));
+    r.nights.map((n) => {
+      const broken = n.matches.some((m) => m.broken);
+      return h('details', { class: 'night', id: nightId(r, n.day), open: final || n.kind !== 'loop' || broken },
+        h('summary', {}, h('b', {}, `${n.day} · ${n.town}${n.kind !== 'loop' ? ` · ${n.kind === 'tentpole' ? 'THE TENTPOLE' : 'big show'}` : ''}`), ' ',
+          h('span', { class: 'num note' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')} · gate ${dollars(n.gate)}`),
+          broken ? h('span', { class: 'chip heel' }, 'broken finish') : null),
+        h('div', { class: 'scroll' }, h('table', {}, n.matches.slice().reverse().map((m) => h('tr', {},
+          h('td', { class: 'note' }, m.slot), h('td', {}, m.winner ? `${m.winner} over ${m.winner === m.a ? m.b : m.a}` : `${m.a} vs ${m.b}`, m.blowoff ? h('span', { class: 'chip' }, 'blowoff') : null, m.broken ? h('span', { class: 'chip heel' }, 'broken finish') : null),
+          h('td', { class: 'note' }, `${FINISH_WORDS[m.finish] ?? m.finish}, ${m.minutes} min`),
+          h('td', { class: 'r stars' }, final && !r.folded ? `${starText(m.official)} official · ${starText(m.critic)} critic` : `${starText(m.critic)} critic`))))));
+    }),
+    final ? null : h('p', { class: 'note' }, 'Stars are the ringside critic\'s estimates, which can be off by a quarter or half star. The loop card runs every weeknight; open a night to see how it went there.'));
 }
 
 function endScreen(): HTMLElement[] {
