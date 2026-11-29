@@ -1440,3 +1440,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - `save.test.ts` for the save checks.
   - Nine more browser checks: several edits, then a refresh and approval; a cross-bout trade; the swap menu; Feuds at weeks 47 and 51; a damaged nested save; the focused heading in view at 390px.
   - Playwright 1.63.0 is pinned in the workspace, and CI gets a separate `browser` job that installs Chromium and runs `pnpm test:web`.
+
+**I112. Show running times, and the owner's own file on a wrestler (D116, O105; engine 0.14.0).** 100 seeds × 30 years: 23 meet, 0 miss, every figure identical to I110, because the booker's cards already fit their running time.
+- *Code:* `showMinutes` and `cardMinutes` in `sim/card.ts`, with the `sim.card.show_time` registry entry. `validateCards` rejects an overlong card. The page shows each card's running time, updates it as lengths are typed, and holds approval until the card fits. There are engine and browser checks for both.
+- *The owner's file:* asked for by the designer from the prototype. The refusal and broken-finish screens show "your file" on each wrestler involved: the office's grade estimates (ring, talk, look), Star Power, and the public record band. The release list shows the same estimates.

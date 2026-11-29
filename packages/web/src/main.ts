@@ -581,6 +581,17 @@ function swap<T>(list: T[], i: number, j: number): T[] {
 
 // ---- trouble ---------------------------------------------------------------------
 
+const RECORD_WORDS: Record<string, string> = { reliable: 'he has always done business', doubts: 'a mixed record', trouble: 'a record of trouble' };
+
+/** The owner's own file on a wrestler: his office's grade estimates, Star Power, and his public record (never the truth). */
+function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null {
+  const r = view.roster.find((x) => x.id === id);
+  if (!r) return null;
+  return h('p', { class: 'file' }, h('b', {}, `Your file on ${nameOf(id)}: `),
+    `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
+    band ? ` · ${RECORD_WORDS[band] ?? band}` : '');
+}
+
 function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const s = d.situation;
   const advice = bookerRefusalAdvice(s, C); // reads the public band (s.reliability), not the number
@@ -594,6 +605,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   ];
   return h('div', { class: 'stack' },
     h('p', {}, `${nameOf(s.wrestlerId)} won't lose to ${nameOf(s.opponentId)} ${s.finish === 'clean' ? 'clean' : `by ${FINISH_WORDS[s.finish]}`} on the ${s.cardKind === 'loop' ? 'loop card' : s.cardKind === 'tentpole' ? 'tentpole' : 'big show'}${blowoff ? ', in a feud\'s blowoff' : ''}. The card should draw about ${dollars(s.expectedGate)}.`),
+    h('div', { class: 'files' }, fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'list' }, options.map(([r, text]) => h('button', { id: `refusal-${r}`, style: 'text-align: left', onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) }, text))));
 }
@@ -612,6 +624,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const describe = (p: RecoveryPlan) => p.verify ? 'look into it first' : [p.storyAngle && 'make it a story angle', p.suspendWeeks > 0 && `suspend him for ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire him'].filter(Boolean).join(', ') || 'do nothing';
   return h('div', { class: 'stack' },
     h('p', {}, inc.offenders.length ? `The finish in ${townIn(w, inc.townId)} went wrong. Who broke it: ${inc.offenders.map((id) => `${nameOf(id)} (${record(id)})`).join(', ')}${inc.victim ? `; it cost ${nameOf(inc.victim)}` : ''}.` : `The finish in ${townIn(w, inc.townId)} went wrong, and everyone involved has left. Only the town is left to answer to.`),
+    inc.offenders.length ? h('div', { class: 'files' }, inc.offenders.map((id) => fileOn(d.view, id, inc.reliability[id])), inc.victim ? fileOn(d.view, inc.victim) : null) : null,
     Object.keys(inc.accounts).length ? h('p', { class: 'note' }, `An outside office says: ${Object.entries(inc.accounts).map(([id, v]) => `${nameOf(id)} is ${v}`).join('; ')}.`) : null,
     Object.keys(inc.findings).length ? h('p', { class: 'note' }, `Your booker found: ${Object.entries(inc.findings).map(([id, v]) => `${nameOf(id)} is ${v}`).join('; ')}. As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`) : null,
     items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: 'item' }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)))) : null,
