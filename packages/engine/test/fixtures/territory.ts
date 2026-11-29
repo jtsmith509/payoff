@@ -4,7 +4,7 @@
  * Fourteen rather than the brief's "~10" because a 6-match card needs 12
  * wrestlers and the worked week needs a spare to substitute.
  */
-import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { constantsHash, loadPinnedConstants, validateConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION,
   DEFAULT_HOOKS,
@@ -26,7 +26,20 @@ import {
   type WrestlerState,
 } from '@payoff/engine';
 
-export const C = loadPinnedConstants();
+/**
+ * The fixture territory runs on the brief's worked-example economy: the pinned constants, with the money and
+ * talent values the O101/O102 calibration retuned set back to the spec's (D107). The mechanics tests built on this
+ * fixture (the worked week's hand calculations, the calendar, folding, scoring) test rules, not tuned levels; the
+ * shipped economy is exercised by the 30-year regression seeds and the harness.
+ */
+export const C = validateConstants({
+  ...loadPinnedConstants(),
+  PAYOFF_PCT_LOW: 0.3, PAYOFF_PCT_NORMAL: 0.35, PAYOFF_PCT_HIGH: 0.4,
+  OWNER_SKILL_PIVOT: 50, NEGOTIATION_COST_K: 0.2, NEGOTIATION_PAYOFF_K: 0, FINANCE_COST_K: 0.2,
+  STARTING_CASH: 10_000, WEAR_PER_NIGHT: 0.0015, AGE_ACCEL: 0.0015, OTHER_BOOM_P: 0.15,
+});
+/** The shipped (pinned) constants, for tests that are about them. */
+export const PINNED = loadPinnedConstants();
 
 export const TOWNS: readonly TownInput[] = [
   { id: 'T-A', name: 'Harbor City', population: 400_000, capacity: 4_000 },

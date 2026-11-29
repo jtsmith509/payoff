@@ -12,9 +12,12 @@ import type { DialLevel, OwnerArchetype } from '../model/types';
  * settlement (D6: half away from zero).
  */
 
-/** Cost-efficiency factor used by retainers, travel and overhead: (1.1 − 0.2 × skill/100). */
-export function skillCostFactor(skill: number): number {
-  return 1.1 - 0.2 * (clampGrade(skill) / 100);
+/**
+ * How an owner grade moves a cost [override O102]: × (1 + k × (OWNER_SKILL_PIVOT − skill)/100), clamped to [0.5, 2].
+ * Below the pivot he pays more, above it less. With pivot 50 and k 0.2 this is the spec's (1.1 − 0.2 × skill/100).
+ */
+export function skillCostFactor(skill: number, k = 0.2, pivot = 50): number {
+  return Math.min(2, Math.max(0.5, 1 + k * (pivot - clampGrade(skill)) / 100));
 }
 
 /** M1a payoff dial by owner archetype (override O13). */
@@ -76,23 +79,24 @@ export function isValidPrice(ticketPrice: Cents, c: Constants): boolean {
 
 // ---- nightly costs ---------------------------------------------------------
 
-export function payoffPool(gate: Cents, dial: DialLevel, c: Constants): Cents {
-  return toCents((gate / 100) * payoffPct(dial, c));
+/** The talent's share of the night's gate: the archetype's dial, moved by the owner's Negotiation [override O102]. */
+export function payoffPool(gate: Cents, dial: DialLevel, c: Constants, negotiation = c.OWNER_SKILL_PIVOT): Cents {
+  return toCents((gate / 100) * payoffPct(dial, c) * skillCostFactor(negotiation, c.NEGOTIATION_PAYOFF_K, c.OWNER_SKILL_PIVOT));
 }
 
 export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel }, Cents>({
   id: 'econ.costs.payoff_pool',
   specSection: '5.6',
   description: "The night's talent pool is a dial-set share of the gate (30/35/40%), set by owner archetype in M1a.",
-  formulaText: 'pool = PAYOFF_PCT[dial] × gate;  dial by archetype: Old-Schooler high, Money Man low, others normal  [override O13]',
-  constants: ['PAYOFF_PCT_LOW', 'PAYOFF_PCT_NORMAL', 'PAYOFF_PCT_HIGH'],
+  formulaText: 'pool = PAYOFF_PCT[dial] × gate × (1 + NEGOTIATION_PAYOFF_K × (OWNER_SKILL_PIVOT − Negotiation)/100);  dial by archetype: Old-Schooler high, Money Man low, others normal  [overrides O13, O102]',
+  constants: ['PAYOFF_PCT_LOW', 'PAYOFF_PCT_NORMAL', 'PAYOFF_PCT_HIGH', 'NEGOTIATION_PAYOFF_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ gate, dial }: { gate: Cents; dial: DialLevel }, c: Constants) => payoffPool(gate, dial, c),
   boundaryCases: [
-    { input: { gate: cents(360_000), dial: 'normal' }, expected: 126_000, note: '35% of $3,600 = $1,260' },
-    { input: { gate: cents(360_000), dial: 'low' }, expected: 108_000, note: '30% (Money Man)' },
-    { input: { gate: cents(360_000), dial: 'high' }, expected: 144_000, note: '40% (Old-Schooler)' },
-    { input: { gate: cents(1), dial: 'normal' }, expected: 0, note: '0.35¢ rounds to 0¢' },
-    { input: { gate: cents(10), dial: 'normal' }, expected: 4, note: '3.5¢ rounds half away from zero to 4¢' },
+    { input: { gate: cents(360_000), dial: 'normal' }, expected: 183_600, note: '51% of $3,600 = $1,836 (a pivot-grade negotiator; PAYOFF_PCT tuned, O102)' },
+    { input: { gate: cents(360_000), dial: 'low' }, expected: 165_600, note: '46% (Money Man)' },
+    { input: { gate: cents(360_000), dial: 'high' }, expected: 201_600, note: '56% (Old-Schooler)' },
+    { input: { gate: cents(1), dial: 'normal' }, expected: 1, note: '0.51¢ rounds to 1¢' },
+    { input: { gate: cents(50), dial: 'normal' }, expected: 26, note: '25.5¢ rounds half away from zero to 26¢' },
   ],
 });
 
@@ -165,20 +169,21 @@ export const rentEntry = defineEntry<{ gate: Cents }, Cents>({
 
 export function travel(crew: number, financialMgmt: number, c: Constants): Cents {
   if (!Number.isSafeInteger(crew) || crew < 0) throw new Error(`travel: crew must be a non-negative integer, got ${crew}`);
-  return toCents(c.TRAVEL_PER_CREW * crew * skillCostFactor(financialMgmt));
+  return toCents(c.TRAVEL_PER_CREW * crew * skillCostFactor(financialMgmt, c.FINANCE_COST_K, c.OWNER_SKILL_PIVOT));
 }
 
 export const travelEntry = defineEntry<{ crew: number; financialMgmt: number }, Cents>({
   id: 'econ.costs.travel',
   specSection: '5.6',
   description: "Travel per show: a cost per crew member, cheaper with the owner's Financial Mgmt.",
-  formulaText: 'travel = TRAVEL_PER_CREW × crew × (1.1 − 0.2 × FinancialMgmt/100);  crew = wrestlers on that night\'s card + booker + announcer  [override O18]',
-  constants: ['TRAVEL_PER_CREW'],
+  formulaText: 'travel = TRAVEL_PER_CREW × crew × (1 + FINANCE_COST_K × (OWNER_SKILL_PIVOT − FinancialMgmt)/100) [override O102; defaults give 1.1 − 0.2 × FM/100];  crew = wrestlers on that night\'s card + booker + announcer  [override O18]',
+  constants: ['TRAVEL_PER_CREW', 'FINANCE_COST_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ crew, financialMgmt }: { crew: number; financialMgmt: number }, c: Constants) => travel(crew, financialMgmt, c),
   boundaryCases: [
-    { input: { crew: 14, financialMgmt: 50 }, expected: 21_000, note: '14 crew × $15 × 1.0 = $210 (costs ×5, O87)' },
-    { input: { crew: 14, financialMgmt: 100 }, expected: 18_900, note: 'top Financial Mgmt: × 0.9' },
-    { input: { crew: 14, financialMgmt: 0 }, expected: 23_100, note: 'zero Financial Mgmt: × 1.1' },
+    { input: { crew: 14, financialMgmt: 60 }, expected: 21_000, note: '14 crew × $15 × 1.0 = $210 at the pivot (Financial Mgmt 60, O102)' },
+    { input: { crew: 14, financialMgmt: 50 }, expected: 24_150, note: 'ten points below the pivot: × 1.15' },
+    { input: { crew: 14, financialMgmt: 100 }, expected: 10_500, note: 'top Financial Mgmt: × 0.4, clamped to 0.5' },
+    { input: { crew: 14, financialMgmt: 0 }, expected: 39_900, note: 'zero Financial Mgmt: × 1.9' },
   ],
 });
 
@@ -204,7 +209,7 @@ export const productionEntry = defineEntry<{ dial: DialLevel }, Cents>({
 // ---- weekly costs ----------------------------------------------------------
 
 export function retainer(negotiation: number, c: Constants): Cents {
-  return toCents(c.RETAINER_WEEKLY * skillCostFactor(negotiation));
+  return toCents(c.RETAINER_WEEKLY * skillCostFactor(negotiation, c.NEGOTIATION_COST_K, c.OWNER_SKILL_PIVOT));
 }
 
 export const retainerEntry = defineEntry<{ negotiation: number }, Cents>({
@@ -212,12 +217,13 @@ export const retainerEntry = defineEntry<{ negotiation: number }, Cents>({
   specSection: '5.6',
   description: "Weekly retainer for each roster wrestler (none while suspended), cheaper with the owner's Negotiation.",
   formulaText: 'retainer = RETAINER_WEEKLY × (1.1 − 0.2 × Negotiation/100), per roster wrestler not suspended, once a week',
-  constants: ['RETAINER_WEEKLY'],
+  constants: ['RETAINER_WEEKLY', 'NEGOTIATION_COST_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ negotiation }: { negotiation: number }, c: Constants) => retainer(negotiation, c),
   boundaryCases: [
-    { input: { negotiation: 50 }, expected: 7_500, note: '$75 × 1.0 (costs ×5, O87)' },
-    { input: { negotiation: 100 }, expected: 6_750, note: '$75 × 0.9' },
-    { input: { negotiation: 25 }, expected: 7_875, note: '$75 × 1.05 = $78.75' },
+    { input: { negotiation: 60 }, expected: 7_500, note: '$75 × 1.0 at the pivot (Negotiation 60, O102)' },
+    { input: { negotiation: 50 }, expected: 8_625, note: 'ten points below: × 1.15 = $86.25' },
+    { input: { negotiation: 100 }, expected: 3_750, note: 'top Negotiation: × 0.4, clamped to 0.5' },
+    { input: { negotiation: 25 }, expected: 11_438, note: '$75 × 1.525 = $114.375, rounded half away' },
   ],
 });
 
@@ -254,7 +260,7 @@ export const promotionSpendEntry = defineEntry<{ dial: DialLevel }, Cents>({
 });
 
 export function overhead(financialMgmt: number, c: Constants): Cents {
-  return toCents(c.OVERHEAD_WEEKLY * skillCostFactor(financialMgmt));
+  return toCents(c.OVERHEAD_WEEKLY * skillCostFactor(financialMgmt, c.FINANCE_COST_K, c.OWNER_SKILL_PIVOT));
 }
 
 export const overheadEntry = defineEntry<{ financialMgmt: number }, Cents>({
@@ -262,10 +268,11 @@ export const overheadEntry = defineEntry<{ financialMgmt: number }, Cents>({
   specSection: '5.6',
   description: "Weekly overhead, cheaper with the owner's Financial Mgmt.",
   formulaText: 'overhead = OVERHEAD_WEEKLY × (1.1 − 0.2 × FinancialMgmt/100)',
-  constants: ['OVERHEAD_WEEKLY'],
+  constants: ['OVERHEAD_WEEKLY', 'FINANCE_COST_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ financialMgmt }: { financialMgmt: number }, c: Constants) => overhead(financialMgmt, c),
   boundaryCases: [
-    { input: { financialMgmt: 50 }, expected: 50_000, note: '$500 × 1.0 (costs ×5, O87)' },
-    { input: { financialMgmt: 100 }, expected: 45_000, note: '$500 × 0.9' },
+    { input: { financialMgmt: 60 }, expected: 50_000, note: '$500 × 1.0 at the pivot (O102)' },
+    { input: { financialMgmt: 50 }, expected: 57_500, note: 'ten points below: × 1.15' },
+    { input: { financialMgmt: 100 }, expected: 25_000, note: 'top Financial Mgmt: × 0.5 (clamped)' },
   ],
 });

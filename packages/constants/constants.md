@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c7`
+Constants hash: `b1b3402b43e9b7426468fe49ae4868af9c9f32f06d0f3f19390ca314caaf9ed1`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -14,6 +14,8 @@ Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c
 | `K_FLOOR` | 0.2 per week | 1.4 |  | [0, 1] | Weekly push back toward the hidden floor, per point a grade sits below it. |
 | `KAPPA` | 1 | 1.5 | [CAL] | [0, 10] | Extra downside spread of skewed noise at low skill (σ_down = σ_up × (1 + KAPPA × (1 − s))). |
 | `SIGMA_BASE` | 0.1 | 1.5 | [CAL] | [0, 1] | Upside standard deviation of skewed execution noise at skill 0. |
+| `OTHER_BOOM_MEAN` | 78 | 2.2 (O101) | [CAL] | [0, 100] | Mean trait ceiling of a boom "other" recruit (spread 8). |
+| `OTHER_BOOM_P` | 0.08 | 2.2 (O101) | [CAL] | [0, 1] | Chance an "other" recruit is a boom (his ceilings drawn around OTHER_BOOM_MEAN) rather than a bust. |
 | `STARTING_ROSTER_SIZE` | 14 | 2.2 |  | [2, 60] integer | Veterans on the starting roster [override O25]. |
 | `VETERAN_WARMUP_WEEKS` | 8 weeks | 2.2 (O9) |  | [1, 104] integer | Length of the discarded warm-up run that measures typical_weekly_gain for veteran Star Power. |
 | `PHYS_AGING_LATE_AGE` | 38 years | 2.3 | [CAL] | [0, 100] | Age at which the decline speeds up. |
@@ -78,10 +80,14 @@ Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c
 | `BUZZ_STARS_WEIGHT` | 0.05 | 5.4 | [CAL] | [0, 10] | Buzz per star above the pivot, times occupancy, at a town's show. |
 | `PLUG_VALUE` | 0.02 | 5.4 | [CAL] | [0, 1] | Buzz from a fully credible announcer selling every phase of a town's show. |
 | `CONCESSION_PER_HEAD` | 0.25 $ | 5.5 |  | [0, 100] | Concession revenue per paying attendee. |
+| `FINANCE_COST_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Financial Mgmt moves travel and overhead: × (1 + k × (pivot − Financial Mgmt)/100). |
+| `NEGOTIATION_COST_K` | 1.5 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves retainers: × (1 + k × (pivot − Negotiation)/100). |
+| `NEGOTIATION_PAYOFF_K` | 0.8 | 5.6 (O102) | [CAL] | [0, 5] | How strongly the owner's Negotiation moves the talent's share of the gate: × (1 + k × (pivot − Negotiation)/100). |
 | `OVERHEAD_WEEKLY` | 500 $ | 5.6 (O87) | [CAL] | [0, 100000] | Weekly overhead before the Financial Mgmt factor. |
-| `PAYOFF_PCT_HIGH` | 0.4 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
-| `PAYOFF_PCT_LOW` | 0.3 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the low payoff dial. |
-| `PAYOFF_PCT_NORMAL` | 0.35 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the normal payoff dial. |
+| `OWNER_SKILL_PIVOT` | 60 | 5.6 (O102) | [CAL] | [0, 100] | The owner grade at which his skill neither saves nor costs money; above it he saves, below it he pays more. |
+| `PAYOFF_PCT_HIGH` | 0.56 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the high payoff dial. |
+| `PAYOFF_PCT_LOW` | 0.46 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the low payoff dial. |
+| `PAYOFF_PCT_NORMAL` | 0.51 | 5.6 (O13) | [CAL] | [0, 1] | Share of the gate paid to that night's card at the normal payoff dial. |
 | `PRODUCTION_DIAL_HIGH` | 1.5 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the high dial. |
 | `PRODUCTION_DIAL_LOW` | 0.7 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the low dial. |
 | `PRODUCTION_DIAL_NORMAL` | 1 | 5.6 | [CAL] | [0, 10] | Production cost multiplier at the normal dial. |
@@ -94,7 +100,7 @@ Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c
 | `RETAINER_WEEKLY` | 75 $ | 5.6 (O87) | [CAL] | [0, 10000] | Weekly retainer per roster wrestler before the Negotiation factor (none while suspended). |
 | `STAFF_ANNOUNCER_WEEKLY` | 375 $ | 5.6 (O87) | [CAL] | [0, 100000] | Announcer salary per week. |
 | `STAFF_BOOKER_WEEKLY` | 750 $ | 5.6 (O87) | [CAL] | [0, 100000] | Booker salary per week. |
-| `STARTING_CASH` | 10000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
+| `STARTING_CASH` | 100000 $ | 5.6 | [CAL] | [0, 100000000] | Promotion cash at week 0 (difficulty will scale it later). |
 | `TRAVEL_PER_CREW` | 15 $ | 5.6 (O87) | [CAL] | [0, 10000] | Travel cost per crew member per show before the Financial Mgmt factor. |
 | `FAN_SHARE` | 0.03 | 5.8 |  | [0, 1] | Share of a town's population that are wrestling fans (1950s). |
 | `POP_BUZZ_WEIGHT` | 1.5 | 5.8 | [CAL] | [0, 100] | Weekly popularity change per unit of buzz. |
@@ -102,11 +108,13 @@ Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c
 | `POP_REVERSION` | 0.02 | 5.8 (O83) | [CAL] | [0, 1] | Weekly reversion of town popularity toward 50 (spec 0.005; tuned). |
 | `DB_FINISH_MULT` | 10 | 6.3 | [CAL] | [0, 100] | How many times the finish counts in coop_public, relative to its phase weight. |
 | `DB_RATE` | 0.001 | 6.3 (O86) | [CAL] | [0, 1] | Share of the gap to 100 × coop_public that Do Business closes per match (× audience weight). |
+| `AGE_ACCEL` | 0.0009 | 6.4 (O101) | [CAL] | [0, 0.01] | How fast aging wears Longevity past AGE_ACCEL_FROM: × (age − AGE_ACCEL_FROM)^1.5 a week (spec 0.0015). |
+| `AGE_ACCEL_FROM` | 32 | 6.4 (O101) | [CAL] | [18, 60] | The age at which aging starts to accelerate (spec 30). |
 | `AGE_BASE` | 0.008 per week | 6.4 | [CAL] | [0, 1] | Base weekly Longevity loss to age. |
 | `INJURY_UNAVAILABLE_THRESHOLD` | 8 | 6.4 (O3) |  | [0, 100] | An injury drop of at least this much Longevity sidelines the wrestler for the rest of the week. |
 | `INJ_P` | 0.00025 | 6.4 (O84) | [CAL] | [0, 1] | Base chance of an injury in one match. |
 | `SIGMA_L` | 0.1 | 6.4 | [CAL] | [0, 10] | Weekly random-walk σ of Longevity. |
-| `WEAR_PER_NIGHT` | 0.0015 | 6.4 (O84) | [CAL] | [0, 1] | Longevity worn away by a 15-minute match (scaled by length and Physicality). |
+| `WEAR_PER_NIGHT` | 0.0008 | 6.4 (O84) | [CAL] | [0, 1] | Longevity worn away by a 15-minute match (scaled by length and Physicality). |
 | `TAU_BIG` | 0.015 | 6.5 | [CAL] | [0, 1] | Share transferred by a clean big-show or tentpole loss. |
 | `TAU_LOOP` | 0.003 | 6.5 | [CAL] | [0, 1] | Share of the loser's Star Power transferred by a clean loop-match loss (before the upset factor). |
 | `WIN_BONUS` | 0.2 | 6.5 | [CAL] | [0, 10] | Extra Star Power for a decisive winner, as a share of his match gain. |
@@ -114,6 +122,7 @@ Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c
 | `OWNER_BUFFER_WEEKS_MONEY_MAN` | 4 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, for a Money Man. |
 | `OWNER_BUFFER_WEEKS_OLD_SCHOOLER` | 12 weeks | 7.1 |  | [0, 104] | Cash buffer, in weeks of costs, below which an Old-Schooler releases a wrestler. |
 | `OWNER_BUFFER_WEEKS_SHOWMAN` | 8 weeks | 7.1 (O58) |  | [0, 104] | Cash buffer, in weeks of costs, for a Showman. |
+| `ROSTER_FLOOR` | 10 | 7.1 (O101) | [CAL] | [1, 40] integer | Active wrestlers an AI owner always keeps: below this he hires from the pool whatever his cash, and he never releases down to it. |
 | `ROSTER_TARGET` | 12 | 7.1 |  | [0, 60] integer | The owner hires while the roster is below this. |
 | `ROSTER_TARGET_EXPANSIONIST` | 14 | 7.1 (O58) |  | [0, 60] integer | Roster target for an aggressively hiring Expansionist. |
 | `BLOWOFF_MIN_WEEKS` | 4 weeks | 7.2 (O61) |  | [1, 52] integer | A program blows off at the next big show once it has built at least this many weeks. |
@@ -165,6 +174,7 @@ Constants hash: `8a6c8ce44a4e582a503dbf9a185959047096de0294cf6c2eb10f48497af0d8c
 - `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest
 - `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
 - `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ
+- `ROSTER_FLOOR` ≤ `ROSTER_TARGET` — an owner's floor sits at or below his target roster
 - `RELIABILITY_BAND_LOW` ≤ `RELIABILITY_BAND_HIGH` — the "trouble" band sits below the "reliable" band
 - `OWNER_PRIOR_RELIABLE_LOW` ≤ `OWNER_PRIOR_RELIABLE_DOUBTS` — a "trouble" record makes an owner less trusting than "some doubts"
 - `OWNER_PRIOR_RELIABLE_DOUBTS` ≤ `OWNER_PRIOR_RELIABLE_HIGH` — …and "some doubts" less than "reliable"

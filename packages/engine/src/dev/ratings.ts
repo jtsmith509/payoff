@@ -120,7 +120,7 @@ export interface LongevityWeek {
  *   ceiling_pull = 0.10 × max(0, L − (L_start + 5));  no floor push (§6.4 authoritative)
  */
 export function longevityWeek(i: LongevityWeekInput, z: number, c: Constants): LongevityWeek {
-  const ageDrift = c.AGE_BASE + 0.0015 * Math.pow(Math.max(0, i.ageYears - 30), 1.5);
+  const ageDrift = c.AGE_BASE + c.AGE_ACCEL * Math.pow(Math.max(0, i.ageYears - c.AGE_ACCEL_FROM), 1.5);
   const phys = clamp(i.physicality, 0, 100) / 100;
   const wear = i.matches.reduce((s, m) => s + c.WEAR_PER_NIGHT * (m.minutes / 15) * (1.2 - 0.4 * phys) + 0.01 * m.opponentCompetedPhases, 0);
   const rest = i.nightsWorked < 3 ? 0.02 : 0;
@@ -139,21 +139,21 @@ export const longevityEntry = defineEntry<{ input: LongevityWeekInput }, number>
   description: 'Weekly career wear: age, matches worked (longer, stiffer and with less Physicality wear more), rest, noise and a soft ceiling; injuries are charged separately on the night.',
   formulaText: [
     'ΔL = −age_drift − wear + rest + SIGMA_L × N(0,1) − ceiling_pull  (no injury term: injuries are charged on the night, O3; no floor push)',
-    'age_drift = AGE_BASE + 0.0015 × max(0, age − 30)^1.5;  wear = Σ WEAR_PER_NIGHT × (t/15) × (1.2 − 0.4 × Phys/100) + 0.01 per phase the opponent competed',
+    'age_drift = AGE_BASE + AGE_ACCEL × max(0, age − AGE_ACCEL_FROM)^1.5 [spec 0.0015 and 30; override O101];  wear = Σ WEAR_PER_NIGHT × (t/15) × (1.2 − 0.4 × Phys/100) + 0.01 per phase the opponent competed',
     'rest = +0.02 if nights worked < 3 (suspension counts as rest);  ceiling_pull = 0.10 × max(0, L − (L_start + 5))',
     'injury per match (rolled on the night): P = INJ_P × (1 + nights_last_4_weeks/20) × (1.5 − Constitution/100); drop U(4, 16)',
     'retire when L < 100/15 (F−), effective next week  [override O11]',
   ].join('\n'),
-  constants: ['AGE_BASE', 'WEAR_PER_NIGHT', 'INJ_P', 'SIGMA_L'],
+  constants: ['AGE_BASE', 'AGE_ACCEL', 'AGE_ACCEL_FROM', 'WEAR_PER_NIGHT', 'INJ_P', 'SIGMA_L'],
   compute: ({ input }, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('dev.longevity needs an RNG stream');
     return longevityWeek(input, rng.normal(), c).next;
   },
   boundaryCases: [
     { input: { input: lw({}) }, rng: { normals: [0] }, expected: 60 - 0.008 + 0.02, note: 'age 25, idle week: −0.008 age, +0.02 rest' },
-    { input: { input: lw({ matches: five15, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 5 * 0.0015, note: 'a full 15-minute week at Physicality 50: wear 0.0075 (WEAR_PER_NIGHT tuned to 0.0015, O84)' },
-    { input: { input: lw({ ageYears: 40, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - (0.008 + 0.0015 * Math.pow(10, 1.5)), note: 'age 40: drift 0.008 + 0.0015 × 10^1.5 ≈ 0.055' },
-    { input: { input: lw({ matches: [{ minutes: 15, opponentCompetedPhases: 2 }], nightsWorked: 3 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 0.0015 - 0.02, note: 'an opponent who competed in two phases: +0.02 wear' },
+    { input: { input: lw({ matches: five15, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 5 * 0.0008, note: 'a full 15-minute week at Physicality 50: wear 0.004 (WEAR_PER_NIGHT tuned to 0.0008, O101)' },
+    { input: { input: lw({ ageYears: 40, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 60 - (0.008 + 0.0009 * Math.pow(8, 1.5)), note: 'age 40: drift 0.008 + 0.0009 × (40 − 32)^1.5 ≈ 0.028 (AGE_ACCEL tuned to 0.0009 from age 32, O101)' },
+    { input: { input: lw({ matches: [{ minutes: 15, opponentCompetedPhases: 2 }], nightsWorked: 3 }) }, rng: { normals: [0] }, expected: 60 - 0.008 - 0.0008 - 0.02, note: 'an opponent who competed in two phases: +0.02 wear' },
     { input: { input: lw({ longevity: 70, longevityStart: 60, nightsWorked: 5 }) }, rng: { normals: [0] }, expected: 70 - 0.008 - 0.5, note: '5 above the soft ceiling (65): pulled down 0.5' },
     { input: { input: lw({ longevity: 0.001, nightsWorked: 5 }) }, rng: { normals: [-3] }, expected: 0, note: 'clamped at 0' },
   ],

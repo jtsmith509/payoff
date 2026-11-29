@@ -106,8 +106,9 @@ const estSum = (r: OwnerRosterEntry) => r.est.physicality + r.est.storytelling +
  * The weekly budget rule [overrides O56–O58]:
  * - price: `nextPrice` (monthly);
  * - buffer = buffer weeks (by archetype) × trailing mean weekly outflow; forecast cash = cash + 4 × trailing mean weekly net;
+ * - below ROSTER_FLOOR active wrestlers, hire the best estimated prospect whatever his cash [override O101];
  * - release the lowest value-per-cost active wrestler when cash < buffer and the trailing weekly net is negative
- *   (he's burning cash, not just short of it), keeping at least 2 × MIN_CARD_MATCHES active;
+ *   (he's burning cash, not just short of it), never going below ROSTER_FLOOR active [override O101];
  * - otherwise hire the best estimated prospect (Physicality + Storytelling + Persona) when the active roster is below
  *   target (12; Expansionist 14) and forecast cash > buffer;
  * - at most one roster move a week, and none before a month of books.
@@ -120,7 +121,10 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   const forecast = view.cash + 4 * mean(recent.map((wk) => wk.net));
   const active = view.roster.filter((r) => r.status === 'active');
   const losing = mean(recent.map((wk) => wk.net)) < 0;
-  if (view.cash < buffer && losing && active.length > 2 * c.MIN_CARD_MATCHES) {
+  const bestProspect = () => [...view.pool].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0]!;
+  // The floor: he always keeps enough wrestlers to run his shows, whatever it costs him [override O101].
+  if (active.length < c.ROSTER_FLOOR && view.pool.length > 0) return { ticketPrice, release: null, hire: bestProspect().id };
+  if (view.cash < buffer && losing && active.length > Math.max(2 * c.MIN_CARD_MATCHES, c.ROSTER_FLOOR)) {
     const worst = valuePerCost(view).sort((x, y) => x.vpc - y.vpc || (x.id < y.id ? -1 : 1))[0];
     return { ticketPrice, release: worst?.id ?? null, hire: null };
   }
@@ -173,12 +177,13 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
   formulaText: [
     'buffer = buffer weeks × trailing mean weekly outflow;  weeks: Old-Schooler OWNER_BUFFER_WEEKS_OLD_SCHOOLER, Money Man _MONEY_MAN, Showman _SHOWMAN, Expansionist _EXPANSIONIST',
     'forecast cash = cash + 4 × trailing mean weekly net (last 4 weeks)',
-    'cash < buffer, trailing mean weekly net < 0 and active roster > 2 × MIN_CARD_MATCHES → release argmin value/cost  [overrides O57, O58]',
+    'active roster < ROSTER_FLOOR (and a prospect in the pool) → hire the best prospect, whatever the cash  [override O101]',
+    'cash < buffer, trailing mean weekly net < 0 and active roster > max(2 × MIN_CARD_MATCHES, ROSTER_FLOOR) → release argmin value/cost  [overrides O57, O58, O101]',
     '  value = trailing weekly (gate + concessions) × (SP_i + 1) / Σ_roster (SP + 1);  cost = trailing weekly retainer + payoffs',
     'else active roster < ROSTER_TARGET (Expansionist ROSTER_TARGET_EXPANSIONIST) and forecast > buffer → hire the prospect with the best estimated Physicality + Storytelling + Persona',
     'at most one roster move a week; none before four weeks of books  [override O58]',
   ].join('\n'),
-  constants: ['OWNER_BUFFER_WEEKS_OLD_SCHOOLER', 'OWNER_BUFFER_WEEKS_MONEY_MAN', 'OWNER_BUFFER_WEEKS_SHOWMAN', 'OWNER_BUFFER_WEEKS_EXPANSIONIST', 'ROSTER_TARGET', 'ROSTER_TARGET_EXPANSIONIST', 'MIN_CARD_MATCHES'],
+  constants: ['OWNER_BUFFER_WEEKS_OLD_SCHOOLER', 'OWNER_BUFFER_WEEKS_MONEY_MAN', 'OWNER_BUFFER_WEEKS_SHOWMAN', 'OWNER_BUFFER_WEEKS_EXPANSIONIST', 'ROSTER_TARGET', 'ROSTER_TARGET_EXPANSIONIST', 'MIN_CARD_MATCHES', 'ROSTER_FLOOR'],
   compute: ({ archetype, cash, outflow, net, active, pool }, c: Constants) => {
     const entry = (id: string, sp: number): OwnerRosterEntry => ({ id, starPower: sp, status: 'active', est: { physicality: 50, storytelling: 50, persona: 50 } });
     const roster = Array.from({ length: active }, (_, k) => entry(`W${k + 10}`, k));
@@ -193,11 +198,13 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
   },
   boundaryCases: [
     { input: { archetype: 'old_schooler', cash: 3_000_000, outflow: 300_000, net: -10_000, active: 12, pool: 2 }, expected: { release: true, hire: false }, note: 'Old-Schooler losing money: $30k is below 12 weeks × $3k: release' },
+    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 9, pool: 2 }, expected: { release: false, hire: true }, note: 'below the roster floor (10): he hires even while losing money [override O101]' },
+    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 10, pool: 2 }, expected: { release: false, hire: false }, note: 'at the floor: he neither releases nor hires' },
     { input: { archetype: 'old_schooler', cash: 3_000_000, outflow: 300_000, net: 10_000, active: 12, pool: 2 }, expected: { release: false, hire: false }, note: 'below the buffer but making money: no release' },
     { input: { archetype: 'money_man', cash: 3_000_000, outflow: 300_000, net: 0, active: 11, pool: 2 }, expected: { release: false, hire: true }, note: 'Money Man: $30k is above 4 weeks × $3k, roster short: hire' },
     { input: { archetype: 'money_man', cash: 3_000_000, outflow: 300_000, net: 0, active: 12, pool: 2 }, expected: { release: false, hire: false }, note: 'roster at target: no hire' },
     { input: { archetype: 'expansionist', cash: 3_000_000, outflow: 300_000, net: 0, active: 13, pool: 2 }, expected: { release: false, hire: true }, note: 'Expansionist: targets 14' },
-    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 8, pool: 0 }, expected: { release: false, hire: false }, note: 'never below 8 active wrestlers' },
+    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 8, pool: 0 }, expected: { release: false, hire: false }, note: 'below the floor with an empty pool: nothing to hire, and no release' },
     { input: { archetype: 'showman', cash: 2_500_000, outflow: 300_000, net: -150_000, active: 11, pool: 2 }, expected: { release: false, hire: false }, note: 'cash above the buffer but the forecast below it: no hire' },
   ],
 });

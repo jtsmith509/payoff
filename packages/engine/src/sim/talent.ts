@@ -2,7 +2,7 @@ import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import type { RngSource } from '../core/rng';
 import type { Character, CharacterSource, WrestlerState } from '../model/types';
-import { generateCharacter, ageAt } from '../gen/character';
+import { generateCharacter, ageAt, type BoomRule } from '../gen/character';
 import { deriveWrestler } from '../gen/derive';
 
 /**
@@ -34,8 +34,8 @@ export function drawArrivals(c: Constants, rng: RngSource): { school: number; ot
  * A new prospect (spec §2.2–2.3): character, then entry grades. Rookie Star Power 0, Do Business 70, precedent 0,
  * no matches and no recent nights (O50). Alignment is assigned by the announcer when he arrives.
  */
-export function generateProspect(input: { id: string; name: string; source: Extract<CharacterSource, 'school' | 'other'>; week: number }, rng: RngSource): { character: Character; wrestler: Omit<WrestlerState, 'alignment'> } {
-  const character = generateCharacter(input, rng);
+export function generateProspect(input: { id: string; name: string; source: Extract<CharacterSource, 'school' | 'other'>; week: number }, rng: RngSource, boomRule?: BoomRule): { character: Character; wrestler: Omit<WrestlerState, 'alignment'> } {
+  const character = generateCharacter(input, rng, boomRule);
   const d = deriveWrestler(character, ageAt(character, input.week), false, rng);
   return {
     character,

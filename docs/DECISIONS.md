@@ -152,6 +152,14 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
   - an owner hiring floor, so a losing owner can't let his roster starve (the gap I87 exposed).
 
 
+**D107. How weak owners can fold** — D101 (D3). Owner skill barely moved the books: weak owners earned $184k a year against competent owners' $191k, and even the worst tenth cleared about $146k from a $10k start. No skill effect could make anyone fold without swamping everything else.
+- *Options:* (a) skill drives real money **and** the economy gets leaner, so a typical promotion earns a modest profit (recommended); (b) skill only, strongly, with the target changed to "weak owners clearly underperform"; (c) folds come from weak owners' bad decisions.
+- **Decision: (a).** → override O102; tuned in T8.
+
+**D108. When weak owners fold** — T8. At 100 seeds the first lean economy (J1) folded 28 of 39 weak owners, 12 within two years: a poor negotiator paid up to two-thirds of the gate to talent. The career p90 also slipped to 24.0 years.
+- *Options:* soften the skill effect so weak owners bleed slowly and retune aging (recommended); accept the early folds; or give weak owners a cushion (credit, a cheaper first year).
+- **Decision: soften and retune.** Most weak owners survive launch; the unlucky fold in years 5–15. → O101, O102 amended; tuned in T8 (rounds 5–6).
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.
@@ -358,6 +366,64 @@ Codex audited the design and M1a against the territory era and against how infor
 
 - *Confirmation* of 2,500 → 4,300 at ×1.3 (100 seeds, engine 0.8.0 on branch `occasion-prestige`): elite 24.2% (63 of 260), ordinary 3.1% (72 of 2,340), elite perfect cards 3.1%. Both targets met.
 - *Not adopted:* Codex's 0.7.0 review warned that Prestige is a self-feeding driver (5★ matches already raise Prestige) and that the December booking itself needs fixing first. The designer chose to tie the lift to an event budget instead (D97). The ramp stays on its branch as a record; `main` keeps O98's flat ×1.3 during the booking fixes.
+
+**T8. The calibration misses** (D101, D107; 2026-11-29).
+- *Done without tuning:*
+  - **D5:** fixed-price occupancy is reported, not targeted; owner-priced occupancy meets.
+  - **D4:** AI owners keep `ROSTER_FLOOR` (10) active wrestlers. They hire below it whatever their cash and never release down to it (O101).
+- *What the experiments found:*
+  - **Booms (D2).** Booms supply the best workers. Every setting that brought "other" recruits to about 15% top-quartile pushed ordinary ≥ 4★ below its 2% floor (boom mean 65–72: 1.1–1.7%).
+  - **The career tail (D1).** The p90 was capped near 23 years by the spec's age acceleration, 0.0015 × (age − 30)^1.5 a week. A recruit who starts around 21 retires around 44, whatever the wear: AGE_BASE 0.006–0.007 left the p90 at 22.2. Both values became constants (O101).
+  - **Folds (D3).** Every lean economy folded promotions *in year 1*, competent and weak alike, because a promotion started with only $10,000. With $100,000 of capital, the long-run margins decide.
+- *Experiments* (30–40 seeds × 30 years each). Round 1 changed booms and aging separately; round 2 the money. Round 3 (40 seeds):
+
+  | Variant | Career median/p90 | "Other" top-quartile | Ordinary ≥ 4★ | Competent survive | Weak folds |
+  |---|---|---|---|---|---|
+  | Boom 8%, wear 0.0008, age accel 0.0012 | 18.7/26.1 | 17.5% | 2.09% | 100% | none |
+  | …, age accel 0.0010 from 32 | 18.4/25.1 | 19.5% | 2.58% | 100% | none |
+  | Pay +16 pts, skill k 1.5 (pivot 60), $50k | 16.5/23.0 | 23.0% | 3.19% | 82% | many, years 1–10 |
+  | Pay +16 pts, skill k 1.5, $100k | 17.3/n.r. | 29.8% | 3.22% | 89% | years 2–16 |
+  | Pay +14 pts, skill k 1.5, $50k | 16.4/22.0 | 27.4% | 3.33% | 93% | years 1–25 |
+
+  Joint round (40 seeds):
+
+  | Combination | Career median/p90 | "Other" | Ordinary ≥ 4★ | Profit: competent / weak | Competent survive | Folds |
+  |---|---|---|---|---|---|---|
+  | **J1:** age accel 0.0012 + pay +16, $100k | **17.6/26.1** | **17.5%** | **2.51%** | **$74k / −$9k** | **89%** | W11 W8 C4 C30 W8 W2 W4 W16 W7 W4 C2 |
+  | J2: 0.0010/32 + pay +16, $100k | 18.2/25.9 | 21.8% | 2.87% | $76k / −$4k | 89% | 10 |
+  | J3: 0.0012 + pay +15, $100k | 17.6/25.1 | 16.4% | 2.27% | $83k / −$6k | 89% | 10 |
+  | J4: 0.0010/32 + pay +15, $75k | 18.2/26.4 | 20.6% | 2.52% | $79k / −$1k | 89% | 9 |
+
+- *Chosen: J1*, the only combination meeting every target with room:
+  - `OTHER_BOOM_P` 0.08 (from 0.15);
+  - `WEAR_PER_NIGHT` 0.0008 (0.0015);
+  - `AGE_ACCEL` 0.0012 (0.0015);
+  - `PAYOFF_PCT` 0.46/0.51/0.56 (0.30/0.35/0.40);
+  - `NEGOTIATION_PAYOFF_K`, `NEGOTIATION_COST_K` and `FINANCE_COST_K` 1.5 around `OWNER_SKILL_PIVOT` 60;
+  - `STARTING_CASH` $100,000 ($10,000). Normal difficulty; harder difficulties can start leaner (D102, resources-only).
+- *Note:* competent owners' median profit is about $74k a year, above the "$20–40k" sketched in D107's question. Weak owners average a loss. The overall typical promotion sits between the two.
+- *100-seed check of J1, and the softening (D108).* J1 folded 28 of 39 weak owners at 100 seeds (12 in years 1–2) and left the career p90 at 24.0. Round 5 (40 seeds) softened the talent's-share effect alone; the career p90 at 40 seeds swung 22–26 years with no trend, so round 6 ran on 100 seeds:
+
+  | Variant (100 seeds) | Career median/p90 | "Other" | Ordinary ≥ 4★ | Profit: competent / weak | Competent folds | Weak folds (years 1–2 · 3–4 · 5–15 · 16+) |
+  |---|---|---|---|---|---|---|
+  | J1 (k 1.5, age accel 0.0012 from 30) | 17.6/24.0 | 17.0% | 2.14% | — | 4/61 | 28/39 (12 · 6 · 8 · 2) |
+  | k 1.0, accel 0.0010 | 17.5/23.8 | 17.8% | 2.22% | $72k / −$7k | 3/61 | 24/39 (4 · 5 · 12 · 3) |
+  | k 1.0, accel 0.0010 from 31 | 17.9/25.0 | 19.4% | 2.25% | $73k / −$3k | 3/61 | 20/39 (4 · 5 · 8 · 3) |
+  | k 1.0, accel 0.0009 from 31 | 18.3/25.7 | 18.8% | 2.10% | $72k / −$7k | 3/61 | 22/39 (4 · 5 · 11 · 2) |
+  | k 0.8, accel 0.0010 from 31 | 18.1/24.8 | 19.4% | 2.32% | $74k / +$4k | 4/61 | 16/39 (0 · 7 · 7 · 2) |
+
+  (k is `NEGOTIATION_PAYOFF_K`; the cost factors stay at 1.5.) Aging sets the career tail and the money sets the folds, nearly independently.
+- *First choice:* `NEGOTIATION_PAYOFF_K` 0.8 with `AGE_ACCEL` 0.0009 from age 31. The 100-seed calibration report put its career p90 at 24.4 years (a miss): the softer economy keeps more promotions alive and changes which careers are censored. Round 7 (k 0.8, 100 seeds):
+
+  | Aging | Career median/p90 | "Other" | Ordinary ≥ 4★ | Weak folds (years 1–2 · 3–4 · 5–15 · 16+) |
+  |---|---|---|---|---|
+  | 0.0008 from 31 | 16.7/25.3 | 17.9% | 2.12% | 18/39 (0 · 7 · 7 · 4) |
+  | **0.0009 from 32** | **17.4/25.8** | **16.3%** | **2.24%** | **17/39 (0 · 7 · 7 · 3)** |
+  | 0.0007 from 31 | 17.5/not reached | 17.7% | 2.09% | 16/39 (0 · 7 · 7 · 2) |
+  | 0.0008 from 32 | 18.3/26.8 | 17.1% | 1.96% (miss) | 17/39 (0 · 7 · 7 · 3) |
+
+- *Chosen:* `NEGOTIATION_PAYOFF_K` 0.8 with `AGE_ACCEL` 0.0009 from `AGE_ACCEL_FROM` 32: the most room on the career tail without costing ≥ 4★. Confirmed by the 100-seed calibration report (I107).
+- *Tests:* the hand-built fixture territory keeps the brief's worked-example economy (its tests check rules, not tuned levels). Registry boundary cases document the shipped values.
 
 ### Decided by the designer: step 13 items (2026-11-28)
 
@@ -1241,3 +1307,8 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the feud-length p90 is back to 9 weeks (from 13), since saved feuds no longer overstay;
   - "other" recruits 29.5% → 31.3%;
   - occupancy, money and refusals hold.
+
+**I107. Recalibration on engine 0.10.0 (the calibration misses, O101–O102 as softened by D108).** 100 seeds × 30 years: 22 meet, 1 misses.
+- *Now meeting:* the career p90 (25.8 years; median 17.4), "other" recruits (16.3%), ordinary ≥ 4★ (2.24%), owner-priced occupancy (67.7% mature, 79.4%-range at launch), competent survival (57/61), weak owners folding (17 of 39, all between years 3 and 22; none in the first two years), and the elite tentpole peak (31.0%).
+- *Still missing:* the ordinary tentpole peak, 11.2% against < 5%. The flat ×1.3 occasion lift serves every promotion alike; the event budget (D98) replaces it.
+- *Note:* 2531 territory-years rather than 3000, because folded promotions stop.

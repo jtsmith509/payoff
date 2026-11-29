@@ -254,7 +254,7 @@ export const startingWorldEntry = defineEntry<{ seed: number }, { roster: number
     return { roster: w.promotion!.roster.length, staff: 3, cash: w.promotion!.cash, price: w.promotion!.ticketPrice, towns: w.towns.length };
   },
   boundaryCases: [
-    { input: { seed: 1 }, expected: { roster: 14, staff: 3, cash: 1_000_000, price: 150, towns: 5 }, note: 'seed 1: 14 veterans, 3 staff, $10,000, $1.50, five towns' },
-    { input: { seed: 2 ** 40 }, expected: (o) => o.roster === 14 && o.cash === 1_000_000, note: 'a large seed works the same way' },
+    { input: { seed: 1 }, expected: { roster: 14, staff: 3, cash: 10_000_000, price: 150, towns: 5 }, note: 'seed 1: 14 veterans, 3 staff, $100,000 (STARTING_CASH, O102), $1.50, five towns' },
+    { input: { seed: 2 ** 40 }, expected: (o) => o.roster === 14 && o.cash === 10_000_000, note: 'a large seed works the same way' },
   ],
 });

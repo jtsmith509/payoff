@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v22)
+# Payoff — M1a Overrides (v24)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced); v22 2026-11-28 (O100, the December booking fixes after Codex's tentpole review). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced); v22 2026-11-28 (O100, the December booking fixes after Codex's tentpole review); v23 2026-11-29 (O101–O102, the calibration misses); v24 2026-11-29 (O101–O102 softened, D108). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -268,6 +268,21 @@ A new override needs the designer's confirmation and a version bump of this file
 - *Events:* events record their phase in the week.
 - *Inbox:* items are published when their channel creates them.
 - *Requests:* recovery requests carry their legal actions, and illegal plans are refused.
+
+**O101. Rosters, booms and aging (D101, T8).**
+- *Roster floor:* an AI owner keeps at least `ROSTER_FLOOR` (10) active wrestlers. He hires the best prospect below it whatever his cash, and never releases down to it.
+- *Booms:* an "other" recruit is a boom with probability `OTHER_BOOM_P` (0.08, spec 0.15), ceilings drawn around `OTHER_BOOM_MEAN` (78).
+- *Aging:* past `AGE_ACCEL_FROM` (32, spec 30), aging wears Longevity at `AGE_ACCEL` × (age − 32)^1.5 a week (0.0009, spec 0.0015; softened by D108).
+- *Wear:* `WEAR_PER_NIGHT` 0.0008 (T2's 0.0015).
+- *Occupancy:* the fixed-price occupancy test is reported, not targeted; owner-priced occupancy is the target.
+
+**O102. Owner skill on the books, and a leaner economy (D107, T8).**
+- *The skill factor:* every skill-moved cost uses × (1 + k × (`OWNER_SKILL_PIVOT` − skill)/100), clamped to 0.5–2, with pivot 60.
+- *Negotiation* moves the talent's share of the gate (`NEGOTIATION_PAYOFF_K` 0.8, softened by D108) and retainers (`NEGOTIATION_COST_K` 1.5).
+- *Financial Mgmt* moves travel and overhead (`FINANCE_COST_K` 1.5).
+- *The talent's share of the gate:* 46/51/56% by archetype (spec 30/35/40%).
+- *Starting cash:* $100,000 (spec $10,000).
+- *Result:* most weak owners survive launch and bleed slowly; the unlucky fold in years 3–15. A competent owner usually survives (D108).
 
 ## Amendment to the brief's worked week (§3a)
 
