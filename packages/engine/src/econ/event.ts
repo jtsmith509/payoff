@@ -108,7 +108,7 @@ export const occasionEntry = defineEntry<{ production: number }, number>({
   compute: ({ production }, c: Constants) => occasionLift(production, c),
   boundaryCases: [
     { input: { production: 0 }, expected: 1, note: 'no production budget: no lift' },
-    { input: { production: 5000 }, expected: (x) => Math.abs(x - (1 + 0.3 * (1 - Math.exp(-1)))) < 1e-12, note: '$5,000 (the scale): 63% of the way to ×1.3' },
+    { input: { production: 6500 }, expected: (x) => Math.abs(x - (1 + 0.3 * (1 - Math.exp(-1)))) < 1e-12, note: '$6,500 (the scale): 63% of the way to ×1.3' },
     { input: { production: 1e9 }, expected: (x) => Math.abs(x - 1.3) < 1e-9, note: 'a fortune buys no more than the ceiling' },
   ],
 });
@@ -150,9 +150,9 @@ export const reputationEntry = defineEntry<{ reputation: number; shows: ShowProm
     { input: { reputation: 50, shows: [] }, expected: 50, note: 'no show: unchanged at 50' },
     { input: { reputation: 80, shows: [] }, expected: 80 - 0.03 * 30, note: 'drifts 3% of the way back to 50 a week' },
     { input: { reputation: 50, shows: [{ spend: 0, advertisedAppeal: 2, delivered: 0 }] }, expected: 50, note: 'an unadvertised show promises nothing it can break' },
-    { input: { reputation: 50, shows: [{ spend: 375, advertisedAppeal: 2, delivered: 2 + 0.3 * Math.LN2 }] }, expected: (x) => Math.abs(x - 50) < 1e-9, note: 'a normal week that delivers what it promised (2★ + 0.3 × ln 2)' },
-    { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 2 + 0.3 * Math.log(26) - 1 }] }, expected: (x) => Math.abs(x - 45) < 1e-9, note: 'a lavish night ($9,375) a star short of its promise: −1 × √25 = −5' },
-    { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 2 + 0.3 * Math.log(26) + 1 }] }, expected: (x) => Math.abs(x - 51.5) < 1e-9, note: 'a star better than promised earns 30% as much: +1.5' },
+    { input: { reputation: 50, shows: [{ spend: 375, advertisedAppeal: 2, delivered: 1.6 + 0.3 * Math.LN2 }] }, expected: (x) => Math.abs(x - 50) < 1e-9, note: 'a normal week that delivers what it promised (1.6★ + 0.3 × ln 2)' },
+    { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 1.6 + 0.3 * Math.log(26) - 1 }] }, expected: (x) => Math.abs(x - 45) < 1e-9, note: 'a lavish night ($9,375) a star short of its promise: −1 × √25 = −5' },
+    { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 1.6 + 0.3 * Math.log(26) + 1 }] }, expected: (x) => Math.abs(x - 51.5) < 1e-9, note: 'a star better than promised earns 30% as much: +1.5' },
     { input: { reputation: 2, shows: [{ spend: 375 * 100, advertisedAppeal: 2, delivered: 0 }] }, expected: 0, note: 'clamped to 0' },
   ],
 });

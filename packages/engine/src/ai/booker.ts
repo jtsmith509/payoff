@@ -117,14 +117,41 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   // 3. Order: best last (main event).
   const score = (p: (typeof pairs)[number]) => val(p.a, p.b) * heatOf(p.a, p.b) * (p.program ? 1.5 : 1);
   const order = [...pairs].sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
-  const n = order.length;
+  const orderAll = order;
 
   // Protected stars: the top three by Star Power (public).
   const protectedStars = new Set([...roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, 3).map((r) => r.id));
   const prospect = (id: string) => byId.get(id)!.est.persona + byId.get(id)!.est.storytelling;
 
+  // Dream matches at the tentpole (D99 B1, experiment): build it around his two best pairings from the whole roster,
+  // scored as the card is ordered; the rest of the card is the week's pairings that don't clash, weakest dropped first.
+  function tentpoleOrder(): typeof order {
+    if (!c.TENTPOLE_DREAM_MATCHES) return order;
+    const programOf = new Map(programs.map((p) => [pairKey(p.a, p.b), p] as const));
+    const all: Array<(typeof pairs)[number] & { s: number }> = [];
+    for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
+      const x = roster[i]!.id, y = roster[j]!.id;
+      const pr = programOf.get(pairKey(x, y));
+      const p = { a: x, b: y, program: !!pr, blowoff: pr?.blowoff ?? false };
+      all.push({ ...p, s: score(p) });
+    }
+    all.sort((p, q) => q.s - p.s || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
+    const dream: Array<(typeof pairs)[number]> = [];
+    const taken = new Set<string>();
+    for (const p of all) {
+      if (dream.length >= 2) break;
+      if (taken.has(p.a) || taken.has(p.b)) continue;
+      dream.push({ a: p.a, b: p.b, program: p.program, blowoff: p.blowoff });
+      taken.add(p.a).add(p.b);
+    }
+    const rest = order.filter((p) => !taken.has(p.a) && !taken.has(p.b));
+    return [...rest.slice(Math.max(0, rest.length - (c.MAX_CARD_MATCHES - dream.length))), ...dream.reverse()];
+  }
+
   const book = (kind: CardKind): Card => {
     const id = `C${cal.week}-${kind === 'loop' ? 'L' : 'B'}`;
+    const order = kind === 'tentpole' ? tentpoleOrder() : orderAll;
+    const n = order.length;
     const matches: MatchBooking[] = order.map((p, k) => {
       const label = positionLabel(k, n);
       const significant = kind !== 'loop' || label === 'main';
@@ -231,7 +258,7 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     'minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair\'s estimated stamina  [override O100]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
   ].join('\n'),
-  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'TENTPOLE_SAVED_FEUDS', 'MAX_RUN', 'MAX_CARD_MATCHES'],
+  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'TENTPOLE_SAVED_FEUDS', 'MAX_RUN', 'MAX_CARD_MATCHES', 'TENTPOLE_DREAM_MATCHES'],
   compute: (i: BookerCaseInput, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('ai.booker needs an RNG stream');
     return greedyBooker(syntheticBookerView(i), c, rng);
