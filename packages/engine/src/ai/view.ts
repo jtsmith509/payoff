@@ -57,6 +57,10 @@ export interface OwnerRosterEntry {
   readonly id: string;
   /** His ring name (public), so a prospect who arrived this week can be named (D114). */
   readonly name?: string;
+  /** Public details for the owner's roster file (I113): his side (none yet for a prospect), billed age, and his record's band (O89). */
+  readonly alignment?: Alignment;
+  readonly age?: number;
+  readonly record?: 'reliable' | 'doubts' | 'trouble';
   readonly starPower: number;
   readonly status: WrestlerState['status'];
   /** The owner's estimates (skill: Talent Evaluation). */

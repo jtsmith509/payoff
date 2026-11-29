@@ -290,6 +290,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const g = x.grades;
     return Object.freeze({
       id, name: x.name, starPower: x.starPower, status: x.status,
+      ...(x.alignment ? { alignment: x.alignment } : {}),
+      ...(characters[id] ? { age: Math.floor(ageAt(characters[id]!, cal.week)) } : {}),
+      record: reliabilityBand(x.doBusiness, c),
       est: Object.freeze({
         physicality: book.estimate(ownerId, id, 'physicality', g.physicality.value, ownerSkill),
         storytelling: book.estimate(ownerId, id, 'storytelling', g.storytelling.value, ownerSkill),

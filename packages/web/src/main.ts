@@ -328,13 +328,24 @@ function inboxFile(): HTMLElement {
 function rosterFile(): HTMLElement {
   const view = lastOwnerView;
   if (!view) return h('p', { class: 'note' }, 'The roster appears with your first decision of the week.');
+  const w = game!.world;
+  /** Each wrestler's running feud, from the territory's records: the other man and the feud's week. */
+  const feudOf = new Map<string, string>();
+  for (const r of w.relationships) if (r.program) {
+    feudOf.set(r.a, `vs ${nameOf(r.b)}, wk ${r.program.weeks + 1}`);
+    feudOf.set(r.b, `vs ${nameOf(r.a)}, wk ${r.program.weeks + 1}`);
+  }
   return h('div', { class: 'stack' },
-    h('div', { class: 'scroll' }, h('table', {},
-      h('tr', {}, h('th', {}, 'Wrestler'), h('th', {}, 'Ring'), h('th', {}, 'Talk'), h('th', {}, 'Look'), h('th', { class: 'r' }, 'Star')),
-      [...view.roster].sort((x, y) => y.starPower - x.starPower).map((r) => h('tr', {},
-        h('td', {}, nameOf(r.id), r.status !== 'active' ? h('span', { class: 'note' }, ` (${r.status})`) : null),
-        h('td', {}, grade(r.est.physicality)), h('td', {}, grade(r.est.storytelling)), h('td', {}, grade(r.est.persona)), h('td', { class: 'r num' }, r.starPower.toFixed(1)))))),
-    h('p', { class: 'note' }, 'Ring work, storytelling and look are your office\'s estimates, not the truth.'));
+    h('div', { class: 'list roster' }, [...view.roster].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item' },
+      h('div', { class: 'row', style: 'gap: 8px' },
+        h('b', {}, nameOf(r.id)),
+        r.alignment ? h('span', { class: `chip ${r.alignment}` }, r.alignment) : null,
+        r.age !== undefined ? h('span', { class: 'note' }, `age ${r.age}`) : null,
+        r.status !== 'active' ? h('span', { class: 'chip heel' }, r.status) : null),
+      h('p', { class: 'note' }, `ring ${grade(r.est.physicality)} · talk ${grade(r.est.storytelling)} · look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
+        r.record ? h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, ` · ${r.record === 'reliable' ? 'reliable record' : r.record === 'trouble' ? 'trouble record' : 'mixed record'}`) : null),
+      feudOf.has(r.id) ? h('p', { class: 'note' }, `Feud: ${feudOf.get(r.id)}`) : null))),
+    h('p', { class: 'note' }, 'Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked.'));
 }
 
 function booksFile(): HTMLElement {
