@@ -11,6 +11,8 @@ export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
   budget: { production: number; promotion: number } | null; folded: boolean;
   items: Array<{ masthead: string; headline: string; body: string }>;
+  /** Feuds that ended this week: blown off, or ended because the pair stopped working together (D115). */
+  feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart' }>;
 }
 
 export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
@@ -63,8 +65,10 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
   const budget = r.events.find((e) => e.type === 'event_budget');
   const items = after.inbox.filter((it) => it.deliveredWeek === r.summary.calendar.week && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => renderItem(it, directory(after)));
+  const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
+    .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
   return {
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
-    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion) } : null, folded: after.status === 'folded' || !after.promotion, items,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,
   };
 }

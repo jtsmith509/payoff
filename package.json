@@ -17,13 +17,14 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs",
     "sim": "tsx packages/cli/src/sim.ts",
     "build:web": "pnpm --filter @payoff/web build",
-    "test:web": "pnpm build:web && NODE_PATH=$(npm root -g) node packages/web/test-browser/smoke.cjs"
+    "test:web": "pnpm build:web && node packages/web/test-browser/smoke.cjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
     "eslint": "^10.14.0",
     "fast-check": "^4.10.2",
+    "playwright": "1.63.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.2",
