@@ -23,6 +23,7 @@ import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './c
 import { checkCard, positionLabel, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
+import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
 import { departureProbability, drawArrivals, generateProspect } from './talent';
 import { drawName } from '../gen/names';
@@ -288,7 +289,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const x = w(id);
     const g = x.grades;
     return Object.freeze({
-      id, starPower: x.starPower, status: x.status,
+      id, name: x.name, starPower: x.starPower, status: x.status,
       est: Object.freeze({
         physicality: book.estimate(ownerId, id, 'physicality', g.physicality.value, ownerSkill),
         storytelling: book.estimate(ownerId, id, 'storytelling', g.storytelling.value, ownerSkill),
@@ -351,7 +352,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     };
     const plan = hooks.recoveryDecision({ constants: c, view, incident, items });
     const illegal = checkRecoveryPlan(incident.legal, plan);
-    if (illegal) throw new Error(`tick: ${p.incident}: illegal recovery plan: ${illegal}`);
+    if (illegal) throw new DecisionRejected('recovery', `recovery:${incident.id}:${incident.phase}`, `tick: ${p.incident}: illegal recovery plan: ${illegal}`);
     if (plan.verify) {
       carried.push({ ...p, decideWeek: cal.week + 1, verifying: true });
       emit('recovery_deferred', null, [promo0.staff.owner.id, bookerId], { incident: p.incident, matchId: p.matchId, offenders });
@@ -433,11 +434,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
   const decisions = hooks.ownerDecisions({ constants: c, view: ownerViewNow });
   const ticketPrice = decisions.ticketPrice;
-  if (!isValidPrice(ticketPrice, c)) throw new Error(`tick: the owner set an illegal ticket price ${ticketPrice}¢`);
+  if (!isValidPrice(ticketPrice, c)) throw new DecisionRejected('owner', 'owner', `tick: the owner set an illegal ticket price ${ticketPrice}¢`);
   if (ticketPrice !== promo0.ticketPrice) emit('price_change', null, [ownerId], { from: promo0.ticketPrice, to: ticketPrice });
   if (decisions.release !== null) {
     const id = decisions.release;
-    if (!roster.includes(id) || w(id).status !== 'active') throw new Error(`tick: the owner can't release ${id}: not an active roster wrestler`);
+    if (!roster.includes(id) || w(id).status !== 'active') throw new DecisionRejected('owner', 'owner', `tick: the owner can't release ${id}: not an active roster wrestler`);
     w(id).status = 'released';
     roster = roster.filter((x) => x !== id);
     gone.add(id);
@@ -445,7 +446,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   if (decisions.hire !== null) {
     const id = decisions.hire;
-    if (!talentPool.some((e) => e.id === id) || !wrestlers[id]) throw new Error(`tick: the owner can't hire ${id}: not in the talent pool`);
+    if (!talentPool.some((e) => e.id === id) || !wrestlers[id]) throw new DecisionRejected('owner', 'owner', `tick: the owner can't hire ${id}: not in the talent pool`);
     w(id).status = 'active';
     roster = [...roster, id].sort(byId);
     talentPool = talentPool.filter((e) => e.id !== id);
@@ -456,10 +457,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let lastTentpole = promo0.lastTentpole;
   if (decisions.eventBudget) {
     const { production: prodB, promotion: promoB } = decisions.eventBudget;
-    if (!isEventBudgetWeek(cal, c)) throw new Error(`tick: the event budget is committed in the first week of the build window, not week ${cal.week}`);
-    if (eventBudget) throw new Error(`tick: the event budget for ${cal.year} is already committed`);
-    if (!Number.isSafeInteger(prodB) || !Number.isSafeInteger(promoB) || prodB < 0 || promoB < 0) throw new Error(`tick: the event budget must be whole non-negative cents, got ${prodB}¢ and ${promoB}¢`);
-    if (prodB + promoB > cash) throw new Error(`tick: the event budget ${prodB + promoB}¢ exceeds the cash on hand ${cash}¢`);
+    if (!isEventBudgetWeek(cal, c)) throw new DecisionRejected('owner', 'owner', `tick: the event budget is committed in the first week of the build window, not week ${cal.week}`);
+    if (eventBudget) throw new DecisionRejected('owner', 'owner', `tick: the event budget for ${cal.year} is already committed`);
+    if (!Number.isSafeInteger(prodB) || !Number.isSafeInteger(promoB) || prodB < 0 || promoB < 0) throw new DecisionRejected('owner', 'owner', `tick: the event budget must be whole non-negative cents, got ${prodB}¢ and ${promoB}¢`);
+    if (prodB + promoB > cash) throw new DecisionRejected('owner', 'owner', `tick: the event budget ${prodB + promoB}¢ exceeds the cash on hand ${cash}¢`);
     if (prodB + promoB > 0) {
       eventBudget = Object.freeze({ year: cal.year, production: cents(prodB), promotion: cents(promoB) });
       post('event_budget', cents(-(prodB + promoB)), null, null);
@@ -517,7 +518,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai });
   // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [override O74].
   const shortage = activeRoster.length < 2 * c.MIN_CARD_MATCHES;
-  validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c, shortage);
+  const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
+  rejectAs('cards', 'cards', () => validateCards(proposed.loop, proposed.big, cal, roster, wrestlers, c, shortage, programOf));
 
   // Backstage refusal checks and the owner's responses (§4.12), each card in turn, each significant match in card order.
   const ownerLRL = promo0.staff.owner.grades.lockerRoomLeadership;
@@ -546,6 +548,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (!r.refused) continue;
       const situation = { wrestlerId: loser, opponentId: winner, matchId: match.id, cardKind: card.kind, finish: match.finish, stakes, doBusiness: x.doBusiness, starPower: x.starPower, payoffCost: payoffCost(trailingPay(loser)), expectedGate: gatePerShow * nightsOf(card.kind) };
       const response = hooks.refusalResponse({ constants: c, view: ownerViewNow, situation });
+      if (!['change_finish', 'pay', 'threaten', 'call_bluff'].includes(response)) throw new DecisionRejected('refusal', `refusal:${situation.matchId}:${situation.wrestlerId}`, `tick: unknown refusal response ${String(response)}`);
       let outcome: 'finish_changed' | 'paid_off' | 'complied' | 'bluff_called';
       let cost = 0;
       switch (response) {
@@ -587,7 +590,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const loopCard = resolveRefusals(proposed.loop);
   const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
   const cards: WeekCards = bigCard ? { loop: loopCard, big: bigCard } : { loop: loopCard };
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage);
+  rejectAs('cards', 'cards', () => validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf));
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1242,13 +1245,24 @@ export function tick(world: World, ctx: TickContext): TickResult {
         const sameAlignment = w(ws[0]).alignment === w(ws[1]).alignment;
         emit('substitution', night.day, [p.orig, p.sub], { matchId: m.id, out: p.orig, in: p.sub, continuing: p.continuing, sameAlignment });
       }
-      out.push({ match: ws[0] === m.wrestlers[0] && ws[1] === m.wrestlers[1] ? m : { ...m, wrestlers: ws, plannedWinner: winner }, index: indexOf.get(m.id)! });
+      // A substitute can't inherit the feud's payoff: with someone swapped in, the blowoff is called off (D114).
+      out.push({ match: ws[0] === m.wrestlers[0] && ws[1] === m.wrestlers[1] ? m : withoutBlowoff({ ...m, wrestlers: ws, plannedWinner: winner }), index: indexOf.get(m.id)! });
     }
     return out;
   }
 }
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean): void {
+function withoutBlowoff(m: MatchBooking): MatchBooking {
+  const { blowoff: _b, ...rest } = m;
+  return rest;
+}
+
+/** Runs a check whose failures are the player's answer, rethrown as a rejection of that decision (D114). */
+function rejectAs(decision: 'cards', key: string, check: () => void): void {
+  try { check(); } catch (e) { throw new DecisionRejected(decision, key, e instanceof Error ? e.message : String(e)); }
+}
+
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program']): void {
   if (loop.kind !== 'loop') throw new Error(`tick: loop card has kind ${loop.kind}`);
   if (cal.isBigShowWeek && !big) throw new Error(`tick: week ${cal.week} is a big-show week but no big card was booked`);
   if (!cal.isBigShowWeek && big) throw new Error(`tick: week ${cal.week} has no big show, but a big card was booked`);
@@ -1270,6 +1284,12 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     }
     for (const m of card.matches) {
       if (m.blowoff && card.kind === 'loop') throw new Error(`tick: ${m.id}: a planned blowoff belongs on a big-show card, not the loop`);
+      // Only a running feud built at least BLOWOFF_MIN_WEEKS can be blown off (D114).
+      if (m.blowoff) {
+        const prog = programOf(m.wrestlers[0], m.wrestlers[1]);
+        if (!prog) throw new Error(`tick: ${m.id}: only a running feud can be blown off, and these two aren't feuding`);
+        if (prog.weeks < c.BLOWOFF_MIN_WEEKS) throw new Error(`tick: ${m.id}: this feud has run ${prog.weeks} week${prog.weeks === 1 ? '' : 's'}; a blowoff needs at least ${c.BLOWOFF_MIN_WEEKS}`);
+      }
       if (ids.has(m.id)) throw new Error(`tick: duplicate match id ${m.id}`);
       ids.add(m.id);
       for (const id of m.wrestlers) {

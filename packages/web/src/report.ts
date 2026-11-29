@@ -1,0 +1,70 @@
+/**
+ * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
+ * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
+ */
+import { calendarWeek, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
+
+export interface MatchLine { slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean }
+export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
+export interface WeekReport {
+  week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
+  budget: { production: number; promotion: number } | null; folded: boolean;
+  items: Array<{ masthead: string; headline: string; body: string }>;
+}
+
+export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
+export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id === id)?.name ?? id;
+export const weekLabel = (week: number): string => {
+  const cal = calendarWeek(week);
+  return `Year ${cal.year} · ${cal.monthName}, week ${cal.weekOfMonth}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
+};
+export const directory = (w: World): Directory => ({ townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office });
+
+/**
+ * The ringside critic's estimate (D99 B4): the official rating plus his error, to the quarter star, clamped to 0–5. The
+ * error comes from a hash of the seed and the match's occurrence (week, night and match), so each night of a loop match
+ * gets its own estimate, and a reload shows the same one.
+ */
+export function criticStars(seed: number, occurrence: string, raw: number): number {
+  let x = (2166136261 ^ seed) >>> 0;
+  for (const ch of occurrence) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; }
+  const u1 = (x + 1) / 4294967297;
+  x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+  const u2 = ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  return Math.max(0, Math.min(5, Math.round((raw + 0.35 * z) * 4) / 4));
+}
+
+export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
+  const p = e.payload as Record<string, unknown>;
+  const booked = (p.booked ?? {}) as { blowoff?: boolean };
+  const raw = p.starsRaw as number | null;
+  const [a, b] = e.participants;
+  return {
+    slot: String(p.position), a: nameIn(w, a), b: nameIn(w, b), winner: p.winnerId ? nameIn(w, p.winnerId as string) : null, finish: String(p.finish), minutes: Number(p.minutes),
+    blowoff: booked.blowoff === true, critic: raw === null ? null : criticStars(seed, `${e.week}/${e.day ?? ''}/${String(p.matchId)}`, raw),
+    official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
+  };
+}
+
+/** The report of a played week. `before` is the world the week started from (its seed); names come from the world after. */
+export function weekReport(before: World, r: TickResult): WeekReport {
+  const after = r.world, seed = before.identity.seed;
+  const nights: NightLine[] = r.summary.nights.map((n) => {
+    const show = r.events.find((e) => e.type === 'show' && e.day === n.day);
+    const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
+    return {
+      day: n.day, town: townIn(after, n.townId), kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate,
+      matches: results.map((e) => matchLine(after, e, seed)),
+    };
+  });
+  const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
+  const budget = r.events.find((e) => e.type === 'event_budget');
+  const items = after.inbox.filter((it) => it.deliveredWeek === r.summary.calendar.week && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => renderItem(it, directory(after)));
+  return {
+    week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion) } : null, folded: after.status === 'folded' || !after.promotion, items,
+  };
+}

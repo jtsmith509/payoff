@@ -55,3 +55,5 @@ export * from './econ/attendance-model';
 export * from './dev/ratings';
 export * from './play/session';
 export * from './play/scenario';
+export * from './sim/errors';
+export * from './ai/advice';

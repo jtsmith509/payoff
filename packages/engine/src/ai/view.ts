@@ -55,6 +55,8 @@ export interface BookerView {
 
 export interface OwnerRosterEntry {
   readonly id: string;
+  /** His ring name (public), so a prospect who arrived this week can be named (D114). */
+  readonly name?: string;
   readonly starPower: number;
   readonly status: WrestlerState['status'];
   /** The owner's estimates (skill: Talent Evaluation). */

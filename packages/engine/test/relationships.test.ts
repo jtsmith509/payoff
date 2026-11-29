@@ -259,15 +259,16 @@ describe('tick integration (brief §3a: one heat update per pair per week)', () 
   it('a planned blowoff on the big show spends heat and ends the program', () => {
     let w: World = fixtureWorld({ week: 0 });
     const k = pairKey('W01', 'W08');
-    for (let wk = 1; wk <= 4; wk++) {
+    // The feud starts in week 1; a blowoff needs BLOWOFF_MIN_WEEKS of build (D114), so it comes at week 8's big show.
+    for (let wk = 1; wk <= 8; wk++) {
       const bookCards: SimHooks['bookCards'] = ({ calendar }) => {
         const loop = card(`C${wk}-L`, 'loop', WEEK23_ROWS);
         if (!calendar.isBigShowWeek) return { loop };
         const big = card(`C${wk}-B`, 'big', WEEK23_ROWS.map(([a, b, , , m]) => [a, b, a, 'clean', m] as const));
-        return { loop, big: { ...big, matches: big.matches.map((m, i) => (i === big.matches.length - 1 ? { ...m, blowoff: true } : m)) } };
+        return { loop, big: { ...big, matches: big.matches.map((m, i) => (wk === 8 && i === big.matches.length - 1 ? { ...m, blowoff: true } : m)) } };
       };
       const res = tick(w, { constants: C, hooks: hooks({ bookCards, resolveMatch: ratedResolver(3.5) }) });
-      if (wk === 4) {
+      if (wk === 8) {
         const blow = ofType(res.events, 'blowoff');
         expect(blow.map((e) => e.payload.key)).toEqual([k]);
         expect(blow[0]!.payload.reset).toBeCloseTo(0.5, 12); // (3.5 − 2)/3 = 0.5, clean
