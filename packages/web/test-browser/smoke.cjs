@@ -336,7 +336,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#card-tab-big');
     const swapped = await page.isVisible('#big-card') && !(await page.isVisible('#loop-card'));
     await page.waitForTimeout(400); // let the desk's entrance animation finish
-    const bar = await page.$eval('#card-actions', (el) => { const r = el.getBoundingClientRect(); return { pos: getComputedStyle(el).position, bottom: Math.round(r.bottom) }; });
+    const bar = await page.$eval('#card-actions', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom) }; });
     check(filesShown && /Tentpole \d+\/130/.test(tabText) && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
       `phone: the header's next show opens the Calendar in Files; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify(bar)})`);
     await ctx.close();
