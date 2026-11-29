@@ -12,9 +12,9 @@ import { writeFileSync } from 'node:fs';
 import { cpus, platform, release } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { loadPinnedConstants, constantsHash } from '@payoff/constants';
+import { loadPinnedConstants, constantsHash, validateConstants } from '@payoff/constants';
 import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO } from '@payoff/engine';
-import { aggregate, renderReport, type Aggregate, type SeedObservations } from '@payoff/harness';
+import { aggregate, controlledAging, renderReport, type Aggregate, type SeedObservations } from '@payoff/harness';
 import { CsvWriter, ensureDir } from './outputs';
 import type { HarnessJob } from './harness-worker';
 
@@ -66,14 +66,15 @@ export async function runHarness(o: HarnessOptions): Promise<Aggregate> {
   results.sort(order);
   const of = (label: string) => results.filter((r) => r.job.label === label).map((r) => r.obs);
   const base = of('base');
-  const agg = aggregate(base, of('fixed-price'));
+  const agingBase = controlledAging(c);
+  const agg = aggregate(base, of('fixed-price'), agingBase);
   const seedsUsed = new Set(o.rerunSeeds);
-  const baselineSubset = aggregate(base.filter((r) => seedsUsed.has(r.identity.seed)));
+  const baselineSubset = aggregate(base.filter((r) => seedsUsed.has(r.identity.seed)), [], agingBase);
   const reruns = o.reruns.map((set) => {
     const keys = Object.keys(set);
     return {
       key: keys.join(', '), value: keys.length === 1 ? set[keys[0]!]! : NaN, set, from: keys.length === 1 ? (c[keys[0] as keyof typeof c] as number) : NaN,
-      fromSet: Object.fromEntries(keys.map((k) => [k, c[k as keyof typeof c] as number])), baseline: baselineSubset, variant: aggregate(of(rerunLabel(set))),
+      fromSet: Object.fromEntries(keys.map((k) => [k, c[k as keyof typeof c] as number])), baseline: baselineSubset, variant: aggregate(of(rerunLabel(set)), [], controlledAging(validateConstants({ ...c, ...set }))),
     };
   });
 

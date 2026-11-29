@@ -264,6 +264,9 @@ describe('target measurements (reported, not required; spec §11.2)', () => {
     expect(tent.booth).toEqual(loop.booth);
     // No budget, no lift; a fortune buys only the ceiling.
     expect(resolveMatchModel(spec('tentpole')).mOut).toBeCloseTo(loop.mOut!, 12);
+    // Last year's budget lifts nothing this year (Codex 0.11.0 review).
+    const t = spec('tentpole', 5000);
+    expect(resolveMatchModel({ ...t, frozen: { ...t.frozen, eventBudget: { ...t.frozen.eventBudget!, year: 0 } } }).mOut).toBeCloseTo(loop.mOut!, 12);
     expect(resolveMatchModel(spec('tentpole', 1e9)).mOut! / loop.mOut!).toBeCloseTo(C.TENTPOLE_OCCASION_MULT, 9);
   });
 });

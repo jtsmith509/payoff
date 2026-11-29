@@ -161,6 +161,8 @@ export interface Promotion {
   readonly rosterPrecedent: number;
   /** This year's December event budget, once the owner commits it in the autumn; null before then (D98, D109) [override O103]. */
   readonly eventBudget: EventBudget | null;
+  /** The most recent tentpole's crowd, for the owner's next budget (a sellout needs no more ads) [override O104]. */
+  readonly lastTentpole: { readonly year: number; readonly attendance: number; readonly capacity: number } | null;
 }
 
 /** The owner's December event budget (D98, D109) [override O103]: paid when committed, spent on the tentpole. */
@@ -317,6 +319,8 @@ export interface WeekRecord {
   readonly shows: readonly ShowRecord[];
   readonly outflow: Cents;
   readonly net: Cents;
+  /** One-time outflows included in `outflow` (the December event budget), kept out of the owner's recurring forecast [override O104]. */
+  readonly oneTime?: Cents;
   /** Payoffs plus retainer per wrestler this week. */
   readonly pay: Readonly<Record<string, Cents>>;
 }

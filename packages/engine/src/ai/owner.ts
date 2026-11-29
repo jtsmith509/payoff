@@ -135,15 +135,29 @@ export function eventBudgetPolicy(view: OwnerView, buffer: number, c: Constants)
   if (!isEventBudgetWeek(view.calendar, c) || view.history.length < 4) return null;
   const budget = Math.floor(eventSpendShare(view.archetype, c) * Math.max(0, view.cash - buffer));
   if (budget < 100) return null;
-  const production = Math.floor(budget * eventProductionShare(view.archetype, c));
-  return { production: production as Cents, promotion: (budget - production) as Cents };
+  let production = Math.floor(budget * eventProductionShare(view.archetype, c));
+  let promotion = budget - production;
+  // A tentpole that sold out last year needs fewer ads: keep EVENT_SELLOUT_PROMO_KEEP of the promotion, the rest goes to production (D112) [override O104].
+  const last = view.lastTentpole;
+  if (last && last.capacity > 0 && last.attendance >= last.capacity) {
+    const keep = Math.floor(promotion * c.EVENT_SELLOUT_PROMO_KEEP);
+    production += promotion - keep;
+    promotion = keep;
+  }
+  return { production: production as Cents, promotion: promotion as Cents };
 }
+
+/** The books without one-time spending (the event budget): what the owner forecasts from [override O104]. */
+const recurringOutflow = (wk: WeekRecord) => wk.outflow - (wk.oneTime ?? 0);
+const recurringNet = (wk: WeekRecord) => wk.net + (wk.oneTime ?? 0);
 
 /**
  * The weekly budget rule [overrides O56–O58]:
  * - price: `nextPrice` (monthly);
- * - buffer = buffer weeks (by archetype) × trailing mean weekly outflow; forecast cash = cash + 4 × trailing mean weekly net;
- * - below ROSTER_FLOOR active wrestlers, hire the best estimated prospect whatever his cash [override O101];
+ * - buffer = buffer weeks (by archetype) × trailing mean weekly recurring outflow; forecast cash = cash + 4 × trailing mean
+ *   weekly recurring net (one-time spending such as the event budget left out) [override O104];
+ * - below ROSTER_FLOOR_HARD active wrestlers, hire the best estimated prospect whatever his cash; below ROSTER_FLOOR, hire
+ *   if he isn't losing money or has FLOOR_RUNWAY_WEEKS of recurring outflow in cash [overrides O101, O104];
  * - release the lowest value-per-cost active wrestler when cash < buffer and the trailing weekly net is negative
  *   (he's burning cash, not just short of it), never going below ROSTER_FLOOR active [override O101];
  * - otherwise hire the best estimated prospect (Physicality + Storytelling + Persona) when the active roster is below
@@ -155,18 +169,22 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   const ticketPrice = nextPrice(view.ticketPrice, view.calendar, view.history, c);
   const recent = view.history.slice(-4);
   if (recent.length < 4) return { ticketPrice, release: null, hire: null };
-  const buffer = bufferWeeks(view.archetype, c) * mean(recent.map((wk) => wk.outflow));
+  const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));
   const eventBudget = eventBudgetPolicy(view, buffer, c);
   return { ...rosterMoves(view, c, ticketPrice, recent, buffer), ...(eventBudget ? { eventBudget } : {}) };
 }
 
 function rosterMoves(view: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
-  const forecast = view.cash + 4 * mean(recent.map((wk) => wk.net));
+  const forecast = view.cash + 4 * mean(recent.map(recurringNet));
   const active = view.roster.filter((r) => r.status === 'active');
-  const losing = mean(recent.map((wk) => wk.net)) < 0;
+  const losing = mean(recent.map(recurringNet)) < 0;
   const bestProspect = () => [...view.pool].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0]!;
-  // The floor: he always keeps enough wrestlers to run his shows, whatever it costs him [override O101].
-  if (active.length < c.ROSTER_FLOOR && view.pool.length > 0) return { ticketPrice, release: null, hire: bestProspect().id };
+  // The floor [overrides O101, O104, D112]: below the hard floor he always hires, whatever it costs him; up to the soft
+  // floor he hires only if he isn't losing money or has the runway.
+  const runway = view.cash >= c.FLOOR_RUNWAY_WEEKS * mean(recent.map(recurringOutflow));
+  if (view.pool.length > 0 && (active.length < c.ROSTER_FLOOR_HARD || (active.length < c.ROSTER_FLOOR && (!losing || runway)))) {
+    return { ticketPrice, release: null, hire: bestProspect().id };
+  }
   if (view.cash < buffer && losing && active.length > Math.max(2 * c.MIN_CARD_MATCHES, c.ROSTER_FLOOR)) {
     const worst = valuePerCost(view).sort((x, y) => x.vpc - y.vpc || (x.id < y.id ? -1 : 1))[0];
     return { ticketPrice, release: worst?.id ?? null, hire: null };
@@ -220,13 +238,14 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
   formulaText: [
     'buffer = buffer weeks × trailing mean weekly outflow;  weeks: Old-Schooler OWNER_BUFFER_WEEKS_OLD_SCHOOLER, Money Man _MONEY_MAN, Showman _SHOWMAN, Expansionist _EXPANSIONIST',
     'forecast cash = cash + 4 × trailing mean weekly net (last 4 weeks)',
-    'active roster < ROSTER_FLOOR (and a prospect in the pool) → hire the best prospect, whatever the cash  [override O101]',
+    'active roster < ROSTER_FLOOR_HARD (and a prospect in the pool) → hire the best prospect, whatever the cash; < ROSTER_FLOOR → hire if not losing or cash ≥ FLOOR_RUNWAY_WEEKS × outflow  [overrides O101, O104]',
+    'outflow and net here leave out one-time spending (the event budget)  [override O104]',
     'cash < buffer, trailing mean weekly net < 0 and active roster > max(2 × MIN_CARD_MATCHES, ROSTER_FLOOR) → release argmin value/cost  [overrides O57, O58, O101]',
     '  value = trailing weekly (gate + concessions) × (SP_i + 1) / Σ_roster (SP + 1);  cost = trailing weekly retainer + payoffs',
     'else active roster < ROSTER_TARGET (Expansionist ROSTER_TARGET_EXPANSIONIST) and forecast > buffer → hire the prospect with the best estimated Physicality + Storytelling + Persona',
     'at most one roster move a week; none before four weeks of books  [override O58]',
   ].join('\n'),
-  constants: ['OWNER_BUFFER_WEEKS_OLD_SCHOOLER', 'OWNER_BUFFER_WEEKS_MONEY_MAN', 'OWNER_BUFFER_WEEKS_SHOWMAN', 'OWNER_BUFFER_WEEKS_EXPANSIONIST', 'ROSTER_TARGET', 'ROSTER_TARGET_EXPANSIONIST', 'MIN_CARD_MATCHES', 'ROSTER_FLOOR'],
+  constants: ['OWNER_BUFFER_WEEKS_OLD_SCHOOLER', 'OWNER_BUFFER_WEEKS_MONEY_MAN', 'OWNER_BUFFER_WEEKS_SHOWMAN', 'OWNER_BUFFER_WEEKS_EXPANSIONIST', 'ROSTER_TARGET', 'ROSTER_TARGET_EXPANSIONIST', 'MIN_CARD_MATCHES', 'ROSTER_FLOOR', 'ROSTER_FLOOR_HARD', 'FLOOR_RUNWAY_WEEKS'],
   compute: ({ archetype, cash, outflow, net, active, pool }, c: Constants) => {
     const entry = (id: string, sp: number): OwnerRosterEntry => ({ id, starPower: sp, status: 'active', est: { physicality: 50, storytelling: 50, persona: 50 } });
     const roster = Array.from({ length: active }, (_, k) => entry(`W${k + 10}`, k));
@@ -241,7 +260,10 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
   },
   boundaryCases: [
     { input: { archetype: 'old_schooler', cash: 3_000_000, outflow: 300_000, net: -10_000, active: 12, pool: 2 }, expected: { release: true, hire: false }, note: 'Old-Schooler losing money: $30k is below 12 weeks × $3k: release' },
-    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 9, pool: 2 }, expected: { release: false, hire: true }, note: 'below the roster floor (10): he hires even while losing money [override O101]' },
+    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 7, pool: 2 }, expected: { release: false, hire: true }, note: 'below the hard floor (8): he hires even while losing money with no runway [overrides O101, O104]' },
+    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 9, pool: 2 }, expected: { release: false, hire: false }, note: 'between the floors, losing money with $1k in hand (under 8 weeks of runway): no hire [override O104]' },
+    { input: { archetype: 'old_schooler', cash: 2_400_000, outflow: 300_000, net: -10_000, active: 9, pool: 2 }, expected: { release: false, hire: true }, note: 'between the floors, losing money but with 8 weeks of runway ($24k): hire [override O104]' },
+    { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: 5_000, active: 9, pool: 2 }, expected: { release: false, hire: true }, note: 'between the floors and making money: hire, whatever the cash [override O104]' },
     { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 10, pool: 2 }, expected: { release: false, hire: false }, note: 'at the floor: he neither releases nor hires' },
     { input: { archetype: 'old_schooler', cash: 3_000_000, outflow: 300_000, net: 10_000, active: 12, pool: 2 }, expected: { release: false, hire: false }, note: 'below the buffer but making money: no release' },
     { input: { archetype: 'money_man', cash: 3_000_000, outflow: 300_000, net: 0, active: 11, pool: 2 }, expected: { release: false, hire: true }, note: 'Money Man: $30k is above 4 weeks × $3k, roster short: hire' },
@@ -252,7 +274,7 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
   ],
 });
 
-export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; week: number; cash: number; buffer: number }, { production: number; promotion: number } | null>({
+export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; week: number; cash: number; buffer: number; soldOut?: boolean }, { production: number; promotion: number } | null>({
   id: 'ai.owner.event_budget',
   specSection: '7.1',
   description: 'Each autumn the AI owner commits a December event budget: a share of his spare cash (above his buffer) set by his archetype, split between production and promotion by archetype.',
@@ -260,15 +282,17 @@ export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; we
     'only in the commitment week (the first week of month 12 − TENTPOLE_BUILD_MONTHS: week 40), with at least four weeks of books  [override O103]',
     'budget = floor(EVENT_SPEND_SHARE[archetype] × (cash − buffer)): a share of his spare cash, so rich promotions go bigger;  none below $1',
     'production = floor(budget × EVENT_PROD_SHARE[archetype]);  promotion = budget − production',
+    'last year\'s tentpole sold out: promotion × EVENT_SELLOUT_PROMO_KEEP stays (the build-up), the rest moves to production  [override O104]',
     'shares: Old-Schooler _OLD_SCHOOLER, Money Man _MONEY_MAN, Showman _SHOWMAN, Expansionist _EXPANSIONIST (the player may commit up to the cash on hand, D109)',
   ].join('\n'),
-  constants: ['EVENT_SPEND_SHARE_OLD_SCHOOLER', 'EVENT_SPEND_SHARE_MONEY_MAN', 'EVENT_SPEND_SHARE_SHOWMAN', 'EVENT_SPEND_SHARE_EXPANSIONIST', 'EVENT_PROD_SHARE_OLD_SCHOOLER', 'EVENT_PROD_SHARE_MONEY_MAN', 'EVENT_PROD_SHARE_SHOWMAN', 'EVENT_PROD_SHARE_EXPANSIONIST', 'TENTPOLE_BUILD_MONTHS'],
-  compute: ({ archetype, week, cash, buffer }, c: Constants) => {
+  constants: ['EVENT_SELLOUT_PROMO_KEEP', 'EVENT_SPEND_SHARE_OLD_SCHOOLER', 'EVENT_SPEND_SHARE_MONEY_MAN', 'EVENT_SPEND_SHARE_SHOWMAN', 'EVENT_SPEND_SHARE_EXPANSIONIST', 'EVENT_PROD_SHARE_OLD_SCHOOLER', 'EVENT_PROD_SHARE_MONEY_MAN', 'EVENT_PROD_SHARE_SHOWMAN', 'EVENT_PROD_SHARE_EXPANSIONIST', 'TENTPOLE_BUILD_MONTHS'],
+  compute: ({ archetype, week, cash, buffer, soldOut }, c: Constants) => {
     const view: OwnerView = {
       calendar: calendarWeek(week), cash: cash as Cents, ticketPrice: 150 as Cents, archetype,
       owner: { talentEvaluation: 50, negotiation: 50, promotion: 50, financialMgmt: 50, lockerRoomLeadership: 50 }, payoffPct: 0.35,
       roster: [], pool: [],
       history: [1, 2, 3, 4].map((wk) => syntheticWeek(week - 5 + wk, 150 as Cents)),
+      lastTentpole: soldOut ? { attendance: 4000, capacity: 4000 } : { attendance: 3000, capacity: 4000 },
     };
     return eventBudgetPolicy(view, buffer, c);
   },
@@ -276,6 +300,7 @@ export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; we
     { input: { archetype: 'old_schooler', week: 40, cash: 100_000_000, buffer: 3_600_000 }, expected: { production: 1_156_800, promotion: 385_600 }, note: 'Old-Schooler with $1M, a $36k buffer: 1.6% of $964k = $15,424, three-quarters on production' },
     { input: { archetype: 'showman', week: 40, cash: 100_000_000, buffer: 3_600_000 }, expected: { production: 925_440, promotion: 1_388_160 }, note: 'Showman: 2.4% = $23,136, 60% on promotion' },
     { input: { archetype: 'money_man', week: 40, cash: 100_000_000, buffer: 3_600_000 }, expected: { production: 313_300, promotion: 313_300 }, note: 'Money Man: 0.65% = $6,266, half and half' },
+    { input: { archetype: 'money_man', week: 40, cash: 100_000_000, buffer: 3_600_000, soldOut: true }, expected: { production: 469_950, promotion: 156_650 }, note: 'last year\'s tentpole sold out: he keeps half the promotion for the build-up and moves the rest to production [override O104]' },
     { input: { archetype: 'old_schooler', week: 40, cash: 3_000_000, buffer: 3_600_000 }, expected: null, note: 'below his buffer: no event budget this year' },
     { input: { archetype: 'old_schooler', week: 41, cash: 100_000_000, buffer: 3_600_000 }, expected: null, note: 'not the commitment week' },
   ],

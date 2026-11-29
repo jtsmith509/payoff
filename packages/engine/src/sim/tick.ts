@@ -12,7 +12,7 @@ import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
-import { buildBuzz, isBuildWeek, isEventBudgetWeek, nextReputation, promotionPlan, type ShowPromise } from '../econ/event';
+import { buildBuzz, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
 import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
 import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
 import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
@@ -92,6 +92,8 @@ export interface TownWeekSummary {
   readonly popularityAfter: number;
   readonly reputationBefore: number;
   readonly reputationAfter: number;
+  /** Each show's promise this week: kind, promotion spend ($), delivered − promised (0 if cancelled) [override O104]. */
+  readonly promises: ReadonlyArray<{ readonly kind: Card['kind']; readonly spend: number; readonly advertisedAppeal: number; readonly delivered: number; readonly gap: number; readonly cancelled: boolean }>;
 }
 
 export interface WeekSummary {
@@ -300,6 +302,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     roster: Object.freeze(roster.map(ownerEntry)),
     pool: Object.freeze(talentPool.map((e) => ownerEntry(e.id))),
     history: world.history,
+    lastTentpole: promo0.lastTentpole,
   });
   /**
    * The owner answers a broken finish at the start of the week after it [overrides O69, O94], from what his inbox
@@ -450,6 +453,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // The December event budget (D98, D109) [override O103]: committed in the first build week, paid at once, at most the cash on hand.
   let eventBudget: EventBudget | null = promo0.eventBudget && promo0.eventBudget.year === cal.year ? promo0.eventBudget : null;
+  let lastTentpole = promo0.lastTentpole;
   if (decisions.eventBudget) {
     const { production: prodB, promotion: promoB } = decisions.eventBudget;
     if (!isEventBudgetWeek(cal, c)) throw new Error(`tick: the event budget is committed in the first week of the build window, not week ${cal.week}`);
@@ -657,7 +661,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
   /** Each show's promise and what its advertised matches delivered, by town, for the towns' reputation [override O103]. */
-  const townPromises = new Map<string, ShowPromise[]>();
+  const townPromises = new Map<string, Array<ShowPromise & { kind: Card['kind'] }>>();
 
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
@@ -671,14 +675,25 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const shares: AllocationShare[] = locked.allocation
       ? (tonight.length === locked.matches.length ? tonight.map((x) => locked.allocation![x.index]!) : renormalize(tonight.map((x) => locked.allocation![x.index]!)))
       : defaultAllocation(labels, c);
+    // The show's promise [overrides O103, O104]: the advertised matches and their appeal as the card was announced
+    // (before tonight's substitutions and drops), and the promotion selling it (at the tentpole, the whole event budget's).
+    const lockedLabels = locked.matches.map((_, i) => positionLabel(i, locked.matches.length));
+    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c) });
+    const advertised = advertisedIndices(lockedAppeals);
+    const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
+    const promise = { spend: promiseSpend, advertisedAppeal: advertised.reduce((a, k) => a + lockedAppeals[k]!, 0) };
+    const keepPromise = (p: ShowPromise) => { const list = townPromises.get(town.id) ?? []; list.push({ ...p, kind: night.cardKind }); townPromises.set(town.id, list); };
     const emergency = card.length < c.MIN_CARD_MATCHES;
     if (emergency && !shortageLogged.has(locked.id)) {
       shortageLogged.add(locked.id);
       emit('roster_shortage', night.day, [], { cardId: locked.id, matches: card.length, minimum: c.MIN_CARD_MATCHES });
     }
     if (card.length === 0) {
-      // Nobody to put on: the show is cancelled (no gate, no show costs) [override O74].
-      emit('show_cancelled', night.day, [], { townId: town.id, cardId: locked.id });
+      // Nobody to put on: the show is cancelled (no gate, no show costs) [override O74]. The town holds the promotion to
+      // its advertising, and a prepaid event budget is lost [override O104].
+      const prepaid = night.cardKind === 'tentpole' && eventBudget ? eventBudget.production + eventBudget.promotion : 0;
+      emit('show_cancelled', night.day, [], { townId: town.id, cardId: locked.id, ...(prepaid > 0 ? { prepaidEventBudget: prepaid } : {}) });
+      keepPromise({ ...promise, delivered: 0, cancelled: true });
       continue;
     }
 
@@ -693,13 +708,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
       throw new Error(`tick: attendance ${attendance} in ${town.id} must be an integer in [0, ${town.capacity}]`);
     }
     emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price: ticketPrice, appeal, demand: demandM, matches: card.length, emergency });
+    if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
-    // The show's promise [override O103]: its advertised matches and the promotion selling it (at the tentpole, the whole event promotion budget).
     const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares });
-    const advertised = new Set(advertisedIndices(appealsTonight));
-    const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
-    const advertisedStars: number[] = [];
+    /** Unrounded stars by tonight's running order (null: not rated). */
+    const starsTonight: Array<number | null> = card.map(() => null);
 
     // Segments run before the matches (brief §3a); a segment adds to the pair's heat chapter this week (§4.11).
     const onCard = new Set(card.flatMap((m) => m.wrestlers));
@@ -742,7 +756,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       validateOutcome(m, outcome);
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
       if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
-      if (outcome.starsRaw !== null && advertised.has(i)) advertisedStars.push(outcome.starsRaw);
+      starsTonight[i] = outcome.starsRaw;
       tally.finishes.push(outcome.finish);
       if (outcome.booth) { boothPhases += outcome.booth.length; sells += matchSells; }
       emit('match_result', night.day, m.wrestlers, {
@@ -809,11 +823,19 @@ export function tick(world: World, ctx: TickContext): TickResult {
     emit('night_settled', night.day, [], { townId: town.id, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC, travel: travelC, production: prodC, net });
     tally.boothPhases = boothPhases;
     tally.sells = sells;
-    if (advertisedStars.length > 0) {
-      const list = townPromises.get(town.id) ?? [];
-      list.push({ spend: promiseSpend, advertisedAppeal: [...advertised].reduce((a, k) => a + appealsTonight[k]!, 0), delivered: advertisedStars.reduce((a, b) => a + b, 0) / advertisedStars.length });
-      townPromises.set(town.id, list);
+    // What the advertised matches delivered, credited by replacement (D112) [override O104]: as advertised, its stars; with a
+    // substitute, its stars × min(1, the replacement's appeal / the advertised appeal); dropped, 0★. An unrated match (a no
+    // contest, already costed in buzz and popularity) is left out.
+    const credited: number[] = [];
+    for (const k of advertised) {
+      const pos = tonight.findIndex((x) => x.index === k);
+      if (pos < 0) { credited.push(0); continue; }
+      const stars = starsTonight[pos];
+      if (stars === null || stars === undefined) continue;
+      const sameWorkers = tonight[pos]!.match.wrestlers.every((id) => locked.matches[k]!.wrestlers.includes(id));
+      credited.push(sameWorkers ? stars : stars * Math.min(1, appealsTonight[pos]! / Math.max(1e-9, lockedAppeals[k]!)));
     }
+    if (credited.length > 0) keepPromise({ ...promise, delivered: credited.reduce((a, b) => a + b, 0) / credited.length });
     nights.push({
       day: night.day, townId: town.id, cardId: locked.id, matches: card.length, emergency, attendance, gate: rev.gate, concessions: rev.concessions, payoffPool: pool,
       rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
@@ -965,10 +987,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const tw: TownShowWeek | null = show ?? null;
     // A build week's event promotion adds buzz in the tentpole town (Town A), worth what the town believes [override O103].
     const promoBuzz = eventBudget && isBuildWeek(cal, c) && t.id === world.towns[0]!.id ? buildBuzz(promotionPlan(eventBudget.promotion / 100, c).weekly, t.reputation, c) : 0;
-    const buzz = clamp(nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl }, c) + promoBuzz, -1, 1);
+    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz }, c);
     const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
-    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation });
+    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })) });
     return Object.freeze({ ...t, buzz, popularity, reputation });
   });
   // Organization Prestige (§6.7) from the week's crowds, stars and the towns' updated buzz.
@@ -1066,13 +1088,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget };
+  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
   const weekRecord: WeekRecord = Object.freeze({
     week: cal.week, shows: Object.freeze(showRecords),
     outflow: cents(-ledger.reduce((a, e) => a + Math.min(0, e.amount), 0)), net: cents(cash - openingCash), pay: Object.freeze(weekPay),
+    oneTime: cents(-ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + e.amount, 0)),
   });
   // Year-to-date scoring metrics (spec §10); at week 52 (or a fold) they become the year's record.
   const ytd0: YearToDate = world.yearToDate ?? { openingCash: promo0.cash, weeks: 0, announcer: 0, wrestlers: {}, rosterWeeks: {} };

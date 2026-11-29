@@ -175,6 +175,15 @@ Each tuning change is a designer decision (brief §9.3: constants change only in
 - *Options:* retarget elite to 10–25% (recommended); let AI owners scale their spend with Prestige (the feedback Codex warned about); loosen ordinary to under 8%; leave both and fix via talent (B2).
 - **Decision: retarget elite to 10–25%.** A 5★ tentpole becomes a real achievement even for a top promotion (about one December in six or seven); ordinary promotions stay under 5%. → O103; T9.
 
+**D112. The 0.11.0 review's design questions** — Codex's review of engine 0.11.0 (2026-11-29). Asked one at a time; every answer chose the recommended option.
+- *A changed card:* **credit by replacement.** The promise is fixed when the card is announced. A substitute's match counts at its stars × min(1, the replacement's appeal / the advertised appeal). A dropped advertised match counts as 0★. A cancelled show costs a fixed, smaller penalty (`REP_CANCEL_STARS` 0.5★ × √(spend/`PROMO_BASE`)), and a prepaid event budget is lost (recorded on the cancellation).
+- *The roster floor:* **hard at 8, soft to 10.** Below 8 active wrestlers the AI always hires. From 8 to 10 he hires only if he isn't losing money or has 8 weeks of recurring outflow in cash. This amends D4.
+- *Weak owners' folds:* **a launch floor plus a middle range.** At most 10% of weak owners fold in years 1–2, and 20–50% fold in years 3–15. Folds are counted by calendar year and reported in years 1–2, 3–4, 5–15 and 16+.
+- *The talent's share of the gate:* **capped at 75%**, however poor the negotiator. Correction to the question: the game's generated owners top out near 67%, but an Old-Schooler with Negotiation near 0 would reach 83%. So the cap is enforced in the payoff itself (it binds only for an Old-Schooler negotiating below about 18), and the validator keeps the high dial under it.
+- *The aging target:* **a controlled aging test.** The career median (14–22) and p90 (≥ 25) are judged on simulated careers with a set workload and no departures, releases or folds. Live runs report exits by kind, tenure to any exit, and the share retired by 25 years, with other exits as competing outcomes; none of these is targeted. (The question was asked about the p90; the median has the same censoring problem, so it moved with it.)
+- *AI spending:* **skip ads for a sure sellout.** If last year's tentpole sold out, the AI keeps `EVENT_SELLOUT_PROMO_KEEP` (half) of its promotion share for the build-up and moves the rest to production. Spare cash stays the affordability limit and the driver.
+- → override O104.
+
 ### Decided by the designer: the design interview (2026-11-28)
 
 The designer answered 52 questions through a Codex interview chat while traveling (one question at a time, options with a recommendation; answers recorded verbatim). Each item gives the interview ID and the ruling. Answers marked "rec." chose the recommended option.
