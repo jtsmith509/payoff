@@ -120,9 +120,9 @@ export const generateEntry = defineEntry<{ source: CharacterSource }, GeneratedT
       note: 'school, mean draws: age 21, ceiling 55, start 55 − 25 = 30, floor 30 − 10 = 20; the boom draw is ignored',
     },
     {
-      input: { source: 'other' }, rng: script(0, 0.1, 0, 0.5, 0.5),
+      input: { source: 'other' }, rng: script(0, 0.05, 0, 0.5, 0.5),
       expected: (g) => g.boom === true && near(g.ageYears, 20) && all(g, (t, n) => near(t.ceiling, 78) && near(t.start, n === 'athleticism' || n === 'constitution' ? 63 : 53) && near(t.floor, t.start - 10)),
-      note: 'other, boom (0.1 < 0.15): every ceiling 78; Athleticism and Constitution starts +10',
+      note: 'other, boom (0.05 < OTHER_BOOM_P 0.08, O101): every ceiling 78; Athleticism and Constitution starts +10',
     },
     {
       input: { source: 'other' }, rng: script(0.999, 0.15, 0, 0.5, 0.5),

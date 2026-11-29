@@ -92,11 +92,11 @@ export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel }, Cen
   constants: ['PAYOFF_PCT_LOW', 'PAYOFF_PCT_NORMAL', 'PAYOFF_PCT_HIGH', 'NEGOTIATION_PAYOFF_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ gate, dial }: { gate: Cents; dial: DialLevel }, c: Constants) => payoffPool(gate, dial, c),
   boundaryCases: [
-    { input: { gate: cents(360_000), dial: 'normal' }, expected: 126_000, note: '35% of $3,600 = $1,260' },
-    { input: { gate: cents(360_000), dial: 'low' }, expected: 108_000, note: '30% (Money Man)' },
-    { input: { gate: cents(360_000), dial: 'high' }, expected: 144_000, note: '40% (Old-Schooler)' },
-    { input: { gate: cents(1), dial: 'normal' }, expected: 0, note: '0.35¢ rounds to 0¢' },
-    { input: { gate: cents(10), dial: 'normal' }, expected: 4, note: '3.5¢ rounds half away from zero to 4¢' },
+    { input: { gate: cents(360_000), dial: 'normal' }, expected: 183_600, note: '51% of $3,600 = $1,836 (a pivot-grade negotiator; PAYOFF_PCT tuned, O102)' },
+    { input: { gate: cents(360_000), dial: 'low' }, expected: 165_600, note: '46% (Money Man)' },
+    { input: { gate: cents(360_000), dial: 'high' }, expected: 201_600, note: '56% (Old-Schooler)' },
+    { input: { gate: cents(1), dial: 'normal' }, expected: 1, note: '0.51¢ rounds to 1¢' },
+    { input: { gate: cents(50), dial: 'normal' }, expected: 26, note: '25.5¢ rounds half away from zero to 26¢' },
   ],
 });
 
@@ -180,9 +180,10 @@ export const travelEntry = defineEntry<{ crew: number; financialMgmt: number }, 
   constants: ['TRAVEL_PER_CREW', 'FINANCE_COST_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ crew, financialMgmt }: { crew: number; financialMgmt: number }, c: Constants) => travel(crew, financialMgmt, c),
   boundaryCases: [
-    { input: { crew: 14, financialMgmt: 50 }, expected: 21_000, note: '14 crew × $15 × 1.0 = $210 (costs ×5, O87)' },
-    { input: { crew: 14, financialMgmt: 100 }, expected: 18_900, note: 'top Financial Mgmt: × 0.9' },
-    { input: { crew: 14, financialMgmt: 0 }, expected: 23_100, note: 'zero Financial Mgmt: × 1.1' },
+    { input: { crew: 14, financialMgmt: 60 }, expected: 21_000, note: '14 crew × $15 × 1.0 = $210 at the pivot (Financial Mgmt 60, O102)' },
+    { input: { crew: 14, financialMgmt: 50 }, expected: 24_150, note: 'ten points below the pivot: × 1.15' },
+    { input: { crew: 14, financialMgmt: 100 }, expected: 10_500, note: 'top Financial Mgmt: × 0.4, clamped to 0.5' },
+    { input: { crew: 14, financialMgmt: 0 }, expected: 39_900, note: 'zero Financial Mgmt: × 1.9' },
   ],
 });
 
@@ -219,9 +220,10 @@ export const retainerEntry = defineEntry<{ negotiation: number }, Cents>({
   constants: ['RETAINER_WEEKLY', 'NEGOTIATION_COST_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ negotiation }: { negotiation: number }, c: Constants) => retainer(negotiation, c),
   boundaryCases: [
-    { input: { negotiation: 50 }, expected: 7_500, note: '$75 × 1.0 (costs ×5, O87)' },
-    { input: { negotiation: 100 }, expected: 6_750, note: '$75 × 0.9' },
-    { input: { negotiation: 25 }, expected: 7_875, note: '$75 × 1.05 = $78.75' },
+    { input: { negotiation: 60 }, expected: 7_500, note: '$75 × 1.0 at the pivot (Negotiation 60, O102)' },
+    { input: { negotiation: 50 }, expected: 8_625, note: 'ten points below: × 1.15 = $86.25' },
+    { input: { negotiation: 100 }, expected: 3_750, note: 'top Negotiation: × 0.4, clamped to 0.5' },
+    { input: { negotiation: 25 }, expected: 11_438, note: '$75 × 1.525 = $114.375, rounded half away' },
   ],
 });
 
@@ -269,7 +271,8 @@ export const overheadEntry = defineEntry<{ financialMgmt: number }, Cents>({
   constants: ['OVERHEAD_WEEKLY', 'FINANCE_COST_K', 'OWNER_SKILL_PIVOT'],
   compute: ({ financialMgmt }: { financialMgmt: number }, c: Constants) => overhead(financialMgmt, c),
   boundaryCases: [
-    { input: { financialMgmt: 50 }, expected: 50_000, note: '$500 × 1.0 (costs ×5, O87)' },
-    { input: { financialMgmt: 100 }, expected: 45_000, note: '$500 × 0.9' },
+    { input: { financialMgmt: 60 }, expected: 50_000, note: '$500 × 1.0 at the pivot (O102)' },
+    { input: { financialMgmt: 50 }, expected: 57_500, note: 'ten points below: × 1.15' },
+    { input: { financialMgmt: 100 }, expected: 25_000, note: 'top Financial Mgmt: × 0.5 (clamped)' },
   ],
 });
