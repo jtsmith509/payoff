@@ -1307,3 +1307,8 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the feud-length p90 is back to 9 weeks (from 13), since saved feuds no longer overstay;
   - "other" recruits 29.5% → 31.3%;
   - occupancy, money and refusals hold.
+
+**I107. Recalibration on engine 0.10.0 (the calibration misses, O101–O102 as softened by D108).** 100 seeds × 30 years: 22 meet, 1 misses.
+- *Now meeting:* the career p90 (25.8 years; median 17.4), "other" recruits (16.3%), ordinary ≥ 4★ (2.24%), owner-priced occupancy (67.7% mature, 79.4%-range at launch), competent survival (57/61), weak owners folding (17 of 39, all between years 3 and 22; none in the first two years), and the elite tentpole peak (31.0%).
+- *Still missing:* the ordinary tentpole peak, 11.2% against < 5%. The flat ×1.3 occasion lift serves every promotion alike; the event budget (D98) replaces it.
+- *Note:* 2531 territory-years rather than 3000, because folded promotions stop.
