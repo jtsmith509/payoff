@@ -170,6 +170,8 @@ export const CONSTANT_SCHEMA = {
   NEGOTIATION_COST_K: { section: '5.6', cal: true, description: 'How strongly the owner\'s Negotiation moves retainers: × (1 + k × (pivot − Negotiation)/100).', min: 0, max: 5, override: 'O102' },
   NEGOTIATION_PAYOFF_K: { section: '5.6', cal: true, description: 'How strongly the owner\'s Negotiation moves the talent\'s share of the gate: × (1 + k × (pivot − Negotiation)/100).', min: 0, max: 5, override: 'O102' },
   FINANCE_COST_K: { section: '5.6', cal: true, description: 'How strongly the owner\'s Financial Mgmt moves travel and overhead: × (1 + k × (pivot − Financial Mgmt)/100).', min: 0, max: 5, override: 'O102' },
+  AGE_ACCEL: { section: '6.4', cal: true, description: 'How fast aging wears Longevity past AGE_ACCEL_FROM: × (age − AGE_ACCEL_FROM)^1.5 a week (spec 0.0015).', min: 0, max: 0.01, override: 'O101' },
+  AGE_ACCEL_FROM: { section: '6.4', cal: true, description: 'The age at which aging starts to accelerate (spec 30).', min: 18, max: 60, override: 'O101' },
   ROSTER_FLOOR: { section: '7.1', cal: true, description: 'Active wrestlers an AI owner always keeps: below this he hires from the pool whatever his cash, and he never releases down to it.', min: 1, max: 40, integer: true, override: 'O101' },
   OTHER_BOOM_P: { section: '2.2', cal: true, description: 'Chance an "other" recruit is a boom (his ceilings drawn around OTHER_BOOM_MEAN) rather than a bust.', min: 0, max: 1, override: 'O101' },
   OTHER_BOOM_MEAN: { section: '2.2', cal: true, description: 'Mean trait ceiling of a boom "other" recruit (spread 8).', min: 0, max: 100, override: 'O101' },

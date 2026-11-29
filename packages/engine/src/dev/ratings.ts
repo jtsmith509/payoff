@@ -120,7 +120,7 @@ export interface LongevityWeek {
  *   ceiling_pull = 0.10 × max(0, L − (L_start + 5));  no floor push (§6.4 authoritative)
  */
 export function longevityWeek(i: LongevityWeekInput, z: number, c: Constants): LongevityWeek {
-  const ageDrift = c.AGE_BASE + 0.0015 * Math.pow(Math.max(0, i.ageYears - 30), 1.5);
+  const ageDrift = c.AGE_BASE + c.AGE_ACCEL * Math.pow(Math.max(0, i.ageYears - c.AGE_ACCEL_FROM), 1.5);
   const phys = clamp(i.physicality, 0, 100) / 100;
   const wear = i.matches.reduce((s, m) => s + c.WEAR_PER_NIGHT * (m.minutes / 15) * (1.2 - 0.4 * phys) + 0.01 * m.opponentCompetedPhases, 0);
   const rest = i.nightsWorked < 3 ? 0.02 : 0;
@@ -139,12 +139,12 @@ export const longevityEntry = defineEntry<{ input: LongevityWeekInput }, number>
   description: 'Weekly career wear: age, matches worked (longer, stiffer and with less Physicality wear more), rest, noise and a soft ceiling; injuries are charged separately on the night.',
   formulaText: [
     'ΔL = −age_drift − wear + rest + SIGMA_L × N(0,1) − ceiling_pull  (no injury term: injuries are charged on the night, O3; no floor push)',
-    'age_drift = AGE_BASE + 0.0015 × max(0, age − 30)^1.5;  wear = Σ WEAR_PER_NIGHT × (t/15) × (1.2 − 0.4 × Phys/100) + 0.01 per phase the opponent competed',
+    'age_drift = AGE_BASE + AGE_ACCEL × max(0, age − AGE_ACCEL_FROM)^1.5 [spec 0.0015 and 30; override O101];  wear = Σ WEAR_PER_NIGHT × (t/15) × (1.2 − 0.4 × Phys/100) + 0.01 per phase the opponent competed',
     'rest = +0.02 if nights worked < 3 (suspension counts as rest);  ceiling_pull = 0.10 × max(0, L − (L_start + 5))',
     'injury per match (rolled on the night): P = INJ_P × (1 + nights_last_4_weeks/20) × (1.5 − Constitution/100); drop U(4, 16)',
     'retire when L < 100/15 (F−), effective next week  [override O11]',
   ].join('\n'),
-  constants: ['AGE_BASE', 'WEAR_PER_NIGHT', 'INJ_P', 'SIGMA_L'],
+  constants: ['AGE_BASE', 'AGE_ACCEL', 'AGE_ACCEL_FROM', 'WEAR_PER_NIGHT', 'INJ_P', 'SIGMA_L'],
   compute: ({ input }, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('dev.longevity needs an RNG stream');
     return longevityWeek(input, rng.normal(), c).next;
