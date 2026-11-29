@@ -1,6 +1,6 @@
-# Payoff — M1a Overrides (v24)
+# Payoff — M1a Overrides (v25)
 
-*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced); v22 2026-11-28 (O100, the December booking fixes after Codex's tentpole review); v23 2026-11-29 (O101–O102, the calibration misses); v24 2026-11-29 (O101–O102 softened, D108). The designer's confirmed rulings for M1a, stated as the rules to implement.*
+*v1 2026-11-27 (O1–O16); v2 2026-11-28 (O17–O22); v3 2026-11-28 (O23–O30); v4 2026-11-28 (O31–O35); v5 2026-11-28 (O36–O43); v6 2026-11-28 (O44–O47); v7 2026-11-28 (O48–O55; O30's interim clause lapsed); v8 2026-11-28 (O56–O64); v9 2026-11-28 (O65–O70); v10 2026-11-28 (O71–O75); v11 2026-11-28 (O76–O78); v12 2026-11-28 (O79–O82); v13 2026-11-28 (O83, tuning); v14 2026-11-28 (O84, tuning); v15 2026-11-28 (O85, tuning); v16 2026-11-28 (O86, tuning); v17 2026-11-28 (O87, tuning; O78 floors re-measured); v18 2026-11-28 (O88–O90, the Codex design audit); v19 2026-11-28 (O91–O94, the owner prototype's three-channel incident); v20 2026-11-28 (O95–O97, the owner-prototype review; O92's truth line replaced by O95); v21 2026-11-28 (O98, the tentpole peak; O63's tentpole allocation replaced); v22 2026-11-28 (O100, the December booking fixes after Codex's tentpole review); v23 2026-11-29 (O101–O102, the calibration misses); v24 2026-11-29 (O101–O102 softened, D108); v25 2026-11-29 (O103, the December event budget and promotion reputation; O98's flat lift replaced). The designer's confirmed rulings for M1a, stated as the rules to implement.*
 
 ## Precedence
 
@@ -283,6 +283,16 @@ A new override needs the designer's confirmation and a version bump of this file
 - *The talent's share of the gate:* 46/51/56% by archetype (spec 30/35/40%).
 - *Starting cash:* $100,000 (spec $10,000).
 - *Result:* most weak owners survive launch and bleed slowly; the unlucky fold in years 3–15. A competent owner usually survives (D108).
+
+**O103. The December event budget and promotion reputation (D98, D109).**
+- *Commitment:* in the first week of the build window (week 40) the owner may commit one budget for this year's tentpole, split into production and promotion. It is paid at once (ledger `event_budget`) and may not exceed the cash on hand.
+- *Production:* the tentpole's matches are lifted × (1 + (`TENTPOLE_OCCASION_MULT` − 1) × (1 − e^(−production/`EVENT_PROD_SCALE`))). No budget, no lift. This replaces O98's flat × 1.3.
+- *Promotion:* `EVENT_PROMO_NIGHT_SHARE` of it is added to the tentpole's promotion spend in the show's appeal. The rest is spread evenly over the build weeks (weeks 40–50); each week adds `EVENT_BUZZ_K` × ln(1 + weekly/`PROMO_BASE`) × trust to the tentpole town's buzz.
+- *AI owners:* budget = `EVENT_SPEND_SHARE`[archetype] × spare cash (cash above the buffer): 1.6% Old-Schooler, 0.65% Money Man, 2.4% Showman, 1.3% Expansionist. It is split by `EVENT_PROD_SHARE`[archetype] (75/50/40/50% production). Rich promotions go bigger (T9).
+- *The peak target (D111):* a 5★ match at 10–25% of elite tentpoles, under 5% for ordinary ones (replacing O98's 20–35%).
+- *Promotion reputation:* every town has a reputation on 0–100, starting at 50 (letter grades on the usual scale). Each show promises `REP_PROMISE_BASE` + `REP_PROMISE_PER_LOG` × ln(1 + spend/`PROMO_BASE`) + `REP_PROMISE_CARD` × ln(advertised appeal/2) stars. The spend is the weekly dial's, plus the whole event promotion budget at the tentpole. Delivered is the mean stars of the three advertised matches. The change is `REP_K` × √(spend/`PROMO_BASE`) × gap, with a gain counting `REP_GAIN_SHARE`, and reputation reverts `REP_REVERSION` a week toward 50.
+- *Effects of reputation:* trust = reputation/50 (0–2) multiplies the promotion term of the show's appeal and the build weeks' buzz; demand × (1 + `REP_CROWD` × (reputation − 50)/50).
+- *Disclosure:* the commitment is an office fact; fans see only the advertising.
 
 ## Amendment to the brief's worked week (§3a)
 

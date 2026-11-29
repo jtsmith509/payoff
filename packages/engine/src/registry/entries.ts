@@ -27,7 +27,8 @@ import { startingWorldEntry } from '../gen/world';
 import { agingEntry, devEntry } from '../dev/development';
 import { doBusinessEntry, injuryEntry, longevityEntry, loyaltyEntry, payoffEntry, prestigeEntry, starPowerEntry } from '../dev/ratings';
 import { debutAlignmentEntry } from '../ai/announcer';
-import { ownerBudgetEntry, ownerPriceEntry } from '../ai/owner';
+import { ownerBudgetEntry, ownerEventBudgetEntry, ownerPriceEntry } from '../ai/owner';
+import { eventPromotionEntry, occasionEntry, reputationEntry } from '../econ/event';
 import { bookerEntry } from '../ai/booker';
 import { recoveryPolicyEntry, refusalPolicyEntry } from '../ai/backstage';
 import { arrivalsEntry, departureEntry } from '../sim/talent';
@@ -55,10 +56,10 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
-    productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry,
+    productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry, reputationEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
-  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
+  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, ownerEventBudgetEntry, occasionEntry, eventPromotionEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, debutAlignmentEntry),
   '9 Talent Flow': group(arrivalsEntry, departureEntry, contactTieEntry, contactAccountEntry),
   '10 Scoring': group(methodBEntry),
   '12 Definitions': group(priceValidEntry),

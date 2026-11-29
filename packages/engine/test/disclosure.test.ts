@@ -7,16 +7,23 @@ import { constantsHash } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, discloseFacts, factReaches, generateWorld, tick, weekNights, calendarWeek, type Fact, type SimEvent, type World } from '../src';
 import { C, card, fixtureWorld, hooks } from './fixtures/territory';
 
-// Four years of seed 7: every event type the AI produces in ordinary play, including blown finishes and recoveries.
-let w: World = generateWorld({ seed: 7, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
-const events: SimEvent[] = [];
-const facts: Fact[] = [];
-// At least four years, and on until the history holds a broken finish (at most ten years), so the test never depends on luck.
-for (let k = 0; k < 520 && (k < 208 || !events.some((e) => e.type === 'blown_finish')); k++) {
-  const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
-  events.push(...r.events);
-  facts.push(...r.facts);
-  w = r.world;
+// At least four years of play: every event type the AI produces, including blown finishes and broken finishes with their
+// recoveries. Seed 7 first, then the next seeds, until a history holds both (at most ten years each), so the test never depends on luck.
+let w: World;
+let events: SimEvent[] = [];
+let facts: Fact[] = [];
+const brokenFinish = (e: SimEvent) => e.type === 'match_result' && (e.payload.offenders as string[]).length > 0;
+for (const seed of [7, 11, 13, 17, 19, 23]) {
+  w = generateWorld({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
+  events = [];
+  facts = [];
+  for (let k = 0; k < 520 && (k < 208 || !events.some((e) => e.type === 'blown_finish') || !events.some(brokenFinish)); k++) {
+    const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
+    events.push(...r.events);
+    facts.push(...r.facts);
+    w = r.world;
+  }
+  if (events.some((e) => e.type === 'blown_finish') && events.some(brokenFinish)) break;
 }
 const byId = new Map(events.map((e) => [e.id, e]));
 

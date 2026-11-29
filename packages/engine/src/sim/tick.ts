@@ -4,7 +4,7 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { openStreams, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
-import type { AllocationShare, Card, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
+import type { AllocationShare, Card, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
@@ -12,6 +12,8 @@ import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
+import { buildBuzz, isBuildWeek, isEventBudgetWeek, nextReputation, promotionPlan, type ShowPromise } from '../econ/event';
+import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
 import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
 import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
 import { dynamicUpdate } from '../core/dynamic-update';
@@ -88,6 +90,8 @@ export interface TownWeekSummary {
   readonly buzzAfter: number;
   readonly popularityBefore: number;
   readonly popularityAfter: number;
+  readonly reputationBefore: number;
+  readonly reputationAfter: number;
 }
 
 export interface WeekSummary {
@@ -444,6 +448,20 @@ export function tick(world: World, ctx: TickContext): TickResult {
     talentPool = talentPool.filter((e) => e.id !== id);
     emit('hire', null, [ownerId, id], { wrestlerId: id });
   }
+  // The December event budget (D98, D109) [override O103]: committed in the first build week, paid at once, at most the cash on hand.
+  let eventBudget: EventBudget | null = promo0.eventBudget && promo0.eventBudget.year === cal.year ? promo0.eventBudget : null;
+  if (decisions.eventBudget) {
+    const { production: prodB, promotion: promoB } = decisions.eventBudget;
+    if (!isEventBudgetWeek(cal, c)) throw new Error(`tick: the event budget is committed in the first week of the build window, not week ${cal.week}`);
+    if (eventBudget) throw new Error(`tick: the event budget for ${cal.year} is already committed`);
+    if (!Number.isSafeInteger(prodB) || !Number.isSafeInteger(promoB) || prodB < 0 || promoB < 0) throw new Error(`tick: the event budget must be whole non-negative cents, got ${prodB}¢ and ${promoB}¢`);
+    if (prodB + promoB > cash) throw new Error(`tick: the event budget ${prodB + promoB}¢ exceeds the cash on hand ${cash}¢`);
+    if (prodB + promoB > 0) {
+      eventBudget = Object.freeze({ year: cal.year, production: cents(prodB), promotion: cents(promoB) });
+      post('event_budget', cents(-(prodB + promoB)), null, null);
+      emit('event_budget', null, [ownerId], { year: cal.year, production: prodB, promotion: promoB });
+    }
+  }
   const staffIds = employees({ roster, staff: promo0.staff });
   const employed = new Set(staffIds);
   // New pairs can only involve people not employed last week (a full pass if the world has none yet).
@@ -584,6 +602,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ticketPrice: ticketPrice,
     dials: { ...promo0.dials },
     prestige: promo0.prestige,
+    eventBudget,
     relationships: new Map(
       active.map((i) => {
         const r = rels[i]!; // frozen: its affinity and memory objects can be shared, not copied
@@ -637,6 +656,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const showsInTown = new Map<string, number>();
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
+  /** Each show's promise and what its advertised matches delivered, by town, for the towns' reputation [override O103]. */
+  const townPromises = new Map<string, ShowPromise[]>();
 
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
@@ -674,6 +695,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price: ticketPrice, appeal, demand: demandM, matches: card.length, emergency });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
+    // The show's promise [override O103]: its advertised matches and the promotion selling it (at the tentpole, the whole event promotion budget).
+    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares });
+    const advertised = new Set(advertisedIndices(appealsTonight));
+    const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
+    const advertisedStars: number[] = [];
 
     // Segments run before the matches (brief §3a); a segment adds to the pair's heat chapter this week (§4.11).
     const onCard = new Set(card.flatMap((m) => m.wrestlers));
@@ -716,6 +742,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       validateOutcome(m, outcome);
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
       if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
+      if (outcome.starsRaw !== null && advertised.has(i)) advertisedStars.push(outcome.starsRaw);
       tally.finishes.push(outcome.finish);
       if (outcome.booth) { boothPhases += outcome.booth.length; sells += matchSells; }
       emit('match_result', night.day, m.wrestlers, {
@@ -782,6 +809,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     emit('night_settled', night.day, [], { townId: town.id, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC, travel: travelC, production: prodC, net });
     tally.boothPhases = boothPhases;
     tally.sells = sells;
+    if (advertisedStars.length > 0) {
+      const list = townPromises.get(town.id) ?? [];
+      list.push({ spend: promiseSpend, advertisedAppeal: [...advertised].reduce((a, k) => a + appealsTonight[k]!, 0), delivered: advertisedStars.reduce((a, b) => a + b, 0) / advertisedStars.length });
+      townPromises.set(town.id, list);
+    }
     nights.push({
       day: night.day, townId: town.id, cardId: locked.id, matches: card.length, emergency, attendance, gate: rev.gate, concessions: rev.concessions, payoffPool: pool,
       rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
@@ -931,10 +963,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const towns: Town[] = world.towns.map((t) => {
     const show = townShows.get(t.id);
     const tw: TownShowWeek | null = show ?? null;
-    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl }, c);
+    // A build week's event promotion adds buzz in the tentpole town (Town A), worth what the town believes [override O103].
+    const promoBuzz = eventBudget && isBuildWeek(cal, c) && t.id === world.towns[0]!.id ? buildBuzz(promotionPlan(eventBudget.promotion / 100, c).weekly, t.reputation, c) : 0;
+    const buzz = clamp(nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl }, c) + promoBuzz, -1, 1);
     const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
-    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity });
-    return Object.freeze({ ...t, buzz, popularity });
+    const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
+    townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation });
+    return Object.freeze({ ...t, buzz, popularity, reputation });
   });
   // Organization Prestige (§6.7) from the week's crowds, stars and the towns' updated buzz.
   const allStars = [...townShows.values()].flatMap((t) => t.stars);
@@ -1031,7 +1066,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent };
+  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);

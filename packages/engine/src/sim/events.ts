@@ -15,6 +15,7 @@ export type EventType =
   | 'unsigned_expiry'
   | 'show_cancelled'
   | 'price_change'
+  | 'event_budget'
   | 'release'
   | 'hire'
   | 'refusal_check'
@@ -75,6 +76,7 @@ export type LedgerAccount =
   | 'staff_booker'
   | 'staff_announcer'
   | 'promotion'
+  | 'event_budget'
   | 'overhead'
   | 'refusal_payoff'
   | 'make_it_right';

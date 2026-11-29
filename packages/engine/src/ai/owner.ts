@@ -4,6 +4,7 @@ import type { OwnerArchetype, ShowRecord, WeekRecord } from '../model/types';
 import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
 import { calendarWeek, type CalendarWeek } from '../sim/calendar';
+import { isEventBudgetWeek } from '../econ/event';
 
 /**
  * The M1a owner (spec §7.1): one transparent budget rule, a pure function of
@@ -18,6 +19,11 @@ export interface OwnerDecisions {
   readonly release: string | null;
   /** A prospect to hire from the pool this week, or null. */
   readonly hire: string | null;
+  /**
+   * The December event budget, committed only in the commitment week (the first week of the build window), at most
+   * the cash on hand; omitted or null commits nothing this year (D98, D109) [override O103].
+   */
+  readonly eventBudget?: { readonly production: Cents; readonly promotion: Cents } | null;
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {
@@ -102,6 +108,37 @@ export function valuePerCost(view: OwnerView): Array<{ id: string; vpc: number }
 
 const estSum = (r: OwnerRosterEntry) => r.est.physicality + r.est.storytelling + r.est.persona;
 
+export function eventSpendShare(a: OwnerArchetype, c: Constants): number {
+  switch (a) {
+    case 'old_schooler': return c.EVENT_SPEND_SHARE_OLD_SCHOOLER;
+    case 'money_man': return c.EVENT_SPEND_SHARE_MONEY_MAN;
+    case 'showman': return c.EVENT_SPEND_SHARE_SHOWMAN;
+    case 'expansionist': return c.EVENT_SPEND_SHARE_EXPANSIONIST;
+  }
+}
+
+export function eventProductionShare(a: OwnerArchetype, c: Constants): number {
+  switch (a) {
+    case 'old_schooler': return c.EVENT_PROD_SHARE_OLD_SCHOOLER;
+    case 'money_man': return c.EVENT_PROD_SHARE_MONEY_MAN;
+    case 'showman': return c.EVENT_PROD_SHARE_SHOWMAN;
+    case 'expansionist': return c.EVENT_PROD_SHARE_EXPANSIONIST;
+  }
+}
+
+/**
+ * The AI owner's December event budget (D98 A5, D109) [override O103], decided in the commitment week:
+ * budget = EVENT_SPEND_SHARE[archetype] × spare cash (cash − buffer), split production/promotion by archetype: rich
+ * promotions go bigger. Nothing below $1 or before four weeks of books.
+ */
+export function eventBudgetPolicy(view: OwnerView, buffer: number, c: Constants): { production: Cents; promotion: Cents } | null {
+  if (!isEventBudgetWeek(view.calendar, c) || view.history.length < 4) return null;
+  const budget = Math.floor(eventSpendShare(view.archetype, c) * Math.max(0, view.cash - buffer));
+  if (budget < 100) return null;
+  const production = Math.floor(budget * eventProductionShare(view.archetype, c));
+  return { production: production as Cents, promotion: (budget - production) as Cents };
+}
+
 /**
  * The weekly budget rule [overrides O56–O58]:
  * - price: `nextPrice` (monthly);
@@ -111,13 +148,19 @@ const estSum = (r: OwnerRosterEntry) => r.est.physicality + r.est.storytelling +
  *   (he's burning cash, not just short of it), never going below ROSTER_FLOOR active [override O101];
  * - otherwise hire the best estimated prospect (Physicality + Storytelling + Persona) when the active roster is below
  *   target (12; Expansionist 14) and forecast cash > buffer;
- * - at most one roster move a week, and none before a month of books.
+ * - at most one roster move a week, and none before a month of books;
+ * - in the commitment week, the December event budget (`eventBudgetPolicy`) [override O103].
  */
 export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   const ticketPrice = nextPrice(view.ticketPrice, view.calendar, view.history, c);
   const recent = view.history.slice(-4);
   if (recent.length < 4) return { ticketPrice, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map((wk) => wk.outflow));
+  const eventBudget = eventBudgetPolicy(view, buffer, c);
+  return { ...rosterMoves(view, c, ticketPrice, recent, buffer), ...(eventBudget ? { eventBudget } : {}) };
+}
+
+function rosterMoves(view: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
   const forecast = view.cash + 4 * mean(recent.map((wk) => wk.net));
   const active = view.roster.filter((r) => r.status === 'active');
   const losing = mean(recent.map((wk) => wk.net)) < 0;
@@ -206,5 +249,34 @@ export const ownerBudgetEntry = defineEntry<{ archetype: OwnerArchetype; cash: n
     { input: { archetype: 'expansionist', cash: 3_000_000, outflow: 300_000, net: 0, active: 13, pool: 2 }, expected: { release: false, hire: true }, note: 'Expansionist: targets 14' },
     { input: { archetype: 'old_schooler', cash: 100_000, outflow: 300_000, net: -10_000, active: 8, pool: 0 }, expected: { release: false, hire: false }, note: 'below the floor with an empty pool: nothing to hire, and no release' },
     { input: { archetype: 'showman', cash: 2_500_000, outflow: 300_000, net: -150_000, active: 11, pool: 2 }, expected: { release: false, hire: false }, note: 'cash above the buffer but the forecast below it: no hire' },
+  ],
+});
+
+export const ownerEventBudgetEntry = defineEntry<{ archetype: OwnerArchetype; week: number; cash: number; buffer: number }, { production: number; promotion: number } | null>({
+  id: 'ai.owner.event_budget',
+  specSection: '7.1',
+  description: 'Each autumn the AI owner commits a December event budget: a share of his spare cash (above his buffer) set by his archetype, split between production and promotion by archetype.',
+  formulaText: [
+    'only in the commitment week (the first week of month 12 − TENTPOLE_BUILD_MONTHS: week 40), with at least four weeks of books  [override O103]',
+    'budget = floor(EVENT_SPEND_SHARE[archetype] × (cash − buffer)): a share of his spare cash, so rich promotions go bigger;  none below $1',
+    'production = floor(budget × EVENT_PROD_SHARE[archetype]);  promotion = budget − production',
+    'shares: Old-Schooler _OLD_SCHOOLER, Money Man _MONEY_MAN, Showman _SHOWMAN, Expansionist _EXPANSIONIST (the player may commit up to the cash on hand, D109)',
+  ].join('\n'),
+  constants: ['EVENT_SPEND_SHARE_OLD_SCHOOLER', 'EVENT_SPEND_SHARE_MONEY_MAN', 'EVENT_SPEND_SHARE_SHOWMAN', 'EVENT_SPEND_SHARE_EXPANSIONIST', 'EVENT_PROD_SHARE_OLD_SCHOOLER', 'EVENT_PROD_SHARE_MONEY_MAN', 'EVENT_PROD_SHARE_SHOWMAN', 'EVENT_PROD_SHARE_EXPANSIONIST', 'TENTPOLE_BUILD_MONTHS'],
+  compute: ({ archetype, week, cash, buffer }, c: Constants) => {
+    const view: OwnerView = {
+      calendar: calendarWeek(week), cash: cash as Cents, ticketPrice: 150 as Cents, archetype,
+      owner: { talentEvaluation: 50, negotiation: 50, promotion: 50, financialMgmt: 50, lockerRoomLeadership: 50 }, payoffPct: 0.35,
+      roster: [], pool: [],
+      history: [1, 2, 3, 4].map((wk) => syntheticWeek(week - 5 + wk, 150 as Cents)),
+    };
+    return eventBudgetPolicy(view, buffer, c);
+  },
+  boundaryCases: [
+    { input: { archetype: 'old_schooler', week: 40, cash: 100_000_000, buffer: 3_600_000 }, expected: { production: 1_156_800, promotion: 385_600 }, note: 'Old-Schooler with $1M, a $36k buffer: 1.6% of $964k = $15,424, three-quarters on production' },
+    { input: { archetype: 'showman', week: 40, cash: 100_000_000, buffer: 3_600_000 }, expected: { production: 925_440, promotion: 1_388_160 }, note: 'Showman: 2.4% = $23,136, 60% on promotion' },
+    { input: { archetype: 'money_man', week: 40, cash: 100_000_000, buffer: 3_600_000 }, expected: { production: 313_300, promotion: 313_300 }, note: 'Money Man: 0.65% = $6,266, half and half' },
+    { input: { archetype: 'old_schooler', week: 40, cash: 3_000_000, buffer: 3_600_000 }, expected: null, note: 'below his buffer: no event budget this year' },
+    { input: { archetype: 'old_schooler', week: 41, cash: 100_000_000, buffer: 3_600_000 }, expected: null, note: 'not the commitment week' },
   ],
 });
