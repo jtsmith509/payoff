@@ -80,15 +80,23 @@ export interface ShowPromise {
   readonly spend: number;
   /** Appeal of the three advertised matches (before Prestige, promotion and buzz). */
   readonly advertisedAppeal: number;
-  /** Mean unrounded stars of the advertised matches that were rated. */
+  /** Mean credited stars of the advertised matches (credit by replacement, D112). */
   readonly delivered: number;
+  /** The show was cancelled: a fixed penalty of REP_CANCEL_STARS, scaled by the spend, replaces the gap [override O104]. */
+  readonly cancelled?: boolean;
 }
 
 /** One show's reputation change: REP_K × √(spend/PROMO_BASE) × gap, gap = delivered − promised on [−3, 3]; a gain counts REP_GAIN_SHARE. */
 export function reputationChange(p: ShowPromise, c: Constants): number {
-  const gap = clamp(p.delivered - promisedStars(p.spend, p.advertisedAppeal, c), -3, 3);
   const weight = Math.sqrt(Math.max(0, p.spend) / c.PROMO_BASE);
+  if (p.cancelled) return -c.REP_K * weight * c.REP_CANCEL_STARS;
+  const gap = promiseGap(p, c);
   return c.REP_K * weight * (gap < 0 ? gap : c.REP_GAIN_SHARE * gap);
+}
+
+/** delivered − promised, on [−3, 3] (0 for a cancelled show, whose penalty is fixed). */
+export function promiseGap(p: ShowPromise, c: Constants): number {
+  return p.cancelled ? 0 : clamp(p.delivered - promisedStars(p.spend, p.advertisedAppeal, c), -3, 3);
 }
 
 /** rep ← clamp(rep + Σ show changes − REP_REVERSION × (rep − 50), 0, 100), once a week. */
@@ -140,11 +148,11 @@ export const reputationEntry = defineEntry<{ reputation: number; shows: ShowProm
   description: 'A town\'s promotion reputation: each show promises stars by its promotion spend and advertised card; missing the promise costs trust in proportion to the spend, beating it earns a little back, and it drifts toward 50.',
   formulaText: [
     'promised = REP_PROMISE_BASE + REP_PROMISE_PER_LOG × ln(1 + spend/PROMO_BASE) + REP_PROMISE_CARD × ln(advertised appeal/2)',
-    'delivered = mean unrounded stars of the three advertised matches;  gap = clamp(delivered − promised, −3, 3)',
-    'change = REP_K × √(spend/PROMO_BASE) × (gap < 0 ? gap : REP_GAIN_SHARE × gap)',
+    'advertised = the three highest-appeal matches of the card as announced; delivered = their mean credited stars: as advertised, its stars; with a substitute, stars × min(1, appeal now/appeal advertised); dropped, 0★; unrated, left out  [override O104]',
+    'gap = clamp(delivered − promised, −3, 3);  change = REP_K × √(spend/PROMO_BASE) × (gap < 0 ? gap : REP_GAIN_SHARE × gap);  a cancelled show: −REP_K × √(spend/PROMO_BASE) × REP_CANCEL_STARS',
     'rep_m ← clamp(rep_m + Σ changes − REP_REVERSION × (rep_m − 50), 0, 100), weekly;  effects: trust = rep/50 scales the promotion term; demand × (1 + REP_CROWD × (rep − 50)/50)  [override O103]',
   ].join('\n'),
-  constants: ['REP_PROMISE_BASE', 'REP_PROMISE_PER_LOG', 'REP_PROMISE_CARD', 'REP_K', 'REP_GAIN_SHARE', 'REP_REVERSION', 'PROMO_BASE'],
+  constants: ['REP_PROMISE_BASE', 'REP_PROMISE_PER_LOG', 'REP_PROMISE_CARD', 'REP_K', 'REP_GAIN_SHARE', 'REP_REVERSION', 'REP_CANCEL_STARS', 'PROMO_BASE'],
   compute: ({ reputation, shows }, c: Constants) => nextReputation(reputation, shows, c),
   boundaryCases: [
     { input: { reputation: 50, shows: [] }, expected: 50, note: 'no show: unchanged at 50' },
@@ -154,5 +162,6 @@ export const reputationEntry = defineEntry<{ reputation: number; shows: ShowProm
     { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 1.6 + 0.3 * Math.log(26) - 1 }] }, expected: (x) => Math.abs(x - 45) < 1e-9, note: 'a lavish night ($9,375) a star short of its promise: −1 × √25 = −5' },
     { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 1.6 + 0.3 * Math.log(26) + 1 }] }, expected: (x) => Math.abs(x - 51.5) < 1e-9, note: 'a star better than promised earns 30% as much: +1.5' },
     { input: { reputation: 2, shows: [{ spend: 375 * 100, advertisedAppeal: 2, delivered: 0 }] }, expected: 0, note: 'clamped to 0' },
+    { input: { reputation: 50, shows: [{ spend: 375 * 25, advertisedAppeal: 2, delivered: 0, cancelled: true }] }, expected: (x) => Math.abs(x - 47.5) < 1e-9, note: 'a cancelled $9,375 show: −0.5 × √25 = −2.5, smaller than a one-star miss [override O104]' },
   ],
 });

@@ -74,6 +74,8 @@ export interface OwnerView {
   readonly pool: readonly OwnerRosterEntry[];
   /** The promotion's books for the last eight weeks, oldest first. */
   readonly history: readonly WeekRecord[];
+  /** The most recent tentpole's crowd, if any [override O104]. */
+  readonly lastTentpole?: { readonly attendance: number; readonly capacity: number } | null;
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;

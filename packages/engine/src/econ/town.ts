@@ -37,6 +37,8 @@ export interface BuzzInput {
   readonly show: TownShowWeek | null;
   readonly credibility: number;
   readonly damageControl: number;
+  /** The event budget's build-week buzz in this town, added before the one clamp [override O104]. */
+  readonly promotionBuzz?: number;
 }
 
 /**
@@ -52,7 +54,7 @@ export function nextBuzz(i: BuzzInput, c: Constants): number {
     for (const f of s.finishes) b += finishCrowdCost(f, i.damageControl, c);
     if (s.boothPhases > 0) b += c.PLUG_VALUE * (clamp(i.credibility, 0, 100) / 100) * (s.sells / s.boothPhases);
   }
-  return clamp(b, -1, 1);
+  return clamp(b + (i.promotionBuzz ?? 0), -1, 1);
 }
 
 /** Pop ← clamp(Pop + POP_BUZZ_WEIGHT × buzz + events − POP_REVERSION × (Pop − 50) + POP_NOISE × z, 0, 100), using this week's updated buzz. */
@@ -70,7 +72,7 @@ export const buzzEntry = defineEntry<BuzzInput, number>({
     'buzz_m ← BUZZ_RETENTION × buzz_m + BUZZ_STARS_WEIGHT × (avg_stars_town_week − BUZZ_STARS_PIVOT) × occupancy + Σ finish crowd costs + plug_value;  clamp [−1, 1]',
     'finish crowd cost: clean 0 · dirty −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100)  (spec: 0.85, 0.05, 2.0; 0.015, 0.03, 0.10; dirty and DQ tuned to 0.003 and 0.006, O83)',
     'plug_value = PLUG_VALUE × (Credibility/100) × (sells / phases called) at that town\'s show  [override O45]',
-    'a town without a show this week only decays',
+    'a town without a show this week only decays;  the event budget\'s build-week buzz is added before the clamp  [override O104]',
   ].join('\n'),
   constants: ['BUZZ_RETENTION', 'BUZZ_STARS_WEIGHT', 'BUZZ_STARS_PIVOT', 'FINISH_COST_DIRTY', 'FINISH_COST_DQ', 'FINISH_COST_NO_CONTEST', 'PLUG_VALUE'],
   compute: (i: BuzzInput, c: Constants) => nextBuzz(i, c),
@@ -82,6 +84,7 @@ export const buzzEntry = defineEntry<BuzzInput, number>({
     { input: { buzz: 0, show: show({ finishes: ['no_contest'] }), credibility: 50, damageControl: 100 }, expected: -0.06, note: 'a no contest costs 0.10, softened 40% by a top Damage Control' },
     { input: { buzz: 0, show: show({ sells: 6 }), credibility: 100, damageControl: 50 }, expected: 0.01, note: 'half the phases sold by a fully credible announcer: +0.01' },
     { input: { buzz: 0.99, show: show({ stars: [5, 5], occupancy: 1, sells: 12 }), credibility: 100, damageControl: 50 }, expected: 1, note: 'clamped to 1' },
+    { input: { buzz: -1, show: show({ finishes: ['no_contest', 'no_contest'] }), credibility: 50, damageControl: 0, promotionBuzz: 0.02 }, expected: -1, note: 'one clamp: a −1.05 week plus +0.02 of event promotion stays at −1 (Codex 0.11.0 review) [override O104]' },
   ],
 });
 

@@ -81,20 +81,22 @@ export function isValidPrice(ticketPrice: Cents, c: Constants): boolean {
 
 /** The talent's share of the night's gate: the archetype's dial, moved by the owner's Negotiation [override O102]. */
 export function payoffPool(gate: Cents, dial: DialLevel, c: Constants, negotiation = c.OWNER_SKILL_PIVOT): Cents {
-  return toCents((gate / 100) * payoffPct(dial, c) * skillCostFactor(negotiation, c.NEGOTIATION_PAYOFF_K, c.OWNER_SKILL_PIVOT));
+  return toCents((gate / 100) * Math.min(c.PAYOFF_SHARE_CAP, payoffPct(dial, c) * skillCostFactor(negotiation, c.NEGOTIATION_PAYOFF_K, c.OWNER_SKILL_PIVOT)));
 }
 
-export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel }, Cents>({
+export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel; negotiation?: number }, Cents>({
   id: 'econ.costs.payoff_pool',
   specSection: '5.6',
   description: "The night's talent pool is a dial-set share of the gate (30/35/40%), set by owner archetype in M1a.",
-  formulaText: 'pool = PAYOFF_PCT[dial] × gate × (1 + NEGOTIATION_PAYOFF_K × (OWNER_SKILL_PIVOT − Negotiation)/100);  dial by archetype: Old-Schooler high, Money Man low, others normal  [overrides O13, O102]',
-  constants: ['PAYOFF_PCT_LOW', 'PAYOFF_PCT_NORMAL', 'PAYOFF_PCT_HIGH', 'NEGOTIATION_PAYOFF_K', 'OWNER_SKILL_PIVOT'],
-  compute: ({ gate, dial }: { gate: Cents; dial: DialLevel }, c: Constants) => payoffPool(gate, dial, c),
+  formulaText: 'pool = gate × min(PAYOFF_SHARE_CAP, PAYOFF_PCT[dial] × (1 + NEGOTIATION_PAYOFF_K × (OWNER_SKILL_PIVOT − Negotiation)/100));  dial by archetype: Old-Schooler high, Money Man low, others normal  [overrides O13, O102, O104]',
+  constants: ['PAYOFF_PCT_LOW', 'PAYOFF_PCT_NORMAL', 'PAYOFF_PCT_HIGH', 'NEGOTIATION_PAYOFF_K', 'OWNER_SKILL_PIVOT', 'PAYOFF_SHARE_CAP'],
+  compute: ({ gate, dial, negotiation }: { gate: Cents; dial: DialLevel; negotiation?: number }, c: Constants) => payoffPool(gate, dial, c, negotiation),
   boundaryCases: [
     { input: { gate: cents(360_000), dial: 'normal' }, expected: 183_600, note: '51% of $3,600 = $1,836 (a pivot-grade negotiator; PAYOFF_PCT tuned, O102)' },
     { input: { gate: cents(360_000), dial: 'low' }, expected: 165_600, note: '46% (Money Man)' },
     { input: { gate: cents(360_000), dial: 'high' }, expected: 201_600, note: '56% (Old-Schooler)' },
+    { input: { gate: cents(360_000), dial: 'high', negotiation: 20 }, expected: 266_112, note: 'an Old-Schooler negotiating at 20: 56% × 1.32 = 73.9%' },
+    { input: { gate: cents(360_000), dial: 'high', negotiation: 0 }, expected: 270_000, note: '…at 0: 56% × 1.48 = 82.9%, capped at 75% of the gate (D112) [override O104]' },
     { input: { gate: cents(1), dial: 'normal' }, expected: 1, note: '0.51¢ rounds to 1¢' },
     { input: { gate: cents(50), dial: 'normal' }, expected: 26, note: '25.5¢ rounds half away from zero to 26¢' },
   ],

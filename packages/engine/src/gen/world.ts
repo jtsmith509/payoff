@@ -159,6 +159,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     prestige: 0,
     rosterPrecedent: 0,
     eventBudget: null,
+    lastTentpole: null,
   };
 
   // 7. relationships at shared employment (§3.1)

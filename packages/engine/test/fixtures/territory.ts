@@ -90,7 +90,7 @@ export const CHARACTERS: readonly Character[] = [
   CH('S-ANN', 'Al Nolan', 'staff'),
 ];
 
-export const PROMOTION: Omit<Promotion, 'prestige' | 'rosterPrecedent' | 'eventBudget'> = {
+export const PROMOTION: Omit<Promotion, 'prestige' | 'rosterPrecedent' | 'eventBudget' | 'lastTentpole'> = {
   id: 'P1',
   name: 'Harbor City Wrestling',
   staff: {
