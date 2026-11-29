@@ -164,3 +164,17 @@ Difficulty may also shape how the player builds their owner. Character points co
 - *Why it matters:* owner skill now moves the books (O102). Negotiation and Financial Mgmt decide whether a weak owner folds (D107, D108), so the point budget is a real difficulty lever.
 - *Ties:* starting cash by difficulty (T8: harder difficulties can start leaner), the playable owner prototype (D102), and the scoring leaderboards.
 - *Still to decide:* which levers, their values per difficulty, and whether hidden traits stay hidden from the player at creation.
+
+## 18. A prequel expansion: carnivals and catch-as-catch-can (raised 2026-11-29; future expansion)
+
+Go back in time from the 1950s start: the carnival athletic shows ("AT shows"), where the house wrestler took on all comers from the crowd, and the catch-as-catch-can and early professional era of the 1910s–1920s, when the line between a contest and a show was still being drawn.
+- **The hook the designer likes:** a modern "pretty boy" (all charisma and look, no shoot skills) wrestles in a carnival in 1928. It's a fish-out-of-water challenge: crowds that came to see a real fight, local tough guys who want a piece of him, and veterans who can stretch him if he fails to earn their respect.
+- **What the era would need:**
+  - a legitimate grappling (hooking, shooting) skill that matters more than Persona;
+  - challenge matches against marks from the crowd, as a draw and a risk;
+  - side bets and gate splits with the carnival owner;
+  - kayfabe guarded hard (exposure is ruinous);
+  - travelling with the show, not a fixed loop of towns.
+- **How the modern wrestler fits:** as a scenario (D102 E5: scenarios with win conditions) or a mode: a character from a later era's grade profile dropped into an earlier era's crowds.
+- *Ties:* era attributes (item 1), crowd character (item 16: carnival crowds are deep Mark, with no Smart fans), territory-era fidelity (item 6), the era data model (D105 H2), and promotion reputation (item 10: a carnival lives on its word).
+- *Status:* an idea for after the first release. Nothing to build now, but H2's data model should leave room for eras before the 1950s.
