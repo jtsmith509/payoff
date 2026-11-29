@@ -1,4 +1,4 @@
-<title>Payoff: Road to December</title>
+<title>Payoff</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
@@ -394,7 +394,11 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
 .setup-rows { display: grid; border-top: 1px solid var(--line); }
 .setup-rows > .setting { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
-@media (max-width: 640px) { .setup-rows > .setting { grid-template-columns: minmax(0, 1fr); } }
+fieldset.setting { border: 0; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); }
+fieldset.setting > legend { float: left; width: 120px; padding: 0; margin-right: 14px; }
+.difficulty-list { display: grid; gap: 6px; overflow: hidden; }
+.difficulty-item { display: flex; gap: 8px; align-items: baseline; }
+@media (max-width: 640px) { .setup-rows > .setting { grid-template-columns: minmax(0, 1fr); } fieldset.setting > legend { float: none; width: auto; margin-bottom: 6px; } }
 .advanced > summary { font-weight: 600; font-size: 13px; color: var(--ink-2); }
 .advanced > .field { margin-top: 8px; max-width: 22rem; }
 .setup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding-top: 4px; }

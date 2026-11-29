@@ -27,9 +27,9 @@ const lastTerritory = (): number | null => { try { const n = Number(localStorage
  * The scenarios New Game offers (D120). One today; the screen lays out a list, so a second playable scenario (and, later,
  * Open Play beside the scenarios) slots in without a redesign. Old saves name their scenario only by `id`.
  */
-interface ScenarioEntry { id: string; title: string; badge: string; description: string; victory: readonly string[] }
+interface ScenarioEntry { id: string; title: string; badge: string; era: string; span: string; description: string; victory: readonly string[] }
 const SCENARIOS: readonly ScenarioEntry[] = [{
-  id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario',
+  id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
   description: 'Take over a territory in October. Build toward December\'s biggest show and finish the year ahead.',
   victory: [
     'Blow off a feud at the December tentpole (week 51) in a match rated 4★ or better. The official rating counts, not the critic\'s.',
@@ -38,6 +38,12 @@ const SCENARIOS: readonly ScenarioEntry[] = [{
   ],
 }];
 const scenarioTitle = (id: string | undefined) => SCENARIOS.find((x) => x.id === id)?.title;
+/**
+ * Difficulty presets (D123). Standard is the current rules and the only preset with defined effects; the selector is laid
+ * out as a list so presets slot in once their effects are set (starting cash, the owner's points, and so on).
+ */
+interface DifficultyEntry { id: 'standard'; title: string; description: string }
+const DIFFICULTIES: readonly DifficultyEntry[] = [{ id: 'standard', title: 'Standard', description: 'The current rules: starting cash, the roster and the office as the territory sets them.' }];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
 const setup = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard' as const };
 /** Why the last takeover failed, shown beside the territory field. */
@@ -413,7 +419,7 @@ function titleScreen(): HTMLElement[] {
     h('div', { class: 'cover' },
       h('p', { class: 'kicker' }, 'Official program · Beta'),
       h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-      h('p', { class: 'tagline' }, 'Run a wrestling territory in the 1950s.')),
+      h('p', { class: 'tagline' }, 'Own the promotion. Book the cards. Make the night pay off.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
         h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, 'Continue'),
@@ -475,10 +481,10 @@ function setupScreen(): HTMLElement[] {
         h('div', { class: 'scenario-list' }, SCENARIOS.map((x) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
           h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; render(); } }),
           h('span', { class: 't' }, x.title),
-          h('span', { class: 'note' }, x.badge))))),
+          h('span', { class: 'note' }, `${x.era} · ${x.badge}`))))),
       h('div', { class: 'detail', 'aria-labelledby': 'scenario-title' },
         h('div', { class: 'stack', style: 'gap: 4px' },
-          h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · October to December, year one`),
+          h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era} · ${sc.span}`),
           h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title)),
         h('p', { class: 'lead' }, sc.description),
         h('details', { class: 'victory' }, h('summary', {}, 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v)))),
@@ -495,8 +501,11 @@ function setupScreen(): HTMLElement[] {
                   custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
                     custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
                     last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)))),
-          h('div', { class: 'setting' }, h('span', { class: 'label' }, 'Difficulty'),
-            h('p', { id: 'difficulty' }, h('b', {}, 'Standard'), h('span', { class: 'note' }, ' · the current rules. More settings arrive once their effects are defined.')))),
+          h('fieldset', { class: 'setting' }, h('legend', { class: 'label' }, 'Difficulty'),
+            h('div', { class: 'difficulty-list', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `difficulty-item${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}` },
+              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; render(); } }),
+              h('span', {}, h('b', {}, x.title), h('span', { class: 'note' }, ` · ${x.description}`)))),
+              h('p', { class: 'note' }, 'More difficulty levels arrive once their effects are defined.')))),
         h('div', { class: 'setup-actions' },
           h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, '← Back'),
           h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario')))))];
@@ -1551,7 +1560,7 @@ function endScreen(): HTMLElement[] {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => newGame(seed) }, 'Replay this scenario'),
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => { clearSave(); game = null; goTitle('new-game'); } }, 'Main menu')),
-    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, Standard difficulty.`)),
+    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === setup.difficulty)?.title ?? 'Standard'} difficulty.`)),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
