@@ -402,9 +402,10 @@ function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(
 function titleScreen(): HTMLElement[] {
   const saved = resumableSave();
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
-    h('p', { class: 'kicker' }, 'Beta'),
-    h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-    h('p', { class: 'tagline' }, 'Run a wrestling territory in the 1950s.'),
+    h('div', { class: 'cover' },
+      h('p', { class: 'kicker' }, 'Official program · Beta'),
+      h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
+      h('p', { class: 'tagline' }, 'Run a wrestling territory in the 1950s.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
         h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, 'Continue'),
@@ -445,10 +446,11 @@ function replaceDialog(): HTMLElement {
       h('button', { class: 'primary danger', id: 'confirm-replace', onclick: () => { const n = chosenTerritory(); confirmReplace = false; if (n !== null) newGame(n); } }, 'Replace it and start')));
 }
 
-/** New Game (D120): the scenarios on one side, a compact setup panel on the other; stacked on a phone. */
+/** New Game (D120, D121): a list of scenarios, then one pane with the chosen scenario's detail and its setup. */
 function setupScreen(): HTMLElement[] {
   const custom = setup.seedText.trim() !== '';
   const last = lastTerritory();
+  const sc = SCENARIOS.find((x) => x.id === setup.scenarioId) ?? SCENARIOS[0]!;
   const onSeed = (e: Event) => {
     setup.seedText = (e.target as HTMLInputElement).value;
     setupError = '';
@@ -462,41 +464,49 @@ function setupScreen(): HTMLElement[] {
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game')),
     h('div', { class: 'setup-grid' },
       h('fieldset', { class: 'scenarios' }, h('legend', { class: 'label' }, 'Scenarios'),
-        SCENARIOS.map((x) => h('label', { class: `scenario-card${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
-          h('div', { class: 'row', style: 'justify-content: space-between' },
-            h('span', { class: 'row', style: 'gap: 8px' }, h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; render(); } }), h('h3', {}, x.title)),
-            h('span', { class: 'chip' }, x.badge)),
-          h('p', {}, x.description),
-          h('details', { class: 'victory' }, h('summary', {}, 'Victory conditions'), h('ul', {}, x.victory.map((v) => h('li', {}, v))))))),
-      h('div', { class: 'panel setup-panel' },
-        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Territory'), h('p', { id: 'territory-choice' }, territoryLine())),
-        h('div', { class: 'field' }, h('span', { class: 'label' }, 'Difficulty'), h('p', { id: 'difficulty' }, h('b', {}, 'Standard'), h('span', { class: 'note' }, ' · the current rules. More settings arrive once their effects are defined.'))),
-        h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' },
-          h('summary', {}, 'Advanced setup'),
-          h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
-            h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
-            h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
-            h('p', { class: 'note', id: 'seed-help' }, 'The same number always sets up the same territory, so a run can be reproduced. Leave it empty for the guided challenge.'),
-            custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
-              custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
-              last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)),
-        h('div', { class: 'row setup-actions' },
-          h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario'),
-          h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, 'Back')))))];
+        h('div', { class: 'scenario-list' }, SCENARIOS.map((x) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
+          h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; render(); } }),
+          h('span', { class: 't' }, x.title),
+          h('span', { class: 'note' }, x.badge))))),
+      h('div', { class: 'detail', 'aria-labelledby': 'scenario-title' },
+        h('div', { class: 'stack', style: 'gap: 4px' },
+          h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · October to December, year one`),
+          h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title)),
+        h('p', { class: 'lead' }, sc.description),
+        h('details', { class: 'victory' }, h('summary', {}, 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v)))),
+        h('div', { class: 'setup-rows' },
+          h('div', { class: 'setting' }, h('span', { class: 'label' }, 'Territory'),
+            h('div', { class: 'stack', style: 'gap: 6px' },
+              h('p', { id: 'territory-choice' }, territoryLine()),
+              h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' },
+                h('summary', {}, 'Advanced setup'),
+                h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
+                  h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+                  h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
+                  h('p', { class: 'note', id: 'seed-help' }, 'The same number always sets up the same territory, so a run can be reproduced. Leave it empty for the guided challenge.'),
+                  custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
+                    custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
+                    last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)))),
+          h('div', { class: 'setting' }, h('span', { class: 'label' }, 'Difficulty'),
+            h('p', { id: 'difficulty' }, h('b', {}, 'Standard'), h('span', { class: 'note' }, ' · the current rules. More settings arrive once their effects are defined.')))),
+        h('div', { class: 'setup-actions' },
+          h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, '← Back'),
+          h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario')))))];
 }
 
+/** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
 function masthead(): HTMLElement {
-  const w = game!.world, p = w.promotion;
+  const g = game!, w = g.world, p = w.promotion;
   const shown = screen === 'end' ? w.week : w.week + 1;
+  const c = calendarWeek(shown);
   return h('header', { class: 'masthead' },
-    h('div', {}, h('div', { class: 'wordmark' }, 'Pay', h('span', {}, 'off')), h('div', { class: 'promo' }, p?.name ?? 'Out of business'),
-      screen === 'play' ? h('button', { class: 'link to-menu', id: 'to-menu', onclick: () => { save(); goTitle('continue'); } }, 'Main menu (your game is saved)') : null),
+    h('div', { class: 'brand' }, h('span', { class: 'wordmark' }, 'Payoff'), h('span', { class: 'promo' }, p?.name ?? 'Out of business'), h('span', { class: 'note' }, `Territory ${w.identity.seed}`)),
     h('div', { class: 'ticker' },
-      h('div', {}, h('span', { class: 'label' }, 'Week'), h('b', {}, `${calendarWeek(shown).weekOfYear}`), h('span', { class: 'note' }, calendarWeek(shown).monthName)),
-      h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', {}, dollars(p?.cash ?? 0))),
-      h('div', {}, h('span', { class: 'label' }, 'To the tentpole'), h('b', {}, `${Math.max(0, game!.scenario.endWeek - w.week)} wk`)),
-      screen === 'play' ? nextShowLink(shown) : null),
-    screen === 'play' ? weekSteps() : null);
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub' }, `${c.monthName}${c.isTentpole ? ' · the tentpole' : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      screen === 'play' ? nextShowLink(shown) : null,
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'To the tentpole'), h('b', {}, `${Math.max(0, g.scenario.endWeek - w.week)} wk`)),
+      h('div', { class: 'stat cash' }, h('span', { class: 'label' }, 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
+    screen === 'play' ? h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, 'Main menu') : null);
 }
 
 /** The next big show, linking to the Calendar (D119 item 12). */
@@ -504,12 +514,12 @@ function nextShowLink(now: number): HTMLElement | null {
   let wk = now;
   while (wk <= game!.scenario.endWeek && !calendarWeek(wk).isBigShowWeek) wk++;
   if (wk > game!.scenario.endWeek) return null;
-  const c = calendarWeek(wk);
-  return h('div', {}, h('span', { class: 'label' }, c.isTentpole ? 'The tentpole' : 'Next big show'),
-    h('button', { class: 'link next-show', id: 'next-show', onclick: () => openFile('calendar') }, wk === now ? 'This Saturday' : `Week ${c.weekOfYear}`));
+  const c = calendarWeek(wk), town = game!.world.towns[0]?.name;
+  return h('div', { class: 'stat' }, h('span', { class: 'label' }, c.isTentpole ? 'Tentpole' : 'Next big show'),
+    h('button', { class: 'link next-show', id: 'next-show', onclick: () => openFile('calendar') }, `${wk === now ? 'This Saturday' : `Sat, week ${c.weekOfYear}`}${town ? ` · ${town}` : ''}`));
 }
 
-/** This week's steps: Office ✓ → Cards → Run, with any refusal or broken finish (D119 item 13). */
+/** This week's steps: Office › Cards › Run, with any refusal or broken finish (D119 item 13), at the head of the desk. */
 function weekSteps(): HTMLElement {
   const a = game!.answers, s = step;
   const at = s?.kind === 'decision' ? s.decision.kind : s?.kind === 'done' ? 'run' : null;
@@ -519,23 +529,23 @@ function weekSteps(): HTMLElement {
   if (Object.keys(a.refusals ?? {}).length || at === 'refusal') items.push(['Refusals', at !== 'refusal', at === 'refusal']);
   items.push(['Run', false, at === 'run']);
   return h('ol', { class: 'steps', 'aria-label': 'This week' }, items.map(([label, done, current]) =>
-    h('li', { class: done ? 'done' : current ? 'current' : '', 'aria-current': current ? 'step' : undefined }, done ? `${label} ✓` : label)));
+    h('li', { class: done ? 'done' : current ? 'current' : '', 'aria-current': current ? 'step' : undefined }, h('span', {}, done ? `${label} ✓` : label))));
 }
 
 function playScreen(): HTMLElement[] {
   const last = game!.reports.at(-1);
   return [masthead(),
-    storageWarning ? h('p', { class: 'error', role: 'alert' }, storageWarning) : null,
-    startNotice && game ? h('p', { class: 'note', role: 'status' }, startNotice) : null,
+    storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
+    startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, (['desk', 'files', 'results'] as const).map((v) =>
       h('button', { id: `view-${v}`, class: 'tab', 'aria-pressed': String(phoneView === v), onclick: () => { phoneView = v; render(); window.scrollTo({ top: 0 }); } }, v === 'desk' ? 'Desk' : v === 'files' ? 'Files' : 'Results'))),
     h('div', { class: 'layout', 'data-view': phoneView },
-      h('main', { class: 'stack' }, recap ? recapPanel(recap) : null, last ? resultsSummary(last) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
-      h('aside', { class: 'stack' }, sidePanel(), goalsPanel()))].filter((x): x is HTMLElement => x !== null);
+      h('main', {}, recap ? recapPanel(recap) : null, last ? resultsSummary(last) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
+      h('aside', {}, sidePanel(), goalsPanel()))].filter((x): x is HTMLElement => x !== null);
 }
 
 function goalsPanel(): HTMLElement {
-  return h('section', { class: 'panel' }, h('h3', {}, 'Your goals'),
+  return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals' },
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, 'A tentpole blowoff of a feud rated 4★ or better (the official rating, not the critic\'s)')),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, 'The tentpole draws 90% of the house')),
@@ -561,26 +571,27 @@ function calendarFile(): HTMLElement {
   const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
   const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
   const weeks = Array.from({ length: g.scenario.endWeek - g.scenario.startWeek + 1 }, (_, k) => g.scenario.startWeek + k);
-  return h('div', { class: 'list calendar' }, weeks.map((wk) => {
+  return h('div', { class: 'calendar' }, weeks.map((wk) => {
     const c = calendarWeek(wk), rep = g.reports.find((r) => r.week === wk);
-    const kind = c.isTentpole ? 'the tentpole' : c.isBigShowWeek ? 'big show' : null;
-    const budget = isEventBudgetWeek(c, C);
-    const gate = rep ? rep.nights.reduce((x, n) => x + n.gate, 0) : 0;
+    const kind = c.isTentpole ? 'Tentpole' : c.isBigShowWeek ? 'Big show' : isEventBudgetWeek(c, C) ? 'Budget week' : '';
+    const gate = rep ? rep.nights.reduce((x, n) => x + n.gate, 0) : 0, net = rep ? rep.cashAfter - rep.cashBefore : 0;
     const ready = c.isBigShowWeek && wk >= now ? feuds.filter((r) => r.program!.weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) : [];
+    const right = rep ? h('span', { class: 'r num' }, `${dollars(gate)} · `, h('span', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))
+      : wk === now ? h('span', { class: 'r note' }, 'This week') : ready.length ? h('span', { class: 'r note' }, `${ready.length} feud${ready.length === 1 ? '' : 's'} ready`) : h('span', {});
     const nights = rep
-      ? rep.nights.map((n) => {
-        const best = n.matches.filter((m) => m.critic !== null).sort((x, y) => (y.critic ?? 0) - (x.critic ?? 0))[0];
-        return h('li', {}, h('b', {}, `${n.day} · ${n.town}`), h('span', { class: 'note num' }, ` ${n.attendance.toLocaleString('en-US')}/${n.capacity.toLocaleString('en-US')} · ${dollars(n.gate)}`),
-          best ? h('div', { class: 'note' }, `Best: ${best.a} vs ${best.b}, ${starText(best.critic)} critic`) : null);
-      })
-      : weekNights(c).map((n) => h('li', {}, h('b', {}, `${n.day} · ${w.towns[n.townIndex]?.name ?? '?'}`), n.card === 'big' ? h('span', { class: 'note' }, ` · ${c.isTentpole ? 'the tentpole' : 'big show'}`) : h('span', { class: 'note' }, ' · loop card')));
-    return h('details', { class: `cal-week${wk === now ? ' now' : ''}${kind ? ' big' : ''}`, id: `cal-week-${wk}`, open: wk === now || (kind !== null && wk > now && wk === weeks.find((x) => x > now && calendarWeek(x).isBigShowWeek)) },
-      h('summary', {}, h('b', {}, `Week ${c.weekOfYear} · ${c.monthName}`),
-        kind ? h('span', { class: `chip${c.isTentpole ? ' mine' : ''}` }, kind) : null, budget ? h('span', { class: 'chip' }, 'budget') : null, wk === now ? h('span', { class: 'chip' }, 'this week') : null,
-        rep ? h('span', { class: 'note num' }, `gate ${dollars(gate)} · ${rep.cashAfter >= rep.cashBefore ? '+' : '−'}${dollars(Math.abs(rep.cashAfter - rep.cashBefore))}`) : null),
-      h('ul', { class: 'nights' }, nights),
-      c.isBigShowWeek && wk >= now ? h('p', { class: ready.length ? 'note good' : 'note' }, ready.length ? `Old enough to blow off by then: ${ready.map((r) => `${nameOf(r.a)} vs ${nameOf(r.b)}`).join('; ')}. ` : 'No running feud will be old enough to blow off by then. ',
-        ready.length ? h('button', { class: 'link', onclick: () => openFile('feuds') }, 'See the feuds') : null) : null);
+      ? h('table', {}, h('tr', {}, h('th', {}, 'Night'), h('th', {}, 'Best match (critic)'), h('th', { class: 'r' }, 'Seats'), h('th', { class: 'r' }, 'Gate')),
+        rep.nights.map((n) => {
+          const best = n.matches.filter((m) => m.critic !== null).sort((x, y) => (y.critic ?? 0) - (x.critic ?? 0))[0];
+          return h('tr', {}, h('td', {}, `${n.day} · ${n.town}`), h('td', { class: 'note' }, best ? [`${best.a} vs ${best.b} `, h('span', { class: 'stars' }, starText(best.critic))] : '—'),
+            h('td', { class: 'r' }, `${n.attendance.toLocaleString('en-US')}/${n.capacity.toLocaleString('en-US')}`), h('td', { class: 'r' }, dollars(n.gate)));
+        }))
+      : h('table', {}, weekNights(c).map((n) => h('tr', {}, h('td', {}, n.day), h('td', {}, w.towns[n.townIndex]?.name ?? '?'), h('td', { class: 'r note' }, n.card === 'big' ? (c.isTentpole ? 'the tentpole' : 'big show') : 'loop card'))));
+    return h('details', { class: `cal-week${wk === now ? ' now' : ''}${c.isBigShowWeek ? ' big' : ''}`, id: `cal-week-${wk}`, open: wk === now || (c.isBigShowWeek && wk > now && wk === weeks.find((x) => x > now && calendarWeek(x).isBigShowWeek)) },
+      h('summary', {}, h('b', {}, `Week ${c.weekOfYear}`), h('span', { class: 'note' }, c.monthName), h('span', { class: 'kind' }, kind), right),
+      nights,
+      c.isBigShowWeek && wk >= now ? h('div', { class: 'eligible' },
+        ready.length ? [h('span', { class: 'good' }, `Old enough to blow off by then (${ready.length}):`), ready.map((r) => h('span', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`)), h('button', { class: 'link', onclick: () => openFile('feuds') }, 'See the feuds')]
+          : h('span', { class: 'note' }, 'No running feud will be old enough to blow off by then.')) : null);
   }));
 }
 
@@ -664,7 +675,7 @@ function feudsFile(): HTMLElement {
 
 function inboxFile(): HTMLElement {
   const items = game!.reports.slice(-3).reverse().flatMap((r) => r.items);
-  return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: 'item', id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
+  return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
     : h('p', { class: 'note' }, 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
 }
 /** Open the Inbox at one item, from a broken finish's evidence (D119 item 11). */
@@ -685,8 +696,8 @@ function rosterFile(): HTMLElement {
   /** Each wrestler's running feud, from the territory's records: the other man and the feud's completed weeks. */
   const feudOf = new Map<string, string>();
   for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) {
-    feudOf.set(r.a, `vs ${nameOf(r.b)}, ${r.program.weeks} wk built`);
-    feudOf.set(r.b, `vs ${nameOf(r.a)}, ${r.program.weeks} wk built`);
+    feudOf.set(r.a, `vs ${nameOf(r.b)} (${r.program.weeks} wk)`);
+    feudOf.set(r.b, `vs ${nameOf(r.a)} (${r.program.weeks} wk)`);
   }
   /** Filter in place, so the search box keeps its caret. */
   const filter = (e: Event) => {
@@ -699,16 +710,15 @@ function rosterFile(): HTMLElement {
   return h('div', { class: 'stack' },
     h('div', { class: 'field' }, h('label', { class: 'label', for: 'roster-search' }, 'Find a wrestler'),
       h('input', { type: 'search', id: 'roster-search', placeholder: 'Ring name or real name', oninput: filter, autocomplete: 'off' }), h('span', { class: 'note', id: 'roster-count', 'aria-live': 'polite' })),
-    h('div', { class: 'list roster' }, [...desk.entries].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item', 'data-search': `${nameOf(r.id)} ${r.legalName ?? ''}`.toLowerCase() },
-      h('div', { class: 'row', style: 'gap: 8px' },
-        h('b', {}, who(r.id)),
-        r.alignment ? h('span', { class: `chip ${r.alignment}` }, r.alignment) : null,
-        r.age !== undefined ? h('span', { class: 'note' }, `age ${r.age}`) : null,
-        r.status !== 'active' ? h('span', { class: 'chip heel' }, r.status) : null),
-      r.legalName && !nameOf(r.id).includes(r.legalName) ? h('p', { class: 'note legal' }, `Real name ${r.legalName}`) : null,
-      h('p', { class: 'note' }, `ring ${grade(r.est.physicality)} · talk ${grade(r.est.storytelling)} · look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
-        r.record ? h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, ` · ${RECORD_SHORT[r.record] ?? r.record}`) : null),
-      feudOf.has(r.id) ? h('p', { class: 'note' }, `Feud: ${feudOf.get(r.id)}`) : null))),
+    h('div', { class: 'list roster' },
+      h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, 'Ring'), h('span', { title: 'Talk' }, 'Talk'), h('span', { title: 'Look' }, 'Look'), h('span', { title: 'Star power' }, 'SP')),
+      [...desk.entries].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item', 'data-search': `${nameOf(r.id)} ${r.legalName ?? ''}`.toLowerCase() },
+        h('div', { class: 'line' }, h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
+        h('p', { class: 'sub' }, [r.alignment ?? 'unsigned', r.age !== undefined ? `age ${r.age}` : null].filter(Boolean).join(' · '),
+          r.record ? [' · ', h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, RECORD_SHORT[r.record] ?? r.record)] : null,
+          r.status !== 'active' ? [' · ', h('span', { class: 'bad' }, r.status)] : null,
+          feudOf.has(r.id) ? ` · feud ${feudOf.get(r.id)}` : null),
+        r.legalName && !nameOf(r.id).includes(r.legalName) ? h('p', { class: 'sub legal' }, `Real name ${r.legalName}`) : null))),
     h('p', { class: 'note' }, 'Wrestlers are billed under their ring names; your office knows the real ones. Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked. Open a name for his file.'));
 }
 
@@ -733,7 +743,7 @@ function booksFile(): HTMLElement {
 function desk(): HTMLElement {
   const w = game!.world;
   const s = step!;
-  const head = h('div', {}, h('span', { class: 'label' }, weekLabel(w.week + 1)), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s)));
+  const head = h('div', { class: 'desk-head' }, weekSteps(), h('span', { class: 'label' }, weekLabel(w.week + 1)), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s)));
   let body: Child;
   if (s.kind === 'done') body = runWeekPanel(s.result);
   else if (s.kind === 'invalid') body = invalidPanel(s.key, s.message);
@@ -826,9 +836,9 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null): HTMLElement 
 
 function recapPanel(r: Recap): HTMLElement {
   return h('section', { class: 'panel recap', id: 'recap', 'aria-label': 'What happened while you played ahead' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h3', {}, r.rows.length ? `Played ${r.rows.length} week${r.rows.length === 1 ? '' : 's'}` : 'Play ahead'),
+    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h3', {}, r.rows.length ? `Played ${r.rows.length} week${r.rows.length === 1 ? '' : 's'}` : 'Play ahead'),
       h('button', { class: 'ghost', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')),
-    r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'Notable')),
+    r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       r.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
     h('p', { class: 'note' }, r.stop));
 }
@@ -891,9 +901,9 @@ const REFUSAL_WORDS: Record<string, string> = { pay: 'pay him', change_finish: '
 function runWeekPanel(r: TickResult): HTMLElement {
   const rows = receipt();
   return h('div', { class: 'stack' },
-    h('p', {}, `Your decisions for ${weekLabel(r.summary.calendar.week)} are in. The shows run Monday to Friday${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
+    h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run Monday to Friday${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
     rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
-      h('b', {}, x.what), ' ', h('span', { class: `chip${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'), h('div', { class: 'note' }, x.detail),
+      h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'),
       x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => answer((a) => clearKey(a, x.key)) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null,
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'run-week', onclick: () => commitWeek(r) }, 'Run the week'),
       h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over')));
@@ -935,12 +945,12 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const estSum = (r: { est: { physicality: number; storytelling: number; persona: number } }) => r.est.physicality + r.est.storytelling + r.est.persona;
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);
-  const totalLine = () => over() ? `That's ${dollars(ownerTotal(o) * 100)}, more than the ${dollars(v.cash)} you have.` : `Committed ${dollars(ownerTotal(o) * 100)} · cash left ${dollars(v.cash - ownerTotal(o) * 100)}`;
+  const totalLine = () => over() ? `${dollars(ownerTotal(o) * 100)}: more than the ${dollars(v.cash)} you have` : `${dollars(ownerTotal(o) * 100)} · leaves ${dollars(v.cash - ownerTotal(o) * 100)}`;
   /** Typing in a budget field updates the figures in place, so the Confirm button stays put for the next click. */
   const refreshBudget = () => {
     const lift = document.getElementById('lift'), sum = document.getElementById('budget-total'), btn = document.getElementById('confirm-owner') as HTMLButtonElement | null;
     if (lift) lift.textContent = `Production lifts the tentpole's matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`;
-    if (sum) { sum.textContent = totalLine(); sum.className = over() ? 'error' : 'note num'; }
+    if (sum) { sum.textContent = totalLine(); sum.className = `form-total num ${over() ? 'error' : ''}`; }
     if (btn) btn.disabled = over();
     refreshDelegation();
   };
@@ -951,32 +961,31 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const hired = o.hire ? v.pool.find((r) => r.id === o.hire) : undefined, released = o.release ? active.find((r) => r.id === o.release) : undefined;
   const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, `Cash ${dollars(v.cash)}. Your shows have taken about ${dollars(gate4)} a week at the gate lately. The office's suggestions are filled in.`),
-    h('div', { class: 'fields' },
-      h('div', { class: 'field' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
+    h('p', { class: 'note' }, `Your shows have taken about ${dollars(gate4)} a week at the gate lately. The office's suggestions are filled in.`),
+    h('div', { class: 'form' },
+      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-        h('p', { class: 'note num', id: 'price-now' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)),
-      h('div', { class: 'field' }, h('label', { class: 'label', for: 'hire' }, 'Sign a prospect'),
+        h('span', { class: 'help num', id: 'price-now' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)),
+      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'hire' }, 'Sign a prospect'),
         h('select', { id: 'hire', onchange: (e: Event) => set({ hire: (e.target as HTMLSelectElement).value || null }) },
           h('option', { value: '', selected: o.hire === null }, 'Nobody this week'),
           [...v.pool].sort((x, y) => estSum(y) - estSum(x)).map((r) => h('option', { value: r.id, selected: o.hire === r.id }, r.name ?? nameOf(r.id)))),
-        h('p', { class: 'note', id: 'hire-file' }, hired ? fileLine(hired) : `${v.pool.length} prospect${v.pool.length === 1 ? '' : 's'} waiting.`)),
-      h('div', { class: 'field' }, h('label', { class: 'label', for: 'release' }, 'Release a wrestler'),
+        h('span', { class: 'help', id: 'hire-file' }, hired ? fileLine(hired) : `${v.pool.length} prospect${v.pool.length === 1 ? '' : 's'} waiting.`)),
+      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'release' }, 'Release a wrestler'),
         h('select', { id: 'release', onchange: (e: Event) => set({ release: (e.target as HTMLSelectElement).value || null }) },
           h('option', { value: '', selected: o.release === null }, 'Nobody'),
           active.map((r) => h('option', { value: r.id, selected: o.release === r.id }, r.name ?? nameOf(r.id)))),
-        h('p', { class: 'note', id: 'release-file' }, released ? fileLine(released) : `${active.length} on the roster.`))),
-    budgetWeek ? h('div', { class: 'budget stack' },
-      h('h3', {}, 'December event budget'),
-      h('p', { class: 'note' }, 'Paid now, spent on the tentpole in week 51.'),
-      p.eventBudget ? null : h('p', { class: 'note' }, `The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve, and your spare cash is below that. You can still spend what you choose.`),
-      h('div', { class: 'fields' },
-        h('div', { class: 'field' }, h('label', { class: 'label', for: 'prod' }, 'Production $'), numberField('prod', 'Production budget in dollars', 'production')),
-        h('div', { class: 'field' }, h('label', { class: 'label', for: 'promo' }, 'Promotion $'), numberField('promo', 'Promotion budget in dollars', 'promotion'))),
-      h('p', { class: over() ? 'error' : 'note num', id: 'budget-total', 'aria-live': 'polite' }, totalLine()),
-      h('p', { class: 'note', id: 'lift' }, `Production lifts the tentpole's matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`),
-      h('p', { class: 'note' }, 'Promotion sells the night, but a sold-out building can\'t hold more, and a big promise sets a big expectation: a disappointing show costs the town\'s trust.')) : null,
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })) }, 'Confirm and review cards'),
+        h('span', { class: 'help', id: 'release-file' }, released ? fileLine(released) : `${active.length} on the roster.`)),
+      budgetWeek ? [
+        h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
+          h('p', { class: 'note' }, p.eventBudget ? 'Paid now, spent on the tentpole in week 51.' : `Paid now, spent on the tentpole in week 51. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
+        h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'prod' }, 'Production'), numberField('prod', 'Production budget in dollars', 'production'),
+          h('span', { class: 'help', id: 'lift' }, `Production lifts the tentpole's matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`)),
+        h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'promo' }, 'Promotion'), numberField('promo', 'Promotion budget in dollars', 'promotion'),
+          h('span', { class: 'help' }, 'Sells the night, up to a full house. A big promise sets a big expectation.')),
+        h('div', { class: 'form-row' }, h('span', { class: 'label' }, 'Committed'), h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite' }, totalLine()), h('span', { class: 'help num' }, `Cash on hand ${dollars(v.cash)}`)),
+      ] : null),
+    h('div', { class: 'row form-actions' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })) }, 'Confirm and review cards'),
       h('button', { class: 'ghost', id: 'reset-owner', onclick: () => { game!.draft = null; save(); render(); } }, 'Reset to the suggestions')));
 }
 
@@ -1007,14 +1016,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const timeOf = (card: Card) => {
     const used = cardMinutes(card, C), limit = showMinutes(card.kind, C);
     const ring = card.matches.reduce((a, m) => a + m.minutes, 0), promos = card.segments?.length ?? 0;
-    const text = `Running time: ${used} of ${limit} minutes (${ring} in the ring${promos ? `, ${promos} promo${promos === 1 ? '' : 's'} × ${C.PROMO_MINUTES}` : ''}). ${used > limit ? `Cut ${used - limit} minute${used - limit === 1 ? '' : 's'} to approve.` : `${limit - used} to spare.`}`;
+    const text = `${used} / ${limit} min${promos ? ` (${ring} in the ring, ${promos} promo${promos === 1 ? '' : 's'})` : ''} · ${used > limit ? `Cut ${used - limit} minute${used - limit === 1 ? '' : 's'} to approve.` : `${limit - used} to spare`}`;
     return { over: used > limit, text };
   };
   const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && timeOf(cd).over) || badMinutes.size > 0;
   /** Typing a length updates the running time and the Approve button in place (no re-render, so the field keeps focus). */
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
-    if (el) { el.textContent = badMinutes.size ? `${t.text} Fix the flagged lengths to approve.` : t.text; el.className = t.over || badMinutes.size ? 'error' : 'note'; }
+    if (el) { el.textContent = t.text; el.className = `runtime num ${t.over ? 'error' : 'note'}`; }
     const tab = document.getElementById(`${which}-tab-time`), cd = cardOf(which);
     if (tab) { tab.textContent = `${cardMinutes(cd, C)}/${showMinutes(cd.kind, C)}`; tab.className = `num${t.over ? ' bad' : ''}`; }
     for (const bid of ['approve-cards', 'approve-run']) { const b = document.getElementById(bid) as HTMLButtonElement | null; if (b) b.disabled = anyOver(); }
@@ -1071,61 +1080,70 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     return out;
   });
   const active: 'loop' | 'big' = latest().big && cardTab === 'big' ? 'big' : 'loop';
+  const SLOT_NAMES: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
+  /** A card as a lineup (D121): one row per bout with its winner, finish, minutes and blowoff; one bout opens for swaps and moves. */
   const cardEditor = (which: 'loop' | 'big') => {
     const card = cardOf(which);
     const ms = card.matches;
+    const big = which === 'big';
     const boutOf = new Map(ms.flatMap((m) => m.wrestlers.map((w) => [w, m] as const)));
-    const eligible = which === 'big' ? ms.filter((m) => (programOf(m.wrestlers[0], m.wrestlers[1])?.weeks ?? 0) >= C.BLOWOFF_MIN_WEEKS) : [];
+    const t = timeOf(card);
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
-      h('h3', {}, card.kind === 'tentpole' ? 'The tentpole · Saturday' : card.kind === 'big' ? 'Big show · Saturday' : 'The loop card · Monday to Friday'),
-      card.kind === 'tentpole' ? h('p', { class: 'note' }, 'The night\'s focus is split between the main event and the semi-final: whatever you move into those two slots gets the attention. Mark the feud you want to end tonight as the blowoff.') : null,
-      which === 'big' ? h('p', { class: 'note' }, eligible.length ? `Eligible for a blowoff tonight: ${eligible.map((m) => `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`).join('; ')}. ` : 'No feud on this card is old enough for a blowoff. ',
-        h('button', { class: 'link', id: 'to-feuds', onclick: () => openFile('feuds') }, 'See the feuds')) : null,
-      ((t) => h('p', { id: `${which}-time`, class: t.over ? 'error' : 'note', 'aria-live': 'polite' }, t.text))(timeOf(card)),
-      h('div', { class: 'bill' }, ms.map((m, i) => {
-        const slot = positionLabel(i, ms.length);
-        const [a, b] = m.wrestlers;
-        const ra = est.get(a), rb = est.get(b);
-        const prog = programOf(a, b);
-        const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
-        const id = (x: string) => `${which}-${m.id}-${x}`;
-        const open = openBout === id('');
-        const label = `${which === 'loop' ? 'Loop card' : card.kind === 'tentpole' ? 'Tentpole' : 'Big show'}, ${slot} bout`;
-        const option = (r: (typeof roster)[number], k: 0 | 1) => {
-          const from = boutOf.get(r.id);
-          return h('option', { value: r.id, selected: r.id === m.wrestlers[k] }, from && from !== m ? `${r.name} (from ${nameOf(from.wrestlers[0])} vs ${nameOf(from.wrestlers[1])})` : r.name);
-        };
-        return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
-          h('div', { class: 'slot' }, slot),
-          h('div', { class: 'versus' }, who(a), h('em', {}, 'vs'), who(b)),
-          h('div', { class: 'controls' },
-            h('label', { for: id('winner') }, 'Winner'), h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
-              [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w)))),
-            h('label', { for: id('finish') }, 'Finish'), h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, finish: (e.target as HTMLSelectElement).value as FinishType })) },
-              (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: m.finish === f }, FINISH_WORDS[f]))),
-            h('label', { for: id('minutes') }, 'Min'), h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, step: 1, style: 'width: 4.5em',
-              value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
-            h('span', { class: 'error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'whole minutes, 1 to 60'),
-            which === 'big' ? h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
-              h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
-              ' blowoff', !canBlow ? h('span', { class: 'note' }, prog ? ' (feud too young)' : ' (no feud)') : null) : null,
-            h('button', { class: 'link more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), onclick: () => { openBout = open ? null : id(''); render(); } }, open ? 'Close' : 'Swap · move · estimates')),
-          h('div', { class: 'controls extra', id: id('extra'), hidden: !open },
-            ra ? h('span', { class: `chip ${ra.alignment}` }, ra.alignment) : null, rb ? h('span', { class: `chip ${rb.alignment}` }, rb.alignment) : null,
-            prog ? h('span', { class: 'chip' }, `feud, ${prog.weeks} week${prog.weeks === 1 ? '' : 's'} built`) : null,
-            h('span', { class: 'note' }, `est. ${grade(((ra?.est.physicality ?? 50) + (rb?.est.physicality ?? 50)) / 2)} ring · heat ${(d.view.pairs.get(pairKeyOf(a, b))?.estHeat ?? 1).toFixed(2)}`),
-            h('div', { class: 'swaps' }, ([0, 1] as const).map((k) => {
-              const opts = roster.filter((r) => r.id !== m.wrestlers[1 - k]);
-              const free = opts.filter((r) => !boutOf.has(r.id) || r.id === m.wrestlers[k]), trade = opts.filter((r) => boutOf.has(r.id) && r.id !== m.wrestlers[k]);
-              return h('label', { class: 'field' }, h('span', { class: 'label' }, `Replace ${nameOf(m.wrestlers[k])}`),
-                h('select', { id: id(`swap${k}`), 'aria-label': `${label}: replace ${nameOf(m.wrestlers[k])}`, onchange: (e: Event) => swapIn(which, m.id, k, (e.target as HTMLSelectElement).value) },
-                  h('optgroup', { label: 'Available' }, free.map((r) => option(r, k))),
-                  trade.length ? h('optgroup', { label: 'Trade with another bout' }, trade.map((r) => option(r, k))) : null));
-            })),
-            h('p', { class: 'note' }, 'A trade swaps the two men between bouts; both bouts lose any blowoff.'),
-            h('button', { class: 'ghost', id: id('down'), disabled: i === 0, 'aria-label': `${label}: move down the card`, onclick: () => edit(which, (list) => swap(list, i, i - 1)) }, '↓ down'),
-            h('button', { class: 'ghost', id: id('up'), disabled: i === ms.length - 1, 'aria-label': `${label}: move up the card`, onclick: () => edit(which, (list) => swap(list, i, i + 1)) }, '↑ up')));
-      }).reverse()));
+      h('div', { class: 'card-head' },
+        h('div', { class: 'stack', style: 'gap: 2px' },
+          card.kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, card.kind === 'tentpole' ? 'The tentpole · Saturday' : 'Big show · Saturday'),
+          card.kind === 'tentpole' ? h('p', { class: 'card-note' }, 'The night\'s focus is split between the main event and the semi-final. Mark the feud to end tonight as the blowoff.') : null),
+        h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text)),
+      h('div', { class: `lineup${big ? '' : ' loop'}` },
+        h('div', { class: 'lineup-head', 'aria-hidden': 'true' }, ['Slot', 'Matchup', 'Winner', 'Finish', 'Min', big ? 'Blowoff' : null, ''].filter((x) => x !== null).map((x) => h('span', {}, x))),
+        ms.map((m, i) => {
+          const slot = positionLabel(i, ms.length);
+          const [a, b] = m.wrestlers;
+          const ra = est.get(a), rb = est.get(b);
+          const prog = programOf(a, b);
+          const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
+          const id = (x: string) => `${which}-${m.id}-${x}`;
+          const open = openBout === id('');
+          const label = `${which === 'loop' ? 'Loop card' : card.kind === 'tentpole' ? 'Tentpole' : 'Big show'}, ${slot} bout`;
+          const option = (r: (typeof roster)[number], k: 0 | 1) => {
+            const from = boutOf.get(r.id);
+            return h('option', { value: r.id, selected: r.id === m.wrestlers[k] }, from && from !== m ? `${r.name} (from ${nameOf(from.wrestlers[0])} vs ${nameOf(from.wrestlers[1])})` : r.name);
+          };
+          const heat = d.view.pairs.get(pairKeyOf(a, b))?.estHeat ?? 1;
+          return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
+            h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
+            h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), h('em', {}, 'vs'), who(b)),
+              h('div', { class: 'meta' }, [prog ? `Feud, ${prog.weeks} wk built` : null, `est. ${grade(((ra?.est.physicality ?? 50) + (rb?.est.physicality ?? 50)) / 2)} ring`, `heat ${heat.toFixed(2)}`].filter(Boolean).join(' · '))),
+            h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
+              h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
+                [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
+            h('div', { class: 'c-fin' }, h('label', { class: 'cell-label', for: id('finish') }, 'Finish'),
+              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, finish: (e.target as HTMLSelectElement).value as FinishType })) },
+                (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: m.finish === f }, FINISH_WORDS[f])))),
+            h('div', { class: 'c-min' }, h('label', { class: 'cell-label', for: id('minutes') }, 'Minutes'),
+              h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, step: 1, inputmode: 'numeric',
+                value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) })),
+            big ? h('div', { class: 'c-blow' },
+              h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
+                h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
+                h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
+              canBlow ? h('span', { class: 'badge ok' }, 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud')) : null,
+            h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, open ? 'Close' : 'Edit')),
+            h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'Whole minutes, 1 to 60.'),
+            h('div', { class: 'extra', id: id('extra'), hidden: !open },
+              h('div', { class: 'swaps' }, ([0, 1] as const).map((k) => {
+                const opts = roster.filter((r) => r.id !== m.wrestlers[1 - k]);
+                const free = opts.filter((r) => !boutOf.has(r.id) || r.id === m.wrestlers[k]), trade = opts.filter((r) => boutOf.has(r.id) && r.id !== m.wrestlers[k]);
+                return h('label', { class: 'field' }, h('span', { class: 'label' }, `Replace ${nameOf(m.wrestlers[k])}`),
+                  h('select', { id: id(`swap${k}`), 'aria-label': `${label}: replace ${nameOf(m.wrestlers[k])}`, onchange: (e: Event) => swapIn(which, m.id, k, (e.target as HTMLSelectElement).value) },
+                    h('optgroup', { label: 'Available' }, free.map((r) => option(r, k))),
+                    trade.length ? h('optgroup', { label: 'Trade with another bout' }, trade.map((r) => option(r, k))) : null));
+              })),
+              h('div', { class: 'row' },
+                h('button', { id: id('up'), disabled: i === ms.length - 1, 'aria-label': `${label}: move up the card`, onclick: () => edit(which, (list) => swap(list, i, i + 1)) }, '↑ Move up'),
+                h('button', { id: id('down'), disabled: i === 0, 'aria-label': `${label}: move down the card`, onclick: () => edit(which, (list) => swap(list, i, i - 1)) }, '↓ Move down'),
+                h('span', { class: 'note' }, 'A trade swaps the two men between bouts; a swap calls off any blowoff in both.'))));
+        }).reverse()));
   };
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
@@ -1133,13 +1151,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       `${cardName(which)} `, h('span', { id: `${which}-tab-time`, class: `num${over ? ' bad' : ''}` }, `${cardMinutes(cd, C)}/${showMinutes(cd.kind, C)}`));
   })) : null;
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, `${bookerName()} proposes ${latest().big ? 'these cards' : 'this card'}, main event first. Change winners, finishes and lengths in each row; open a bout to swap or move it. A swap calls off that bout's blowoff: a substitute can't pay off someone else's feud.`),
+    h('p', { class: 'note' }, `${bookerName()}'s proposal, main event first. Edit a row to swap or move a bout.`),
     tabs, cardEditor('loop'), latest().big ? cardEditor('big') : null,
     cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
     h('div', { class: 'actionbar', id: 'card-actions' }, cardStatus(),
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'approve-run', disabled: anyOver(), onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, 'Approve and run'),
+      h('div', { class: 'row' },
+        h('button', { class: 'link', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version'),
         h('button', { id: 'approve-cards', disabled: anyOver(), onclick: () => answer((a) => ({ ...a, cards: latest() })) }, 'Approve and review'),
-        h('button', { class: 'link', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Booker\'s version'))));
+        h('button', { class: 'primary', id: 'approve-run', disabled: anyOver(), onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, 'Approve and run'))));
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -1166,7 +1185,7 @@ function wrestlerFile(id: string): HTMLElement {
   return h('div', { class: 'stack' },
     h('h3', { id: 'dialog-title' }, name),
     r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
-    r ? h('div', { class: 'row' }, r.alignment ? h('span', { class: `chip ${r.alignment}` }, r.alignment) : null, r.status !== 'active' ? h('span', { class: 'chip heel' }, r.status) : null) : null,
+    r ? h('p', { class: 'note' }, [r.alignment ?? 'unsigned', r.status !== 'active' ? r.status : null].filter(Boolean).join(' · ')) : null,
     r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, 'He isn\'t on your books.'),
     feud ? h('p', {}, `Feud with ${nameOf(feud.a === id ? feud.b : feud.a)}: ${feud.program!.weeks} completed week${feud.program!.weeks === 1 ? '' : 's'}.`) : null,
     h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Recent results'),
@@ -1216,18 +1235,17 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const where = `${s.cardKind === 'loop' ? 'Loop card' : s.cardKind === 'tentpole' ? 'The tentpole' : 'Saturday big show'}${at >= 0 ? ` · ${positionLabel(at, card!.matches.length)}` : ''} · planned ${s.finish === 'clean' ? 'clean' : FINISH_WORDS[s.finish]} loss for ${nameOf(s.wrestlerId)}`;
   const share = s.expectedGate > 0 ? Math.round((100 * s.payoffCost) / s.expectedGate) : null;
   const options: Array<[RefusalResponse, string, string]> = [
-    ['pay', `Pay him ${dollars(s.payoffCost)}`, `He does the job as booked.${share !== null ? ` About ${share}% of what the card should draw.` : ''}`],
+    ['pay', `Pay him ${dollars(s.payoffCost)}`, `He does the job as booked.${share !== null ? ` That's ${share}% of the ${dollars(s.expectedGate)} the card should draw.` : ''}`],
     ['change_finish', 'Change the finish', `He won't take this loss; the result changes.${blowoff ? ' This calls off the blowoff, and the feud goes on.' : ''}`],
     ['threaten', 'Lean on him', 'Whether he folds depends on your standing in the dressing room and his pride.'],
     ['call_bluff', 'Call his bluff', 'Keep the finish. He may double-cross you in the ring.'],
   ];
   return h('div', { class: 'stack' },
-    h('p', { class: 'versus' }, who(s.wrestlerId), h('em', {}, 'vs'), who(s.opponentId)),
-    h('p', { class: 'label', id: 'refusal-where' }, where),
-    h('p', {}, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}. The card should draw about ${dollars(s.expectedGate)}.`),
+    h('div', {}, h('p', { class: 'versus', style: 'font-size: 17px' }, who(s.wrestlerId), h('em', {}, 'vs'), who(s.opponentId)), h('p', { class: 'note', id: 'refusal-where' }, where)),
+    h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
-      h('b', {}, label), h('span', { class: 'note' }, consequence), advice.suggests === r ? h('span', { class: 'chip' }, 'the booker\'s advice') : null))),
+      h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
     h('details', { class: 'files' }, h('summary', {}, 'Your files on both men'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
 }
 
@@ -1244,7 +1262,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const sent = effectivePlan(plan);
   const problem = checkRecoveryPlan(legal, sent);
   const w = game!.world;
-  const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ id: it.id, ...renderItem(it, directory(w)) }));
+  const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ id: it.id, channel: it.channel, ...renderItem(it, directory(w)) }));
   const record = (id: string) => ({ reliable: 'a reliable record', doubts: 'a mixed record', trouble: 'a record of trouble' })[inc.reliability[id] ?? 'doubts'];
   const day = /^W\d+-(\w+)\//.exec(inc.id)?.[1];
   // Discipline falls on every offender (I116): name them all wherever it's offered or confirmed.
@@ -1259,7 +1277,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       inc.offenders.map((id) => row([h('b', {}, 'Record'), ` · ${nameOf(id)}: ${record(id)}`], fileOn(d.view, id, inc.reliability[id]))),
       Object.entries(inc.accounts).map(([id, v]) => row([h('b', {}, 'Outside office'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, 'What another promotion\'s office said about him when asked.'))),
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
-      items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], h('p', { class: 'note' }, it.body), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
+      items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], h('div', { class: `item clip ${it.channel}` }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...plan, ...advice.plan, verify: advice.plan.verify === true }) }, 'Fill in his plan')),
@@ -1284,6 +1302,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
 const nightId = (r: WeekReport, day: string, prefix = 'night') => `${prefix}-${r.week}-${day}`;
 /** Open a night in the report and bring it into view (from the summary's incident links). */
 function showNight(id: string): void {
+  if (phoneView !== 'results' && window.matchMedia('(max-width: 860px)').matches) { phoneView = 'results'; render(); }
   const el = document.getElementById(id) as HTMLDetailsElement | null;
   if (!el) return;
   el.open = true;
@@ -1291,42 +1310,55 @@ function showNight(id: string): void {
   el.querySelector('summary')?.focus({ preventScroll: true });
 }
 
-/** Last week at a glance, above the desk (D119 item 9): cash, nights, the best match, and anything that went wrong. */
+/** Last week at a glance, one strip above the desk (D119 item 9, D121): net, seats, gate, the best match; then what went wrong. */
 function resultsSummary(r: WeekReport): HTMLElement {
   const net = r.cashAfter - r.cashBefore;
   const att = r.nights.reduce((x, n) => x + n.attendance, 0), cap = r.nights.reduce((x, n) => x + n.capacity, 0);
   const all = r.nights.flatMap((n) => n.matches.map((m) => ({ n, m })));
   const best = all.filter((x) => x.m.critic !== null).sort((x, y) => (y.m.critic ?? 0) - (x.m.critic ?? 0))[0];
   const broken = all.filter((x) => x.m.broken);
-  return h('section', { class: 'panel summary', id: 'results-summary', 'aria-label': 'Last week\'s results' },
-    h('div', { class: 'row', style: 'justify-content: space-between' }, h('div', {}, h('span', { class: 'label' }, 'Last week'), h('h3', {}, r.label.replace(/^Year \d+ · /, ''))),
-      h('b', { class: `num ${net >= 0 ? 'good' : 'bad'}` }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
-    h('p', { class: 'note num' }, `${r.nights.length} night${r.nights.length === 1 ? '' : 's'} · ${att.toLocaleString('en-US')} of ${cap.toLocaleString('en-US')} seats · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))} · cash ${dollars(r.cashAfter)}`),
-    best ? h('p', {}, h('span', { class: 'label' }, 'Best match '), `${best.m.a} vs ${best.m.b}, `, h('span', { class: 'stars' }, `${starText(best.m.critic)} critic`), ` · ${best.n.day}`) : null,
-    broken.map((x) => h('p', { class: 'error' }, '⚠ ', h('button', { class: 'link', onclick: () => showNight(nightId(r, x.n.day)) }, `${x.n.day} in ${x.n.town}: ${x.m.a} vs ${x.m.b}, broken finish`))),
-    r.feudsEnded.map((f) => h('p', { class: 'note' }, `${f.a} vs ${f.b}: ${f.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}.`)),
-    r.cancelled.length ? h('p', { class: 'error' }, `Cancelled for want of wrestlers: ${r.cancelled.join(', ')}.`) : null);
+  return h('section', { class: 'summary', id: 'results-summary', 'aria-label': 'Last week\'s results' },
+    h('div', { class: 'strip' },
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Last week'), h('b', {}, r.label.replace(/^Year \d+ · /, ''))),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Seats'), h('b', {}, `${att.toLocaleString('en-US')} / ${cap.toLocaleString('en-US')}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0)))),
+      best ? h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Best'), h('span', {}, `${best.m.a} vs ${best.m.b}`), h('span', { class: 'stars' }, starText(best.m.critic)), h('span', { class: 'note' }, `critic · ${best.n.day}`)) : null),
+    broken.map((x) => h('p', { class: 'msg bad' }, h('b', {}, 'Broken finish: '), h('button', { class: 'link', onclick: () => showNight(nightId(r, x.n.day)) }, `${x.n.day} in ${x.n.town}, ${x.m.a} vs ${x.m.b}`), '. You decide what to do about it this week.')),
+    r.feudsEnded.length ? h('p', { class: 'note' }, r.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'was blown off' : 'ended (they stopped working together)'}`).join('; '), '.') : null,
+    r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null);
 }
 
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLElement {
   const heading = final ? (r.folded ? 'The week it ended' : 'The tentpole week, with the official ratings') : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
+  const net = r.cashAfter - r.cashBefore;
+  const SLOTS: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
   return h('section', { class: 'panel report' },
-    h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, r.label)),
-    h('p', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} (${r.cashAfter >= r.cashBefore ? '+' : '−'}${dollars(Math.abs(r.cashAfter - r.cashBefore))})`),
+    h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
+      h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, r.label.replace(/^Year \d+ · /, ''))),
+      h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
     r.budget ? h('p', { class: 'note' }, `December budget committed: ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
-    r.cancelled.length ? h('p', { class: 'error' }, `Cancelled for want of wrestlers: ${r.cancelled.join(', ')}.`) : null,
-    (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
+    r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
+    h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
       const broken = n.matches.some((m) => m.broken);
-      return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: final ? n.kind !== 'loop' || broken : n.kind !== 'loop' || broken },
-        h('summary', {}, h('b', {}, `${n.day} · ${n.town}${n.kind !== 'loop' ? ` · ${n.kind === 'tentpole' ? 'THE TENTPOLE' : 'big show'}` : ''}`), ' ',
-          h('span', { class: 'num note' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')} · gate ${dollars(n.gate)}`),
-          broken ? h('span', { class: 'chip heel' }, 'broken finish') : null),
-        h('div', { class: 'scroll' }, h('table', {}, n.matches.slice().reverse().map((m) => h('tr', {},
-          h('td', { class: 'note' }, m.slot), h('td', {}, m.winner ? [whoByName(m.winner), ' over ', whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), ' vs ', whoByName(m.b)], m.blowoff ? h('span', { class: 'chip' }, 'blowoff') : null, m.broken ? h('span', { class: 'chip heel' }, 'broken finish') : null),
-          h('td', { class: 'note' }, `${FINISH_WORDS[m.finish] ?? m.finish}, ${m.minutes} min`),
-          h('td', { class: 'r stars' }, final && !r.folded ? `${starText(m.official)} official · ${starText(m.critic)} critic` : `${starText(m.critic)} critic`))))));
-    }),
-    final ? null : h('p', { class: 'note' }, 'Stars are the ringside critic\'s estimates, which can be off by a quarter or half star. The loop card runs every weeknight; open a night to see how it went there.'));
+      const sold = n.capacity > 0 && n.attendance >= n.capacity;
+      return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
+        h('summary', {}, h('span', {}, h('b', {}, `${n.day} · ${n.town}`), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? 'The tentpole' : 'Big show') : null,
+          broken ? [' ', h('span', { class: 'badge bad' }, 'Broken finish')] : null),
+          h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good' }, ' · sold out') : null),
+          h('span', { class: 'num' }, dollars(n.gate))),
+        h('div', { class: 'scroll' }, h('table', {},
+          h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
+          n.matches.slice().reverse().map((m) => h('tr', {},
+            h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
+            h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
+              m.blowoff ? [' ', h('span', { class: 'badge' }, 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, 'Broken finish')] : null),
+            h('td', { class: 'note' }, FINISH_WORDS[m.finish] ?? m.finish),
+            h('td', { class: 'r' }, m.minutes),
+            final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
+            h('td', { class: 'r stars' }, starText(m.critic)))))));
+    })),
+    final ? null : h('p', { class: 'note' }, 'Critic\'s stars can be off by a quarter or half star. The loop card runs every weeknight; open a night to see it.'));
 }
 
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
@@ -1343,13 +1375,13 @@ function endScreen(): HTMLElement[] {
     folded ? h('p', {}, `It ran out of money in ${last ? last.label.replace(/^Year \d+ · /, '') : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
     !folded && big ? h('div', { class: 'headline-stats' },
       deciding ? h('div', {}, h('span', { class: 'label' }, deciding.blowoff ? 'The blowoff' : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
-        h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)) : null,
+        h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`))) : null,
       h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, `${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}%`), h('span', { class: 'note num' }, `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`)),
       h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
     h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => newGame(seed) }, 'Replay this scenario'),
-      h('button', { id: 'main-menu', onclick: () => { clearSave(); game = null; goTitle('new-game'); } }, 'Main menu')),
+      h('button', { class: 'ghost', id: 'main-menu', onclick: () => { clearSave(); game = null; goTitle('new-game'); } }, 'Main menu')),
     h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, Standard difficulty.`)),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
