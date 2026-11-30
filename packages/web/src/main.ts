@@ -7,7 +7,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutsToMatches, buildProblem, cardSizes, completeCard, feudOptions, keptSegments, promoCount, ringMinutes, suggestBout,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, boutsToMatches, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  type BoutForecast, type HeatForecast,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
@@ -70,8 +71,8 @@ let openBout: string | null = null;
  * A card being built bout by bout (D122): slots top-down (0 is the main event), the slot being booked, how the owner is
  * picking, and what the booker said when he couldn't complete it. Kept for the session, per card, for one week.
  */
-interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string } }
-let builds: { week: number; loop?: Build; big?: Build } = { week: -1 };
+interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string } }
+let builds: { week: number; loop?: Build; big?: Build; /** The big Saturday's builder has been opened for this week (D126 F1). */ started?: boolean } = { week: -1 };
 type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 const SLOT_TITLES: Record<string, string> = { main: 'Main event', semi: 'Semi-main', third: 'Third bout', fourth: 'Fourth bout', fifth: 'Fifth bout', opener: 'Opener' };
 const slotTitle = (index: number, size: number) => SLOT_TITLES[positionLabel(size - 1 - index, size)] ?? `Bout ${index + 1}`;
@@ -84,6 +85,49 @@ function builtCardOf(d: CardsDecision, which: 'loop' | 'big', slots: readonly Bo
   const allocation = base.allocation ? Array.from({ length: n }, (_, k) => { const x = n >= 2 ? (k >= n - 2 ? 0.5 : 0) : 1; return { focus: x, production: x, hype: x }; }) : undefined;
   return { id: base.id, kind: base.kind, matches: boutsToMatches(base.id, slots), ...(base.segments ? { segments: keptSegments(base.segments, slots) } : {}), ...(allocation ? { allocation } : {}) };
 }
+/** Set while a pointer (a tap or click) picks a feud row, so the list can fold away for touch (D126 F6). */
+let tapPick = false;
+/** A forecast star value as results show stars: the nearest quarter. */
+const q4 = (x: number) => Math.round(x * 4) / 4;
+/** The booker's star forecast as a range, e.g. "2.5–3.25★" (D125 E2). */
+function starRange(f: BoutForecast): string {
+  const lo = q4(f.stars.low), hi = q4(f.stars.high);
+  return lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`;
+}
+/**
+ * The booker's forecast for the bout in top-down slot `t` of a card of `size` (D125 E2, D126 F4): this week's production
+ * dial, the card's production and hype shares, and the tentpole's occasion lift, as the match will have them.
+ */
+function forecastBout(d: CardsDecision, kind: Card['kind'], pair: readonly [string, string], t: number, size: number, minutes: number, shares?: { production: number; hype: number }): BoutForecast | null {
+  const eb = game?.world.promotion?.eventBudget;
+  const occasion = kind === 'tentpole' && eb && eb.year === d.view.calendar.year ? occasionLift(eb.production / 100, C) : 1;
+  return boutForecast(d.view, { kind, wrestlers: pair, label: positionLabel(size - 1 - t, size), minutes, matchCount: size, ...(shares ? { shares } : {}), productionDial: game?.world.promotion?.dials.production ?? 'normal', occasion }, C);
+}
+/** A built tentpole splits its production and hype between the main event and the semi-main (as `builtCardOf`). */
+const builtShares = (base: Card, t: number, size: number) => (base.allocation ? { production: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1, hype: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1 } : undefined);
+/** One of a pair's bookings this week: on the loop card (every loop night) or on Saturday's. */
+interface WeekBooking { card: 'loop' | 'big'; stars: number; finish: FinishType; blowoff: boolean }
+/** The pair's heat after the week by the booker's forecast (D125 E2), from every booking it has on the week's cards. */
+function heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: readonly WeekBooking[], segment: boolean): HeatForecast | null {
+  const nights = weekNights(d.view.calendar);
+  const each = bookings.flatMap((x) => nights.filter((n) => n.card === x.card).map((n) => ({ stars: x.stars, finish: x.finish, blowoff: x.blowoff, townId: `town-${n.townIndex}` })));
+  return heatForecast(d.view, pair[0], pair[1], each, segment, C);
+}
+/** "heat 1.90 → 2.05 ▲" for a heat forecast; "ends the feud" for a blowoff. */
+function heatLine(hf: HeatForecast | null): string | null {
+  if (!hf) return null;
+  if (hf.ends) return `heat ${hf.now.toFixed(2)} · ends the feud`;
+  const arrow = hf.after > hf.now + 0.005 ? '▲' : hf.after < hf.now - 0.005 ? '▼' : '–';
+  return `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)} ${arrow}${hf.stale ? ' (stale)' : ''}`;
+}
+/** Plain-language advice on a bout's length against the booker's recommendation (D126 F4), or null when it's fine. */
+function lengthAdvice(f: BoutForecast, minutes: number): string | null {
+  if (f.length === 'long') return `Long for this pair: they'll tire after about ${Math.floor(f.stamina)} minutes. At ${minutes} expect about ${starText(q4(f.stars.mid))}, against about ${starText(q4(f.atRecommended))} at the booker's ${f.recommended}.`;
+  if (f.length === 'short') return `Rushed: a ${minutes}-minute bout in this slot feels cut short. Expect about ${starText(q4(f.stars.mid))}, against about ${starText(q4(f.atRecommended))} at the booker's ${f.recommended}.`;
+  return null;
+}
+const FRESHNESS_WORDS = { building: 'Building', ready: 'Fresh', peaking: 'Peaking', stale: 'Going stale' } as const;
+
 /** Forget a card's flagged length fields: its lineup is being rebuilt or replaced. */
 function clearBadMinutes(which: 'loop' | 'big'): void { for (const k of [...badMinutes.keys()]) if (k.startsWith(`${which}-`)) badMinutes.delete(k); }
 const cardWord = (d: CardsDecision, which: 'loop' | 'big') => (which === 'loop' ? 'loop' : d.proposal.big?.kind === 'tentpole' ? 'tentpole' : 'Saturday');
@@ -97,7 +141,7 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
   cardsAlert = '';
   const stop = (which: 'loop' | 'big', alert: string, focus: string): null => { cardTab = which; cardsAlert = alert; focusAfter = focus; phoneView = 'desk'; return null; };
   for (const which of ['loop', 'big'] as const) {
-    if (builds[which] || (which === 'big' && !d.proposal.big)) continue;
+    if (touched(builds[which]) || (which === 'big' && !d.proposal.big)) continue;
     const bad = [...badMinutes.keys()].find((k) => k.startsWith(`${which}-`));
     if (bad) return stop(which, `The ${cardWord(d, which)} card has a length to fix first (whole minutes, 1 to 60). Nothing was handed off.`, bad);
     const cd = which === 'loop' ? base.loop : base.big!;
@@ -106,7 +150,7 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
   let cards = base;
   for (const which of ['loop', 'big'] as const) {
     const b = builds[which];
-    if (!b || (which === 'big' && !d.proposal.big)) continue;
+    if (!touched(b) || (which === 'big' && !d.proposal.big)) continue;
     const res = completeCard(assistOf(d, which), b.slots, C);
     if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; return stop(which, '', 'build-problems'); }
     cards = which === 'loop' ? { ...cards, loop: builtCardOf(d, 'loop', res.slots) } : { ...cards, big: builtCardOf(d, 'big', res.slots) };
@@ -115,7 +159,21 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
   if (s.kind === 'invalid') return stop(cardTab, `${s.message} Nothing was handed off; your cards are as you left them.`, 'cards-alert');
   return cards;
 }
-const hasBuilds = () => !!(builds.loop || builds.big) && step?.kind === 'decision' && step.decision.kind === 'cards';
+/** A build with anything booked in it; an untouched builder (opened for a big Saturday) still means the booker's card. */
+const touched = (b?: Build): b is Build => !!b && b.slots.some((x) => x !== null);
+/** The week's builds cleared, remembering that its Saturday builder was already opened (D126 F1). */
+const settled = (): typeof builds => ({ week: builds.week, ...(builds.started ? { started: true } : {}) });
+const hasBuilds = () => (touched(builds.loop) || touched(builds.big)) && step?.kind === 'decision' && step.decision.kind === 'cards';
+/**
+ * On a big-show week the Cards step opens straight into the Saturday builder at the main event, once (D126 F1); the loop
+ * card is the booker's unless the player opens it.
+ */
+function autoOpenBuilder(d: CardsDecision): void {
+  if (builds.started || builds.loop || builds.big || !d.proposal.big || game?.draft?.key === d.key) return;
+  builds.big = { slots: new Array<BoutPlan | null>(d.proposal.big.matches.length).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] };
+  builds.started = true;
+  cardTab = 'big';
+}
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | null = null;
 let lastOwnerView: OwnerView | null = null;
@@ -189,9 +247,9 @@ const pairFaces = (a: string, b: string, size = 26) => h('span', { class: 'pair-
 
 function save(): void {
   if (!game) return;
-  const live = builds.week === game.world.week + 1 && (builds.loop || builds.big);
+  const live = builds.week === game.world.week + 1 && (builds.loop || builds.big || builds.started);
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}) });
-  game.build = live ? { week: builds.week, ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
+  game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); storageWarning = ''; } catch { storageWarning = 'This browser isn\'t keeping a save, so refreshing or closing the page will lose this game.'; }
 }
@@ -217,7 +275,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
     game = saved;
     // A build in progress comes back with the save, for its own week only (I120).
     const sb = saved.build;
-    if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.loop ? { loop: { ...sb.loop, problems: [], fixes: [] } } : {}), ...(sb.big ? { big: { ...sb.big, problems: [], fixes: [] } } : {}) };
+    if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.loop ? { loop: { ...sb.loop, problems: [], fixes: [] } } : {}), ...(sb.big ? { big: { ...sb.big, problems: [], fixes: [] } } : {}) };
     screen = saved.verdict ? 'end' : 'play';
     afterChange();
     // A restored build must fit this week's card and roster (I121); one that doesn't is dropped, and the game goes on.
@@ -229,10 +287,13 @@ function resume(saved: Save & { dropped?: Dropped }): void {
         const problem = which === 'big' && !d.proposal.big ? 'there is no Saturday card this week' : buildProblem(assistOf(d, which), b.slots, C);
         if (problem) { delete builds[which]; startNotice = [startNotice, `The ${which === 'loop' ? 'loop' : 'Saturday'} card you were building couldn't be restored (${problem.replace(/\.$/, '')}), so it starts again from the booker's proposal.`].filter(Boolean).join(' '); }
       }
+      // Continue opens the card and the bout being built (D126 F2).
+      const open = sb?.tab && builds[sb.tab] ? sb.tab : builds.big ? 'big' : builds.loop ? 'loop' : null;
+      if (open) cardTab = open;
       save();
     }
     focusDesk = false;
-    focusAfter = 'desk-title'; // Continue lands on the decision's heading (D120)
+    focusAfter = builds[cardTab] && step?.kind === 'decision' && step.decision.kind === 'cards' ? 'bout-title' : 'desk-title'; // Continue lands on the decision's heading (D120), or the bout being built
     render();
   } catch (e) {
     game = null;
@@ -320,7 +381,9 @@ function afterChange(): void {
   cardsAlert = '';
   if (step.kind !== 'decision' || step.decision.kind !== 'cards') { badMinutes.clear(); cardTab = 'loop'; openBout = null; }
   if (builds.week !== game.world.week + 1) builds = { week: game.world.week + 1 };
-  if (step.kind !== 'decision' || step.decision.kind !== 'cards') { if (builds.loop || builds.big) builds = { week: game.world.week + 1 }; }
+  if (step.kind === 'decision' && step.decision.kind === 'cards') autoOpenBuilder(step.decision);
+  // A refused week keeps the builds, so going back to the cards finds them (D126 F2).
+  if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
   focusDesk = true;
   phoneView = 'desk';
 }
@@ -782,7 +845,7 @@ function feudsFile(): HTMLElement {
       h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`),
       ht !== null ? h('p', { class: 'note' }, `Heat ${ht.toFixed(2)} (the booker's estimate, week ${calendarWeek(bv!.week).weekOfYear})`) : null,
       last ? h('p', { class: 'note' }, `Last time: ${last}`) : null,
-      o.stale ? h('details', { class: 'note' }, h('summary', {}, 'Going stale'), `By December it will be ${o.atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null);
+      o.stale ? h('details', { class: 'note' }, h('summary', {}, 'Past its peak by December'), `By December it will be ${o.atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null);
   }));
 }
 
@@ -911,10 +974,10 @@ function delegationBox(): HTMLElement {
     const finish = (then: (cards: WeekCards) => void) => () => {
       const cards = completeBuilds(d, game!.draft?.key === 'cards' ? game!.draft.value as WeekCards : d.proposal);
       if (!cards) { save(); render(); return; }
-      builds = { week: builds.week };
+      builds = settled();
       then(cards);
     };
-    const discard = (then: () => void) => () => { builds = { week: builds.week }; game!.draft = null; badMinutes.clear(); then(); };
+    const discard = (then: () => void) => () => { builds = settled(); game!.draft = null; badMinutes.clear(); then(); };
     return h('div', { class: 'delegate', id: 'delegate-row' },
       h('span', { class: 'label' }, 'Or hand the rest of this week to your office'),
       h('div', { class: 'row' },
@@ -997,7 +1060,7 @@ function deskTitle(s: StepResult): string {
 function invalidPanel(key: string, message: string): HTMLElement {
   const which = key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : 'your answer to the broken finish';
   return h('div', { class: 'stack' }, h('p', { class: 'error' }, message.replace(/^tick: /, '')),
-    h('button', { id: 'change-decision', onclick: () => answer((a) => clearKey(a, key)) }, `Change ${which}`));
+    h('button', { id: 'change-decision', onclick: () => changeAnswer(key) }, `Change ${which}`));
 }
 
 function errorPanel(message: string): HTMLElement {
@@ -1005,6 +1068,20 @@ function errorPanel(message: string): HTMLElement {
     h('p', {}, 'The simulation hit a problem that none of your decisions caused. Starting the week\'s decisions over usually clears it; if it happens again, it\'s a bug worth reporting.'),
     h('p', { class: 'note num' }, message),
     h('button', { id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over'));
+}
+
+/**
+ * Take back an answer to change it. The cards come back as they were submitted, the built card included, rather than as
+ * the booker's proposal (D126 F2).
+ */
+function changeAnswer(key: string): void {
+  if (!game) return;
+  const kept = key === 'cards' ? game.answers.cards : undefined;
+  answer((a) => clearKey(a, key));
+  if (kept && step?.kind === 'decision' && step.decision.kind === 'cards' && JSON.stringify(kept) !== JSON.stringify(step.decision.proposal)) {
+    cardsNotice = 'Your cards are back as you submitted them.';
+    setDraft(step.decision.key, kept);
+  }
 }
 
 function clearKey(a: WeekAnswers, key: string): WeekAnswers {
@@ -1043,7 +1120,7 @@ function runWeekPanel(r: TickResult): HTMLElement {
     h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run Monday to Friday${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
     rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
       h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'),
-      x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => answer((a) => clearKey(a, x.key)) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null,
+      x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => changeAnswer(x.key) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null,
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'run-week', onclick: () => commitWeek(r) }, 'Run the week'),
       h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over')));
 }
@@ -1133,7 +1210,6 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
 function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const cards = draftFor<WeekCards>('cards', () => structuredClone(d.proposal) as WeekCards);
   const roster = d.view.roster;
-  const est = new Map(roster.map((r) => [r.id, r] as const));
   const programOf = (a: string, b: string) => d.view.pairs.get(pairKeyOf(a, b))?.program ?? null;
   /** The latest draft: every edit reads it, so earlier edits made without a re-render are never lost (I111). */
   const latest = (): WeekCards => (game!.draft?.key === 'cards' ? game!.draft.value as WeekCards : cards);
@@ -1160,6 +1236,43 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   };
   const anyOver = () => [latest().loop, latest().big].some((cd) => cd !== undefined && timeOf(cd).over) || badMinutes.size > 0;
   /** Typing a length updates the running time and the Approve button in place (no re-render, so the field keeps focus). */
+  /** Every booking the pair has on this week's cards as they stand, with the booker's forecast stars (D125 E2). */
+  const weekBookings = (a: string, b: string): WeekBooking[] => {
+    const out: WeekBooking[] = [];
+    for (const which of ['loop', 'big'] as const) {
+      const cd = which === 'loop' ? latest().loop : latest().big;
+      if (!cd) continue;
+      cd.matches.forEach((m, i) => {
+        if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== pairKeyOf(a, b)) return;
+        const f = forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
+        if (f) out.push({ card: which, stars: f.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
+      });
+    }
+    return out;
+  };
+  const promoFor = (a: string, b: string) => [latest().loop, latest().big].some((cd) => (cd?.segments ?? []).some((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(a, b)));
+  const boutForecastOf = (which: 'loop' | 'big', i: number): BoutForecast | null => {
+    const cd = cardOf(which), m = cd.matches[i]!;
+    return forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
+  };
+  /** A bout's forecast line in the lineup: stars, heat now → after, and a note when its length works against it. */
+  const boutMeta = (which: 'loop' | 'big', i: number): string => {
+    const m = cardOf(which).matches[i]!, [a, b] = m.wrestlers, prog = programOf(a, b), f = boutForecastOf(which, i);
+    return [prog ? `Feud, ${prog.weeks} wk` : null, f ? `est. ${starRange(f)}` : null, heatLine(heatAfter(d, m.wrestlers, weekBookings(a, b), promoFor(a, b))),
+      f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
+  };
+  /** The card's forecast: its expected best bout and average. */
+  const cardForecast = (which: 'loop' | 'big'): string => {
+    const fs = cardOf(which).matches.map((_, i) => boutForecastOf(which, i)).filter((f): f is BoutForecast => f !== null);
+    if (!fs.length) return '';
+    const best = Math.max(...fs.map((f) => f.stars.mid)), avg = fs.reduce((x, f) => x + f.stars.mid, 0) / fs.length;
+    return `The booker's forecast: best bout about ${starText(q4(best))} · average about ${starText(q4(avg))}`;
+  };
+  const refreshForecasts = (which: 'loop' | 'big') => {
+    cardOf(which).matches.forEach((m, i) => { const el = document.getElementById(`${which}-${m.id}-fc`); if (el) el.textContent = boutMeta(which, i); });
+    const el = document.getElementById(`${which}-forecast`);
+    if (el) el.textContent = cardForecast(which);
+  };
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
     if (el) { el.textContent = t.text; el.className = `runtime num ${t.over ? 'error' : 'note'}`; }
@@ -1198,6 +1311,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     el.setAttribute('aria-invalid', String(!ok));
     if (err) err.hidden = ok;
     refreshTime(which);
+    if (ok) refreshForecasts(which);
   };
   /** Swap in a wrestler: from the bench, or from another bout on this card (the two trade places). Either way the blowoff is off (D114). */
   const swapIn = (which: 'loop' | 'big', matchId: string, k: 0 | 1, id: string) => edit(which, (list) => {
@@ -1235,13 +1349,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             card.kind === 'loop' ? h('h3', { id: `${which}-card-title`, tabindex: -1 }, 'Loop card · Monday to Friday') : h('h3', { class: 'bill', id: `${which}-card-title`, tabindex: -1 }, card.kind === 'tentpole' ? 'The tentpole · Saturday' : 'Big show · Saturday'),
             h('button', { id: `build-${which}`, onclick: () => startBuild(which) }, card.kind === 'loop' ? 'Book the main event' : 'Build the card')),
           card.kind === 'tentpole' ? h('p', { class: 'card-note' }, 'The night\'s focus is split between the main event and the semi-final. Mark the feud to end tonight as the blowoff.') : null),
-        h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text)),
+        h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
+          h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
+          h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)))),
       h('div', { class: `lineup${big ? '' : ' loop'}` },
         h('div', { class: 'lineup-head', 'aria-hidden': 'true' }, ['Slot', 'Matchup', 'Winner', 'Finish', 'Min', big ? 'Blowoff' : null, ''].filter((x) => x !== null).map((x) => h('span', {}, x))),
         ms.map((m, i) => {
           const slot = positionLabel(i, ms.length);
           const [a, b] = m.wrestlers;
-          const ra = est.get(a), rb = est.get(b);
           const prog = programOf(a, b);
           const canBlow = prog !== null && prog.weeks >= C.BLOWOFF_MIN_WEEKS;
           const id = (x: string) => `${which}-${m.id}-${x}`;
@@ -1251,11 +1366,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             const from = boutOf.get(r.id);
             return h('option', { value: r.id, selected: r.id === m.wrestlers[k] }, from && from !== m ? `${r.name} (from ${nameOf(from.wrestlers[0])} vs ${nameOf(from.wrestlers[1])})` : r.name);
           };
-          const heat = d.view.pairs.get(pairKeyOf(a, b))?.estHeat ?? 1;
           return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
             h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
             h('div', { class: 'c-match' }, h('div', { class: 'versus' }, pairFaces(a, b), who(a), h('em', {}, 'vs'), who(b)),
-              h('div', { class: 'meta' }, [prog ? `Feud, ${prog.weeks} wk built` : null, `est. ${grade(((ra?.est.physicality ?? 50) + (rb?.est.physicality ?? 50)) / 2)} ring`, `heat ${heat.toFixed(2)}`].filter(Boolean).join(' · '))),
+              h('div', { class: 'meta', id: id('fc') }, boutMeta(which, i))),
             h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
                 [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
@@ -1327,16 +1441,38 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const readyLine = () => otherMin + minNow() > room ? 'Locks in, but the card fits only if some promos drop. To make room, the booker will leave out promos no one has booked yet.' : tight() ? 'Locks in. The booker will have little time left for the open bouts.' : 'Ready to lock.';
     /** The slot as it stands now: a length typed since the last render lives here, not in `cur`. */
     const live = (): BoutPlan => b.slots[b.active] ?? cur;
-    const set = (patch: BoutPlan | null, rerender = true) => { b.slots[b.active] = patch; b.problems = []; b.fixes = []; cardsAlert = ''; save(); if (rerender) render(); };
+    const set = (patch: BoutPlan | null, rerender = true) => { b.slots[b.active] = patch; b.problems = []; b.fixes = []; b.choose = false; cardsAlert = ''; save(); if (rerender) render(); };
     /** Picking a pairing fills the booker's details for it (his length, his blowoff call), which the owner then edits. */
-    const pickPair = (a: string, bb: string) => { const with_ = [...b.slots]; with_[b.active] = { wrestlers: [a, bb] }; set(suggestBout(assist, with_, b.active, C)); };
+    const pickPair = (a: string, bb: string) => {
+      const with_ = [...b.slots];
+      with_[b.active] = { wrestlers: [a, bb] };
+      // The booker fills in his details, but the feud call is the owner's to make (D126 F5).
+      const sg = suggestBout(assist, with_, b.active, C);
+      b.listOpen = !tapPick; tapPick = false;
+      if (!b.listOpen) focusAfter = 'bout-details';
+      set(sg ? { ...sg, blowoff: false, blowoffBy: 'booker' } : null);
+    };
     const feuds = feudOptions(assist, C);
     const program = cur.wrestlers ? feuds.find((f) => (f.a === cur.wrestlers![0] && f.b === cur.wrestlers![1]) || (f.a === cur.wrestlers![1] && f.b === cur.wrestlers![0])) : undefined;
+    const eligibleOf = (s: BoutPlan | null | undefined) => (s?.wrestlers ? feuds.find((f) => pairKeyOf(f.a, f.b) === pairKeyOf(s.wrestlers![0], s.wrestlers![1]))?.canBlowoff === true : false);
+    /** The booker's advice on the feud call, and why (D126 F5). */
+    const callAdvice = (): { end: boolean; why: string } | null => {
+      if (!program?.canBlowoff || !cur.wrestlers) return null;
+      const with_ = [...b.slots];
+      with_[b.active] = { ...live(), blowoff: undefined, blowoffBy: undefined };
+      const end = suggestBout(assist, with_, b.active, C)?.blowoff === true;
+      const fr = freshness(program.weeks, C);
+      const why = end
+        ? (fr === 'stale' ? `it's going stale at ${program.weeks} weeks` : fr === 'peaking' ? `it's peaking at ${program.weeks} weeks` : assist.kind === 'tentpole' ? 'December is the night to pay it off' : `it has built ${program.weeks} weeks and is ready to pay off`)
+        : (assist.kind !== 'tentpole' && fr !== 'stale' ? 'it can keep building toward December' : 'he has others to end tonight');
+      return { end, why };
+    };
     /** Why the bout can't be locked yet, or null: the reason sits beside the disabled button. */
     const whyNot = (): string | null => {
       const s = b.slots[b.active];
       if (s?.one && !s.wrestlers) return 'Pick an opponent, or let the booker suggest one.';
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a feud or two wrestlers first.';
+      if (eligibleOf(s) && s.blowoffBy !== 'owner') return 'Choose whether the feud continues or ends tonight.';
       if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
       if (otherMin + s.minutes! > hardRoom) return `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`;
       return null;
@@ -1349,9 +1485,53 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (t) { t.textContent = timeLine(); t.className = `runtime num ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
       if (y) { y.textContent = w ?? readyLine(); y.className = w ? 'note' : 'note good'; }
       if (btn) btn.disabled = w !== null;
+      document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes().filter((x): x is HTMLElement => x !== null));
+      const sum = document.getElementById('bout-summary');
+      if (sum) sum.textContent = summaryText();
+      const back = document.getElementById('minutes-booker');
+      if (back) back.hidden = b.slots[b.active]?.minutesBy !== 'owner';
       const lbl = document.getElementById('bout-minutes-label');
       if (lbl) lbl.textContent = b.slots[b.active]?.minutesBy === 'owner' ? 'Minutes (yours)' : 'Minutes (booker\'s)';
       document.getElementById('bout-minutes')?.setAttribute('aria-invalid', String(w === 'Book it in whole minutes, 1 to 60.'));
+    };
+    const base = baseCardOf(d, which);
+    /** The booker's forecast for the active bout as it stands: at the owner's length, or at the booker's (D126 F4). */
+    const activeForecast = (): { f: BoutForecast; minutes: number } | null => {
+      const s = b.slots[b.active];
+      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return null;
+      const typed = validMin(s.minutes) ? s.minutes! : undefined;
+      const f0 = forecastBout(d, base.kind, s.wrestlers, b.active, size, typed ?? 20, builtShares(base, b.active, size));
+      if (!f0) return null;
+      if (typed !== undefined) return { f: f0, minutes: typed };
+      const f = forecastBout(d, base.kind, s.wrestlers, b.active, size, f0.recommended, builtShares(base, b.active, size));
+      return f ? { f, minutes: f0.recommended } : null;
+    };
+    const forecastNodes = (): Array<HTMLElement | null> => {
+      const x = activeForecast(), s = b.slots[b.active];
+      if (!x || !s?.wrestlers) return [];
+      const { f, minutes } = x;
+      const other = (which === 'loop' ? latest().big : latest().loop);
+      const others: WeekBooking[] = [];
+      other?.matches.forEach((m, i) => {
+        if (pairKeyOf(m.wrestlers[0], m.wrestlers[1]) !== pairKeyOf(s.wrestlers![0], s.wrestlers![1])) return;
+        const g = forecastBout(d, other.kind, m.wrestlers, other.matches.length - 1 - i, other.matches.length, m.minutes, other.allocation?.[i]);
+        if (g) others.push({ card: which === 'loop' ? 'big' : 'loop', stars: g.stars.mid, finish: m.finish, blowoff: m.blowoff === true });
+      });
+      const segment = [base, other].some((cd) => (cd?.segments ?? []).some((x2) => x2.targetId !== undefined && pairKeyOf(x2.wrestlerId, x2.targetId) === pairKeyOf(s.wrestlers![0], s.wrestlers![1])));
+      const hf = heatAfter(d, s.wrestlers, [...others, { card: which, stars: f.stars.mid, finish: s.finish ?? 'clean', blowoff: s.blowoff === true }], segment);
+      const advice = lengthAdvice(f, minutes);
+      return [
+        h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
+        h('p', { class: 'note' }, `He'd book ${f.recommended} minutes here; this pair tires after about ${Math.floor(f.stamina)}.`),
+        advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
+      ];
+    };
+    const summaryText = (): string => {
+      const s = b.slots[b.active];
+      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return '';
+      const minutes = validMin(s.minutes) ? `${s.minutes} min` : 'the booker\'s length';
+      const call = eligibleOf(s) ? (s.blowoffBy === 'owner' ? (s.blowoff ? 'ends the feud' : 'the feud continues') : 'feud call to make') : programOf(s.wrestlers[0], s.wrestlers[1]) ? 'the feud continues' : null;
+      return [`${name(s.plannedWinner ?? s.wrestlers[0])} wins`, FINISH_WORDS[s.finish ?? 'clean'], minutes, call].filter(Boolean).join(' · ');
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
     const completeFirst = which === 'big' && lockedCount > 0;
@@ -1361,7 +1541,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       b.problems = []; b.fixes = [];
       const next = b.slots.findIndex((s) => !s?.locked);
       if (next < 0) { const res = completeCard(assist, b.slots, C); if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; save(); render(); return; } finishBuild(which, res.slots); return; }
-      b.active = next; focusAfter = 'bout-title'; save(); render();
+      b.active = next; b.listOpen = undefined; b.choose = !b.slots[next]; focusAfter = 'bout-title'; save(); render();
     };
     const complete = () => {
       const res = completeCard(assist, b.slots, C);
@@ -1419,28 +1599,37 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
-        h('div', { class: 'modes' },
+        b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
+          h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or hand the rest to the booker.`),
+          h('div', { class: 'row' },
+            h('button', { class: 'primary', id: 'complete-rest', onclick: complete }, ic('list', 14), `Booker completes the other ${b.slots.filter((x) => !x?.locked).length} bout${b.slots.filter((x) => !x?.locked).length === 1 ? '' : 's'}`),
+            h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
+        b.choose && !cur.wrestlers && !cur.one ? null : h('div', { class: 'modes' },
           h('button', { id: 'pick-feuds', 'aria-pressed': String(b.pick === 'feuds'), onclick: () => { b.pick = 'feuds'; save(); render(); } }, 'From feuds'),
           h('button', { id: 'pick-wrestlers', 'aria-pressed': String(b.pick === 'wrestlers'), onclick: () => { b.pick = 'wrestlers'; save(); render(); } }, 'Pick wrestlers')),
-        b.pick === 'feuds'
+        b.choose && !cur.wrestlers && !cur.one ? null : b.pick === 'feuds' && b.listOpen === false && cur.wrestlers && program
+          ? h('div', { class: 'feud-chosen row' }, pairFaces(program.a, program.b, 24), h('b', {}, `${name(program.a)} vs ${name(program.b)}`),
+            h('span', { class: 'note num' }, `${program.grade} · ${program.weeks} wk`), h('span', { class: `fresh ${freshness(program.weeks, C)}` }, FRESHNESS_WORDS[freshness(program.weeks, C)]),
+            h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; render(); } }, 'Change feud'))
+          : b.pick === 'feuds'
           ? (feuds.length ? h('fieldset', { class: 'feud-pick' }, h('legend', { class: 'visually-hidden' }, 'Running feuds'),
             h('div', { class: 'feud-head', 'aria-hidden': 'true' }, h('span', {}, 'Feud'), h('span', { class: 'r' }, 'Est. feud heat'), h('span', { class: 'r' }, 'Built'), h('span', {}, 'On this show')),
             feuds.map((f) => {
               const busy = [f.a, f.b].filter((w) => reservedBy.has(w));
               const chosen = cur.wrestlers !== undefined && program === f;
-              return h('label', { class: `feud-row${chosen ? ' chosen' : ''}${busy.length ? ' busy' : ''}`, for: `feud-${f.a}-${f.b}` },
+              return h('label', { class: `feud-row${chosen ? ' chosen' : ''}${busy.length ? ' busy' : ''}`, for: `feud-${f.a}-${f.b}`, onpointerdown: () => { tapPick = true; } },
                 h('span', { class: 'feud-name' }, h('input', { type: 'radio', name: `feud-${which}`, id: `feud-${f.a}-${f.b}`, value: `${f.a}|${f.b}`, checked: chosen, disabled: busy.length > 0, onchange: () => pickPair(f.a, f.b) }),
                   pairFaces(f.a, f.b, 24), h('b', {}, `${name(f.a)} vs ${name(f.b)}`), busy.length ? h('span', { class: 'note busy-why' }, `${busy.map((w) => `${name(w)} is in the ${slotTitle(reservedBy.get(w)!, size).toLowerCase()}`).join('; ')}`) : null),
                 h('span', { class: 'r', title: 'The booker\'s estimate of the feud\'s heat, not a match rating' }, f.grade),
-                h('span', { class: 'r num' }, `${f.weeks} wk`),
+                h('span', { class: 'r num' }, `${f.weeks} wk`, h('span', { class: `fresh ${freshness(f.weeks, C)}` }, FRESHNESS_WORDS[freshness(f.weeks, C)])),
                 h('span', {}, f.canBlowoff ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Can end tonight') : h('span', { class: 'note' }, assist.kind === 'loop' ? 'Builds this week' : `${C.BLOWOFF_MIN_WEEKS - f.weeks} more wk to end`)));
             }),
             h('p', { class: 'note' }, 'Estimated feud heat is the booker\'s read of the crowd, as a letter, not a match rating.'))
             : h('p', { class: 'note' }, 'No feuds are running. Pick two wrestlers instead.'))
           : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1))),
         cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · estimated heat ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
-        cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px' },
-          h('div', { class: 'versus face-off' }, face(cur.wrestlers[0], 44), who(cur.wrestlers[0]), h('em', {}, 'vs'), who(cur.wrestlers[1]), face(cur.wrestlers[1], 44)),
+        cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
+          h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(cur.wrestlers[0], 44), who(cur.wrestlers[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(cur.wrestlers[1]), face(cur.wrestlers[1], 44))),
           h('div', { class: 'fields finish-fields' },
             h('label', { class: 'field' }, h('span', { class: 'label' }, 'Winner'), h('select', { id: 'bout-winner', onchange: (e: Event) => set({ ...live(), plannedWinner: (e.target as HTMLSelectElement).value }) },
               cur.wrestlers.map((w) => h('option', { value: w, selected: cur.plannedWinner === w }, name(w))))),
@@ -1457,24 +1646,30 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
                 b.slots[b.active] = raw === '' && !unreadable ? { ...base, minutes: undefined, minutesBy: undefined } : { ...base, minutes: /^\d+$/.test(raw) ? Number(raw) : Number.NaN, minutesBy: 'owner' };
                 save(); refreshBout();
               } }))),
-          cur.wrestlers && cur.minutesBy === 'owner' ? h('button', { class: 'link', id: 'minutes-booker', onclick: () => {
+          cur.wrestlers ? h('button', { class: 'link', id: 'minutes-booker', hidden: cur.minutesBy !== 'owner', onclick: () => {
             const mine = { ...live(), minutes: undefined, minutesBy: undefined }, with_ = [...b.slots];
             with_[b.active] = mine;
             delete b.typed;
             focusAfter = 'bout-minutes';
             set(suggestBout(assist, with_, b.active, C) ?? mine);
           } }, 'Use the booker\'s length') : null,
-          program?.canBlowoff ? h('label', {}, h('input', { type: 'checkbox', id: 'bout-blowoff', checked: cur.blowoff === true, onchange: (e: Event) => set({ ...live(), blowoff: (e.target as HTMLInputElement).checked, blowoffBy: 'owner', ...((e.target as HTMLInputElement).checked ? { finish: live().finish ?? 'clean' } : {}) }) }), ' End the feud in this match') : null) : null,
+          program?.canBlowoff ? ((adv) => h('fieldset', { class: 'feud-call', id: 'feud-call' }, h('legend', {}, 'This feud'),
+            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-continue', checked: cur.blowoffBy === 'owner' && cur.blowoff !== true, onchange: () => set({ ...live(), blowoff: false, blowoffBy: 'owner' }) }), ' Continue the feud',
+              adv && !adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null),
+            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => set({ ...live(), blowoff: true, blowoffBy: 'owner', finish: live().finish ?? 'clean' }) }), ' End it tonight',
+              adv && adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null)))(callAdvice()) : null,
+          h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
         b.problems.length ? h('div', { class: 'msg bad', id: 'build-problems', tabindex: -1, role: 'alert' }, b.problems.map((p) => h('p', {}, p)),
           b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => doFix(f) },
             f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null,
         h('div', { class: 'builder-bar' },
           h('p', { id: `${which}-time`, class: `runtime num ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
+          cur.wrestlers ? h('p', { class: 'num', id: 'bout-summary' }, summaryText()) : null,
           h('p', { class: why ? 'note' : 'note good', id: 'lock-why' }, why ?? readyLine()),
           h('div', { class: 'row builder-actions' },
             h('button', { class: completeFirst ? '' : 'primary', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card', ic('lock', 14)),
             h('button', { id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) set(s); } }, cur.wrestlers ? 'Booker fills in the details' : cur.one ? 'Booker finds an opponent' : 'Booker suggests this bout', ic('wand', 14)),
-            h('button', { class: completeFirst ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), 'Booker completes the card')))),
+            h('button', { class: completeFirst && !(b.choose && !cur.wrestlers && !cur.one) ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), 'Booker completes the card')))),
       h('div', { class: 'row card-settings' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', ...(blocked.length ? { 'aria-describedby': 'bout-count-why' } : {}), onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
@@ -1482,7 +1677,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or edit ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first.`) : null),
         h('button', { class: 'link', id: 'use-proposal', onclick: () => { delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Use the booker\'s proposal instead')));
   };
-  const building = () => (['loop', 'big'] as const).filter((x) => builds[x] && (x === 'loop' || latest().big));
+  const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
@@ -1494,12 +1689,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
     builds[active] ? builderView(active) : cardEditor(active),
     cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
-    h('div', { class: `actionbar${building().length ? ' static' : ''}`, id: 'card-actions' },
+    h('div', { class: `actionbar${building().length || builds[active] ? ' static' : ''}`, id: 'card-actions' },
       building().length ? h('div', { class: 'row', id: 'card-status' }, h('span', { class: 'note' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`)) : cardStatus(),
       h('div', { class: 'row' },
         h('button', { class: 'link', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version'),
         h('button', { id: 'approve-cards', disabled: anyOver() || building().length > 0, onclick: () => answer((a) => ({ ...a, cards: latest() })) }, 'Approve and review'),
-        h('button', { class: building().length ? '' : 'primary', id: 'approve-run', disabled: anyOver() || building().length > 0, onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, ic('play', 15), 'Approve and run'))));
+        h('button', { class: building().length ? '' : 'primary', id: 'approve-run', disabled: anyOver() || building().length > 0, onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, ic('play', 15),
+          !latest().big && !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal) ? 'Use the booker\'s loop card and run' : 'Approve and run'))));
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -1582,7 +1778,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     ['call_bluff', 'Call his bluff', 'Keep the finish. He may double-cross you in the ring.'],
   ];
   return h('div', { class: 'stack' },
-    h('div', {}, h('p', { class: 'versus face-off' }, face(s.wrestlerId, 48), who(s.wrestlerId), h('em', {}, 'vs'), who(s.opponentId), face(s.opponentId, 48)), h('p', { class: 'note', id: 'refusal-where' }, where)),
+    h('div', {}, h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(s.wrestlerId, 48), who(s.wrestlerId)), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(s.opponentId), face(s.opponentId, 48))), h('p', { class: 'note', id: 'refusal-where' }, where)),
     h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
@@ -1693,7 +1889,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
           n.matches.slice().reverse().map((m) => h('tr', {},
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
             h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
-              m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
+              m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
+              m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, `Ran long: this pair tired after about ${m.tiredAfter} minutes, and the match paid for the other ${m.minutes - m.tiredAfter}.`) : null),
             h('td', { class: 'note' }, FINISH_WORDS[m.finish] ?? m.finish),
             h('td', { class: 'r' }, m.minutes),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
@@ -1708,7 +1905,16 @@ function endScreen(): HTMLElement[] {
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
   const big = last?.nights.find((n) => n.kind !== 'loop');
-  const deciding = big ? big.matches.find((m) => m.blowoff) ?? big.matches.at(-1) : undefined;
+  // The match the scenario judged (D126 F3): the tentpole's best blowoff by the official grade, as the goal reads it;
+  // with no blowoff booked, the main event.
+  const target = ROAD_TO_DECEMBER.blowoffStars;
+  const blowoffs = big ? big.matches.filter((m) => m.blowoff) : [];
+  const judged = blowoffs.reduce<(typeof blowoffs)[number] | undefined>((best, m) => (best === undefined || (m.official ?? -1) > (best.official ?? -1) ? m : best), undefined);
+  const deciding = judged ?? big?.matches.at(-1);
+  const howClose = !judged ? 'No blowoff was booked on the tentpole, so the goal had nothing to judge.'
+    : judged.official === null ? 'The match went unrated.'
+    : judged.official >= target ? `${judged.official > target ? `${starText(judged.official - target)} over` : 'Right on'} the ${target}★ target.`
+    : `${starText(target - judged.official)} short of the ${target}★ target.`;
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - g.scenario.startCash;
   const seed = g.world.identity.seed;
   return [masthead(), h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
@@ -1716,8 +1922,9 @@ function endScreen(): HTMLElement[] {
     folded ? h('p', {}, `It ran out of money in ${last ? last.label.replace(/^Year \d+ · /, '') : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
     !folded && deciding ? ((a, b) => a && b ? raw(bannerSvg(`end-${seed}`, { kind: big!.kind === 'tentpole' ? 'tentpole' : 'big', a: { id: a, ...portraitOpts(a) }, b: { id: b, ...portraitOpts(b) } }), 'event-banner tentpole') : null)(idByName(deciding.a), idByName(deciding.b)) : null,
     !folded && big ? h('div', { class: 'headline-stats' },
-      deciding ? h('div', {}, h('span', { class: 'label' }, deciding.blowoff ? 'The blowoff' : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
-        h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`))) : null,
+      deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
+        h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),
+        h('span', { class: `note ${judged && judged.official !== null && judged.official >= target ? 'good' : 'bad'}` }, howClose)) : null,
       h('div', {}, h('span', { class: 'label' }, 'The house'), h('b', { class: 'num' }, `${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}%`), h('span', { class: 'note num' }, `${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}`)),
       h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
     h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),

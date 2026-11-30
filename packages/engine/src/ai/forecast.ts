@@ -1,0 +1,146 @@
+/**
+ * The booker's forecasts for a bout being booked (D125 E2, D126 F4): expected stars as a range, the length he'd
+ * recommend and what a longer or shorter one costs, and the feud's heat after the week.
+ *
+ * Everything here is an estimate from what the booker knows (his grade estimates and his estimate of the heat), run
+ * through the match's own formulas. It never reads the true state and draws no random numbers, so the simulation is
+ * unchanged. The two things the booker can't see in advance (each wrestler's cooperation phase by phase, and the
+ * announcer's calls) enter as a typical factor, calibrated against simulated matches (see assist.test).
+ */
+import type { Constants } from '@payoff/constants';
+import { clamp } from '../core/numeric';
+import type { CardKind, DialLevel, FinishType } from '../model/types';
+import type { PositionLabel } from '../sim/card';
+import { alignMult, build, heatMult, qbasePair, starsFrom, tOpt, type WorkGrades } from '../match/quality';
+import { PHASE_WEIGHTS } from '../sim/phases';
+import { heatValue, heatWeek, pairKey } from '../rel/relationships';
+import type { BookerRosterEntry, BookerView } from './view';
+
+/**
+ * What the dilemma and the booth typically do to a match, as a factor on its base quality: most phases are worked
+ * cooperatively and called, with the odd competed phase or sold story. Calibrated on simulated weeks (assist.test).
+ */
+export const TYPICAL_WORK_FACTOR = 1.02;
+/** The spread the dilemma and the booth add to a match beyond its execution noise (calibrated with the factor above). */
+export const WORK_SPREAD = 0.12;
+/** The forecast range covers the middle 80% of the match noise (z = ±1.2816), widened for the booker's own estimates. */
+const Z80 = 1.2816;
+
+export interface BoutForecastInput {
+  readonly kind: CardKind;
+  readonly wrestlers: readonly [string, string];
+  readonly label: PositionLabel;
+  readonly minutes: number;
+  /** Bouts on the card (for the production and hype shares). */
+  readonly matchCount: number;
+  /** This bout's production and hype shares; even shares if omitted. */
+  readonly shares?: { readonly production: number; readonly hype: number };
+  readonly productionDial?: DialLevel;
+  /** The tentpole's occasion lift from the event budget (1 if none). */
+  readonly occasion?: number;
+}
+
+export interface BoutForecast {
+  /** Expected stars: the middle 80% range and the centre, unrounded. */
+  readonly stars: { readonly low: number; readonly mid: number; readonly high: number };
+  /** The length the booker would book: the slot's ideal length, within what the pair can work before tiring. */
+  readonly recommended: number;
+  /** About how long the pair can go before tiring (his estimate of their physicality). */
+  readonly stamina: number;
+  /** The slot's ideal length: shorter than this and the match feels rushed. */
+  readonly ideal: number;
+  /** Expected stars at the recommended length, for comparison. */
+  readonly atRecommended: number;
+  /** How this length compares: 'ok', 'short' (rushed) or 'long' (past the pair's stamina). */
+  readonly length: 'ok' | 'short' | 'long';
+}
+
+const workOf = (r: BookerRosterEntry): WorkGrades => ({ physicality: r.est.physicality, storytelling: r.est.storytelling, persona: r.est.persona });
+
+/** The pair's stamina by the booker's estimate: f_time's t_stamina = 10 + 25 × mean(Physicality)/100. */
+export function estimatedStamina(x: BookerRosterEntry, y: BookerRosterEntry): number {
+  return 10 + (25 * clamp((x.est.physicality + y.est.physicality) / 2, 0, 100)) / 100;
+}
+
+/** The booker's recommended length for a slot: its ideal length, no longer than the pair can work (whole minutes). */
+export function recommendedMinutes(x: BookerRosterEntry, y: BookerRosterEntry, label: PositionLabel): number {
+  return Math.max(1, Math.round(Math.min(tOpt(label), Math.floor(estimatedStamina(x, y)))));
+}
+
+function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry, i: BoutForecastInput, minutes: number, c: Constants): number {
+  const qb = qbasePair(workOf(x), workOf(y));
+  const raw = PHASE_WEIGHTS.reduce((a, w, k) => a + w * qb[k]!, 0) * TYPICAL_WORK_FACTOR;
+  const same = x.alignment === y.alignment;
+  const face = x.alignment === 'face' ? x : y, heel = x.alignment === 'heel' ? x : y;
+  const heat = view.pairs.get(pairKey(x.id, y.id))?.estHeat ?? 1;
+  const even = 1 / Math.max(1, i.matchCount);
+  const b = build({
+    minutes, label: i.label, meanPhysicality: (x.est.physicality + y.est.physicality) / 2,
+    production: i.shares?.production ?? even, hype: i.shares?.hype ?? even, matchCount: i.matchCount,
+    dial: i.productionDial ?? 'normal', storyAngle: false,
+  });
+  return raw * heatMult(heat, c) * alignMult(face.est.face, heel.est.heel, same) * b * (i.occasion ?? 1);
+}
+
+/** The booker's forecast for one bout. Null if either wrestler isn't on his roster. */
+export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constants): BoutForecast | null {
+  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
+  const x = byId.get(i.wrestlers[0]), y = byId.get(i.wrestlers[1]);
+  if (!x || !y) return null;
+  const M = expectedM(view, x, y, i, i.minutes, c);
+  // Match noise (§1.5) on the booker's read of their storytelling; his own estimates widen the range as his Talent
+  // Evaluation falls.
+  const s = clamp(0.8 * ((x.est.storytelling + y.est.storytelling) / 2 / 100) + 0.2 * (view.booker.matchMaking / 100), 0, 1);
+  const up = c.SIGMA_BASE * (1 - 0.6 * s), down = up * (1 + c.KAPPA * (1 - s));
+  const estimate = 0.06 * (1.1 - clamp(view.booker.talentEvaluation, 0, 100) / 100);
+  const low = starsFrom(M * (1 - Z80 * Math.hypot(down, estimate, WORK_SPREAD)), c), high = starsFrom(M * (1 + Z80 * Math.hypot(up, estimate, WORK_SPREAD)), c);
+  const recommended = recommendedMinutes(x, y, i.label);
+  const stamina = estimatedStamina(x, y), ideal = tOpt(i.label);
+  const length = i.minutes > stamina + 2 ? 'long' : i.minutes < ideal * 0.6 ? 'short' : 'ok';
+  return { stars: { low, mid: starsFrom(M, c), high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length };
+}
+
+/** One of the pair's bookings this week, with its forecast stars. */
+export interface PairBooking {
+  readonly stars: number;
+  readonly finish: FinishType;
+  readonly blowoff: boolean;
+  readonly townId: string;
+}
+
+export interface HeatForecast {
+  /** The booker's estimate of the heat now and after this week. */
+  readonly now: number;
+  readonly after: number;
+  /** A blowoff ends the feud this week. */
+  readonly ends: boolean;
+  /** The feud runs past MAX_RUN weeks this week without a blowoff: heat drains each extra week. */
+  readonly stale: boolean;
+}
+
+/**
+ * The feud's heat after the week, by the engine's own weekly update (§3.2) run on the booker's estimate of the heat
+ * and the forecast stars of every booking the pair has this week (one per loop night, plus the big show).
+ * Announcer Framing is unknown to the booker and taken as average.
+ */
+export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants): HeatForecast | null {
+  const pair = view.pairs.get(pairKey(a, b));
+  if (!pair) return null;
+  const r = heatWeek(
+    { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 },
+    view.calendar.week,
+    bookings.length || segment ? { matches: bookings.map((m) => ({ stars: m.stars, finish: m.finish, blowoff: m.blowoff, townId: m.townId })), segment } : null,
+    { longTermPlanning: view.booker.longTermPlanning, framing: 50 },
+    c,
+  );
+  return { now: pair.estHeat, after: heatValue(pair.estBase, r.heat.exponent), ends: r.blowoff, stale: r.stale };
+}
+
+/** A feud's freshness now (D126 F5): building, ready to end, peaking near its limit, or going stale past it. */
+export type Freshness = 'building' | 'ready' | 'peaking' | 'stale';
+export function freshness(weeks: number, c: Constants): Freshness {
+  if (weeks > c.MAX_RUN) return 'stale';
+  if (weeks >= c.MAX_RUN - 1) return 'peaking';
+  if (weeks >= c.BLOWOFF_MIN_WEEKS) return 'ready';
+  return 'building';
+}

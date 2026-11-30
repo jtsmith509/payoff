@@ -42,6 +42,16 @@ async function toCards(page) {
   await page.click('#confirm-owner');
   await page.waitForSelector('#approve-cards');
 }
+/** On a big-show week the Saturday builder opens by itself (D126 F1): make sure it's the one showing. */
+async function openBig(page) {
+  await page.click('#card-tab-big');
+  if (await page.$('#build-big')) await page.click('#build-big');
+  await page.waitForSelector('#bout-title');
+}
+/** An eligible feud needs the owner's call before Lock (D126 F5): continue it unless told otherwise. */
+async function callFeud(page, end = false) {
+  if (await page.$('#feud-call')) await page.click(end ? '#feud-end' : '#feud-continue');
+}
 /** Play on the office's proposals until the desk shows `week` of the year; throws if it never gets there. */
 async function playTo(page, week) {
   for (let k = 0; k < 200; k++) {
@@ -347,12 +357,15 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     const tabText = await page.textContent('#card-tab-big');
-    const loopVisible = await page.isVisible('#loop-card'), bigHidden = !(await page.isVisible('#big-card'));
+    const bigFirst = await page.isVisible('#bout-title') && !(await page.isVisible('#loop-card'));
+    await page.click('#card-tab-loop');
+    const loopVisible = await page.isVisible('#loop-card'), bigHidden = !(await page.isVisible('#bout-title'));
     await page.click('#card-tab-big');
-    const swapped = await page.isVisible('#big-card') && !(await page.isVisible('#loop-card'));
+    const swapped = await page.isVisible('#bout-title') && !(await page.isVisible('#loop-card'));
     await page.waitForTimeout(400); // let the desk's entrance animation finish
-    const bar = await page.$eval('#card-actions', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom) }; });
-    check(filesShown && /Tentpole \d+\/130/.test(tabText) && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
+    // With the builder showing, its own bar is the sticky one; the approval bar sits in the flow (D126 F6).
+    const bar = await page.$eval('.builder-bar', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom), approval: window.getComputedStyle(document.getElementById('card-actions')).position }; });
+    check(bar.approval === 'static' && filesShown && /Tentpole (\d+\/130|building)/.test(tabText) && bigFirst && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
       `phone: the header's next show opens the Calendar in Files; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify(bar)})`);
     await ctx.close();
   }
@@ -388,7 +401,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict', { timeout: 60000 });
     const end = await page.textContent('.panel.desk');
-    check(/The (blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
+    check(/The (best blowoff|blowoff|main event)/.test(end) && /The house/.test(end) && /Cash/.test(end) && !!(await page.$('#replay')) && !!(await page.$('#main-menu')), 'the end leads with the deciding match, the house and the cash, and offers Replay');
+    // The featured match is the one the goal judged, by its official grade, with how close it came (D126 F3).
+    const judged = await page.textContent('#judged-match');
+    const goal = (await page.textContent('.goals')).match(/best blowoff: ([\d.]+)★/);
+    check(!goal || (new RegExp(`${goal[1].replace('.', '\\.')}★ official`).test(judged) && /(short of|over|Right on) the 4★ target/.test(judged)), `the end features the match the goal judged, and how close it came (${judged.trim()} | ${goal?.[0]})`);
     await page.click('#replay');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     check(Number(await page.textContent('.ticker b')) === 40 && errors.length === 0, `Replay starts the same territory over at week 40 (${errors.join('; ')})`);
@@ -464,14 +481,27 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#recap');
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
-    await page.click('#card-tab-big');
-    await page.click('#build-big');
-    const atMain = await page.evaluate(() => document.activeElement?.id === 'bout-title' && document.activeElement.textContent === 'Main event');
+    await openBig(page);
+    const atMain = (await page.textContent('#bout-title')) === 'Main event';
     const grades = await page.$$eval('.feud-row', (els) => els.map((e) => e.textContent));
     const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.querySelector('input')?.id);
     await page.click('#' + feud);
+    // D126: a tap folds the feud list and brings the bout into view; the feud call is the owner's, and Lock waits for it;
+    // the booker's forecast and recommended length sit with the fields, and a long bout gets a plain warning.
+    const folded = { list: !(await page.$('.feud-pick')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => document.activeElement?.id) };
+    const callWhy = await page.textContent('#lock-why');
+    const lockWaits = await page.$eval('#lock-bout', (b) => b.disabled);
+    await page.fill('#bout-minutes', '45');
+    const longAdvice = await page.textContent('#length-advice').catch(() => '');
     await page.fill('#bout-minutes', '24');
-    if (!(await page.isChecked('#bout-blowoff'))) await page.check('#bout-blowoff');
+    const calmAgain = !(await page.$('#length-advice'));
+    await callFeud(page, true);
+    const forecast = await page.textContent('#bout-forecast');
+    const summary = await page.textContent('#bout-summary');
+    check(folded.list && folded.change && folded.focus === 'bout-details' && /Choose whether the feud continues/.test(callWhy) && lockWaits
+      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ · ends the feud/.test(forecast) && /He'd book \d+ minutes/.test(forecast) && calmAgain
+      && /wins · .* · 24 min · ends the feud/.test(summary),
+      `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
     await page.click('#lock-bout');
     const atSemi = await page.evaluate(() => document.activeElement?.textContent);
@@ -479,11 +509,14 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Walt Sutter vs Doctor Zeller.*24 min.*Blowoff/.test(lineup),
       `the main event is booked from Feuds, locked as a 24-minute blowoff, and the editor moves to the semi-main (${time}; ${atSemi})`);
     await page.click('#suggest-bout');
+    await callFeud(page);
     const semi = await page.textContent('.bout-editor .versus');
     await page.click('#lock-bout');
+    const nextStep = await page.textContent('#next-step');
+    await page.click('#book-next');
     const busy = await page.$$eval('.feud-row.busy', (els) => els.map((e) => e.textContent));
     const primary = await page.getAttribute('#complete-card', 'class');
-    check(busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
+    check(/Booker completes the other \d+ bouts/.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
       `a feud whose wrestlers are already booked says where they are; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
     await page.click('#complete-card');
     await page.waitForSelector('#big-card .bout');
@@ -558,10 +591,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#recap');
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-loop');
     await page.click('#build-loop');
-    await page.click('#card-tab-big');
-    await page.click('#build-big');
+    await openBig(page);
     await page.click('#suggest-bout');
+    await callFeud(page);
     await page.fill('#bout-minutes', '61');
     const one = (await page.$$('#bout-minutes')).length === 1 && (await page.$$('#lock-bout')).length === 1;
     const visibleWhy = await page.textContent('#lock-why');
@@ -570,6 +604,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#lock-bout');
     const focus = await page.evaluate(() => document.activeElement?.id + ':' + document.activeElement?.textContent);
     // Arrow keys move through the feud radios.
+    if (await page.$('#book-next')) await page.click('#book-next');
     const radios = await page.$$eval('.feud-row input:not(:disabled)', (els) => els.map((e) => e.id));
     await page.focus('#' + radios[0]);
     await page.keyboard.press('Space');
@@ -593,11 +628,12 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     const week = await page.textContent('.ticker b');
+    await page.click('#card-tab-loop');
     const [opener] = await loopBouts(page);
     await page.fill(`#loop-${opener}-minutes`, '61');
-    await page.click('#card-tab-big');
-    await page.click('#build-big');
+    await openBig(page);
     await page.click('#suggest-bout');
+    await callFeud(page);
     await page.fill('#bout-minutes', '24');
     await page.click('#lock-bout');
     const tries = [];
@@ -609,7 +645,14 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     }
     check(tries.every((t) => /length to fix/.test(t.alert) && t.field === '61' && t.focus === `loop-${opener}-minutes` && t.big === 24 && t.week === week),
       `delegating or playing ahead with an invalid length on the other card stops, shows it, and keeps the build (${JSON.stringify(tries)})`);
+    // A reload resumes on the Saturday bout being built, not the loop proposal (D126 F2).
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('.slots');
+    const resumed = { tab: await page.getAttribute('#card-tab-big', 'aria-pressed'), focus: await page.evaluate(() => document.activeElement?.id + ':' + document.activeElement?.textContent) };
+    check(resumed.tab === 'true' && /^bout-title:Semi-main/.test(resumed.focus), `Continue resumes on the Saturday card and the bout being built (${JSON.stringify(resumed)})`);
     // A valid length that puts the loop over its time stops the hand-off too.
+    await page.click('#card-tab-loop');
     await page.fill(`#loop-${opener}-minutes`, '8');
     const [, , , , , main] = await loopBouts(page);
     await page.fill(`#loop-${main}-minutes`, '60');
@@ -623,6 +666,13 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#run-week');
     const answers = (await saved(page)).answers.cards;
     check(answers.big.matches.at(-1).minutes === 24 && errors.length === 0, 'once the other card is put right, the hand-off completes the build and keeps its locked bout');
+    // "Change the cards" brings back the cards as submitted, the built Saturday card included (D126 F2).
+    await page.click('#revise-cards');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#card-tab-big');
+    const back = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
+    const notice = await page.textContent('body');
+    check(back[0] === '24' && /back as you submitted them/.test(notice), `Change the cards reopens the submitted cards, not the stock proposal (${back.join(',')})`);
     await ctx.close();
   }
   // Lock is held only to the promos the booked wrestlers guarantee; past the provisional allowance it warns.
@@ -688,6 +738,29 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     for (let k = 0; k < 5; k++) { await page.click('#suggest-bout'); await page.click('#lock-bout'); }
     const described = await page.getAttribute('#bout-count', 'aria-describedby');
     check(afterClear === 'slot-1' && described === 'bout-count-why', `Clear leaves focus on the cleared slot; the size menu is described by its reason (${afterClear}, ${described})`);
+    await ctx.close();
+  }
+
+  // 21. D126 on a loop week: each bout shows the booker's forecast; the untouched card's primary action is the booker's;
+  // a main event booked far past the pair's stamina is flagged, then named in the results.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    const label = await page.textContent('#approve-run');
+    const bouts = await loopBouts(page);
+    const main = bouts.at(-1);
+    const meta = await page.textContent(`#loop-${main}-fc`);
+    const cardFc = await page.textContent('#loop-forecast');
+    const spare = Number((await page.textContent('#loop-time')).match(/(\d+) to spare/)?.[1] ?? 0);
+    await page.fill(`#loop-${main}-minutes`, String(Number(await page.inputValue(`#loop-${main}-minutes`)) + spare));
+    const flagged = await page.textContent(`#loop-${main}-fc`);
+    await page.click('#approve-run');
+    await page.waitForSelector('#desk-title');
+    await page.waitForSelector('.ran-long', { timeout: 60000 }).catch(() => null);
+    const ranLong = await page.$$eval('.ran-long', (els) => els.map((e) => e.textContent));
+    check(/Use the booker's loop card and run/.test(label) && /est\. [\d.–]+★/.test(meta) && /heat [\d.]+ → [\d.]+/.test(meta) && /best bout about [\d.]+★ · average about [\d.]+★/.test(cardFc)
+      && /long for this pair \(he'd book \d+\)/.test(flagged) && ranLong.some((t) => /Ran long: this pair tired after about \d+ minutes/.test(t)) && errors.length === 0,
+      `the lineup forecasts each bout; a main event booked far past the pair's stamina is flagged, then named as running long in the results (${meta.trim()} | ${flagged.trim().slice(-40)} | ${ranLong[0] ?? 'none'})`);
     await ctx.close();
   }
 
