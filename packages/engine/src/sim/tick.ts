@@ -12,7 +12,7 @@ import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
 import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
-import { buildBuzz, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
+import { buildBuzz, eventAdjustRates, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
 import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
 import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
 import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
@@ -264,7 +264,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
       estFace: book.estimate(annId0, x.id, 'face', x.grades.face.value, framing0),
       estHeel: book.estimate(annId0, x.id, 'heel', x.grades.heel.value, framing0),
     })), faces, roster.length);
-    const billed = new Set(Object.values(wrestlers).map((x) => x.ringName ?? x.name));
+    // Every name on the territory's record is taken, a departed or retired man's included (D118): the working copy holds
+    // only the live wrestlers, so read the world's records too.
+    const billed = new Set([...Object.values(world.wrestlers), ...Object.values(wrestlers)].map((x) => x.ringName ?? x.name));
     for (const x of fresh) {
       const ringName = billedName(rng.naming, world.identity.seed, x.name, align[x.id]!, billed).display; // D118
       billed.add(ringName);
@@ -473,6 +475,24 @@ export function tick(world: World, ctx: TickContext): TickResult {
       post('event_budget', cents(-(prodB + promoB)), null, null);
       emit('event_budget', null, [ownerId], { year: cal.year, production: prodB, promotion: promoB });
     }
+  }
+  // Adjusting the committed budget [override O107]: a raise is paid in full and buys the week's raise share of effect; a
+  // cut comes off the budget and refunds the week's refund share. Both shrink toward the tentpole.
+  if (decisions.eventBudgetChange && (decisions.eventBudgetChange.production !== 0 || decisions.eventBudgetChange.promotion !== 0)) {
+    const { production: dp, promotion: dm } = decisions.eventBudgetChange;
+    const rates = eventAdjustRates(cal, c);
+    if (rates.raise === 0) throw new DecisionRejected('owner', 'owner', `tick: the event budget can only be adjusted between its commitment and the tentpole, not week ${cal.week}`);
+    if (!Number.isSafeInteger(dp) || !Number.isSafeInteger(dm)) throw new DecisionRejected('owner', 'owner', `tick: an event budget change must be whole cents, got ${dp}¢ and ${dm}¢`);
+    const base = eventBudget ?? { year: cal.year, production: cents(0), promotion: cents(0) };
+    if (base.production + dp < 0 || base.promotion + dm < 0) throw new DecisionRejected('owner', 'owner', 'tick: a cut can\'t take the event budget below nothing');
+    const paid = Math.max(0, dp) + Math.max(0, dm);
+    const refund = Math.round((Math.max(0, -dp) + Math.max(0, -dm)) * rates.refund);
+    if (paid - refund > cash) throw new DecisionRejected('owner', 'owner', `tick: the raise ${paid}¢ exceeds the cash on hand ${cash}¢`);
+    const part = (now: number, d: number) => cents(d >= 0 ? now + Math.round(d * rates.raise) : now + d);
+    eventBudget = Object.freeze({ year: cal.year, production: part(base.production, dp), promotion: part(base.promotion, dm) });
+    if (paid) post('event_budget', cents(-paid), null, null);
+    if (refund) post('event_budget', cents(refund), null, null);
+    emit('event_budget', null, [ownerId], { year: cal.year, production: eventBudget.production, promotion: eventBudget.promotion, change: { production: dp, promotion: dm }, paid, refund });
   }
   const staffIds = employees({ roster, staff: promo0.staff });
   const employed = new Set(staffIds);

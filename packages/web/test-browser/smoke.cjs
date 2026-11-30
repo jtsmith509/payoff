@@ -5,7 +5,7 @@
  * on Confirm after typing), the territory 172 setup failure, a refresh mid-decision, blocked storage, several edits that
  * must all reach the approved card, a cross-bout trade, the Feuds file at weeks 47 and 51, a damaged nested save, and
  * the newly focused heading in view on a phone (D114, I111); flagged invalid lengths, answers from another week, a second
- * campaign in the same tab, and territory 7's long feud (D117, I114).
+ * campaign in the same tab, and territory 24's long feud (D117, I114).
  */
 const { chromium } = require('playwright');
 const path = require('path');
@@ -239,7 +239,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
-  // 7. The Feuds file: which feuds can reach December at week 47, and territory 7's long feud ready at week 51.
+  // 7. The Feuds file: which feuds can reach December at week 47, and territory 24's long feud ready at week 51.
   {
     const { ctx, page } = await fresh(browser);
     await newRun(page);
@@ -254,16 +254,16 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   }
   {
     const { ctx, page } = await fresh(browser);
-    await newRun(page, 7);
+    await newRun(page, 24);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
     await page.click('#tab-feuds');
     const items = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
-    const row = items.find((t) => /Walt Sutter vs Doctor Zeller|Doctor Zeller vs \S+ Walt Sutter/.test(t)) ?? '';
-    check(/^Eligible this Saturday · 2\d completed weeks/.test(row), `week 51, territory 7: "Smilin'" Walt Sutter vs Doctor Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
+    const row = items.find((t) => /Grim Spectre vs \S+ Mike Zeller|Mike Zeller vs The Grim Spectre/.test(t)) ?? '';
+    check(/^Eligible this Saturday · 2\d completed weeks/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
     await page.click('#tab-roster');
-    const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^Doctor Zeller/.test(t)) ?? '';
-    check(/Real name Mike Zeller/.test(roster), `week 51, territory 7: the Roster file bills Doctor Zeller and gives his real name (${roster.slice(0, 120)})`);
+    const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t)) ?? '';
+    check(/Real name Otis Jansen/.test(roster), `week 51, territory 24: the Roster file bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
     await ctx.close();
   }
 
@@ -470,11 +470,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
-  // 17. Building a card bout by bout (D122), territory 7's tentpole: Walt Sutter vs Doctor Zeller from Feuds as a
+  // 17. Building a card bout by bout (D122), territory 24's tentpole: The Grim Spectre vs Mike Zeller from Feuds as a
   // 24-minute blowoff main event, lock, a suggested semi-main, lock, then the booker completes the card for approval.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await newRun(page, 7);
+    await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -485,7 +485,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await openBig(page);
     const atMain = (await page.textContent('#bout-title')) === 'Main event';
     const grades = await page.$$eval('.feud-row', (els) => els.map((e) => e.textContent));
-    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.querySelector('input')?.id);
+    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('input')?.id);
     await page.click('#' + feud);
     // D126: a tap folds the feud list and brings the bout into view; the feud call is the owner's, and Lock waits for it;
     // the booker's forecast and recommended length sit with the fields, and a long bout gets a plain warning.
@@ -512,12 +512,18 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const atSemi = await page.evaluate(() => document.activeElement?.textContent);
     const lineup = await page.textContent('.slots');
     const preview = await page.$$eval('#handoff-preview li', (els) => els.map((e) => e.textContent));
-    check(preview.length === 6 && /^Main event · .*Walt Sutter vs Doctor Zeller · .* wins, \w+ · 24 min · ends the feud · yours$/.test(preview[0]) && preview.slice(1).every((t) => /· booker$/.test(t)),
+    check(preview.length === 6 && /^Main event · .*Grim Spectre vs \S+ Mike Zeller · .* wins, \w+ · 24 min · ends the feud · yours$/.test(preview[0]) && preview.slice(1).every((t) => /· booker$/.test(t)),
       `before a hand-off, the delegation box shows exactly what the booker will book, bout by bout (${preview[0]} | ${preview[1]})`);
-    check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Walt Sutter vs Doctor Zeller.*24 min.*Blowoff/.test(lineup),
+    check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Grim Spectre vs \S+ Mike Zeller.*24 min.*Blowoff/.test(lineup),
       `the main event is booked from Feuds, locked as a 24-minute blowoff, and the editor moves to the semi-main (${time}; ${atSemi})`);
     await page.click('#suggest-bout');
     await callFeud(page);
+    // O106: a continuing feud's heat forecast depends on the finish: a clean one settles it, a DQ builds it.
+    const finishWas = await page.inputValue('#bout-finish');
+    const heatOf = async (fin) => { await page.selectOption('#bout-finish', fin); return Number(((await page.textContent('#bout-forecast')).match(/heat [\d.]+ → ([\d.]+)/) || [])[1]); };
+    const [clean, dq] = [await heatOf('clean'), await heatOf('dq')];
+    await page.selectOption('#bout-finish', finishWas);
+    check(clean > 0 && dq > clean, `the semi-main's continuing feud forecasts more heat after a DQ than after a clean finish (clean ${clean}, DQ ${dq})`);
     const semi = await page.textContent('.bout-editor .versus');
     await page.click('#lock-bout');
     const nextStep = await page.textContent('#next-step');
@@ -531,7 +537,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
     const after = await page.textContent('#big-time');
     const mins = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
-    check(/Walt Sutter/.test(rows[0]) && mins[0] === '24' && /Cut|to spare/.test(after) && !/Cut/.test(after) && !(await page.$eval('#approve-run', (b) => b.disabled)),
+    check(/Grim Spectre/.test(rows[0]) && mins[0] === '24' && /Cut|to spare/.test(after) && !/Cut/.test(after) && !(await page.$eval('#approve-run', (b) => b.disabled)),
       `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
     const mainField = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
     await page.fill('#' + mainField, '9');
@@ -808,7 +814,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // preview is the plan that gets submitted, kept fresh as lengths change; over-long typed text doesn't lose the build.
   {
     const { ctx, page } = await fresh(browser);
-    await newRun(page, 7);
+    await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -816,7 +822,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#recap');
     await page.click('#confirm-owner');
     await page.waitForSelector('#bout-title');
-    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.querySelector('input')?.id);
+    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('input')?.id);
     await page.click('#' + feud);
     await callFeud(page, true);
     await page.fill('#bout-minutes', '24');
@@ -840,7 +846,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#complete-delegate');
     await page.waitForSelector('#run-week');
     const sent = (await saved(page)).answers.cards.big.matches.at(-1);
-    check(/Walt Sutter vs Doctor Zeller · .* wins, clean · 25 min · ends the feud · yours/.test(preview[0]) && sent.minutes === 25 && sent.blowoff === true,
+    check(/Grim Spectre vs \S+ Mike Zeller · .* wins, clean · 25 min · ends the feud · yours/.test(preview[0]) && sent.minutes === 25 && sent.blowoff === true,
       `the hand-off preview follows the length as it's typed and matches what's submitted (${preview[0]} | ${sent.minutes})`);
     await ctx.close();
   }
@@ -913,14 +919,14 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   // the sidebar's compact lists with bars, chips and a sort menu.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await newRun(page, 7);
+    await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', { index: 6 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
     await page.click('#tab-feuds');
-    const side = await page.$$eval('aside .feud-list .item', (els) => els.map((e) => ({ bars: e.querySelectorAll('.bar').length, chip: !!e.querySelector('.fresh') })));
+    const side = await page.$$eval('aside .feud-list .item:has(.feud-bars)', (els) => els.map((e) => ({ bars: e.querySelectorAll('.bar').length, chip: !!e.querySelector('.fresh') })));
     await page.click('#open-feuds-board');
     await page.waitForSelector('#feuds-board');
     const all = await page.textContent('#feuds-board-count');
@@ -935,8 +941,8 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#open-feuds-board');
     const kept = await page.getAttribute('#feuds-board th[aria-sort]', 'aria-sort').catch(() => null);
     const keptCol = await page.textContent('#feuds-board th[aria-sort]').catch(() => '');
-    check(side.length > 0 && side.every((x) => x.bars === 2 && x.chip) && /^(\d+) of \1$/.test(all) && statuses.every((t) => /Can end now/.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
-      `the Feuds board sorts by any column, filters by status with a count, and remembers its sort; the sidebar shows bars and chips (${all} → ${now}; weeks ${weeks.join(',')})`);
+    check(side.length > 0 && side.length === Number(all.split(' ')[0]) && side.every((x) => x.bars === 2 && x.chip) && /^(\d+) of \1$/.test(all) && statuses.every((t) => /Can end now/.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
+      `the Feuds board sorts by any column, filters by status with a count, and remembers its sort; the sidebar shows bars and chips (${all} → ${now}; weeks ${weeks.join(',')}; side ${JSON.stringify(side)}; ${statuses.map((t) => t.slice(0, 60)).join(' / ')}; ${kept} ${keptCol})`);
     await page.keyboard.press('Escape');
     await page.click('#tab-roster');
     await page.selectOption('#roster-sort', 'name');
@@ -951,8 +957,38 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const both = await page.textContent('#roster-board-count');
     await page.fill('#roster-board-search', 'zeller');
     const found = await page.$$eval('#roster-board tbody tr', (rs) => rs.map((r) => r.textContent));
-    check(byName && /^(\d+) of \1$/.test(total) && faces !== total && both === total && found.length === 1 && /Doctor Zeller/.test(found[0]) && errors.length === 0,
+    check(byName && /^(\d+) of \1$/.test(total) && faces !== total && both === total && found.length === 1 && /Mike Zeller/.test(found[0]) && errors.length === 0,
       `the Roster board filters by side (either side widens), searches real and ring names, and counts (${total} → ${faces} → ${both}; ${found.length} found)`);
+    await ctx.close();
+  }
+
+  // 25. The December budget after it's set (D127 G4, O107): week 41's Office shows it, with this week's raise and refund
+  // rates; a $1,000 raise to production adds $900 at week 41's rate, and next week the budget stands at $3,900.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.fill('#prod', '3000');
+    await page.fill('#promo', '0');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-week, #accept-rest');
+    if (!(await page.$('#run-week'))) await page.click('#accept-rest');
+    await page.click('#run-week');
+    await page.waitForSelector('#budget-adjust', { timeout: 60000 });
+    const note = await page.textContent('#budget-adjust .note');
+    const before = await page.textContent('#adjust-total');
+    await page.fill('#prod-change', '1000');
+    const after = await page.textContent('#adjust-total');
+    check(/raise buys about 90¢/.test(note) && /refunds about 85¢/.test(note) && /Production \$3,000/.test(before) && /After: production \$3,900 .* costs \$1,000/.test(after),
+      `week 41 shows the committed budget, the week's rates, and what a raise buys (${before.trim()} | ${after.trim()})`);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-week, #accept-rest');
+    if (!(await page.$('#run-week'))) await page.click('#accept-rest');
+    await page.click('#run-week');
+    await page.waitForSelector('#budget-adjust', { timeout: 60000 });
+    const next = await page.textContent('#adjust-total');
+    const note42 = await page.textContent('#budget-adjust .note');
+    check(/Production \$3,900/.test(next) && /raise buys about 8\d¢/.test(note42) && errors.length === 0, `the raise stands the next week, when money buys a little less (${next.trim()} | ${note42.match(/raise buys about \d+¢/)})`);
     await ctx.close();
   }
 

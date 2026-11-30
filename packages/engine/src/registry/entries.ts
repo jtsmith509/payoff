@@ -28,7 +28,7 @@ import { agingEntry, devEntry } from '../dev/development';
 import { doBusinessEntry, injuryEntry, longevityEntry, loyaltyEntry, payoffEntry, prestigeEntry, starPowerEntry } from '../dev/ratings';
 import { debutAlignmentEntry } from '../ai/announcer';
 import { ownerBudgetEntry, ownerEventBudgetEntry, ownerPriceEntry } from '../ai/owner';
-import { eventPromotionEntry, occasionEntry, reputationEntry } from '../econ/event';
+import { eventAdjustEntry, eventPromotionEntry, occasionEntry, reputationEntry } from '../econ/event';
 import { bookerEntry } from '../ai/booker';
 import { recoveryPolicyEntry, refusalPolicyEntry } from '../ai/backstage';
 import { arrivalsEntry, departureEntry } from '../sim/talent';
@@ -38,7 +38,7 @@ import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/
 import { cooperationEntry } from '../match/dilemma';
 import { boothEntry, sellEntry } from '../match/booth';
 import { allocationEntry } from '../match/allocation';
-import { affinityMatchEntry, affinityWeeklyEntry, buildupEntry, coopEntry, createEntry, heatEntry, spendEntry, stalenessEntry } from '../rel/relationships';
+import { affinityMatchEntry, affinityWeeklyEntry, buildupEntry, coopEntry, createEntry, finishBuildEntry, heatEntry, spendEntry, stalenessEntry } from '../rel/relationships';
 import { bookerFindingEntry, contactAccountEntry, contactTieEntry, lockerRoomReadEntry, unjustFiringEntry } from '../info/contacts';
 import { Registry } from './registry';
 import type { AnyRegistryEntry } from './types';
@@ -52,14 +52,14 @@ const group = (...entries: unknown[]): readonly AnyRegistryEntry[] => entries as
 export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEntry[]>> = {
   '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry, beliefEntry),
   '2 Characters': group(generateEntry, deriveWrestlerEntry, agingEntry, deriveStaffEntry, startingWorldEntry),
-  '3 Relationships': group(createEntry, heatEntry, buildupEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
+  '3 Relationships': group(createEntry, heatEntry, buildupEntry, finishBuildEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
   '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry, reputationEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
-  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, ownerEventBudgetEntry, occasionEntry, eventPromotionEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, showTimeEntry, debutAlignmentEntry),
+  '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, ownerEventBudgetEntry, occasionEntry, eventPromotionEntry, eventAdjustEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, showTimeEntry, debutAlignmentEntry),
   '9 Talent Flow': group(arrivalsEntry, departureEntry, contactTieEntry, contactAccountEntry),
   '10 Scoring': group(methodBEntry),
   '12 Definitions': group(priceValidEntry),

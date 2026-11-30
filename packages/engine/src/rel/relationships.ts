@@ -202,6 +202,32 @@ export const buildupEntry = defineEntry<BuildupInput & { weeks?: number }, numbe
 
 export type ActualFinish = FinishType | 'no_contest';
 
+/**
+ * How a finish leaves an ongoing feud [override O106]: a clean finish settles a little of the score, a dirty one or a DQ
+ * leaves it unresolved and builds more. Multiplies the week's buildup (a blown finish, a no contest, counts as 1).
+ */
+export function finishBuild(f: ActualFinish, c: Constants): number {
+  return f === 'clean' ? c.FINISH_BUILD_CLEAN : f === 'dirty' ? c.FINISH_BUILD_DIRTY : f === 'dq' ? c.FINISH_BUILD_DQ : 1;
+}
+
+export const finishBuildEntry = defineEntry<{ finishes: ActualFinish[] }, number>({
+  id: 'rel.heat.finish_build',
+  specSection: '3.2',
+  description: 'In an ongoing feud the finish shapes the week\'s buildup: clean settles a little of the score, dirty or a DQ leaves it unresolved and builds more.',
+  formulaText: [
+    'finish_build = mean over the week\'s non-blowoff matches of: clean FINISH_BUILD_CLEAN · dirty FINISH_BUILD_DIRTY · DQ FINISH_BUILD_DQ · no contest 1',
+    'E += HEAT_G × (0.8 + 0.4 × LTP/100) × (1 − E/E_MAX) × chapter × finish_build × story_mult  [override O106]',
+  ].join('\n'),
+  constants: ['FINISH_BUILD_CLEAN', 'FINISH_BUILD_DIRTY', 'FINISH_BUILD_DQ'],
+  compute: ({ finishes }: { finishes: ActualFinish[] }, c: Constants) => (finishes.length ? finishes.reduce((a, f) => a + finishBuild(f, c), 0) / finishes.length : 1),
+  boundaryCases: [
+    { input: { finishes: ['clean'] }, expected: 0.9, note: 'a clean week settles a little: buildup × 0.90' },
+    { input: { finishes: ['dirty', 'dirty'] }, expected: 1.05, note: 'dirty finishes keep it unresolved: × 1.05' },
+    { input: { finishes: ['dq'] }, expected: 1.1, note: 'a DQ leaves it most unresolved: × 1.10' },
+    { input: { finishes: [] }, expected: 1, note: 'no matches (a segment only): no finish effect' },
+  ],
+});
+
 /** Finish factor (spec §4.8): clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest 0. */
 export function finishFactor(f: ActualFinish): number {
   return f === 'clean' ? 1 : f === 'dirty' ? 0.6 : f === 'dq' ? 0.3 : 0;
@@ -340,7 +366,10 @@ export function heatWeek(
     const stars = record.matches.map((m) => m.stars!);
     const avg = stars.length ? stars.reduce((x, y) => x + y, 0) / stars.length : 0;
     chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing });
-    e = buildup({ exponent: e, chapter, longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
+    const ongoing = blow ? [] : record.matches;
+    const fb = ongoing.length ? ongoing.reduce((x, m) => x + finishBuild(m.finish, c), 0) / ongoing.length : 1;
+    e = buildup({ exponent: e, chapter: chapter * fb, longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
     if (blow) reset = blowoffReset(blow.stars!, blow.finish, c);
     else {
       const ms = record.matches.filter((m) => !m.blowoff);
