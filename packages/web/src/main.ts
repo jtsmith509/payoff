@@ -7,13 +7,14 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, boutsToMatches, completeCard, feudOptions, keptSegments, ringMinutes, suggestBout,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, boutsToMatches, completeCard, feudOptions, keptSegments, ringMinutes, suggestBout,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekReport } from './report';
 import { checkSave, droppedNotice, type Dropped, type Save } from './save';
+import { bannerSvg, clippingPhotoSvg, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 const SAVE_KEY = 'payoff-road-to-december';
@@ -120,6 +121,23 @@ const starText = (s: number | null) => (s === null ? 'unrated' : `${s.toFixed(2)
 const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'DQ', no_contest: 'no contest' };
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 const bookerName = () => game!.world.characters[game!.world.promotion?.staff.booker.id ?? '']?.name ?? 'your booker';
+
+// ---- art (D124) -----------------------------------------------------------------
+
+/** Inline SVG markup in a span (icons, portraits, banners, maps: all drawn in code, see art.ts). */
+function raw(markup: string, cls: string): HTMLElement { const s = document.createElement('span'); s.className = cls; s.innerHTML = markup; return s; }
+/** An icon beside its words; decorative. */
+const ic = (name: string, size = 15) => raw(iconSvg(name, size), 'icw');
+/** What a wrestler's portrait is drawn from: his side, whether his billed name is a masked identity, his age on file. */
+function portraitOpts(id: string): PortraitOptions {
+  const w = game?.world.wrestlers[id];
+  const e = lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
+  return { alignment: w?.alignment ?? e?.alignment ?? 'face', masked: isMaskedRingName(nameOf(id)), ...(e?.age !== undefined ? { age: e.age } : {}) };
+}
+/** A wrestler's portrait, fixed by his ID. */
+const face = (id: string, size = 28) => raw(portraitSvg(id, size, portraitOpts(id)), 'pt');
+/** Two portraits, overlapped, for a pairing. */
+const pairFaces = (a: string, b: string, size = 26) => h('span', { class: 'pair-faces' }, face(a, size), face(b, size));
 
 // ---- saving ------------------------------------------------------------------
 
@@ -416,13 +434,14 @@ function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(
 function titleScreen(): HTMLElement[] {
   const saved = resumableSave();
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
+    raw(titleArtSvg(), 'title-art-wrap'),
     h('div', { class: 'cover' },
       h('p', { class: 'kicker' }, 'Official program · Beta'),
       h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
       h('p', { class: 'tagline' }, 'Own the promotion. Book the cards. Make the night pay off.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, 'Continue'),
+        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, ic('play', 16), 'Continue'),
         h('p', { class: 'note', id: 'continue-detail' }, saveCaption(saved))) : null,
       h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
     rejectedSave ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${rejectedSave}.`),
@@ -480,9 +499,11 @@ function setupScreen(): HTMLElement[] {
       h('fieldset', { class: 'scenarios' }, h('legend', { class: 'label' }, 'Scenarios'),
         h('div', { class: 'scenario-list' }, SCENARIOS.map((x) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
           h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; render(); } }),
+          raw(scenarioArtSvg(x.id), 'scenario-thumb'),
           h('span', { class: 't' }, x.title),
           h('span', { class: 'note' }, `${x.era} · ${x.badge}`))))),
       h('div', { class: 'detail', 'aria-labelledby': 'scenario-title' },
+        raw(scenarioArtSvg(sc.id), 'scenario-hero'),
         h('div', { class: 'stack', style: 'gap: 4px' },
           h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era} · ${sc.span}`),
           h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title)),
@@ -507,8 +528,8 @@ function setupScreen(): HTMLElement[] {
               h('span', {}, h('b', {}, x.title), h('span', { class: 'note' }, ` · ${x.description}`)))),
               h('p', { class: 'note' }, 'More difficulty levels arrive once their effects are defined.')))),
         h('div', { class: 'setup-actions' },
-          h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, '← Back'),
-          h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario')))))];
+          h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back'),
+          h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario', ic('forward'))))))];
 }
 
 /** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
@@ -519,11 +540,11 @@ function masthead(): HTMLElement {
   return h('header', { class: 'masthead' },
     h('div', { class: 'brand' }, h('span', { class: 'wordmark' }, 'Payoff'), h('span', { class: 'promo' }, p?.name ?? 'Out of business'), h('span', { class: 'note' }, `Territory ${w.identity.seed}`)),
     h('div', { class: 'ticker' },
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub' }, `${c.monthName}${c.isTentpole ? ' · the tentpole' : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub' }, `${c.monthName}${c.isTentpole ? ' · the tentpole' : c.isBigShowWeek ? ' · big show week' : ''}`)),
       screen === 'play' ? nextShowLink(shown) : null,
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'To the tentpole'), h('b', {}, `${Math.max(0, g.scenario.endWeek - w.week)} wk`)),
-      h('div', { class: 'stat cash' }, h('span', { class: 'label' }, 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
-    screen === 'play' ? h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, 'Main menu') : null);
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), 'To the tentpole'), h('b', {}, `${Math.max(0, g.scenario.endWeek - w.week)} wk`)),
+      h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
+    screen === 'play' ? h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, ic('home'), 'Main menu') : null);
 }
 
 /** The next big show, linking to the Calendar (D119 item 12). */
@@ -532,7 +553,7 @@ function nextShowLink(now: number): HTMLElement | null {
   while (wk <= game!.scenario.endWeek && !calendarWeek(wk).isBigShowWeek) wk++;
   if (wk > game!.scenario.endWeek) return null;
   const c = calendarWeek(wk), town = game!.world.towns[0]?.name;
-  return h('div', { class: 'stat' }, h('span', { class: 'label' }, c.isTentpole ? 'Tentpole' : 'Next big show'),
+  return h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), c.isTentpole ? 'Tentpole' : 'Next big show'),
     h('button', { class: 'link next-show', id: 'next-show', onclick: () => openFile('calendar') }, `${wk === now ? 'This Saturday' : `Sat, week ${c.weekOfYear}`}${town ? ` · ${town}` : ''}`));
 }
 
@@ -545,8 +566,9 @@ function weekSteps(): HTMLElement {
   items.push(['Office', !!a.owner, at === 'owner'], ['Cards', !!a.cards, at === 'cards']);
   if (Object.keys(a.refusals ?? {}).length || at === 'refusal') items.push(['Refusals', at !== 'refusal', at === 'refusal']);
   items.push(['Run', false, at === 'run']);
+  const STEP_ICONS: Record<string, string> = { 'Broken finish': 'alert', Office: 'desk', Cards: 'ticket', Refusals: 'hand', Run: 'play' };
   return h('ol', { class: 'steps', 'aria-label': 'This week' }, items.map(([label, done, current]) =>
-    h('li', { class: done ? 'done' : current ? 'current' : '', 'aria-current': current ? 'step' : undefined }, h('span', {}, done ? `${label} ✓` : label))));
+    h('li', { class: done ? 'done' : current ? 'current' : '', 'aria-current': current ? 'step' : undefined }, ic(STEP_ICONS[label] ?? 'play', 13), h('span', {}, done ? `${label} ✓` : label))));
 }
 
 function playScreen(): HTMLElement[] {
@@ -555,7 +577,7 @@ function playScreen(): HTMLElement[] {
     storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, (['desk', 'files', 'results'] as const).map((v) =>
-      h('button', { id: `view-${v}`, class: 'tab', 'aria-pressed': String(phoneView === v), onclick: () => { phoneView = v; render(); window.scrollTo({ top: 0 }); } }, v === 'desk' ? 'Desk' : v === 'files' ? 'Files' : 'Results'))),
+      h('button', { id: `view-${v}`, class: 'tab', 'aria-pressed': String(phoneView === v), onclick: () => { phoneView = v; render(); window.scrollTo({ top: 0 }); } }, ic(v === 'desk' ? 'desk' : v === 'files' ? 'files' : 'results'), v === 'desk' ? 'Desk' : v === 'files' ? 'Files' : 'Results'))),
     h('div', { class: 'layout', 'data-view': phoneView },
       h('main', {}, recap ? recapPanel(recap) : null, last ? resultsSummary(last) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
       h('aside', {}, sidePanel(), goalsPanel()))].filter((x): x is HTMLElement => x !== null);
@@ -572,7 +594,8 @@ function goalsPanel(): HTMLElement {
 // ---- side files ---------------------------------------------------------------------
 
 function sidePanel(): HTMLElement {
-  const tab = (id: typeof sideTab, label: string) => h('button', { id: `tab-${id}`, 'aria-pressed': String(sideTab === id), class: sideTab === id ? 'tab on' : 'tab', onclick: () => { sideTab = id; render(); } }, label);
+  const TAB_ICONS: Record<string, string> = { calendar: 'calendar', feuds: 'feuds', inbox: 'inbox', roster: 'roster', books: 'books' };
+  const tab = (id: typeof sideTab, label: string) => h('button', { id: `tab-${id}`, 'aria-pressed': String(sideTab === id), class: sideTab === id ? 'tab on' : 'tab', onclick: () => { sideTab = id; render(); } }, ic(TAB_ICONS[id]!, 14), label);
   const body = sideTab === 'calendar' ? calendarFile() : sideTab === 'feuds' ? feudsFile() : sideTab === 'inbox' ? inboxFile() : sideTab === 'roster' ? rosterFile() : booksFile();
   return h('section', { class: 'panel files-panel', 'aria-label': 'Files' }, h('div', { class: 'tabs' }, tab('calendar', 'Calendar'), tab('feuds', 'Feuds'), tab('inbox', 'Inbox'), tab('roster', 'Roster'), tab('books', 'Books')), body);
 }
@@ -588,7 +611,13 @@ function calendarFile(): HTMLElement {
   const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
   const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
   const weeks = Array.from({ length: g.scenario.endWeek - g.scenario.startWeek + 1 }, (_, k) => g.scenario.startWeek + k);
-  return h('div', { class: 'calendar' }, weeks.map((wk) => {
+  const thisWeek = weekNights(calendarWeek(now));
+  const map = raw(mapSvg(`${w.identity.seed}`, w.towns.map((t, k) => {
+    const night = thisWeek.find((n) => n.townIndex === k);
+    return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(now).isTentpole ? 'tentpole' : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
+  })), 'territory-map');
+  const venueOf = (town: string) => { const t = w.towns.find((x) => x.name === town); return t ? raw(venueSvg(t.capacity, `${t.name}: ${t.capacity.toLocaleString('en-US')} seats`), 'venue') : null; };
+  return h('div', { class: 'calendar' }, h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population; the loop runs in order of the dashes${thisWeek.some((n) => n.card === 'big') ? '. The ringed town hosts Saturday\'s show' : ''}.`)), weeks.map((wk) => {
     const c = calendarWeek(wk), rep = g.reports.find((r) => r.week === wk);
     const kind = c.isTentpole ? 'Tentpole' : c.isBigShowWeek ? 'Big show' : isEventBudgetWeek(c, C) ? 'Budget week' : '';
     const gate = rep ? rep.nights.reduce((x, n) => x + n.gate, 0) : 0, net = rep ? rep.cashAfter - rep.cashBefore : 0;
@@ -599,10 +628,10 @@ function calendarFile(): HTMLElement {
       ? h('table', {}, h('tr', {}, h('th', {}, 'Night'), h('th', {}, 'Best match (critic)'), h('th', { class: 'r' }, 'Seats'), h('th', { class: 'r' }, 'Gate')),
         rep.nights.map((n) => {
           const best = n.matches.filter((m) => m.critic !== null).sort((x, y) => (y.critic ?? 0) - (x.critic ?? 0))[0];
-          return h('tr', {}, h('td', {}, `${n.day} · ${n.town}`), h('td', { class: 'note' }, best ? [`${best.a} vs ${best.b} `, h('span', { class: 'stars' }, starText(best.critic))] : '—'),
+          return h('tr', {}, h('td', { class: 'with-venue' }, venueOf(n.town), `${n.day} · ${n.town}`), h('td', { class: 'note' }, best ? [`${best.a} vs ${best.b} `, h('span', { class: 'stars' }, starText(best.critic))] : '—'),
             h('td', { class: 'r' }, `${n.attendance.toLocaleString('en-US')}/${n.capacity.toLocaleString('en-US')}`), h('td', { class: 'r' }, dollars(n.gate)));
         }))
-      : h('table', {}, weekNights(c).map((n) => h('tr', {}, h('td', {}, n.day), h('td', {}, w.towns[n.townIndex]?.name ?? '?'), h('td', { class: 'r note' }, n.card === 'big' ? (c.isTentpole ? 'the tentpole' : 'big show') : 'loop card'))));
+      : h('table', {}, weekNights(c).map((n) => h('tr', {}, h('td', {}, n.day), h('td', { class: 'with-venue' }, venueOf(w.towns[n.townIndex]?.name ?? ''), w.towns[n.townIndex]?.name ?? '?'), h('td', { class: 'r note' }, n.card === 'big' ? (c.isTentpole ? 'the tentpole' : 'big show') : 'loop card'))));
     return h('details', { class: `cal-week${wk === now ? ' now' : ''}${c.isBigShowWeek ? ' big' : ''}`, id: `cal-week-${wk}`, open: wk === now || (c.isBigShowWeek && wk > now && wk === weeks.find((x) => x > now && calendarWeek(x).isBigShowWeek)) },
       h('summary', {}, h('b', {}, `Week ${c.weekOfYear}`), h('span', { class: 'note' }, c.monthName), h('span', { class: 'kind' }, kind), right),
       nights,
@@ -690,9 +719,13 @@ function feudsFile(): HTMLElement {
   }));
 }
 
+const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office_memo: 'memo', phone_call: 'phone' };
+/** A clipping's photo of its subjects, for a sports-page item (D124). */
+const clipPhoto = (it: { id?: string; channel?: string; subjects?: readonly string[] }) => it.channel === 'sports_page' && it.subjects && it.subjects.length >= 2
+  ? raw(clippingPhotoSvg(it.id ?? it.subjects.join('|'), it.subjects.slice(0, 2).map((s) => ({ id: s, ...portraitOpts(s) }))), 'clip-photo-wrap') : null;
 function inboxFile(): HTMLElement {
   const items = game!.reports.slice(-3).reverse().flatMap((r) => r.items);
-  return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
+  return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel ?? ''] ?? 'memo', 13), it.masthead), clipPhoto(it), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
     : h('p', { class: 'note' }, 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
 }
 /** Open the Inbox at one item, from a broken finish's evidence (D119 item 11). */
@@ -728,9 +761,9 @@ function rosterFile(): HTMLElement {
     h('div', { class: 'field' }, h('label', { class: 'label', for: 'roster-search' }, 'Find a wrestler'),
       h('input', { type: 'search', id: 'roster-search', placeholder: 'Ring name or real name', oninput: filter, autocomplete: 'off' }), h('span', { class: 'note', id: 'roster-count', 'aria-live': 'polite' })),
     h('div', { class: 'list roster' },
-      h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, 'Ring'), h('span', { title: 'Talk' }, 'Talk'), h('span', { title: 'Look' }, 'Look'), h('span', { title: 'Star power' }, 'SP')),
+      h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}), h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, ic('ring', 14)), h('span', { title: 'Talk' }, ic('mic', 14)), h('span', { title: 'Look' }, ic('eye', 14)), h('span', { title: 'Star power' }, ic('spark', 14))),
       [...desk.entries].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item', 'data-search': `${nameOf(r.id)} ${r.legalName ?? ''}`.toLowerCase() },
-        h('div', { class: 'line' }, h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
+        h('div', { class: 'line' }, face(r.id, 32), h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
         h('p', { class: 'sub' }, [r.alignment ?? 'unsigned', r.age !== undefined ? `age ${r.age}` : null].filter(Boolean).join(' · '),
           r.record ? [' · ', h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, RECORD_SHORT[r.record] ?? r.record)] : null,
           r.status !== 'active' ? [' · ', h('span', { class: 'bad' }, r.status)] : null,
@@ -760,7 +793,8 @@ function booksFile(): HTMLElement {
 function desk(): HTMLElement {
   const w = game!.world;
   const s = step!;
-  const head = h('div', { class: 'desk-head' }, weekSteps(), h('span', { class: 'label' }, weekLabel(w.week + 1)), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s)));
+  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert' } as const)[s.decision.kind];
+  const head = h('div', { class: 'desk-head' }, weekSteps(), h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
   if (s.kind === 'done') body = runWeekPanel(s.result);
   else if (s.kind === 'invalid') body = invalidPanel(s.key, s.message);
@@ -1106,6 +1140,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const boutOf = new Map(ms.flatMap((m) => m.wrestlers.map((w) => [w, m] as const)));
     const t = timeOf(card);
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
+      ((main) => main ? raw(bannerSvg(card.id, { kind: card.kind, a: { id: main.wrestlers[0], ...portraitOpts(main.wrestlers[0]) }, b: { id: main.wrestlers[1], ...portraitOpts(main.wrestlers[1]) } }), `event-banner ${card.kind}`) : null)(ms[ms.length - 1]),
       h('div', { class: 'card-head' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('div', { class: 'row', style: 'gap: 12px; align-items: baseline' },
@@ -1131,7 +1166,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           const heat = d.view.pairs.get(pairKeyOf(a, b))?.estHeat ?? 1;
           return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
             h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
-            h('div', { class: 'c-match' }, h('div', { class: 'versus' }, who(a), h('em', {}, 'vs'), who(b)),
+            h('div', { class: 'c-match' }, h('div', { class: 'versus' }, pairFaces(a, b), who(a), h('em', {}, 'vs'), who(b)),
               h('div', { class: 'meta' }, [prog ? `Feud, ${prog.weeks} wk built` : null, `est. ${grade(((ra?.est.physicality ?? 50) + (rb?.est.physicality ?? 50)) / 2)} ring`, `heat ${heat.toFixed(2)}`].filter(Boolean).join(' · '))),
             h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
@@ -1146,8 +1181,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               h('label', { title: canBlow ? 'End this feud tonight' : prog ? `This feud has run ${prog.weeks} weeks; a blowoff needs ${C.BLOWOFF_MIN_WEEKS}` : 'Only a running feud can be blown off' },
                 h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
                 h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
-              canBlow ? h('span', { class: 'badge ok' }, 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud')) : null,
-            h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, open ? 'Close' : 'Edit')),
+              canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud')) : null,
+            h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Edit')),
             h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'Whole minutes, 1 to 60.'),
             h('div', { class: 'extra', id: id('extra'), hidden: !open },
               h('div', { class: 'swaps' }, ([0, 1] as const).map((k) => {
@@ -1262,6 +1297,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (pair[0] && pair[1]) pickPair(pair[0], pair[1]); else set({ wrestlers: pair as unknown as [string, string] }, true);
     } }, h('option', { value: '', selected: !cur.wrestlers?.[k] }, 'Choose…'), [...roster].sort((x, y) => x.name.localeCompare(y.name)).map((r) => option(r.id, k)));
     return h('div', { class: 'stack builder', id: `${which}-card`, hidden: which !== active },
+      ((main) => raw(bannerSvg(baseCard(which).id, { kind: baseCard(which).kind, ...(main?.wrestlers ? { a: { id: main.wrestlers[0], ...portraitOpts(main.wrestlers[0]) }, b: { id: main.wrestlers[1], ...portraitOpts(main.wrestlers[1]) } } : {}) }), `event-banner ${baseCard(which).kind}`))(b.slots[0]),
       h('div', { class: 'card-head' },
         h('div', {}, baseCard(which).kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, baseCard(which).kind === 'tentpole' ? 'The tentpole · Saturday' : 'Big show · Saturday'),
           h('p', { class: 'card-note' }, `Building from the top · ${lockedCount} of ${size} bouts locked`))),
@@ -1271,7 +1307,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         k === b.active ? h('span', { class: 'now' }, s?.wrestlers ? `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])} · booking now` : 'Booking now')
           : s?.locked && s.wrestlers ? h('span', {}, h('b', {}, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'note' }, ` · ${name(s.plannedWinner ?? '')} wins, ${FINISH_WORDS[s.finish ?? 'clean']} · ${s.minutes} min`), s.blowoff ? [' ', h('span', { class: 'badge' }, 'Blowoff')] : null)
           : h('span', { class: 'note' }, 'Open'),
-        k !== b.active && s?.locked ? h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s, locked: false }; b.active = k; focusAfter = 'bout-title'; render(); } }, 'Edit') : h('span', {})))),
+        k !== b.active && s?.locked ? h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s, locked: false }; b.active = k; focusAfter = 'bout-title'; render(); } }, ic('edit', 13), 'Edit') : h('span', {})))),
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
@@ -1285,7 +1321,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               const busy = [f.a, f.b].filter((w) => reservedBy.has(w));
               const chosen = cur.wrestlers !== undefined && program === f;
               return h('button', { class: `feud-row${chosen ? ' chosen' : ''}`, role: 'radio', 'aria-checked': String(chosen), id: `feud-${f.a}-${f.b}`, disabled: busy.length > 0, onclick: () => pickPair(f.a, f.b) },
-                h('span', {}, h('b', {}, `${name(f.a)} vs ${name(f.b)}`), busy.length ? h('span', { class: 'note' }, ` · ${busy.map((w) => `${name(w)} is in the ${slotTitle(reservedBy.get(w)!, size).toLowerCase()}`).join('; ')}`) : null),
+                h('span', { class: 'feud-name' }, pairFaces(f.a, f.b, 24), h('b', {}, `${name(f.a)} vs ${name(f.b)}`), busy.length ? h('span', { class: 'note' }, ` · ${busy.map((w) => `${name(w)} is in the ${slotTitle(reservedBy.get(w)!, size).toLowerCase()}`).join('; ')}`) : null),
                 h('span', { class: 'r', title: 'The booker\'s estimate of the feud\'s heat, not a match rating' }, f.grade),
                 h('span', { class: 'r num' }, `${f.weeks} wk`),
                 h('span', {}, f.canBlowoff ? h('span', { class: 'badge ok' }, 'Can end tonight') : h('span', { class: 'note' }, assist.kind === 'loop' ? 'Builds this week' : `${C.BLOWOFF_MIN_WEEKS - f.weeks} more wk to end`)));
@@ -1295,7 +1331,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1))),
         cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · booker's grade ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px' },
-          h('div', { class: 'versus', style: 'font-size: 16px' }, who(cur.wrestlers[0]), h('em', {}, 'vs'), who(cur.wrestlers[1])),
+          h('div', { class: 'versus face-off' }, face(cur.wrestlers[0], 44), who(cur.wrestlers[0]), h('em', {}, 'vs'), who(cur.wrestlers[1]), face(cur.wrestlers[1], 44)),
           h('div', { class: 'fields finish-fields' },
             h('label', { class: 'field' }, h('span', { class: 'label' }, 'Winner'), h('select', { id: 'bout-winner', onchange: (e: Event) => set({ ...cur, plannedWinner: (e.target as HTMLSelectElement).value }) },
               cur.wrestlers.map((w) => h('option', { value: w, selected: cur.plannedWinner === w }, name(w))))),
@@ -1311,9 +1347,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         h('p', { id: `${which}-time`, class: `runtime num ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
         h('p', { class: why ? 'note' : 'note good', id: 'lock-why' }, why ?? (tight() ? 'Locks in. The booker will have little time left for the open bouts.' : 'Ready to lock.')),
         h('div', { class: 'row builder-actions' },
-          h('button', { class: completeFirst ? '' : 'primary', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card'),
-          h('button', { id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) set(s); } }, cur.wrestlers ? 'Booker fills in the details' : 'Booker suggests this bout'),
-          h('button', { class: completeFirst ? 'primary' : '', id: 'complete-card', onclick: complete }, 'Booker completes the card')))),
+          h('button', { class: completeFirst ? '' : 'primary', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card', ic('lock', 14)),
+          h('button', { id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) set(s); } }, cur.wrestlers ? 'Booker fills in the details' : 'Booker suggests this bout', ic('wand', 14)),
+          h('button', { class: completeFirst ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), 'Booker completes the card')))),
       h('div', { class: 'row card-settings' },
         h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
           Array.from({ length: C.MAX_CARD_MATCHES - C.MIN_CARD_MATCHES + 1 }, (_, k) => C.MIN_CARD_MATCHES + k).filter((n) => n >= lockedCount).map((n) => h('option', { value: n, selected: n === size }, n)))),
@@ -1336,7 +1372,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       h('div', { class: 'row' },
         h('button', { class: 'link', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version'),
         h('button', { id: 'approve-cards', disabled: anyOver() || building().length > 0, onclick: () => answer((a) => ({ ...a, cards: latest() })) }, 'Approve and review'),
-        h('button', { class: building().length ? '' : 'primary', id: 'approve-run', disabled: anyOver() || building().length > 0, onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, 'Approve and run'))));
+        h('button', { class: building().length ? '' : 'primary', id: 'approve-run', disabled: anyOver() || building().length > 0, onclick: () => answerAndRun((a) => ({ ...a, cards: latest() })) }, ic('play', 15), 'Approve and run'))));
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -1361,7 +1397,7 @@ function wrestlerFile(id: string): HTMLElement {
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
   const results = g.reports.slice().reverse().flatMap((rep) => rep.nights.flatMap((n) => n.matches.filter((m) => m.a === name || m.b === name).map((m) => ({ rep, n, m })))).slice(0, 8);
   return h('div', { class: 'stack' },
-    h('h3', { id: 'dialog-title' }, name),
+    h('div', { class: 'file-head' }, face(id, 88), h('h3', { id: 'dialog-title' }, name)),
     r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
     r ? h('p', { class: 'note' }, [r.alignment ?? 'unsigned', r.status !== 'active' ? r.status : null].filter(Boolean).join(' · ')) : null,
     r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, 'He isn\'t on your books.'),
@@ -1419,7 +1455,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     ['call_bluff', 'Call his bluff', 'Keep the finish. He may double-cross you in the ring.'],
   ];
   return h('div', { class: 'stack' },
-    h('div', {}, h('p', { class: 'versus', style: 'font-size: 17px' }, who(s.wrestlerId), h('em', {}, 'vs'), who(s.opponentId)), h('p', { class: 'note', id: 'refusal-where' }, where)),
+    h('div', {}, h('p', { class: 'versus face-off' }, face(s.wrestlerId, 48), who(s.wrestlerId), h('em', {}, 'vs'), who(s.opponentId), face(s.opponentId, 48)), h('p', { class: 'note', id: 'refusal-where' }, where)),
     h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
@@ -1440,7 +1476,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
   const sent = effectivePlan(plan);
   const problem = checkRecoveryPlan(legal, sent);
   const w = game!.world;
-  const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ id: it.id, channel: it.channel, ...renderItem(it, directory(w)) }));
+  const items = d.items.filter((it) => it.incident === inc.id).map((it) => ({ id: it.id, channel: it.channel, subjects: it.subjects, ...renderItem(it, directory(w)) }));
   const record = (id: string) => ({ reliable: 'a reliable record', doubts: 'a mixed record', trouble: 'a record of trouble' })[inc.reliability[id] ?? 'doubts'];
   const day = /^W\d+-(\w+)\//.exec(inc.id)?.[1];
   // Discipline falls on every offender (I116): name them all wherever it's offered or confirmed.
@@ -1455,7 +1491,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       inc.offenders.map((id) => row([h('b', {}, 'Record'), ` · ${nameOf(id)}: ${record(id)}`], fileOn(d.view, id, inc.reliability[id]))),
       Object.entries(inc.accounts).map(([id, v]) => row([h('b', {}, 'Outside office'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, 'What another promotion\'s office said about him when asked.'))),
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
-      items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], h('div', { class: `item clip ${it.channel}` }, h('div', { class: 'mast' }, it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
+      items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], h('div', { class: `item clip ${it.channel}` }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel] ?? 'memo', 13), it.masthead), clipPhoto({ ...it, subjects: [...it.subjects] }), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker · he'd ${describe(advice.plan)}`),
       h('button', { class: 'ghost', id: 'take-advice', onclick: () => setDraft(d.key, { ...plan, ...advice.plan, verify: advice.plan.verify === true }) }, 'Fill in his plan')),
@@ -1498,11 +1534,11 @@ function resultsSummary(r: WeekReport): HTMLElement {
   return h('section', { class: 'summary', id: 'results-summary', 'aria-label': 'Last week\'s results' },
     h('div', { class: 'strip' },
       h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Last week'), h('b', {}, r.label.replace(/^Year \d+ · /, ''))),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Seats'), h('b', {}, `${att.toLocaleString('en-US')} / ${cap.toLocaleString('en-US')}`)),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0)))),
-      best ? h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Best'), h('span', {}, `${best.m.a} vs ${best.m.b}`), h('span', { class: 'stars' }, starText(best.m.critic)), h('span', { class: 'note' }, `critic · ${best.n.day}`)) : null),
-    broken.map((x) => h('p', { class: 'msg bad' }, h('b', {}, 'Broken finish: '), h('button', { class: 'link', onclick: () => showNight(nightId(r, x.n.day)) }, `${x.n.day} in ${x.n.town}, ${x.m.a} vs ${x.m.b}`), '. You decide what to do about it this week.')),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('seats'), 'Seats'), h('b', {}, `${att.toLocaleString('en-US')} / ${cap.toLocaleString('en-US')}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0)))),
+      best ? h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('star'), 'Best'), h('span', {}, `${best.m.a} vs ${best.m.b}`), h('span', { class: 'stars' }, starText(best.m.critic)), h('span', { class: 'note' }, `critic · ${best.n.day}`)) : null),
+    broken.map((x) => h('p', { class: 'msg bad' }, ic('alert'), h('b', {}, 'Broken finish: '), h('button', { class: 'link', onclick: () => showNight(nightId(r, x.n.day)) }, `${x.n.day} in ${x.n.town}, ${x.m.a} vs ${x.m.b}`), '. You decide what to do about it this week.')),
     r.feudsEnded.length ? h('p', { class: 'note' }, r.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'was blown off' : 'ended (they stopped working together)'}`).join('; '), '.') : null,
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null);
 }
@@ -1521,16 +1557,16 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
       const broken = n.matches.some((m) => m.broken);
       const sold = n.capacity > 0 && n.attendance >= n.capacity;
       return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
-        h('summary', {}, h('span', {}, h('b', {}, `${n.day} · ${n.town}`), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? 'The tentpole' : 'Big show') : null,
-          broken ? [' ', h('span', { class: 'badge bad' }, 'Broken finish')] : null),
-          h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good' }, ' · sold out') : null),
+        h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${n.day} · ${n.town}`), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? 'The tentpole' : 'Big show') : null,
+          broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
+          h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good sold' }, ic('check', 13), 'sold out') : null),
           h('span', { class: 'num' }, dollars(n.gate))),
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
           n.matches.slice().reverse().map((m) => h('tr', {},
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
             h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
-              m.blowoff ? [' ', h('span', { class: 'badge' }, 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, 'Broken finish')] : null),
+              m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
             h('td', { class: 'note' }, FINISH_WORDS[m.finish] ?? m.finish),
             h('td', { class: 'r' }, m.minutes),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
@@ -1551,6 +1587,7 @@ function endScreen(): HTMLElement[] {
   return [masthead(), h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
     h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, v.won ? 'You made it to December' : folded ? 'The promotion went out of business' : 'December got away from you'),
     folded ? h('p', {}, `It ran out of money in ${last ? last.label.replace(/^Year \d+ · /, '') : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
+    !folded && deciding ? ((a, b) => a && b ? raw(bannerSvg(`end-${seed}`, { kind: big!.kind === 'tentpole' ? 'tentpole' : 'big', a: { id: a, ...portraitOpts(a) }, b: { id: b, ...portraitOpts(b) } }), 'event-banner tentpole') : null)(idByName(deciding.a), idByName(deciding.b)) : null,
     !folded && big ? h('div', { class: 'headline-stats' },
       deciding ? h('div', {}, h('span', { class: 'label' }, deciding.blowoff ? 'The blowoff' : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`))) : null,

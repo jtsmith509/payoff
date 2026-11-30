@@ -307,6 +307,31 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *New Game:* a scenario selector and a difficulty selector. Each scenario carries its own era and span. Road to December reads "The 1950s · Beta scenario" in the list and "Beta scenario · The 1950s · October to December, year one" in the detail pane.
 - *Difficulty:* a selector backed by a list of presets (`DIFFICULTIES`). Standard is the only preset with defined effects, so it is the only choice, with "More difficulty levels arrive once their effects are defined." Presets slot in as list entries once their effects are set; D120's labelled setting becomes this selector. The verdict's Replay line names the chosen difficulty.
 
+**D124. Images, icons and portraits in a flat, modern-sim style** (the designer: the page reads as plain flat text; add images, icons and texture, following game-design practice).
+- *Practice followed:* icons carry recognition beside their words, in one consistent family. Every person in a cast-driven sim gets a face, generated from parts with a limited palette. Portraits read differently from event art. Thematic art goes in the frame and in documents, never in the data tables. Contrast separates primary from secondary.
+- *Style:* "Modern sim, flat", chosen over a fight-program print look and an arena-night look. Everything is drawn in code as inline SVG (`packages/web/src/art.ts`), so the page stays one file. Colours come from theme tokens, so light and dark both work. Side colours appear only in portraits: a face's blue singlet, a heel's red.
+- *Portraits:* every wrestler has a procedural head-and-shoulders portrait fixed by his ID: face shape, skin tone, hair and colour, facial hair, brows set by side (level for a face, angled for a heel), and greying with age. A masked identity wears a mask. The engine's new `isMaskedRingName` reads masked status from the billed name's template ("The <colour> <role>", "The Masked …", "Mr. …"), so nothing is stored and worlds and saves are unchanged. Portraits appear in:
+  - the roster (32 px) and the lineup and feud picker (overlapped pairs);
+  - the builder's and the refusal's face-off (44–48 px);
+  - the wrestler's file (88 px);
+  - event banners and newspaper photos.
+- *Icons:* one 24-unit family, 1.8 stroke, decorative and always beside words. They cover:
+  - the header figures, the file tabs and the Desk/Files/Results views;
+  - the week's steps, and a glyph for each decision on the desk;
+  - the last-week strip and the roster's grade columns (with titles);
+  - the states: Eligible, Blowoff, Broken finish, sold out;
+  - the inbox channels (newspaper, memo, call);
+  - the builder's and approval actions, Edit, Back and Start.
+- *Larger images:*
+  - Event banners (lights, crowd, ropes, the main event's portraits facing off) head the big show and tentpole cards and the verdict, with a plain rope strip on the loop card.
+  - A territory map heads the Calendar: towns sized by population, the loop route in show order, and Saturday's town ringed.
+  - The title has a flat ring scene under the menu.
+  - Road to December has scenario art: an arena marquee on a snowy December night.
+  - Venues are drawn by capacity: an arena, a hall, an auditorium, or a fairground tent.
+  - Sports-page clippings carry a halftone photo of their subjects, so report items now also record `subjects`.
+- *Texture:* minimal, as suits a flat style: soft light beams on banners and the title. The booking tables and money stay plain.
+- *Unchanged:* the simulation, saves, every control ID, and the single-file build.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
