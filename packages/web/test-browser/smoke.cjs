@@ -1627,6 +1627,60 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 39. D132 K3: plans pinned from Feuds and a wrestler's file show at the Office and the Cards; a card that breaks one
+  // says why with a one-click fix; running it asks first; a plan kept or missed is noted with the week's result.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    // a feud plan from the Feuds file
+    await page.click('#tab-feuds');
+    const pinFeud = await page.$eval('.feud-plan button[id^="pin-"]', (b) => b.id);
+    await page.click('#' + pinFeud);
+    await page.waitForSelector('#plan-pin');
+    const kinds = await page.$$eval('input[name="plan-kind"]', (els) => els.map((e) => e.id));
+    await page.click('#plan-pin');
+    const office = await page.textContent('#plans-strip');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    // two wrestlers the booker has losing on the loop card, each protected from his file
+    const losers = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => [...s.options].map((o) => o.value).find((v) => v !== s.value)));
+    for (const id of losers.slice(0, 2)) {
+      await page.click(`[data-wrestler="${id}"]`);
+      await page.waitForSelector(`#pin-${id}`);
+      await page.click(`#pin-${id}`);
+      await page.waitForSelector('#plan-kind-protect');
+      await page.click('#plan-pin');
+    }
+    const cards = await page.textContent('#plans-strip');
+    const clashes = (await page.$$('#plans-strip li.clash')).length;
+    await runCards(page);
+    await page.waitForSelector('#plan-ask');
+    const ask = await page.textContent('#plan-ask');
+    const firstFix = await page.$eval('#plan-ask button[id^="plan-askfix-"]', (b) => b.id);
+    await page.click('#' + firstFix);
+    const afterFix = { clashes: (await page.$$('#plans-strip li.clash')).length, ask: !!(await page.$('#plan-ask')), winner: await page.$eval(`[id^="loop-"][id$="-winner"] option[value="${losers[0]}"]`, (o) => o.selected).catch(() => null) };
+    check(kinds.join() === 'plan-kind-keep,plan-kind-end' && /Your plans/.test(office) && /Keep .+ vs .+ going until/.test(office)
+      && /doesn't lose through/.test(cards) && clashes === 2 && /Before you run: this breaks 2 of your plans/.test(ask) && /is booked to lose to/.test(ask)
+      && afterFix.clashes === 1 && !afterFix.ask && afterFix.winner === true && errors.length === 0,
+      `plans pinned from Feuds and a wrestler's file show at the Office and the Cards; a clash says why, Run asks first, and a fix puts him over (${JSON.stringify(afterFix)})`);
+    // the plans survive a reload; running anyway settles the broken one in the week's headline
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#plans-strip');
+    const kept = (await page.$$('#plans-strip li')).length;
+    await runCards(page);
+    await page.waitForSelector('#plan-anyway');
+    await page.click('#plan-anyway');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const result = await page.textContent('#plan-results').catch(() => '');
+    const left = await page.textContent('#plans-strip').catch(() => '');
+    check(kept === 3 && /Your plans: ✗ .+ doesn't lose through .+\. .+ (lost to|left)/.test(result) && /Keep .+ going/.test(left) && errors.length === 0,
+      `plans survive a reload; Run anyway plays the card and the headline notes the plan missed (${result.trim().slice(0, 110)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);

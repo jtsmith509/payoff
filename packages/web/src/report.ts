@@ -16,6 +16,8 @@ export interface WeekReport {
   feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart' }>;
   /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
   forecast?: WeekForecast;
+  /** The owner's plans this week settled (D132 K3). */
+  plans?: Array<{ text: string; met: boolean; why: string }>;
 }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
