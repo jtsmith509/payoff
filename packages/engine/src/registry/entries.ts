@@ -38,6 +38,7 @@ import { baseEntry, dilemmaEntry, multipliersEntry, starsEntry } from '../match/
 import { cooperationEntry } from '../match/dilemma';
 import { boothEntry, sellEntry } from '../match/booth';
 import { allocationEntry } from '../match/allocation';
+import { turnEntry } from '../rel/turn';
 import { affinityMatchEntry, affinityWeeklyEntry, buildupEntry, coopEntry, createEntry, finishBuildEntry, heatEntry, spendEntry, stalenessEntry } from '../rel/relationships';
 import { bookerFindingEntry, contactAccountEntry, contactTieEntry, lockerRoomReadEntry, unjustFiringEntry } from '../info/contacts';
 import { Registry } from './registry';
@@ -53,7 +54,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry, beliefEntry),
   '2 Characters': group(generateEntry, deriveWrestlerEntry, agingEntry, deriveStaffEntry, startingWorldEntry),
   '3 Relationships': group(createEntry, heatEntry, buildupEntry, finishBuildEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
-  '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
+  '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, turnEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
     productionEntry, retainerEntry, staffEntry, promotionSpendEntry, overheadEntry, reputationEntry,

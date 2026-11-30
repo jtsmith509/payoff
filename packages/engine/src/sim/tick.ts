@@ -15,6 +15,7 @@ import { nextBuzz, nextPopularity, type TownShowWeek } from '../econ/town';
 import { buildBuzz, eventAdjustRates, isBuildWeek, isEventBudgetWeek, nextReputation, promiseGap, promotionPlan, type ShowPromise } from '../econ/event';
 import { advertisedIndices, cardAppeals, nightPromoSpend } from '../econ/attendance-model';
 import { doBusinessStep, payoffPersona, prestigeWeek, promoterLoyaltyWeek, segmentExposure, starPowerGain, starPowerTransfer } from '../dev/ratings';
+import { canTurn, turnShare } from '../rel/turn';
 import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../dev/development';
 import { dynamicUpdate } from '../core/dynamic-update';
 import { ageAt, characterId } from '../gen/character';
@@ -304,6 +305,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
         storytelling: book.estimate(ownerId, id, 'storytelling', g.storytelling.value, ownerSkill),
         persona: book.estimate(ownerId, id, 'persona', g.persona.value, ownerSkill),
       }),
+      // The booker's read of his face and heel work, only where the booker already has one: no new records, no draws (D128 H4).
+      ...((sf, sh) => (sf !== null && sh !== null ? { sides: Object.freeze({ face: sf, heel: sh }) } : {}))(
+        book.peek(promo0.staff.booker.id, id, 'face', g.face.value, promo0.staff.booker.grades.talentEvaluation / 100),
+        book.peek(promo0.staff.booker.id, id, 'heel', g.heel.value, promo0.staff.booker.grades.talentEvaluation / 100)),
+      ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
     });
   };
   const ownerView: OwnerView = Object.freeze({
@@ -461,6 +467,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
     talentPool = talentPool.filter((e) => e.id !== id);
     emit('hire', null, [ownerId, id], { wrestlerId: id });
   }
+  // Turns (D128 H4) [override O108]: the owner's, on this week's cards; one per wrestler per TURN_COOLDOWN_WEEKS.
+  const turns = decisions.turns ?? [];
+  if (new Set(turns).size !== turns.length) throw new DecisionRejected('owner', 'owner', 'tick: the owner turned the same wrestler twice');
+  for (const id of turns) {
+    if (!roster.includes(id) || !wrestlers[id]) throw new DecisionRejected('owner', 'owner', `tick: the owner can't turn ${id}: not on the roster`);
+    if (!canTurn(w(id).turnedWeek, cal.week, c)) throw new DecisionRejected('owner', 'owner', `tick: ${id} was turned in week ${w(id).turnedWeek}; another turn needs ${c.TURN_COOLDOWN_WEEKS} weeks`);
+    const from = w(id).alignment, to = from === 'face' ? 'heel' : 'face';
+    w(id).alignment = to;
+    w(id).turnedWeek = cal.week;
+    emit('turn', null, [ownerId, id], { wrestlerId: id, from, to });
+  }
   // The December event budget (D98, D109) [override O103]: committed in the first build week, paid at once, at most the cash on hand.
   let eventBudget: EventBudget | null = promo0.eventBudget && promo0.eventBudget.year === cal.year ? promo0.eventBudget : null;
   let lastTentpole = promo0.lastTentpole;
@@ -537,7 +554,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}) });
     })),
     pairs,
     booker: bookerGrades,
@@ -631,7 +648,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const ch = characters[id];
       if (!ch) throw new Error(`tick: no character for wrestler ${id}`);
       return [id, {
-        alignment: x.alignment, starPower: x.starPower, grades: x.grades, ego: traitValue(ch, 'ego'), charisma: traitValue(ch, 'charisma'),
+        alignment: x.alignment, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), starPower: x.starPower, grades: x.grades, ego: traitValue(ch, 'ego'), charisma: traitValue(ch, 'charisma'),
         promoterLoyalty: x.promoterLoyalty, doBusiness: x.doBusiness, constitution: traitValue(ch, 'constitution'), nightsLast4: x.recentNights.reduce((a, b) => a + b, 0),
       }];
     })),

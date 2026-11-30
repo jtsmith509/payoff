@@ -30,6 +30,8 @@ export interface OwnerDecisions {
    * week's refund share). The AI owner never adjusts.
    */
   readonly eventBudgetChange?: { readonly production: number; readonly promotion: number } | null;
+  /** Wrestlers to turn this week, face to heel or heel to face (D128 H4) [override O108]. The AI owner never turns. */
+  readonly turns?: readonly string[];
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {

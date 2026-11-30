@@ -190,7 +190,7 @@ export function matchValue(x: BookerRosterEntry, y: BookerRosterEntry, estHeat: 
   const q = (qb[0] + qb[1] + qb[2] + qb[3]) / 4;
   const same = x.alignment === y.alignment;
   const face = x.alignment === 'face' ? x : y, heel = x.alignment === 'heel' ? x : y;
-  return q * alignMult(face.est.face, heel.est.heel, same) * heatMult(estHeat, c);
+  return q * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * heatMult(estHeat, c);
 }
 
 // ---- registry ----------------------------------------------------------------

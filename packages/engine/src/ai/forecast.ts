@@ -87,7 +87,7 @@ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry,
     production: i.shares?.production ?? share.production, hype: i.shares?.hype ?? share.hype, matchCount: i.matchCount,
     dial: i.productionDial ?? 'normal', storyAngle: false,
   });
-  return raw * heatMult(heat, c) * alignMult(face.est.face, heel.est.heel, same) * b * (i.occasion ?? 1);
+  return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1);
 }
 
 /** The booker's forecast for one bout. Null if either wrestler isn't on his roster. */
