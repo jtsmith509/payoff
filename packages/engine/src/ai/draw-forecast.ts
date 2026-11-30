@@ -10,7 +10,7 @@ import type { Card } from '../model/types';
 import { ADVERTISED_MATCHES, matchAppeal } from '../econ/draw';
 import { alignMult, fHype } from '../match/quality';
 import { defaultAllocation } from '../match/allocation';
-import { positionLabel } from '../sim/card';
+import { positionLabel, type PositionLabel } from '../sim/card';
 import { pairKey } from '../rel/relationships';
 import type { BookerView } from './view';
 
@@ -26,23 +26,30 @@ export function cardDrawEstimate(view: BookerView, card: Card, c: Constants): nu
   if (n === 0) return 0;
   const labels = card.matches.map((_, i) => positionLabel(i, n));
   const shares = card.allocation ?? defaultAllocation(labels, c);
-  const byId = new Map(view.roster.map((r) => [r.id, r]));
-  const appeals = card.matches.map((m, k) => {
-    const wi = byId.get(m.wrestlers[0]), wj = byId.get(m.wrestlers[1]);
-    if (!wi || !wj) return 0;
-    const pair = view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]));
-    const same = wi.alignment === wj.alignment;
-    const face = wi.alignment === 'face' ? wi : wj, heel = wi.alignment === 'heel' ? wi : wj;
-    return matchAppeal({
-      label: labels[k]!,
-      heat: pair?.estHeat ?? 1,
-      starPowerI: wi.starPower,
-      starPowerJ: wj.starPower,
-      alignMult: alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same),
-      fHype: fHype(shares[k]!.hype, n, false),
-    }, c);
-  });
+  const appeals = card.matches.map((m, k) => boutDrawEstimate(view, m.wrestlers, labels[k]!, fHype(shares[k]!.hype, n, view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.storyAngle === true), c));
   return [...appeals].sort((a, b) => b - a).slice(0, ADVERTISED_MATCHES).reduce((a, b) => a + b, 0);
+}
+
+/**
+ * One bout's appeal by the booker's estimates (§5.2): its slot, the pair's heat, both wrestlers' Star Power, the
+ * face-heel pull and the hype term. `heat` overrides the pair's current heat (a projection, e.g. the heat going in to a
+ * show weeks away). 0 for a wrestler the booker doesn't have on his roster.
+ */
+export function boutDrawEstimate(view: BookerView, wrestlers: readonly [string, string], label: PositionLabel, hype: number, c: Constants, heat?: number): number {
+  const byId = new Map(view.roster.map((r) => [r.id, r]));
+  const wi = byId.get(wrestlers[0]), wj = byId.get(wrestlers[1]);
+  if (!wi || !wj) return 0;
+  const pair = view.pairs.get(pairKey(wrestlers[0], wrestlers[1]));
+  const same = wi.alignment === wj.alignment;
+  const face = wi.alignment === 'face' ? wi : wj, heel = wi.alignment === 'heel' ? wi : wj;
+  return matchAppeal({
+    label,
+    heat: heat ?? pair?.estHeat ?? 1,
+    starPowerI: wi.starPower,
+    starPowerJ: wj.starPower,
+    alignMult: alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same),
+    fHype: hype,
+  }, c);
 }
 
 /**

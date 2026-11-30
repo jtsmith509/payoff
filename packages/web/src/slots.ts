@@ -109,14 +109,24 @@ export function deleteSlot(id: string): void {
 export const newSlotId = (kind: SlotMeta['kind']): string => `${kind}-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 /**
- * Keep `raw` (the autosave as it stood) as the newest backup, then drop all but the newest BACKUPS. Returns the backup's
- * ID, or null if it couldn't be stored: a caller about to replace the autosave must stop then (Codex, I141).
+ * Keep `raw` (the autosave as it stood) as the newest backup, then drop all but the newest BACKUPS. Backups in `keep`
+ * (held this session) are neither dropped to make room nor trimmed (Codex R8). Returns the backup's ID, or null if it
+ * couldn't be stored: a caller about to replace or clear the autosave must stop then (Codex, I141).
  */
-export function backUp(raw: string): string | null {
+export function backUp(raw: string, keep: ReadonlySet<string> = new Set()): string | null {
   const id = newSlotId('backup');
-  if (!writeSlot({ id, kind: 'backup', name: 'Backup', savedAt: Date.now() }, raw)) return null;
-  for (const old of listSlots().filter((m) => m.kind === 'backup').slice(BACKUPS)) if (old.id !== id) deleteSlot(old.id);
+  if (!writeSlot({ id, kind: 'backup', name: 'Backup', savedAt: Date.now() }, raw, keep)) return null;
+  for (const old of listSlots().filter((m) => m.kind === 'backup' && m.id !== id && !keep.has(m.id)).slice(BACKUPS - 1)) deleteSlot(old.id);
   return id;
+}
+/** Remove the autosave, but only if it still holds `expected` (another tab may have saved since). */
+export function clearAuto(expected: string): boolean {
+  try {
+    const st = store();
+    if (!st || st.getItem(AUTO_KEY) !== expected) return false;
+    st.removeItem(AUTO_KEY);
+    return true;
+  } catch { return false; }
 }
 
 /** A file name safe on any system: letters, digits and dashes, at most 80 characters, then `.json`. */

@@ -1581,8 +1581,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const week = await page.textContent('.ticker b'), mast = await page.textContent('#mast-level'), app = await page.textContent('#app');
-    // The original is kept as a backup before the rebuilt game replaces it; a slot is its description line, then the save (I141).
-    const keptOld = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-backup')).some((k) => { const v = localStorage.getItem(k); return JSON.parse(v.slice(v.indexOf('\n') + 1)).engine === '0.16.0'; }));
+    // The original is kept under a name before the rebuilt game replaces it, so no rolling backup drops it (Codex R8); a
+    // slot is its description line, then the save (I141).
+    const keptOld = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-slot')).some((k) => { const v = localStorage.getItem(k); return /Before the rebuild \(version 0\.16\.0\)/.test(v.slice(0, v.indexOf('\n'))) && JSON.parse(v.slice(v.indexOf('\n') + 1)).engine === '0.16.0'; }));
+    // Continuing again after a reload makes no new copy: the rebuild was saved, and `rebuilt` is only where it came from.
+    const copies = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-')).length);
+    const before = await copies();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const again = await copies();
+    check(again === before, `continuing a rebuilt save again keeps no extra copy (${before} → ${again} slots)`);
     check(/rebuilds it on this version/.test(autoRow) && keptOld && Number(week) === 41 && /Hard/.test(mast) && /rebuilt on this version by replaying your decisions/.test(app) && errors.length === 0,
       `a save from an older version is listed as rebuildable and rebuilt by replaying its decisions, at the same week and level (week ${week}; continue offered ${cont}; ${JSON.stringify({ row: /rebuilds/.test(autoRow), mast, notice: /rebuilt on this version/.test(app), errors })})`);
     // one made before decisions were recorded: start again with its settings
@@ -2238,7 +2247,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#week-choice');
     await page.click('#tab-feuds');
     const need = await page.textContent('#headliner-need');
-    check(/Your headliner for Harbor City Winter Classic/.test(status) && /Week 43 · /.test(status) && /Winter Classic · ends here/.test(status) && /Next: /.test(status) && /Headline Harbor City Winter Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together)/.test(need) && errors.length === 0,
+    check(/Your headliner for Harbor City Winter Classic/.test(status) && /Week 43 · /.test(status) && /Winter Classic · ends here/.test(status) && /Next: /.test(status) && /Headline Harbor City Winter Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in week \d+: that brings the most heat)/.test(need) && errors.length === 0,
       `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
     await ctx.close();
   }
@@ -2366,7 +2375,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const gateTop = await page.$eval('#trend-gate .tc-tick', (e) => e.textContent);
     const cells = (await page.$$('#trend-occupancy .tc-cell')).length;
     const tip = await page.$eval('#trend-occupancy .tc-cell title', (e) => e.textContent);
-    check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
+    const booksHead = await page.$$eval('#books-table th', (els) => els.map((e) => e.textContent).join());
+    const crowdCell = await page.$eval('#books-table tr:nth-child(2) td:nth-child(2)', (e) => e.textContent);
+    await page.click('#occupancy-table summary');
+    const occRows = await page.$$eval('#occupancy-table tr', (els) => els.slice(1).map((e) => e.textContent));
+    const svgName = await page.$eval('#trend-occupancy svg', (e) => e.getAttribute('aria-label'));
+    check(booksHead === 'Week,Crowd,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
+      `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
+    check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. The range assumes the booker's card draws like recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
       && figs.join() === 'trend-gate,trend-crowd,trend-net,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && errors.length === 0,
       `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells)`);
     await ctx.close();
@@ -2387,6 +2403,208 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const hard = await t.page.textContent('#loop-crowd');
     check(/^The office reads this loop card as (a bigger|a smaller|about the same) draw/.test(hard.trim()) && !/\d/.test(hard) && t.errors.length === 0, `on Hard the crowd comparison is in words (${hard.trim()})`);
     await t.ctx.close();
+  }
+
+  // 44. The Codex review of 30233bb (R8), each scenario as reported.
+  // A title tab left open while another tab plays on: Continue resumes the newest autosave, never the one the title found.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards, #run-booker', { timeout: 60000 });
+    const titleTab = await ctx.newPage();
+    await titleTab.goto(PAGE);
+    await titleTab.waitForSelector('#continue');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const newer = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
+    const detail = await titleTab.textContent('#continue-detail');
+    await titleTab.click('#continue');
+    await titleTab.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const after = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
+    const shown = Number(await titleTab.textContent('.ticker b'));
+    check(newer === 40 && after === 40 && shown === 41 && /Week 41/.test(detail) && errors.length === 0,
+      `a title tab left open continues the newest autosave, and the title read it fresh (saved week index ${newer} → ${after}; title said ${detail.trim().slice(0, 60)})`);
+    // Every write checks the autosave is still the one this tab expects: one written behind its back (no storage event,
+    // as when it is the same tab) stops it instead of being overwritten.
+    await titleTab.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.marker = 'elsewhere'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await titleTab.click('#delegate-run');
+    await titleTab.waitForSelector('#reload-tab', { timeout: 30000 });
+    const kept = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).marker);
+    check(kept === 'elsewhere' && errors.length === 0, 'a save written behind a tab\'s back isn\'t overwritten: the tab stops and offers Reload');
+    await ctx.close();
+  }
+  // Discard can't erase the only copy: with no room for the backup, the autosave stays, exportable, and a permanent
+  // delete is its own, confirmed action.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.reports = [{}]; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await ctx.addInitScript(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (String(k).startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await page.reload();
+    await page.waitForSelector('#discard-save', { timeout: 30000 });
+    const raw = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    await page.click('#discard-save');
+    await page.waitForSelector('#discard-stuck');
+    const still = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    const stuck = await page.textContent('#discard-stuck');
+    const offers = { exp: !!(await page.$('#discard-export')), purge: !!(await page.$('#purge-save')) };
+    await page.click('#purge-save');
+    await page.waitForSelector('#purge-confirm');
+    const confirmFocus = await page.evaluate(() => document.activeElement?.id);
+    await page.click('#purge-confirm');
+    const gone = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    check(still === raw && /hasn't been discarded/.test(stuck) && offers.exp && offers.purge && confirmFocus === 'purge-confirm' && gone === null && !(await page.$('#discard-save')) && errors.length === 0,
+      `with no room for a backup, Discard keeps the save, offers Export, and deletes only when asked twice (${stuck.trim().slice(0, 80)})`);
+    await ctx.close();
+  }
+  // Territory 2 to week 51 once: the headliner and the finale run from this save.
+  let week51;
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    week51 = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    // A headliner booked lower on the card: the plan check says so before the Classic runs, and its fix moves it to the top.
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice', { timeout: 60000 });
+    await page.click('#tab-feuds').catch(() => {});
+    await page.waitForSelector('#headliner-list');
+    const cands = await page.$$eval('#headliner-list > li', (els) => els.map((e) => ({ id: e.id, text: e.textContent })));
+    const wc = cands.find((c) => /Weasel/.test(c.text) && /Calder/.test(c.text)) ?? cands[0];
+    await page.click('#' + wc.id.replace(/^cand-/, 'headline-'));
+    await runCards(page);
+    await page.waitForSelector('#plan-ask, #replay, #refusal-pay, #run-week', { timeout: 60000 });
+    const ask = (await page.textContent('#plan-ask').catch(() => '')) ?? '';
+    const fix = await page.$('#plan-ask button[id^="plan-askfix-"]');
+    const fixLabel = fix ? await fix.textContent() : '';
+    if (fix) await fix.click();
+    for (let k = 0; k < 12 && !(await page.$('#replay')); k++) {
+      await page.waitForTimeout(300);
+      if (await page.$('#refusal-pay')) await page.click('#refusal-pay');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+    }
+    await page.waitForSelector('#replay', { timeout: 60000 });
+    const billed = await page.$eval('.event-poster.tall svg', (e) => e.getAttribute('aria-label')).catch(() => '');
+    const plans = await page.textContent('#season-plans').catch(() => '');
+    const names = wc.text.match(/^(.+?) vs (.+?)(?=Best|Hottest|Biggest|A running|A new)/);
+    const headLine = plans.split('\n').find((t) => /^.?\s*Headline/.test(t.trim())) ?? plans;
+    const settledOk = /✓ Headline .+ as its main event, as planned/.test(plans.replace(/\s+/g, ' ')) || (/✗ Headline/.test(plans) && /not as its main event/.test(plans));
+    check(/not as the main event/.test(ask) && /Make it the main event/.test(fixLabel) && settledOk && (!names || billed.includes(names[1].trim().split(' ').at(-1))) && errors.length === 0,
+      `a headliner booked below the main event is caught before the Classic, the fix moves it up, and the finale settles it by the main event (${ask.replace(/\s+/g, ' ').trim().slice(0, 120)} | ${plans.replace(/\s+/g, ' ').trim().slice(0, 120)})`);
+    void headLine;
+    await ctx.close();
+  }
+  // The Classic finishes but its save fails: the finale says so with Export, and leaving asks before dropping it.
+  if (week51) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate((s) => localStorage.setItem('payoff-road-to-december', s), week51);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'payoff-road-to-december' && /"verdict":\{/.test(v)) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await page.click('#delegate-run');
+    for (let k = 0; k < 12 && !(await page.$('#replay')); k++) {
+      await page.waitForTimeout(300);
+      if (await page.$('#refusal-pay')) await page.click('#refusal-pay');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+    }
+    await page.waitForSelector('#replay', { timeout: 60000 });
+    const warn = await page.textContent('#finale-warning').catch(() => '');
+    const exportHere = !!(await page.$('#finale-warning-export'));
+    const storedDone = await page.evaluate(() => !!JSON.parse(localStorage.getItem('payoff-road-to-december')).verdict);
+    await page.click('#main-menu');
+    await page.waitForSelector('#finale-unsaved');
+    const stayed = !!(await page.$('#replay'));
+    const ask = await page.textContent('#finale-unsaved');
+    const focus = await page.evaluate(() => document.activeElement?.id);
+    await page.click('#finale-leave');
+    await page.waitForSelector('#new-game');
+    check(/isn't keeping a save/.test(warn) && exportHere && !storedDone && stayed && /Export it to keep it, or leave without saving/.test(ask) && focus === 'finale-unsaved' && errors.length === 0,
+      `a Classic that can't be saved says so on the finale with Export, and Main menu asks before leaving it unsaved (${ask.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
+    await ctx.close();
+  }
+  // The shortlist belongs to its campaign: territory 24 after territory 2 in one tab reads as a fresh territory 24.
+  {
+    const shortlist = async (page) => {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#plan-december');
+      await page.waitForSelector('#headliner-list');
+      return (await page.textContent('#headliner-list')).replace(/\s+/g, ' ').trim();
+    };
+    const a = await fresh(browser);
+    await newRun(a.page);
+    const t2 = await shortlist(a.page);
+    await a.page.click('#to-menu');
+    await newRun(a.page, 24);
+    await a.page.waitForSelector('#confirm-replace');
+    await a.page.click('#confirm-replace');
+    const after = await shortlist(a.page);
+    const b = await fresh(browser);
+    await newRun(b.page, 24);
+    const t24 = await shortlist(b.page);
+    // Stars and heat read the same projected heat: the line says "with that heat".
+    check(after === t24 && after !== t2 && /with that heat/.test(t24) && /(best start|A running feud)/.test(t24) && a.errors.length === 0 && b.errors.length === 0,
+      `the December shortlist is worked out for each campaign (territory 24 after 2: ${after.slice(0, 100)})`);
+    await a.ctx.close();
+    await b.ctx.close();
+  }
+  // An invalid length keeps the tray's Next link, from the same reason Lock gives, and it goes to the length field.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#book-main');
+    await page.click('#book-main');
+    await page.waitForSelector('#suggest-bout');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '61');
+    const next = await page.textContent('#goto-next').catch(() => '');
+    const locked = await page.$eval('#lock-bout', (b) => b.disabled);
+    await page.click('#goto-next');
+    const focus = await page.evaluate(() => document.activeElement?.id);
+    check(/^Next: Book it in whole minutes, 1 to 60$/.test(next.trim()) && locked && focus === 'bout-minutes' && errors.length === 0,
+      `61 minutes: Lock stays off and the tray's Next link goes straight to the length (${next.trim()}; focus ${focus})`);
+    await ctx.close();
+  }
+  // Owner actions are credited however the week runs: a minute edit kept through Play ahead, then a plan's fix at Ready.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    const main = mm[0];
+    const was = Number(await page.inputValue('#' + main));
+    await page.fill('#' + main, String(was - 1));
+    await page.press('#' + main, 'Tab');
+    await page.click('[data-wrestler="C0011"]');
+    await page.click('#pin-C0011');
+    await page.waitForSelector('#plan-kind-protect');
+    await page.click('#plan-pin');
+    await page.click('#play-ahead summary');
+    await page.click('#play-keep');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const fix = await page.$('#plan-ask button[id^="plan-askfix-"]');
+    if (fix) await fix.click();
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    await page.click('#run-week');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const lines = await page.textContent('#decision-lines').catch(() => '');
+    check(!!fix && /Your loop main event: /.test(lines) && errors.length === 0, `an edit kept through Play ahead and a fix at Ready are the owner's in the week's lines (${lines.replace(/\s+/g, ' ').trim().slice(0, 110)})`);
+    await ctx.close();
   }
 
   // 18. A card the booker can't fill in time says why and offers a fix that works.

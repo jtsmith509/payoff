@@ -42,7 +42,7 @@ export interface PlanContext {
 }
 
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
-export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'plannedWinner' | 'finish' | 'blowoff'>> }
+export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
 export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean };
 
@@ -62,6 +62,12 @@ const isPair = (m: MatchBooking, who: readonly string[]) => who.length === 2 && 
 const cardsOf = (c: WeekCards): Array<['loop' | 'big', Card]> => (c.big ? [['big', c.big], ['loop', c.loop]] : [['loop', c.loop]]);
 const mapMatches = (c: WeekCards, f: (m: MatchBooking, card: Card) => MatchBooking): WeekCards =>
   ({ ...c, loop: { ...c.loop, matches: c.loop.matches.map((m) => f(m, c.loop)) }, ...(c.big ? { big: { ...c.big, matches: c.big.matches.map((m) => f(m, c.big!)) } } : {}) });
+
+/** Swap two bouts' pairings and bookings, each keeping its place on the card: the main event's slot gets the other's bout. */
+function swapBouts(x: MatchBooking, y: MatchBooking): BoutEdit[] {
+  const of = (m: MatchBooking): BoutEdit['set'] => ({ wrestlers: m.wrestlers, plannedWinner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true });
+  return [{ id: x.id, set: of(y) }, { id: y.id, set: of(x) }];
+}
 
 /** Plans still running on `week` (not settled, and the show not past). */
 export const activePlans = (plans: readonly Plan[], week: number): Plan[] => plans.filter((p) => !p.result && week <= p.until);
@@ -92,6 +98,18 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
     const [x, y] = p.who.map(ctx.name);
     if (p.kind === 'keep' || p.kind === 'end') {
       const ends = all.filter(({ m }) => isPair(m, p.who) && m.blowoff);
+      // A headliner ends as the big show's main event, its last bout (Codex R8): anywhere lower on the card, it's moved up.
+      if (p.headliner && week === p.until && ends.length && cards.big) {
+        const main = cards.big.matches.at(-1);
+        const there = ends.find(({ cd }) => cd === cards.big);
+        if (main && !isPair(main, p.who)) {
+          out.push({
+            plan: p, text: `${x} vs ${y} is booked to end tonight, but not as the main event.`,
+            ...(there ? { fix: { label: 'Make it the main event', edits: swapBouts(there.m, main) } } : {}),
+          });
+          continue;
+        }
+      }
       if (ends.length && week < p.until) {
         out.push({ plan: p, text: `The card ends ${x} vs ${y} now, before your plan's show.`, fix: { label: 'Keep it going', edits: ends.map(({ m }) => ({ id: m.id, set: { blowoff: false } })) } });
         continue;
@@ -160,7 +178,7 @@ export interface PlayedMatch { a: string; b: string; winner: string | null; fini
  * Settle plans after week `week` ran: `played` is every match of the week, `ended` each feud that ended (by pair), and
  * `onRoster` who is still on the roster. Returns the plans with results set, and those settled this week.
  */
-export interface EndedFeud { a: string; b: string; how: 'blowoff' | 'apart' }
+export interface EndedFeud { a: string; b: string; how: 'blowoff' | 'apart'; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
 export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
@@ -179,7 +197,8 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
     if (p.kind === 'end') {
       // Only a blowoff at the show keeps it: a feud that went cold that week ended, but not as planned (Codex, I141).
       if (isEnded && end.how === 'apart') return done(false, `${x} vs ${y} ended because they weren't booked together, not with a blowoff.`);
-      if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show, as planned.` : `${x} vs ${y} ended early.`);
+      if (isEnded && week === p.until && p.headliner && !end.main) return done(false, `${x} vs ${y} ended at the show, but not as its main event.`);
+      if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show${p.headliner ? ' as its main event' : ''}, as planned.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
       if (week === p.until) return done(false, `${x} vs ${y} didn't end at the show.`);
       return p;

@@ -2127,3 +2127,45 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:*
   - Engine 2 new: a card against itself is 1, a weaker main event draws less, nothing in the world changes, and the price forecast scales and stays capped.
   - Browser checks 149 → 151: the crowd line (a length edit, a moved main event, Hard's words) and the four charts, with sane dollar figures.
+
+**I145. The Codex review of 30233bb (R8): save integrity first, then plans, the shortlist and feedback.** Codex held the beta on three save-integrity paths and reported five P2s and four smaller findings. All are fixed. The simulation is unchanged; the booker's view gains a read-only story-angle flag, and the engine stays 0.17.1.
+- *P1, save integrity:*
+  - **No write over newer progress.** Every autosave write first checks that the stored autosave is the one this tab expects (what it last wrote, or what it found when it took the game over). If another tab has saved since, the tab stops with Reload, whether or not a storage event reached it. Continue and Load Game's autosave row read the autosave when pressed, and the title and Load Game redraw when another tab saves. A title tab left open can no longer continue the save it found and write it back over a newer week.
+  - **The finale is never silently unsaved.** If the Classic's save fails, the finale shows the storage warning with Export beside it. Main menu and Replay retry the save. If it fails again, the finished campaign stays on screen with Export it, Leave without saving, or Stay.
+  - **Discard keeps the only copy.** Discard clears the autosave only after its backup is stored, and only if the autosave is still the one it backed up. With no room for a backup, it stays, with Export it and a permanent delete that is asked twice ("Delete it permanently…", then "Yes, delete it permanently").
+- *The backup rules (Codex's other findings):*
+  - Only a load that rebuilds now keeps the original: `rebuilt` records where a save came from and no longer triggers a new backup on every Continue.
+  - The original of an autosave rebuilt on this version is kept as a named slot, "Before the rebuild (version …)", so no rolling backup drops it.
+  - The backups held this session (the game replaced by New Game or Load) are protected from Save As, Import and the rolling trim, as well as from the autosave.
+- *P2:*
+  - **A headliner plan is kept only as the main event.** At the Classic, a headliner booked to end lower on the card is a plan conflict: "booked to end tonight, but not as the main event". Its fix, **Make it the main event**, swaps the two bouts' pairings and bookings, so each slot keeps its place. Settlement needs the blowoff in the big show's last bout ("ended at the show as its main event, as planned"). An ordinary End plan is still kept by any blowoff at its show.
+  - **The shortlist belongs to its campaign.** The cache is keyed to the territory and to the view it was worked out from, and New Game and Load clear it.
+  - **December claims use December's heat.** The star estimate for the Classic's main event now reads the heat the pair is projected to go in with, as the heat label does ("about 3.5★ on paper as the Classic's main event, with that heat"). On Hard the office uses today's heat.
+  - **Biggest draw means draw.** It ranks by the pairing's appeal as the Classic's main event (§5.2, new engine helper `boutDrawEstimate`), not by combined Star Power.
+  - **Start weeks.** A new pairing shows its best start and its last start apart.
+  - **Feuds a new pairing could end.** Every feud a new pairing could displace is named, a wrestler's second feud included, with "it could end … unless that pair keeps working together each week too (a promo counts)".
+  - **The plan check reads every night.** `cardsRun` keeps each loop night's version of a bout (a substitution can change it between nights) and only the promos that ran (`ran: false` no longer counts as working together). Bouts are read as booked, never as a double-cross turned them. Settlement still reads actual winners.
+  - **Owner actions are credited however the week runs.** Play Ahead with Keep my edits notes the kept edits as the owner's; a plan's fix at Ready adds its bouts to what was already credited.
+  - **"As booked" is checked.** A refusal's line says "On Saturday, as booked" only when that bout had no refusal of its own and no broken finish, and went the way the approved card had it.
+- *Smaller fixes:*
+  - **The tray's Next link.** It is built from the same reason Lock gives, and refreshed in place as a length is typed. A bad or too-long length ("Book it in whole minutes, 1 to 60") links straight to the length field.
+  - **The card's crowd says what its range assumes.** "The range assumes the booker's card draws like recent weeks' cards." The comparison between two cards is unchanged.
+  - **Story angles in the draw estimate.** A running story angle's hype now counts in the draw estimate, as it does in the engine: `BookerPair.storyAngle`, set only when true.
+  - **The Books' figures are readable as text.** The Books table gains a Crowd column. The heatmap has a folded "Occupancy as a table" (town with Saturday apart, week, seats filled, % full), and its accessible name points to it.
+- *Tests:*
+  - Unit tests:
+    - a headliner booked as the semi-main, flagged and swapped to the top;
+    - settling a headliner by a main-event blowoff, and an ordinary End plan by any blowoff;
+    - `boutDrawEstimate`, covering projected heat, a story angle and an unknown wrestler.
+  - New browser check 44:
+    - a title tab left open continues the newest autosave;
+    - a save written behind a tab's back stops the tab instead of being overwritten;
+    - Discard with no room for its backup keeps the save, offers Export, and deletes only when asked twice;
+    - a headliner booked below the main event is caught before the Classic and fixed;
+    - a Classic whose save fails warns on the finale and asks before leaving;
+    - territory 24's shortlist after territory 2 matches a fresh territory 24;
+    - 61 minutes keeps a Next link to the length field;
+    - an edit kept through Play ahead, plus a fix at Ready, is credited in the week's lines.
+  - Updated browser checks:
+    - check 37: the migration original is a named slot, and continuing again adds no copy;
+    - check 43: the Books table's Crowd column and the occupancy table.
