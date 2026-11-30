@@ -18,7 +18,7 @@ The Worker created from the dashboard starter serves "Hello world". Point it at 
 1. Dashboard → **Workers & Pages** → **payoff** → **Settings → Build** → **Connect** to Git.
 2. Choose GitHub and give the Cloudflare app access to **only** `jtsmith509/payoff`. Branch: `main`.
 3. Build settings:
-   - Build command: `pnpm install --frozen-lockfile && pnpm build:web`
+   - Build command: leave it empty. Cloudflare installs the dependencies by itself, and the deploy builds the site first: `wrangler.jsonc` runs `pnpm build:web` before every deploy.
    - Deploy command: `npx wrangler deploy` (the default)
    - Root directory: `/` (the default)
    - Non-production branch deploys: leave the default (`npx wrangler versions upload`). Other branches then get preview addresses, which Access protects too (step 2 below).

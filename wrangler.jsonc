@@ -1,8 +1,10 @@
-// Cloudflare Workers static assets (I149): the Worker "payoff" serves the built site, nothing else. Workers Builds runs
-// `pnpm build:web` (which writes packages/web/dist/site, with its _headers), then `npx wrangler deploy`.
+// Cloudflare Workers static assets (I149): the Worker "payoff" serves the built site, nothing else. Workers Builds
+// installs the dependencies and runs `npx wrangler deploy`; the deploy builds the site first (`build.command`, which
+// writes packages/web/dist/site with its _headers), so it never depends on the dashboard's build field.
 {
   "name": "payoff",
   "compatibility_date": "2026-11-01",
+  "build": { "command": "pnpm build:web" },
   "assets": {
     "directory": "./packages/web/dist/site",
     "not_found_handling": "single-page-application"

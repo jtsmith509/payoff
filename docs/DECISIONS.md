@@ -2209,6 +2209,6 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 
 **I149. The playtest is served by a Cloudflare Worker, not Pages.** The designer's first deploy created a Worker, `payoff.jtsmith509.workers.dev`, from the dashboard's "Hello world" starter: Cloudflare now defaults new sites to Workers. Rather than start over on Pages, the Worker serves the site.
 - `wrangler.jsonc` at the root names the Worker `payoff` and gives it one job: serve `packages/web/dist/site` as static assets, with its `_headers`. A Wrangler dry run reads both files.
-- Workers Builds connects the Worker to the repository. It builds with `pnpm install --frozen-lockfile && pnpm build:web`, then deploys with `npx wrangler deploy`.
+- Workers Builds connects the Worker to the repository. It installs the dependencies itself, then runs `npx wrangler deploy`, which builds the site first through the config's `build.command` (`pnpm build:web`). The first build ran without one: it cloned the commit before the config arrived and had no build step, so the deploy found no site.
 - Access is one click on the Worker: Settings → Domains & Routes → Enable Cloudflare Access, for both workers.dev and preview addresses. Its policy allows the testers' emails, and requires the one-time PIN login.
 - `docs/HOSTING.md` is rewritten for this route. I147's Pages steps no longer apply; the build output and its headers are the same.
