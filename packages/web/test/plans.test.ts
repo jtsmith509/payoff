@@ -127,6 +127,26 @@ describe('settlePlans', () => {
   });
 });
 
+describe('the Classic headliner (D133 L1)', () => {
+  const cards: WeekCards = { loop: card('loop', [m('l1', 'c', 'd')]), big: card('big', [m('b1', 'e', 'f')]) };
+  const notRunning: PlanContext = { ...ctx, running: () => false, minWeeks: 4 };
+  it('reads as headlining the show', () => {
+    expect(planText(plan('end', ['a', 'b'], 51, { headliner: true }), ctx, show)).toBe('Headline week 51 with A vs B, ending it there');
+  });
+  it('a pairing that hasn\'t started is no clash until its last week to start, then offers to book it', () => {
+    expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 44, notRunning)).toEqual([]);
+    const [c] = planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 47, notRunning);
+    expect(c?.text).toMatch(/haven't started their feud, and this is the last week it can start/);
+    expect(c?.fix).toEqual({ label: 'Book this pairing', book: ['x', 'y'], start: true });
+    // a running feud left off the cards still ends: flagged every week
+    expect(planConflicts([plan('end', ['x', 'y'], 51, { headliner: true })], cards, 44, { ...notRunning, running: () => true })[0]?.text).toMatch(/so their feud ends/);
+  });
+  it('keeps the headliner flag through validation', () => {
+    expect(validPlans([plan('end', ['a', 'b'], 51, { headliner: true })])).toBe(true);
+    expect(validPlans([{ ...plan('end', ['a', 'b'], 51), headliner: 'yes' }])).toBe(false);
+  });
+});
+
 describe('planText and validPlans', () => {
   it('reads each plan in a line', () => {
     expect(planText(plan('keep', ['a', 'b']), ctx, show)).toBe('Keep A vs B going until week 48');

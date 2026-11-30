@@ -65,10 +65,15 @@ async function lineup(page) {
 /** Open the loop card's builder: the week's "Book the main event" on an ordinary week, or the loop card's own button (D131 J1). */
 async function buildLoop(page) {
   await page.waitForSelector('#build-loop, #book-main, #loop-card.builder', { timeout: 60000 });
-  if (await page.$('#loop-card.builder')) return;
+  if (await page.$('#loop-card.builder')) return openList(page);
   if (await page.$('#build-loop')) await page.click('#build-loop');
   else await page.click('#book-main');
   await page.waitForSelector('#loop-card.builder');
+  await openList(page);
+}
+/** A bout opens on a few choices (D133 L2); checks of the full matchups table open it with Choose another matchup. */
+async function openList(page) {
+  if (await page.$('#choose-another')) await page.click('#choose-another');
 }
 /** Run the week's cards: the week's own Run button while the booker's card stands, else the bar's Approve and run (D131 J1). */
 async function runCards(page) {
@@ -99,6 +104,7 @@ async function openBig(page) {
     else if (await page.$('#book-main')) await page.click('#book-main');
   }
   await page.waitForSelector('#bout-title');
+  await openList(page);
 }
 /** An eligible feud needs the owner's call before Lock (D126 F5): continue it unless told otherwise. */
 async function callFeud(page, end = false) {
@@ -550,14 +556,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#continue');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
-    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && cont.detail === 'Harbor City Wrestling · Road to December · Normal · Week 40 · Territory 2' && ['desk-title', 'bout-title'].includes(resumedFocus),
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40 · (At the Office|Office done|Cards approved) · Territory 2$/.test(cont.detail) && ['desk-title', 'bout-title'].includes(resumedFocus),
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
     await page.click('#advanced summary');
     await page.fill('#seed', '5');
     await page.click('#start-scenario');
-    const asked = await page.isVisible('#replace-dialog') && /Week 40 · Territory 2/.test(await page.textContent('#replace-dialog')) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
+    const asked = await page.isVisible('#replace-dialog') && /Week 40 · (.+ · )?Territory 2/.test(await page.textContent("#replace-dialog")) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
     await page.click('#cancel-replace');
     const keptSave = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 2;
     const backOnStart = await page.evaluate(() => document.activeElement?.id);
@@ -588,7 +594,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#' + feud);
     // D126: a tap folds the feud list and brings the bout into view; the feud call is the owner's, and Lock waits for it;
     // the booker's forecast and recommended length sit with the fields, and a long bout gets a plain warning.
-    const folded = { list: !(await page.$('#matchups')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => document.activeElement?.id) };
+    // D133 L2: focus goes to the next unanswered decision, the winner step's first option.
+    const folded = { list: !(await page.$('#matchups')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => (document.activeElement?.closest('#step-winner') ? 'step-winner' : document.activeElement?.id)) };
     const firstWhy = await page.textContent('#lock-why');
     const minutesClosed = !(await page.$('#bout-minutes'));
     await pickDetails(page);
@@ -601,13 +608,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await callFeud(page, true);
     const forecast = await page.textContent('#bout-forecast');
     const summary = await page.textContent('#bout-summary');
-    check(folded.list && folded.change && folded.focus === 'bout-details' && /Choose the winner/.test(firstWhy) && minutesClosed && /Choose whether the feud continues/.test(callWhy) && lockWaits
+    check(folded.list && folded.change && folded.focus === 'step-winner' && /Choose the winner/.test(firstWhy) && minutesClosed && /Choose whether the feud continues/.test(callWhy) && lockWaits
       && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ → [\d.]+ · ends the feud/.test(forecast) && /He'd book \d+ minutes/.test(forecast) && calmAgain
       && /wins · .* · 24 min · ends the feud/.test(summary),
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
     const call = { end: await page.textContent('#feud-cost-end'), cont: await page.textContent('#feud-cost-continue'), advice: await page.$eval('#feud-end', (e) => e.closest('label').textContent) };
-    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of|on course for) the 4★ goal\. Heat [\d.]+ → [\d.]+ as it's paid off/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
+    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of the 4★ goal|on course for the 4★ goal|able to clear the 4★ goal: the range [\d.]+–[\d.]+★ crosses it)\. Heat [\d.]+ → [\d.]+ as it's paid off/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
       && /Booker's advice: the 4★ goal needs a blowoff tonight/.test(call.advice),
       `the feud call says what ending costs against the goal, and the booker advises ending it at the tentpole (${call.end.trim()})`);
     await page.click('#lock-bout');
@@ -632,6 +639,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#lock-bout');
     const nextStep = await page.textContent('#next-step');
     await page.click('#book-next');
+    await openList(page);
     const offered = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
     const busy = offered.filter((t) => /Grim Spectre/.test(t) || /Mike Zeller/.test(t)).length === 0 && offered.length > 0 ? ['is in the main event'] : [];
     const primary = await page.getAttribute('#complete-card', 'class');
@@ -731,6 +739,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const focus = await page.evaluate(() => document.activeElement?.id + ':' + document.activeElement?.textContent);
     // The keyboard books a matchup: Enter on its Book button.
     if (await page.$('#book-next')) await page.click('#book-next');
+    await openList(page);
     const books = await page.$$eval('#matchups button[id^="match-"]', (els) => els.map((e) => e.id));
     await page.focus('#' + books[0]);
     await page.keyboard.press('Enter');
@@ -907,7 +916,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const dearAt = await page.textContent('#price-attendance');
     const office = await page.textContent('.desk');
     const nums = (t) => (t.match(/about ([\d,]+)–([\d,]+)/) ?? []).slice(1).map((x) => Number(x.replace(/,/g, '')));
-    check(opts.every((o) => /^\$\d\.\d\d$/.test(o)) && /Expected attendance: about [\d,]+–[\d,]+ on the loop \(last week [\d,]+ at \$\d\.\d\d\)/.test(cheapAt)
+    check(opts.every((o) => /^\$\d\.\d\d$/.test(o)) && /Expected attendance: about [\d,]+–[\d,]+ on the loop \(last week, [\d,]+ over \d loop nights? at \$\d\.\d\d(; Saturday [\d,]+)?\)/.test(cheapAt)
       && nums(dearAt)[1] < nums(cheapAt)[1] && !/gate ≈|Take after payoffs|Gate \(est\.\)/.test(office) && errors.length === 0,
       `the price shows only the expected attendance, which falls as the price rises (${cheapAt.trim()} | ${dearAt.trim()})`);
     await ctx.close();
@@ -963,6 +972,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#suggest-bout');
     await page.click('#lock-bout');
     await page.click('#book-next');
+    await openList(page);
     await page.click('#suggest-bout');
     await page.fill('#bout-minutes', '');
     await page.focus('#bout-minutes');
@@ -1407,6 +1417,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await page.click('#book-main');
+    await openList(page);
     await page.click('#matchups tbody tr button[id^="match-"]');
     await page.waitForTimeout(300);
     const tray = await page.$eval('.builder-bar', (e) => ({ h: Math.round(e.getBoundingClientRect().height), primaries: e.querySelectorAll('button.primary').length }));
@@ -1879,6 +1890,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await page.waitForSelector('#book-main');
     await page.click('#book-main');
+    await page.waitForSelector('#choose-another');
+    await openList(page);
     await page.waitForSelector('#matchups');
     const rows = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs) => bs.map((b) => b.id));
     await page.click('#' + rows[rows.length > 1 ? 1 : 0]);
@@ -2193,6 +2206,139 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#discard-yes')) await page.click('#discard-yes');
     await page.waitForSelector('#guide-book');
     check(/Step 2 of 4 · Your main event/.test(await page.textContent('#guide-coach')) && errors.length === 0, 'discarding the guided build brings back the booking step and its button');
+    await ctx.close();
+  }
+
+  // 42. D133, a UI/UX and gameplay review of v39: the December plan, the featured bout, and closing the loop.
+  // L1, territory 24 on Normal, week 40: the Office nudges toward a headliner; Feuds offers two or three, picked for
+  // different reasons; nominating one pins a plan that the Feuds tab tracks to the Classic with its next need. A new
+  // game opens on the takeover introduction (L4), and the Office's last week names its loop nights.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const introFirst = await page.evaluate(() => document.activeElement?.id === 'intro');
+    const attendance = await page.textContent('#price-attendance').catch(() => '');
+    await page.click('#intro-close');
+    const nudge = !!(await page.$('#december-nudge'));
+    await page.click('#plan-december');
+    await page.waitForSelector('#headliner-list');
+    const cands = await page.$$eval('#headliner-list > li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const tags = await page.$$eval('#headliner-list .badge', (els) => els.map((e) => e.textContent));
+    const best = await page.$eval('#headliner-list li:has(.tag-paper)', (e) => e.id).catch(() => null);
+    const hot = await page.$eval('#headliner-list li:has(.tag-hot)', (e) => e.id).catch(() => null);
+    check(introFirst && /over \d loop nights? at \$/.test(attendance) && nudge && cands.length >= 2 && cands.length <= 3 && tags.includes('Best shot at 4★') && tags.includes('Hottest going in') && best !== hot && errors.length === 0,
+      `a new game opens on the takeover; the Office nudges toward a headliner; Feuds offers ${cands.length} picked for different reasons, the best shot and the hottest kept apart (${tags.join(', ')})`);
+    await page.click('#' + best.replace(/^cand-/, 'headline-'));
+    await page.waitForSelector('#headliner-steps');
+    const status = await page.textContent('#headliner');
+    const strip = await page.textContent('#plans-strip');
+    const nudgeGone = !(await page.$('#december-nudge'));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice');
+    await page.click('#tab-feuds');
+    const need = await page.textContent('#headliner-need');
+    check(/Your headliner for Harbor City Winter Classic/.test(status) && /Week 43 · /.test(status) && /Winter Classic · ends here/.test(status) && /Next: /.test(status) && /Headline Harbor City Winter Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together)/.test(need) && errors.length === 0,
+      `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
+    await ctx.close();
+  }
+  // L2, territory 2 on Normal, week 43: Saturday's main event opens on choices (the headliner first, then the booker's
+  // pairing) with the full list one click away; a pick folds it and focus goes to the next decision; the booker's
+  // suggestion folds it too; a blocked Lock links to what's missing. At 390 px the list is full-width rows.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds').catch(() => {});
+    if (!(await page.$('#headliner-list'))) { await page.click('#plan-december'); }
+    await page.waitForSelector('#headliner-list');
+    await page.click('#headline-C0004-C0011').catch(async () => { const id = await page.$eval('#headliner-list button[id^="headline-"]', (b) => b.id); await page.click('#' + id); });
+    // on a phone the Feuds file is its own view; back to the desk
+    if (await page.isVisible('#view-desk').catch(() => false)) await page.click('#view-desk');
+    for (let k = 0; k < 3; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#book-main');
+    await page.click('#book-main');
+    await page.waitForSelector('#quick-picks');
+    const picks = await page.$$eval('#quick-picks .quick-pick', (els) => els.map((e) => e.querySelector('.label').textContent));
+    await page.click('#choose-another');
+    await page.waitForSelector('#matchups');
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    const rowGrid = await page.$eval('#matchups tbody tr', (r) => window.getComputedStyle(r).display);
+    await page.click('#matchups tbody tr button[id^="match-"]');
+    const afterPick = { folded: !(await page.$('#matchups')), focus: await page.evaluate(() => (document.activeElement?.closest('#step-winner') ? 'winner' : document.activeElement?.id)) };
+    const gotoNext = await page.textContent('#goto-next').catch(() => '');
+    await page.click('#change-feud');
+    await page.waitForSelector('#matchups');
+    await page.click('#suggest-bout');
+    const suggested = { folded: !(await page.$('#matchups')), focus: await page.evaluate(() => (document.activeElement?.closest('#feud-call') ? 'feud-call' : document.activeElement?.id)) };
+    check(/headliner/i.test(picks[0] ?? '') && picks.some((t) => /booker's pairing/.test(t)) && width <= 390 && rowGrid === 'grid' && afterPick.folded && afterPick.focus === 'winner' && /^Next: Choose the winner/.test(gotoNext.trim())
+      && suggested.folded && ['feud-call', 'lock-bout'].includes(suggested.focus) && errors.length === 0,
+      `the featured bout opens on choices (${picks.join(' | ')}); the list is full-width rows at 390 px; a pick or the booker's suggestion folds it and focus goes to the next decision (${JSON.stringify({ width, rowGrid, afterPick, gotoNext: gotoNext.trim(), suggested })})`);
+    await ctx.close();
+  }
+  // L3: a bout the owner booked is reported with how it came out; Calder's week-43 refusal, answered by changing the
+  // finish, says what changed and what stayed as booked; the finale bills the real main event and lists the season's plans.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
+    await page.selectOption('#' + win, other);
+    await runCards(page);
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const mine = await page.textContent('#decision-lines').catch(() => '');
+    for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
+    await page.click('#refusal-change_finish');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    await page.click('#run-week');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const refusal = await page.textContent('#decision-lines').catch(() => '');
+    check(/Your loop main event: .+ beat .+ on all \w+ nights/.test(mine) && /refused his loss: you changed the finish\. .+ beat .+/.test(refusal) && /(On Saturday|At the Classic), as booked: /.test(refusal) && errors.length === 0,
+      `the week's lines say what the owner's decisions changed (${refusal.trim().slice(0, 150)})`);
+    await ctx.close();
+  }
+  // L4: in the question before a run, Change the cards sits beside Run anyway; a save's name survives export and import,
+  // and Load Game shows each save's stage.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#save-as');
+    await page.fill('#save-name', 'Before Saturday');
+    await page.click('#save-confirm');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.click('#loop-card [data-wrestler="C0011"]');
+    await page.click('#pin-C0011');
+    await page.waitForSelector('#plan-kind-protect');
+    await page.click('#plan-pin');
+    await runCards(page);
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const change = !!(await page.$('#plan-change-cards'));
+    await page.click('#plan-change-cards');
+    const backAtCards = !!(await page.$('#week-choice, #loop-card'));
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const rows = await page.$$eval('#slot-list .slot-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const exportId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Before Saturday/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.querySelector('button[id^="export-"]').id)[0]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
+    const file = await dl.path();
+    await page.setInputFiles('#import-file', file);
+    await page.waitForSelector('#load-notice');
+    const notice = await page.textContent('#load-notice');
+    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40 · At the Office/.test(t)) && rows.some((t) => /autosave.+Week 40 · (Office done|Cards approved)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+      `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()})`);
     await ctx.close();
   }
 

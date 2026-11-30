@@ -719,6 +719,43 @@ fieldset.setting > legend { float: left; width: 120px; padding: 0; margin-right:
 
 .loading-screen { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; padding: 40px 0; }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .2s ease-out; } @keyframes rise { from { opacity: .6; } to { opacity: 1; } } }
+/* Closing the loop (D133 L3) */
+.decision-lines { margin: 4px 0 0; display: grid; gap: 2px; font-size: 14px; }
+.season-plans ul { margin: 4px 0 0; display: grid; gap: 3px; }
+.season-plans li i { font-style: normal; font-weight: 700; }
+.season-plans li.met i { color: var(--ok); } .season-plans li.miss i { color: var(--bad); }
+/* The featured bout (D133 L2): choices first; on a phone, each matchup is one full-width row */
+.quick-picks { display: grid; gap: 8px; }
+.quick-pick { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 4px; }
+.quick-pick > button { justify-self: start; }
+@media (max-width: 600px) {
+  #matchups .scroll { overflow: visible; }
+  #matchups .sim-table, #matchups .sim-table tbody { display: block; width: 100%; }
+  #matchups .sim-table thead { display: none; }
+  #matchups .sim-table tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "pair pair pair act" "stars heat feud feud"; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #matchups .sim-table td { padding: 0; border: 0; min-width: 0; text-align: left; font-size: 12.5px; }
+  #matchups td.mu-pair { grid-area: pair; font-size: 13.5px; }
+  #matchups td.mu-pair > .row, #matchups td.mu-pair .stack { min-width: 0; }
+  #matchups td.mu-pair, #matchups td.mu-pair * { white-space: normal; }
+  #matchups td.mu-pair b { overflow-wrap: anywhere; }
+  #matchups td.mu-act { grid-area: act; align-self: center; }
+  #matchups td.mu-stars { grid-area: stars; }
+  #matchups td.mu-heat { grid-area: heat; }
+  #matchups td.mu-feud { grid-area: feud; }
+  #matchups td.mu-heat::before { content: 'Heat '; color: var(--muted); }
+  #matchups td.wide-only { display: none; }
+}
+/* The December plan (D133 L1) */
+.headliner { border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: 0 4px 4px 0; padding: 8px 10px; display: grid; gap: 6px; margin-bottom: 8px; }
+.headliner:focus { outline: none; } .headliner:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hl-list { display: grid; gap: 10px; margin: 0; }
+.hl-list li { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.hl-list li:first-child { border-top: 0; padding-top: 0; }
+.hl-steps { margin: 0; display: grid; gap: 2px; font-size: 13px; }
+.hl-steps li.now { font-weight: 600; }
+.badge.tag-draw { background: var(--accent-soft); color: var(--accent-text); }
+.december-nudge { margin: 6px 0; font-size: 13.5px; line-height: 1.5; }
+.december-nudge svg { vertical-align: -2px; margin-right: 4px; }
 /* Pinned plans (D132 K3) */
 .plans-strip { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 8px 0; display: grid; gap: 4px; }
 .plans-strip ul { margin: 0; }

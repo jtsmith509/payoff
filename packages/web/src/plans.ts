@@ -24,6 +24,8 @@ export interface Plan {
   made: number;
   /** Set once the plan is settled. */
   result?: { week: number; met: boolean; why: string };
+  /** An end plan nominated as the Classic's headline feud (D133 L1): one at a time, tracked toward the Classic. */
+  headliner?: boolean;
 }
 
 /** What a plan needs from the page: names, whether a pair's feud may be blown off on a card, and who can be booked. */
@@ -33,12 +35,16 @@ export interface PlanContext {
   canBlowoff: (a: string, b: string, card: Card) => boolean;
   /** On the roster this week, as it stands after the Office (a released wrestler can't be booked). Default: everyone. */
   available?: (id: string) => boolean;
+  /** The pair has a running feud. Default: yes. A pair that hasn't started has nothing to lose by waiting a week, until it's the last week it can start (D133 L1). */
+  running?: (a: string, b: string) => boolean;
+  /** Completed weeks a feud needs before it can be blown off (BLOWOFF_MIN_WEEKS). */
+  minWeeks?: number;
 }
 
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'plannedWinner' | 'finish' | 'blowoff'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
-export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string] };
+export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean };
 
 /** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
@@ -65,7 +71,7 @@ export function planText(p: Plan, ctx: Pick<PlanContext, 'name'>, show: (week: n
   const [x, y] = p.who.map(ctx.name);
   switch (p.kind) {
     case 'keep': return `Keep ${x} vs ${y} going until ${show(p.until)}`;
-    case 'end': return `End ${x} vs ${y} at ${show(p.until)}`;
+    case 'end': return p.headliner ? `Headline ${show(p.until)} with ${x} vs ${y}, ending it there` : `End ${x} vs ${y} at ${show(p.until)}`;
     case 'protect': return `${x} doesn't lose through ${show(p.until)}`;
     case 'clean-win': return `Give ${x} a clean win by ${show(p.until)}`;
   }
@@ -92,8 +98,17 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
       }
       // A feud keeps only while the pair works together each week: a match, or a promo one cuts on the other (Codex, I141).
       const worked = all.some(({ m }) => isPair(m, p.who)) || segs.some((g) => g.targetId !== undefined && pairKey(g.wrestlerId, g.targetId) === pairKey(p.who[0]!, p.who[1]!));
+      const running = ctx.running ? ctx.running(p.who[0]!, p.who[1]!) : true;
       if (week < p.until && !worked) {
-        out.push({ plan: p, text: `${x} and ${y} aren't booked together this week, so their feud ends: it keeps only while they have a match or a promo together each week.` });
+        if (running) {
+          out.push({ plan: p, text: `${x} and ${y} aren't booked together this week, so their feud ends: it keeps only while they have a match or a promo together each week.` });
+          continue;
+        }
+        // Not started yet: waiting a week costs nothing until this is the last week it can start and still be ready by its show.
+        const lastChance = ctx.minWeeks !== undefined && p.until - week <= ctx.minWeeks;
+        if (lastChance && p.kind === 'end') {
+          out.push({ plan: p, text: `${x} and ${y} haven't started their feud, and this is the last week it can start and still be ready to end at its show.`, ...(p.who.every(available) ? { fix: { label: 'Book this pairing', book: [p.who[0]!, p.who[1]!] as [string, string], start: true } } : {}) });
+        }
         continue;
       }
       if (p.kind === 'end' && week === p.until && !ends.length) {
@@ -190,6 +205,6 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
 export function validPlans(raw: unknown): raw is Plan[] {
   return Array.isArray(raw) && raw.every((p) => p && typeof p === 'object' && typeof p.id === 'string' && PLAN_KINDS.includes(p.kind)
     && Array.isArray(p.who) && p.who.length === (p.kind === 'keep' || p.kind === 'end' ? 2 : 1) && p.who.every((x: unknown) => typeof x === 'string')
-    && Number.isInteger(p.until) && Number.isInteger(p.made)
+    && Number.isInteger(p.until) && Number.isInteger(p.made) && (p.headliner === undefined || p.headliner === true)
     && (p.result === undefined || (typeof p.result === 'object' && Number.isInteger(p.result.week) && typeof p.result.met === 'boolean' && typeof p.result.why === 'string')));
 }

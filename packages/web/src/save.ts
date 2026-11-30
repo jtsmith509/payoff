@@ -21,7 +21,7 @@ export type Difficulty = 'easy' | 'standard' | 'hard';
 export type GuideStep = 'price' | 'book' | 'details' | 'finish' | 'result';
 /** One played week's decisions (D132 K1): enough to rebuild the run on a later version by replaying it. */
 export interface WeekLog { week: number; answers: WeekAnswers }
-export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
+export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** This week's bouts that are the owner's, not the booker's (D133 L3). */ mine?: { week: number; ids: string[] }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
@@ -136,6 +136,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
       // A plan about someone this world doesn't know is dropped (Codex, I141).
+      ...(isObj(raw.mine) && isNum(raw.mine.week) && isArr(raw.mine.ids) && raw.mine.ids.every(isStr) ? { mine: { week: raw.mine.week, ids: raw.mine.ids as string[] } } : {}),
       ...(validPlans(raw.plans) ? { plans: raw.plans.filter((p) => p.who.every((x) => x in (w.wrestlers as object))) } : {}),
       ...(isObj(raw.guide) && ['price', 'book', 'details', 'finish', 'result'].includes(raw.guide.step as string) ? { guide: { step: raw.guide.step as GuideStep } } : {}),
       ...(isObj(raw.rebuilt) && isStr(raw.rebuilt.from) && isNum(raw.rebuilt.fallbacks) ? { rebuilt: { from: raw.rebuilt.from, fallbacks: raw.rebuilt.fallbacks, ...(raw.rebuilt.seen === true ? { seen: true } : {}) } } : {}),
@@ -171,6 +172,10 @@ export interface SaveInfo {
   promotion: string | null; scenarioId: string | null; territory: number | null; difficulty: Difficulty;
   /** The week of the year the save is at (the next week to play), or null. */
   week: number | null; engine: string | null; finished: boolean;
+  /** Where in the week it was saved (D133): "At the Office", "Office done", "Cards approved", "Classic finished". */
+  stage: string | null;
+  /** The name it was exported under, if any (D133: a branch keeps its name across export and import). */
+  name: string | null;
   /**
    * Loads as it is (same version and rules); can be rebuilt by replaying its complete log; made by an older version
    * without a complete log; made by a newer version; or damaged (including a file that isn't a Payoff save at all).
@@ -190,7 +195,10 @@ export function saveInfo(raw: unknown, id: SaveIdentity, weekOfYear: (absWeek: n
   const wk = Number.isInteger(w.week) && (w.week as number) >= 0 && (w.week as number) < 100_000 ? (w.week as number) : null;
   let week: number | null = null;
   if (wk !== null) { try { week = weekOfYear(finished ? wk : wk + 1); } catch { week = null; } }
+  const answers = isObj(r.answers) ? r.answers : {};
+  const stage = finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
+    stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
     difficulty, week, engine: isStr(r.engine) ? r.engine : null, finished,
   };
