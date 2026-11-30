@@ -13,7 +13,7 @@ export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
 export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean }
-export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; loop?: SavedBuildCard; big?: SavedBuildCard }
+export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
 export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
@@ -94,7 +94,8 @@ function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: bo
   const loop = card(b.loop), big = card(b.big);
   const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};
   const started = b.started === true ? { started: true } : {};
-  return { damaged, ...(loop || big || b.started === true ? { build: { week, ...tab, ...started, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
+  const keep = Array.isArray(b.keep) && b.keep.every((x) => typeof x === 'string') && b.keep.length ? { keep: b.keep as string[] } : {};
+  return { damaged, ...(loop || big || b.started === true || 'keep' in keep ? { build: { week, ...tab, ...started, ...keep, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
 }
 
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
