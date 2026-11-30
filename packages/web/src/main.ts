@@ -14,7 +14,7 @@ import {
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, droppedNotice, type Dropped, type Save } from './save';
+import { checkSave, droppedNotice, type Difficulty, type Dropped, type Save } from './save';
 import { bannerSvg, clippingPhotoSvg, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -41,13 +41,23 @@ const SCENARIOS: readonly ScenarioEntry[] = [{
 }];
 const scenarioTitle = (id: string | undefined) => SCENARIOS.find((x) => x.id === id)?.title;
 /**
- * Difficulty presets (D123). Standard is the current rules and the only preset with defined effects; the selector is laid
- * out as a list so presets slot in once their effects are set (starting cash, the owner's points, and so on).
+ * Difficulty (D123, D128 H3): how much of the office's arithmetic the page shows. The simulation is the same at every
+ * level; the choice is made at the start and kept for the run.
  */
-interface DifficultyEntry { id: 'standard'; title: string; description: string }
-const DIFFICULTIES: readonly DifficultyEntry[] = [{ id: 'standard', title: 'Standard', description: 'The current rules: starting cash, the roster and the office as the territory sets them.' }];
+interface DifficultyEntry { id: Difficulty; title: string; description: string }
+const DIFFICULTIES: readonly DifficultyEntry[] = [
+  { id: 'easy', title: 'Easy · open books', description: 'Every projection, with its likeliest range and the number at its centre, and the money behind the crowd. Try things and watch the numbers.' },
+  { id: 'standard', title: 'Normal', description: 'The booker\'s and the office\'s projections as ranges, fogged by their skill. The figures are estimates, not promises.' },
+  { id: 'hard', title: 'Hard · gut feel', description: 'No projections. Letter grades, the booker\'s words, and the results after the fact: you judge the cards and the price yourself.' },
+];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
-const setup = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard' as const };
+const setup: { scenarioId: string; seedText: string; difficulty: Difficulty } = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard' };
+/** This run's difficulty (D128 H3). */
+const level = (): Difficulty => game?.difficulty ?? 'standard';
+/** Hard: no projected numbers anywhere. */
+const blind = () => level() === 'hard';
+/** Easy shows the middle half of a forecast instead of its middle 80% (a normal approximation: z 0.674 against 1.282). */
+const EASY_NARROW = 0.674 / 1.2816;
 /** Why the last takeover failed, shown beside the territory field. */
 let setupError = '';
 /** Asking before a new run replaces a game in progress. */
@@ -98,8 +108,16 @@ let tapPick = false;
 const q4 = (x: number) => Math.round(x * 4) / 4;
 /** The booker's star forecast as a range, e.g. "2.5–3.25★" (D125 E2). */
 function starRange(f: BoutForecast): string {
+  if (level() === 'easy') {
+    const m = f.stars.mid, lo = q4(m - (m - f.stars.low) * EASY_NARROW), hi = q4(m + (f.stars.high - m) * EASY_NARROW);
+    return `${lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`} (centre ${m.toFixed(2)})`;
+  }
   const lo = q4(f.stars.low), hi = q4(f.stars.high);
   return lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`;
+}
+/** Hard (D128 H3): the booker's view of a pairing in words, not stars. */
+function bookerWords(f: BoutForecast): string {
+  return f.stars.mid >= 3.25 ? 'he likes this one a lot' : f.stars.mid >= 2.5 ? 'he thinks it can work' : f.stars.mid >= 1.75 ? 'he calls it an ordinary bout' : 'he isn\'t sold on it';
 }
 /**
  * The booker's forecast for the bout in top-down slot `t` of a card of `size` (D125 E2, D126 F4): this week's production
@@ -123,12 +141,14 @@ function heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: 
 /** "heat 1.90 → 2.05 ▲" for a heat forecast; "ends the feud" for a blowoff. */
 function heatLine(hf: HeatForecast | null): string | null {
   if (!hf) return null;
+  if (blind()) return hf.ends ? 'ends the feud' : hf.after > hf.now + 0.005 ? 'the feud should build' : hf.after < hf.now - 0.005 ? 'the feud may cool' : null;
   if (hf.ends) return `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)} · ends the feud`;
   const arrow = hf.after > hf.now + 0.005 ? '▲' : hf.after < hf.now - 0.005 ? '▼' : '–';
   return `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)} ${arrow}${hf.stale ? ' (stale)' : ''}`;
 }
 /** Plain-language advice on a bout's length against the booker's recommendation (D126 F4), or null when it's fine. */
 function lengthAdvice(f: BoutForecast, minutes: number): string | null {
+  if (blind()) return f.length === 'long' ? `Long for this pair: they'll tire after about ${Math.floor(f.stamina)} minutes. The booker would book ${f.recommended}.` : f.length === 'short' ? `Rushed: a ${minutes}-minute bout in this slot feels cut short. The booker would book ${f.recommended}.` : null;
   if (f.length === 'long') return `Long for this pair: they'll tire after about ${Math.floor(f.stamina)} minutes. At ${minutes} expect about ${starText(q4(f.stars.mid))}, against about ${starText(q4(f.atRecommended))} at the booker's ${f.recommended}.`;
   if (f.length === 'short') return `Rushed: a ${minutes}-minute bout in this slot feels cut short. Expect about ${starText(q4(f.stars.mid))}, against about ${starText(q4(f.atRecommended))} at the booker's ${f.recommended}.`;
   return null;
@@ -258,7 +278,13 @@ function attendanceLine(v: OwnerView, chosen: number): string {
   const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
   const last = v.history.at(-1)?.shows.filter((x) => x.kind === 'loop') ?? [];
   const lastLine = last.length ? ` (last week ${last.reduce((a2, x) => a2 + x.attendance, 0).toLocaleString('en-US')} at ${price(last[0]!.price)})` : '';
+  if (blind()) return `The office doesn't guess the crowd.${lastLine ? ` Last week: ${lastLine.slice(12, -1)}.` : ''}`;
   if (!f) return 'The office has no books yet to estimate the crowd from.';
+  if (level() === 'easy') {
+    const n = (x: { low: number; mid: number; high: number }) => [Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), Math.round(x.mid + (x.high - x.mid) * EASY_NARROW)] as const;
+    const [cl, ch] = n(f.crowd), [gl, gh] = n(f.gate);
+    return `Expected attendance: likely ${countRange(cl, ch)} on the loop (centre ${Math.round(f.crowd.mid).toLocaleString('en-US')})${v.calendar.isBigShowWeek ? ', Saturday aside' : ''}, about ${dollars(gl)}–${dollars(gh)} at the gate${lastLine}.`;
+  }
   return `Expected attendance: about ${countRange(f.crowd.low, f.crowd.high)} on the loop${v.calendar.isBigShowWeek ? ', Saturday aside' : ''}${lastLine}.`;
 }
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
@@ -391,7 +417,7 @@ function newGame(seed: number): void {
     try {
       const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
       const { world, scenario } = startRoadToDecember(identity, C);
-      game = { v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
       clearSave();
       resetViews();
@@ -748,7 +774,7 @@ function setupScreen(): HTMLElement[] {
             h('div', { class: 'difficulty-list', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `difficulty-item${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}` },
               h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; render(); } }),
               h('span', {}, h('b', {}, x.title), h('span', { class: 'note' }, ` · ${x.description}`)))),
-              h('p', { class: 'note' }, 'More difficulty levels arrive once their effects are defined.')))),
+              h('p', { class: 'note' }, 'Fixed for the run. The simulation is the same at every level; only what the office shows you changes.')))),
         h('div', { class: 'setup-actions' },
           h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back'),
           h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario', ic('forward'))))))];
@@ -762,7 +788,7 @@ function masthead(): HTMLElement {
   return h('header', { class: 'masthead' },
     h('div', { class: 'brand' }, h('span', { class: 'wordmark' }, 'Payoff'),
       p ? h('span', { class: 'crest', title: `${p.name} · ${profile().brand.label}`, style: `--brand-a: ${profile().brand.primary}; --brand-b: ${profile().brand.secondary}` }, profile().shortName) : null,
-      h('span', { class: 'promo' }, p?.name ?? 'Out of business'), h('span', { class: 'note' }, `Territory ${w.identity.seed}`)),
+      h('span', { class: 'promo' }, p?.name ?? 'Out of business'), h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`)),
     h('div', { class: 'ticker' },
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub' }, `${c.monthName}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
       screen === 'play' ? nextShowLink(shown) : null,
@@ -1081,8 +1107,8 @@ function heatBar(r: FeudRow): HTMLElement {
   const pct = r.heat === null ? 0 : Math.round(100 * Math.max(0, Math.min(1, (r.heat - 1) / 2)));
   const d = r.heat !== null && r.prev !== null ? r.heat - r.prev : null;
   return h('span', { class: 'bar-cell' }, h('span', { class: 'bar heat', 'aria-hidden': 'true' }, h('span', { style: `width: ${pct}%` })),
-    h('span', { class: 'num' }, r.heat === null ? '—' : r.heat.toFixed(2)),
-    d === null ? null : h('span', { class: `num ${d > 0.005 ? 'good' : d < -0.005 ? 'bad' : 'note'}`, title: 'Change since last week (the booker\'s estimate)' }, d > 0.005 ? ` ▲${d.toFixed(2)}` : d < -0.005 ? ` ▼${Math.abs(d).toFixed(2)}` : ' –'));
+    h('span', { class: 'num' }, r.heat === null ? '—' : blind() ? feudGrade(r.heat) : r.heat.toFixed(2)),
+    d === null ? null : blind() ? h('span', { class: d > 0.005 ? 'good' : d < -0.005 ? 'bad' : 'note' }, d > 0.005 ? ' ▲' : d < -0.005 ? ' ▼' : ' –') : h('span', { class: `num ${d > 0.005 ? 'good' : d < -0.005 ? 'bad' : 'note'}`, title: 'Change since last week (the booker\'s estimate)' }, d > 0.005 ? ` ▲${d.toFixed(2)}` : d < -0.005 ? ` ▼${Math.abs(d).toFixed(2)}` : ' –'));
 }
 /** A weeks-built bar, marked where a feud can end (BLOWOFF_MIN_WEEKS) and where it goes stale (MAX_RUN). */
 function builtBar(weeks: number): HTMLElement {
@@ -1126,7 +1152,7 @@ function feudsFile(): HTMLElement {
     h('p', { class: `status ${r.status === 'now' || r.status === 'december' ? 'good' : ''}` }, r.statusText),
     h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`),
     h('div', { class: 'row feud-bars' }, heatBar(r), builtBar(r.weeks), h('span', { class: `fresh ${r.fresh}` }, FRESHNESS_WORDS[r.fresh])),
-    r.heat !== null ? h('p', { class: 'note' }, `Heat ${r.heat.toFixed(2)} (the booker's estimate, week ${heatWeek})`) : null,
+    r.heat !== null ? h('p', { class: 'note' }, `Heat ${blind() ? feudGrade(r.heat) : r.heat.toFixed(2)} (the booker's estimate, week ${heatWeek})`) : null,
     r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`) : null,
     feudOutlook(r.weeks).stale ? h('details', { class: 'note' }, h('summary', {}, 'Past its peak by December'), `By December it will be ${feudOutlook(r.weeks).atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null)));
 }
@@ -1625,7 +1651,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   /** Typing in a budget field updates the figures in place, so the Confirm button stays put for the next click. */
   const refreshBudget = () => {
     const lift = document.getElementById('lift'), sum = document.getElementById('budget-total'), btn = document.getElementById('confirm-owner') as HTMLButtonElement | null;
-    if (lift) lift.textContent = `Production lifts ${classicShort()}'s matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`;
+    if (lift) lift.textContent = liftText(o.production);
     if (sum) { sum.textContent = totalLine(); sum.className = `form-total num ${over() ? 'error' : ''}`; }
     if (btn) btn.disabled = over();
     refreshDelegation();
@@ -1649,7 +1675,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
           h('p', { class: 'note' }, p.eventBudget ? `Paid now, spent on ${classicShort()} in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does.` : `Paid now, spent on ${classicShort()} in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'prod' }, 'Production'), numberField('prod', 'Production budget in dollars', 'production'),
-          h('span', { class: 'help', id: 'lift' }, `Production lifts ${classicShort()}'s matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`)),
+          h('span', { class: 'help', id: 'lift' }, liftText(o.production))),
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'promo' }, 'Promotion'), numberField('promo', 'Promotion budget in dollars', 'promotion'),
           h('span', { class: 'help' }, 'Sells the night, up to a full house. A big promise sets a big expectation.')),
         h('div', { class: 'form-row' }, h('span', { class: 'label' }, 'Committed'), h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite' }, totalLine()), h('span', { class: 'help num' }, `Cash on hand ${dollars(v.cash)}`)),
@@ -1662,14 +1688,17 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
  * The December budget after it's set (D127 G4): a standing section from the week after the commitment to the week
  * before the tentpole. A raise is paid in full and buys less the nearer December is; a cut refunds less.
  */
+/** What production buys at the Winter Classic: the lift, except at Hard (D128 H3). */
+const liftText = (dollarsIn: number) => (blind() ? `Production lifts ${classicShort()}'s matches, with diminishing returns.` : `Production lifts ${classicShort()}'s matches ×${occasionLift(Math.max(0, dollarsIn), C).toFixed(2)} (diminishing returns).`);
 function budgetAdjustSection(v: OwnerView, o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void, refresh: () => void): HTMLElement {
   const b = budgetChange(v.calendar, o);
   const cents2 = (x: number) => Math.round(100 * x);
   const line = () => {
     const x = budgetChange(v.calendar, o);
     if (x.tooDeep) return 'A cut can\'t take a part below nothing.';
-    if (!x.dp && !x.dm) return `Production ${dollars(x.now.production)} (lifts the matches ×${occasionLift(x.now.production / 100, C).toFixed(2)}) · Promotion ${dollars(x.now.promotion)}`;
-    return `After: production ${dollars(x.after.production)} (×${occasionLift(x.after.production / 100, C).toFixed(2)}) · promotion ${dollars(x.after.promotion)}${x.paid ? ` · costs ${dollars(x.paid)}` : ''}${x.refund ? ` · refunds ${dollars(x.refund)}` : ''}${x.paid - x.refund > v.cash ? ': more than you have' : ''}`;
+    const lx = (cents: number) => (blind() ? '' : ` (lifts the matches ×${occasionLift(cents / 100, C).toFixed(2)})`);
+    if (!x.dp && !x.dm) return `Production ${dollars(x.now.production)}${lx(x.now.production)} · Promotion ${dollars(x.now.promotion)}`;
+    return `After: production ${dollars(x.after.production)}${blind() ? '' : ` (×${occasionLift(x.after.production / 100, C).toFixed(2)})`} · promotion ${dollars(x.after.promotion)}${x.paid ? ` · costs ${dollars(x.paid)}` : ''}${x.refund ? ` · refunds ${dollars(x.refund)}` : ''}${x.paid - x.refund > v.cash ? ': more than you have' : ''}`;
   };
   const field = (id: string, label: string, key: 'prodChange' | 'promoChange') => h('input', { type: 'number', id, step: 500, value: Math.round(o[key] ?? 0), 'aria-label': label, 'aria-describedby': 'adjust-total',
     oninput: (e: Event) => { set({ [key]: Math.round(Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); const t = document.getElementById('adjust-total'); if (t) t.textContent = line(); refresh(); } });
@@ -1733,13 +1762,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** A bout's forecast line in the lineup: stars, heat now → after, and a note when its length works against it. */
   const boutMeta = (which: 'loop' | 'big', i: number): string => {
     const m = cardOf(which).matches[i]!, [a, b] = m.wrestlers, prog = programOf(a, b), f = boutForecastOf(which, i);
-    return [prog ? `Feud, ${prog.weeks} wk` : null, f ? `est. ${starRange(f)}` : null, heatLine(heatAfter(d, m.wrestlers, weekBookings(a, b), promoFor(a, b))),
+    return [prog ? `Feud, ${prog.weeks} wk` : null, f ? (blind() ? bookerWords(f) : `est. ${starRange(f)}`) : null, heatLine(heatAfter(d, m.wrestlers, weekBookings(a, b), promoFor(a, b))),
       f?.length === 'long' ? `long for this pair (he'd book ${f.recommended})` : f?.length === 'short' ? `rushed (he'd book ${f.recommended})` : null].filter(Boolean).join(' · ');
   };
   /** The card's forecast: its expected best bout and average. */
   const cardForecast = (which: 'loop' | 'big'): string => {
     const fs = cardOf(which).matches.map((_, i) => boutForecastOf(which, i)).filter((f): f is BoutForecast => f !== null);
-    if (!fs.length) return '';
+    if (!fs.length || blind()) return '';
     const best = Math.max(...fs.map((f) => f.stars.mid)), avg = fs.reduce((x, f) => x + f.stars.mid, 0) / fs.length;
     return `The booker's forecast: best bout about ${starText(q4(best))} · average about ${starText(q4(avg))}`;
   };
@@ -2037,10 +2066,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         all.push({ a: pair[0], b: pair[1], f, minutes: f0.recommended, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]) });
       }
       all.sort((p, q) => q.f.stars.mid - p.f.stars.mid);
-      const shown = [...all.slice(0, MATCHUPS_SHOWN), ...all.slice(MATCHUPS_SHOWN).filter((m) => m.prog)];
+      // Hard (D128 H3): no ranking by projection, so every pairing, by name.
+      const shown = blind() ? [...all].sort((p, q) => (name(p.a) + name(p.b) < name(q.a) + name(q.b) ? -1 : 1)) : [...all.slice(0, MATCHUPS_SHOWN), ...all.slice(MATCHUPS_SHOWN).filter((m) => m.prog)];
       const chosenKey = cur.wrestlers ? pairKeyOf(cur.wrestlers[0], cur.wrestlers[1]) : null;
       const heatCell = (m: MatchupRow) => {
         if (!m.hf) return h('span', { class: 'note' }, '—');
+        if (blind()) return m.prog ? h('span', {}, feudGrade(m.hf.now)) : h('span', { class: 'note' }, 'new');
         const before = m.prog ? feudGrade(m.hf.now) : 'new', after = feudGrade(m.hf.after);
         return h('span', { class: 'num' }, `${before} → ${after}`, m.hf.after > m.hf.now + 0.005 ? h('span', { class: 'good' }, ' ▲') : null);
       };
@@ -2052,13 +2083,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           } },
           { key: 'pair', label: 'Matchup', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: (m) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(m.a, m.b, 22),
             h('span', { class: 'stack', style: 'gap: 0' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''))) },
-          { key: 'stars', label: 'Proj. stars', title: 'The booker\'s projection at his length: the middle 80% range', cls: 'r num', sort: (p, q) => p.f.stars.mid - q.f.stars.mid, cell: (m) => starRange(m.f) },
-          { key: 'heat', label: 'Heat', title: 'The feud\'s heat now and after this week, by the booker\'s estimate', cls: 'r', sort: (p, q) => (p.hf?.after ?? 0) - (q.hf?.after ?? 0), cell: heatCell },
+          ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: 'The booker\'s projection at his length: the middle 80% range', cls: 'r num', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => starRange(m.f) }]),
+          { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now and after this week, by the booker\'s estimate', cls: 'r', sort: (p, q) => (p.hf?.after ?? 0) - (q.hf?.after ?? 0), cell: heatCell },
           { key: 'feud', label: 'Feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Can end tonight') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
           { key: 'fresh', label: 'Fresh', cls: 'wide-only', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) },
           { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
         ], {
-          sort: 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
+          sort: blind() ? 'feud' : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
           search: (m) => `${name(m.a)} ${name(m.b)}`,
           filters: [
             { key: 'feuds', label: 'Feuds', group: 'kind', test: (m) => m.prog !== null },
@@ -2067,7 +2098,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             { key: 'same', label: 'Same side', test: (m) => m.same },
           ],
         }),
-        h('p', { class: 'note' }, `The best ${Math.min(MATCHUPS_SHOWN, all.length)} of ${all.length} pairings of the free wrestlers by projected stars${shown.length > MATCHUPS_SHOWN ? ', and every running feud' : ''}. Stars and heat are the booker's estimates. Pick wrestlers for anyone else.`));
+        h('p', { class: 'note' }, blind() ? `All ${all.length} pairings of the free wrestlers. At this difficulty the booker doesn't project ratings: book on what you know of them.` : `The best ${Math.min(MATCHUPS_SHOWN, all.length)} of ${all.length} pairings of the free wrestlers by projected stars${shown.length > MATCHUPS_SHOWN ? ', and every running feud' : ''}. Stars and heat are the booker's estimates. Pick wrestlers for anyone else.`));
     };
     const forecastNodes = (): Array<HTMLElement | null> => {
       const x = activeForecast(), s = b.slots[b.active];
@@ -2078,7 +2109,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       return [
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
-        h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
+        blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
+          : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
         h('p', { class: 'note' }, `He'd book ${f.recommended} minutes here; this pair tires after about ${Math.floor(f.stamina)}.`),
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
       ];
@@ -2092,8 +2124,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const target = ROAD_TO_DECEMBER.blowoffStars;
       // Ending sets a clean finish unless the owner has picked one; the heat shown is the heat he sees, before and after.
       const endHeat = pairHeat(true, s.blowoff ? s.finish : 'clean'), hf = pairHeat(false);
-      const heatMove = (x2: HeatForecast | null) => (x2 ? `Heat ${x2.now.toFixed(2)} → ${x2.after.toFixed(2)}` : '');
-      const end = tentpole
+      const heatMove = (x2: HeatForecast | null) => (x2 && !blind() ? `Heat ${x2.now.toFixed(2)} → ${x2.after.toFixed(2)}` : '');
+      const end = blind() ? (tentpole ? `Ends it tonight. Whether it reaches the ${target}★ goal is up to the match.` : 'Ends it tonight: it won\'t be there to pay off in December.') : tentpole
         ? `Ends it tonight. At about ${starText(q4(stars))} expected, it's ${q4(stars) >= target ? 'on course for' : 'short of'} the ${target}★ goal. ${heatMove(endHeat)} as it's paid off.`
         : `Ends it tonight: it won't be there to pay off in December. ${heatMove(endHeat)} as it's paid off.`;
       const byDec = program.weeks + 1 + weeksToTentpole(d.view.calendar.week + 1);
@@ -2504,20 +2536,20 @@ function weekReview(r: WeekReport): HTMLElement {
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0))))),
     h('div', { class: 'review-grid' },
-      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, 'Crowds against the forecast'),
-        fcTowns ? h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
-          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Forecast'), h('th', {}, 'Result'), prev ? h('th', { class: 'r' }, 'vs last visit') : null),
+      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() ? 'Crowds' : 'Crowds against the forecast'),
+        fcTowns || blind() ? h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
+          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), blind() ? null : h('th', { class: 'r' }, 'Forecast'), blind() ? null : h('th', {}, 'Result'), prev ? h('th', { class: 'r' }, 'vs last visit') : null),
           townRows.map((x) => h('tr', {},
             h('td', {}, x.n.town),
             h('td', { class: 'r num' }, `${x.n.attendance.toLocaleString('en-US')}${x.sold ? ' · full' : ''}`),
-            h('td', { class: 'r num note' }, x.f ? (x.f.floorOnly ? `${x.f.low.toLocaleString('en-US')}+` : countRange(x.f.low, x.f.high)) : '—'),
-            h('td', {}, verdictCell(x.verdict)),
+            blind() ? null : h('td', { class: 'r num note' }, x.f ? (x.f.floorOnly ? `${x.f.low.toLocaleString('en-US')}+` : countRange(x.f.low, x.f.high)) : '—'),
+            blind() ? null : h('td', {}, verdictCell(x.verdict)),
             prev ? h('td', { class: 'r num note' }, x.change === null ? '—' : `${x.change > 0 ? '+' : ''}${x.change}%`) : null)))) : h('p', { class: 'note' }, 'No forecast saved for this week.')),
-      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, 'Bouts against the booker\'s forecast'),
+      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() ? 'Bouts that stood out' : 'Bouts against the booker\'s forecast'),
         shown.length ? h('ul', { class: 'review-bouts' }, shown.map((x) => h('li', {},
           h('span', {}, h('b', {}, `${x.b.a} vs ${x.b.b}`), h('span', { class: 'note' }, ` · ${x.b.card === 'loop' ? 'loop' : x.b.card === 'tentpole' ? 'tentpole' : 'Saturday'} ${(SLOT_TITLES[x.b.slot] ?? x.b.slot).toLowerCase()}`)),
           h('span', { class: 'num' }, h('span', { class: 'stars' }, starText(q4(x.avg))), h('span', { class: 'note' }, ` critic${x.b.critic.length > 1 ? `, average of ${x.b.critic.length}` : ''}`),
-            x.f ? h('span', { class: 'note' }, ` · booker's read ${((cr) => `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`)(criticRange(x.f, x.b.critic.length))}`) : null),
+            x.f && !blind() ? h('span', { class: 'note' }, ` · booker's read ${((cr) => `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`)(criticRange(x.f, x.b.critic.length))}`) : null),
           x.reason ? h('span', { class: 'note warn' }, x.reason) : null))) : h('p', { class: 'note' }, r.forecast?.bouts ? 'Nothing stood out.' : 'No forecast saved for this week.'))),
     takeaways.length ? h('div', { class: 'stack takeaways', style: 'gap: 4px' }, h('h3', {}, 'What to try this week'),
       h('ul', {}, takeaways.slice(0, 3).map((t) => h('li', {}, t.text, t.go ? [' ', h('button', { class: 'link', onclick: go(t.go.to) }, t.go.label)] : null)))) : null,
@@ -2609,7 +2641,7 @@ function endScreen(): HTMLElement[] {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => newGame(seed) }, 'Replay this scenario'),
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => { clearSave(); game = null; goTitle('new-game'); } }, 'Main menu')),
-    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === setup.difficulty)?.title ?? 'Standard'} difficulty.`)),
+    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`)),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
