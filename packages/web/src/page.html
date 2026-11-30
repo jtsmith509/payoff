@@ -248,6 +248,7 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .slots { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line-2); }
 .slot-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
 .slot-row .slot-name { font-size: 12.5px; color: var(--muted); }
+.slot-row:focus { outline: none; } .slot-row:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .slot-row.locked .slot-name, .slot-row.draft .slot-name { color: var(--ink); font-weight: 600; }
 .slot-row.active { box-shadow: inset 3px 0 0 var(--accent); padding-left: 10px; background: var(--accent-soft); }
 .slot-row.active .slot-name, .slot-row.active .now { color: var(--accent-text); font-weight: 650; }

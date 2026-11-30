@@ -1,12 +1,14 @@
 /**
  * The booker's help for an owner building a card bout by bout (D122, I120): feud options, suggestions that keep the
  * owner's pairing (or his one chosen wrestler), completion around locked bouts within the time and wrestlers left with
- * promos counted from the final pairings, the stock booker's blowoff rules, and fixes that are checked to work.
+ * promos counted from the final pairings, the stock booker's blowoff rules, fixes that are checked to work, and slots that
+ * are checked before anything is completed (I121).
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { pairKey } from '../src/rel/relationships';
 import {
-  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, SQUEEZE_MINUTES, applyFix, autoWeek, boutsToMatches, cardMinutes, checkCard, completeCard, feudGrade,
+  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, SQUEEZE_MINUTES, applyFix, autoWeek, boutsToMatches, buildProblem, cardMinutes, cardSizes, checkCard, completeCard, feudGrade,
   feudOptions, keptSegments, positionLabel, ringMinutes, runningPrograms, showMinutes, startRoadToDecember, stepWeek, suggestBout,
   type AssistCard, type BookerView, type BoutPlan, type Card, type WeekAnswers, type WeekCards, type World,
 } from '../src';
@@ -168,5 +170,79 @@ describe('the booker\'s help with building a card (D122, I120)', () => {
       const withMine = completeCard(ctx, mine, C);
       expect(withMine.slots.filter((x) => x.blowoff).length).toBeLessThanOrEqual(Math.max(1, stock));
     }
+  });
+  it('recomputes the booker\'s blowoff on a draft when the owner\'s own blowoff uses up the allowance (Codex, I121)', () => {
+    const at = cardsAt(8, 47);
+    const ctx: AssistCard = { view: at.view, kind: at.proposal.big!.kind, segments: at.proposal.big!.segments };
+    const stock = runningPrograms(at.view, C).filter((p) => p.blowoff);
+    expect(stock).toHaveLength(1);
+    const other = feudOptions(ctx, C).find((f) => f.canBlowoff && pairKey(f.a, f.b) !== pairKey(stock[0]!.a, stock[0]!.b))!;
+    const slots = empty(at.proposal.big!.matches.length);
+    slots[0] = { ...suggestBout(ctx, slots, 0, C)!, wrestlers: [other.a, other.b], plannedWinner: other.a, blowoff: false, blowoffBy: 'owner', locked: true };
+    slots[1] = suggestBout(ctx, (() => { const x = [...slots]; x[1] = { wrestlers: [stock[0]!.a, stock[0]!.b] }; return x; })(), 1, C);
+    expect(slots[1]!.blowoff).toBe(true); // the booker's call, while the owner isn't blowing anything off
+    slots[0] = { ...slots[0], blowoff: true, blowoffBy: 'owner' };
+    const done = completeCard(ctx, slots, C);
+    expect(done.problems).toEqual([]);
+    expect(done.slots.filter((x) => x.blowoff)).toHaveLength(1);
+    expect(done.slots[0]!.blowoff).toBe(true);
+    expect(done.slots[1]!.blowoff).toBe(false);
+  });
+
+  it('turns away a damaged build before completing it, and never converts a bout without a pairing (Codex, I121)', () => {
+    const cases: Array<[string, Array<BoutPlan | null>]> = [
+      ['locked without a pairing', [{ locked: true }, ...empty(size - 1)]],
+      ['isn\'t available', [{ wrestlers: ['C0001', 'nobody'] }, ...empty(size - 1)]],
+      ['already on the card', [{ wrestlers: [view.roster[0]!.id, view.roster[1]!.id] }, { one: view.roster[0]!.id }, ...empty(size - 2)]],
+      ['winner who isn\'t in the match', [{ wrestlers: [view.roster[0]!.id, view.roster[1]!.id], plannedWinner: view.roster[2]!.id }, ...empty(size - 1)]],
+    ];
+    for (const [why, slots] of cases) {
+      expect(buildProblem(tentpole, slots, C)).toMatch(new RegExp(why));
+      const r = completeCard(tentpole, slots, C);
+      expect(r.problems.join(' ')).toMatch(new RegExp(why));
+      expect(r.slots).toEqual([]);
+    }
+    expect(buildProblem(tentpole, empty(), C)).toBeNull();
+    expect(() => boutsToMatches('x', [{ locked: true }])).toThrow(/no pairing/);
+  });
+
+  it('offers the largest smaller size that works, not just the next one down (Codex, I121)', () => {
+    const loopCard: AssistCard = { view, kind: 'loop', segments: [] };
+    const ids = view.roster.map((r) => r.id);
+    const five = empty(5);
+    five[0] = { wrestlers: [ids[0]!, ids[1]!], plannedWinner: ids[0]!, finish: 'clean', minutes: 60, minutesBy: 'owner', locked: true };
+    five[1] = { wrestlers: [ids[2]!, ids[3]!], plannedWinner: ids[2]!, finish: 'clean', minutes: 30, minutesBy: 'owner', locked: true };
+    const room = ringMinutes(loopCard, C, 0);
+    expect(room).toBe(100);
+    const r = completeCard(loopCard, five, C);
+    expect(r.problems.join(' ')).toMatch(/Cut 5 minutes/);
+    expect(r.fixes).toContainEqual({ kind: 'size', size: 4 });
+    expect(r.fixes.filter((f) => f.kind === 'size')).toHaveLength(1);
+    expect(completeCard(loopCard, applyFix(five, { kind: 'size', size: 4 }), C).problems).toEqual([]);
+  });
+
+  it('gives the builder and the booker one list of legal sizes, down to one bout in a shortage', () => {
+    expect(cardSizes(tentpole, C)).toEqual(Array.from({ length: C.MAX_CARD_MATCHES - C.MIN_CARD_MATCHES + 1 }, (_, k) => C.MIN_CARD_MATCHES + k));
+    const six: AssistCard = { ...tentpole, view: { ...view, roster: view.roster.slice(0, 6) } };
+    expect(cardSizes(six, C)).toEqual([1, 2, 3]);
+  });
+  it('short of time, drops promos no one has booked yet rather than asking the owner to cut (Codex, I121)', () => {
+    const at = cardsAt(2, 40);
+    const loop = at.proposal.loop;
+    const ctx: AssistCard = { view: at.view, kind: 'loop', segments: loop.segments };
+    const inPromo = new Set((loop.segments ?? []).flatMap((x) => [x.wrestlerId, ...(x.targetId ? [x.targetId] : [])]));
+    const quiet = at.view.roster.map((r) => r.id).filter((id) => !inPromo.has(id));
+    const slots: Array<BoutPlan | null> = [45, 42].map((m, k) => ({ wrestlers: [quiet[2 * k]!, quiet[2 * k + 1]!] as [string, string], plannedWinner: quiet[2 * k]!, finish: 'clean' as const, minutes: m, minutesBy: 'owner' as const, locked: true }));
+    slots.push(null, null);
+    // Three promos leave 91 minutes for bouts; 87 owner minutes and two booker bouts at 5 need 97, so two must go.
+    expect(loop.segments).toHaveLength(3);
+    expect(ringMinutes(ctx, C, 3)).toBe(91);
+    const done = completeCard(ctx, slots, C);
+    expect(done.problems).toEqual([]);
+    const card = asCard(loop, done.slots);
+    expect(card.segments!.length).toBeLessThanOrEqual(1);
+    expect(cardMinutes(card, C)).toBeLessThanOrEqual(100);
+    const s = stepWeek(at.world, C, { ...at.owner, cards: { ...at.proposal, loop: card } });
+    expect(s.kind === 'invalid' ? s.message : 'ok').toBe('ok');
   });
 });

@@ -11,17 +11,19 @@ import type { WeekReport } from './report';
 export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
-export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers' }
+export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string } }
 export interface SavedBuild { week: number; loop?: SavedBuildCard; big?: SavedBuildCard }
 export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
-export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean }
+export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
 
 /** The notice for a load that dropped something, saying what was dropped and what was kept (I116). */
 export function droppedNotice(d: Dropped): string {
+  const build = d.build ? 'A card you were building couldn\'t be restored, so that card starts again from the booker\'s proposal.' : '';
   if (d.answers) return `Your unsubmitted decisions${d.draft ? ' and an unsaved edit' : ''} in the save belonged to another week, so this week starts from the office's proposals.`;
-  return `An unsaved edit in the save belonged to another week, so it was dropped${d.keptAnswers ? '; the decisions you made this week are kept' : ''}.`;
+  if (d.draft) return `An unsaved edit in the save belonged to another week, so it was dropped${d.keptAnswers ? '; the decisions you made this week are kept' : ''}.${build ? ` ${build}` : ''}`;
+  return build;
 }
 
 export interface SaveIdentity { readonly engine: string; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioId: string }
@@ -56,24 +58,37 @@ function checkVerdict(v: unknown): void {
   for (const g of v.goals) if (!isObj(g) || !isStr(g.label) || typeof g.met !== 'boolean' || !isStr(g.detail)) throw new Error('a goal in the verdict is damaged');
 }
 
-const isStrNum = (x: unknown) => x === undefined || (typeof x === 'number');
-/** A saved build, if it is whole and belongs to `week`; otherwise nothing (an older save has none). */
-function checkBuild(b: unknown, week: number): SavedBuild | undefined {
-  if (!isObj(b) || b.week !== week) return undefined;
+const isInt = (x: unknown): x is number => Number.isInteger(x);
+const oneOf = (x: unknown, ...ok: unknown[]) => x === undefined || ok.includes(x);
+/** One saved slot's shape (I121); whether its wrestlers are on this week's card is checked on resume, against the view. */
+function slotOk(s: unknown): boolean {
+  if (s === null) return true;
+  if (!isObj(s)) return false;
+  if (s.wrestlers !== undefined && !(isArr(s.wrestlers) && s.wrestlers.length === 2 && s.wrestlers.every(isStr))) return false;
+  if (s.locked !== undefined && typeof s.locked !== 'boolean') return false;
+  if (s.locked === true && s.wrestlers === undefined) return false;
+  if (s.blowoff !== undefined && typeof s.blowoff !== 'boolean') return false;
+  return (s.one === undefined || isStr(s.one)) && (s.plannedWinner === undefined || isStr(s.plannedWinner)) && oneOf(s.finish, 'clean', 'dirty', 'dq')
+    && (s.minutes === undefined || s.minutes === null || isNum(s.minutes)) && oneOf(s.minutesBy, 'owner', 'booker') && oneOf(s.blowoffBy, 'owner', 'booker');
+}
+/**
+ * A saved build for `week` (I120, I121): whole cards are kept, a damaged one is dropped and reported. JSON turns an
+ * invalid typed length (NaN) into null; it comes back as NaN, with the text that was typed.
+ */
+function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: boolean } {
+  if (!isObj(b) || b.week !== week) return { damaged: false };
+  let damaged = false;
   const card = (c: unknown): SavedBuildCard | undefined => {
-    if (!isObj(c) || !isArr(c.slots) || !isNum(c.active) || (c.pick !== 'feuds' && c.pick !== 'wrestlers')) return undefined;
-    if (c.active < 0 || c.active >= c.slots.length || c.slots.length < 1 || c.slots.length > 6) return undefined;
-    for (const s of c.slots) {
-      if (s === null) continue;
-      if (!isObj(s)) return undefined;
-      if (s.wrestlers !== undefined && !(isArr(s.wrestlers) && s.wrestlers.length === 2 && s.wrestlers.every(isStr))) return undefined;
-      if (s.one !== undefined && !isStr(s.one)) return undefined;
-      if (!isStrNum(s.minutes) && s.minutes !== null) return undefined;
-    }
-    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active, pick: c.pick };
+    if (c === undefined) return undefined;
+    const ok = isObj(c) && isArr(c.slots) && c.slots.length >= 1 && c.slots.length <= 20 && isInt(c.active) && c.active >= 0 && c.active < c.slots.length
+      && (c.pick === 'feuds' || c.pick === 'wrestlers') && c.slots.every(slotOk)
+      && (c.typed === undefined || (isObj(c.typed) && isInt(c.typed.slot) && isStr(c.typed.text) && c.typed.text.length <= 12));
+    if (!ok) { damaged = true; return undefined; }
+    const typed = c.typed as SavedBuildCard['typed'];
+    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}) };
   };
   const loop = card(b.loop), big = card(b.big);
-  return loop || big ? { week, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } : undefined;
+  return { damaged, ...(loop || big ? { build: { week, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
 }
 
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
@@ -98,14 +113,15 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     const answersFit = raw.answersWeek === thisWeek;
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
     const hadAnswers = Object.keys(raw.answers as object).length > 0;
-    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers };
+    const built = answersFit ? checkBuild(raw.build, thisWeek) : { damaged: false };
+    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged ? { build: true } : {}) };
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
       reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? draft as unknown as Draft : null,
-      ...(answersFit && checkBuild(raw.build, thisWeek) ? { build: checkBuild(raw.build, thisWeek)! } : {}),
-      ...(dropped.answers || dropped.draft ? { dropped } : {}),
+      ...(built.build ? { build: built.build } : {}),
+      ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
     return e instanceof Error ? e.message : 'it could not be read';

@@ -138,7 +138,9 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   const label = labelAt(index, size);
   const program = view.pairs.get(pairKey(a, b))?.program ?? null;
   const eligible = card.kind !== 'loop' && program !== null && program.weeks >= c.BLOWOFF_MIN_WEEKS;
-  const blowoff = eligible && (given.blowoff ?? auto.has(pairKey(a, b)));
+  // Only the owner's call sticks (I121): a booker's earlier blowoff on a draft is recomputed against today's allowance.
+  const ownerCall = given.blowoffBy === 'owner' && given.blowoff !== undefined;
+  const blowoff = eligible && (ownerCall ? given.blowoff === true : auto.has(pairKey(a, b)));
   const prospect = (r: BookerRosterEntry | undefined) => (r ? r.est.persona + r.est.storytelling : 0);
   const protectedStars = new Set([...view.roster].sort((p, q) => q.starPower - p.starPower || (p.id < q.id ? -1 : 1)).slice(0, 3).map((r) => r.id));
   let [winner, loser] = prospect(x) >= prospect(y) ? [a, b] : [b, a];
@@ -162,7 +164,7 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   const stamina = 10 + (25 * (((x?.est.physicality ?? 50) + (y?.est.physicality ?? 50)) / 2)) / 100;
   const owner = given.minutesBy === 'owner' && given.minutes !== undefined;
   return {
-    ...given, wrestlers: pair, plannedWinner: winner, finish, blowoff, blowoffBy: given.blowoffBy ?? 'booker',
+    ...given, wrestlers: pair, plannedWinner: winner, finish, blowoff, blowoffBy: ownerCall ? 'owner' : 'booker',
     minutes: owner ? given.minutes : Math.max(1, Math.min(planned, Math.floor(stamina))), minutesBy: owner ? 'owner' : 'booker',
   };
 }
@@ -219,6 +221,41 @@ export interface Completion {
   readonly fixes: readonly CardFix[];
 }
 
+/** Card sizes the builder may use (I121): from MIN_CARD_MATCHES (one in a roster shortage) to what the roster can fill. */
+export function cardSizes(card: AssistCard, c: Constants): number[] {
+  const lo = card.view.roster.length < 2 * c.MIN_CARD_MATCHES ? 1 : c.MIN_CARD_MATCHES;
+  const hi = Math.max(lo, Math.min(c.MAX_CARD_MATCHES, Math.floor(card.view.roster.length / 2)));
+  return Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
+}
+
+const FINISHES: readonly FinishType[] = ['clean', 'dirty', 'dq'];
+/**
+ * Why these slots aren't a build the booker can work from, or null (I121): a size outside the card's limits, a lock
+ * without a pairing, a wrestler who isn't on this card's roster or is booked twice, a winner outside the pairing, or an
+ * unknown finish. A saved or edited build is checked with this before it is completed or converted to matches.
+ */
+export function buildProblem(card: AssistCard, slots: readonly (BoutPlan | null)[], c: Constants): string | null {
+  if (slots.length < 1 || slots.length > c.MAX_CARD_MATCHES) return `A card can't have ${slots.length} bouts.`;
+  const roster = new Set(card.view.roster.map((r) => r.id));
+  const seen = new Set<string>();
+  for (const [k, s] of slots.entries()) {
+    if (s === null) continue;
+    const at = `the ${slotName(k, slots.length)}`;
+    if (typeof s !== 'object') return `${at} is damaged.`;
+    if (s.wrestlers !== undefined && (!Array.isArray(s.wrestlers) || s.wrestlers.length !== 2 || s.wrestlers.some((w) => typeof w !== 'string') || s.wrestlers[0] === s.wrestlers[1])) return `${at} has a damaged pairing.`;
+    if (s.locked && !s.wrestlers) return `${at} is locked without a pairing.`;
+    const people = [...(s.wrestlers ?? []), ...(s.one !== undefined ? [s.one] : [])];
+    for (const w of people) {
+      if (typeof w !== 'string' || !roster.has(w)) return `${at} has a wrestler who isn't available for this card.`;
+      if (seen.has(w)) return `${at} books a wrestler who is already on the card.`;
+      seen.add(w);
+    }
+    if (s.plannedWinner !== undefined && !((s.wrestlers ?? []) as readonly string[]).includes(s.plannedWinner)) return `${at} has a winner who isn't in the match.`;
+    if (s.finish !== undefined && !(FINISHES as readonly string[]).includes(s.finish)) return `${at} has an unknown finish.`;
+  }
+  return null;
+}
+
 const slotName = (index: number, size: number) => ({ main: 'main event', semi: 'semi-main', third: 'third bout', fourth: 'fourth bout', fifth: 'fifth bout', opener: 'opener' } as Record<string, string>)[labelAt(index, size)] ?? `bout ${index + 1}`;
 
 /**
@@ -230,41 +267,69 @@ const slotName = (index: number, size: number) => ({ main: 'main event', semi: '
  */
 export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)[], c: Constants, checkFixes = true): Completion {
   const size = slots.length;
+  const broken = buildProblem(card, slots, c);
+  if (broken) return { slots: [], problems: [broken.charAt(0).toUpperCase() + broken.slice(1)], fixes: [] };
   const problems: string[] = [];
   for (const [k, s] of slots.entries()) if (s?.minutes !== undefined && s.minutesBy === 'owner' && !validMinutes(s.minutes)) problems.push(`The ${slotName(k, size)} needs a length in whole minutes from ${MATCH_MINUTES_MIN} to ${MATCH_MINUTES_MAX}.`);
   if (problems.length) return { slots: [], problems, fixes: [] };
-  const work: Array<BoutPlan | null> = [...slots];
-  // Pairings, top-down.
-  for (let k = 0; k < size; k++) {
-    const s = work[k];
-    if (s?.locked || s?.wrestlers) continue;
-    const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(work, k).has(id)));
-    const pair = pickPair(card, free, s?.one, c);
-    work[k] = pair ? { ...(s ?? {}), one: undefined, wrestlers: pair } : null;
+  /**
+   * One attempt at the card: pairings top-down (leaving out `avoid` unless the owner chose them), the booker's details,
+   * then the time fitted with promos from the final pairings, the booker's own lengths shortened longest first.
+   */
+  const attempt = (avoid: ReadonlySet<string>) => {
+    const work: Array<BoutPlan | null> = [...slots];
+    for (let k = 0; k < size; k++) {
+      const s = work[k];
+      if (s?.locked || s?.wrestlers) continue;
+      const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(work, k).has(id) && !avoid.has(id)));
+      const pair = pickPair(card, free, s?.one, c);
+      work[k] = pair ? { ...(s ?? {}), one: undefined, wrestlers: pair } : null;
+    }
+    const filled = work.map((s, k) => ({ s, k })).filter((x): x is { s: BoutPlan; k: number } => x.s !== null);
+    const n = filled.length;
+    // Details, on the card as it now stands (slots renumbered top-down); the booker's blowoffs respect the owner's.
+    const auto = autoBlowoffs(card, filled.map((x) => x.s), c);
+    const out: BoutPlan[] = filled.map(({ s }, i) => (s.locked ? s : details(card, s.wrestlers!, i, n, s, auto, c)));
+    const room = ringMinutes(card, c, promoCount(card, out, true));
+    const flexible = new Set(out.map((s, i) => (isOwnerMinutes(s) ? -1 : i)).filter((i) => i >= 0));
+    let total = out.reduce((a, s) => a + (s.minutes ?? 0), 0);
+    while (total > room) {
+      const i = [...flexible].filter((k) => (out[k]!.minutes ?? 0) > SQUEEZE_MINUTES).sort((p, q) => (out[q]!.minutes ?? 0) - (out[p]!.minutes ?? 0) || q - p)[0];
+      if (i === undefined) break;
+      out[i] = { ...out[i]!, minutes: (out[i]!.minutes ?? 0) - 1 };
+      total--;
+    }
+    return { filled, n, out, room, total };
+  };
+  let best = attempt(new Set());
+  // Short of time, the booker gives up promos no one has booked yet (I121), one more each round: he pairs the open
+  // slots without that promo's wrestlers, carrying on from the round's least-over card that fills as many bouts, and
+  // keeps the least-over card he found. Dropping one promo can change nothing (he books the other feuds instead), so a
+  // round that doesn't help yet still carries on.
+  const set = new Set(keptSegments(card.segments, slots));
+  const unset = (card.segments ?? []).filter((x) => !set.has(x)).map((x) => [x.wrestlerId, ...(x.targetId ? [x.targetId] : [])]);
+  const over = (a: ReturnType<typeof attempt>) => a.total - a.room;
+  const avoid = new Set<string>();
+  for (let round = 0; round < unset.length && over(best) > 0; round++) {
+    let pick: { at: ReturnType<typeof attempt>; people: string[] } | null = null;
+    for (const people of unset) {
+      if (people.every((w) => avoid.has(w))) continue;
+      const at = attempt(new Set([...avoid, ...people]));
+      if (at.n === best.n && (!pick || over(at) < over(pick.at))) pick = { at, people };
+    }
+    if (!pick) break;
+    for (const w of pick.people) avoid.add(w);
+    if (over(pick.at) < over(best)) best = pick.at;
   }
-  const filled = work.map((s, k) => ({ s, k })).filter((x): x is { s: BoutPlan; k: number } => x.s !== null);
-  const n = filled.length;
+  const { filled, n, out, room, total } = best;
   const fixes: CardFix[] = [];
   const shortage = card.view.roster.length < 2 * c.MIN_CARD_MATCHES;
+  const floor = cardSizes(card, c)[0]!;
   /** A size that would drop an owner's bout or move one to another position (its label) is never offered. */
   const lockedBelow = (m: number) => slots.some((s, k) => (s?.locked || s?.wrestlers || s?.one) && (k >= m || labelAt(k, m) !== labelAt(k, size)));
   if (n < size) {
-    const floor = shortage ? 1 : c.MIN_CARD_MATCHES;
     problems.push(`Only ${n} bout${n === 1 ? '' : 's'} can be filled from the wrestlers not already on this card${n < floor ? `; a card needs at least ${floor}` : ''}.`);
     if (n >= floor && !lockedBelow(n)) fixes.push({ kind: 'size', size: n });
-  }
-  // Details, on the card as it now stands (slots renumbered top-down); the booker's blowoffs respect the owner's.
-  const auto = autoBlowoffs(card, filled.map((x) => x.s), c);
-  const out: BoutPlan[] = filled.map(({ s }, i) => (s.locked ? s : details(card, s.wrestlers!, i, n, s, auto, c)));
-  // Fit the time: promos from the final pairings; shorten the booker's own lengths, longest first.
-  const room = ringMinutes(card, c, promoCount(card, out, true));
-  const flexible = new Set(out.map((s, i) => (isOwnerMinutes(s) ? -1 : i)).filter((i) => i >= 0));
-  let total = out.reduce((a, s) => a + (s.minutes ?? 0), 0);
-  while (total > room) {
-    const i = [...flexible].filter((k) => (out[k]!.minutes ?? 0) > SQUEEZE_MINUTES).sort((p, q) => (out[q]!.minutes ?? 0) - (out[p]!.minutes ?? 0) || q - p)[0];
-    if (i === undefined) break;
-    out[i] = { ...out[i]!, minutes: (out[i]!.minutes ?? 0) - 1 };
-    total--;
   }
   if (total > room) {
     const over = total - room;
@@ -272,7 +337,7 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
     // Shorten the longest bout the owner set, by the overrun (indices refer to the slots given).
     const owned = filled.map(({ s, k }, i) => ({ k, m: out[i]!.minutes ?? 0, s })).filter(({ s }) => isOwnerMinutes(s)).sort((p, q) => q.m - p.m);
     for (const o of owned) if (o.m - over >= SQUEEZE_MINUTES) { fixes.push({ kind: 'shorten', index: o.k, to: o.m - over }); break; }
-    for (let m = size - 1; m >= (shortage ? 1 : c.MIN_CARD_MATCHES); m--) if (!lockedBelow(m)) { fixes.push({ kind: 'size', size: m }); break; }
+    for (let m = size - 1; m >= floor; m--) if (!lockedBelow(m)) fixes.push({ kind: 'size', size: m });
   }
   if (!problems.length) {
     // The card checks the engine will run: a legal card, within its running time.
@@ -280,7 +345,10 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
     if (check.problems.length) problems.push(...check.problems);
     if (check.emergency && !shortage) problems.push(`A card needs at least ${c.MIN_CARD_MATCHES} bouts.`);
   }
-  const working = checkFixes ? fixes.filter((f) => completeCard(card, applyFix(slots, f), c, false).problems.length === 0) : fixes;
+  // Each fix is completed once more; of the sizes that work, only the largest is offered (I121).
+  const works = checkFixes ? fixes.filter((f) => completeCard(card, applyFix(slots, f), c, false).problems.length === 0) : fixes;
+  const bestSize = Math.max(0, ...works.filter((f) => f.kind === 'size').map((f) => (f as { size: number }).size));
+  const working = works.filter((f, i) => f.kind !== 'size' || (f.size === bestSize && works.findIndex((g) => g.kind === 'size' && g.size === bestSize) === i));
   return { slots: problems.length ? [] : out, problems, fixes: working };
 }
 
@@ -292,6 +360,7 @@ export function applyFix(slots: readonly (BoutPlan | null)[], f: CardFix): Array
 
 /** A built card's bouts in the engine's order (opener first), with IDs `${cardId}-<n>` from the opener up. */
 export function boutsToMatches(cardId: string, slots: readonly BoutPlan[]): MatchBooking[] {
+  if (slots.some((s) => !s || !Array.isArray(s.wrestlers) || s.wrestlers.length !== 2 || !s.wrestlers.every((w) => typeof w === 'string' && w.length > 0))) throw new Error('a bout has no pairing');
   return [...slots].reverse().map((s, k) => ({
     id: `${cardId}-${k + 1}`, wrestlers: [s.wrestlers![0], s.wrestlers![1]] as [string, string], plannedWinner: s.plannedWinner ?? s.wrestlers![0],
     finish: s.finish ?? 'clean', minutes: s.minutes ?? SQUEEZE_MINUTES, ...(s.blowoff ? { blowoff: true } : {}),

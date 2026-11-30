@@ -60,4 +60,34 @@ describe('checking a save', () => {
     const clean = checkSave(whole(), id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(clean.dropped).toBeUndefined();
   });
+  it('keeps a whole build with its typed text, and drops a damaged card with a notice while the game still loads (I121)', () => {
+    const wk = world.week + 1;
+    const good = { slots: [{ wrestlers: ['C0001', 'C0002'], minutes: null, minutesBy: 'owner' }, null, null, null], active: 0, pick: 'feuds', typed: { slot: 0, text: '12.5' } };
+    const g = whole(); g.build = { week: wk, loop: good };
+    const ok = checkSave(g, id) as Exclude<ReturnType<typeof checkSave>, string>;
+    expect(Number.isNaN(ok.build!.loop!.slots[0]!.minutes)).toBe(true);
+    expect(ok.build!.loop!.typed).toEqual({ slot: 0, text: '12.5' });
+    expect(ok.dropped).toBeUndefined();
+    const damaged: unknown[] = [
+      { ...good, slots: [{ locked: true }, null, null, null] },
+      { ...good, active: 0.5 },
+      { ...good, active: 4 },
+      { ...good, slots: [{ wrestlers: ['C0001'] }, null, null, null] },
+      { ...good, slots: [{ wrestlers: ['C0001', 'C0002'], finish: 'pin' }, null, null, null] },
+      { ...good, slots: [{ wrestlers: ['C0001', 'C0002'], minutesBy: 'someone' }, null, null, null] },
+      { ...good, typed: { slot: 0.5, text: 'x' } },
+    ];
+    for (const loop of damaged) {
+      const d = whole(); d.build = { week: wk, loop, big: good };
+      const r = checkSave(d, id) as Exclude<ReturnType<typeof checkSave>, string>;
+      expect(typeof r, JSON.stringify(loop)).toBe('object');
+      expect(r.build?.loop, JSON.stringify(loop)).toBeUndefined();
+      expect(r.build?.big).toBeDefined();
+      expect(droppedNotice(r.dropped!)).toMatch(/card you were building couldn't be restored/);
+    }
+    const old = whole(); old.build = { week: wk - 1, loop: good };
+    const o = checkSave(old, id) as Exclude<ReturnType<typeof checkSave>, string>;
+    expect(o.build).toBeUndefined();
+    expect(o.dropped).toBeUndefined();
+  });
 });
