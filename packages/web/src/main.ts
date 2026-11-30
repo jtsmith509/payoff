@@ -190,7 +190,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = 'big';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'roster' | 'calendar' } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'talent' | 'calendar' } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -243,18 +243,6 @@ const countRange = (lo: number, hi: number) => (lo === hi ? lo.toLocaleString('e
 /** This week's loop towns, from the calendar: a big-show week's loop skips Saturday's town (I126). */
 function loopTowns(cal: OwnerView['calendar']): string[] {
   return game ? weekNights(cal).filter((n) => n.card === 'loop').map((n) => game!.world.towns[n.townIndex]!.id) : [];
-}
-/** A choice of wrestlers in the Roster's look (D127 G3): a radio per row, with the portrait, name (his file), the office's grades and star power, then side, age and record. */
-function pickList(kind: 'hire' | 'release', none: string, entries: readonly OwnerRosterEntry[], chosen: string | null, pick: (id: string | null) => void, empty: string | null): HTMLElement {
-  return h('fieldset', { class: 'list pick-list', id: `${kind}-list`, 'aria-labelledby': `${kind}-label` },
-    h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}), h('span', {}), h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, ic('ring', 14)), h('span', { title: 'Talk' }, ic('mic', 14)), h('span', { title: 'Look' }, ic('eye', 14)), h('span', { title: 'Star power' }, ic('spark', 14))),
-    h('label', { class: 'item pick-row', for: `${kind}-none` }, h('div', { class: 'line' }, h('input', { type: 'radio', name: kind, id: `${kind}-none`, value: '', checked: chosen === null, onchange: () => pick(null) }), h('span', {}), h('b', {}, none))),
-    entries.map((r) => h('label', { class: 'item pick-row', for: `${kind}-${r.id}`, 'data-name': r.name ?? nameOf(r.id) },
-      h('div', { class: 'line' }, h('input', { type: 'radio', name: kind, id: `${kind}-${r.id}`, value: r.id, checked: chosen === r.id, onchange: () => pick(r.id) }),
-        face(r.id, 32), h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
-      h('p', { class: 'sub' }, [r.alignment ?? 'unsigned', r.age !== undefined ? `age ${r.age}` : null].filter(Boolean).join(' · '),
-        r.record ? [' · ', h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, RECORD_SHORT[r.record] ?? r.record)] : null))),
-    empty ? h('p', { class: 'note' }, empty) : null);
 }
 /**
  * The week's expected attendance on the loop at a price (D127 G2): a range, with last week's crowd and price. The money
@@ -624,9 +612,9 @@ function render(): void {
   if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; el?.focus(); if (el) return; }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const dlg = h('dialog', { class: `file-dialog${dialogFor.kind === 'board' ? ' board-dialog' : ''}`, id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : dialogFor.board === 'calendar' ? `The calendar · ${profile().circuitName.replace(/^the /, 'The ')}` : 'The Roster board') : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : dialogFor.board === 'calendar' ? `The calendar · ${profile().circuitName.replace(/^the /, 'The ')}` : `Talent · ${profile().shortName}`) : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
-      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : dialogFor.board === 'calendar' ? h('div', {}, h('h2', { id: 'dialog-title' }, 'Calendar'), calendarGrid(true), calendarWeekDetail(calWeek ?? game.world.week + 1)) : rosterBoard()) : weekFile(dialogFor.week)) as HTMLDialogElement;
+      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : dialogFor.board === 'calendar' ? h('div', {}, h('h2', { id: 'dialog-title' }, 'Calendar'), calendarGrid(true), calendarWeekDetail(calWeek ?? game.world.week + 1)) : talentScreen()) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     return;
@@ -842,7 +830,7 @@ function sidePanel(): HTMLElement {
   const TAB_ICONS: Record<string, string> = { calendar: 'calendar', feuds: 'feuds', inbox: 'inbox', roster: 'roster', books: 'books' };
   const tab = (id: typeof sideTab, label: string) => h('button', { id: `tab-${id}`, 'aria-pressed': String(sideTab === id), class: sideTab === id ? 'tab on' : 'tab', onclick: () => { sideTab = id; render(); } }, ic(TAB_ICONS[id]!, 14), label);
   const body = sideTab === 'calendar' ? calendarFile() : sideTab === 'feuds' ? feudsFile() : sideTab === 'inbox' ? inboxFile() : sideTab === 'roster' ? rosterFile() : booksFile();
-  return h('section', { class: 'panel files-panel', 'aria-label': 'Files' }, h('div', { class: 'tabs' }, tab('calendar', 'Calendar'), tab('feuds', 'Feuds'), tab('inbox', 'Inbox'), tab('roster', 'Roster'), tab('books', 'Books')), body);
+  return h('section', { class: 'panel files-panel', 'aria-label': 'Files' }, h('div', { class: 'tabs' }, tab('calendar', 'Calendar'), tab('feuds', 'Feuds'), tab('inbox', 'Inbox'), tab('roster', 'Talent'), tab('books', 'Books')), body);
 }
 
 /**
@@ -1149,24 +1137,54 @@ function rosterRows(): RosterRow[] | null {
   const pay = lastOwnerView?.history.at(-1)?.pay ?? {};
   return desk.entries.map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
 }
-function rosterBoard(): HTMLElement {
+/** The Talent screen's open tab (D128 H2). */
+let talentTab: 'roster' | 'free' | 'other' = 'roster';
+/** The Office decision, while it's this week's step: signing and releasing happen only then. */
+const officeStep = () => (step?.kind === 'decision' && step.decision.kind === 'owner' ? step.decision : null);
+/** Sign or release from the Talent screen, into the Office's draft (one of each a week, as the office allows). */
+function talentPick(kind: 'hire' | 'release', id: string | null): void {
+  const d = officeStep();
+  if (!d) return;
+  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  setDraft('owner', { ...o, [kind]: id });
+}
+
+/**
+ * The Talent screen (D128 H2): the promotion's people in a standard sports-sim table, a tab each for your roster, the
+ * free agents (this week's prospects) and other promotions (later). Signing and releasing are done here at the Office
+ * step; at other steps it's a file to read.
+ */
+function talentScreen(): HTMLElement {
   const rows = rosterRows();
-  if (!rows) return h('div', { class: 'stack' }, h('h2', { id: 'dialog-title' }, 'Roster'), h('p', { class: 'note' }, 'The roster appears with your first decision of the week.'));
-  const g = (k: 'physicality' | 'storytelling' | 'persona') => (x: RosterRow, y: RosterRow) => x.r.est[k] - y.r.est[k];
-  return h('div', { class: 'stack' },
-    h('h2', { id: 'dialog-title' }, 'Roster'),
-    simTable<RosterRow>('roster-board', rows, [
-      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, face(x.r.id, 28), h('span', { class: 'stack', style: 'gap: 0' }, who(x.r.id), x.r.legalName && !x.name.includes(x.r.legalName) ? h('span', { class: 'note' }, x.r.legalName) : null)) },
+  const d = officeStep(), o = d ? draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal)) : null;
+  const pool = (d?.view ?? lastOwnerView)?.pool ?? [];
+  const tab = (id: typeof talentTab, label: string, n: number | null, locked = false) => h('button', { class: talentTab === id ? 'tab on' : 'tab', id: `talent-tab-${id}`, role: 'tab', 'aria-selected': String(talentTab === id), 'aria-pressed': String(talentTab === id), onclick: () => { talentTab = id; render(); } },
+    locked ? ic('lock', 13) : null, label, n !== null ? h('span', { class: 'count' }, ` ${n}`) : null);
+  const g = <T extends { r: OwnerRosterEntry }>(k: 'physicality' | 'storytelling' | 'persona') => (x: T, y: T) => x.r.est[k] - y.r.est[k];
+  const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, face(r.id, 28), h('span', { class: 'stack', style: 'gap: 0' }, who(r.id), r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note' }, r.legalName) : null));
+  const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
+    { key: 'ring', label: ic('ring', 14), title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
+    { key: 'talk', label: ic('mic', 14), title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
+    { key: 'look', label: ic('eye', 14), title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
+    { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
+    { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
+  ];
+  const action = (kind: 'hire' | 'release', id: string) => {
+    const on = o?.[kind] === id;
+    return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), onclick: () => talentPick(kind, on ? null : id) },
+      on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
+  };
+  let body: HTMLElement;
+  if (talentTab === 'roster') {
+    body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => x.r.alignment ?? '—' },
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
-      { key: 'ring', label: ic('ring', 14), title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g('physicality'), cell: (x) => grade(x.r.est.physicality) },
-      { key: 'talk', label: ic('mic', 14), title: 'Talk', cls: 'r', sort: g('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
-      { key: 'look', label: ic('eye', 14), title: 'Look', cls: 'r', sort: g('persona'), cell: (x) => grade(x.r.est.persona) },
-      { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
-      { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
+      ...gradeCols<RosterRow>(),
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
+      ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => (x.r.status === 'active' ? action('release', x.r.id) : h('span', {})) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
@@ -1177,8 +1195,27 @@ function rosterBoard(): HTMLElement {
         { key: 'booked', label: 'On the card', test: (x) => x.slot !== null },
         { key: 'out', label: 'Unavailable', test: (x) => x.out },
       ],
-    }),
-    h('p', { class: 'note' }, 'Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked.'));
+    });
+  } else if (talentTab === 'free') {
+    type FreeRow = { r: OwnerRosterEntry; name: string };
+    const free: FreeRow[] = pool.map((r) => ({ r, name: r.name ?? nameOf(r.id) }));
+    body = simTable<FreeRow>('free-agents', free, [
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
+      { key: 'side', label: 'Side', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, 'to be decided') },
+      { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
+      ...gradeCols<FreeRow>(),
+      ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
+    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}` });
+  } else {
+    body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
+  }
+  return h('div', { class: 'stack talent' },
+    h('h2', { id: 'dialog-title' }, 'Talent'),
+    h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
+    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `sign ${o.hire ? nameOf(o.hire) : 'nobody'} · release ${o.release ? nameOf(o.release) : 'nobody'}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office.'))
+      : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
+    body,
+    talentTab !== 'other' ? h('p', { class: 'note' }, 'Ring work, talk and look are your office\'s estimates, not the truth. The record is a wrestler\'s reputation for doing business as booked.') : null);
 }
 
 const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office_memo: 'memo', phone_call: 'phone' };
@@ -1223,7 +1260,7 @@ function rosterFile(): HTMLElement {
   const key = (r: OwnerRosterEntry) => (sortBy === 'name' ? 0 : sortBy === 'age' ? -(r.age ?? 0) : sortBy === 'ring' ? r.est.physicality : sortBy === 'talk' ? r.est.storytelling : sortBy === 'look' ? r.est.persona : r.starPower);
   const sorted = [...desk.entries].filter((r) => rosterSide === 'all' || r.alignment === rosterSide).sort((x, y) => (sortBy === 'name' ? (nameOf(x.id) < nameOf(y.id) ? -1 : 1) : key(y) - key(x)));
   return h('div', { class: 'stack' },
-    h('button', { id: 'open-roster-board', onclick: () => { dialogFor = { kind: 'board', board: 'roster' }; render(); } }, ic('list', 14), 'Open the Roster board'),
+    h('button', { id: 'open-talent-file', onclick: () => { talentTab = 'roster'; dialogFor = { kind: 'board', board: 'talent' }; render(); } }, ic('list', 14), 'Open Talent'),
     h('div', { class: 'row sim-tools' },
       h('label', { class: 'note' }, 'Sort ', h('select', { id: 'roster-sort', onchange: (e: Event) => { rosterSort = (e.target as HTMLSelectElement).value as typeof rosterSort; render(); } },
         ([['star', 'Star power'], ['name', 'Name'], ['ring', 'Ring work'], ['talk', 'Talk'], ['look', 'Look'], ['age', 'Age (youngest)']] as const).map(([v, t]) => h('option', { value: v, selected: rosterSort === v }, t)))),
@@ -1541,7 +1578,6 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const stepC = Math.round(C.PRICE_STEP * 100);
   const prices = Array.from({ length: 9 }, (_, k) => o.price + (k - 4) * stepC).filter((x) => isValidPrice(x as Cents, C));
   const active = v.roster.filter((r) => r.status === 'active');
-  const estSum = (r: { est: { physicality: number; storytelling: number; persona: number } }) => r.est.physicality + r.est.storytelling + r.est.persona;
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);
   const totalLine = () => over() ? `${dollars(ownerTotal(o) * 100)}: more than the ${dollars(v.cash)} you have` : `${dollars(ownerTotal(o) * 100)} · leaves ${dollars(v.cash - ownerTotal(o) * 100)}`;
@@ -1564,11 +1600,10 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
         h('span', { class: 'help num', id: 'price-now' }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`))),
-      h('div', { class: 'form-row stacked' }, h('span', { class: 'label', id: 'hire-label' }, 'Sign a prospect'),
-        pickList('hire', 'Nobody this week', [...v.pool].sort((x, y) => estSum(y) - estSum(x)), o.hire, (id) => set({ hire: id }), v.pool.length ? null : 'No prospects are waiting.')),
-      h('div', { class: 'form-row stacked' }, h('span', { class: 'label', id: 'release-label' }, 'Release a wrestler'),
-        h('details', { class: 'pick-fold', open: o.release !== null }, h('summary', {}, o.release ? `Releasing ${nameOf(o.release)}` : `Nobody · ${active.length} on the roster`),
-          pickList('release', 'Nobody', [...active].sort((x, y) => y.starPower - x.starPower), o.release, (id) => set({ release: id }), null))),
+      h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
+        h('span', { id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}`,
+          h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
+        h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; dialogFor = { kind: 'board', board: 'talent' }; render(); } }, ic('roster', 14), 'Open Talent')),
       budgetWeek ? [
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
           h('p', { class: 'note' }, p.eventBudget ? `Paid now, spent on ${classicShort()} in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does.` : `Paid now, spent on ${classicShort()} in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
