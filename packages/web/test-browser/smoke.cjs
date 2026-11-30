@@ -1418,6 +1418,39 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 35. D131 J4: an ordinary week reads as one headline, its tables a click away; a played-ahead recap folds into it; a
+  // big Saturday's result leads with the ring; a refusal names the card it hits, with its running order.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const h41 = await page.textContent('#week-headline');
+    const closed = !(await page.$eval('#week-details', (d) => d.open));
+    const review = await page.textContent('#week-review');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 1 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const folded = !!(await page.$('#week-review #recap')) && (await page.$$('.recap')).length === 0;
+    await page.click('#confirm-owner');
+    await runCards(page);
+    let refusal = null;
+    for (let k = 0; k < 8; k++) {
+      await page.waitForSelector('#refusal-card, #week-headline, #run-week', { timeout: 60000 });
+      if (await page.$('#refusal-card')) { refusal ??= await page.textContent('#refusal-card'); await page.click('#refusal-pay'); }
+      else if (await page.$('#run-week')) await page.click('#run-week');
+      else break;
+    }
+    const h44 = await page.textContent('#week-headline');
+    check(/(sold out|came through the loop|under a third full)/.test(h41) && /estimate/.test(h41) && closed && !/No forecast saved/.test(review) && folded
+      && /^Saturday in Harbor City: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Winter Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
+      `ordinary weeks read as one headline (${h41.trim()}); the recap folds in; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);

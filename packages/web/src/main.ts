@@ -838,7 +838,7 @@ function playScreen(): HTMLElement[] {
     h('nav', { class: 'views', 'aria-label': 'Views' }, (['desk', 'files', 'results'] as const).map((v) =>
       h('button', { id: `view-${v}`, class: 'tab', 'aria-pressed': String(phoneView === v), onclick: () => { phoneView = v; render(); window.scrollTo({ top: 0 }); } }, ic(v === 'desk' ? 'desk' : v === 'files' ? 'files' : 'results'), v === 'desk' ? 'Desk' : v === 'files' ? 'Files' : 'Results'))),
     h('div', { class: 'layout', 'data-view': phoneView },
-      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
+      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap && !(last && step?.kind === 'decision' && step.decision.kind === 'owner') ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
       h('aside', {}, sidePanel(), goalsPanel()))].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -2640,7 +2640,15 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const card = s.cardKind === 'loop' ? game!.answers.cards?.loop : game!.answers.cards?.big;
   const at = card?.matches.findIndex((m) => m.id === s.matchId) ?? -1;
   const blowoff = at >= 0 && card!.matches[at]!.blowoff === true;
-  const where = `${s.cardKind === 'loop' ? 'Loop card' : s.cardKind === 'tentpole' ? 'The tentpole' : 'Saturday big show'}${at >= 0 ? ` · ${positionLabel(at, card!.matches.length)}` : ''} · planned ${s.finish === 'clean' ? 'clean' : FINISH_WORDS[s.finish]} loss for ${nameOf(s.wrestlerId)}`;
+  const n = card?.matches.length ?? 0;
+  // The card it hits, with its running order and the bout marked (D131 J4): the world pushing back gets room.
+  const cal = calendarWeek(game!.world.week + 1);
+  const bigTown = game!.world.towns[weekNights(cal).find((x) => x.card === 'big')?.townIndex ?? 0]?.name ?? '';
+  const cardTitle = s.cardKind === 'loop' ? 'The loop card · Monday to Friday, every loop town' : s.cardKind === 'tentpole' ? `${classic()} · Saturday in ${bigTown}` : `Saturday's big show in ${bigTown}`;
+  const affected = card ? h('div', { class: 'refusal-card', id: 'refusal-card' }, h('b', {}, cardTitle),
+    h('ol', { class: 'mini-order' }, [...card.matches].reverse().map((m, k) => h('li', { class: m.id === s.matchId ? 'hit' : '' },
+      h('span', { class: 'note' }, `${slotTitle(k, n)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`, m.id === s.matchId ? h('span', { class: 'badge warn' }, 'refused') : null)))) : null;
+  const where = `${s.cardKind === 'loop' ? 'Loop card' : s.cardKind === 'tentpole' ? classic() : 'Saturday big show'}${at >= 0 ? ` · ${slotTitle(n - 1 - at, n).toLowerCase()}` : ''} · planned ${s.finish === 'clean' ? 'clean' : FINISH_WORDS[s.finish]} loss for ${nameOf(s.wrestlerId)}`;
   const share = s.expectedGate > 0 ? Math.round((100 * s.payoffCost) / s.expectedGate) : null;
   const options: Array<[RefusalResponse, string, string]> = [
     ['pay', `Pay him ${dollars(s.payoffCost)}`, `He does the job as booked.${share !== null && !blind() ? ` That's ${share}% of the ${dollars(s.expectedGate)} the card should draw.` : ''}`],
@@ -2651,6 +2659,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   return h('div', { class: 'stack' },
     h('div', {}, h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(s.wrestlerId, 48), who(s.wrestlerId)), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(s.opponentId), face(s.opponentId, 48))), h('p', { class: 'note', id: 'refusal-where' }, where)),
     h('p', { class: 'lead' }, `${nameOf(s.wrestlerId)} won't do it${blowoff ? ', in a feud\'s blowoff' : ''}.`),
+    affected,
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
@@ -2758,7 +2767,7 @@ function boutReason(b: BoutWeek, f: { low: number; high: number; recommended: nu
  * office's forecast and its last visit, the pairings that told the owner something against the booker's forecast (on
  * the critic's scale, with the main reason), and two or three takeaways that point at this week's decisions.
  */
-function weekReview(r: WeekReport): HTMLElement {
+function weekReview(r: WeekReport, recapNow: Recap | null = null): HTMLElement {
   const g = game!;
   const net = r.cashAfter - r.cashBefore;
   const prev = g.reports.length >= 2 ? g.reports[g.reports.length - 2] : undefined;
@@ -2801,30 +2810,72 @@ function weekReview(r: WeekReport): HTMLElement {
   if (apart.length) takeaways.push({ text: `${apart.map((f) => `${f.a} vs ${f.b}`).join(' and ')} ended because the pair wasn't booked: a feud keeps only while it's on the card each week.` });
   const go = (to: string) => () => { const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); el?.focus(); };
   const verdictCell = (v2: string | null) => (v2 === null ? h('span', { class: 'note' }, '—') : h('span', { class: v2 === 'below' ? 'bad' : 'good' }, v2 === 'as expected' ? '✓ as forecast' : v2 === 'above' ? '▲ above' : '▼ below'));
-  return h('section', { class: 'summary review', id: 'week-review', 'aria-labelledby': 'review-title' },
+  const misses = townRows.filter((x) => x.verdict === 'below' || x.verdict === 'above').length;
+  const headline = weekHeadline(r, blind() || !fcTowns ? null : misses);
+  return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
+    h('p', { class: 'headline', id: 'week-headline' }, headline),
+    takeaways[0] ? h('p', { class: 'note lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].text, takeaways[0].go ? [' ', h('button', { class: 'link', onclick: go(takeaways[0].go.to) }, takeaways[0].go.label)] : null) : null,
+    recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
+      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')) : null,
+    h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),
+    recapNow && recapNow.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
+      recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
     h('div', { class: 'strip' },
       h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, r.label.replace(/^Year \d+ · /, ''))),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0))))),
     h('div', { class: 'review-grid' },
-      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() ? 'Crowds' : 'Crowds against the forecast'),
-        fcTowns || blind() ? h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
-          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), blind() ? null : h('th', { class: 'r' }, 'Forecast'), blind() ? null : h('th', {}, 'Result'), prev ? h('th', { class: 'r' }, 'vs last visit') : null),
+      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() || !fcTowns ? 'Crowds' : 'Crowds against the forecast'),
+        h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
+          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), blind() || !fcTowns ? null : h('th', { class: 'r' }, 'Forecast'), blind() || !fcTowns ? null : h('th', {}, 'Result'), prev ? h('th', { class: 'r' }, 'vs last visit') : null),
           townRows.map((x) => h('tr', {},
             h('td', {}, x.n.town),
             h('td', { class: 'r num' }, `${x.n.attendance.toLocaleString('en-US')}${x.sold ? ' · full' : ''}`),
-            blind() ? null : h('td', { class: 'r num note' }, x.f ? (x.f.floorOnly ? `${x.f.low.toLocaleString('en-US')}+` : countRange(x.f.low, x.f.high)) : '—'),
-            blind() ? null : h('td', {}, verdictCell(x.verdict)),
-            prev ? h('td', { class: 'r num note' }, x.change === null ? '—' : `${x.change > 0 ? '+' : ''}${x.change}%`) : null)))) : h('p', { class: 'note' }, 'No forecast saved for this week.')),
+            blind() || !fcTowns ? null : h('td', { class: 'r num note' }, x.f ? (x.f.floorOnly ? `${x.f.low.toLocaleString('en-US')}+` : countRange(x.f.low, x.f.high)) : '—'),
+            blind() || !fcTowns ? null : h('td', {}, verdictCell(x.verdict)),
+            prev ? h('td', { class: 'r num note' }, x.change === null ? '—' : `${x.change > 0 ? '+' : ''}${x.change}%`) : null))))),
       h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, blind() ? 'Bouts that stood out' : 'Bouts against the booker\'s forecast'),
         shown.length ? h('ul', { class: 'review-bouts' }, shown.map((x) => h('li', {},
           h('span', {}, h('b', {}, `${x.b.a} vs ${x.b.b}`), h('span', { class: 'note' }, ` · ${x.b.card === 'loop' ? 'loop' : x.b.card === 'tentpole' ? 'tentpole' : 'Saturday'} ${(SLOT_TITLES[x.b.slot] ?? x.b.slot).toLowerCase()}`)),
           h('span', { class: 'num' }, h('span', { class: 'stars' }, starText(q4(x.avg))), h('span', { class: 'note' }, ` critic${x.b.critic.length > 1 ? `, average of ${x.b.critic.length}` : ''}`),
             x.f && !blind() ? h('span', { class: 'note' }, ` · booker's read ${((cr) => `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`)(criticRange(x.f, x.b.critic.length))}`) : null),
-          x.reason ? h('span', { class: 'note warn' }, x.reason) : null))) : h('p', { class: 'note' }, r.forecast?.bouts || blind() ? 'Nothing stood out.' : 'No forecast saved for this week.'))),
+          x.reason ? h('span', { class: 'note warn' }, x.reason) : null))) : h('p', { class: 'note' }, 'Nothing stood out.'))),
     takeaways.length ? h('div', { class: 'stack takeaways', style: 'gap: 4px' }, h('h3', {}, 'What to try this week'),
       h('ul', {}, takeaways.slice(0, 3).map((t) => h('li', {}, t.text, t.go ? [' ', h('button', { class: 'link', onclick: go(t.go.to) }, t.go.label)] : null)))) : null,
-    r.feudsEnded.some((f) => f.how === 'blowoff') ? h('p', { class: 'note' }, `Blown off: ${r.feudsEnded.filter((f) => f.how === 'blowoff').map((f) => `${f.a} vs ${f.b}`).join('; ')}.`) : null);
+    r.feudsEnded.some((f) => f.how === 'blowoff') ? h('p', { class: 'note' }, `Blown off: ${r.feudsEnded.filter((f) => f.how === 'blowoff').map((f) => `${f.a} vs ${f.b}`).join('; ')}.`) : null));
+}
+
+/**
+ * The week in one or two sentences, in the game's voice (D131 J4). A big night leads with what happened in the ring;
+ * an ordinary week with its crowds, then how the office's estimates fared (null: none to judge, or Hard).
+ */
+function weekHeadline(r: WeekReport, misses: number | null): string {
+  const big = r.nights.find((n) => n.kind !== 'loop');
+  const loop = r.nights.filter((n) => n.kind === 'loop');
+  const say: string[] = [];
+  const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
+  const countWord = (n: number) => words[n] ?? String(n);
+  if (big) {
+    const main = big.matches.at(-1);
+    const house = big.attendance >= big.capacity ? 'a sold-out house' : `${big.attendance.toLocaleString('en-US')} (${Math.round((100 * big.attendance) / Math.max(1, big.capacity))}% full)`;
+    const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
+    if (main) {
+      const loser = main.winner === main.a ? main.b : main.a;
+      const how = main.winner === null ? `${main.a} and ${main.b} went to no contest` : `${main.winner} beat ${loser}${main.finish === 'clean' ? '' : main.finish === 'dq' ? ' by DQ' : ', dirty'}`;
+      say.push(`${title}: ${how} in the main event${main.critic !== null ? ` (${starText(main.critic)} critic)` : ''}${main.blowoff ? ', ending their feud' : ''}, before ${house}.`);
+    }
+  }
+  const sold = loop.filter((n) => n.attendance >= n.capacity).map((n) => n.town);
+  const thin = loop.filter((n) => n.capacity > 0 && n.attendance / n.capacity < 1 / 3).map((n) => n.town);
+  const list = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+  if (sold.length) say.push(`${list(sold)} sold out${big ? ' on the loop' : ''}.`);
+  else if (thin.length) say.push(`${list(thin)} ran under a third full.`);
+  else if (!big) say.push(`${loop.reduce((x, n) => x + n.attendance, 0).toLocaleString('en-US')} came through the loop.`);
+  if (misses !== null) say.push(misses ? `${countWord(misses)} town${misses === 1 ? '' : 's'} missed the office's estimate.` : 'Every town came in as the office expected.');
+  const ended = r.feudsEnded.filter((f) => f.how === 'blowoff' && !(big?.matches.at(-1)?.blowoff && [big.matches.at(-1)!.a, big.matches.at(-1)!.b].every((x) => x === f.a || x === f.b)));
+  if (ended.length) say.push(`${list(ended.map((f) => `${f.a} vs ${f.b}`))} ${ended.length === 1 ? 'was' : 'were'} blown off.`);
+  if (r.nights.some((n) => n.matches.some((m) => m.broken))) say.push('A finish broke down: it\'s on your desk.');
+  return say.join(' ');
 }
 
 /** Last week at a glance, one strip above the desk (D119 item 9, D121): net, seats, gate, the best match; then what went wrong. */

@@ -288,6 +288,16 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .fresh.ready { background: var(--ok-bg); color: var(--ok); } .fresh.peaking { background: var(--warn-bg); color: var(--warn); } .fresh.stale { background: var(--bad-bg); color: var(--bad); }
 .feud-chosen { align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--sunken); }
 .feud-chosen #change-feud { margin-left: auto; }
+/* ---- the week in one headline (D131 J4) ---- */
+.week-head { display: grid; gap: 6px; }
+.week-head .headline { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; }
+.week-head .lead-take, .week-head .recap-line { margin: 0; font-size: 13.5px; }
+.week-details > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 2px 0; }
+.week-details[open] > summary { margin-bottom: 8px; }
+.refusal-card { padding: 10px 12px; border-left: 3px solid var(--bad, #b3261e); background: var(--surface); display: grid; gap: 4px; }
+.mini-order { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 2px; font-size: 13.5px; }
+.mini-order li.hit { font-weight: 700; }
+.mini-order .badge { margin-left: 6px; }
 /* ---- three questions about a feud (D131 J3) ---- */
 .three-questions { margin: 0; font-size: 12.5px; line-height: 1.45; }
 .fp-tags { gap: 4px; flex-wrap: wrap; }
