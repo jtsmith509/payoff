@@ -848,7 +848,7 @@ function loadScreen(): HTMLElement[] {
         h('div', { class: 'row slot-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, onclick: () => loadRaw(r.text) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
           i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); newGame(i.territory!); } }, 'Start again with these settings') : null,
-          h('button', { class: 'link', id: `export-${r.id}`, onclick: () => exportSave(r.text, fileName(i, r.label)) }, 'Export'),
+          h('button', { class: 'link', id: `export-${r.id}`, onclick: () => void exportSave(r.text, fileName(i, r.label)).then((why) => { if (why) { loadNotice = why; render(); } }) }, 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, onclick: () => { deleteSlot(r.id); render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet.'),
     h('div', { class: 'row' }, h('label', { class: 'button-like', for: 'import-file' }, 'Import a save file…'), h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
@@ -870,7 +870,7 @@ function saveAsDialog(): HTMLElement {
         startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
         (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
       } }, 'Save'),
-      h('button', { id: 'export-current', onclick: () => { save(); exportSave(JSON.stringify(game), `payoff-${profile().shortName.toLowerCase()}-week-${i.week ?? 0}.json`); } }, 'Export to a file')));
+      h('button', { id: 'export-current', onclick: () => { save(); void exportSave(JSON.stringify(game), `payoff-${profile().shortName.toLowerCase()}-week-${i.week ?? 0}.json`).then((why) => { if (why) window.alert(why); }); } }, 'Export to a file')));
 }
 
 /** The territory New Game will set up: the challenge, or the number under Advanced setup; null if that number isn't valid. */
