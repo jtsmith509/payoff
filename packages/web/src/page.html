@@ -288,6 +288,21 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .fresh.ready { background: var(--ok-bg); color: var(--ok); } .fresh.peaking { background: var(--warn-bg); color: var(--warn); } .fresh.stale { background: var(--bad-bg); color: var(--bad); }
 .feud-chosen { align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--sunken); }
 .feud-chosen #change-feud { margin-left: auto; }
+/* ---- a bout's details as steps (D129) ---- */
+.bout-step { border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 12px 10px; display: grid; gap: 8px; min-width: 0; }
+.bout-step legend { font-weight: 600; padding: 0 4px; display: flex; align-items: center; gap: 6px; }
+.bout-step .step-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; }
+.bout-step.waiting { opacity: .6; }
+.bout-step.waiting .step-n { background: var(--line-2); color: var(--ink-2); }
+.step-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.step-opt { display: grid; justify-items: start; gap: 2px; min-width: 130px; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+.step-opt:hover { border-color: var(--ink-2); }
+.step-opt.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.step-opt .note { font-size: 12px; }
+.step-opt .booker-call { font-size: 10.5px; }
+.step-other { display: grid; gap: 2px; align-content: start; }
+.step-other input { width: 90px; }
+.booker-why { margin: 0; }
 .feud-call { border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 12px 10px; display: grid; gap: 6px; }
 .feud-call legend { font-weight: 600; padding: 0 4px; }
 .feud-call label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
