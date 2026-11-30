@@ -12,7 +12,7 @@ export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
 export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string } }
-export interface SavedBuild { week: number; loop?: SavedBuildCard; big?: SavedBuildCard }
+export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; loop?: SavedBuildCard; big?: SavedBuildCard }
 export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
@@ -88,7 +88,9 @@ function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: bo
     return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}) };
   };
   const loop = card(b.loop), big = card(b.big);
-  return { damaged, ...(loop || big ? { build: { week, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
+  const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};
+  const started = b.started === true ? { started: true } : {};
+  return { damaged, ...(loop || big || b.started === true ? { build: { week, ...tab, ...started, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
 }
 
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */

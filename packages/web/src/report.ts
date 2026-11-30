@@ -5,7 +5,7 @@
 import { calendarWeek, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 
-export interface MatchLine { slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean }
+export interface MatchLine { slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
 export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
@@ -40,6 +40,14 @@ export function criticStars(seed: number, occurrence: string, raw: number): numb
   return Math.max(0, Math.min(5, Math.round((raw + 0.35 * z) * 4) / 4));
 }
 
+/** f_time's stamina (§4.6): past it, a bout loses quality by e^(−overrun/10). Named when the bout ran 2+ minutes past it. */
+function ranLong(w: World, a: string | undefined, b: string | undefined, minutes: number): { tiredAfter?: number } {
+  const x = a ? w.wrestlers[a] : undefined, y = b ? w.wrestlers[b] : undefined;
+  if (!x || !y) return {};
+  const stamina = 10 + (25 * ((x.grades.physicality.value + y.grades.physicality.value) / 2)) / 100;
+  return minutes >= stamina + 2 ? { tiredAfter: Math.floor(stamina) } : {};
+}
+
 export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
   const p = e.payload as Record<string, unknown>;
   const booked = (p.booked ?? {}) as { blowoff?: boolean };
@@ -49,6 +57,7 @@ export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
     slot: String(p.position), a: nameIn(w, a), b: nameIn(w, b), winner: p.winnerId ? nameIn(w, p.winnerId as string) : null, finish: String(p.finish), minutes: Number(p.minutes),
     blowoff: booked.blowoff === true, critic: raw === null ? null : criticStars(seed, `${e.week}/${e.day ?? ''}/${String(p.matchId)}`, raw),
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
+    ...ranLong(w, a, b, Number(p.minutes)),
   };
 }
 
