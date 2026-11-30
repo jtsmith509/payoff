@@ -88,7 +88,7 @@ let openBout: string | null = null;
 interface MatchupRow { a: string; b: string; f: BoutForecast; minutes: number; prog: FeudOption | null; hf: HeatForecast | null; same: boolean }
 /** How many pairings the Matchups table shows by projected stars (running feuds are always added). */
 const MATCHUPS_SHOWN = 25;
-interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string }; /** The owner chose a size other than the booker's (Codex, I138): an edit even with nothing booked. */ resized?: boolean }
+interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string }; /** The owner chose a size other than the booker's (Codex, I138): an edit even with nothing booked. */ resized?: boolean; /** A chosen step the owner reopened to change (D131 J2); otherwise chosen steps fold to a line. */ stepOpen?: 'winner' | 'finish' }
 let builds: { week: number; loop?: Build; big?: Build; /** The big Saturday's builder has been opened for this week (D126 F1). */ started?: boolean; /** Feuds (pair keys) the owner told the booker to keep going when he finishes a card (D131 J1). */ keep?: string[] } = { week: -1 };
 type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 const SLOT_TITLES: Record<string, string> = { main: 'Main event', semi: 'Semi-main', third: 'Third bout', fourth: 'Fourth bout', fifth: 'Fifth bout', opener: 'Opener' };
@@ -2104,8 +2104,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     /** Typing a length updates the time and the lock button in place, so the field keeps what's typed. */
     const refreshBout = () => {
       const t = document.getElementById(`${which}-time`), w = whyNot(), y = document.getElementById('lock-why'), btn = document.getElementById('lock-bout') as HTMLButtonElement | null;
-      if (t) { t.textContent = timeLine(); t.className = `runtime num ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
-      if (y) { y.textContent = w ?? readyLine(); y.className = w ? 'note' : 'note good'; }
+      if (t) { t.textContent = timeLine(); t.className = `runtime num${t.closest('.tray-line') ? ' sr' : ''} ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
+      const ts = document.getElementById(`${which}-time-short`);
+      if (ts) { ts.textContent = `${otherMin + minNow()}/${room} min`; ts.className = `runtime-short ${otherMin + minNow() > hardRoom ? 'error' : 'note'}`; }
+      if (y) { y.textContent = ` · ${w ?? readyLine()}`; y.className = `${w ? 'note' : 'note good'}${w && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(w) ? ' sr' : ''}`; }
       if (btn) btn.disabled = w !== null;
       document.getElementById('bout-forecast')?.replaceChildren(...forecastNodes().filter((x): x is HTMLElement => x !== null));
       refreshDelegation();
@@ -2238,6 +2240,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
           open ? h('div', { class: 'step-options' }, body) : h('p', { class: 'note' }, waiting),
           open && blind() && why ? h('p', { class: 'note booker-why' }, why) : null);
+      /** A chosen step folds to one editable line (D131 J2), keeping the chosen option's outcome. */
+      const doneLine = (n: number, id: string, title: string, value: string, detail: string | null, step0: 'winner' | 'finish', focusId: string) =>
+        h('div', { class: 'bout-step done', id }, h('span', { class: 'step-n' }, String(n)), h('span', { class: 'label' }, title), h('b', {}, value), detail ? h('span', { class: 'note' }, detail) : null,
+          h('button', { class: 'link', id: `change-${step0}`, onclick: () => { b.stepOpen = step0; focusAfter = focusId; render(); } }, 'Change'));
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
@@ -2245,9 +2251,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
-        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => set({ ...live(), plannedWinner: w }));
+        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { b.stepOpen = undefined; focusAfter = s.finish ? 'change-winner' : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); });
       });
+      const winnerDetail = (w: string) => { const t = s.finish ? swing(w, s.finish) : swing(w, 'clean'); return blind() ? null : t >= 0.05 ? `takes about ${spText(t)} star power from ${name(pair[0] === w ? pair[1] : pair[0])}` : 'moves little star power'; };
       const winWhy = call?.plannedWinner ? `He'd put ${name(call.plannedWinner)} over${(sp.get(call.plannedWinner) ?? 0) >= (sp.get(pair[0] === call.plannedWinner ? pair[1] : pair[0]) ?? 0) ? ': the bigger draw' : ': it builds him'}.` : null;
+      const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the heat it leaves, the share of the swing, and the crowd's view.
       const finishOpts = (['clean', 'dirty', 'dq'] as const).map((f) => {
         const hf = pairHeat(s.blowoff === true, f);
@@ -2255,8 +2263,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const crowd = f === 'dirty' ? 'the crowd minds a little' : f === 'dq' ? 'the crowd minds more' : null;
         const heat = blind() || !hf ? null : hf.ends ? 'ends the feud' : `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)}`;
         const detail = blind() ? [f === 'clean' ? 'settles it' : 'leaves it unresolved', crowd].filter(Boolean).join('; ') : [heat, s.plannedWinner ? `${spText(swing(s.plannedWinner, f))} star power` : share, crowd].filter(Boolean).join(' · ');
-        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => set({ ...live(), finish: f }));
+        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { b.stepOpen = undefined; focusAfter = Number.isInteger(s.minutes) ? 'change-finish' : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); });
       });
+      const finishDetail = (f: FinishType) => { const hf = pairHeat(s.blowoff === true, f); return blind() || !hf ? (f === 'clean' ? 'settles it' : 'leaves it unresolved') : hf.ends ? 'ends the feud' : `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)}`; };
       const finWhy = call?.finish ? (call.finish === 'clean' ? 'He\'d go clean: it settles who\'s better.' : 'He\'d keep it unresolved, so the feud has somewhere to go.') : null;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size));
@@ -2270,8 +2279,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       });
       const minWhy = `He'd book ${rec} minutes; this pair tires after about ${stamina}.`;
       return [
-        step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
-        step(2, 'step-finish', 'Finish', !!s.plannedWinner, 'Choose the winner first.', finishOpts, finWhy),
+        s.plannedWinner && b.stepOpen !== 'winner' ? doneLine(1, 'step-winner', 'Winner', name(s.plannedWinner), winnerDetail(s.plannedWinner), 'winner', `winner-${s.plannedWinner}`)
+          : step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
+        s.plannedWinner && s.finish && b.stepOpen !== 'finish' ? doneLine(2, 'step-finish', 'Finish', FINISH_WORDS[s.finish]!, finishDetail(s.finish), 'finish', `finish-${s.finish}`)
+          : step(2, 'step-finish', 'Finish', !!s.plannedWinner, 'Choose the winner first.', finishOpts, finWhy),
         step(3, 'step-minutes', 'Minutes', !!s.plannedWinner && !!s.finish, 'Choose the finish first.', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
       ];
     };
@@ -2314,7 +2325,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return '';
       const minutes = validMin(s.minutes) ? `${s.minutes} min` : 'length to choose';
       const call = eligibleOf(s) ? (s.blowoffBy === 'owner' ? (s.blowoff ? 'ends the feud' : 'the feud continues') : 'feud call to make') : programOf(s.wrestlers[0], s.wrestlers[1]) ? 'the feud continues' : null;
-      return [s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner to choose', s.finish ? FINISH_WORDS[s.finish] : 'finish to choose', minutes, call].filter(Boolean).join(' · ');
+      // D131 J2: only what's chosen; the steps above show what isn't.
+      const parts = [s.plannedWinner ? `${name(s.plannedWinner)} wins` : null, s.finish ? FINISH_WORDS[s.finish] : null, validMin(s.minutes) ? minutes : null, call === 'feud call to make' ? null : call].filter(Boolean);
+      return parts.length ? parts.join(' · ') : `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`;
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
     const completeFirst = lockedCount > 0;
@@ -2433,13 +2446,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => doFix(f) },
             f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null,
         h('div', { class: 'builder-bar' },
-          h('p', { id: `${which}-time`, class: `runtime num ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
-          cur.wrestlers ? h('p', { class: 'num', id: 'bout-summary' }, summaryText()) : null,
-          h('p', { class: why ? 'note' : 'note good', id: 'lock-why' }, why ?? readyLine()),
+          h('p', { class: 'tray-line num' },
+            cur.wrestlers ? [h('span', { id: 'bout-summary' }, summaryText()), ' · '] : null,
+            h('span', { class: `runtime-short ${over ? 'error' : 'note'}`, id: `${which}-time-short`, 'aria-hidden': 'true' }, `${otherMin + minNow()}/${room} min`),
+            h('span', { id: `${which}-time`, class: `runtime sr ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
+            // What's missing is shown by the steps themselves; a reason the steps don't show (time, the feud call) stays visible.
+            h('span', { id: 'lock-why', class: `${why ? 'note' : 'note good'}${why && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(why) ? ' sr' : ''}` }, ` · ${why ?? readyLine()}`)),
           h('div', { class: 'row builder-actions' },
-            h('button', { class: completeFirst ? '' : 'primary', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card', ic('lock', 14)),
-            h('button', { id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) set(s); } }, cur.wrestlers ? 'Booker fills in the details' : cur.one ? 'Booker finds an opponent' : 'Booker suggests this bout', ic('wand', 14)),
-            h('button', { class: completeFirst && !(b.choose && !cur.wrestlers && !cur.one) ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), 'Let the booker finish the card')))),
+            // One primary action: Lock while a bout is in hand; otherwise let the booker finish once a bout is locked.
+            h('button', { class: cur.wrestlers || !completeFirst ? 'primary' : '', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card', ic('lock', 14)),
+            h('button', { class: !cur.wrestlers && completeFirst ? 'primary' : 'link', id: 'complete-card', onclick: complete }, 'Let the booker finish the card'),
+            h('button', { class: 'link', id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) set(s); } }, cur.wrestlers ? 'Booker fills in the details' : cur.one ? 'Booker finds an opponent' : 'Booker suggests this bout')))),
       h('div', { class: 'row card-settings' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', ...(blocked.length ? { 'aria-describedby': 'bout-count-why' } : {}), onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },

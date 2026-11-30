@@ -58,7 +58,7 @@ async function runCards(page) {
 /** D129: a bout's winner and finish are chosen step by step; take the booker's call on each that isn't chosen yet. */
 async function pickDetails(page) {
   for (const st of ['winner', 'finish']) {
-    if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+    if (await page.$(`#step-${st}.done`) || await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
     const btn = (await page.$(`#step-${st} .step-opt:has(.booker-call)`)) ?? (await page.$(`#step-${st} .step-opt`));
     await btn.click();
   }
@@ -599,9 +599,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#suggest-bout');
     await callFeud(page);
     // O106: a continuing feud's heat forecast depends on the finish: a clean one settles it, a DQ builds it.
+    if (await page.$('#change-finish')) await page.click('#change-finish');
     const finishWas = await page.$eval('#step-finish .step-opt[aria-pressed="true"]', (b) => b.id);
-    const heatOf = async (fin) => { await page.click(`#finish-${fin}`); return Number(((await page.textContent('#bout-forecast')).match(/heat [\d.]+ → ([\d.]+)/) || [])[1]); };
+    const heatOf = async (fin) => { if (await page.$('#change-finish')) await page.click('#change-finish'); await page.click(`#finish-${fin}`); return Number(((await page.textContent('#bout-forecast')).match(/heat [\d.]+ → ([\d.]+)/) || [])[1]); };
     const [clean, dq] = [await heatOf('clean'), await heatOf('dq')];
+    if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#' + finishWas);
     check(clean > 0 && dq > clean, `the semi-main's continuing feud forecasts more heat after a DQ than after a clean finish (clean ${clean}, DQ ${dq})`);
     const semi = await page.textContent('.bout-editor .versus');
@@ -1170,23 +1172,28 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#matchups-chip-new');
     await page.click('#matchups tbody tr button[id^="match-"]');
     const start = { pressed: (await page.$$('.bout-step .step-opt[aria-pressed="true"]')).length, finishWaits: /Choose the winner first/.test(await page.textContent('#step-finish')), why: await page.textContent('#lock-why') };
+    const whys = [];
+    const why = async () => whys.push(...(await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent))));
     const winners = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => e.textContent));
+    await why();
     await page.click('#step-winner .step-opt');
     const finishes = await page.$$eval('#step-finish .step-opt', (els) => els.map((e) => e.textContent));
+    await why();
     await page.click('#finish-dirty');
+    const folded = !!(await page.$('#step-winner.done')) && !!(await page.$('#step-finish.done')) && /dirty/.test(await page.textContent('#step-finish'));
     const lengths = await page.$$eval('#step-minutes .step-opt', (els) => els.map((e) => e.textContent));
+    await why();
     const pick = await page.$eval('#step-minutes .step-opt', (b) => b.id);
     await page.click('#' + pick);
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
     const calls = (await page.$$('.bout-step .booker-call')).length;
-    const base = start.pressed === 0 && start.finishWaits && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 3 && lengths.length >= 3 && calls >= 2 && ready && errors.length === 0;
+    const base = start.pressed === 0 && start.finishWaits && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 3 && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
-      const why = await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent));
-      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && why.length === 3,
-        `Hard: the three steps show no projections, only the booker's call and his reasons (${why.join(' | ').slice(0, 120)})`);
+      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
+        `Hard: the three steps show no projections, only the booker's call and his reasons (${[...new Set(whys)].join(' | ').slice(0, 120)})`);
     } else {
       check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /heat|ends the feud/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /heat \d\.\d\d → \d\.\d\d/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
-        `${lvl}: winner, finish and minutes are chosen in turn, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
+        `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
   }
@@ -1365,6 +1372,26 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const beside = !!(await page.$('#planned-ends'));
     check(bookPrimary && (kept === 'ok' || kept === 'none planned') && /Let the booker finish the card/.test(finish.text) && finish.primary && beside && errors.length === 0,
       `a big Saturday makes booking the main event primary; a planned blowoff can be kept going (${kept}: ${ends0.join(' | ').slice(0, 80)}); after a lock, Let the booker finish the card is primary, with his planned blowoffs beside it`);
+    await ctx.close();
+  }
+
+  // 33. D131 J2 at 390 px: the tray is one summary line and one primary action; a chosen winner folds to a line and
+  // Finish comes into view.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.click('#book-main');
+    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.waitForTimeout(300);
+    const tray = await page.$eval('.builder-bar', (e) => ({ h: Math.round(e.getBoundingClientRect().height), primaries: e.querySelectorAll('button.primary').length }));
+    await page.click('#step-winner .step-opt');
+    await page.waitForTimeout(300);
+    const fin = await page.$eval('#step-finish', (e) => { const r = e.getBoundingClientRect(); const bar = document.querySelector('.builder-bar').getBoundingClientRect(); return r.top >= 0 && r.bottom <= bar.top; });
+    const folded = !!(await page.$('#step-winner.done #change-winner'));
+    check(tray.h <= 160 && tray.primaries === 1 && fin && folded && errors.length === 0, `phone: the tray takes ${tray.h} px with one primary; the winner folds to a line and Finish is in view above the tray`);
     await ctx.close();
   }
 
