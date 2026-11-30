@@ -60,28 +60,9 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   }
   const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
 
-  // 1. Programs.
-  const used = new Set<string>();
-  const running = [...view.pairs.values()]
-    .filter((p) => p.program && byId.has(p.a) && byId.has(p.b))
-    .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
-    .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
-  const programs: Array<{ a: string; b: string; blowoff: boolean }> = [];
-  // Building to December [overrides O98, O100]: on the big shows of the build months, the booker saves at most
-  // TENTPOLE_SAVED_FEUDS of the hottest feuds that can still reach the tentpole without going stale (program weeks at
-  // the tentpole ≤ MAX_RUN); every other feud due a blowoff gets it on schedule. Saved feuds keep their promos.
-  const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
-  const toTentpole = building ? weeksToTentpole(cal.week) : 0;
-  let saved = 0;
-  for (const p of running) {
-    // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
-    if (programs.length >= c.PROGRAMS_MAX || used.has(p.a) || used.has(p.b)) continue;
-    const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
-    const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
-    if (save) saved++;
-    programs.push({ a: p.a, b: p.b, blowoff: due && !save });
-    used.add(p.a).add(p.b);
-  }
+  // 1. Programs (shared with the owner's booking assistant, D122/I120).
+  const programs = runningPrograms(view, c);
+  const used = new Set<string>(programs.flatMap((p) => [p.a, p.b]));
   const candidates = (opposite: boolean) => {
     const out: Array<[string, string, number]> = [];
     for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
@@ -97,7 +78,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     for (const [a, b] of starts) {
       if (programs.length >= c.PROGRAMS_MIN) break;
       if (used.has(a) || used.has(b)) continue;
-      programs.push({ a, b, blowoff: false });
+      programs.push({ a, b, weeks: 0, blowoff: false });
       used.add(a).add(b);
     }
   }
@@ -170,6 +151,37 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const loop = book('loop');
   if (!cal.isBigShowWeek) return { loop };
   return { loop, big: book(cal.isTentpole ? 'tentpole' : 'big') };
+}
+
+/**
+ * The running programs the booker keeps this week, hottest first, at most PROGRAMS_MAX and nobody in two, with whether
+ * each blows off. Building to December [overrides O98, O100]: on the big shows of the build months, the booker saves at
+ * most TENTPOLE_SAVED_FEUDS of the hottest feuds that can still reach the tentpole without going stale (program weeks at
+ * the tentpole ≤ MAX_RUN); every other feud due a blowoff gets it on schedule. Saved feuds keep their promos. Draws
+ * nothing: the same view always gives the same programs.
+ */
+export function runningPrograms(view: BookerView, c: Constants): Array<{ a: string; b: string; weeks: number; blowoff: boolean }> {
+  const cal = view.calendar;
+  const byId = new Set(view.roster.map((r) => r.id));
+  const used = new Set<string>();
+  const running = [...view.pairs.values()]
+    .filter((p) => p.program && byId.has(p.a) && byId.has(p.b))
+    .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
+    .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
+  const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean }> = [];
+  const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
+  const toTentpole = building ? weeksToTentpole(cal.week) : 0;
+  let saved = 0;
+  for (const p of running) {
+    // A wrestler can be in two running programs (a substitution starts one); keep the hotter.
+    if (programs.length >= c.PROGRAMS_MAX || used.has(p.a) || used.has(p.b)) continue;
+    const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
+    const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
+    if (save) saved++;
+    programs.push({ a: p.a, b: p.b, weeks: p.program!.weeks, blowoff: due && !save });
+    used.add(p.a).add(p.b);
+  }
+  return programs;
 }
 
 /** The booker's estimated match value: estimated base quality × alignment × heat (spec §4.3, §4.6), from his estimates only. */
