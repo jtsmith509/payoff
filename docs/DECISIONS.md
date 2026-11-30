@@ -408,6 +408,26 @@ The designer answered 52 questions through a Codex interview chat while travelin
 
   The plans show in a "Your plans" strip at the Office and Cards steps. When the booker's card, a hand-off or your own edit conflicts with one, a warning names the plan and offers a one-click fix. When approval or a hand-off is about to break a plan, it asks first. Plans met or missed are noted in the week's headline.
 
+**D133. Make the twelve-week story as easy to plan as a single bout** (a UI/UX and gameplay review of v39: territory 2 on Easy with the guide, territory 24 on Normal, territory 2 on Hard to the first big Saturday, 390 px in both themes).
+- *Verdict:* it's a game now, for players who like a few consequential calls, watching the roster respond, and handing routine work to the booker. What holds it back most is that a single bout is easier to plan than the twelve-week story it's part of. The strongest approach found was to delegate routine weeks and take over when a result matters.
+- *L1, a December plan from Week 40 (shortlist and nominate):*
+  - The Feuds tab offers two or three headliner candidates, running feuds or new pairings, scored on time to build, the booker's likely stars at the Classic, and drawing power. The hottest feud and the best shot at 4★ are kept apart.
+  - **Book this pairing** starts one this week. **Make it the headliner** pins one plan that follows it through the big shows to the Classic and always says the next thing it needs.
+- *L2, the featured bout (choices first, list on demand):*
+  - The picker opens on the booker's pairing, any plan due tonight (the headliner first), and **Choose another matchup**, which opens the full table.
+  - On a phone each matchup is one full-width row.
+  - Once a pair is picked, by the player or by "Booker suggests", the list folds and focus goes to the next unanswered decision, the feud call included. A blocked Lock links straight to it.
+- *L3, closing the loop (your decisions, then your season):*
+  - Under each week's headline goes one line for each owner decision that changed something: a refusal answer, a bout the owner booked and how it came out, a plan kept or missed.
+  - The finale keeps the billed main event and its real result on the poster, shows the judged blowoff beside the goals, and lists the season's plans with their outcomes.
+- *Smaller findings, fixed with these:*
+  - The guide shows the takeover introduction before the price, and moves focus to the first winner option when it opens the bout.
+  - The Office's "Last week" crowd is labelled as the loop nights, with Saturday listed separately.
+  - A forecast range that crosses a target says it *can* clear it, not that it's "on course".
+  - A save's name survives export and import, and Load Game shows each save's stage (for example *Cards approved*, *Classic finished*).
+  - **Change the cards** sits beside **Run anyway**.
+  - The week's line links to Books or the Inbox when a cash swing or a backstage incident makes them relevant.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -2050,3 +2070,46 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - An End plan for Sid Tully vs The Midnight Condor, with their bout taken off both cards, misses with "not with a blowoff". With Gil Boyle released at the Office, "Book it as the main event" isn't offered for his feud.
   - Discarding the guide's build brings back its booking step.
 - *Unchanged, as I141 says:* backups are taken at the first save of each new week (once per Play ahead), and focus moves explicitly only when the guide ends, not between its steps.
+
+**I143. D133: the December plan, the featured bout, and closing the loop.** Page only; the simulation is unchanged (engine 0.17.1).
+- *L1, the December plan:*
+  - **The shortlist.** The Feuds tab opens on "Plan December: who headlines the Winter Classic?", with up to three pairings, each one that can be blown off at the Classic if booked together every week (`headlinerCandidates`, `toClassic`):
+    - a running feud, from now;
+    - a new pairing, from the start week that brings the most heat into the Classic (searched week by week).
+
+    They're tagged for different reasons: **Best shot at 4★** (the booker's forecast for a Classic main event; not on Hard), **Hottest going in** (running feuds only, the crowd's investment; on Hard, the hottest now by its letter) and **Biggest draw** (Star Power). Each says how long it has built, whether it will be stale by the Classic, and, for a new pairing, when to start it and which feuds it would break up.
+  - **Stale isn't disqualifying.** By week 51 every running feud in territories 2 and 24 is past `MAX_RUN` (10 weeks), yet each can still be blown off there; staleness drains heat, and the heat going in already counts it. So the shortlist ranks rather than excludes.
+  - **Make it the headliner** pins one end plan for the Classic (`Plan.headliner`; one at a time).
+    - The panel then shows the feud at each remaining big show (could end here, still building, stale) and the next thing it needs. That's "Start it in week 41", "Book them together this week, or the feud ends", "On the card together this week ✓", or, at the Classic, "book it as the main event and end it".
+    - **Book this pairing** puts the pair into the loop card's builder as its main event.
+    - Until a headliner is chosen, the Office and the Cards show a one-line "Plan December" link to it (not during the guide).
+  - **Plans for a pairing that hasn't started:** they aren't flagged for not being booked until it's the last week the feud can start and still end at its show. Then the warning offers **Book this pairing** (`PlanContext.running`, `minWeeks`).
+- *L2, the featured bout:*
+  - **Choices first.** A bout being built opens on cards rather than the table: any plan due tonight (the headliner first, or a headliner pairing due to start or to keep on the card), then the booker's own pairing for the slot, each with its feud status and forecast and **Book this pairing**, then **Choose another matchup**, which opens the full table.
+  - **Picking moves you on.** Picking a pair, by any means, folds the list, and so does "Booker suggests this bout". Focus goes to the next unanswered decision: winner, finish, minutes, the feud call, then Lock (`nextDecision`). Focusing a step lands on its first option and brings it to the middle of the screen, clear of the sticky tray.
+  - **A blocked Lock** shows "Next: Choose the winner" (or whatever's missing) as a link that goes there.
+  - **On a phone** each matchup is one full-width row (pairing and Book on top; stars, heat and feud below). Long names wrap, and the page stays 390 px wide.
+- *L3, closing the loop:*
+  - Under each week's headline is one line for each owner decision that changed something (`decisionLines`, `WeekReport.decisions`):
+    - **a refusal's answer, and what came of it**, for example "Calder refused his loss: you changed the finish. Calder beat The Weasel by DQ on all four nights (3★ critic, average). On Saturday, as booked: The Weasel beat Calder clean.";
+    - **the main events the owner booked** (changed from the booker's; noted when the cards are answered, `Save.mine`), and how they came out;
+    - **a cash swing**, linking to the Books;
+    - **a broken finish**, linking to the Inbox.
+
+    Each bout is told once. Plans kept or missed keep their own line.
+  - **The finale.** The poster bills the night's actual main event and its real result (it had shown the judged blowoff as MAIN EVENT). The judged blowoff stays beside the goals, and "Your plans this season" lists every plan with ✓, ✗ or "not settled" and why.
+- *Smaller findings:*
+  - A new game opens on the takeover introduction, focused, instead of scrolling past it.
+  - The Office's last-week crowd names its loop nights ("3,322 over 4 loop nights at $2.25; Saturday 4,000"), on Hard too.
+  - A Classic blowoff whose range crosses 4★ is "able to clear the 4★ goal: the range 3.5–4.5★ crosses it", not "on course for".
+  - The question before a run has **Change the cards** beside Run anyway.
+  - Load Game shows each save's stage (At the Office, Office done, Cards approved, Classic finished).
+  - An exported named save carries its name and comes back under it on import.
+- *Tests:*
+  - Browser checks 144 → 149:
+    - the territory 24 shortlist and headliner tracking;
+    - the choices-first picker, folding, focus and Lock link at 390 px;
+    - the decision lines for an owner-booked main event and a refusal;
+    - Change the cards, save stages and a named round trip.
+  - Older builder checks open the full list with "Choose another matchup" (the `openList` helper).
+  - Unit tests cover headliner wording, a pairing not yet started, and the flag's validation.

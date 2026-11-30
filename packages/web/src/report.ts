@@ -18,6 +18,8 @@ export interface WeekReport {
   forecast?: WeekForecast;
   /** The owner's plans this week settled (D132 K3). */
   plans?: Array<{ text: string; met: boolean; why: string }>;
+  /** What the owner's decisions changed this week (D133 L3), each with a file worth opening, if any. */
+  decisions?: Array<{ text: string; go?: 'books' | 'inbox' }>;
 }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
