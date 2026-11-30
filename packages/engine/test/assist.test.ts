@@ -1,23 +1,23 @@
 /**
- * The booker's help for an owner building a card bout by bout (D122): feud options with the booker's feud grade,
- * suggestions that keep the owner's pairing, completion around locked bouts within the time and wrestlers left, and a
- * stated way forward when the card can't be filled.
+ * The booker's help for an owner building a card bout by bout (D122, I120): feud options, suggestions that keep the
+ * owner's pairing (or his one chosen wrestler), completion around locked bouts within the time and wrestlers left with
+ * promos counted from the final pairings, the stock booker's blowoff rules, and fixes that are checked to work.
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, SQUEEZE_MINUTES, autoWeek, boutsToMatches, cardMinutes, checkCard, completeCard, feudGrade, feudOptions, keptSegments, ringMinutes,
-  showMinutes, startRoadToDecember, stepWeek, suggestBout,
+  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, SQUEEZE_MINUTES, applyFix, autoWeek, boutsToMatches, cardMinutes, checkCard, completeCard, feudGrade,
+  feudOptions, keptSegments, positionLabel, ringMinutes, runningPrograms, showMinutes, startRoadToDecember, stepWeek, suggestBout,
   type AssistCard, type BookerView, type BoutPlan, type Card, type WeekAnswers, type WeekCards, type World,
 } from '../src';
 
 const C = loadPinnedConstants();
 const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
 
-/** The world before the tentpole week of territory 7, and that week's cards decision on the office's proposal. */
-function tentpoleCards(): { world: World; view: BookerView; proposal: WeekCards; owner: WeekAnswers } {
-  let w = startRoadToDecember(identity(7), C).world;
-  while (w.week < 50) w = autoWeek(w, C).world;
+/** The world before week `week` of a territory, and that week's cards decision on the office's proposal. */
+function cardsAt(seed: number, week: number): { world: World; view: BookerView; proposal: WeekCards; owner: WeekAnswers } {
+  let w = startRoadToDecember(identity(seed), C).world;
+  while (w.week < week - 1) w = autoWeek(w, C).world;
   let answers: WeekAnswers = {};
   for (let g = 0; g < 10; g++) {
     const s = stepWeek(w, C, answers);
@@ -30,88 +30,143 @@ function tentpoleCards(): { world: World; view: BookerView; proposal: WeekCards;
   }
   throw new Error('no cards decision');
 }
-const { world, view, proposal, owner } = tentpoleCards();
+const { world, view, proposal, owner } = cardsAt(7, 51);
 const big = proposal.big!;
-const tentpole: AssistCard = { view, kind: 'tentpole', promos: big.segments?.length ?? 0 };
+const tentpole: AssistCard = { view, kind: 'tentpole', segments: big.segments };
 const size = big.matches.length;
-const empty = (): Array<BoutPlan | null> => new Array<BoutPlan | null>(size).fill(null);
-const asCard = (slots: readonly BoutPlan[]): Card => ({ ...big, matches: boutsToMatches(big.id, slots), segments: keptSegments(big.segments, slots), ...(big.allocation ? { allocation: slots.map((_, k) => ({ focus: k < 2 ? 0.5 : 0, production: k < 2 ? 0.5 : 0, hype: k < 2 ? 0.5 : 0 })).reverse() } : {}) });
+const empty = (n = size): Array<BoutPlan | null> => new Array<BoutPlan | null>(n).fill(null);
+const asCard = (base: Card, slots: readonly BoutPlan[]): Card => ({ ...base, matches: boutsToMatches(base.id, slots), segments: keptSegments(base.segments, slots), ...(base.allocation ? { allocation: slots.map((_, k) => ({ focus: k < 2 ? 0.5 : 0, production: k < 2 ? 0.5 : 0, hype: k < 2 ? 0.5 : 0 })).reverse() } : {}) });
+const total = (slots: readonly BoutPlan[]) => slots.reduce((a, s) => a + (s.minutes ?? 0), 0);
 
-describe('the booker\'s help with building a card (D122)', () => {
-  it('lists running feuds with the booker\'s grade, weeks and whether they can end on this show', () => {
+describe('the booker\'s help with building a card (D122, I120)', () => {
+  it('lists running feuds with his heat estimate, weeks and whether they can end on this show', () => {
     const feuds = feudOptions(tentpole, C);
     expect(feuds.length).toBeGreaterThan(0);
     expect(feuds.map((f) => f.estHeat)).toEqual([...feuds.map((f) => f.estHeat)].sort((a, b) => b - a));
     for (const f of feuds) expect(f.canBlowoff).toBe(f.weeks >= C.BLOWOFF_MIN_WEEKS);
     expect(feudOptions({ ...tentpole, kind: 'loop' }, C).every((f) => !f.canBlowoff)).toBe(true);
-    expect(feudGrade(1)).toBe('F-');
-    expect(feudGrade(6)).toBe('A+');
+    expect([feudGrade(1), feudGrade(2), feudGrade(3), feudGrade(6)]).toEqual(['F-', 'D+', 'B-', 'A+']);
   });
 
-  it('suggests a bout, keeping the owner\'s pairing and filling in the rest', () => {
+  it('suggests a bout, keeping the owner\'s pairing, or finding an opponent for his one wrestler', () => {
     const f = feudOptions(tentpole, C).find((x) => x.canBlowoff)!;
     const slots = empty();
     slots[0] = { wrestlers: [f.a, f.b] };
     const s = suggestBout(tentpole, slots, 0, C)!;
     expect(s.wrestlers).toEqual([f.a, f.b]);
-    expect([f.a, f.b]).toContain(s.plannedWinner);
-    expect(s.blowoff).toBe(true); // the tentpole ends an eligible feud
-    expect(s.finish).toBe('clean');
-    // An open slot gets a pair from the wrestlers not already on the card.
-    slots[0] = { ...s, locked: true };
-    const semi = suggestBout(tentpole, slots, 1, C)!;
-    expect(semi.wrestlers!.some((w) => w === f.a || w === f.b)).toBe(false);
-    expect(suggestBout(tentpole, slots, 1, C)).toEqual(semi); // deterministic
+    expect(s.minutesBy).toBe('booker');
+    slots[0] = { one: f.a };
+    const one = suggestBout(tentpole, slots, 0, C)!;
+    expect(one.wrestlers).toContain(f.a);
+    expect(one.wrestlers!.every((w) => w.length > 0)).toBe(true);
+    expect(suggestBout(tentpole, slots, 0, C)).toEqual(one); // deterministic
   });
 
-  it('completes the card around a locked 24-minute blowoff, legally and within the time', () => {
+  it('completes the card around a locked 24-minute blowoff, legally and within the time, accepted by the engine', () => {
     const f = feudOptions(tentpole, C).find((x) => x.canBlowoff)!;
     const slots = empty();
-    slots[0] = { wrestlers: [f.a, f.b], plannedWinner: f.a, finish: 'clean', minutes: 24, blowoff: true, locked: true };
+    slots[0] = { wrestlers: [f.a, f.b], plannedWinner: f.a, finish: 'clean', minutes: 24, minutesBy: 'owner', blowoff: true, blowoffBy: 'owner', locked: true };
     const done = completeCard(tentpole, slots, C);
     expect(done.problems).toEqual([]);
     expect(done.slots).toHaveLength(size);
     expect(done.slots[0]).toEqual(slots[0]);
-    const card = asCard(done.slots);
+    const card = asCard(big, done.slots);
     expect(checkCard(card.matches, C).problems).toEqual([]);
     expect(cardMinutes(card, C)).toBeLessThanOrEqual(showMinutes('tentpole', C));
-    // The engine takes it: the week runs (or asks a refusal), it doesn't reject the cards.
     const s = stepWeek(world, C, { ...owner, cards: { ...proposal, big: card } });
     expect(s.kind === 'invalid' ? s.message : 'ok').toBe('ok');
   });
 
-  it('shortens its own bouts when the owner books long, and says how to fix a card that can\'t fit', () => {
-    const room = ringMinutes(tentpole, C);
+  it('completes a single chosen wrestler with an opponent, and turns away an invalid length the owner typed (Codex)', () => {
     const slots = empty();
-    const fs = feudOptions(tentpole, C);
-    slots[0] = { ...suggestBout(tentpole, slots, 0, C)!, minutes: 45, locked: true };
-    const fits = completeCard(tentpole, slots, C);
-    const total = fits.slots.reduce((a, s) => a + (s.minutes ?? 0), 0);
-    expect(fits.problems).toEqual([]);
-    expect(total).toBeLessThanOrEqual(room);
-    expect(fits.slots.slice(1).every((s) => (s.minutes ?? 0) >= SQUEEZE_MINUTES)).toBe(true);
-    // Lock three long bouts: the rest can't fit even squeezed.
+    slots[0] = { one: view.roster[0]!.id };
+    const done = completeCard(tentpole, slots, C);
+    expect(done.problems).toEqual([]);
+    expect(done.slots[0]!.wrestlers).toContain(view.roster[0]!.id);
+    expect(done.slots.every((x) => x.wrestlers!.every((w) => w.length > 0))).toBe(true);
+    for (const bad of [61, 12.5, Number.NaN]) {
+      const b = empty();
+      b[0] = { ...suggestBout(tentpole, b, 0, C)!, minutes: bad, minutesBy: 'owner' };
+      const r = completeCard(tentpole, b, C);
+      expect(r.problems.join(' ')).toMatch(/main event needs a length in whole minutes/);
+      expect(r.slots).toEqual([]);
+    }
+  });
+
+  it('only shortens lengths the booker chose: a suggested length is his until the owner types one (Codex)', () => {
+    const slots = empty();
+    slots[0] = { ...suggestBout(tentpole, slots, 0, C)!, minutes: 45, minutesBy: 'owner', locked: true };
+    slots[1] = { ...suggestBout(tentpole, slots, 1, C)!, locked: false };
+    const done = completeCard(tentpole, slots, C);
+    expect(done.problems).toEqual([]);
+    expect(done.slots[0]!.minutes).toBe(45);
+    expect(total(done.slots)).toBeLessThanOrEqual(ringMinutes(tentpole, C, keptSegments(big.segments, done.slots).length));
+    expect(done.slots.slice(1).every((x) => (x.minutes ?? 0) >= SQUEEZE_MINUTES)).toBe(true);
+  });
+
+  it('counts promos from the final pairings, not the proposal (Codex)', () => {
+    const loopCtx = cardsAt(2, 40);
+    const loop = loopCtx.proposal.loop;
+    const ctx: AssistCard = { view: loopCtx.view, kind: 'loop', segments: loop.segments };
+    // Eight wrestlers that leave every promo short of its speaker or its target.
+    const quiet: string[] = [];
+    for (const r of loopCtx.view.roster) {
+      const breaks = (loop.segments ?? []).every((x) => { const people = [x.wrestlerId, x.targetId].filter(Boolean) as string[]; return !people.every((w) => w === r.id || quiet.includes(w)); });
+      if (breaks && quiet.length < 8) quiet.push(r.id);
+    }
+    expect(quiet.length).toBe(8);
+    const slots: BoutPlan[] = [0, 1, 2, 3].map((k) => ({ wrestlers: [quiet[2 * k]!, quiet[2 * k + 1]!] as [string, string], plannedWinner: quiet[2 * k]!, finish: 'clean' as const, minutes: 25, minutesBy: 'owner' as const, locked: true }));
+    const done = completeCard(ctx, slots, C);
+    expect(done.problems).toEqual([]);
+    const card = asCard(loop, done.slots);
+    expect(card.segments).toEqual([]);
+    expect(cardMinutes(card, C)).toBe(100);
+    const s = stepWeek(loopCtx.world, C, { ...loopCtx.owner, cards: { ...loopCtx.proposal, loop: card } });
+    expect(s.kind === 'invalid' ? s.message : 'ok').toBe('ok');
+  });
+
+  it('offers only fixes that work, indexed against the slots given, never dropping a locked bout (Codex)', () => {
     const over = empty();
-    over[0] = { ...suggestBout(tentpole, over, 0, C)!, minutes: 45, locked: true };
-    over[1] = { ...suggestBout(tentpole, over, 1, C)!, minutes: 45, locked: true };
-    over[2] = { ...suggestBout(tentpole, over, 2, C)!, minutes: 40, locked: true };
+    over[0] = { ...suggestBout(tentpole, over, 0, C)!, minutes: 45, minutesBy: 'owner', locked: true };
+    over[1] = { ...suggestBout(tentpole, over, 1, C)!, minutes: 45, minutesBy: 'owner', locked: true };
+    over[2] = { ...suggestBout(tentpole, over, 2, C)!, minutes: 40, minutesBy: 'owner', locked: true };
     const stuck = completeCard(tentpole, over, C);
     expect(stuck.problems.join(' ')).toMatch(/Cut \d+ minute/);
     expect(stuck.fixes.length).toBeGreaterThan(0);
-    const shorten = stuck.fixes.find((x) => x.kind === 'shorten');
-    if (shorten && shorten.kind === 'shorten') {
-      const fixed = [...over];
-      fixed[shorten.index] = { ...fixed[shorten.index]!, minutes: shorten.to };
-      expect(completeCard(tentpole, fixed, C).problems).toEqual([]);
+    for (const f of stuck.fixes) {
+      if (f.kind === 'shorten') expect(over[f.index]?.locked).toBe(true);
+      if (f.kind === 'size') {
+        expect(f.size).toBeGreaterThanOrEqual(3);
+        for (let k = 0; k < 3; k++) expect(positionLabel(f.size - 1 - k, f.size)).toBe(positionLabel(size - 1 - k, size)); // no locked bout changes position
+      }
+      expect(completeCard(tentpole, applyFix(over, f), C).problems).toEqual([]);
     }
-    expect(fs.length).toBeGreaterThan(0);
   });
 
-  it('says so when wrestlers run out, and offers a smaller legal card', () => {
+  it('when wrestlers run out, says so and offers a smaller legal card; in a roster shortage, the emergency size', () => {
     const few: AssistCard = { ...tentpole, view: { ...view, roster: view.roster.slice(0, 9) } };
     const done = completeCard(few, empty(), C);
-    expect(done.slots.length).toBe(4);
     expect(done.problems.join(' ')).toMatch(/Only 4 bouts can be filled/);
     expect(done.fixes).toContainEqual({ kind: 'size', size: 4 });
+    const shortage: AssistCard = { ...tentpole, view: { ...view, roster: view.roster.slice(0, 6) } };
+    const r = completeCard(shortage, empty(), C);
+    expect(r.fixes).toContainEqual({ kind: 'size', size: 3 });
+    expect(completeCard(shortage, applyFix(empty(), { kind: 'size', size: 3 }), C).problems).toEqual([]);
+  });
+
+  it('blows off no more feuds than the stock booker would, counting the owner\'s own blowoff (Codex)', () => {
+    for (const [seed, week] of [[2, 43], [7, 51], [2, 47]] as const) {
+      const at = cardsAt(seed, week);
+      const ctx: AssistCard = { view: at.view, kind: at.proposal.big!.kind, segments: at.proposal.big!.segments };
+      const stock = runningPrograms(at.view, C).filter((p) => p.blowoff).length;
+      const done = completeCard(ctx, empty(at.proposal.big!.matches.length), C);
+      expect(done.slots.filter((x) => x.blowoff).length, `territory ${seed}, week ${week}`).toBeLessThanOrEqual(stock);
+      const f = feudOptions(ctx, C).find((x) => x.canBlowoff);
+      if (!f) continue;
+      const mine = empty(at.proposal.big!.matches.length);
+      mine[0] = { ...suggestBout(ctx, mine, 0, C)!, wrestlers: [f.a, f.b], blowoff: true, blowoffBy: 'owner', locked: true, plannedWinner: f.a, finish: 'clean' };
+      const withMine = completeCard(ctx, mine, C);
+      expect(withMine.slots.filter((x) => x.blowoff).length).toBeLessThanOrEqual(Math.max(1, stock));
+    }
   });
 });

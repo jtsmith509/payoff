@@ -3,13 +3,17 @@
  * weekly reports, the verdict and the decision draft. Everything a screen reads is checked here, so a damaged save is
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */
+import type { BoutPlan } from '@payoff/engine';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import type { WeekReport } from './report';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
-export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null }
+/** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
+export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers' }
+export interface SavedBuild { week: number; loop?: SavedBuildCard; big?: SavedBuildCard }
+export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean }
@@ -52,6 +56,26 @@ function checkVerdict(v: unknown): void {
   for (const g of v.goals) if (!isObj(g) || !isStr(g.label) || typeof g.met !== 'boolean' || !isStr(g.detail)) throw new Error('a goal in the verdict is damaged');
 }
 
+const isStrNum = (x: unknown) => x === undefined || (typeof x === 'number');
+/** A saved build, if it is whole and belongs to `week`; otherwise nothing (an older save has none). */
+function checkBuild(b: unknown, week: number): SavedBuild | undefined {
+  if (!isObj(b) || b.week !== week) return undefined;
+  const card = (c: unknown): SavedBuildCard | undefined => {
+    if (!isObj(c) || !isArr(c.slots) || !isNum(c.active) || (c.pick !== 'feuds' && c.pick !== 'wrestlers')) return undefined;
+    if (c.active < 0 || c.active >= c.slots.length || c.slots.length < 1 || c.slots.length > 6) return undefined;
+    for (const s of c.slots) {
+      if (s === null) continue;
+      if (!isObj(s)) return undefined;
+      if (s.wrestlers !== undefined && !(isArr(s.wrestlers) && s.wrestlers.length === 2 && s.wrestlers.every(isStr))) return undefined;
+      if (s.one !== undefined && !isStr(s.one)) return undefined;
+      if (!isStrNum(s.minutes) && s.minutes !== null) return undefined;
+    }
+    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active, pick: c.pick };
+  };
+  const loop = card(b.loop), big = card(b.big);
+  return loop || big ? { week, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } : undefined;
+}
+
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
@@ -80,6 +104,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
       reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? draft as unknown as Draft : null,
+      ...(answersFit && checkBuild(raw.build, thisWeek) ? { build: checkBuild(raw.build, thisWeek)! } : {}),
       ...(dropped.answers || dropped.draft ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {

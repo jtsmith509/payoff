@@ -468,7 +468,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#build-big');
     const atMain = await page.evaluate(() => document.activeElement?.id === 'bout-title' && document.activeElement.textContent === 'Main event');
     const grades = await page.$$eval('.feud-row', (els) => els.map((e) => e.textContent));
-    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.id);
+    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.querySelector('input')?.id);
     await page.click('#' + feud);
     await page.fill('#bout-minutes', '24');
     if (!(await page.isChecked('#bout-blowoff'))) await page.check('#bout-blowoff');
@@ -481,7 +481,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#suggest-bout');
     const semi = await page.textContent('.bout-editor .versus');
     await page.click('#lock-bout');
-    const busy = await page.$$eval('.feud-row:disabled', (els) => els.map((e) => e.textContent));
+    const busy = await page.$$eval('.feud-row.busy', (els) => els.map((e) => e.textContent));
     const primary = await page.getAttribute('#complete-card', 'class');
     check(busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
       `a feud whose wrestlers are already booked says where they are; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
@@ -497,6 +497,89 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     check(!/won't work/.test(await title(page)) && errors.length === 0, `the built card is accepted by the engine (${(await title(page)).trim()})`);
     await ctx.close();
   }
+  // 19. The fourth review of the builder (I120): an invalid length or a lone wrestler can't slip through Complete; a
+  // resize can't drop or move a locked bout; only one builder is on the page; a build survives a reload and hands off.
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    await page.click('#build-loop');
+    await page.click('#suggest-bout');
+    const results = [];
+    for (const bad of ['61', '12.5']) {
+      await page.fill('#bout-minutes', bad);
+      await page.click('#complete-card');
+      results.push({ bad, stayed: !!(await page.$('#build-problems')), msg: (await page.textContent('#build-problems').catch(() => '')).slice(0, 60), approve: await page.$eval('#approve-run', (b) => b.disabled) });
+    }
+    check(results.every((r) => r.stayed && /needs a length/.test(r.msg) && r.approve), `Complete keeps the builder open on an invalid length (${JSON.stringify(results)})`);
+    await page.fill('#bout-minutes', '');
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card .bout');
+    const cleared = !(await page.$eval('#approve-run', (b) => b.disabled)) && /to spare/.test(await page.textContent('#loop-time'));
+    const focus1 = await page.evaluate(() => document.activeElement?.id);
+    check(cleared && focus1 === 'loop-card-title', `an empty length is the booker's to set; completion lands on the card's heading (${focus1})`);
+    // One wrestler picked: the booker finds his opponent.
+    await page.click('#build-loop');
+    await page.click('#pick-wrestlers');
+    const first = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled).value);
+    await page.selectOption('#bout-a', first);
+    const why = await page.textContent('#lock-why');
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card .bout');
+    const draft = (await saved(page)).draft.value.loop.matches;
+    check(/Pick an opponent/.test(why) && draft.every((m) => m.wrestlers.every((w) => w)) && draft.at(-1).wrestlers.includes(first), 'a lone chosen wrestler gets an opponent from the booker, never an empty one');
+    // Resize can't drop or move a locked bout.
+    await page.click('#build-loop');
+    for (let k = 0; k < 5; k++) { await page.click('#suggest-bout'); await page.click('#lock-bout'); }
+    await page.click('#slot-0-edit');
+    const opts = await page.$$eval('#bout-count option', (os) => os.map((o) => ({ v: o.value, d: o.disabled })));
+    const note = await page.textContent('#bout-count-why').catch(() => '');
+    check(opts.filter((o) => o.v !== '6').every((o) => o.d) && /would drop or move/.test(note), `with locked bouts at the bottom, smaller cards are held back until they're cleared (${note.trim()})`);
+    // The build survives a reload and Continue; handing off completes it.
+    const mine = Number(await page.inputValue('#bout-minutes')) - 1;
+    await page.fill('#bout-minutes', String(mine));
+    await page.click('#lock-bout');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('.slots');
+    const kept = await page.textContent('.slots');
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#run-week');
+    const answers = (await saved(page)).answers.cards.loop.matches;
+    check(new RegExp(`${mine} min`).test(kept) && answers.at(-1).minutes === mine, `a main event locked at the owner's ${mine} minutes survives a reload and is kept when the rest is delegated (${answers.at(-1).minutes})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 2 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    await page.click('#build-loop');
+    await page.click('#card-tab-big');
+    await page.click('#build-big');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '61');
+    const one = (await page.$$('#bout-minutes')).length === 1 && (await page.$$('#lock-bout')).length === 1;
+    const visibleWhy = await page.textContent('#lock-why');
+    const lockOff = await page.$eval('#lock-bout', (b) => b.disabled);
+    await page.fill('#bout-minutes', '20');
+    await page.click('#lock-bout');
+    const focus = await page.evaluate(() => document.activeElement?.id + ':' + document.activeElement?.textContent);
+    // Arrow keys move through the feud radios.
+    const radios = await page.$$eval('.feud-row input:not(:disabled)', (els) => els.map((e) => e.id));
+    await page.focus('#' + radios[0]);
+    await page.keyboard.press('Space');
+    await page.focus('#' + radios[0]);
+    await page.keyboard.press('ArrowDown');
+    const moved = await page.$eval('#' + radios[1], (e) => e.checked);
+    check(one && /whole minutes/.test(visibleWhy) && lockOff && /^bout-title:Semi-main/.test(focus) && moved, `with both cards building, the visible form owns its feedback; focus follows a lock; arrows move through feuds (${focus})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
