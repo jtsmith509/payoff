@@ -21,6 +21,8 @@ import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, p
 
 const C = loadPinnedConstants();
 const CONSTANTS_HASH = constantsHash(C);
+/** The copyright holder, as in LICENSE (I146). */
+const COPYRIGHT = 'Joshua Smith';
 /** The named starting challenge (Codex review): a territory the office alone can't quite win. */
 const CHALLENGE_TERRITORY = 2;
 const LAST_KEY = 'payoff-last-territory';
@@ -349,7 +351,7 @@ const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', d
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The promotion's identity (D128 H1); older saves get the standard loop's profile. */
 const profile = () => promotionProfile(game?.world.promotion);
-/** "Harbor City Winter Classic" and "the Winter Classic", for the December tentpole. */
+/** "Harbor City Lamplight Classic" and "the Lamplight Classic", for the December tentpole. */
 const classic = () => profile().tentpoleName;
 const classicShort = () => { const n = profile().tentpoleName, home = homeTown(); return `the ${home && n.startsWith(`${home} `) ? n.slice(home.length + 1) : n}`; };
 const homeTown = () => game?.world.towns.find((t) => t.id === profile().homeTownId)?.name ?? 'the home town';
@@ -1018,7 +1020,13 @@ function titleScreen(): HTMLElement[] {
       h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
     discardStuck !== null ? discardStuckPanel(discardStuck)
       : ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
-        h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()))];
+        h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()),
+    // Ownership, privacy and the typefaces' licence (I146).
+    h('footer', { class: 'title-foot', id: 'title-foot' },
+      h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
+      h('p', { id: 'privacy-note' }, 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
+        h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono, each under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
 }
 /** Continue: the autosave as it is now, read when the button is pressed, never as the title found it (Codex R8). */
 function continueAuto(): void {
@@ -1338,7 +1346,7 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
   return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
     date: `Saturday, ${end.monthName} · week ${end.weekOfYear}`, hall: `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
 }
-/** The Winter Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's type bill. */
+/** The Lamplight Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's type bill. */
 function showArt(kind: Card['kind'], main: readonly [string, string] | null): HTMLElement | null {
   if (kind === 'loop') return null;
   const names = main ? [nameOf(main[0]), nameOf(main[1])] as const : undefined;
@@ -1389,7 +1397,7 @@ function calendarFile(): HTMLElement {
   const thisWeek = weekNights(calendarWeek(now));
   const map = raw(mapSvg(`${w.identity.seed}`, w.towns.map((t, k) => {
     const night = thisWeek.find((n) => n.townIndex === k);
-    return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(now).isTentpole ? classicShort().replace(/^the /, '') : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
+    return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(now).isTentpole ? 'Classic' : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
   })), 'territory-map');
   return h('div', { class: 'calendar' },
     h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population; the loop runs in order of the dashes${thisWeek.some((n) => n.card === 'big') ? '. The ringed town hosts Saturday\'s show' : ''}.`)),
@@ -1403,7 +1411,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
 /**
  * The season as a calendar (D128 H5): a month at a time, Monday to Sunday, one cell per show with its town; the big
- * Saturdays and the Winter Classic marked, played nights with how full the house was. `wide` is the dialog's version,
+ * Saturdays and the Lamplight Classic marked, played nights with how full the house was. `wide` is the dialog's version,
  * with full town names and each night's crowd.
  */
 function calendarGrid(wide: boolean): HTMLElement {
@@ -1731,7 +1739,7 @@ function feudsFile(): HTMLElement {
 /** Where the week stands: the Office step, the Cards step, or neither. */
 const officeOrCards = () => (step?.kind === 'decision' ? step.decision.kind : null);
 
-/** A feud's projected path from this week to the Winter Classic (D130), from the booker's current view. */
+/** A feud's projected path from this week to the Lamplight Classic (D130), from the booker's current view. */
 function feudPath(r: FeudRow, now: number, end: number, view: BookerView | null): HeatPathWeek[] {
   if (!view) return [];
   const f = boutForecast(view, { kind: 'loop', wrestlers: [r.a, r.b], label: positionLabel(4, 6), minutes: 15, matchCount: 6 }, C);
@@ -1766,10 +1774,10 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   return { text: warn + text, cls: warn ? 'bad' : '' };
 }
 
-/** A feud's weeks to the Winter Classic (D130): big shows marked, where it can end, where it's stale, and the heat going into each week. */
+/** A feud's weeks to the Lamplight Classic (D130): big shows marked, where it can end, where it's stale, and the heat going into each week. */
 function feudTimeline(path: readonly HeatPathWeek[], now: number, end: number): HTMLElement {
   const top = Math.max(3, ...path.map((p) => p.heatIn));
-  return h('div', { class: 'ftl', role: 'img', 'aria-label': `If booked every loop night: ${path.map((p) => `week ${calendarWeek(p.week).weekOfYear}${p.week === end ? ', the Winter Classic' : p.big ? ', big show' : ''}${p.canEnd ? ', can end' : ''}${p.stale ? ', stale' : ''}${blind() ? '' : `, heat ${p.heatIn.toFixed(2)} going in`}`).join('; ')}`, style: `grid-template-columns: repeat(${path.length}, minmax(0, 1fr))` },
+  return h('div', { class: 'ftl', role: 'img', 'aria-label': `If booked every loop night: ${path.map((p) => `week ${calendarWeek(p.week).weekOfYear}${p.week === end ? `, ${classicShort()}` : p.big ? ', big show' : ''}${p.canEnd ? ', can end' : ''}${p.stale ? ', stale' : ''}${blind() ? '' : `, heat ${p.heatIn.toFixed(2)} going in`}`).join('; ')}`, style: `grid-template-columns: repeat(${path.length}, minmax(0, 1fr))` },
     path.map((p) => h('div', { class: `ftl-wk${p.big ? ' big' : ''}${p.week === end ? ' classic' : ''}${p.stale ? ' stale' : ''}${p.week === now ? ' now' : ''}`, title: `Week ${calendarWeek(p.week).weekOfYear}` },
       h('span', { class: 'ftl-bar' }, blind() ? null : h('i', { style: `height: ${Math.round(100 * Math.max(0.06, (p.heatIn - 1) / Math.max(0.5, top - 1)))}%` })),
       h('span', { class: 'ftl-mark' }, p.canEnd ? (p.week === end ? '★' : '◆') : ''),
@@ -2537,7 +2545,7 @@ function guideCoach(): HTMLElement | null {
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
-    text = 'The headline sums up your week; "The week\'s numbers" has the detail. That\'s the weekly loop: the office, the cards, the run. From here it\'s yours. The Feuds tab plans each feud toward the Winter Classic.';
+    text = `The headline sums up your week; "The week's numbers" has the detail. That's the weekly loop: the office, the cards, the run. From here it's yours. The Feuds tab plans each feud toward ${classicShort()}.`;
     action = h('button', { class: 'primary', id: 'guide-done', onclick: guideEnd }, 'Got it');
   } else return null;
   return h('aside', { class: 'coach', id: 'guide-coach', 'aria-label': 'Guide' },
@@ -2859,7 +2867,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
  * The December budget after it's set (D127 G4): a standing section from the week after the commitment to the week
  * before the tentpole. A raise is paid in full and buys less the nearer December is; a cut refunds less.
  */
-/** What production buys at the Winter Classic: the lift, except at Hard (D128 H3). */
+/** What production buys at the Lamplight Classic: the lift, except at Hard (D128 H3). */
 const liftText = (dollarsIn: number) => (blind() ? `Production lifts ${classicShort()}'s matches, with diminishing returns.` : `Production lifts ${classicShort()}'s matches ×${occasionLift(Math.max(0, dollarsIn), C).toFixed(2)} (diminishing returns).`);
 function budgetAdjustSection(v: OwnerView, o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void, refresh: () => void): HTMLElement {
   const b = budgetChange(v.calendar, o);

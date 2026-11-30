@@ -69,3 +69,7 @@ Runs every seed in summary mode on worker threads (about 2 minutes for 100 × 30
 
 `--rerun KEY=VALUE` (repeatable) reruns the `--rerun-seeds` with one constant changed, for controlled comparisons. The current report is [`docs/CALIBRATION-REPORT.md`](docs/CALIBRATION-REPORT.md); `pnpm check:docs` fails if its engine, ruleset or constants hash differs from what ships, so copy a fresh harness report after changing any of them.
 
+
+## License
+
+Proprietary: © 2026 Joshua Smith, all rights reserved. See [LICENSE](LICENSE). The web build bundles three typefaces under the SIL Open Font License 1.1; their notices and licences are in [third-party/fonts](third-party/fonts).

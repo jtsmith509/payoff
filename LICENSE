@@ -1,0 +1,25 @@
+Copyright © 2026 Joshua Smith. All rights reserved.
+
+Payoff, including its source code, design documents, text, names and artwork, is
+proprietary. No licence is granted to copy, modify, distribute, sublicense or sell
+any part of it, in whole or in part, without the copyright holder's written
+permission.
+
+Third-party material
+--------------------
+
+The web build includes three typefaces, each licensed under the SIL Open Font
+License, Version 1.1 (https://openfontlicense.org), and taken from the Fontsource
+packages @fontsource/big-shoulders-display, @fontsource/public-sans and
+@fontsource/ibm-plex-mono:
+
+  - Big Shoulders Display: third-party/fonts/big-shoulders-display-OFL.txt
+  - Public Sans: third-party/fonts/public-sans-OFL.txt
+  - IBM Plex Mono: third-party/fonts/ibm-plex-mono-OFL.txt
+
+Each file holds that typeface's copyright notice and the full licence text, as
+published in its Fontsource package. The licence lets the fonts be bundled with
+software, sold or not, provided that notice and licence come with them.
+
+Build and test tools (esbuild, TypeScript, Vitest, ESLint, Playwright and others)
+are used to build and check the game and are not included in it.
