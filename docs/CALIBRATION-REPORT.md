@@ -1,7 +1,7 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.17.0, ruleset formula-spec-0.3, constants `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e37117`.
-100 seeds × 30 years on the real AI (owner pricing), 2585 territory-years; 20 fixed-price runs; controlled reruns on 20 seeds each. Fixed staff (spec §2.4).
+Scenario `standard-1950s`, engine 0.17.1, ruleset formula-spec-0.3, constants `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e37117`.
+100 seeds × 30 years on the real AI (owner pricing), 2585 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 22 measures meet their target, 1 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
 
@@ -52,11 +52,47 @@ For each missed target: the evidence, which side of the target it misses on, and
 ### Occupancy at launch is too high
 
 - **Evidence.** Occupancy at launch (year 1), circuit-wide, owner pricing: 80.4% (attendance / capacity over every show in year 1, 100 runs; target 40–80%).
-- **Untested.** No controlled rerun in this report bears on these measures; the drivers above are hypotheses.
+- **Controlled rerun (causal for what it moves).** `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 79.2%.
+- **Controlled rerun (causal for what it moves).** `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 80.2%.
+- **Controlled rerun (causal for what it moves).** `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 80.0%.
 
 ### Other findings for tuning (not §11.2 targets)
 
 - **The year-1 peak (D78, O76).** Year 1 beats the mature territory: the announcer metric 5394 against 4463. Roster median career matches: y1 2830, y2 2471, y3 2125, y5 725, y10 885, y20 993, y30 1005. Method B scores years against earlier ones, so a year-1 peak pushes owners' and announcers' scores down; the designer's ruling is to fix the starting world rather than the scoring rule.
+
+## Controlled reruns
+
+One constant changed, the same seeds, everything else equal. Each row compares the variant with the baseline on those seeds.
+
+| Change | Measure | Baseline | Variant |
+|---|---|---|---|
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Town popularity stays within 35–75 (year-end, every town) | 100.0% within; median 48 (p10 45, p90 53) | 100.0% within; median 48 (p10 45, p90 53) |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Occupancy at launch (year 1), circuit-wide, owner pricing | 80.4% | 79.2% |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Backstage refusals per territory-year | 1.09 | 1.13 |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | In-ring double-crosses per territory-year | 0.151 | 0.155 |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Career length to retirement, school recruits (controlled aging test, median) | 19.6 years | 19.6 years |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Live careers, school recruits: exits by kind, tenure to any exit (KM median), retired by 25 years (competing outcomes); appearances per wrestler-year | 2.7 years to any exit; 13.0% retired by 25 years; 248 appearances a year | 2.8 years to any exit; 11.3% retired by 25 years; 248 appearances a year |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Occupancy after Prestige matures (year ≥ 5), owner pricing | 67.9% | 67.8% |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Star distribution: median (ordinary cards) | 2.00★ | 2.00★ |
+| `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 | Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible) | 5.80× median (p10 3.30×); top main-eventer's share 58% | 5.83× median (p10 3.34×); top main-eventer's share 58% |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Town popularity stays within 35–75 (year-end, every town) | 100.0% within; median 48 (p10 45, p90 53) | 100.0% within; median 48 (p10 45, p90 52) |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Occupancy at launch (year 1), circuit-wide, owner pricing | 80.4% | 80.2% |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Backstage refusals per territory-year | 1.09 | 1.13 |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | In-ring double-crosses per territory-year | 0.151 | 0.183 |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Career length to retirement, school recruits (controlled aging test, median) | 19.6 years | 19.6 years |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Live careers, school recruits: exits by kind, tenure to any exit (KM median), retired by 25 years (competing outcomes); appearances per wrestler-year | 2.7 years to any exit; 13.0% retired by 25 years; 248 appearances a year | 2.7 years to any exit; 11.8% retired by 25 years; 248 appearances a year |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Occupancy after Prestige matures (year ≥ 5), owner pricing | 67.9% | 67.7% |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Star distribution: median (ordinary cards) | 2.00★ | 2.00★ |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 | Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible) | 5.80× median (p10 3.30×); top main-eventer's share 58% | 5.95× median (p10 3.36×); top main-eventer's share 60% |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Town popularity stays within 35–75 (year-end, every town) | 100.0% within; median 48 (p10 45, p90 53) | 100.0% within; median 48 (p10 45, p90 53) |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Occupancy at launch (year 1), circuit-wide, owner pricing | 80.4% | 80.0% |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Backstage refusals per territory-year | 1.09 | 1.15 |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | In-ring double-crosses per territory-year | 0.151 | 0.180 |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Career length to retirement, school recruits (controlled aging test, median) | 19.6 years | 19.6 years |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Live careers, school recruits: exits by kind, tenure to any exit (KM median), retired by 25 years (competing outcomes); appearances per wrestler-year | 2.7 years to any exit; 13.0% retired by 25 years; 248 appearances a year | 2.7 years to any exit; 11.9% retired by 25 years; 248 appearances a year |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Occupancy after Prestige matures (year ≥ 5), owner pricing | 67.9% | 67.5% |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Star distribution: median (ordinary cards) | 2.00★ | 2.00★ |
+| `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 | Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible) | 5.80× median (p10 3.30×); top main-eventer's share 58% | 5.68× median (p10 3.20×); top main-eventer's share 58% |
 
 ## Supporting series
 
@@ -83,4 +119,4 @@ For each missed target: the evidence, which side of the target it misses on, and
 
 ## Benchmark
 
-120 runs on 4 worker threads in 109 s wall time; median 4.35 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+420 runs on 4 worker threads in 323 s wall time; median 4.47 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).

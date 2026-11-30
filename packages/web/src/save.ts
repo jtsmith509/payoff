@@ -12,7 +12,7 @@ import type { WeekReport } from './report';
 export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
-export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean }
+export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean; /** A size chosen by the owner (I138). */ resized?: boolean }
 export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; loop?: SavedBuildCard; big?: SavedBuildCard }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
@@ -85,11 +85,11 @@ function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: bo
     if (c === undefined) return undefined;
     const ok = isObj(c) && isArr(c.slots) && c.slots.length >= 1 && c.slots.length <= 20 && isInt(c.active) && c.active >= 0 && c.active < c.slots.length
       && (c.pick === 'feuds' || c.pick === 'wrestlers') && c.slots.every(slotOk)
-      && (c.choose === undefined || typeof c.choose === 'boolean');
+      && (c.choose === undefined || typeof c.choose === 'boolean') && (c.resized === undefined || typeof c.resized === 'boolean');
     if (!ok) { damaged = true; return undefined; }
     // Typed text is a convenience: when it doesn't fit (too long, the wrong shape), only it is dropped, never the card (I126).
     const typed = isObj(c.typed) && isInt(c.typed.slot) && isStr(c.typed.text) && c.typed.text.length <= 40 ? c.typed as SavedBuildCard['typed'] : undefined;
-    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}) };
+    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}), ...(c.resized === true ? { resized: true } : {}) };
   };
   const loop = card(b.loop), big = card(b.big);
   const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};

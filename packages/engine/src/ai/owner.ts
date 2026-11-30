@@ -157,7 +157,7 @@ export function eventBudgetPolicy(view: OwnerView, buffer: number, c: Constants)
 
 /** The books without one-time spending (the event budget): what the owner forecasts from [override O104]. */
 const recurringOutflow = (wk: WeekRecord) => wk.outflow - (wk.oneTime ?? 0);
-const recurringNet = (wk: WeekRecord) => wk.net + (wk.oneTime ?? 0);
+const recurringNet = (wk: WeekRecord) => wk.net + (wk.oneTime ?? 0) - (wk.oneTimeIn ?? 0);
 
 /**
  * The weekly budget rule [overrides O56–O58]:

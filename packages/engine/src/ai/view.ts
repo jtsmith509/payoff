@@ -1,6 +1,8 @@
 import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
 import type { World } from '../model/world';
 import { calendarWeek } from '../sim/calendar';
+import type { Constants } from '@payoff/constants';
+import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
 import type { Alignment, BookerGrades, OwnerArchetype, OwnerGrades, Relationship, WeekRecord, WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
@@ -119,7 +121,7 @@ export function estimateHeatBase(book: EstimateBook, booker: string, r: Pick<Rel
  * record is added and nothing is drawn. A wrestler or pair the booker has no record for yet is left out. Read-only; for
  * the page's planning when no week's decision has handed it a view.
  */
-export function bookerViewOf(world: World): BookerView | null {
+export function bookerViewOf(world: World, c: Constants): BookerView | null {
   const p = world.promotion;
   if (!p) return null;
   const idx = estimateIndex(world.estimates);
@@ -132,7 +134,7 @@ export function bookerViewOf(world: World): BookerView | null {
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();

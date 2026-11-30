@@ -1870,3 +1870,36 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The Feuds board (the wide table) is unchanged.
 - *The loop card's banner,* a 40 px strip of crowd and ropes with no names, is removed from the lineup and the builder. Saturday's and the Winter Classic's banners stay.
 - *Tests:* engine 952 → 954: the path's built weeks, end weeks and staleness; `bookerViewOf` draws nothing and matches the next cards step. Browser checks 96 → 98: at Normal and at Hard, the strip, a timeline ending at the Classic for every feud and the booker's plan, with no heat at Hard, and no loop banner. The week-47 and week-51 Feuds checks read the plan, and the board check reads its weeks cell.
+
+**I138. The Codex review of D127–D130 (on commit ece6e3b).** Engine 0.17.1: the only output change is in the owner's books after a player's budget cut. AI runs are unchanged, and the calibration report matches 0.17.0 figure for figure.
+- *P1, a chosen card size could be ignored:* a builder whose size the owner changed is now an edit (`Build.resized`, saved with the build), even with nothing booked. Approval waits for it, and delegation books the chosen size. One-click approval of a truly untouched proposal stays. "Use the booker's proposal instead" asks before discarding a build with anything in it ("Discard 2 locked bouts and your build…? Discard / Keep building").
+- *P2, forecasts from different weeks:*
+  - Every heat forecast in a builder (the forecast line, both feud calls, the finish options) reads the other card as the owner has it. That means its builder's booked bouts when he's building it, otherwise the draft, with only the promos the booked wrestlers keep.
+  - "End it tonight" uses the finish chosen, not a clean one.
+  - The Matchups heat column says it assumes this card only with a clean finish.
+- *P2, the Feuds tab:*
+  - The header and the timeline read one view: this week's cards view, or the booker's view rebuilt from the world, which now carries the turn share like the tick's. The heat no longer changes on reload. At the Office step the tab says the figures are provisional until the week's releases, turns and injuries are settled.
+  - The timeline shows the heat going into each week (`HeatPathWeek.heatIn`), so the Classic's bar is what a blowoff there pays off. It's described as a planning scenario (booked every loop night with a dirty finish), not a forecast.
+  - The Winter Classic strip separates three things: who can end there (tonight in the Classic week), whom the booker would save or end, and who is stale (as a warning). The booker saves or ends the strongest two, for the featured bouts.
+  - The plan says "Can end tonight at the Winter Classic" in the Classic week, adding "and should" for a stale feud. A third eligible feud is told to end at an earlier big show or lower on the card, not to "save it".
+  - On Hard the strip's order is the visible heat letter, then name.
+- *P2, Talent:* a wrestler marked to turn can't be released, and the other way round. Each button says why, and the week's note says so too. The decision drops a turn for a wrestler being released, as a guard. Turning a wrestler who's out is allowed; the button says the turn and its four weeks of coming round start now.
+- *P2, Hard:*
+  - The refusal screen keeps the price of paying him but not the gate estimate or the share.
+  - The Matchups heat sort uses the current heat he can see.
+  - The week in review picks and explains rows from results alone.
+  - Replay passes the run's level explicitly, so a reloaded Hard run replays on Hard.
+- *P2, the owner's books (engine 0.17.1):* `WeekRecord.oneTime` is the event budget's gross spending, and a refund is `oneTimeIn`. Both are kept out of the recurring outflow and net, so a cut's refund no longer reads as extra running cost in the owner's buffer.
+- *Calibration:* the report now carries the three paired 100-territory reruns: neutral finish factors 80.4% → 79.2%; 0.85/1/1.05 → 80.2%; 0.88/1.02/1.07 → 80.0%. Codex's recommendation, kept: the O106 rule and the recorded miss stand, and launch occupancy is to be tuned separately with headroom (BACKLOG 28).
+- *Polish:*
+  - Easy's crowd range is called "a central planning range", and the Matchups tooltip on Easy says so too.
+  - The hand-off preview says "your pairing · booker's details" when the booker filled in the details.
+  - Typing a length in Other clears the preset button.
+  - Opening a night in the wide calendar keeps focus on that night.
+- *CI:* the GitHub `browser` job ran green on the D129 and D130 pushes (for example run 46378565941 on main).
+- *Tests:* engine 954 (the books' gross one-time figures; `bookerViewOf(world, c)`). Browser checks 98 → 103, each reproducing Codex's scenario:
+  - a four-bout resize can't approve the stock card, asks before discarding, and delegates four bouts;
+  - turn and release are exclusive;
+  - the Feuds heat is the same after a reload, and marked provisional;
+  - territory 24's Classic week separates eligible, recommended and stale;
+  - a reloaded Hard run replays on Hard.

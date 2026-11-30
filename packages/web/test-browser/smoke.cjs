@@ -130,7 +130,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#run-week')) await page.click('#run-week');
       else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
       else if (await page.$('#accept-rest')) {
-        if (/the booker's estimate, week 51/.test(await page.textContent('aside'))) estimateAt51 = true;
+        if (/the booker's estimate for week 51/.test(await page.textContent('aside'))) estimateAt51 = true;
         await page.click('#accept-rest');
       } else break;
     }
@@ -143,7 +143,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const aside = await page.textContent('aside');
-    check(!/the booker's estimate, week 51/.test(aside), 'a second campaign in the same tab shows no heat estimates from the first');
+    check(!/the booker's estimate for week 51/.test(aside), 'a second campaign in the same tab shows no heat estimates from the first');
     await ctx.close();
   }
 
@@ -1131,8 +1131,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(/Hard/.test(mast) && /doesn't guess the crowd/.test(price) && !/\d,\d{3}–/.test(price) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
         `Hard: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
     } else {
-      check(/Easy/.test(mast) && /likely [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /\(centre \d\.\d\d\)/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
-        `Easy: the likeliest crowd with its centre and the gate; matchups and the forecast show their centre (${price.trim().slice(0, 90)})`);
+      check(/Easy/.test(mast) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /\(centre \d\.\d\d\)/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
+        `Easy: a central planning range for the crowd with its centre and the gate; matchups and the forecast show their centre (${price.trim().slice(0, 90)})`);
     }
     await ctx.close();
   }
@@ -1193,6 +1193,108 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const base = /Harbor City Winter Classic · week 51/.test(strip) && feuds.length > 0 && feuds.every((f) => f.weeks.at(-1) === '51' && f.classic && /^Booker: \S/.test(f.plan) && !/No read yet/.test(f.plan)) && !banner && errors.length === 0;
     if (lvl === 'hard') check(base && feuds.every((f) => f.bars === 0 && !/heat about \d/.test(f.plan)) && !/heat \d/.test(strip), `Hard: the Feuds plan keeps the timeline and the booker's plan, without projected heat (${feuds[0].plan.slice(0, 80)})`);
     else check(base && feuds.every((f) => f.bars === f.weeks.length) && feuds.some((f) => /Save it for the Winter Classic|Blow it off at|Past its peak|Ready to end from/.test(f.plan)), `the Feuds tab plans each feud to the Winter Classic; the loop card has no banner (${strip.replace(/\s+/g, ' ').slice(0, 90)} | ${feuds[0].plan.slice(0, 80)})`);
+    await ctx.close();
+  }
+
+  // 31. The Codex review of D127–D130 (I138).
+  // P1: a resized, empty builder is an edit: approval waits, and delegation books the chosen size. Leaving a build asks first.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder', { timeout: 60000 });
+    await page.selectOption('#bout-count', '4');
+    const shut = await page.$eval('#approve-cards', (b) => b.disabled);
+    await page.click('#use-proposal');
+    const asks = await page.textContent('#discard-confirm');
+    await page.click('#discard-no');
+    const kept = !!(await page.$('#loop-card.builder'));
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    const sent = (await saved(page)).answers.cards.loop.matches.length;
+    check(shut && /Discard your build/.test(asks) && kept && sent === 4 && errors.length === 0, `a card resized to four is an edit: approval waits, leaving asks first, and delegation books four (${sent})`);
+    await ctx.close();
+  }
+  // P2: Talent won't turn and release the same wrestler.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    const id = await page.$eval('#roster-board tbody tr button[id^="turn-"]', (b) => b.id.replace('turn-', ''));
+    await page.click(`#turn-${id}`);
+    const releaseHeld = await page.$eval(`#release-${id}`, (b) => ({ disabled: b.disabled, title: b.title }));
+    await page.click(`#turn-${id}`);
+    await page.click(`#release-${id}`);
+    const turnHeld = await page.$eval(`#turn-${id}`, (b) => ({ disabled: b.disabled, title: b.title }));
+    check(releaseHeld.disabled && /being turned/.test(releaseHeld.title) && turnHeld.disabled && /being released/.test(turnHeld.title) && errors.length === 0,
+      'a wrestler marked to turn can\'t also be released, and the other way round, with the reason');
+    await ctx.close();
+  }
+  // P2: the Feuds header and timeline read one view, so a reload doesn't change the heat; the Classic week names who can
+  // end tonight, whom the booker would end, and the stale feud.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-run, #use-proposal');
+    if (await page.$('#loop-card.builder #use-proposal')) await page.click('#use-proposal');
+    await page.click('#approve-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-feuds');
+    const before = await page.$$eval('.fp-meta', (els) => els.map((e) => e.textContent));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-feuds');
+    const after = await page.$$eval('.fp-meta', (els) => els.map((e) => e.textContent));
+    const basis = await page.textContent('#feuds-basis');
+    check(before.length > 0 && JSON.stringify(before) === JSON.stringify(after) && /provisional/.test(basis) && errors.length === 0, `the Feuds heat is the same before and after a reload, and marked provisional at the Office (${before[0]})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-feuds');
+    const strip = (await page.textContent('#classic-strip')).replace(/\s+/g, ' ');
+    const spectre = (await page.$$eval('.feud-plan', (els) => els.map((e) => e.textContent))).find((t) => /Grim Spectre/.test(t)) ?? '';
+    check(/this Saturday/.test(strip) && /Can end tonight: /.test(strip) && /The booker would end tonight: /.test(strip) && /Stale, its heat draining: .*Grim Spectre/.test(strip) && !/Save it for/.test(await page.textContent('.feud-list')) && /Can end tonight at the Winter Classic, and should/.test(spectre) && errors.length === 0,
+      `the Classic week separates who can end tonight, whom the booker would end, and the stale feud (${strip.slice(0, 160)})`);
+    await ctx.close();
+  }
+  // P2: Hard keeps its level on Replay, and its refusal screen shows the price of paying him without the gate estimate.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 12 && !(await page.$('#replay')); k++) {
+      if (await page.$('#run-week')) await page.click('#run-week');
+      else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+      else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      else break;
+      await page.waitForTimeout(200);
+    }
+    await page.click('#replay');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const mast = await page.textContent('#mast-level');
+    check(/Hard/.test(mast) && errors.length === 0, `Replay after a reload keeps Hard (${mast})`);
     await ctx.close();
   }
 

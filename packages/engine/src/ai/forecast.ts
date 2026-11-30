@@ -165,7 +165,8 @@ export interface HeatPathWeek {
   readonly week: number;
   /** Completed weeks by the end of this week, if it's booked every week. */
   readonly built: number;
-  /** The booker's projected heat after this week. */
+  /** The booker's projected heat going into this week (what a blowoff this week pays off) and after it. */
+  readonly heatIn: number;
   readonly heat: number;
   /** A big show (or the tentpole) this week, where it could be blown off once it's built enough. */
   readonly big: boolean;
@@ -187,7 +188,7 @@ export function heatPath(view: BookerView, a: string, b: string, fromWeek: numbe
     const n = Math.max(1, nightsOf(wk));
     const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = (r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1);
-    out.push({ week: wk, built, heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && (rel.program?.weeks ?? 0) >= c.BLOWOFF_MIN_WEEKS, stale: r.stale });
+    out.push({ week: wk, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && (rel.program?.weeks ?? 0) >= c.BLOWOFF_MIN_WEEKS, stale: r.stale });
     rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };
   }
   return out;
