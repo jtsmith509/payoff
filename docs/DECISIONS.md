@@ -2157,7 +2157,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - a headliner booked as the semi-main, flagged and swapped to the top;
     - settling a headliner by a main-event blowoff, and an ordinary End plan by any blowoff;
     - `boutDrawEstimate`, covering projected heat, a story angle and an unknown wrestler.
-  - New browser check 44:
+  - Browser checks 151 → 161. New check 44:
     - a title tab left open continues the newest autosave;
     - a save written behind a tab's back stops the tab instead of being overwritten;
     - Discard with no room for its backup keeps the save, offers Export, and deletes only when asked twice;
