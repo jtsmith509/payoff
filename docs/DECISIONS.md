@@ -2113,3 +2113,17 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - Change the cards, save stages and a named round trip.
   - Older builder checks open the full list with "Choose another matchup" (the `openList` helper).
   - Unit tests cover headliner wording, a pairing not yet started, and the flag's validation.
+
+**I144. D125's leftovers: the crowd a card should draw, and the Books' trends.** These close what remained of D125 after E1 (I123, trimmed by D127 G2), E3 and E4 (I128) and E5's week in review (I125). The simulation is unchanged: one new read-only engine module that draws nothing, and the engine stays 0.17.1.
+- *The card's crowd (E2 card level, waiting on E1 since I122):*
+  - **The engine.** `cardDrawEstimate` (`ai/draw-forecast.ts`) is the show appeal's card term (§5.2): the top three advertised matches' appeal, from slot, heat, Star Power, alignment and hype, on the booker's own estimates. Everything else in a show's appeal is the same for any card that week, so two cards compare by it alone. `drawFactor` = (this card's draw ÷ the base card's)^0.8, demand's exponent on appeal (§5.3). `priceForecast` takes it as an optional factor on each town's demand, before the hall's cap.
+  - **On the Cards screen.** Under the loop card's star forecast: "Expected crowd with this card: about 5,636–7,387 on the loop, against 5,897–7,545 with the booker's (−4%)", at the chosen ticket price, live as the card is edited. A change that doesn't move the draw (a length, a winner, a finish) says "the same draw as the booker's card".
+  - **By level.** Crowd only, no money (D127 G2). Easy shows its central planning range. Hard says it in words: "a bigger draw", "a smaller draw" or "about the same draw as the booker's".
+  - **What it assumes.** The base is the Office's price forecast, which assumes cards like recent ones; the booker's proposal stands for those.
+- *The Books' trends (E5):* from the second week, above the week table, three single-series column charts (gate, crowd and net by week, Saturdays included) and occupancy by town as a heatmap.
+  - The charts follow the house chart rules: one hue, columns at most 24 px with a rounded data end on a zero baseline (net can go below it), the latest value labelled, and a tooltip on every column.
+  - The heatmap is one hue, fuller is darker, with a 2px gap; Saturday shows are their own row; each cell's tooltip gives the crowd and the hall, with an Empty–Full scale.
+  - The week table below is the table view. Light and dark use the theme's accent and text tokens.
+- *Tests:*
+  - Engine 2 new: a card against itself is 1, a weaker main event draws less, nothing in the world changes, and the price forecast scales and stays capped.
+  - Browser checks 149 → 151: the crowd line (a length edit, a moved main event, Hard's words) and the four charts, with sane dollar figures.

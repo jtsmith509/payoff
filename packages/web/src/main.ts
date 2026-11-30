@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
@@ -299,6 +299,31 @@ function loopTowns(cal: OwnerView['calendar']): string[] {
  * The week's expected attendance on the loop at a price (D127 G2): a range, with last week's crowd and price. The money
  * is the player's to work out, so no gate or take is shown.
  */
+/** A forecast crowd as the level shows it: Easy the central planning range, Normal the office's range. */
+function crowdRange(x: { low: number; mid: number; high: number }): string {
+  if (level() !== 'easy') return countRange(x.low, x.high);
+  return countRange(Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), Math.round(x.mid + (x.high - x.mid) * EASY_NARROW));
+}
+/**
+ * The loop crowd a card should draw (D125 E2 card level, closing D125 E1): the office's price forecast at the chosen
+ * price, scaled by how much this card should draw against the booker's by his estimates (`drawFactor`). Crowd only,
+ * no money (D127 G2). On Hard, words: a bigger draw, a smaller one, or about the same.
+ */
+function cardCrowdLine(d: CardsDecision, mine: Card): string {
+  const ov = lastOwnerView && lastOwnerView.calendar.week === d.view.calendar.week ? lastOwnerView : null;
+  const pr = (game!.answers.owner?.ticketPrice ?? game!.world.promotion?.ticketPrice) as Cents | undefined;
+  if (!ov || pr === undefined) return '';
+  const k = drawFactor(d.view, mine, d.proposal.loop, C);
+  const same = JSON.stringify(mine.matches) === JSON.stringify(d.proposal.loop.matches);
+  if (blind()) return same ? '' : Math.abs(k - 1) < 0.03 ? 'The office reads this loop card as about the same draw as the booker\'s.' : `The office reads this loop card as a ${k > 1 ? 'bigger' : 'smaller'} draw than the booker's.`;
+  const towns = loopTowns(ov.calendar);
+  const fMine = priceForecast(ov, pr, C, towns, k), fBase = priceForecast(ov, pr, C, towns);
+  if (!fMine || !fBase) return '';
+  const pct = Math.round((fMine.crowd.mid / Math.max(1, fBase.crowd.mid) - 1) * 100);
+  // Only who's on the card and where draws a crowd; a length or a finish doesn't (§5.2).
+  if (same || (pct === 0 && crowdRange(fMine.crowd) === crowdRange(fBase.crowd))) return `Expected crowd with this card: about ${crowdRange(fBase.crowd)} on the loop${same ? '' : ', the same draw as the booker\'s card'}.`;
+  return `Expected crowd with this card: about ${crowdRange(fMine.crowd)} on the loop, against ${crowdRange(fBase.crowd)} with the booker's (${pct === 0 ? 'about the same' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`}).`;
+}
 function attendanceLine(v: OwnerView, chosen: number): string {
   const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
   const shows = v.history.at(-1)?.shows ?? [];
@@ -1861,6 +1886,83 @@ function rosterFile(): HTMLElement {
     h('p', { class: 'note' }, 'Wrestlers are billed under their ring names; your office knows the real ones. Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked. Open a name for his file.'));
 }
 
+/** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
+const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
+/** A week's label for a chart's axis: "Oct wk 1". */
+const trendLabel = (label: string) => label.replace(/^Year \d+ · /, '').replace(/, week /, ' wk ').replace(/ · .*/, '');
+/** XML-escaped text for an SVG built as a string. */
+const svgText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * One measure by week as columns (D125 E5 trend charts): a single series, so no legend (the title names it). Columns at
+ * most 24px with a 4px rounded data end, square at a zero baseline (net can go below it); the latest value labelled;
+ * every column titled for hover. The Books table below is the table view.
+ */
+function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: string; v: number }>, money: boolean): HTMLElement {
+  const W = 300, H = 92, top = 16, bottom = 16, side = 2;
+  const max = Math.max(0, ...rows.map((r) => r.v)), min = Math.min(0, ...rows.map((r) => r.v));
+  const span = max - min || 1, plot = H - top - bottom;
+  const y = (v: number) => top + ((max - v) / span) * plot, zero = y(0);
+  const slot = (W - 2 * side) / rows.length, bw = Math.max(3, Math.min(24, slot - 2));
+  const bar = (x: number, v: number) => {
+    const y1 = y(v), h0 = Math.abs(zero - y1), r = Math.min(4, h0, bw / 2);
+    if (h0 < 0.5) return `M${x} ${zero}h${bw}`;
+    return v >= 0
+      ? `M${x} ${zero}V${y1 + r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 + r}V${zero}Z`
+      : `M${x} ${zero}V${y1 - r}Q${x} ${y1} ${x + r} ${y1}H${x + bw - r}Q${x + bw} ${y1} ${x + bw} ${y1 - r}V${zero}Z`;
+  };
+  const last = rows.at(-1)!;
+  const lx = side + (rows.length - 1) * slot + slot / 2;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${svgText(`${title}: ${rows.map((r) => `${r.label} ${compact(r.v, money)}`).join(', ')}`)}" focusable="false">`
+    + `<text x="0" y="10" class="tc-tick">${svgText(compact(max, money))}</text>`
+    + `<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" class="tc-base"/>`
+    + rows.map((r, k) => `<path class="tc-bar${r.v < 0 ? ' neg' : ''}" d="${bar(side + k * slot + (slot - bw) / 2, r.v)}"><title>${svgText(`${r.label}: ${money ? (r.v < 0 ? '−' : '') + dollars(Math.abs(r.v)) : Math.round(r.v).toLocaleString('en-US')}`)}</title></path>`).join('')
+    + `<text x="${Math.min(W - 2, lx + bw / 2 + 2)}" y="${Math.max(10, y(Math.max(0, last.v)) - 4)}" text-anchor="end" class="tc-value">${svgText(compact(last.v, money))}</text>`
+    + `<text x="0" y="${H - 3}" class="tc-tick">${svgText(rows[0]!.label)}</text><text x="${W}" y="${H - 3}" text-anchor="end" class="tc-tick">${svgText(last.label)}</text>`
+    + '</svg>';
+  return h('figure', { class: 'trend-chart', id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
+}
+/**
+ * Occupancy by town and week (D125 E5): a sequential heatmap, one hue, fuller is darker, the 2px surface gap between
+ * cells; each cell titled with the crowd and the hall. Saturday's shows are a row of their own.
+ */
+function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
+  const towns: string[] = [];
+  const cell = new Map<string, { att: number; cap: number }>();
+  const rowOf = (n: WeekReport['nights'][number]) => (n.kind === 'loop' ? n.town : n.kind === 'tentpole' ? `${n.town} · Classic` : `${n.town} · Saturday`);
+  for (const r of reports) for (const n of r.nights) {
+    if (n.capacity <= 0) continue;
+    const row = rowOf(n);
+    if (!towns.includes(row)) towns.push(row);
+    const k = `${row}|${r.week}`, c0 = cell.get(k) ?? { att: 0, cap: 0 };
+    cell.set(k, { att: c0.att + n.attendance, cap: c0.cap + n.capacity });
+  }
+  if (!towns.length) return null;
+  const L = 92, W = 300, gap = 2, cw = Math.max(6, Math.min(22, (W - L) / reports.length - gap)), ch = 14;
+  const H = towns.length * (ch + gap) + 14;
+  const short = (lb: string) => trendLabel(lb);
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Occupancy by town and week" focusable="false">`
+    + towns.map((t, i) => `<text x="0" y="${i * (ch + gap) + ch - 3}" class="tc-tick">${svgText(t.length > 18 ? `${t.slice(0, 17)}…` : t)}</text>`
+      + reports.map((r, j) => {
+        const c0 = cell.get(`${t}|${r.week}`);
+        if (!c0) return '';
+        const occ = Math.min(1, c0.att / c0.cap);
+        return `<rect class="tc-cell" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.12 + 0.88 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
+      }).join('')).join('')
+    + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(short(reports[0]!.label))}</text><text x="${W}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(short(reports.at(-1)!.label))}</text>`
+    + '</svg>';
+  return h('figure', { class: 'trend-chart', id: 'trend-occupancy' }, h('figcaption', { class: 'label' }, 'Occupancy by town'), raw(svg, 'tc-svg'),
+    h('div', { class: 'tc-scale', 'aria-hidden': 'true' }, h('span', { class: 'note' }, 'Empty'), h('span', { class: 'tc-ramp' }), h('span', { class: 'note' }, 'Full')));
+}
+/** The Books' trends (D125 E5): the week's gate, crowd and net, and occupancy by town, from the second week on. */
+function trendCharts(reports: readonly WeekReport[]): HTMLElement | null {
+  if (reports.length < 2) return null;
+  const label = (r: WeekReport) => trendLabel(r.label);
+  return h('div', { class: 'trends', id: 'trends' },
+    columnChart('trend-gate', 'Gate by week', reports.map((r) => ({ label: label(r), v: r.nights.reduce((a, n) => a + n.gate, 0) })), true),
+    columnChart('trend-crowd', 'Crowd by week', reports.map((r) => ({ label: label(r), v: r.nights.reduce((a, n) => a + n.attendance, 0) })), false),
+    columnChart('trend-net', 'Net by week', reports.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true),
+    occupancyGrid(reports));
+}
 function booksFile(): HTMLElement {
   const g = game!;
   if (!g.reports.length) return h('p', { class: 'note' }, 'Your books fill in as the weeks run.');
@@ -1870,6 +1972,7 @@ function booksFile(): HTMLElement {
     h('div', { class: 'books-summary' },
       h('p', { class: 'num' }, `Cash ${dollars(cash)} · ${change >= 0 ? '+' : '−'}${dollars(Math.abs(change))} since you took over`),
       h('p', { class: 'note' }, `You need more than ${dollars(g.scenario.startCash)} at the end.${budget ? ` December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
+    trendCharts(g.reports),
     h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
       g.reports.slice().reverse().map((r) => h('tr', {},
         h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, r.label.replace(/^Year \d+ · /, ''))),
@@ -2753,6 +2856,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     });
     const el = document.getElementById(`${which}-forecast`);
     if (el) el.textContent = cardForecast(which);
+    // The crowd this loop card should draw, live as it's edited (D125 E2 card level).
+    const crowd = which === 'loop' ? document.getElementById('loop-crowd') : null;
+    if (crowd) crowd.textContent = cardCrowdLine(d, cardOf('loop'));
   };
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
@@ -2838,7 +2944,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           card.kind === 'tentpole' ? h('p', { class: 'card-note' }, 'The night\'s focus is split between the main event and the semi-final. Mark the feud to end tonight as the blowoff.') : null),
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
           h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
-          h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)))),
+          h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)), which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null)),
       h('div', { class: `lineup${big ? '' : ' loop'}` },
         h('div', { class: 'lineup-head', 'aria-hidden': 'true' }, ['Slot', 'Matchup', 'Winner', 'Finish', 'Min', big ? 'Blowoff' : null, ''].filter((x) => x !== null).map((x) => h('span', {}, x))),
         ms.map((m, i) => {
