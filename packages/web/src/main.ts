@@ -190,7 +190,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = 'big';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'roster' } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'roster' | 'calendar' } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -624,9 +624,9 @@ function render(): void {
   if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; el?.focus(); if (el) return; }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const dlg = h('dialog', { class: `file-dialog${dialogFor.kind === 'board' ? ' board-dialog' : ''}`, id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : 'The Roster board') : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : dialogFor.board === 'calendar' ? `The calendar · ${profile().circuitName.replace(/^the /, 'The ')}` : 'The Roster board') : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
-      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : rosterBoard()) : weekFile(dialogFor.week)) as HTMLDialogElement;
+      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : dialogFor.board === 'calendar' ? h('div', {}, h('h2', { id: 'dialog-title' }, 'Calendar'), calendarGrid(true), calendarWeekDetail(calWeek ?? game.world.week + 1)) : rosterBoard()) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     return;
@@ -852,38 +852,90 @@ function sidePanel(): HTMLElement {
  */
 function calendarFile(): HTMLElement {
   const g = game!, w = g.world, now = w.week + 1;
-  const desk = deskRoster();
-  const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
-  const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
-  const weeks = Array.from({ length: g.scenario.endWeek - g.scenario.startWeek + 1 }, (_, k) => g.scenario.startWeek + k);
   const thisWeek = weekNights(calendarWeek(now));
   const map = raw(mapSvg(`${w.identity.seed}`, w.towns.map((t, k) => {
     const night = thisWeek.find((n) => n.townIndex === k);
     return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(now).isTentpole ? classicShort().replace(/^the /, '') : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
   })), 'territory-map');
+  return h('div', { class: 'calendar' },
+    h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population; the loop runs in order of the dashes${thisWeek.some((n) => n.card === 'big') ? '. The ringed town hosts Saturday\'s show' : ''}.`)),
+    h('button', { id: 'open-calendar-board', onclick: () => { dialogFor = { kind: 'board', board: 'calendar' }; render(); } }, ic('calendar', 14), 'Open the full calendar'),
+    calendarGrid(false), calendarWeekDetail(calWeek ?? now));
+}
+
+/** The week the calendar's detail shows (D128 H5); null follows the current week. */
+let calWeek: number | null = null;
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+/**
+ * The season as a calendar (D128 H5): a month at a time, Monday to Sunday, one cell per show with its town; the big
+ * Saturdays and the Winter Classic marked, played nights with how full the house was. `wide` is the dialog's version,
+ * with full town names and each night's crowd.
+ */
+function calendarGrid(wide: boolean): HTMLElement {
+  const g = game!, w = g.world, now = w.week + 1;
+  const weeks = Array.from({ length: g.scenario.endWeek - g.scenario.startWeek + 1 }, (_, k) => g.scenario.startWeek + k);
+  const months = [...new Set(weeks.map((wk) => calendarWeek(wk).month))];
+  const short = (name: string) => name.slice(0, 3);
+  const cell = (wk: number, day: (typeof DAYS)[number]) => {
+    const c = calendarWeek(wk), n = weekNights(c).find((x) => x.day === day);
+    if (!n) return h('td', { class: 'cal-day off' }, h('span', { class: 'sr' }, `${day}, no show`));
+    const town = w.towns[n.townIndex], rep = g.reports.find((r) => r.week === wk), played = rep?.nights.find((x) => x.day === day);
+    const kind = n.card === 'big' ? (c.isTentpole ? 'classic' : 'big') : 'loop';
+    const what = kind === 'classic' ? classic() : kind === 'big' ? 'Big show' : 'Loop card';
+    const house = played && played.capacity ? played.attendance / played.capacity : null;
+    const label = `${day}, week ${c.weekOfYear}: ${what} in ${town?.name ?? '?'}${played ? `, ${played.attendance.toLocaleString('en-US')} of ${played.capacity.toLocaleString('en-US')}` : ''}`;
+    return h('td', { class: `cal-day ${kind}${played ? ' played' : ''}${wk === now ? ' now' : ''}`, title: label },
+      h('button', { class: 'cal-cell', 'aria-label': label, onclick: () => { calWeek = wk; render(); document.getElementById('cal-detail')?.scrollIntoView({ block: 'nearest' }); } },
+        h('span', { class: 'town' }, wide ? town?.name ?? '?' : short(town?.name ?? '?')),
+        kind !== 'loop' ? h('span', { class: 'tag' }, kind === 'classic' ? (wide ? classicShort().replace(/^the /, '') : '★') : (wide ? 'Big show' : 'Big')) : null,
+        wide && played ? h('span', { class: 'crowd num' }, `${played.attendance.toLocaleString('en-US')}`) : null,
+        house !== null ? h('span', { class: 'fill', style: `--fill: ${Math.min(100, Math.round(100 * house))}%` }) : null));
+  };
+  return h('div', { class: `cal-grid-wrap${wide ? ' wide' : ''}`, id: wide ? 'calendar-board' : 'calendar-grid' },
+    months.map((m) => {
+      const mw = weeks.filter((wk) => calendarWeek(wk).month === m);
+      return h('section', { class: 'cal-month' }, h('h4', {}, `${calendarWeek(mw[0]!).monthName}${wide ? ` · year ${calendarWeek(mw[0]!).year}` : ''}`),
+        h('table', { class: 'cal-grid' },
+          h('thead', {}, h('tr', {}, h('th', { class: 'wk' }, 'Wk'), DAYS.map((d) => h('th', {}, wide ? d : d.slice(0, 2))))),
+          h('tbody', {}, mw.map((wk) => {
+            const c = calendarWeek(wk);
+            return h('tr', { class: `${wk === now ? 'now' : ''}${wk === (calWeek ?? now) ? ' picked' : ''}`, id: `cal-row-${wk}` },
+              h('th', { class: 'wk', scope: 'row' }, h('button', { class: 'link', 'aria-label': `Week ${c.weekOfYear}`, onclick: () => { calWeek = wk; render(); } }, `${c.weekOfYear}`)),
+              DAYS.map((d) => cell(wk, d)));
+          }))));
+    }),
+    h('p', { class: 'note cal-key' }, h('span', { class: 'key loop' }), 'loop card ', h('span', { class: 'key big' }), 'big Saturday ', h('span', { class: 'key classic' }), classic(), ' · the bar under a played night is how full the house was'));
+}
+
+/** One week of the calendar in detail: its nights (or results), and before a big show the feuds ready by then. */
+function calendarWeekDetail(wk: number): HTMLElement {
+  const g = game!, w = g.world, now = w.week + 1;
+  const desk = deskRoster();
+  const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
+  const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
   const venueOf = (town: string) => { const t = w.towns.find((x) => x.name === town); return t ? raw(venueSvg(t.capacity, `${t.name}: ${t.capacity.toLocaleString('en-US')} seats`), 'venue') : null; };
-  return h('div', { class: 'calendar' }, h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population; the loop runs in order of the dashes${thisWeek.some((n) => n.card === 'big') ? '. The ringed town hosts Saturday\'s show' : ''}.`)), weeks.map((wk) => {
-    const c = calendarWeek(wk), rep = g.reports.find((r) => r.week === wk);
-    const kind = c.isTentpole ? 'Tentpole' : c.isBigShowWeek ? 'Big show' : isEventBudgetWeek(c, C) ? 'Budget week' : '';
-    const gate = rep ? rep.nights.reduce((x, n) => x + n.gate, 0) : 0, net = rep ? rep.cashAfter - rep.cashBefore : 0;
-    const ready = c.isBigShowWeek && wk >= now ? feuds.filter((r) => r.program!.weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) : [];
-    const right = rep ? h('span', { class: 'r num' }, `${dollars(gate)} · `, h('span', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))
-      : wk === now ? h('span', { class: 'r note' }, 'This week') : ready.length ? h('span', { class: 'r note' }, `${ready.length} feud${ready.length === 1 ? '' : 's'} ready`) : h('span', {});
-    const nights = rep
-      ? h('table', {}, h('tr', {}, h('th', {}, 'Night'), h('th', {}, 'Best match (critic)'), h('th', { class: 'r' }, 'Seats'), h('th', { class: 'r' }, 'Gate')),
-        rep.nights.map((n) => {
-          const best = n.matches.filter((m) => m.critic !== null).sort((x, y) => (y.critic ?? 0) - (x.critic ?? 0))[0];
-          return h('tr', {}, h('td', { class: 'with-venue' }, venueOf(n.town), `${n.day} · ${n.town}`), h('td', { class: 'note' }, best ? [`${best.a} vs ${best.b} `, h('span', { class: 'stars' }, starText(best.critic))] : '—'),
-            h('td', { class: 'r' }, `${n.attendance.toLocaleString('en-US')}/${n.capacity.toLocaleString('en-US')}`), h('td', { class: 'r' }, dollars(n.gate)));
-        }))
-      : h('table', {}, weekNights(c).map((n) => h('tr', {}, h('td', {}, n.day), h('td', { class: 'with-venue' }, venueOf(w.towns[n.townIndex]?.name ?? ''), w.towns[n.townIndex]?.name ?? '?'), h('td', { class: 'r note' }, n.card === 'big' ? (c.isTentpole ? classicShort() : 'big show') : 'loop card'))));
-    return h('details', { class: `cal-week${wk === now ? ' now' : ''}${c.isBigShowWeek ? ' big' : ''}`, id: `cal-week-${wk}`, open: wk === now || (c.isBigShowWeek && wk > now && wk === weeks.find((x) => x > now && calendarWeek(x).isBigShowWeek)) },
-      h('summary', {}, h('b', {}, `Week ${c.weekOfYear}`), h('span', { class: 'note' }, c.monthName), h('span', { class: 'kind' }, kind), right),
-      nights,
-      c.isBigShowWeek && wk >= now ? h('div', { class: 'eligible' },
-        ready.length ? [h('span', { class: 'good' }, `Old enough to blow off by then (${ready.length}):`), ready.map((r) => h('span', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`)), h('button', { class: 'link', onclick: () => openFile('feuds') }, 'See the feuds')]
-          : h('span', { class: 'note' }, 'No running feud will be old enough to blow off by then.')) : null);
-  }));
+  const c = calendarWeek(wk), rep = g.reports.find((r) => r.week === wk);
+  const kind = c.isTentpole ? classic() : c.isBigShowWeek ? 'Big show' : isEventBudgetWeek(c, C) ? 'Budget week' : '';
+  const gate = rep ? rep.nights.reduce((x, n) => x + n.gate, 0) : 0, net = rep ? rep.cashAfter - rep.cashBefore : 0;
+  const ready = c.isBigShowWeek && wk >= now ? feuds.filter((r) => r.program!.weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) : [];
+  const right = rep ? h('span', { class: 'r num' }, `${dollars(gate)} · `, h('span', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))
+    : wk === now ? h('span', { class: 'r note' }, 'This week') : ready.length ? h('span', { class: 'r note' }, `${ready.length} feud${ready.length === 1 ? '' : 's'} ready`) : h('span', {});
+  const nights = rep
+    ? h('table', {}, h('tr', {}, h('th', {}, 'Night'), h('th', {}, 'Best match (critic)'), h('th', { class: 'r' }, 'Seats'), h('th', { class: 'r' }, 'Gate')),
+      rep.nights.map((n) => {
+        const best = n.matches.filter((m) => m.critic !== null).sort((x, y) => (y.critic ?? 0) - (x.critic ?? 0))[0];
+        return h('tr', {}, h('td', { class: 'with-venue' }, venueOf(n.town), `${n.day} · ${n.town}`), h('td', { class: 'note' }, best ? [`${best.a} vs ${best.b} `, h('span', { class: 'stars' }, starText(best.critic))] : '—'),
+          h('td', { class: 'r' }, `${n.attendance.toLocaleString('en-US')}/${n.capacity.toLocaleString('en-US')}`), h('td', { class: 'r' }, dollars(n.gate)));
+      }))
+    : h('table', {}, weekNights(c).map((n) => h('tr', {}, h('td', {}, n.day), h('td', { class: 'with-venue' }, venueOf(w.towns[n.townIndex]?.name ?? ''), w.towns[n.townIndex]?.name ?? '?'), h('td', { class: 'r note' }, n.card === 'big' ? (c.isTentpole ? classicShort() : 'big show') : 'loop card'))));
+  return h('section', { class: `cal-week${wk === now ? ' now' : ''}${c.isBigShowWeek ? ' big' : ''}`, id: 'cal-detail', 'aria-live': 'polite' },
+    h('div', { class: 'cal-week-head' }, h('b', {}, `Week ${c.weekOfYear}`), h('span', { class: 'note' }, c.monthName), h('span', { class: 'kind' }, kind), right),
+    nights,
+    c.isBigShowWeek && wk >= now ? h('div', { class: 'eligible' },
+      ready.length ? [h('span', { class: 'good' }, `Old enough to blow off by then (${ready.length}):`), ready.map((r) => h('span', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`)), h('button', { class: 'link', onclick: () => openFile('feuds') }, 'See the feuds')]
+        : h('span', { class: 'note' }, 'No running feud will be old enough to blow off by then.')) : null,
+    wk !== now ? h('button', { class: 'link', id: 'cal-back', onclick: () => { calWeek = null; render(); } }, 'Back to this week') : null);
 }
 
 /**

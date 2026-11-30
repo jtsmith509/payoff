@@ -253,7 +253,20 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 47);
     const cal = await page.textContent('aside');
-    check(/Week 47/.test(cal) && /Winter Classic/.test(cal), 'the Calendar is the first file, with the big shows and the Winter Classic');
+    // D128 H5: a month grid, Monday to Sunday, with the big Saturdays and the Winter Classic marked; a cell opens its week.
+    const grid = { months: await page.$$eval('#calendar-grid .cal-month h4', (els) => els.map((e) => e.textContent)), cols: await page.$$eval('#calendar-grid .cal-month:first-child thead th', (els) => els.map((e) => e.textContent)),
+      big: await page.$$eval('#calendar-grid .cal-day.big', (els) => els.length), classic: await page.$$eval('#calendar-grid .cal-day.classic', (els) => els.length), played: await page.$$eval('#calendar-grid .cal-day.played', (els) => els.length) };
+    check(/Week 47/.test(cal) && /Winter Classic/.test(cal) && grid.months.join() === 'Oct,Nov,Dec' && grid.cols.join() === 'Wk,Mo,Tu,We,Th,Fr,Sa,Su' && grid.big === 2 && grid.classic === 1 && grid.played > 0,
+      `the Calendar is the first file: a month grid with the big shows and the Winter Classic (${JSON.stringify(grid)})`);
+    await page.click('#cal-row-43 .cal-day.big button');
+    const wk43 = await page.textContent('#cal-detail');
+    await page.click('#open-calendar-board');
+    await page.waitForSelector('#calendar-board');
+    const wide = await page.textContent('#calendar-board .cal-day.classic');
+    check(/Week 43/.test(wk43) && /Harbor City/.test(wk43) && /Back to this week/.test(wk43) && /Winter Classic/.test(wide),
+      `a played big Saturday opens its week's results; the full calendar names the Winter Classic (${wk43.slice(0, 60)} | ${wide.trim()})`);
+    await page.keyboard.press('Escape');
+    await page.click('#cal-back');
     await page.click('#tab-feuds');
     const at47 = await page.textContent('aside');
     check(/(Eligible|Ready by December)/.test(at47), 'week 47: the Feuds file leads with which feuds can reach December');
