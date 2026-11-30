@@ -1146,7 +1146,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const weekRecord: WeekRecord = Object.freeze({
     week: cal.week, shows: Object.freeze(showRecords),
     outflow: cents(-ledger.reduce((a, e) => a + Math.min(0, e.amount), 0)), net: cents(cash - openingCash), pay: Object.freeze(weekPay),
-    oneTime: cents(-ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + e.amount, 0)),
+    // The event budget's movements, gross (Codex, I138): a refund is neither negative spending nor recurring income.
+    oneTime: cents(-ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + Math.min(0, e.amount), 0)),
+    ...((x) => (x > 0 ? { oneTimeIn: cents(x) } : {}))(ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + Math.max(0, e.amount), 0)),
   });
   // Year-to-date scoring metrics (spec §10); at week 52 (or a fold) they become the year's record.
   const ytd0: YearToDate = world.yearToDate ?? { openingCash: promo0.cash, weeks: 0, announcer: 0, wrestlers: {}, rosterWeeks: {} };

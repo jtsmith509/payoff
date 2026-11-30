@@ -327,8 +327,10 @@ export interface WeekRecord {
   readonly shows: readonly ShowRecord[];
   readonly outflow: Cents;
   readonly net: Cents;
-  /** One-time outflows included in `outflow` (the December event budget), kept out of the owner's recurring forecast [override O104]. */
+  /** One-time outflows included in `outflow` (the December event budget), kept out of the owner's recurring forecast [override O104]. Gross: what was paid, never net of a refund (I138). */
   readonly oneTime?: Cents;
+  /** One-time inflows included in `net` (a refund from a cut to the event budget, O107), kept out of the recurring forecast too; absent when none. */
+  readonly oneTimeIn?: Cents;
   /** Payoffs plus retainer per wrestler this week. */
   readonly pay: Readonly<Record<string, Cents>>;
 }

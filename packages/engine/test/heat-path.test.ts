@@ -35,7 +35,7 @@ describe('heatPath', () => {
     let w = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).world;
     w = autoWeek(w, C).world;
     const before = JSON.stringify(w.estimates);
-    const v = bookerViewOf(w)!;
+    const v = bookerViewOf(w, C)!;
     expect(JSON.stringify(w.estimates)).toBe(before);
     expect(v.pairs.size).toBeGreaterThan(0);
     let a = {};

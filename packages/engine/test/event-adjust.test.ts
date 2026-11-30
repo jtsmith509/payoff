@@ -43,6 +43,11 @@ describe('adjusting the December event budget', () => {
     const moves = s.result.ledger.filter((x) => x.account === 'event_budget').map((x) => x.amount as number);
     expect(moves).toContain(-100_000);
     if (cut) expect(moves).toContain(Math.round(cut * C.EVENT_REFUND_EARLY));
+    // The owner's books keep the budget out of the recurring figures, gross (I138): the raise as one-time spending, the
+    // refund as one-time income, never a refund netted into "spending".
+    const wk = s.result.world.history.at(-1)!;
+    expect(wk.oneTime).toBe(100_000);
+    expect(wk.oneTimeIn ?? 0).toBe(cut ? Math.round(cut * C.EVENT_REFUND_EARLY) : 0);
   });
 
   it('refuses a change in the commitment week, at the tentpole, or below nothing', () => {
