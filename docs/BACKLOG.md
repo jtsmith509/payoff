@@ -267,3 +267,20 @@ When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dir
 - **Why:** since O106 (finishes move heat, engine 0.16.0), year-1 occupancy at owner prices is 80.4%, just over the 40–80% target. Paired 100-territory reruns (in the calibration report) put the shipped rule at 80.4%, neutral finish factors at 79.2%, and the two re-centred sets at 80.2% and 80.0%. The rule stays, as the designer chose; the miss is recorded (I129, I138).
 - **What to do:** tune launch occupancy against the known launch-year peak (D78, O76: year 1 beats the mature territory) so it sits with some headroom below 80%, not on the edge, without touching O106. Candidates: the starting world (roster careers, starting prestige or popularity), not the finish factors.
 - **Codex's reading (I138):** the shipped factor averages 0.980 across non-blowoff pair-weeks, yet stock runs had 2,292 blowoffs against 2,274 with neutral factors. That supports O106 as the cause through the simulation's feedback, without identifying a single driver.
+
+## 29. Settings and dependable keyboard controls (raised 2026-11-30, D132)
+- Text scaling, comfortable and compact table density, and a theme setting that persists. Consistent keyboard behaviour for back, confirm and the common views, with visible focus and no accidental approval from a shortcut.
+
+## 30. Undo for unsubmitted decisions (raised 2026-11-30, D132)
+- "Undo last edit" while drafting (a replaced matchup, a wrong release, a booker fill), and a clear view of what approval will commit.
+
+## 31. Retry from the start of Classic week (raised 2026-11-30, D132)
+- After the Classic, alongside a full replay, restore the start of Classic week to try a different main event, finish or budget decision. With the decision log (D132 K1) this is a replay to week 50.
+
+## 32. Promotion History and personal bests (raised 2026-11-30, D132)
+- Finished campaigns with the final balance, biggest house, best match and the feud that defined the run; personal bests by difficulty.
+
+## 33. Opportunities from an outside relationship, and a little ceremony (raised 2026-11-30, D132)
+- One recurring outside contact (a venue manager offering a better Saturday date for a particular draw) that creates a real decision against the plan; builds on the venue and outside-booking contacts (item 8 and the owner prototype's outside offices).
+- A bell when the card runs, a crowd swell for a full house, a distinct cue for the Winter Classic; a mute control and a way to skip the presentation.
+

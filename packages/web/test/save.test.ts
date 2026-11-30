@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, droppedNotice } from '../src/save';
+import { checkSave, droppedNotice, saveInfo } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
@@ -101,3 +101,22 @@ describe('checking a save', () => {
     expect(o.dropped).toBeUndefined();
   });
 });
+
+describe('save info for Load Game (D132 K1)', () => {
+  const woy = (w: number) => ((w - 1) % 52) + 1;
+  it('describes a loadable save: promotion, scenario, difficulty, week', () => {
+    const r = whole(); r.difficulty = 'hard'; r.log = [{ week: 40, answers: {} }];
+    const i = saveInfo(r, id, woy);
+    expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', week: 40 });
+    expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
+  });
+  it('marks an older version\'s save with a decision log as rebuildable, and one without as old', () => {
+    const r = whole(); r.engine = '0.16.0'; r.log = [{ week: 40, answers: {} }];
+    expect(saveInfo(r, id, woy).status).toBe('rebuild');
+    const o = whole(); o.engine = '0.15.0';
+    expect(saveInfo(o, id, woy).status).toBe('old');
+    const d = whole(); d.reports = [{}];
+    expect(saveInfo(d, id, woy).status).toBe('damaged');
+  });
+});
+

@@ -390,6 +390,24 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *J4, quick ordinary weeks and big nights:* an ordinary week's results read as one headline in the game's voice ("Harbor City sold out. Three towns missed the office's estimate."), with the tables a click away; the recap, the week in review and the results become one. No implementation status ("No forecast saved"). Big Saturdays get a named show bill with the announced main event, and a next-morning result that leads with what happened in the ring. A refusal gets room and names the card it affects.
 - *J5, the look:* a restrained management interface with a local promotion's character. Keep the wordmark, the HCW crest, the compact running order and readable tables. The Winter Classic gets one piece of period show art: a two-colour letterpress fight poster in HCW navy and oxblood on newsprint, its name, date and hall in condensed type, the main event set in type, the Harbor City skyline and harbour, and no enlarged cartoon faces. It's reused as the calendar tile, the booking header and the result (with a RESULT stamp). Big Saturdays get a type-led bill instead of the generic ring banner. Working screens get fewer bordered boxes, a clear difference between primary and secondary buttons, and more room for the decision.
 
+**D132. Start, stop and come back knowing what you were trying to do** (a playtest of the D127–D130 build and v35).
+- *Order:* save slots, then a playable first week, then pinned plans. Five other features go to the backlog in the order given (BACKLOG 29–33): settings and dependable keyboard controls; undo for unsubmitted decisions with a "what approval commits" view; retry from the start of Classic week; a Promotion History of finished campaigns with personal bests by difficulty; and a recurring outside relationship that offers opportunities, plus a little sound and ceremony with a mute control.
+- *K1, saves:* Continue, Load Game and Save As. Named slots, a rolling backup and export/import. Each slot shows the promotion, scenario, difficulty and week, so a Hard run needn't replace an Easy one. Every save from now on records each week's decisions. A save made by an older version is rebuilt by replaying those decisions on the new version from the same territory. A decision that no longer fits falls back to the office's or booker's choice, and the slot says "rebuilt on a new version: results may differ". Saves made before the log existed are kept read-only and exportable, with "Start again with these settings".
+- *K2, the first week:* a short, skippable guide in week 40, offered on a first campaign and from the menu later.
+  1. Accept the office's ticket price, with one line on what it does.
+  2. Open the loop main event the booker picked and choose its winner and finish, seeing the projected outcomes.
+  3. Let the booker finish the card and run the week.
+  4. Read the result headline.
+
+  "Blowoff" is explained the first time a feud call appears. On Easy each step also says why the recommended option works.
+- *K3, pinned plans:* four plan types, pinned from the Feuds and Talent screens:
+  - keep a feud going until a named show;
+  - end a feud at a named show;
+  - a wrestler doesn't lose before a show;
+  - a wrestler gets a clean win before a show.
+
+  The plans show in a "Your plans" strip at the Office and Cards steps. When the booker's card, a hand-off or your own edit conflicts with one, a warning names the plan and offers a one-click fix. When approval or a hand-off is about to break a plan, it asks first. Plans met or missed are noted in the week's headline.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -1939,3 +1957,25 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the Saturday bill, the Classic poster on the week, the calendar and the stamped result.
 
   Test helpers book through the week's choice (`buildLoop`, `openBig`) and run through it (`runCards`).
+
+**I140. D132: saves, the first week, and pinned plans.** Page only; the simulation is unchanged (engine 0.17.1).
+- *K1, saves:*
+  - The title screen offers Continue (the autosave), Load Game and New Game; the masthead has Save as… beside Main menu.
+  - Load Game lists the autosave, named slots and backups, each with the promotion, scenario, difficulty and week (for example "Harbor City Wrestling · Road to December · Hard · Week 41"), with Load, Export and Delete. Import reads an exported file back in as a slot.
+  - Each new week first keeps the autosave as it stood as a backup; three are kept, and when storage is full the oldest backups go first. A named slot is never dropped to make room.
+  - Every played week's decisions are logged in the save (`log`). A save from an older version is rebuilt by replaying that log on this one: a decision this version refuses goes to the office or the booker and is counted, the old file is kept as a backup, and the player is told once ("rebuilt on this version by replaying your decisions, so results may differ"). A save made before decisions were logged can't be rebuilt; it's listed with Export and "Start again with these settings".
+- *K2, the first week:* a guide card at the head of the desk, offered on New Game ("Show me around my first week", on until a guide has been finished or skipped, then off by default):
+  1. the office's price, with the price box outlined;
+  2. "Choose its winner and finish" opens the booker's loop main event with his length;
+  3. pick the winner and finish, then lock;
+  4. Let the booker finish the card, and run;
+  5. the result's headline, and Got it.
+
+  Each step outlines the control it's about. On Easy each also says why the recommended choice works. Skip the guide works at every step. The first feud call explains "Blowoff" in one line with Got it, once for good.
+- *K3, pinned plans* (`plans.ts`, pure and unit-tested):
+  - Four kinds, each running to a big show or the Classic: keep a feud going until the show, end it at the show, a wrestler doesn't lose through the show, a clean win by the show. A feud's plan is pinned from its entry in the Feuds file ("Plan"); a wrestler's from his file, which Talent's names open. Ending is offered only at shows where the feud will be old enough to blow off.
+  - "Your plans" sits under the head of the desk at the Office and the Cards. At the Cards each plan reads on track, or says how the cards break it ("…is booked to lose to The Weasel"), with a one-click fix: keep it going, make it the blowoff, put him over, give him the clean win, or (an end plan whose feud isn't booked) open the big card's builder with it as the blowoff main event. While a card is being built the check waits until it's finished or handed off.
+  - Run, Approve and every hand-off ask first when the cards would break a plan ("Before you run: this breaks one of your plans", with the fixes, Run anyway and Not yet). Play ahead pauses at a week whose booker's cards break one.
+  - After each week the plans it decides are settled (met, or missed with why) from what happened in the ring: the week's headline adds "Your plans: ✗ … lost to …", and the play-ahead recap notes them. Plans are saved with the game and replayed with a rebuilt save.
+- *Tests:* unit tests for the save list (`saveInfo`) and the plans (conflicts, fixes, settling, validation). Browser checks 110 → 118: Save As, Load Game, backups, export and import, a rebuilt save and an unrebuildable one; a newcomer's guided week on Easy, Skip, and the blowoff note; plans from Feuds and a wrestler's file, a clash and its fix, Run asking first, a reload, and a missed plan in the headline.
+  - Browser checks set the returning-player flags after the first load, not in an init script: storage written by an init script at document start was sometimes lost on a later reload of the file:// page.

@@ -14,13 +14,21 @@ const PAGE = 'file://' + path.join(__dirname, '..', 'dist', 'payoff-preview.html
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
-async function fresh(browser, init) {
+async function fresh(browser, init, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(PAGE);
+  // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a
+  // newcomer. Set after the first load, then reloaded: storage written by an init script at document start can be lost
+  // on a later reload of a file:// page.
+  if (!opts.newcomer) {
+    const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); return true; } catch { return false; } });
+    if (set) await page.reload();
+  }
   return { ctx, page, errors };
 }
 const title = (page) => page.textContent('#desk-title');
@@ -1484,6 +1492,192 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const result = await page.$eval('.event-poster.tall svg', (e) => e.getAttribute('aria-label')).catch(() => '');
     check(/Saturday night in Harbor City/i.test(bill) && / vs /.test(bill) && /Winter Classic poster: .+ vs .+/.test(poster) && tile && banners === 0 && /Result: /.test(result) && errors.length === 0,
       `a Saturday's bill names its main event; the Winter Classic's poster heads its week, marks the calendar and carries the result (${result.slice(0, 90)})`);
+    await ctx.close();
+  }
+
+  // 37. D132 K1: Save As keeps a named slot; Load Game lists each save with promotion, scenario, difficulty and week; a
+  // new week backs the autosave up; a save from an older version is rebuilt by replaying its decisions; one made before
+  // decisions were recorded offers to start again; a save exports to a file and imports back.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#save-as');
+    await page.fill('#save-name', 'My Hard run');
+    await page.click('#save-confirm');
+    const notice = await page.textContent('#app');
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const rows = await page.$$eval('#slot-list .slot-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const named = rows.find((t) => /My Hard run/.test(t)) ?? '';
+    const backup = rows.some((t) => /^Backup/.test(t.trim()));
+    // export and import back
+    const exportId = await page.$eval('#slot-list .slot-row:has(b) button[id^="export-"]', (b) => b.id);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
+    const file = await dl.path();
+    await page.setInputFiles('#import-file', file);
+    await page.waitForSelector('#load-notice');
+    const imported = await page.textContent('#load-notice');
+    const count2 = (await page.$$('#slot-list .slot-row')).length;
+    check(/Saved as “My Hard run”/.test(notice) && /Harbor City Wrestling · Road to December · Hard · Week 41/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
+      `Save As keeps a named slot listed with promotion, scenario, difficulty and week; a backup is kept; export and import round-trip (${named.slice(0, 90)})`);
+    // an older version's save, with its decisions: rebuilt by replaying them
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    const cont = !!(await page.$('#continue'));
+    await page.click('#load-game');
+    const autoRow = await page.textContent('#slot-auto');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const week = await page.textContent('.ticker b'), mast = await page.textContent('#mast-level'), app = await page.textContent('#app');
+    const keptOld = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-saves') ?? '[]').some((m) => m.kind === 'backup' && JSON.parse(localStorage.getItem('payoff-save-' + m.id)).engine === '0.16.0'));
+    check(/rebuilds it on this version/.test(autoRow) && keptOld && Number(week) === 41 && /Hard/.test(mast) && /rebuilt on this version by replaying your decisions/.test(app) && errors.length === 0,
+      `a save from an older version is listed as rebuildable and rebuilt by replaying its decisions, at the same week and level (week ${week}; continue offered ${cont}; ${JSON.stringify({ row: /rebuilds/.test(autoRow), mast, notice: /rebuilt on this version/.test(app), errors })})`);
+    // one made before decisions were recorded: start again with its settings
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.15.0'; delete s.log; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    await page.click('#load-game');
+    const oldRow = await page.textContent('#slot-auto');
+    const restart = !!(await page.$('#restart-auto'));
+    check(/before decisions were recorded/.test(oldRow) && restart && errors.length === 0, 'a save made before decisions were recorded is kept, exportable, with Start again with these settings');
+    await ctx.close();
+  }
+
+  // 38. D132 K2: a newcomer's first week is guided: the office's price, the main event's winner and finish, the booker
+  // finishes the card, then the result. Each step outlines its control; on Easy each says why. Skip ends it at any step,
+  // and New Game doesn't offer it again.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await page.click('#new-game');
+    const offered = await page.$eval('#guide-on', (c) => c.checked);
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const s1 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#price', (e) => e.classList.contains('coach-target')) };
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    const s2 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#guide-book', (e) => e.classList.contains('coach-target')) };
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    const s3 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#step-winner', (e) => e.classList.contains('coach-target')), title: await page.textContent('#bout-title') };
+    await pickDetails(page);
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.waitForSelector('#guide-coach');
+    const s4 = { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
+    await page.click('#' + s4.target);
+    await runCards(page);
+    await page.waitForSelector('#guide-done', { timeout: 60000 });
+    const s5 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
+    await page.click('#guide-done');
+    const gone = !(await page.$('#guide-coach'));
+    const flagged = await page.evaluate(() => localStorage.getItem('payoff-guide-done'));
+    check(offered && /Step 1 of 4/.test(s1.text) && /Why:/.test(s1.text) && s1.target
+      && /Step 2 of 4 · Your main event/.test(s2.text) && s2.target
+      && /Winner and finish/.test(s3.text) && /Why:/.test(s3.text) && s3.target && s3.title === 'Main event'
+      && /Step 3 of 4/.test(s4.text) && /^(complete-rest|complete-card|run-booker|approve-run)$/.test(s4.target ?? '')
+      && /Step 4 of 4/.test(s5.text) && s5.target && gone && flagged === '1' && errors.length === 0,
+      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${errors.join('; ')})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await newRun(page);
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    const noWhy = !/Why:/.test(await page.textContent('#guide-coach'));
+    await page.click('#guide-skip');
+    const gone = !(await page.$('#guide-coach'));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run');
+    const stillGone = !(await page.$('#guide-coach'));
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    const offeredAgain = await page.$eval('#guide-on', (c) => c.checked);
+    check(noWhy && gone && stillGone && !offeredAgain && errors.length === 0, 'Skip ends the guide at any step, Standard leaves out the whys, and New Game stops offering it');
+    await ctx.close();
+  }
+  // The first feud call a newcomer meets explains "blowoff" once; Got it puts it away for good.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => { try { localStorage.setItem('payoff-guide-done', '1'); } catch { /* none */ } }, { newcomer: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    await openBig(page);
+    const feud = await page.$$eval('#matchups tbody tr', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('button[id^="match-"]')?.id);
+    await page.click('#' + feud);
+    await page.waitForSelector('#feud-call');
+    const note = await page.textContent('#blowoff-explain');
+    await page.click('#blowoff-got-it');
+    const gone = !(await page.$('#blowoff-explain')) && !!(await page.$('#feud-call'));
+    check(/Blowoff: the match that ends a feud/.test(note) && gone && errors.length === 0, `"blowoff" is explained at the first feud call, once (${note.trim().slice(0, 60)})`);
+    await ctx.close();
+  }
+
+  // 39. D132 K3: plans pinned from Feuds and a wrestler's file show at the Office and the Cards; a card that breaks one
+  // says why with a one-click fix; running it asks first; a plan kept or missed is noted with the week's result.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    // a feud plan from the Feuds file
+    await page.click('#tab-feuds');
+    const pinFeud = await page.$eval('.feud-plan button[id^="pin-"]', (b) => b.id);
+    await page.click('#' + pinFeud);
+    await page.waitForSelector('#plan-pin');
+    const kinds = await page.$$eval('input[name="plan-kind"]', (els) => els.map((e) => e.id));
+    await page.click('#plan-pin');
+    const office = await page.textContent('#plans-strip');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    // two wrestlers the booker has losing on the loop card, each protected from his file
+    const losers = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => [...s.options].map((o) => o.value).find((v) => v !== s.value)));
+    for (const id of losers.slice(0, 2)) {
+      await page.click(`[data-wrestler="${id}"]`);
+      await page.waitForSelector(`#pin-${id}`);
+      await page.click(`#pin-${id}`);
+      await page.waitForSelector('#plan-kind-protect');
+      await page.click('#plan-pin');
+    }
+    const cards = await page.textContent('#plans-strip');
+    const clashes = (await page.$$('#plans-strip li.clash')).length;
+    await runCards(page);
+    await page.waitForSelector('#plan-ask');
+    const ask = await page.textContent('#plan-ask');
+    const firstFix = await page.$eval('#plan-ask button[id^="plan-askfix-"]', (b) => b.id);
+    await page.click('#' + firstFix);
+    const afterFix = { clashes: (await page.$$('#plans-strip li.clash')).length, ask: !!(await page.$('#plan-ask')), winner: await page.$eval(`[id^="loop-"][id$="-winner"] option[value="${losers[0]}"]`, (o) => o.selected).catch(() => null) };
+    check(kinds.join() === 'plan-kind-keep,plan-kind-end' && /Your plans/.test(office) && /Keep .+ vs .+ going until/.test(office)
+      && /doesn't lose through/.test(cards) && clashes === 2 && /Before you run: this breaks 2 of your plans/.test(ask) && /is booked to lose to/.test(ask)
+      && afterFix.clashes === 1 && !afterFix.ask && afterFix.winner === true && errors.length === 0,
+      `plans pinned from Feuds and a wrestler's file show at the Office and the Cards; a clash says why, Run asks first, and a fix puts him over (${JSON.stringify(afterFix)})`);
+    // the plans survive a reload; running anyway settles the broken one in the week's headline
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#plans-strip');
+    const kept = (await page.$$('#plans-strip li')).length;
+    await runCards(page);
+    await page.waitForSelector('#plan-anyway');
+    await page.click('#plan-anyway');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const result = await page.textContent('#plan-results').catch(() => '');
+    const left = await page.textContent('#plans-strip').catch(() => '');
+    check(kept === 3 && /Your plans: ✗ .+ doesn't lose through .+\. .+ (lost to|left)/.test(result) && /Keep .+ going/.test(left) && errors.length === 0,
+      `plans survive a reload; Run anyway plays the card and the headline notes the plan missed (${result.trim().slice(0, 110)})`);
     await ctx.close();
   }
 
