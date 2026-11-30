@@ -288,6 +288,16 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .fresh.ready { background: var(--ok-bg); color: var(--ok); } .fresh.peaking { background: var(--warn-bg); color: var(--warn); } .fresh.stale { background: var(--bad-bg); color: var(--bad); }
 .feud-chosen { align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--sunken); }
 .feud-chosen #change-feud { margin-left: auto; }
+/* ---- saves (D132 K1) ---- */
+.load-screen { max-width: 760px; margin: 24px auto; padding-bottom: 16px; }
+.slot-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.slot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+.slot-row.old, .slot-row.damaged { opacity: .75; }
+.slot-actions { gap: 10px; align-items: center; }
+.button-like { display: inline-block; cursor: pointer; border: 1px solid var(--line-2); border-radius: 4px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; background: var(--surface); }
+.button-like:focus-within { outline: 2px solid var(--focus); }
+.mast-actions { gap: 14px; align-items: center; }
+.save-as input[type="text"] { width: 100%; }
 /* ---- the look (D131 J5): the Classic's poster, a Saturday's type bill, fewer boxes, a clear primary ---- */
 .event-poster { display: block; line-height: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 8px 20px -14px rgba(0,0,0,.45); }
 .event-poster svg { display: block; width: 100%; height: auto; }

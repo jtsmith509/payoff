@@ -1487,6 +1487,62 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 37. D132 K1: Save As keeps a named slot; Load Game lists each save with promotion, scenario, difficulty and week; a
+  // new week backs the autosave up; a save from an older version is rebuilt by replaying its decisions; one made before
+  // decisions were recorded offers to start again; a save exports to a file and imports back.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#save-as');
+    await page.fill('#save-name', 'My Hard run');
+    await page.click('#save-confirm');
+    const notice = await page.textContent('#app');
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const rows = await page.$$eval('#slot-list .slot-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+    const named = rows.find((t) => /My Hard run/.test(t)) ?? '';
+    const backup = rows.some((t) => /^Backup/.test(t.trim()));
+    // export and import back
+    const exportId = await page.$eval('#slot-list .slot-row:has(b) button[id^="export-"]', (b) => b.id);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
+    const file = await dl.path();
+    await page.setInputFiles('#import-file', file);
+    await page.waitForSelector('#load-notice');
+    const imported = await page.textContent('#load-notice');
+    const count2 = (await page.$$('#slot-list .slot-row')).length;
+    check(/Saved as “My Hard run”/.test(notice) && /Harbor City Wrestling · Road to December · Hard · Week 41/.test(named) && backup && /Imported/.test(imported) && count2 === rows.length + 1 && errors.length === 0,
+      `Save As keeps a named slot listed with promotion, scenario, difficulty and week; a backup is kept; export and import round-trip (${named.slice(0, 90)})`);
+    // an older version's save, with its decisions: rebuilt by replaying them
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    const cont = !!(await page.$('#continue'));
+    await page.click('#load-game');
+    const autoRow = await page.textContent('#slot-auto');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const week = await page.textContent('.ticker b'), mast = await page.textContent('#mast-level'), app = await page.textContent('#app');
+    const keptOld = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-saves') ?? '[]').some((m) => m.kind === 'backup' && JSON.parse(localStorage.getItem('payoff-save-' + m.id)).engine === '0.16.0'));
+    check(/rebuilds it on this version/.test(autoRow) && keptOld && Number(week) === 41 && /Hard/.test(mast) && /rebuilt on this version by replaying your decisions/.test(app) && errors.length === 0,
+      `a save from an older version is listed as rebuildable and rebuilt by replaying its decisions, at the same week and level (week ${week}; continue offered ${cont}; ${JSON.stringify({ row: /rebuilds/.test(autoRow), mast, notice: /rebuilt on this version/.test(app), errors })})`);
+    // one made before decisions were recorded: start again with its settings
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.15.0'; delete s.log; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    await page.click('#load-game');
+    const oldRow = await page.textContent('#slot-auto');
+    const restart = !!(await page.$('#restart-auto'));
+    check(/before decisions were recorded/.test(oldRow) && restart && errors.length === 0, 'a save made before decisions were recorded is kept, exportable, with Start again with these settings');
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);

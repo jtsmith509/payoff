@@ -14,7 +14,8 @@ import {
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, droppedNotice, type Difficulty, type Dropped, type Save } from './save';
+import { checkSave, droppedNotice, saveInfo, type Difficulty, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { backUp, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, writeSlot, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -70,7 +71,11 @@ let focusAfter: string | null = null;
 
 let game: Save | null = null;
 let step: StepResult | null = null;
-let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' = 'title';
+let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' = 'title';
+/** The week the autosave was last written at: a new week backs the old autosave up first (D132 K1). */
+let savedWeek: number | null = null;
+/** A message on the Load Game screen (an import, a rebuild that failed). */
+let loadNotice = '';
 let sideTab: 'calendar' | 'feuds' | 'inbox' | 'roster' | 'books' = 'calendar';
 /** On a phone, which view fills the screen (D119 item 13); a desktop shows all three. */
 let phoneView: 'desk' | 'files' | 'results' = 'desk';
@@ -224,7 +229,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'talent' | 'calendar' } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'talent' | 'calendar' } | { kind: 'save' } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -335,6 +340,8 @@ function save(): void {
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
+  if (savedWeek !== null && savedWeek !== game.world.week) { const prev = readAuto(); if (prev) backUp(prev); }
+  savedWeek = game.world.week;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); storageWarning = ''; } catch { storageWarning = 'This browser isn\'t keeping a save, so refreshing or closing the page will lose this game.'; }
 }
 
@@ -345,9 +352,62 @@ function loadSave(): Save | null {
   if (!raw) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { rejectedSave = 'it could not be read'; return null; }
-  const s = checkSave(parsed, { engine: ENGINE_VERSION, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id });
+  const s = loadParsed(parsed);
   if (typeof s === 'string') { rejectedSave = s; return null; }
   return s;
+}
+const SAVE_ID = { engine: ENGINE_VERSION, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
+const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w).weekOfYear);
+/** A parsed save, ready to resume: as it is, or rebuilt by replaying its log if an older version made it (D132 K1). */
+function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
+  const s = checkSave(parsed, SAVE_ID);
+  if (typeof s !== 'string') return s;
+  return infoOf(parsed).status === 'rebuild' ? rebuildSave(parsed as Record<string, unknown>) : s;
+}
+/** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
+function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
+  if (key === 'owner') { const { owner: _o, ...rest } = a; return rest; }
+  if (key === 'cards') { const { cards: _c, ...rest } = a; return rest; }
+  const refusals = { ...(a.refusals ?? {}) }, recoveries = { ...(a.recoveries ?? {}) };
+  delete refusals[key]; delete recoveries[key];
+  return { ...a, refusals, recoveries };
+}
+/**
+ * Rebuild a run made on an older version (D132 K1): the same territory and difficulty, set up afresh on this version,
+ * then each logged week replayed with the decisions the player made. A decision this version refuses (a wrestler gone, a
+ * card that no longer validates) falls back to the office's or the booker's choice; the count goes into `rebuilt`.
+ */
+function rebuildSave(raw: Record<string, unknown>): Save | string {
+  const w = raw.world as { identity: { seed: number } };
+  const log = raw.log as WeekLog[];
+  const was = game;
+  try {
+    const identity = { seed: w.identity.seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
+    const { world, scenario } = startRoadToDecember(identity, C);
+    const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
+    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+    let fallbacks = 0;
+    for (const entry of [...log].sort((x, y) => x.week - y.week)) {
+      if (game.verdict || entry.week !== game.world.week + 1) break;
+      let a = entry.answers, done: TickResult | null = null;
+      for (let k = 0; k < 40 && !done; k++) {
+        const st = stepWeek(game.world, C, a);
+        if (st.kind === 'done') done = st.result;
+        else if (st.kind === 'decision') a = withProposal(a, st.decision);
+        else if (st.kind === 'invalid') { fallbacks++; a = dropAnswer(a, st.key); }
+        else throw new Error(st.message);
+      }
+      if (!done) throw new Error(`week ${calendarWeek(entry.week).weekOfYear} would not replay`);
+      applyWeek(done, a);
+    }
+    const out: Save = { ...game, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks } };
+    return out;
+  } catch (e) {
+    return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
+  } finally {
+    game = was;
+    if (screen === 'end' && !was) screen = 'title';
+  }
 }
 function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* nothing kept */ } rejectedSave = null; }
 
@@ -356,7 +416,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
   try {
     resetViews();
     if (saved.dropped) startNotice = droppedNotice(saved.dropped);
+    // The version it was made on is kept as a backup before the rebuilt run replaces it (D132 K1).
+    if (saved.rebuilt && !saved.rebuilt.seen) { const old = readAuto(); if (old && (() => { try { return JSON.parse(old).engine !== ENGINE_VERSION; } catch { return false; } })()) backUp(old); }
+    if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); saved.rebuilt.seen = true; }
     game = saved;
+    savedWeek = saved.world.week;
     // A build in progress comes back with the save, for its own week only (I120).
     const sb = saved.build;
     if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.loop ? { loop: { ...sb.loop, problems: [], fixes: [] } } : {}), ...(sb.big ? { big: { ...sb.big, problems: [], fixes: [] } } : {}) };
@@ -425,7 +489,9 @@ function newGame(seed: number): void {
     try {
       const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
       const { world, scenario } = startRoadToDecember(identity, C);
-      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      { const old = readAuto(); if (old) backUp(old); }
+      savedWeek = world.week;
       try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
       clearSave();
       resetViews();
@@ -536,7 +602,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       continue;
     }
     if (s.kind !== 'done') { stop = 'Stopped: something needs your attention.'; break; }
-    const rep = applyWeek(s.result);
+    const rep = applyWeek(s.result, a);
     a = {};
     const notes = [
       ...rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${n.day}: ${m.a} vs ${m.b}, broken finish`)),
@@ -601,8 +667,10 @@ function snapshotForecast(answers: WeekAnswers): void {
   if (value.towns || value.bouts) game.forecast = { week: wk, value };
 }
 
-function applyWeek(result: TickResult): WeekReport {
+function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekReport {
   const g = game!;
+  // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
+  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers }];
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
   const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
@@ -647,14 +715,14 @@ function render(): void {
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
   const newDecision = focusDesk;
   focusDesk = false;
-  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
+  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; el?.focus(); if (el) return; }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const dlg = h('dialog', { class: `file-dialog${dialogFor.kind === 'board' ? ' board-dialog' : ''}`, id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : dialogFor.board === 'calendar' ? `The calendar · ${profile().circuitName.replace(/^the /, 'The ')}` : `Talent · ${profile().shortName}`) : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : dialogFor.board === 'calendar' ? `The calendar · ${profile().circuitName.replace(/^the /, 'The ')}` : `Talent · ${profile().shortName}`) : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
-      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : dialogFor.board === 'calendar' ? h('div', {}, h('h2', { id: 'dialog-title' }, 'Calendar'), calendarGrid(true), calendarWeekDetail(calWeek ?? game.world.week + 1)) : talentScreen()) : weekFile(dialogFor.week)) as HTMLDialogElement;
+      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : dialogFor.board === 'calendar' ? h('div', {}, h('h2', { id: 'dialog-title' }, 'Calendar'), calendarGrid(true), calendarWeekDetail(calWeek ?? game.world.week + 1)) : talentScreen()) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
@@ -700,9 +768,85 @@ function titleScreen(): HTMLElement[] {
       saved ? h('div', { class: 'menu-item' },
         h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, ic('play', 16), 'Continue'),
         h('p', { class: 'note', id: 'continue-detail' }, saveCaption(saved))) : null,
+      listSlots().length || readAuto() ? h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')) : null,
       h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
     rejectedSave ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${rejectedSave}.`),
       h('button', { id: 'discard-save', onclick: () => { clearSave(); render(); } }, 'Discard it')) : null)];
+}
+
+/** A save's one-line description (D132 K1): promotion, scenario, difficulty and week. */
+function infoLine(i: SaveInfo): string {
+  return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', i.week !== null ? `Week ${i.week}` : null, i.territory !== null ? `Territory ${i.territory}` : null, i.finished ? 'finished' : null].filter(Boolean).join(' · ');
+}
+const savedWhen = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+/** Load or rebuild a save's text and resume it, keeping the current autosave as a backup first (D132 K1). */
+function loadRaw(text: string): void {
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { loadNotice = 'That save could not be read.'; render(); return; }
+  const s = loadParsed(parsed);
+  if (typeof s === 'string') { loadNotice = `That save can't be loaded: ${s}.`; render(); return; }
+  const cur = readAuto();
+  if (cur && cur !== text) backUp(cur);
+  rejectedSave = null;
+  resume(s);
+  save();
+}
+/** Load Game (D132 K1): the autosave, named slots and backups, each with what it is; load, export, delete, import. */
+function loadScreen(): HTMLElement[] {
+  const auto = readAuto();
+  const rows: Array<{ id: string; label: string; when: string | null; text: string; kind: 'auto' | SlotMeta['kind'] }> = [];
+  if (auto) rows.push({ id: 'auto', label: 'Current game (autosave)', when: null, text: auto, kind: 'auto' });
+  for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? 'Backup' : m.name, when: savedWhen(m.savedAt), text, kind: m.kind }); }
+  const fileName = (i: SaveInfo, label: string) => `payoff-${(i.promotion ?? 'save').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-week-${i.week ?? 0}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`.replace(/-+/g, '-');
+  const importFile = (e: Event) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    void f.text().then((text) => {
+      let parsed: unknown;
+      try { parsed = JSON.parse(text); } catch { loadNotice = `${f.name} isn't a Payoff save.`; render(); return; }
+      const i = infoOf(parsed);
+      if (i.status === 'damaged' && i.territory === null) { loadNotice = `${f.name} isn't a Payoff save.`; render(); return; }
+      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: f.name.replace(/\.json$/i, ''), savedAt: Date.now() }, text) ? `Imported ${f.name}.` : 'There is no room left to keep that save in this browser.';
+      render();
+    });
+  };
+  return [h('section', { class: 'panel desk load-screen', 'aria-labelledby': 'load-title' },
+    h('div', { class: 'row', style: 'justify-content: space-between' }, h('h2', { id: 'load-title', tabindex: -1 }, 'Load Game'),
+      h('button', { class: 'ghost', id: 'load-back', onclick: () => goTitle('load-game') }, ic('back', 14), 'Back')),
+    loadNotice ? h('p', { class: 'msg', role: 'status', id: 'load-notice' }, loadNotice) : null,
+    rows.length ? h('ul', { class: 'slot-list', id: 'slot-list' }, rows.map((r) => {
+      let parsed: unknown = null;
+      try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ }
+      const i = infoOf(parsed);
+      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}) before decisions were recorded, so it can't be continued.` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+      return h('li', { class: `slot-row ${i.status}`, id: `slot-${r.id}` },
+        h('div', { class: 'stack', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
+        h('div', { class: 'row slot-actions' },
+          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, onclick: () => loadRaw(r.text) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
+          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); newGame(i.territory!); } }, 'Start again with these settings') : null,
+          h('button', { class: 'link', id: `export-${r.id}`, onclick: () => exportSave(r.text, fileName(i, r.label)) }, 'Export'),
+          r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, onclick: () => { deleteSlot(r.id); render(); } }, 'Delete') : null));
+    })) : h('p', { class: 'note' }, 'No saved games yet.'),
+    h('div', { class: 'row' }, h('label', { class: 'button-like', for: 'import-file' }, 'Import a save file…'), h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
+    h('p', { class: 'note' }, 'Saves live in this browser. Export one to keep it safe or move it to another browser. The last three weeks of your current game are kept as backups automatically.'))];
+}
+
+/** Save As (D132 K1): keep the current game under a name, alongside the autosave. */
+function saveAsDialog(): HTMLElement {
+  const i = infoOf(JSON.parse(JSON.stringify(game)));
+  const def = `${profile().shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · Week ${i.week ?? ''}`;
+  let name = def;
+  return h('div', { class: 'stack save-as' }, h('h2', { id: 'dialog-title' }, 'Save As'),
+    h('p', { class: 'note' }, infoLine(i)),
+    h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name'), h('input', { type: 'text', id: 'save-name', value: def, maxlength: 60, oninput: (e: Event) => { name = (e.target as HTMLInputElement).value; } })),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', id: 'save-confirm', onclick: () => {
+        save();
+        const ok = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: name.trim() || def, savedAt: Date.now() }, JSON.stringify(game));
+        startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
+        (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
+      } }, 'Save'),
+      h('button', { id: 'export-current', onclick: () => { save(); exportSave(JSON.stringify(game), `payoff-${profile().shortName.toLowerCase()}-week-${i.week ?? 0}.json`); } }, 'Export to a file')));
 }
 
 /** The territory New Game will set up: the challenge, or the number under Advanced setup; null if that number isn't valid. */
@@ -803,7 +947,9 @@ function masthead(): HTMLElement {
       screen === 'play' ? nextShowLink(shown) : null,
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, g.scenario.endWeek - w.week)} wk`)),
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
-    screen === 'play' ? h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, ic('home'), 'Main menu') : null);
+    screen === 'play' ? h('div', { class: 'row mast-actions' },
+      h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
+      h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, ic('home'), 'Main menu')) : null);
 }
 
 /** The next big show, linking to the Calendar (D119 item 12). */

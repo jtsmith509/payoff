@@ -16,7 +16,9 @@ export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number;
 export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; /** Feuds the owner told the booker to keep going (D131 J1). */ keep?: string[]; loop?: SavedBuildCard; big?: SavedBuildCard }
 /** What the page shows (D128 H3): the simulation is the same at every level. */
 export type Difficulty = 'easy' | 'standard' | 'hard';
-export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
+/** One played week's decisions (D132 K1): enough to rebuild the run on a later version by replaying it. */
+export interface WeekLog { week: number; answers: WeekAnswers }
+export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
@@ -129,10 +131,41 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       draft: draftFits ? draft as unknown as Draft : null,
       ...(built.build ? { build: built.build } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
+      ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
+      ...(isObj(raw.rebuilt) && isStr(raw.rebuilt.from) && isNum(raw.rebuilt.fallbacks) ? { rebuilt: { from: raw.rebuilt.from, fallbacks: raw.rebuilt.fallbacks, ...(raw.rebuilt.seen === true ? { seen: true } : {}) } } : {}),
       ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
       ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
     return e instanceof Error ? e.message : 'it could not be read';
   }
+}
+
+const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers));
+
+/** What a save is, for listing it even when it can't be loaded (D132 K1): who, what, which week, and what can be done with it. */
+export interface SaveInfo {
+  promotion: string | null; scenarioId: string | null; territory: number | null; difficulty: Difficulty;
+  /** The week of the year the save is at (the next week to play), or null. */
+  week: number | null; engine: string | null; finished: boolean;
+  /** Loads as it is (same version and rules), can be rebuilt by replaying its log, or neither. */
+  status: 'ok' | 'rebuild' | 'old' | 'damaged';
+  reason?: string;
+}
+export function saveInfo(raw: unknown, id: SaveIdentity, weekOfYear: (absWeek: number) => number): SaveInfo {
+  const r = isObj(raw) ? raw : {};
+  const w = isObj(r.world) ? r.world : {};
+  const ident = isObj(w.identity) ? w.identity : {};
+  const promo = isObj(w.promotion) ? w.promotion : null;
+  const sc = isObj(r.scenario) ? r.scenario : {};
+  const difficulty: Difficulty = r.difficulty === 'easy' || r.difficulty === 'hard' ? r.difficulty : 'standard';
+  const base = {
+    promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: isNum(ident.seed) ? ident.seed : null,
+    difficulty, week: isNum(w.week) ? weekOfYear(w.week + 1) : null, engine: isStr(r.engine) ? r.engine : null, finished: isObj(r.verdict) && r.verdict.finished === true,
+  };
+  const checked = checkSave(raw, id);
+  if (typeof checked !== 'string') return { ...base, status: 'ok' };
+  const sameRules = r.engine === id.engine && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;
+  if (!sameRules && base.territory !== null && sc.id === id.scenarioId && validLog(r.log)) return { ...base, status: 'rebuild', reason: checked };
+  return { ...base, status: sameRules ? 'damaged' : 'old', reason: checked };
 }
