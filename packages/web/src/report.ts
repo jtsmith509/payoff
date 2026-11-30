@@ -9,7 +9,7 @@ export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves m
 export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
-  budget: { production: number; promotion: number } | null; folded: boolean;
+  budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean } | null; folded: boolean;
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: Array<{ id?: string; channel?: string; subjects?: string[]; masthead: string; headline: string; body: string }>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
@@ -91,6 +91,6 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
   return {
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
-    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,
   };
 }

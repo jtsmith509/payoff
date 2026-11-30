@@ -83,9 +83,11 @@ describe('creation in a generated world (spec §3.1)', () => {
 describe('heat lifecycle (spec §3.2)', () => {
   it('spec strength target: six strong chapters at B = 1.10 give ≈ +25% match quality and ≈ +45% draw', () => {
     // Chapter exactly 1.0 with no loop spend: avg 3★ (spends nothing) plus a segment framed at 0 (framing_mult 0.8) → 0.4 + 0.36 + 0.24 = 1.0.
+    // The spec's target is for the buildup itself, so the finish's own effect (O106) is taken as neutral here.
+    const N = { ...C, FINISH_BUILD_DQ: 1 };
     let e = rel0(1.1);
     for (let wk = 1; wk <= 6; wk++) {
-      const h = heatWeek(e, wk, loopWeek(3, 'dq', true), { longTermPlanning: 50, framing: 0 }, C);
+      const h = heatWeek(e, wk, loopWeek(3, 'dq', true), { longTermPlanning: 50, framing: 0 }, N);
       expect(h.chapter).toBeCloseTo(1.0, 12);
       expect(h.reset).toBe(0);
       e = { ...e, heat: h.heat, program: h.program };
@@ -95,6 +97,13 @@ describe('heat lifecycle (spec §3.2)', () => {
     expect(heat).toBeCloseTo(1.72, 2);
     expect(Math.pow(heat, 0.41)).toBeCloseTo(1.25, 2); // HEAT_MULT (§4.6): ≈ +25% blowoff match quality
     expect(Math.pow(heat, 0.69)).toBeCloseTo(1.45, 1); // appeal (§5.2): ≈ +45% draw
+  });
+
+  it('the finish shapes an ongoing feud\'s buildup (O106): clean settles a little, dirty and a DQ build more', () => {
+    const after = (f: 'clean' | 'dirty' | 'dq') => heatWeek(rel0(1.1), 1, loopWeek(2.5, f), staff, C).heat.exponent;
+    expect(after('clean')).toBeLessThan(after('dirty'));
+    expect(after('dirty')).toBeLessThan(after('dq'));
+    expect(after('dq') / after('clean')).toBeCloseTo(C.FINISH_BUILD_DQ / C.FINISH_BUILD_CLEAN, 6);
   });
 
   it('spec target: a planned blowoff spends at least half; post-blowoff E drops ≥ 50% and the program ends', () => {

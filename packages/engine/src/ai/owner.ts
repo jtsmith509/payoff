@@ -24,6 +24,12 @@ export interface OwnerDecisions {
    * the cash on hand; omitted or null commits nothing this year (D98, D109) [override O103].
    */
   readonly eventBudget?: { readonly production: Cents; readonly promotion: Cents } | null;
+  /**
+   * A change to a committed event budget, in the weeks after the commitment and before the tentpole [override O107]:
+   * positive cents raise a part (paid in full, worth the week's raise share), negative cents cut it (refunded at the
+   * week's refund share). The AI owner never adjusts.
+   */
+  readonly eventBudgetChange?: { readonly production: number; readonly promotion: number } | null;
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {

@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
   type BookingWarning, type BoutForecast, type HeatForecast,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
@@ -1169,11 +1169,11 @@ function booksFile(): HTMLElement {
   const g = game!;
   if (!g.reports.length) return h('p', { class: 'note' }, 'Your books fill in as the weeks run.');
   const cash = g.world.promotion?.cash ?? g.reports.at(-1)!.cashAfter, change = cash - g.scenario.startCash;
-  const budget = g.reports.find((r) => r.budget)?.budget;
+  const budget = [...g.reports].reverse().find((r) => r.budget)?.budget;
   return h('div', { class: 'stack' },
     h('div', { class: 'books-summary' },
       h('p', { class: 'num' }, `Cash ${dollars(cash)} · ${change >= 0 ? '+' : '−'}${dollars(Math.abs(change))} since you took over`),
-      h('p', { class: 'note' }, `You need more than ${dollars(g.scenario.startCash)} at the end.${budget ? ` December budget committed: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
+      h('p', { class: 'note' }, `You need more than ${dollars(g.scenario.startCash)} at the end.${budget ? ` December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
     h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
       g.reports.slice().reverse().map((r) => h('tr', {},
         h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, r.label.replace(/^Year \d+ · /, ''))),
@@ -1213,7 +1213,7 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
   switch (d.kind) {
     case 'owner': {
       const o = v as OwnerDraft, init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
-      if (o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
+      if (!(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
       return { valid: !ownerOver(d, o), apply: (a) => ({ ...a, owner: ownerDecisionOf(d, o) }) };
     }
     case 'cards': {
@@ -1430,15 +1430,27 @@ function decisionPanel(d: Decision): Child {
 
 // ---- the office ---------------------------------------------------------------------
 
-interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number }
+interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number }
 
 const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
-const ownerOver = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => isEventBudgetWeek(d.view.calendar, C) && ownerTotal(o) * 100 > d.view.cash;
+/** The committed event budget for this year, in cents (from the promotion's record), or zeros. */
+const committedBudget = (cal: OwnerView['calendar']) => { const eb = game?.world.promotion?.eventBudget; return eb && eb.year === cal.year ? { production: eb.production as number, promotion: eb.promotion as number } : { production: 0, promotion: 0 }; };
+/** What a budget change costs and returns this week, and the budget after it (D127 G4, O107). */
+function budgetChange(cal: OwnerView['calendar'], o: OwnerDraft) {
+  const rates = eventAdjustRates(cal, C), now = committedBudget(cal);
+  const dp = Math.round(o.prodChange ?? 0) * 100, dm = Math.round(o.promoChange ?? 0) * 100;
+  const paid = Math.max(0, dp) + Math.max(0, dm), refund = Math.round((Math.max(0, -dp) + Math.max(0, -dm)) * rates.refund);
+  const after = (x: number, d: number) => (d >= 0 ? x + Math.round(d * rates.raise) : x + d);
+  return { rates, now, dp, dm, paid, refund, after: { production: after(now.production, dp), promotion: after(now.promotion, dm) }, tooDeep: now.production + dp < 0 || now.promotion + dm < 0 };
+}
+const ownerOver = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => (isEventBudgetWeek(d.view.calendar, C) && ownerTotal(o) * 100 > d.view.cash)
+  || (eventAdjustRates(d.view.calendar, C).raise > 0 && ((b) => b.tooDeep || b.paid - b.refund > d.view.cash)(budgetChange(d.view.calendar, o)));
 function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): OwnerDecisions {
   return {
     ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
     ...(isEventBudgetWeek(d.view.calendar, C) ? { eventBudget: ownerTotal(o) > 0 ? { production: (Math.round(o.production) * 100) as Cents, promotion: (Math.round(o.promotion) * 100) as Cents } : null } : {}),
+    ...(eventAdjustRates(d.view.calendar, C).raise > 0 && ((o.prodChange ?? 0) !== 0 || (o.promoChange ?? 0) !== 0) ? { eventBudgetChange: { production: Math.round(o.prodChange ?? 0) * 100, promotion: Math.round(o.promoChange ?? 0) * 100 } } : {}),
   };
 }
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
@@ -1482,15 +1494,37 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           pickList('release', 'Nobody', [...active].sort((x, y) => y.starPower - x.starPower), o.release, (id) => set({ release: id }), null))),
       budgetWeek ? [
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
-          h('p', { class: 'note' }, p.eventBudget ? 'Paid now, spent on the tentpole in week 51.' : `Paid now, spent on the tentpole in week 51. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
+          h('p', { class: 'note' }, p.eventBudget ? 'Paid now, spent on the tentpole in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does.' : `Paid now, spent on the tentpole in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'prod' }, 'Production'), numberField('prod', 'Production budget in dollars', 'production'),
           h('span', { class: 'help', id: 'lift' }, `Production lifts the tentpole's matches ×${occasionLift(Math.max(0, o.production), C).toFixed(2)} (diminishing returns).`)),
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'promo' }, 'Promotion'), numberField('promo', 'Promotion budget in dollars', 'promotion'),
           h('span', { class: 'help' }, 'Sells the night, up to a full house. A big promise sets a big expectation.')),
         h('div', { class: 'form-row' }, h('span', { class: 'label' }, 'Committed'), h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite' }, totalLine()), h('span', { class: 'help num' }, `Cash on hand ${dollars(v.cash)}`)),
-      ] : null),
+      ] : eventAdjustRates(v.calendar, C).raise > 0 ? budgetAdjustSection(v, o, set, refreshBudget) : null),
     h('div', { class: 'row form-actions' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })) }, 'Confirm and review cards'),
       h('button', { class: 'ghost', id: 'reset-owner', onclick: () => { game!.draft = null; save(); render(); } }, 'Reset to the suggestions')));
+}
+
+/**
+ * The December budget after it's set (D127 G4): a standing section from the week after the commitment to the week
+ * before the tentpole. A raise is paid in full and buys less the nearer December is; a cut refunds less.
+ */
+function budgetAdjustSection(v: OwnerView, o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void, refresh: () => void): HTMLElement {
+  const b = budgetChange(v.calendar, o);
+  const cents2 = (x: number) => Math.round(100 * x);
+  const line = () => {
+    const x = budgetChange(v.calendar, o);
+    if (x.tooDeep) return 'A cut can\'t take a part below nothing.';
+    if (!x.dp && !x.dm) return `Production ${dollars(x.now.production)} (lifts the matches ×${occasionLift(x.now.production / 100, C).toFixed(2)}) · Promotion ${dollars(x.now.promotion)}`;
+    return `After: production ${dollars(x.after.production)} (×${occasionLift(x.after.production / 100, C).toFixed(2)}) · promotion ${dollars(x.after.promotion)}${x.paid ? ` · costs ${dollars(x.paid)}` : ''}${x.refund ? ` · refunds ${dollars(x.refund)}` : ''}${x.paid - x.refund > v.cash ? ': more than you have' : ''}`;
+  };
+  const field = (id: string, label: string, key: 'prodChange' | 'promoChange') => h('input', { type: 'number', id, step: 500, value: Math.round(o[key] ?? 0), 'aria-label': label, 'aria-describedby': 'adjust-total',
+    oninput: (e: Event) => { set({ [key]: Math.round(Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); const t = document.getElementById('adjust-total'); if (t) t.textContent = line(); refresh(); } });
+  return h('div', { class: 'form-sub', id: 'budget-adjust' }, h('h3', {}, 'December budget'),
+    h('p', { class: 'note' }, `Committed in week ${eventWeeks(C).commit} and spent on the tentpole in week ${eventWeeks(C).tentpole}. You can raise or cut it each week, but late money buys less: this week a raise buys about ${cents2(b.rates.raise)}¢ of effect per $1, and a cut refunds about ${cents2(b.rates.refund)}¢.`),
+    h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'prod-change' }, 'Change production'), field('prod-change', 'Change to production in dollars (negative cuts)', 'prodChange'), h('span', { class: 'help' }, 'Lifts the tentpole\'s matches, with diminishing returns.')),
+    h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'promo-change' }, 'Change promotion'), field('promo-change', 'Change to promotion in dollars (negative cuts)', 'promoChange'), h('span', { class: 'help' }, 'Builds buzz in the tentpole town and sells the night.')),
+    h('p', { class: 'form-total num', id: 'adjust-total', 'aria-live': 'polite' }, line()));
 }
 
 // ---- the cards ---------------------------------------------------------------------
@@ -2326,7 +2360,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, r.label.replace(/^Year \d+ · /, ''))),
       h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
-    r.budget ? h('p', { class: 'note' }, `December budget committed: ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
+    r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
       const broken = n.matches.some((m) => m.broken);

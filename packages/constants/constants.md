@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `e3f6113b1192bb44a0a848e37ae4958da4deb33bd94cd1dd5d574a9760801ff5`
+Constants hash: `e5579268ef63c70411f6b92a2eb481bfd7dac064c7ff19220cc5d22739d4aff9`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -22,6 +22,9 @@ Constants hash: `e3f6113b1192bb44a0a848e37ae4958da4deb33bd94cd1dd5d574a9760801ff
 | `PHYS_AGING_LATE_RATE` | 1.5 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_LATE_AGE. |
 | `PHYS_AGING_RATE` | 1 per year | 2.3 | [CAL] | [0, 20] | Yearly Physicality-ceiling decline from PHYS_AGING_START_AGE. |
 | `PHYS_AGING_START_AGE` | 32 years | 2.3 | [CAL] | [0, 100] | Age at which the Physicality ceiling starts to decline. |
+| `FINISH_BUILD_CLEAN` | 0.9 | 3.2 (O106) | [CAL] | [0, 2] | In an ongoing feud, a clean finish settles a little of the score: the week's heat buildup is multiplied by this. |
+| `FINISH_BUILD_DIRTY` | 1.05 | 3.2 (O106) | [CAL] | [0, 2] | In an ongoing feud, a dirty finish leaves it unresolved: the week's heat buildup is multiplied by this. |
+| `FINISH_BUILD_DQ` | 1.1 | 3.2 (O106) | [CAL] | [0, 2] | In an ongoing feud, a DQ or count-out leaves it most unresolved: the week's heat buildup is multiplied by this. |
 | `HEAT_E_MAX` | 8 | 3.2 | [CAL] | [0.01, 100] | Asymptote of the heat exponent E: buildup shrinks as E nears it. |
 | `HEAT_G` | 1.5 | 3.2 | [CAL] | [0, 20] | Weekly heat buildup rate G (the E increment at E = 0, average planning, chapter 1). |
 | `HEAT_R_MIN` | 0.5 | 3.2 |  | [0, 1] | Minimum share of heat a planned blowoff spends, before the finish factor. |
@@ -149,6 +152,10 @@ Constants hash: `e3f6113b1192bb44a0a848e37ae4958da4deb33bd94cd1dd5d574a9760801ff
 | `EVENT_BUZZ_K` | 0.02 | 7.2 (O103) | [CAL] | [0, 1] | Buzz a build week's event promotion adds in the tentpole town: K × ln(1 + weekly spend/PROMO_BASE) × trust. |
 | `EVENT_PROD_SCALE` | 10000 $ | 7.2 (O103) | [CAL] | [1, 10000000] | Event production spend at which the tentpole lift reaches 63% of its ceiling: × (1 + (TENTPOLE_OCCASION_MULT − 1) × (1 − e^(−spend/scale))). |
 | `EVENT_PROMO_NIGHT_SHARE` | 0.5 | 7.2 (O103) | [CAL] | [0, 1] | Share of the event promotion budget spent on the tentpole night; the rest is spread over the build weeks as buzz. |
+| `EVENT_RAISE_EARLY` | 0.9 | 7.2 (O107) |  | [0, 1] | The share of a raise to the event budget that buys effect the week after it is committed (a rush premium grows toward the tentpole). |
+| `EVENT_RAISE_LATE` | 0.4 | 7.2 (O107) |  | [0, 1] | The share of a raise to the event budget that buys effect the week before the tentpole. |
+| `EVENT_REFUND_EARLY` | 0.85 | 7.2 (O107) |  | [0, 1] | The share of a cut to the event budget refunded the week after it is committed (the rest is already spent or contracted). |
+| `EVENT_REFUND_LATE` | 0.2 | 7.2 (O107) |  | [0, 1] | The share of a cut to the event budget refunded the week before the tentpole. |
 | `MAX_CARD_MATCHES` | 6 | 7.2 |  | [1, 20] integer | Largest card the booker may build. |
 | `MIN_CARD_MATCHES` | 4 | 7.2 (O4) |  | [1, 20] integer | Smallest legal card; below this the card is a roster-shortage emergency. |
 | `PROGRAMS_MAX` | 3 | 7.2 |  | [0, 10] integer | The booker runs at most this many feuds. |
@@ -198,6 +205,8 @@ Constants hash: `e3f6113b1192bb44a0a848e37ae4958da4deb33bd94cd1dd5d574a9760801ff
 - `PROGRAMS_MIN` ≤ `PROGRAMS_MAX` — minimum feuds must not exceed the maximum
 - `ROSTER_TARGET` ≤ `ROSTER_TARGET_EXPANSIONIST` — an Expansionist hires at least as aggressively as the rule
 - `BLOWOFF_MIN_WEEKS` ≤ `MAX_RUN` — a program must be able to blow off before it goes stale
+- `EVENT_RAISE_LATE` ≤ `EVENT_RAISE_EARLY` — a raise buys no more as the tentpole nears
+- `EVENT_REFUND_LATE` ≤ `EVENT_REFUND_EARLY` — a cut refunds no more as the tentpole nears
 - `SUSPENSION_WEEKS_MIN` ≤ `SUSPENSION_WEEKS_MAX` — the shortest suspension must not exceed the longest
 - `FINISH_COST_DIRTY` ≤ `FINISH_COST_DQ` — a DQ costs the crowd at least as much as a dirty finish
 - `FINISH_COST_DQ` ≤ `FINISH_COST_NO_CONTEST` — a no contest costs the crowd at least as much as a DQ

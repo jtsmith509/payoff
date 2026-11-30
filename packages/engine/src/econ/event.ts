@@ -40,6 +40,39 @@ export function isBuildWeek(cal: CalendarWeek, c: Constants): boolean {
   return cal.weekOfYear >= commit && cal.weekOfYear < tentpole;
 }
 
+/**
+ * What adjusting the event budget is worth this week [override O107]: the share of a raise that buys effect, and the
+ * share of a cut refunded, each falling linearly from EARLY (the week after the commitment) to LATE (the week before
+ * the tentpole). Outside the adjustment window both are 0.
+ */
+export function eventAdjustRates(cal: CalendarWeek, c: Constants): { raise: number; refund: number } {
+  const { commit, tentpole } = eventWeeks(c);
+  const wk = cal.weekOfYear;
+  if (wk <= commit || wk >= tentpole) return { raise: 0, refund: 0 };
+  const span = Math.max(1, tentpole - 1 - (commit + 1));
+  const t = (wk - (commit + 1)) / span;
+  return { raise: c.EVENT_RAISE_EARLY + (c.EVENT_RAISE_LATE - c.EVENT_RAISE_EARLY) * t, refund: c.EVENT_REFUND_EARLY + (c.EVENT_REFUND_LATE - c.EVENT_REFUND_EARLY) * t };
+}
+
+export const eventAdjustEntry = defineEntry<{ week: number }, { raise: number; refund: number }>({
+  id: 'econ.event.adjust',
+  specSection: '7.2',
+  description: 'After the event budget is committed it can be raised or cut until the tentpole, at a cost that grows as December nears: a raise buys less, a cut refunds less.',
+  formulaText: [
+    't = (week − (commit + 1)) / (tentpole − 1 − (commit + 1)), for commit < week < tentpole',
+    'raise share = EVENT_RAISE_EARLY + (EVENT_RAISE_LATE − EVENT_RAISE_EARLY) × t;  refund share = EVENT_REFUND_EARLY + (EVENT_REFUND_LATE − EVENT_REFUND_EARLY) × t',
+    'a raise of $X costs $X and adds X × raise share to the budget; a cut of $Y takes Y from the budget and refunds Y × refund share  [override O107]',
+  ].join('\n'),
+  constants: ['EVENT_RAISE_EARLY', 'EVENT_RAISE_LATE', 'EVENT_REFUND_EARLY', 'EVENT_REFUND_LATE'],
+  compute: ({ week }: { week: number }, c: Constants) => eventAdjustRates(calendarWeek(week), c),
+  boundaryCases: [
+    { input: { week: 41 }, expected: { raise: 0.9, refund: 0.85 }, note: 'the week after the commitment: 90¢ of effect per $1 raised, 85¢ back per $1 cut' },
+    { input: { week: 50 }, expected: (o) => Math.abs(o.raise - 0.4) < 1e-9 && Math.abs(o.refund - 0.2) < 1e-9, note: 'the week before the tentpole: 40¢ and 20¢' },
+    { input: { week: 40 }, expected: { raise: 0, refund: 0 }, note: 'the commitment week itself sets the budget; adjustments come after' },
+    { input: { week: 51 }, expected: { raise: 0, refund: 0 }, note: 'tentpole week: too late' },
+  ],
+});
+
 /** The promotion budget split into one build week's spend and the night's spend, in dollars. */
 export function promotionPlan(promotionDollars: number, c: Constants): { weekly: number; night: number } {
   const { commit, tentpole } = eventWeeks(c);
