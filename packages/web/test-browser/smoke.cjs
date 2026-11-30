@@ -1395,6 +1395,29 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 34. D131 J3: the hottest feud, the best match on paper and who can end are named apart, in Feuds and in Matchups.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 2 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice');
+    await page.click('#tab-feuds');
+    const tags = await page.$$eval('.fp-tags .badge', (els) => els.map((e) => e.textContent));
+    const qs = await page.textContent('#three-questions');
+    const strip = await page.textContent('#classic-strip');
+    await openBig(page);
+    const mq = await page.textContent('#matchups-questions');
+    check(tags.filter((t) => t === 'Hottest feud').length === 1 && tags.filter((t) => t === 'Best match on paper').length === 1 && tags.some((t) => /Can end/.test(t)) && /Hottest feud.*Best match on paper/.test(qs)
+      && !/save: \./.test(strip) && /Best match on paper: .*Hottest feud: .*Can end tonight: /.test(mq) && errors.length === 0,
+      `the hottest feud, the best match on paper and who can end are named apart (${mq.replace(/\s+/g, ' ').slice(0, 140)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);

@@ -1179,18 +1179,38 @@ function feudsFile(): HTMLElement {
   const saved = new Set((now === end ? eligible : fresh).slice(0, 2).map((x) => x.r.key));
   const list = (xs: typeof plans, withHeat: boolean) => xs.map((x, k) => [k ? ', ' : '', h('span', { class: 'cand' }, names(x)), withHeat && !blind() ? h('span', { class: 'note num' }, ` (heat ${heatText(classicOf(x)!.heatIn)} going in)`) : null]);
   const tonight = now === end;
+  // Three different questions (D131 J3): the hottest feud (the crowd's investment), the best match on paper (the booker's
+  // star forecast for a main event at the next big show) and who can end there.
+  const nextBig = (() => { let wk = now; while (wk <= end && !calendarWeek(wk).isBigShowWeek) wk++; return wk <= end ? wk : null; })();
+  const bigKind: Card['kind'] = nextBig === end ? 'tentpole' : 'big';
+  const paper = new Map(plans.map((x) => [x.r.key, pv ? ((f0) => (f0 ? forecastBout({ view: pv } as CardsDecision, bigKind, [x.r.a, x.r.b], 0, 6, f0.recommended)?.stars.mid ?? null : null))(forecastBout({ view: pv } as CardsDecision, bigKind, [x.r.a, x.r.b], 0, 6, 20)) : null] as const));
+  const live = plans.filter((x) => x.r.status !== 'hold');
+  const hottest = live.reduce<(typeof plans)[number] | null>((b, x) => (x.r.heat !== null && (!b || (x.r.heat ?? 0) > (b.r.heat ?? 0)) ? x : b), null);
+  const bestPaper = blind() ? null : live.reduce<(typeof plans)[number] | null>((b, x) => ((paper.get(x.r.key) ?? -1) > (b ? paper.get(b.r.key) ?? -1 : -1) ? x : b), null);
+  const endsAtNext = (x: (typeof plans)[number]) => nextBig !== null && x.path.find((p) => p.week === nextBig)?.canEnd === true;
+  const tags = (x: (typeof plans)[number]) => [
+    hottest === x ? h('span', { class: 'badge tag-hot', title: 'The feud the crowd is most invested in: it sells tickets, and a blowoff pays it off' }, 'Hottest feud') : null,
+    bestPaper === x ? h('span', { class: 'badge tag-paper', title: 'The booker\'s best star forecast for a main event at the next big show: what wins a rating' }, 'Best match on paper') : null,
+    endsAtNext(x) ? h('span', { class: 'badge ok tag-ends', title: 'Old enough to be blown off at the next big show' }, nextBig === now ? 'Can end tonight' : `Can end week ${calendarWeek(nextBig!).weekOfYear}`) : null,
+  ].filter(Boolean);
+  const questions = hottest || bestPaper ? h('p', { class: 'note three-questions', id: 'three-questions' },
+    hottest ? [h('b', {}, 'Hottest feud'), ` is the crowd's investment (${names(hottest)}). `] : null,
+    bestPaper ? [h('b', {}, 'Best match on paper'), ` is the booker's star forecast for a main event (${names(bestPaper)}). `] : null,
+    'Heat sells the house and is what a blowoff pays off; stars decide the rating goal. ', h('b', {}, 'Can end'), ' says who is old enough to be blown off.') : null;
   return h('div', { class: 'list feud-list' },
     h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${calendarWeek(end).weekOfYear}${tonight ? ' · this Saturday' : ''}`),
       eligible.length ? [
         h('p', { id: 'classic-eligible' }, tonight ? 'Can end tonight: ' : 'Can end there: ', list(tonight ? eligible : fresh, true), tonight || fresh.length ? '.' : 'none without going stale.'),
-        h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((x) => saved.has(x.r.key)), false), '.'),
-        stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : 'Stale by then'}: `, list(stale, false), tonight ? '. Tonight is its last chance to pay off.' : '. End it sooner, at a big show while it\'s fresh.') : null,
+        saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((x) => saved.has(x.r.key)), false), '.') : null,
+        stale.length ? h('p', { class: 'warn-line', id: 'classic-stale' }, `${tonight ? 'Stale, its heat draining' : 'Stale by then'}: `, stale.length > 3 && !tonight ? `${stale.length === eligible.length ? 'every running feud' : `${stale.length} feuds`}` : list(stale, false), tonight ? '. Tonight is its last chance to pay off.' : '. End them sooner, at a big show while they\'re fresh, or start new feuds for December.') : null,
       ] : h('p', { class: 'note' }, 'No running feud can be blown off there yet. A feud needs four completed weeks by then.')),
-    open, endedList,
-    plans.map(({ r, path }) => {
+    questions, open, endedList,
+    plans.map((x) => {
+      const { r, path } = x;
       const line = feudPlan(r, path, end, saved.has(r.key));
       return h('div', { class: 'item feud-plan' },
         h('div', { class: 'fp-head' }, pairFaces(r.a, r.b, 22), h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`)),
+        tags(x).length ? h('div', { class: 'row fp-tags' }, tags(x)) : null,
         h('p', { class: 'fp-meta num' },
           r.heat !== null ? [`heat ${heatText(r.heat)}`, r.prev !== null && r.heat - r.prev > 0.005 ? h('span', { class: 'good' }, ' ▲') : r.prev !== null && r.heat - r.prev < -0.005 ? h('span', { class: 'bad' }, ' ▼') : null, ' · '] : null,
           `${r.weeks} wk built · `, r.slot ? h('span', { class: 'good' }, `on this week's card: ${r.slot}`) : h('span', { class: officeOrCards() === 'cards' ? 'bad' : 'note' }, 'not booked yet')),
@@ -2197,7 +2217,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const before = m.prog ? feudGrade(m.hf.now) : 'new', after = feudGrade(m.hf.after);
         return h('span', { class: 'num' }, `${before} → ${after}`, m.hf.after > m.hf.now + 0.005 ? h('span', { class: 'good' }, ' ▲') : null);
       };
-      return h('div', { class: 'matchups' },
+      const hot = all.filter((m) => m.prog && m.hf).sort((p, q) => (q.hf!.now - p.hf!.now))[0];
+      const top = blind() ? null : all[0];
+      const canEnd = all.filter((m) => m.prog?.canBlowoff);
+      const explain = hot || top ? h('p', { class: 'note three-questions', id: 'matchups-questions' },
+        top ? [h('b', {}, 'Best match on paper: '), `${name(top.a)} vs ${name(top.b)} (${starRange(top.f)}). `] : null,
+        hot ? [h('b', {}, 'Hottest feud: '), `${name(hot.a)} vs ${name(hot.b)}${blind() ? '' : ` (heat ${hot.hf!.now.toFixed(2)})`}. `] : null,
+        base.kind !== 'loop' ? [h('b', {}, 'Can end tonight: '), canEnd.length ? canEnd.map((m) => `${name(m.a)} vs ${name(m.b)}`).join(', ') : 'none', '. '] : null,
+        top && hot && pairKeyOf(top.a, top.b) !== pairKeyOf(hot.a, hot.b) ? 'Stars win the rating; heat fills the house and is what a blowoff pays off.' : null) : null;
+      return h('div', { class: 'matchups' }, explain,
         simTable<MatchupRow>('matchups', shown, [
           { key: 'act', label: '', cell: (m) => {
             const on = chosenKey === pairKeyOf(m.a, m.b);
@@ -2207,7 +2235,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('span', { class: 'stack', style: 'gap: 0' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''))) },
           ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => starRange(m.f) }]),
           { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now, and after this week if booked here with a clean finish (this card only), by the booker\'s estimate', cls: 'r', sort: (p, q) => (blind() ? (p.prog ? p.hf?.now ?? 0 : 0) - (q.prog ? q.hf?.now ?? 0 : 0) : (p.hf?.after ?? 0) - (q.hf?.after ?? 0)), cell: heatCell },
-          { key: 'feud', label: 'Feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Can end tonight') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
+          { key: 'feud', label: 'Feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
           { key: 'fresh', label: 'Fresh', cls: 'wide-only', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) },
           { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
         ], {
