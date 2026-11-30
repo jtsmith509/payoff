@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, autoWeek, bookingWarnings, pairKey, startRoadToDecember, stepWeek, type BookerView, type CheckedBout, type WeekAnswers } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, autoWeek, bookingWarnings, startRoadToDecember, stepWeek, type BookerView, type CheckedBout, type WeekAnswers } from '../src';
 
 const C = loadPinnedConstants();
 
@@ -32,25 +32,27 @@ describe('the booker\'s booking warnings', () => {
     expect(bookingWarnings(view, 'loop', bouts, C).filter((w) => w.kind !== 'refusal-risk')).toEqual([]);
   });
 
-  it('flags two of a side, a soft blowoff, a short main event and the same town twice', () => {
+  it('flags two of a side, a soft blowoff and a short main event', () => {
     const bouts: CheckedBout[] = [
       { wrestlers: [faces[0]!.id, faces[1]!.id], plannedWinner: faces[0]!.id, finish: 'dq', minutes: 12, blowoff: true },
       { wrestlers: fh(2), plannedWinner: heels[2]!.id, finish: 'dq', minutes: 18 },
     ];
-    const ws = bookingWarnings(view, 'tentpole', bouts, C, new Set([pairKey(...fh(2))]));
+    const ws = bookingWarnings(view, 'tentpole', bouts, C);
     const kinds = ws.map((w) => w.kind).sort();
-    expect(kinds).toEqual(['main-short', 'same-side', 'same-town', 'soft-blowoff']);
+    expect(kinds).toEqual(['main-short', 'same-side', 'soft-blowoff']);
     expect(ws.find((w) => w.kind === 'soft-blowoff')!.text).toMatch(/30% of what a clean one would/);
     expect(ws.find((w) => w.kind === 'main-short')!.text).toMatch(/\(12 min\) runs shorter than the opener \(18 min\)/);
   });
 
-  it('warns when a wrestler whose record says he won\'t do business is booked to lose a big match, unless it\'s a DQ', () => {
-    const risky = view.roster.find((r) => r.doBusiness < 40);
+  it('warns, by his record\'s band and never its number, when a wrestler with trouble doing business is booked to lose a big match', () => {
+    const risky = view.roster.find((r) => r.doBusiness < C.RELIABILITY_BAND_LOW);
     if (!risky) return;
     const other = view.roster.find((r) => r.id !== risky.id && r.alignment !== risky.alignment)!;
     const bout: CheckedBout = { wrestlers: [risky.id, other.id], plannedWinner: other.id, finish: 'clean', minutes: 20 };
-    expect(bookingWarnings(view, 'big', [bout], C).map((w) => w.kind)).toContain('refusal-risk');
-    expect(bookingWarnings(view, 'big', [{ ...bout, finish: 'dq' }], C).map((w) => w.kind)).not.toContain('refusal-risk');
+    const warn = bookingWarnings(view, 'big', [bout], C).find((w) => w.kind === 'refusal-risk')!;
+    expect(warn.text).toMatch(/record says trouble/);
+    expect(warn.text).not.toMatch(/\d/);
+    expect(bookingWarnings(view, 'big', [{ ...bout, finish: 'dq' }], C).find((w) => w.kind === 'refusal-risk')!.text).toMatch(/even on a DQ/);
     expect(bookingWarnings(view, 'big', [{ ...bout, plannedWinner: risky.id }], C).map((w) => w.kind)).not.toContain('refusal-risk');
   });
 });

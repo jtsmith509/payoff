@@ -307,7 +307,8 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
   // keeps the least-over card he found. Dropping one promo can change nothing (he books the other feuds instead), so a
   // round that doesn't help yet still carries on.
   const set = new Set(keptSegments(card.segments, slots));
-  const unset = (card.segments ?? []).filter((x) => !set.has(x)).map((x) => [x.wrestlerId, ...(x.targetId ? [x.targetId] : [])]);
+  // Each candidate leaves out one wrestler from a promo not yet set: dropping either participant drops the promo.
+  const unset = [...new Set((card.segments ?? []).filter((x) => !set.has(x)).flatMap((x) => [x.wrestlerId, ...(x.targetId ? [x.targetId] : [])]))].map((w) => [w]);
   const over = (a: ReturnType<typeof attempt>) => a.total - a.room;
   const avoid = new Set<string>();
   for (let round = 0; round < unset.length && over(best) > 0; round++) {

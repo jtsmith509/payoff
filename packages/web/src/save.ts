@@ -4,6 +4,7 @@
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */
 import type { BoutPlan } from '@payoff/engine';
+import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import type { WeekReport } from './report';
 
@@ -11,9 +12,9 @@ import type { WeekReport } from './report';
 export interface Draft { key: string; week: number; value: unknown }
 /** `answersWeek`: the absolute week this week's answers (and draft) belong to; they apply only to that week (I114). */
 /** A card being built bout by bout, saved for its week (I120): the slots, the slot being booked, how he's picking. */
-export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string } }
+export interface SavedBuildCard { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; /** The length text typed for a slot, kept when it isn't a valid length (I121). */ typed?: { slot: number; text: string }; /** The next-step choice was showing (I126). */ choose?: boolean }
 export interface SavedBuild { week: number; /** The card open when it was saved (D126 F2). */ tab?: 'loop' | 'big'; /** The big Saturday's builder was opened this week (D126 F1). */ started?: boolean; loop?: SavedBuildCard; big?: SavedBuildCard }
-export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild }
+export interface Save { v: 2; engine: string; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
@@ -82,10 +83,11 @@ function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: bo
     if (c === undefined) return undefined;
     const ok = isObj(c) && isArr(c.slots) && c.slots.length >= 1 && c.slots.length <= 20 && isInt(c.active) && c.active >= 0 && c.active < c.slots.length
       && (c.pick === 'feuds' || c.pick === 'wrestlers') && c.slots.every(slotOk)
-      && (c.typed === undefined || (isObj(c.typed) && isInt(c.typed.slot) && isStr(c.typed.text) && c.typed.text.length <= 12));
+      && (c.choose === undefined || typeof c.choose === 'boolean');
     if (!ok) { damaged = true; return undefined; }
-    const typed = c.typed as SavedBuildCard['typed'];
-    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}) };
+    // Typed text is a convenience: when it doesn't fit (too long, the wrong shape), only it is dropped, never the card (I126).
+    const typed = isObj(c.typed) && isInt(c.typed.slot) && isStr(c.typed.text) && c.typed.text.length <= 40 ? c.typed as SavedBuildCard['typed'] : undefined;
+    return { slots: (c.slots as Array<Record<string, unknown> | null>).map((s) => (s === null ? null : { ...s, ...(s.minutes === null ? { minutes: Number.NaN } : {}) } as BoutPlan)), active: c.active as number, pick: c.pick as SavedBuildCard['pick'], ...(typed ? { typed } : {}), ...(c.choose === true ? { choose: true } : {}) };
   };
   const loop = card(b.loop), big = card(b.big);
   const tab = b.tab === 'loop' || b.tab === 'big' ? { tab: b.tab as 'loop' | 'big' } : {};
@@ -123,6 +125,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? draft as unknown as Draft : null,
       ...(built.build ? { build: built.build } : {}),
+      ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
       ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {

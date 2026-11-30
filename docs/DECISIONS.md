@@ -1710,3 +1710,30 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Phone:* the forecast tables drop the Hall column and the "full" note under 520 px, so the gate column fits.
 - *Still to come from D125:* trend charts in the Books, the card-level crowd and gate projection, and the Feuds and Roster boards.
 - *Tests:* browser checks 72 → 73 (the review after a week with a long main event: crowds against the forecast, the reason, the takeaway). The Approve-and-run check now expects the review at the Office step.
+
+**I126. The fifth review (Codex, on commit 3d202dd).** The simulation is unchanged: every fix is in the read-only forecasts, the warnings or the page. The engine stays 0.15.0.
+- *P1, approval could replace a locked bout:* the in-place refresh after a lineup edit enabled approval while the other card was still being built, so "Approve and review" submitted the stock card. One rule, `approvalBlocked` (no card over its time or with a flagged length, and no card being built), now drives the render, the in-place refresh, and both submit handlers. A forced click submits nothing.
+- *P2-1, an invalid length erased a saved card:* typed text that doesn't fit (too long, the wrong shape) is dropped on its own, never the card, and text up to 40 characters is kept. The next-step choice is saved with the build.
+- *P2-2, the preview differed from the hand-off:* `planHandoff` plans both cards with every check (flagged lengths, the running time, completion, the engine's own checks) and changes nothing. The preview and "Complete my card and delegate" both use it. The preview lists each bout's winner, finish and minutes, and the promos that will be dropped. It refreshes as a length is typed, and shows why nothing can be handed off when the plan fails.
+- *P2-3, the calendar:* on a big-show week the loop skips Saturday's town. `priceForecast` takes the week's scheduled loop towns (from `weekNights`), and its test now requires the forecast towns to match the scheduled shows exactly. The same-town warning described a booking the calendar never makes, so it is gone.
+- *P2-4, the bout forecast on main events:* without an explicit allocation the forecast now uses the engine's position-weighted shares (`defaultAllocation`), not even ones. It adds two spreads: a big show's wider one, and the error the booker's heat estimate carries, which grows with the feud's exponent (§1.6). Overrunning stamina adds a little more.
+  - Refitted on territories 1–12: `TYPICAL_WORK_FACTOR` 0.99, `WORK_SPREAD` 0.06, `WORK_SPREAD_BIG` 0.09, `OVERRUN_SPREAD` 0.003.
+  - Checked on held-out territories 13–24: overall bias +0.04★ and 80% inside; main events 75%, Saturday 87%, tentpole 82%, overlong bouts 86%.
+  - `forecast.test` now asserts each group on the held-out territories (|bias| < 0.12★, coverage 70–94%), long-bout coverage included.
+  - Road to December never changes the production dial, so there is no dial group to test.
+- *P2-5, the feud call against the forecast:* both calls and the forecast use one set of the pair's bookings (the other card's bouts, this one, any promo). Each shows the estimated heat before and after; "spends N% of its heat" described the hidden exponent and is gone. At the tentpole the advice is "the 4★ goal needs a blowoff tonight", or a second shot at it when another feud already ends.
+- *The week in review:*
+  - The forecasts the player approved are kept in the save as decisions are made (`Save.forecast`), taken before Play ahead runs, and used when the week is applied. Changing the price before Play ahead, or reloading after approval, no longer loses or swaps them. A week without one reads "No forecast saved for this week."
+  - Pairings are judged on the critic's scale (D99 keeps the official grade for the final verdict). The booker's range is widened by the critic's error over the nights, at the quarter-star precision shown.
+  - Results group by the wrestlers who actually worked, so a substitute isn't set against the booked pair's forecast.
+  - A broken finish or a long bout names its nights. A single result outside the range is "worth watching", not a verdict.
+  - A full house above a bounded forecast reads ▲ above.
+  - A price change is suggested only when the office's forecast says the take across the loop would rise. A sell-out alone is not enough.
+- *Information rules:* the refusal warning uses the public record's band ("trouble", O89), never the number, and still warns on a DQ, where the stakes are lower. The results' "ran long" note is qualitative; its minute count came from true Physicality. The payoff share read from the books stays.
+- *Lower priority:*
+  - The sold-out figure is "an uncertain floor", the weekly total is a "Planning range", and a big week says "loop only, Saturday not included" beside it.
+  - The same-side warning gives the real multipliers.
+  - The promo search tries dropping either participant on its own. Codex's territory 20, week 47 card now completes at six bouts, and a test checks it.
+  - Focus returns to the chosen feud after "Change feud". A key press clears a pointer pick that didn't change the selection.
+  - The builder's minutes field has its own error description, lineup warnings are announced, and the review's verdict column is named.
+- *Tests:* engine 930 (the held-out forecast check by group, the scheduled-town match, the promo search, the warning band). Web save tests cover typed text and the saved choice. Browser checks 73 → 78: a loop edit can't open approval while Saturday is building, and a forced approval submits nothing; the preview follows typing and matches the submission; over-long typed text survives a reload; the price charged after Play ahead is the one reviewed, and a big week forecasts only the scheduled towns; the approved forecasts survive a reload.

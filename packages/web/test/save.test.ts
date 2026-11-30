@@ -75,7 +75,6 @@ describe('checking a save', () => {
       { ...good, slots: [{ wrestlers: ['C0001'] }, null, null, null] },
       { ...good, slots: [{ wrestlers: ['C0001', 'C0002'], finish: 'pin' }, null, null, null] },
       { ...good, slots: [{ wrestlers: ['C0001', 'C0002'], minutesBy: 'someone' }, null, null, null] },
-      { ...good, typed: { slot: 0.5, text: 'x' } },
     ];
     for (const loop of damaged) {
       const d = whole(); d.build = { week: wk, loop, big: good };
@@ -85,6 +84,17 @@ describe('checking a save', () => {
       expect(r.build?.big).toBeDefined();
       expect(droppedNotice(r.dropped!)).toMatch(/card you were building couldn't be restored/);
     }
+    // Typed text that doesn't fit (too long, the wrong shape) is dropped on its own: the card and its slots are kept (I126).
+    for (const typed of [{ slot: 0.5, text: 'x' }, { slot: 0, text: '1234567890123'.repeat(4) }]) {
+      const t = whole(); t.build = { week: wk, loop: { ...good, typed, choose: true } };
+      const r = checkSave(t, id) as Exclude<ReturnType<typeof checkSave>, string>;
+      expect(r.build?.loop?.slots).toHaveLength(4);
+      expect(r.build?.loop?.typed).toBeUndefined();
+      expect(r.build?.loop?.choose).toBe(true);
+      expect(r.dropped).toBeUndefined();
+    }
+    const long = whole(); long.build = { week: wk, loop: { ...good, typed: { slot: 0, text: '1234567890123' } } };
+    expect((checkSave(long, id) as Exclude<ReturnType<typeof checkSave>, string>).build?.loop?.typed?.text).toBe('1234567890123');
     const old = whole(); old.build = { week: wk - 1, loop: good };
     const o = checkSave(old, id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(o.build).toBeUndefined();
