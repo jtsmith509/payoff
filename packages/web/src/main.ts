@@ -14,7 +14,7 @@ import {
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, droppedNotice, saveInfo, type Difficulty, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkSave, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { backUp, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, writeSlot, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
@@ -52,7 +52,10 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
   { id: 'hard', title: 'Hard · gut feel', description: 'No projections. Letter grades, the booker\'s words, and the results after the fact: you judge the cards and the price yourself.' },
 ];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
-const setup: { scenarioId: string; seedText: string; difficulty: Difficulty } = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard' };
+const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
+const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
+const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean } = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY) };
 /** This run's difficulty (D128 H3). */
 const level = (): Difficulty => game?.difficulty ?? 'standard';
 /** Hard: no projected numbers anywhere. */
@@ -489,7 +492,7 @@ function newGame(seed: number): void {
     try {
       const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
       const { world, scenario } = startRoadToDecember(identity, C);
-      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide ? { guide: { step: 'price' as const } } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       { const old = readAuto(); if (old) backUp(old); }
       savedWeek = world.week;
       try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
@@ -671,6 +674,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const g = game!;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers }];
+  if (g.guide && g.guide.step !== 'price' && g.guide.step !== 'result') g.guide = { step: 'result' };
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
   const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
@@ -717,6 +721,8 @@ function render(): void {
   focusDesk = false;
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
+  // The guide's control is outlined on every render, before any early return (D132 K2).
+  { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
   if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; el?.focus(); if (el) return; }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const dlg = h('dialog', { class: `file-dialog${dialogFor.kind === 'board' ? ' board-dialog' : ''}`, id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
@@ -927,7 +933,10 @@ function setupScreen(): HTMLElement[] {
             h('div', { class: 'difficulty-list', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `difficulty-item${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}` },
               h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; render(); } }),
               h('span', {}, h('b', {}, x.title), h('span', { class: 'note' }, ` · ${x.description}`)))),
-              h('p', { class: 'note' }, 'Fixed for the run. The simulation is the same at every level; only what the office shows you changes.')))),
+              h('p', { class: 'note' }, 'Fixed for the run. The simulation is the same at every level; only what the office shows you changes.'))),
+          h('fieldset', { class: 'setting' }, h('legend', { class: 'label' }, 'First week'),
+            h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
+              h('span', {}, h('b', {}, 'Show me around my first week'), h('span', { class: 'note' }, ' · a short guide: set the price, book one main event\'s winner and finish, let the booker do the rest, and read the result. You can skip it at any step.'))))),
         h('div', { class: 'setup-actions' },
           h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back'),
           h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario', ic('forward'))))))];
@@ -1655,7 +1664,78 @@ function desk(): HTMLElement {
   else if (s.kind === 'error') body = errorPanel(s.message);
   else body = decisionPanel(s.decision);
   // Built after the body, which creates this decision's draft.
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, body, s.kind === 'decision' ? delegationBox() : playAheadBox());
+  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, guideCoach(), body, s.kind === 'decision' ? delegationBox() : playAheadBox());
+}
+
+/** Move the guide on from `from` to `to`, if that's where it is (D132 K2). */
+function guideTo(from: GuideStep, to: GuideStep): void {
+  if (game?.guide?.step === from) game.guide = { step: to };
+}
+/** End the guide, finished or skipped; it isn't offered again by default. */
+function guideEnd(): void {
+  if (game) delete game.guide;
+  setFlag(GUIDE_KEY);
+  setup.guide = false;
+  save(); render();
+}
+/** Open the loop main event the booker picked, with his length set, for the player to choose its winner and finish. */
+function guideBookMain(): void {
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
+  const main = step.decision.proposal.loop.matches.at(-1)!;
+  const n = step.decision.proposal.loop.matches.length;
+  builds.loop = { slots: [{ wrestlers: [main.wrestlers[0], main.wrestlers[1]], minutes: main.minutes, minutesBy: 'booker' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
+  builds.started = true;
+  cardTab = 'loop';
+  guideTo('book', 'details');
+  focusAfter = 'step-winner';
+  save(); render();
+}
+/** The element the guide's current step is about, outlined on the page. */
+function guideTarget(): string | null {
+  const st = game?.guide?.step;
+  if (!st || step?.kind !== 'decision' && st !== 'finish') return null;
+  if (st === 'price') return 'price';
+  if (st === 'book') return 'guide-book';
+  if (st === 'details') return document.querySelector('#step-winner:not(.done)') ? 'step-winner' : document.querySelector('#step-finish:not(.done)') ? 'step-finish' : 'lock-bout';
+  if (st === 'finish') return document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : document.getElementById('run-booker') && !document.getElementById('approve-run')?.offsetParent ? 'run-booker' : 'approve-run';
+  return 'week-headline';
+}
+/**
+ * The first-week guide (D132 K2): one short card at the head of the desk for each step, with the control it's about
+ * outlined. On Easy each step also says why the recommended choice works. Skippable at any step.
+ */
+function guideCoach(): HTMLElement | null {
+  const g = game?.guide;
+  if (!g || !step) return null;
+  const easy = level() === 'easy';
+  const at = step.kind === 'decision' ? step.decision.kind : null;
+  let title: string, text: string, why = '', action: HTMLElement | null = null;
+  if (g.step === 'price' && at === 'owner') {
+    title = 'Step 1 of 4 · The office';
+    text = 'Your office suggests a ticket price. A higher price earns more per seat but draws fewer people. Keep the office\'s price, and the December budget it suggests, then confirm.';
+    why = 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
+  } else if (g.step === 'book' && at === 'cards') {
+    const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
+    title = 'Step 2 of 4 · Your main event';
+    text = `Your booker has picked ${main ? `${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])}` : 'a main event'} to headline the loop. You decide who wins and how.`;
+    why = 'The main event draws the crowd and carries the most production, so it\'s where your choices move the most.';
+    action = h('button', { class: 'primary', id: 'guide-book', onclick: guideBookMain }, 'Choose its winner and finish');
+  } else if (g.step === 'details' && at === 'cards') {
+    title = 'Step 2 of 4 · Winner and finish';
+    text = 'Pick a winner, then a finish. Each option shows what it does: the win moves star power to the winner; a clean finish settles a feud, while a dirty one or a disqualification keeps it building. The length is the booker\'s. Then lock the bout.';
+    why = 'The booker\'s calls are marked. He usually puts the bigger draw over, and a dirty finish keeps a young feud\'s heat building toward a blowoff later.';
+  } else if (g.step === 'finish' && at === 'cards') {
+    title = 'Step 3 of 4 · Let the booker do the rest';
+    text = 'That\'s your main event. Let the booker finish the card around it, then run the week.';
+    why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
+  } else if (g.step === 'result' && at === 'owner') {
+    title = 'Step 4 of 4 · How it went';
+    text = 'The headline sums up your week; "The week\'s numbers" has the detail. That\'s the weekly loop: the office, the cards, the run. From here it\'s yours. The Feuds tab plans each feud toward the Winter Classic.';
+    action = h('button', { class: 'primary', id: 'guide-done', onclick: guideEnd }, 'Got it');
+  } else return null;
+  return h('aside', { class: 'coach', id: 'guide-coach', 'aria-label': 'Guide' },
+    h('div', { class: 'row coach-head' }, h('b', {}, title), h('button', { class: 'link', id: 'guide-skip', onclick: guideEnd }, 'Skip the guide')),
+    h('p', {}, text), easy && why ? h('p', { class: 'note coach-why' }, h('b', {}, 'Why: '), why) : null, action);
 }
 
 const NO_PLAN: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
@@ -1964,7 +2044,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           h('span', { class: 'help' }, 'Sells the night, up to a full house. A big promise sets a big expectation.')),
         h('div', { class: 'form-row' }, h('span', { class: 'label' }, 'Committed'), h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite' }, totalLine()), h('span', { class: 'help num' }, `Cash on hand ${dollars(v.cash)}`)),
       ] : eventAdjustRates(v.calendar, C).raise > 0 ? budgetAdjustSection(v, o, set, refreshBudget) : null),
-    h('div', { class: 'row form-actions' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })) }, 'Confirm and review cards'),
+    h('div', { class: 'row form-actions' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Confirm and review cards'),
       h('button', { class: 'ghost', id: 'reset-owner', onclick: () => { game!.draft = null; save(); render(); } }, 'Reset to the suggestions')));
 }
 
@@ -2527,6 +2607,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const completeFirst = lockedCount > 0;
     const lock = () => {
       if (whyNot()) return;
+      guideTo('details', 'finish');
       b.slots[b.active] = { ...b.slots[b.active]!, locked: true };
       b.problems = []; b.fixes = [];
       const next = b.slots.findIndex((s) => !s?.locked);
@@ -2629,6 +2710,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             set(suggestBout(assist, with_, b.active, C) ?? mine);
           } }, 'Use the booker\'s length') : null,
           program?.canBlowoff ? ((adv) => h('fieldset', { class: 'feud-call', id: 'feud-call' }, h('legend', {}, 'This feud'),
+            flag(BLOWOFF_KEY) ? null : h('p', { class: 'note glossary', id: 'blowoff-explain' }, h('b', {}, 'Blowoff: '), 'the match that ends a feud. The heat the two have built pays off in the crowd and the rating, and the feud is over. Continue it, and the heat keeps building toward a bigger night. ',
+              h('button', { class: 'link', id: 'blowoff-got-it', onclick: () => { setFlag(BLOWOFF_KEY); render(); } }, 'Got it')),
             h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-continue', checked: cur.blowoffBy === 'owner' && cur.blowoff !== true, onchange: () => set({ ...live(), blowoff: false, blowoffBy: 'owner' }) }), ' Continue the feud',
               adv && !adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-continue' }, feudCost()?.cont ?? '')),

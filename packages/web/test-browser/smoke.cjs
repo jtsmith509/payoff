@@ -14,13 +14,21 @@ const PAGE = 'file://' + path.join(__dirname, '..', 'dist', 'payoff-preview.html
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
-async function fresh(browser, init) {
+async function fresh(browser, init, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(PAGE);
+  // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a
+  // newcomer. Set after the first load, then reloaded: storage written by an init script at document start can be lost
+  // on a later reload of a file:// page.
+  if (!opts.newcomer) {
+    const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); return true; } catch { return false; } });
+    if (set) await page.reload();
+  }
   return { ctx, page, errors };
 }
 const title = (page) => page.textContent('#desk-title');
@@ -1540,6 +1548,82 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const oldRow = await page.textContent('#slot-auto');
     const restart = !!(await page.$('#restart-auto'));
     check(/before decisions were recorded/.test(oldRow) && restart && errors.length === 0, 'a save made before decisions were recorded is kept, exportable, with Start again with these settings');
+    await ctx.close();
+  }
+
+  // 38. D132 K2: a newcomer's first week is guided: the office's price, the main event's winner and finish, the booker
+  // finishes the card, then the result. Each step outlines its control; on Easy each says why. Skip ends it at any step,
+  // and New Game doesn't offer it again.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await page.click('#new-game');
+    const offered = await page.$eval('#guide-on', (c) => c.checked);
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const s1 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#price', (e) => e.classList.contains('coach-target')) };
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    const s2 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#guide-book', (e) => e.classList.contains('coach-target')) };
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    const s3 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#step-winner', (e) => e.classList.contains('coach-target')), title: await page.textContent('#bout-title') };
+    await pickDetails(page);
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.waitForSelector('#guide-coach');
+    const s4 = { text: await page.textContent('#guide-coach'), target: await page.$eval('.coach-target', (e) => e.id).catch(() => null) };
+    await page.click('#' + s4.target);
+    await runCards(page);
+    await page.waitForSelector('#guide-done', { timeout: 60000 });
+    const s5 = { text: await page.textContent('#guide-coach'), target: await page.$eval('#week-headline', (e) => e.classList.contains('coach-target')) };
+    await page.click('#guide-done');
+    const gone = !(await page.$('#guide-coach'));
+    const flagged = await page.evaluate(() => localStorage.getItem('payoff-guide-done'));
+    check(offered && /Step 1 of 4/.test(s1.text) && /Why:/.test(s1.text) && s1.target
+      && /Step 2 of 4 · Your main event/.test(s2.text) && s2.target
+      && /Winner and finish/.test(s3.text) && /Why:/.test(s3.text) && s3.target && s3.title === 'Main event'
+      && /Step 3 of 4/.test(s4.text) && /^(complete-rest|complete-card|run-booker|approve-run)$/.test(s4.target ?? '')
+      && /Step 4 of 4/.test(s5.text) && s5.target && gone && flagged === '1' && errors.length === 0,
+      `a newcomer's first week is guided step by step with the control outlined, and says why on Easy (${s4.target}; ${errors.join('; ')})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await newRun(page);
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    const noWhy = !/Why:/.test(await page.textContent('#guide-coach'));
+    await page.click('#guide-skip');
+    const gone = !(await page.$('#guide-coach'));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run');
+    const stillGone = !(await page.$('#guide-coach'));
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    const offeredAgain = await page.$eval('#guide-on', (c) => c.checked);
+    check(noWhy && gone && stillGone && !offeredAgain && errors.length === 0, 'Skip ends the guide at any step, Standard leaves out the whys, and New Game stops offering it');
+    await ctx.close();
+  }
+  // The first feud call a newcomer meets explains "blowoff" once; Got it puts it away for good.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => { try { localStorage.setItem('payoff-guide-done', '1'); } catch { /* none */ } }, { newcomer: true });
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    await openBig(page);
+    const feud = await page.$$eval('#matchups tbody tr', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('button[id^="match-"]')?.id);
+    await page.click('#' + feud);
+    await page.waitForSelector('#feud-call');
+    const note = await page.textContent('#blowoff-explain');
+    await page.click('#blowoff-got-it');
+    const gone = !(await page.$('#blowoff-explain')) && !!(await page.$('#feud-call'));
+    check(/Blowoff: the match that ends a feud/.test(note) && gone && errors.length === 0, `"blowoff" is explained at the first feud call, once (${note.trim().slice(0, 60)})`);
     await ctx.close();
   }
 
