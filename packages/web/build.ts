@@ -1,6 +1,7 @@
 /**
  * Builds the playable owner prototype into one self-contained page body (D113): the engine, constants and UI bundled
- * by esbuild and inlined after the page's styles. The Artifact publisher wraps it in the document skeleton.
+ * by esbuild and inlined after the page's styles, and the three typefaces inlined as fonts (I146), so the page makes no
+ * request to a font service and works offline. The Artifact publisher wraps it in the document skeleton.
  *
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
@@ -21,8 +22,29 @@ const out = await build({
   legalComments: 'none',
 });
 const js = out.outputFiles[0]!.text.replace(/<\/script/gi, '<\\/script');
+/**
+ * The typefaces, from Fontsource's packages (SIL Open Font License 1.1; credited in the game and in LICENSE): the Latin
+ * subset of each weight the page uses, inlined as WOFF2. Characters outside it fall back to the system's fonts.
+ */
+const FONTS: ReadonlyArray<{ pkg: string; family: string; weights: number[] }> = [
+  { pkg: 'big-shoulders-display', family: 'Big Shoulders Display', weights: [700, 800] },
+  { pkg: 'public-sans', family: 'Public Sans', weights: [400, 500, 600, 700] },
+  { pkg: 'ibm-plex-mono', family: 'IBM Plex Mono', weights: [400, 600] },
+];
+const fontDir = (pkg: string) => join(here, 'node_modules/@fontsource', pkg);
+const fontFaces = FONTS.flatMap(({ pkg, family, weights }) => {
+  const range = (JSON.parse(readFileSync(join(fontDir(pkg), 'unicode.json'), 'utf8')) as Record<string, string>).latin!;
+  return weights.map((w) => {
+    const data = readFileSync(join(fontDir(pkg), 'files', `${pkg}-latin-${w}-normal.woff2`)).toString('base64');
+    return `@font-face{font-family:'${family}';font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${data}) format('woff2');unicode-range:${range}}`;
+  });
+}).join('\n');
 const shell = readFileSync(join(here, 'src/page.html'), 'utf8');
-const page = shell.replace('<!-- SCRIPT -->', () => `<script>${js}</script>`);
+if (!shell.includes('/* FONTS */')) throw new Error('page.html has no /* FONTS */ marker');
+// Each typeface's copyright notice and licence travel with it, as the OFL asks: inert text at the end of the page.
+const licences = FONTS.map(({ pkg, family }) => `${family}\n\n${readFileSync(join(fontDir(pkg), 'LICENSE'), 'utf8').trim()}`).join('\n\n----\n\n').replace(/<\//g, '<\\/');
+const page = shell.replace('/* FONTS */', () => fontFaces).replace('<!-- SCRIPT -->', () => `<script>${js}</script>`)
+  + `\n<script type="text/plain" id="font-licences">\n${licences}\n</script>\n`;
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
 // A standalone copy for opening the build locally: the publisher adds the document skeleton and viewport; this does the same.

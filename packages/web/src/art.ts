@@ -295,13 +295,13 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
     + `<rect width="200" height="110" fill="url(#${pat})" opacity=".22"/></svg>`;
 }
 
-// ---- the Winter Classic's show art (D131 J5) ---------------------------------------------------
+// ---- the Lamplight Classic's show art (D131 J5) ---------------------------------------------------
 
 export interface PosterInfo {
   /** "HARBOR CITY WRESTLING" and the crest's initials. */
   promotion: string;
   short: string;
-  /** "Harbor City", "Winter Classic" (the event's name split at the home town). */
+  /** "Harbor City", "Lamplight Classic" (the event's name split at the home town). */
   town: string;
   event: string;
   /** "Saturday, December · week 51" and "4,000 seats". */
@@ -339,7 +339,7 @@ const halftone = (id: string) => `<defs><pattern id="${id}" width="7" height="7"
 const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800"';
 
 /**
- * The Winter Classic's poster (D131 J5): a two-colour letterpress fight poster in navy and oxblood on newsprint, the
+ * The Lamplight Classic's poster (D131 J5): a two-colour letterpress fight poster in navy and oxblood on newsprint, the
  * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
  * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.
  */

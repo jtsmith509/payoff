@@ -138,8 +138,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // D128 H1: the takeover introduces the promotion; the masthead carries its crest and name.
     const intro = await page.textContent('#intro');
     const head = await page.textContent('.masthead .brand');
-    check(/You've taken over Harbor City Wrestling/.test(intro) && /since 1946/.test(intro) && /Winter Classic/.test(intro) && /HCW/.test(head) && /Harbor City Wrestling/.test(head),
-      `the takeover introduces Harbor City Wrestling and the Winter Classic; the masthead shows HCW (${head.trim()})`);
+    check(/You've taken over Harbor City Wrestling/.test(intro) && /since 1946/.test(intro) && /Lamplight Classic/.test(intro) && /HCW/.test(head) && /Harbor City Wrestling/.test(head),
+      `the takeover introduces Harbor City Wrestling and the Lamplight Classic; the masthead shows HCW (${head.trim()})`);
     await page.click('#intro-close');
     check(!(await page.$('#intro')), 'the introduction can be dismissed');
     // D128 H2: the Office keeps a one-line talent summary; signing and releasing happen on the Talent screen.
@@ -330,23 +330,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 47);
     const cal = await page.textContent('aside');
-    // D128 H5: a month grid, Monday to Sunday, with the big Saturdays and the Winter Classic marked; a cell opens its week.
+    // D128 H5: a month grid, Monday to Sunday, with the big Saturdays and the Lamplight Classic marked; a cell opens its week.
     const grid = { months: await page.$$eval('#calendar-grid .cal-month h4', (els) => els.map((e) => e.textContent)), cols: await page.$$eval('#calendar-grid .cal-month:first-child thead th', (els) => els.map((e) => e.textContent)),
       big: await page.$$eval('#calendar-grid .cal-day.big', (els) => els.length), classic: await page.$$eval('#calendar-grid .cal-day.classic', (els) => els.length), played: await page.$$eval('#calendar-grid .cal-day.played', (els) => els.length) };
-    check(/Week 47/.test(cal) && /Winter Classic/.test(cal) && grid.months.join() === 'Oct,Nov,Dec' && grid.cols.join() === 'Wk,Mo,Tu,We,Th,Fr,Sa,Su' && grid.big === 2 && grid.classic === 1 && grid.played > 0,
-      `the Calendar is the first file: a month grid with the big shows and the Winter Classic (${JSON.stringify(grid)})`);
+    check(/Week 47/.test(cal) && /Lamplight Classic/.test(cal) && grid.months.join() === 'Oct,Nov,Dec' && grid.cols.join() === 'Wk,Mo,Tu,We,Th,Fr,Sa,Su' && grid.big === 2 && grid.classic === 1 && grid.played > 0,
+      `the Calendar is the first file: a month grid with the big shows and the Lamplight Classic (${JSON.stringify(grid)})`);
     await page.click('#cal-row-43 .cal-day.big button');
     const wk43 = await page.textContent('#cal-detail');
     await page.click('#open-calendar-board');
     await page.waitForSelector('#calendar-board');
     const wide = await page.textContent('#calendar-board .cal-day.classic');
-    check(/Week 43/.test(wk43) && /Harbor City/.test(wk43) && /Back to this week/.test(wk43) && /Winter Classic/.test(wide),
-      `a played big Saturday opens its week's results; the full calendar names the Winter Classic (${wk43.slice(0, 60)} | ${wide.trim()})`);
+    check(/Week 43/.test(wk43) && /Harbor City/.test(wk43) && /Back to this week/.test(wk43) && /Lamplight Classic/.test(wide),
+      `a played big Saturday opens its week's results; the full calendar names the Lamplight Classic (${wk43.slice(0, 60)} | ${wide.trim()})`);
     await page.keyboard.press('Escape');
     await page.click('#cal-back');
     await page.click('#tab-feuds');
     const at47 = await page.textContent('aside');
-    check(/Harbor City Winter Classic · week 51/.test(at47) && /Booker: /.test(at47) && !/No read yet/.test(at47), 'week 47: the Feuds file leads with the Winter Classic\'s candidates and a plan for each feud');
+    check(/Harbor City Lamplight Classic · week 51/.test(at47) && /Booker: /.test(at47) && !/No read yet/.test(at47), 'week 47: the Feuds file leads with the Lamplight Classic\'s candidates and a plan for each feud');
     await ctx.close();
   }
   {
@@ -357,7 +357,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const items = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
     const row = items.find((t) => /Grim Spectre vs \S+ Mike Zeller|Mike Zeller vs The Grim Spectre/.test(t)) ?? '';
-    check(/2\d wk built/.test(row) && /Booker: .*(Winter Classic)/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
+    check(/2\d wk built/.test(row) && /Booker: .*(Lamplight Classic)/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t)) ?? '';
     check(/Real name Otis Jansen/.test(roster), `week 51, territory 24: the Roster file bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
@@ -471,7 +471,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForTimeout(400); // let the desk's entrance animation finish
     // With the builder showing, its own bar is the sticky one; the approval bar sits in the flow (D126 F6).
     const bar = await page.$eval('.builder-bar', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom), approval: window.getComputedStyle(document.getElementById('card-actions')).position }; });
-    check(bar.approval === 'static' && bookPrimary && filesShown && /Winter Classic (\d+\/130|building)/.test(tabText) && bigFirst && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
+    check(bar.approval === 'static' && bookPrimary && filesShown && /Lamplight Classic (\d+\/130|building)/.test(tabText) && bigFirst && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
       `phone: the header's next show opens the Calendar in Files; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify(bar)})`);
     await ctx.close();
   }
@@ -1230,7 +1230,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 30. The Feuds tab plans to December (D130): the Winter Classic's candidates; each feud's weeks to the Classic with its
+  // 30. The Feuds tab plans to December (D130): the Lamplight Classic's candidates; each feud's weeks to the Classic with its
   // big shows, where it can end and where it's stale; the booker's plan in one line. Hard keeps the plan, without heat.
   // The loop card has no banner.
   for (const lvl of ['standard', 'hard']) {
@@ -1249,9 +1249,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await page.waitForSelector('#loop-card', { timeout: 60000 });
     const banner = !!(await page.$('#loop-card .event-banner'));
-    const base = /Harbor City Winter Classic · week 51/.test(strip) && feuds.length > 0 && feuds.every((f) => f.weeks.at(-1) === '51' && f.classic && /^Booker: \S/.test(f.plan) && !/No read yet/.test(f.plan)) && !banner && errors.length === 0;
+    const base = /Harbor City Lamplight Classic · week 51/.test(strip) && feuds.length > 0 && feuds.every((f) => f.weeks.at(-1) === '51' && f.classic && /^Booker: \S/.test(f.plan) && !/No read yet/.test(f.plan)) && !banner && errors.length === 0;
     if (lvl === 'hard') check(base && feuds.every((f) => f.bars === 0 && !/heat about \d/.test(f.plan)) && !/heat \d/.test(strip), `Hard: the Feuds plan keeps the timeline and the booker's plan, without projected heat (${feuds[0].plan.slice(0, 80)})`);
-    else check(base && feuds.every((f) => f.bars === f.weeks.length) && feuds.some((f) => /Save it for the Winter Classic|Blow it off at|Past its peak|Ready to end from/.test(f.plan)), `the Feuds tab plans each feud to the Winter Classic; the loop card has no banner (${strip.replace(/\s+/g, ' ').slice(0, 90)} | ${feuds[0].plan.slice(0, 80)})`);
+    else check(base && feuds.every((f) => f.bars === f.weeks.length) && feuds.some((f) => /Save it for the Lamplight Classic|Blow it off at|Past its peak|Ready to end from/.test(f.plan)), `the Feuds tab plans each feud to the Lamplight Classic; the loop card has no banner (${strip.replace(/\s+/g, ' ').slice(0, 90)} | ${feuds[0].plan.slice(0, 80)})`);
     await ctx.close();
   }
 
@@ -1323,7 +1323,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const strip = (await page.textContent('#classic-strip')).replace(/\s+/g, ' ');
     const spectre = (await page.$$eval('.feud-plan', (els) => els.map((e) => e.textContent))).find((t) => /Grim Spectre/.test(t)) ?? '';
-    check(/this Saturday/.test(strip) && /Can end tonight: /.test(strip) && /The booker would end tonight: /.test(strip) && /Stale, its heat draining: .*Grim Spectre/.test(strip) && !/Save it for/.test(await page.textContent('.feud-list')) && /Can end tonight at the Winter Classic, and should/.test(spectre) && errors.length === 0,
+    check(/this Saturday/.test(strip) && /Can end tonight: /.test(strip) && /The booker would end tonight: /.test(strip) && /Stale, its heat draining: .*Grim Spectre/.test(strip) && !/Save it for/.test(await page.textContent('.feud-list')) && /Can end tonight at the Lamplight Classic, and should/.test(spectre) && errors.length === 0,
       `the Classic week separates who can end tonight, whom the booker would end, and the stale feud (${strip.slice(0, 160)})`);
     await ctx.close();
   }
@@ -1480,12 +1480,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     const h44 = await page.textContent('#week-headline');
     check(/(sold out|came through the loop|under a third full)/.test(h41) && /estimate/.test(h41) && closed && !/No forecast saved/.test(review) && folded
-      && /^Saturday in Harbor City: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Winter Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
+      && /^Saturday in Harbor City: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
       `ordinary weeks read as one headline (${h41.trim()}); the recap folds in; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
   }
 
-  // 36. D131 J5: a big Saturday gets a type-led bill naming its main event; the Winter Classic has one poster, on the
+  // 36. D131 J5: a big Saturday gets a type-led bill naming its main event; the Lamplight Classic has one poster, on the
   // week's choice, the calendar and the result (stamped RESULT); no generic ring banner remains.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -1534,8 +1534,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const row = await page.textContent('#slot-auto');
     check(endWidth <= 390 && offersSave && kept && /Week 51/.test(row) && /finished/.test(row),
       `the finale fits 390 px (${endWidth}), offers Save As, and Main menu keeps the finished campaign, listed at week 51 (${row.replace(/\s+/g, ' ').trim().slice(0, 100)})`);
-    check(/Saturday night in Harbor City/i.test(bill) && / vs /.test(bill) && /Winter Classic poster: .+ vs .+/.test(poster) && tile && banners === 0 && /Result: /.test(result) && errors.length === 0,
-      `a Saturday's bill names its main event; the Winter Classic's poster heads its week, marks the calendar and carries the result (${result.slice(0, 90)})`);
+    check(/Saturday night in Harbor City/i.test(bill) && / vs /.test(bill) && /Lamplight Classic poster: .+ vs .+/.test(poster) && tile && banners === 0 && /Result: /.test(result) && errors.length === 0,
+      `a Saturday's bill names its main event; the Lamplight Classic's poster heads its week, marks the calendar and carries the result (${result.slice(0, 90)})`);
     await ctx.close();
   }
 
@@ -2247,7 +2247,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#week-choice');
     await page.click('#tab-feuds');
     const need = await page.textContent('#headliner-need');
-    check(/Your headliner for Harbor City Winter Classic/.test(status) && /Week 43 · /.test(status) && /Winter Classic · ends here/.test(status) && /Next: /.test(status) && /Headline Harbor City Winter Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in week \d+: that brings the most heat)/.test(need) && errors.length === 0,
+    check(/Your headliner for Harbor City Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · ends here/.test(status) && /Next: /.test(status) && /Headline Harbor City Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in week \d+: that brings the most heat)/.test(need) && errors.length === 0,
       `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
     await ctx.close();
   }
@@ -2604,6 +2604,37 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#week-headline', { timeout: 60000 });
     const lines = await page.textContent('#decision-lines').catch(() => '');
     check(!!fix && /Your loop main event: /.test(lines) && errors.length === 0, `an edit kept through Play ahead and a fix at Ready are the owner's in the week's lines (${lines.replace(/\s+/g, ' ').trim().slice(0, 110)})`);
+    await ctx.close();
+  }
+
+  // 45. Ready to host (I146): the typefaces come with the page (no request leaves it, and they still load); the title
+  // carries the copyright, the privacy note and the credits; a game saved when the tentpole was the Winter Classic reads
+  // with its new name.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const outside = [];
+    await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(PAGE.replace(/\/payoff\.html$/, '')) || u.startsWith('data:')) return r.continue(); outside.push(u); return r.abort(); });
+    await page.reload();
+    await page.waitForSelector('#title-foot');
+    const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
+    const foot = await page.textContent('#title-foot');
+    const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
+    check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
+      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 3 && errors.length === 0,
+      `the fonts load from the page itself with nothing fetched outside it (${outside.length} outside requests; loaded ${[...new Set(fonts.loaded)].join(', ')}); the title shows the copyright, privacy note and credits`);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.world.promotion.profile = { ...s.world.promotion.profile, tentpoleName: 'Harbor City Winter Classic', history: s.world.promotion.profile.history.replace('the Lamplight Classic', 'the Winter Classic') }; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const app = await page.textContent('#app');
+    check(/Lamplight Classic/.test(app) && !/Winter Classic/.test(app) && errors.length === 0, 'a game saved when the tentpole was the Winter Classic shows the Lamplight Classic');
+    // At 1100 px the lineup sits beside the Files column: each bout stacks rather than crushing its matchup to a sliver.
+    await page.click('#confirm-owner');
+    await page.waitForSelector('.lineup .bout .c-match', { timeout: 60000 });
+    const matchW = await page.$eval('.lineup .bout .c-match', (e) => Math.round(e.getBoundingClientRect().width));
+    check(matchW >= 200, `the lineup's matchup has room beside the Files column at 1100 px (${matchW} px)`);
     await ctx.close();
   }
 

@@ -2169,3 +2169,27 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Updated browser checks:
     - check 37: the migration original is a named slot, and continuing again adds no copy;
     - check 43: the Books table's Crowd column and the occupancy table.
+
+**I146. Ready to host: ownership, typefaces, the tentpole's name and privacy.** These come before putting the game online for playtesters. The simulation is unchanged, and the engine stays 0.17.1.
+- **Ownership.**
+  - A proprietary `LICENSE`: © 2026 Joshua Smith, all rights reserved.
+  - Both package manifests are marked `"license": "UNLICENSED"`, npm's word for proprietary.
+  - The title screen shows "© 2026 Joshua Smith. All rights reserved."
+- **The typefaces come with the page.** Big Shoulders Display (700, 800), Public Sans (400–700) and IBM Plex Mono (400, 600) are all under the SIL Open Font License 1.1. They no longer load from Google Fonts:
+  - The build inlines each weight's Latin subset as WOFF2, from Fontsource's packages (pinned dev dependencies).
+  - The page makes no outside request and works offline, which the desktop build will need too. It grows from 684 KB to 855 KB.
+  - Each font's copyright notice and licence go with it, as the OFL asks: in `third-party/fonts/`, cited by `LICENSE`, and as inert text at the end of the built page.
+  - The title's **Credits** names the three typefaces and their licence, and says every name, promotion and event in the game is invented.
+- **The tentpole is the Lamplight Classic** ("Harbor City Lamplight Classic"; the designer chose it from four proposals). The NHL uses "Winter Classic" for its outdoor game.
+  - `promotionProfile` reads a world saved under the old name with the new one.
+  - The map labels the Classic's Saturday "Sat · Classic", which fits beside the other towns.
+- **Privacy.** The title says "Payoff collects nothing: your games are saved only in this browser."
+- **The lineup at laptop widths.** Found while checking the rename's screenshots, and already in v42: between 861 and about 1,350 px wide, the lineup's fixed columns beside the Files column left the matchup a few pixels, one letter per line. The stacked layout now follows the lineup's own width (a container query at 840 px), not the window's. At 1100 px each bout stacks; at 1400 px the table keeps a 262 px matchup column.
+- *Tests:*
+  - Engine: `promotionProfile` names the Lamplight Classic and reads an old world's Winter Classic as it, leaving other profiles alone.
+  - Browser checks 161 → 164. New check 45:
+    - the fonts load with every request outside the page blocked;
+    - the title shows the copyright, the privacy note and the credits, and the page carries the three licences;
+    - a save made under the old name shows the Lamplight Classic;
+    - the lineup's matchup has at least 200 px at 1100 px.
+  - Older checks now expect "Lamplight Classic".
