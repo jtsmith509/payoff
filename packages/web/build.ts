@@ -49,4 +49,30 @@ mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist/payoff.html'), page);
 // A standalone copy for opening the build locally: the publisher adds the document skeleton and viewport; this does the same.
 writeFileSync(join(here, 'dist/payoff-preview.html'), `<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>\n${page}\n</body></html>\n`);
-console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB) and dist/payoff-preview.html`);
+/**
+ * The hosted site (I147): `dist/site`, deployed by Cloudflare Pages. A full document (title, description, icon), and
+ * `_headers` with a strict content policy (the page needs nothing but itself: inline script and styles, inlined fonts)
+ * and no indexing while it's a private playtest. The browser checks run against this folder, headers included.
+ */
+const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#9a4a32"/><text x="32" y="48" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="700" font-size="46" fill="#fff">P</text></svg>')}`;
+const siteDir = join(here, 'dist/site');
+mkdirSync(siteDir, { recursive: true });
+writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Payoff: run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.">
+<meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="${icon}">
+</head><body>
+${page}
+</body></html>
+`);
+writeFileSync(join(siteDir, '_headers'), `/*
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  X-Robots-Tag: noindex, nofollow
+`);
+console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/`);
