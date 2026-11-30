@@ -23,6 +23,10 @@ const C = loadPinnedConstants();
 const CONSTANTS_HASH = constantsHash(C);
 /** The copyright holder, as in LICENSE (I146). */
 const COPYRIGHT = 'Joshua Smith';
+/** Where playtest feedback goes (I148): the game's own address, never a personal one. */
+const FEEDBACK_EMAIL = 'payoffwrestling@gmail.com';
+/** A mail link to the feedback address, with a subject that says where it came from. */
+const feedbackLink = (id: string, subject: string, text = FEEDBACK_EMAIL) => h('a', { id, href: `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}` }, text);
 /** The named starting challenge (Codex review): a territory the office alone can't quite win. */
 const CHALLENGE_TERRITORY = 2;
 const LAST_KEY = 'payoff-last-territory';
@@ -1024,6 +1028,7 @@ function titleScreen(): HTMLElement[] {
     // Ownership, privacy and the typefaces' licence (I146).
     h('footer', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
+      h('p', { id: 'feedback-note' }, 'Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')),
       h('p', { id: 'privacy-note' }, 'Payoff collects nothing: your games are saved only in this browser.'),
       h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
         h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono, each under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
@@ -4124,7 +4129,10 @@ function endScreen(): HTMLElement[] {
       h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
       // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
-    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`)),
+    h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
+    // The best moment to ask (I148): the run just ended. The subject carries the run's settings, nothing else.
+    h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
+      feedbackLink('feedback-end', `Payoff feedback: territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 

@@ -49,6 +49,8 @@ Each code works once and expires after 10 minutes. Some workplace email scanners
 
 ## Managing testers
 
+- Testers reach you at **payoffwrestling@gmail.com**: the title screen and the finale both link to it (I148). Use the same address on sign-up posts and forum signatures, never a personal one.
+
 - **Add or remove someone:** Zero Trust → Access → Applications → the app → **Policies** → edit the email list. A removed tester can still play until their current session expires. To cut them off immediately, revoke their session under **My Team → Users**.
 - **Pause everyone:** set the policy's action to **Block**, or remove all emails.
 

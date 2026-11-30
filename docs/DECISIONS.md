@@ -2200,3 +2200,9 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - `_headers` sets a strict content security policy: nothing loads but the page itself (inline script and styles, inlined fonts and icons; no network connections, frames or forms). It also sets `nosniff`, `no-referrer`, a closed permissions policy, and `X-Robots-Tag: noindex, nofollow` while the playtest is private.
 - **Tests run against the deploy folder.** The browser checks serve `dist/site/index.html` with the headers from its `_headers` file. In every check, anything the content policy blocks counts as an error. Check 45 confirms the policy and the no-index header are served. Browser checks 164 → 165.
 - **Access.** Testers are allowed by email address and sign in with a one-time code, and the gate comes down by deleting one Access application. The Pages toggle alone protects only preview addresses, so the application has to be extended to the production hostname, as `docs/HOSTING.md` explains.
+
+**I148. A feedback address for the playtest.** The game has its own address, payoffwrestling@gmail.com, kept apart from the designer's personal one.
+- The title shows "Feedback and bugs: payoffwrestling@gmail.com", a mail link with the subject "Payoff playtest feedback".
+- The finale asks: "How did that feel? Send what worked, what confused you, and whether you'd play again". Its mail link's subject names the run, for example "Payoff feedback: territory 2, Normal, won". The subject carries only the territory, the level and the result, and nothing is sent unless the player sends it.
+- Mail links are ordinary navigation, so the site's content policy allows them.
+- *Tests:* check 45 checks the title's link, and check 36 the finale's. Browser checks 165 → 166.
