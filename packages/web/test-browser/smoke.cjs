@@ -1538,6 +1538,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 390, height: 844 });
     const endWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     const offersSave = !!(await page.$('#end-save-as')) && !!(await page.$('#save-as'));
+    const endMail = await page.$eval('#feedback-end', (a) => a.getAttribute('href')).catch(() => '');
+    check(/^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20feedback%3A%20territory%202%2C%20Normal%2C%20(won|lost|folded)$/.test(endMail), `the finale asks for feedback, the subject naming the run (${decodeURIComponent(endMail)})`);
     await page.click('#main-menu');
     await page.waitForSelector('#load-game');
     const kept = await page.evaluate(() => { const s = localStorage.getItem('payoff-road-to-december'); return s ? !!JSON.parse(s).verdict : false; });
@@ -2630,10 +2632,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#title-foot');
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
     const foot = await page.textContent('#title-foot');
+    const mail = await page.$eval('#feedback-title', (a) => a.getAttribute('href'));
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
     check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
-      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 3 && errors.length === 0,
+      && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20feedback$/.test(mail) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 3 && errors.length === 0,
       `the fonts load from the page itself with nothing fetched outside it (${outside.length} outside requests; loaded ${[...new Set(fonts.loaded)].join(', ')}); the title shows the copyright, privacy note and credits`);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
