@@ -330,7 +330,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const ran = await page.textContent('.ticker b');
     widths.push(await page.evaluate(() => document.documentElement.scrollWidth));
     check(widths.every((x) => x <= 390), `the Office fits a 390 px phone in weeks 40 and 41 (${widths.join(', ')} px)`);
-    check(Number(ran) === 41 && !!(await page.$('#results-summary')), `Approve and run plays the week and shows last week's summary above the desk (week ${ran})`);
+    check(Number(ran) === 41 && !!(await page.$('#week-review')), `Approve and run plays the week and opens the Office step on the week in review (week ${ran})`);
     if (await page.$('#price')) {
       const options = await page.$$eval('#price option', (os) => os.map((o) => ({ v: o.value, t: o.textContent.split(' · ')[0], s: o.selected })));
       const pick = options.find((o) => !o.s);
@@ -772,6 +772,13 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#desk-title');
     await page.waitForSelector('.ran-long', { timeout: 60000 }).catch(() => null);
     const ranLong = await page.$$eval('.ran-long', (els) => els.map((e) => e.textContent));
+    // The week in review (D125 E5) at the next Office step: crowds against the forecast the player saw, the bout with its
+    // main reason, and a takeaway that points at this week's decisions.
+    await page.waitForSelector('#week-review', { timeout: 60000 });
+    const review = (await page.textContent('#week-review')).replace(/\s+/g, ' ');
+    check(/Crowds against the forecast/.test(review) && /\d[\d,]*(–[\d,]+|\+)\s?(✓ as forecast|▼ below|▲ above)/.test(review) && /It ran long: the pair tired after about \d+ minutes/.test(review)
+      && /What to try this week.*ran long\. Book them nearer the booker's \d+ minutes/.test(review),
+      `the week in review sets crowds against the forecast, explains the bout that ran long, and says what to try (${review.slice(0, 160)}…)`);
     check(/Use the booker's loop card and run/.test(label) && /est\. [\d.–]+★/.test(meta) && /heat [\d.]+ → [\d.]+/.test(meta) && /best bout about [\d.]+★ · average about [\d.]+★/.test(cardFc)
       && /long for this pair \(he'd book \d+\)/.test(flagged) && ranLong.some((t) => /Ran long: this pair tired after about \d+ minutes/.test(t)) && errors.length === 0,
       `the lineup forecasts each bout; a main event booked far past the pair's stamina is flagged, then named as running long in the results (${meta.trim()} | ${flagged.trim().slice(-40)} | ${ranLong[0] ?? 'none'})`);
