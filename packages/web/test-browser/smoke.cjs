@@ -1069,6 +1069,37 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 27. Turns (D128 H4, O108): Face and Heel grades on the Talent screen; a turn counts on this week's cards, then
+  // comes round over a few weeks and can't be repeated at once.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    const heads = await page.$$eval('#roster-board thead th', (els) => els.map((e) => e.textContent.trim()));
+    const row = await page.$eval('#roster-board tbody tr', (r) => ({ turn: r.querySelector('button[id^="turn-"]').id, label: r.querySelector('button[id^="turn-"]').textContent, name: r.querySelector('button.name').textContent, side: r.children[1].textContent }));
+    await page.click('#' + row.turn);
+    const week = await page.textContent('#talent-week');
+    await page.keyboard.press('Escape');
+    const summary = await page.textContent('#talent-summary');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards, #matchups', { timeout: 60000 });
+    const to = row.label.replace('Turn ', '');
+    const matchSide = await page.$$eval('#matchups tbody tr', (rs, n) => rs.map((r) => r.textContent).find((t) => t.includes(n)) ?? '', row.name);
+    check(heads.includes('Face') && heads.includes('Heel') && /^Turn (face|heel)$/.test(row.label) && week.includes(`turn ${row.name}`) && summary.includes(`turn ${row.name}`) && new RegExp(`${to} vs|vs ${to}`).test(matchSide),
+      `turning ${row.name} (${row.side} → ${to}) shows in the Office and on this week's matchups (${matchSide.replace(/\s+/g, ' ').slice(0, 70)})`);
+    if (await page.$('#use-proposal')) await page.click('#use-proposal');
+    await page.click('#approve-run');
+    await page.waitForSelector('#open-talent', { timeout: 60000 });
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    const after = await page.$eval('#' + row.turn, (b) => ({ disabled: b.disabled, title: b.title, side: b.closest('tr').children[1].textContent }));
+    check(after.disabled && /can turn again in week 1 of next year/.test(after.title) && new RegExp(`^${to}turned, \\d+% there`).test(after.side) && errors.length === 0,
+      `the next week he works as a ${to}, still coming round, and can't turn back yet (${after.side} | ${after.title})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);

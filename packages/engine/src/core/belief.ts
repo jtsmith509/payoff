@@ -82,6 +82,12 @@ export class EstimateBook {
     return estimateValue(trueValue, this.record(observer, target, attribute), skill01);
   }
 
+  /** The estimate if the observer already has a record, else null: never adds a record, so it draws nothing. */
+  peek(observer: string, target: string, attribute: string, trueValue: number, skill01: number): number | null {
+    const r = this.recs.get(estimateKey(observer, target, attribute));
+    return r ? estimateValue(trueValue, r, skill01) : null;
+  }
+
   /**
    * Add observations: every record whose target worked gains that many matches
    * seen (n_obs). In M1a every observer sees every match the promotion runs

@@ -25,7 +25,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
       heat: rel?.heat ?? 1,
       starPowerI: wi.starPower,
       starPowerJ: wj.starPower,
-      alignMult: alignMult(face.grades.face.value, heel.grades.heel.value, same),
+      alignMult: alignMult(face.grades.face.value * (face.turnShare ?? 1), heel.grades.heel.value * (heel.turnShare ?? 1), same),
       fHype: fHype(ctx.shares[k]!.hype, n, rel?.storyAngle ?? false),
     }, c);
   });

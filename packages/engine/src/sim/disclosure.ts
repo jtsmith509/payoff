@@ -27,7 +27,7 @@ export type Basis = 'observed' | 'announced' | 'reported' | 'records';
 
 export type FactClaim =
   | 'retirement' | 'departure' | 'prospect_available' | 'prospect_gone' | 'show_cancelled' | 'price_change' | 'event_budget'
-  | 'release' | 'hire' | 'refusal' | 'recovery' | 'suspension' | 'suspension_end' | 'cards_locked'
+  | 'release' | 'hire' | 'turn' | 'refusal' | 'recovery' | 'suspension' | 'suspension_end' | 'cards_locked'
   | 'show' | 'segment' | 'match_result' | 'finish_deviation' | 'injured_in_match' | 'injury_report'
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
@@ -101,6 +101,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   event_budget: (e, p) => [{ claim: 'event_budget', audience: 'office', inCharacter: false, source: e.participants[0] ?? null, content: pick(p, ['year', 'production', 'promotion']) }],
   release: (e, p) => [{ claim: 'release', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['reason', 'incident']) }],
   hire: (e, p) => [{ claim: 'hire', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: {} }],
+  turn: (_e, p) => [{ claim: 'turn', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], content: pick(p, ['from', 'to']) }],
   refusal_check: NONE, // the roll and its probability are simulation truth
   refusal: (e, p) => [{ claim: 'refusal', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'response', 'outcome', 'cost']) }],
   double_cross_decision: NONE, // a private choice: only its consequences can be seen

@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, canTurn, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatForecast,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
@@ -1147,6 +1147,17 @@ function rosterRows(): RosterRow[] | null {
 let talentTab: 'roster' | 'free' | 'other' = 'roster';
 /** The Office decision, while it's this week's step: signing and releasing happen only then. */
 const officeStep = () => (step?.kind === 'decision' && step.decision.kind === 'owner' ? step.decision : null);
+/** Turn a wrestler, or take the turn back, in the Office's draft (D128 H4). */
+function talentTurn(id: string): void {
+  const d = officeStep();
+  if (!d) return;
+  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  const turns = o.turns ?? [];
+  setDraft('owner', { ...o, turns: turns.includes(id) ? turns.filter((x) => x !== id) : [...turns, id] });
+}
+const otherSide = (a: string | undefined) => (a === 'face' ? 'heel' : 'face');
+/** What the Office's draft does this week, in words: signing, release and turns. */
+const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : [])].join(' · ');
 /** Sign or release from the Talent screen, into the Office's draft (one of each a week, as the office allows). */
 function talentPick(kind: 'hire' | 'release', id: string | null): void {
   const d = officeStep();
@@ -1184,13 +1195,15 @@ function talentScreen(): HTMLElement {
   if (talentTab === 'roster') {
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
-      { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => x.r.alignment ?? '—' },
+      { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<RosterRow>(),
+      { key: 'face', label: 'Face', title: 'His work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides?.face ?? -1) - (y.r.sides?.face ?? -1), cell: (x) => sideGrade(x.r, 'face') },
+      { key: 'heel', label: 'Heel', title: 'His work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides?.heel ?? -1) - (y.r.sides?.heel ?? -1), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
-      ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => (x.r.status === 'active' ? action('release', x.r.id) : h('span', {})) }] : []),
+      ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
@@ -1218,10 +1231,31 @@ function talentScreen(): HTMLElement {
   return h('div', { class: 'stack talent' },
     h('h2', { id: 'dialog-title' }, 'Talent'),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
-    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `sign ${o.hire ? nameOf(o.hire) : 'nobody'} · release ${o.release ? nameOf(o.release) : 'nobody'}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office.'))
+    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o)}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office. A turn counts on this week\'s cards.'))
       : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
     body,
-    talentTab !== 'other' ? h('p', { class: 'note' }, 'Ring work, talk and look are your office\'s estimates, not the truth. The record is a wrestler\'s reputation for doing business as booked.') : null);
+    talentTab !== 'other' ? h('p', { class: 'note' }, `Ring work, talk and look are your office's estimates, not the truth; Face and Heel are the booker's read of each side, with his current side in bold. A turned wrestler starts his new side at ${Math.round(100 * C.TURN_START_SHARE)}% of it and comes round over ${C.TURN_RAMP_WEEKS} weeks; he can't turn again for ${C.TURN_COOLDOWN_WEEKS} weeks. The record is a wrestler's reputation for doing business as booked.`) : null);
+}
+
+/** His side, with a turn this week or one still coming round (D128 H4). */
+function sideCell(r: OwnerRosterEntry, o: OwnerDraft | null): HTMLElement | string {
+  if (o?.turns?.includes(r.id)) return h('span', { class: 'turning' }, `${r.alignment ?? '—'} → ${otherSide(r.alignment)}`, h('span', { class: 'note' }, ' this week'));
+  if (r.turnShare !== undefined && r.turnShare < 1) return h('span', { class: 'stack', style: 'gap: 0' }, r.alignment ?? '—', h('span', { class: 'note' }, `turned, ${Math.round(100 * r.turnShare)}% there`));
+  return r.alignment ?? '—';
+}
+/** The booker's grade for one side; the side he works now in bold. */
+function sideGrade(r: OwnerRosterEntry, side: 'face' | 'heel'): HTMLElement | string {
+  const v = r.sides?.[side];
+  if (v === undefined) return h('span', { class: 'note', title: 'The booker has no read on him yet' }, '?');
+  return r.alignment === side ? h('b', {}, grade(v)) : grade(v);
+}
+/** Turn him, or take it back; held while a recent turn cools down. */
+function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLElement {
+  const on = o.turns?.includes(r.id) === true;
+  const ok = canTurn(r.turnedWeek, week, C);
+  return h('button', { class: on ? 'chip on' : 'chip', id: `turn-${r.id}`, 'aria-pressed': String(on), disabled: !ok && !on,
+    title: ok ? `Push him as a ${otherSide(r.alignment)} from this week` : `Turned in week ${calendarWeek(r.turnedWeek!).weekOfYear}; he can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
+    onclick: () => talentTurn(r.id) }, on ? 'Turning ✓' : `Turn ${otherSide(r.alignment)}`);
 }
 
 const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office_memo: 'memo', phone_call: 'phone' };
@@ -1333,7 +1367,7 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
   switch (d.kind) {
     case 'owner': {
       const o = v as OwnerDraft, init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
-      if (!(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
+      if (!o.turns?.length && !(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
       return { valid: !ownerOver(d, o), apply: (a) => ({ ...a, owner: ownerDecisionOf(d, o) }) };
     }
     case 'cards': {
@@ -1518,7 +1552,7 @@ function receipt(): ReceiptRow[] {
   const rows: ReceiptRow[] = [];
   if (a.owner) {
     const o = a.owner, b = o.eventBudget;
-    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
+    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
   }
   if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top, ${cardMinutes(cd, C)} min`).join(' · ') });
   for (const [key, r] of Object.entries(a.refusals ?? {})) rows.push({ what: `Refusal by ${nameOf(key.split(':')[2])}`, key, mine: mine(key, r), detail: REFUSAL_WORDS[r] ?? r });
@@ -1550,7 +1584,7 @@ function decisionPanel(d: Decision): Child {
 
 // ---- the office ---------------------------------------------------------------------
 
-interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number }
+interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[] }
 
 const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
@@ -1571,6 +1605,7 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
     ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
     ...(isEventBudgetWeek(d.view.calendar, C) ? { eventBudget: ownerTotal(o) > 0 ? { production: (Math.round(o.production) * 100) as Cents, promotion: (Math.round(o.promotion) * 100) as Cents } : null } : {}),
     ...(eventAdjustRates(d.view.calendar, C).raise > 0 && ((o.prodChange ?? 0) !== 0 || (o.promoChange ?? 0) !== 0) ? { eventBudgetChange: { production: Math.round(o.prodChange ?? 0) * 100, promotion: Math.round(o.promoChange ?? 0) * 100 } } : {}),
+    ...(o.turns?.length ? { turns: [...o.turns] } : {}),
   };
 }
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
@@ -1607,7 +1642,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
         h('span', { class: 'help num', id: 'price-now' }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`))),
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
-        h('span', { id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}`,
+        h('span', { id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
           h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; dialogFor = { kind: 'board', board: 'talent' }; render(); } }, ic('roster', 14), 'Open Talent')),
       budgetWeek ? [

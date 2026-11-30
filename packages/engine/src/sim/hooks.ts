@@ -42,6 +42,8 @@ import { recoveryPolicy, refusalPolicy, type Incident, type RefusalSituation } f
 /** A wrestler as frozen at the start of the week: what the resolvers read (true values). */
 export interface FrozenWrestler {
   readonly alignment: Alignment;
+  /** The share of his skill for his side he works at this week: below 1 just after a turn [override O108]; 1 if absent. */
+  readonly turnShare?: number;
   readonly starPower: number;
   readonly grades: WrestlerGrades;
   /** Trait values (start, fixed in M1). */

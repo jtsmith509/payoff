@@ -29,6 +29,8 @@ export interface BookerRosterEntry {
   readonly doBusiness: number;
   /** The booker's estimates (skill: Talent Eval (creative)). */
   readonly est: GradeEstimates;
+  /** The share of his skill for his side he works at this week: below 1 just after a turn [override O108]; 1 if absent. */
+  readonly turnShare?: number;
 }
 
 export interface BookerPair {
@@ -67,6 +69,14 @@ export interface OwnerRosterEntry {
   readonly status: WrestlerState['status'];
   /** The owner's estimates (skill: Talent Evaluation). */
   readonly est: Pick<GradeEstimates, 'physicality' | 'storytelling' | 'persona'>;
+  /**
+   * The booker's read of his work as a face and as a heel (D128 H4), when the booker has one on file; read without adding
+   * records, so it draws nothing. Absent for prospects the booker hasn't seen.
+   */
+  readonly sides?: { readonly face: number; readonly heel: number };
+  /** The week the owner last turned him, and the share of his new side's skill he works at this week [override O108]. */
+  readonly turnedWeek?: number;
+  readonly turnShare?: number;
 }
 
 /** What the owner may see when making the week's decisions. */

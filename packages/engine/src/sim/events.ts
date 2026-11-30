@@ -18,6 +18,7 @@ export type EventType =
   | 'event_budget'
   | 'release'
   | 'hire'
+  | 'turn'
   | 'refusal_check'
   | 'refusal'
   | 'double_cross_decision'

@@ -84,6 +84,8 @@ export interface WrestlerState {
   /** The name he's billed under, from the naming generator (D118); absent on worlds made before ring names. */
   readonly ringName?: string;
   readonly alignment: Alignment;
+  /** The week the owner last turned him (D128 H4) [override O108]; absent if never. */
+  readonly turnedWeek?: number;
   readonly grades: WrestlerGrades;
   /** Standing rating, ≥ 0 (spec §1.2, §6.5). */
   readonly starPower: number;
