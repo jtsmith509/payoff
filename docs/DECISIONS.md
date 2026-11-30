@@ -350,6 +350,15 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *Phone flow (F6):* picking a feud collapses the feud list and brings the bout details into view; a compact summary (winner, finish, minutes, the feud call) sits above Lock.
 - *Order (D125 and D126):* F2 (with the resume), then F3, then F4 with E2, F5, F6 and F1; then E1, then E3 and E4, then E5.
 
+**D127. A sim's tagline, attendance without the money, a living December budget, and finishes that move heat** (the designer, from play).
+- *Tagline (G1):* the title reads "Every feud. Every card. Every crowd." It is for a pro wrestling sim, not one role or one scenario.
+- *Ticket price (G2, revises D125 E1):* the money was too obvious. The dropdown shows prices only. Beside it, one line gives the week's expected attendance on the loop as a range, with last week's crowd and price, updated when the price changes. The town table and the gate and take figures go. The week in review keeps crowds against the forecast but no longer suggests price moves in dollars.
+- *Prospects (G3):* signing a prospect uses the Roster's look: portraits, names, side, age, record, the letter grades, and the file on a click. The release choice gets the same treatment for consistency.
+- *Feuds and Roster boards (D125 E3, E4):* still to build, as decided.
+- *The December budget (G4):* set in week 40 as now. From then on it stands in the Office every week with Raise and Cut. A raise buys less per dollar the closer the tentpole is (a rush premium), and a cut refunds less of what was committed (already spent and contracted), both worsening toward December: roughly 90¢ and 85¢ on the dollar in week 41, down to about 40¢ and 20¢ by week 50. The AI owner still commits once, so its calibration is unchanged.
+- *Finish and heat (G5):* in an ongoing feud, a clean finish settles a little of the score (slightly less heat built that week), while a dirty finish or a DQ leaves it unresolved and builds a little more. The crowd's small goodwill cost for those finishes stays. The effect is modest, so match quality still leads. The forecast and the feud call show it. This changes the simulation: an engine update, with the calibration report re-run.
+- *Order:* G1–G3 (page), then E3 and E4, then G4 and G5 (engine).
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -1737,3 +1746,10 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Focus returns to the chosen feud after "Change feud". A key press clears a pointer pick that didn't change the selection.
   - The builder's minutes field has its own error description, lineup warnings are announced, and the review's verdict column is named.
 - *Tests:* engine 930 (the held-out forecast check by group, the scheduled-town match, the promo search, the warning band). Web save tests cover typed text and the saved choice. Browser checks 73 → 78: a loop edit can't open approval while Saturday is building, and a forced approval submits nothing; the preview follows typing and matches the submission; over-long typed text survives a reload; the price charged after Play ahead is the one reviewed, and a big week forecasts only the scheduled towns; the approved forecasts survive a reload.
+
+**I127. D127 step one: the tagline, attendance without the money, and prospects in the Roster's look.** Page only; the simulation is unchanged.
+- *Tagline:* "Every feud. Every card. Every crowd."
+- *Ticket price:* the dropdown lists prices only, and the town table with its gate and take is gone. Beside the dropdown, "Expected attendance: about A–B on the loop (last week N at $P)" follows the chosen price. On a big-show week it reads "Saturday aside". It is the same calibrated forecast (I123, I126) summed over the scheduled loop towns.
+  - The week in review's price takeaway now only observes: which towns sold out and which ran under a third full, at what price. It leaves the price to the player and links to it.
+- *Prospects and releases:* "Sign a prospect" is a radio list in the Roster's look: portrait, name (opening his file), the office's ring, talk and look grades, star power, then side, age and record. "Release a wrestler" uses the same list, folded under "Nobody · N on the roster" until opened, sorted by star power. The lists share the Roster's styles by selector, so the Roster's search filters only the Roster.
+- *Tests:* browser checks stay at 78. Check 22 now covers the attendance line: prices only, attendance falling as the price rises, no money on the Office. The release check uses the list, and the title check the new tagline.

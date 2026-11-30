@@ -416,14 +416,25 @@ legend { padding: 0 0 6px; }
 .cal-week > summary .r { font-size: 12.5px; }
 .cal-week table { margin: 0 0 6px; font-size: 13px; }
 .cal-week .eligible { font-size: 12.5px; padding: 0 0 8px; display: grid; gap: 2px; }
-.roster-head, .roster .item > .line { display: grid; grid-template-columns: 36px minmax(0, 1fr) 30px 30px 30px 40px; gap: 6px; align-items: center; }
-.roster .item > .sub { padding-left: 42px; }
+.roster-head, :is(.roster, .pick-list) .item > .line { display: grid; grid-template-columns: 36px minmax(0, 1fr) 30px 30px 30px 40px; gap: 6px; align-items: center; }
+:is(.roster, .pick-list) .item > .sub { padding-left: 42px; }
 .roster-head > span { display: flex; justify-content: flex-end; }
 .roster-head > span:nth-child(2) { justify-content: flex-start; }
 .roster-head { font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--line-2); }
-.roster .item > .line > span:not(:first-child) { text-align: right; }
-.roster .item .sub { font-size: 12.5px; color: var(--muted); }
-.roster .item .sub .bad { font-weight: 600; }
+:is(.roster, .pick-list) .item > .line > span:not(:first-child) { text-align: right; }
+:is(.roster, .pick-list) .item .sub { font-size: 12.5px; color: var(--muted); }
+:is(.roster, .pick-list) .item .sub .bad { font-weight: 600; }
+.form-row.stacked { grid-template-columns: minmax(0, 1fr); }
+.pick-list { border: 0; padding: 0; margin: 4px 0 0; max-width: 620px; }
+.pick-list .roster-head > span:nth-child(3) { justify-content: flex-start; }
+.pick-fold { max-width: 620px; }
+.pick-list .roster-head, .pick-list .item > .line { grid-template-columns: 22px 36px minmax(0, 1fr) 30px 30px 30px 40px; }
+.pick-list .item > .sub { padding-left: 64px; }
+.pick-list .pick-row { cursor: pointer; border-radius: 4px; }
+.pick-list .pick-row:hover { background: var(--sunken); }
+.pick-list .pick-row:has(input:checked) { background: var(--accent-soft); }
+.pick-list .pick-row:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pick-fold > summary { cursor: pointer; padding: 6px 0; }
 .books-summary { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line-2); }
 .item.flash { outline: 2px solid var(--focus); outline-offset: 3px; }
 
