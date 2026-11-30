@@ -110,13 +110,43 @@ describe('save info for Load Game (D132 K1)', () => {
     expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', week: 40 });
     expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
   });
-  it('marks an older version\'s save with a decision log as rebuildable, and one without as old', () => {
-    const r = whole(); r.engine = '0.16.0'; r.log = [{ week: 40, answers: {} }];
+  it('marks an older version\'s save with a complete decision log as rebuildable, and one without as old', () => {
+    const r = whole(); r.engine = '0.16.0'; r.world.week = 40; r.log = [{ week: 40, answers: {} }];
     expect(saveInfo(r, id, woy).status).toBe('rebuild');
     const o = whole(); o.engine = '0.15.0';
     expect(saveInfo(o, id, woy).status).toBe('old');
     const d = whole(); d.reports = [{}];
     expect(saveInfo(d, id, woy).status).toBe('damaged');
+  });
+  it('a log with a gap, or one that doesn\'t reach the saved week, isn\'t rebuildable (Codex, I141)', () => {
+    const gap = whole(); gap.engine = '0.16.0'; gap.world.week = 41; gap.log = [{ week: 41, answers: {} }];
+    expect(saveInfo(gap, id, woy)).toMatchObject({ status: 'old', week: 42 });
+    expect(saveInfo(gap, id, woy).reason).toMatch(/record of decisions is incomplete/);
+    const short = whole(); short.engine = '0.16.0'; short.world.week = 41; short.log = [{ week: 40, answers: {} }];
+    expect(saveInfo(short, id, woy).status).toBe('old');
+    const twice = whole(); twice.engine = '0.16.0'; twice.world.week = 41; twice.log = [{ week: 40, answers: {} }, { week: 40, answers: {} }];
+    expect(saveInfo(twice, id, woy).status).toBe('old');
+  });
+  it('a newer version\'s save, a file that isn\'t a save, and odd week values are told apart without throwing (Codex, I141)', () => {
+    const n = whole(); n.engine = '9.0.0'; n.world.week = 40; n.log = [{ week: 40, answers: {} }];
+    expect(saveInfo(n, id, woy).status).toBe('newer');
+    expect(saveInfo({ hello: 'world', engine: '0.1.0' }, id, woy)).toMatchObject({ status: 'damaged', reason: 'it isn\'t a Payoff save' });
+    expect(saveInfo(null, id, woy).status).toBe('damaged');
+    for (const week of [Number.NaN, -3, 1e12, 2.5, '40']) {
+      const odd = whole(); odd.world.week = week;
+      expect(() => saveInfo(odd, id, woy)).not.toThrow();
+      expect(saveInfo(odd, id, woy).week).toBeNull();
+    }
+  });
+  it('a finished run shows the week it finished, not the week after (Codex, I141)', () => {
+    const f = whole(); f.world.week = 51; f.verdict = { finished: true, won: true, goals: [] };
+    expect(saveInfo(f, id, woy)).toMatchObject({ finished: true, week: 51 });
+  });
+  it('plans about wrestlers the world doesn\'t know are dropped on load (Codex, I141)', () => {
+    const r = whole();
+    const someone = Object.keys(r.world.wrestlers)[0];
+    r.plans = [{ id: 'p1', kind: 'protect', who: [someone], until: 51, made: 40 }, { id: 'p2', kind: 'protect', who: ['nobody'], until: 51, made: 40 }];
+    expect((checkSave(r, id) as { plans?: Array<{ id: string }> }).plans?.map((p) => p.id)).toEqual(['p1']);
   });
 });
 

@@ -135,7 +135,8 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(built.build ? { build: built.build } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
       ...(validLog(raw.log) ? { log: raw.log as WeekLog[] } : {}),
-      ...(validPlans(raw.plans) ? { plans: raw.plans } : {}),
+      // A plan about someone this world doesn't know is dropped (Codex, I141).
+      ...(validPlans(raw.plans) ? { plans: raw.plans.filter((p) => p.who.every((x) => x in (w.wrestlers as object))) } : {}),
       ...(isObj(raw.guide) && ['price', 'book', 'details', 'finish', 'result'].includes(raw.guide.step as string) ? { guide: { step: raw.guide.step as GuideStep } } : {}),
       ...(isObj(raw.rebuilt) && isStr(raw.rebuilt.from) && isNum(raw.rebuilt.fallbacks) ? { rebuilt: { from: raw.rebuilt.from, fallbacks: raw.rebuilt.fallbacks, ...(raw.rebuilt.seen === true ? { seen: true } : {}) } } : {}),
       ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
@@ -147,14 +148,34 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
 }
 
 const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers));
+/**
+ * A log that can rebuild the run (Codex, I141): one entry for each played week, in order, from the scenario's first week
+ * through the saved world's week. A save resumed from before logging started has gaps and can't be rebuilt.
+ */
+export function completeLog(log: unknown, startWeek: number, worldWeek: number): boolean {
+  if (!validLog(log)) return false;
+  const l = log as WeekLog[];
+  if (l.length !== worldWeek - startWeek + 1) return false;
+  return l.every((e, k) => e.week === startWeek + k);
+}
+/** -1, 0 or 1 as version a is older than, the same as, or newer than b ("0.17.1"); null if either isn't a version. */
+export function compareVersions(a: string, b: string): number | null {
+  const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+  if (pa.length !== 3 || pb.length !== 3 || [...pa, ...pb].some((x) => !Number.isInteger(x) || x < 0)) return null;
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i]! < pb[i]! ? -1 : 1;
+  return 0;
+}
 
 /** What a save is, for listing it even when it can't be loaded (D132 K1): who, what, which week, and what can be done with it. */
 export interface SaveInfo {
   promotion: string | null; scenarioId: string | null; territory: number | null; difficulty: Difficulty;
   /** The week of the year the save is at (the next week to play), or null. */
   week: number | null; engine: string | null; finished: boolean;
-  /** Loads as it is (same version and rules), can be rebuilt by replaying its log, or neither. */
-  status: 'ok' | 'rebuild' | 'old' | 'damaged';
+  /**
+   * Loads as it is (same version and rules); can be rebuilt by replaying its complete log; made by an older version
+   * without a complete log; made by a newer version; or damaged (including a file that isn't a Payoff save at all).
+   */
+  status: 'ok' | 'rebuild' | 'old' | 'newer' | 'damaged';
   reason?: string;
 }
 export function saveInfo(raw: unknown, id: SaveIdentity, weekOfYear: (absWeek: number) => number): SaveInfo {
@@ -164,13 +185,22 @@ export function saveInfo(raw: unknown, id: SaveIdentity, weekOfYear: (absWeek: n
   const promo = isObj(w.promotion) ? w.promotion : null;
   const sc = isObj(r.scenario) ? r.scenario : {};
   const difficulty: Difficulty = r.difficulty === 'easy' || r.difficulty === 'hard' ? r.difficulty : 'standard';
+  const finished = isObj(r.verdict);
+  // A finished run shows the week it finished; one in play, the week to play next. A week that isn't a sane whole number shows none.
+  const wk = Number.isInteger(w.week) && (w.week as number) >= 0 && (w.week as number) < 100_000 ? (w.week as number) : null;
+  let week: number | null = null;
+  if (wk !== null) { try { week = weekOfYear(finished ? wk : wk + 1); } catch { week = null; } }
   const base = {
-    promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: isNum(ident.seed) ? ident.seed : null,
-    difficulty, week: isNum(w.week) ? weekOfYear(w.week + 1) : null, engine: isStr(r.engine) ? r.engine : null, finished: isObj(r.verdict) && r.verdict.finished === true,
+    promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
+    difficulty, week, engine: isStr(r.engine) ? r.engine : null, finished,
   };
+  // Anything without a save's shape isn't one, whatever its version says (Codex, I141).
+  if (r.v !== 2 || !isObj(r.world) || !isObj(r.scenario) || base.territory === null || wk === null || !isStr(r.engine)) return { ...base, status: 'damaged', reason: 'it isn\'t a Payoff save' };
   const checked = checkSave(raw, id);
   if (typeof checked !== 'string') return { ...base, status: 'ok' };
   const sameRules = r.engine === id.engine && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;
-  if (!sameRules && base.territory !== null && sc.id === id.scenarioId && validLog(r.log)) return { ...base, status: 'rebuild', reason: checked };
-  return { ...base, status: sameRules ? 'damaged' : 'old', reason: checked };
+  if (sameRules) return { ...base, status: 'damaged', reason: checked };
+  if ((compareVersions(r.engine as string, id.engine) ?? 1) > 0) return { ...base, status: 'newer', reason: `it was made by a newer version (${r.engine as string})` };
+  if (sc.id === id.scenarioId && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) return { ...base, status: 'rebuild', reason: checked };
+  return { ...base, status: 'old', reason: validLog(r.log) ? 'its record of decisions is incomplete, because part of it was played before decisions were recorded' : 'it was made before decisions were recorded' };
 }

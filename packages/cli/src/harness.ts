@@ -6,7 +6,7 @@
  *                    [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]
  *
  * Writes harness.csv (a row per run), observations.jsonl (each run's raw observations), metrics.json,
- * calibration-report.md and benchmark.json. Controlled reruns change one constant on the same seeds.
+ * calibration-report.md and benchmark.json. Controlled reruns change the listed constants on the same seeds.
  */
 import { writeFileSync } from 'node:fs';
 import { cpus, platform, release } from 'node:os';

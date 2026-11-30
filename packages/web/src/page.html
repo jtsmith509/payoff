@@ -305,7 +305,10 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .slot-row.old, .slot-row.damaged { opacity: .75; }
 .slot-actions { gap: 10px; align-items: center; }
 .button-like { display: inline-block; cursor: pointer; border: 1px solid var(--line-2); border-radius: 4px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; background: var(--surface); }
-.button-like:focus-within { outline: 2px solid var(--focus); }
+.button-like:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Long save names wrap instead of widening the page (Codex, I141). */
+.slot-row .slot-text { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+.slot-actions { flex-wrap: wrap; }
 .mast-actions { gap: 14px; align-items: center; }
 .save-as input[type="text"] { width: 100%; }
 /* ---- the look (D131 J5): the Classic's poster, a Saturday's type bill, fewer boxes, a clear primary ---- */
@@ -658,7 +661,7 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .event-title { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .02em; line-height: 1; }
 
 /* ---- the end ---- */
-.verdict { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(36px, 6vw, 54px); line-height: .95; letter-spacing: .01em; }
+.verdict { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(30px, 6vw, 54px); line-height: .95; letter-spacing: .01em; overflow-wrap: anywhere; hyphens: auto; }
 .verdict.won { color: var(--ok); } .verdict.lost { color: var(--bad); }
 .headline-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .headline-stats > div { display: grid; gap: 2px; padding: 10px 14px 10px 0; }
