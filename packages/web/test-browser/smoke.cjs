@@ -580,6 +580,117 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
+  // 20. The builder re-review (I121). A hand-off checks both cards before clearing either: an invalid length or an
+  // overlong card on the other card stops it, with every build kept.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 2 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big');
+    const week = await page.textContent('.ticker b');
+    const [opener] = await loopBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '61');
+    await page.click('#card-tab-big');
+    await page.click('#build-big');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '24');
+    await page.click('#lock-bout');
+    const tries = [];
+    for (const go of ['#complete-delegate', 'play']) {
+      if (go === 'play') { await page.click('#play-ahead summary'); await page.click('#play-keep'); } else await page.click(go);
+      await page.waitForSelector('#cards-alert');
+      const s = await saved(page);
+      tries.push({ alert: (await page.textContent('#cards-alert')).slice(0, 50), field: await page.inputValue(`#loop-${opener}-minutes`), focus: await page.evaluate(() => document.activeElement?.id), big: s.build?.big?.slots?.[0]?.minutes, week: await page.textContent('.ticker b') });
+    }
+    check(tries.every((t) => /length to fix/.test(t.alert) && t.field === '61' && t.focus === `loop-${opener}-minutes` && t.big === 24 && t.week === week),
+      `delegating or playing ahead with an invalid length on the other card stops, shows it, and keeps the build (${JSON.stringify(tries)})`);
+    // A valid length that puts the loop over its time stops the hand-off too.
+    await page.fill(`#loop-${opener}-minutes`, '8');
+    const [, , , , , main] = await loopBouts(page);
+    await page.fill(`#loop-${main}-minutes`, '60');
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#cards-alert');
+    const over = await page.textContent('#cards-alert');
+    const kept = (await saved(page)).build?.big?.slots?.[0]?.minutes;
+    check(/runs \d+ minutes over/.test(over) && kept === 24, `an overlong other card stops the hand-off and the build is kept (${over.trim()})`);
+    await page.click('#reset-cards');
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#run-week');
+    const answers = (await saved(page)).answers.cards;
+    check(answers.big.matches.at(-1).minutes === 24 && errors.length === 0, 'once the other card is put right, the hand-off completes the build and keeps its locked bout');
+    await ctx.close();
+  }
+  // Lock is held only to the promos the booked wrestlers guarantee; past the provisional allowance it warns.
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    await page.click('#build-loop');
+    await page.selectOption('#bout-count', '4');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '46');
+    await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '46');
+    const time = await page.textContent('#loop-time');
+    const why = await page.textContent('#lock-why');
+    const off = await page.$eval('#lock-bout', (b) => b.disabled);
+    check(!off && /only if some promos drop/.test(why), `two 46-minute bouts on a four-bout loop can be locked, with a warning about the promos (${time.trim()}; ${why.trim()})`);
+    await ctx.close();
+  }
+  // A damaged build in the save is dropped with a notice; the game goes on.
+  {
+    const results = [];
+    for (const [label, damage] of [
+      ['a lock without a pairing', (b) => { b.loop.slots[1] = { locked: true }; }],
+      ['a wrestler off the roster', (b) => { b.loop.slots[0].wrestlers = ['nobody', b.loop.slots[0].wrestlers[1]]; }],
+      ['a fractional slot index', (b) => { b.loop.active = 0.5; }],
+    ]) {
+      const { ctx, page, errors } = await fresh(browser);
+      await toCards(page);
+      await page.click('#build-loop');
+      await page.click('#suggest-bout');
+      await page.click('#lock-bout');
+      await page.evaluate((src) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); (0, eval)(`(${src})`)(s.build); localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, damage.toString());
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#build-loop');
+      const text = await page.textContent('body');
+      results.push({ label, notice: /building couldn't be restored/.test(text), approve: !(await page.$eval('#approve-cards', (b) => b.disabled)), errors: errors.length });
+      await ctx.close();
+    }
+    check(results.every((r) => r.notice && r.approve && r.errors === 0), `a damaged saved build is dropped with a notice and the week stays playable (${JSON.stringify(results)})`);
+  }
+  // Text the browser can't read as a number is an invalid length, not a request for the booker's; the booker's length
+  // is one click away. Clear and a fix leave focus on what changed, and the size menu says why sizes are held back.
+  {
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    await page.click('#build-loop');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '');
+    await page.focus('#bout-minutes');
+    await page.keyboard.type('1e');
+    await page.click('#complete-card');
+    const refused = /needs a length/.test(await page.textContent('#build-problems').catch(() => ''));
+    await page.click('#minutes-booker');
+    const back = { value: await page.inputValue('#bout-minutes'), label: await page.textContent('label:has(#bout-minutes) .label'), focus: await page.evaluate(() => document.activeElement?.id) };
+    check(refused && /^\d+$/.test(back.value) && /booker's/.test(back.label) && back.focus === 'bout-minutes', `unreadable text is refused, and Use the booker's length brings his back (${JSON.stringify(back)})`);
+    await page.click('#lock-bout');
+    await page.click('#suggest-bout');
+    await page.click('#slot-0-edit');
+    await page.click('#slot-1-clear');
+    const afterClear = await page.evaluate(() => document.activeElement?.id);
+    for (let k = 0; k < 5; k++) { await page.click('#suggest-bout'); await page.click('#lock-bout'); }
+    const described = await page.getAttribute('#bout-count', 'aria-describedby');
+    check(afterClear === 'slot-1' && described === 'bout-count-why', `Clear leaves focus on the cleared slot; the size menu is described by its reason (${afterClear}, ${described})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
