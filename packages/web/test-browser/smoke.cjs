@@ -83,6 +83,23 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
       `the takeover introduces Harbor City Wrestling and the Winter Classic; the masthead shows HCW (${head.trim()})`);
     await page.click('#intro-close');
     check(!(await page.$('#intro')), 'the introduction can be dismissed');
+    // D128 H2: the Office keeps a one-line talent summary; signing and releasing happen on the Talent screen.
+    await page.click('#open-talent');
+    await page.waitForSelector('#free-agents');
+    const firstAgent = await page.$eval('#free-agents tbody tr:first-child button[id^="sign-"]', (b) => b.id);
+    await page.click('#' + firstAgent);
+    const week = await page.textContent('#talent-week');
+    await page.click('#talent-tab-other');
+    const locked = await page.textContent('.locked-tab');
+    await page.keyboard.press('Escape');
+    const summary = await page.textContent('#talent-summary');
+    const signed = week.match(/sign (.+?) ·/)?.[1] ?? '?';
+    check(firstAgent.startsWith('sign-') && summary.startsWith(`Sign ${signed}`) && /release nobody/.test(summary) && /scouts/.test(locked) && !(await page.$('#hire-list')),
+      `signing on the Talent screen shows in the Office's summary; other promotions are locked (${summary.trim()})`);
+    await page.click('#' + 'open-talent');
+    await page.click('#' + firstAgent);
+    await page.keyboard.press('Escape');
+    check(/^Sign nobody/.test(await page.textContent('#talent-summary')), 'a second click on Signing ✓ takes it back');
     await page.fill('#prod', '3000');
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
@@ -293,14 +310,19 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
-    const options = await page.$$eval('#release-list .pick-row[data-name]', (els) => els.map((e) => ({ v: e.querySelector('input').id, t: e.dataset.name })));
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    const options = await page.$$eval('#roster-board tbody tr', (rs) => rs.map((r) => ({ v: r.querySelector('button[id^="release-"]')?.id, t: r.querySelector('button.name')?.textContent ?? '' })));
+    await page.keyboard.press('Escape');
     await page.click('#tab-feuds');
     const feudsBefore = await page.textContent('aside');
     // Release someone who is in a running feud, so both files have something to drop.
     const target = options.find((o) => o.v && feudsBefore.includes(o.t.split(' (')[0].split(' · ')[0])) ?? options.find((o) => o.v);
-    const name = target.t.split(' (')[0].split(' · ')[0];
-    await page.click('.pick-fold summary');
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
     await page.click('#' + target.v);
+    const name = (await page.textContent('#talent-week')).match(/release (.+?)\./)[1];
+    await page.keyboard.press('Escape');
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
     const feuds = await page.textContent('aside');
@@ -968,7 +990,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.selectOption('#roster-sort', 'name');
     const names = await page.$$eval('aside .roster .item b', (els) => els.map((e) => e.textContent));
     const byName = names.length > 3 && names.every((x, k) => k === 0 || names[k - 1] <= x);
-    await page.click('#open-roster-board');
+    await page.click('#open-talent-file');
     await page.waitForSelector('#roster-board');
     const total = await page.textContent('#roster-board-count');
     await page.click('#roster-board-chip-face');

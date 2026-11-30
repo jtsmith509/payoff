@@ -413,6 +413,15 @@ legend { padding: 0 0 6px; }
 .item .status { font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .item .status.good { color: var(--ok); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* ---- the Talent screen (D128 H2) ---- */
+.talent-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line-2); }
+.talent-tabs .tab .count { color: var(--ink-2); font-weight: 500; }
+.talent-week { margin: 0; }
+.locked-tab { display: grid; justify-items: start; gap: 6px; padding: 18px 4px; color: var(--ink-2); }
+.locked-tab p { margin: 0; }
+#talent-row #talent-summary { min-width: 0; }
+#talent-row #open-talent { justify-self: start; }
+.sim-table .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* ---- the calendar as a month grid (D128 H5) ---- */
 #open-calendar-board { margin: 4px 0 10px; }
 .cal-month { margin: 0 0 12px; }

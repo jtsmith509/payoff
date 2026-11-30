@@ -1796,3 +1796,10 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *A week in detail:* a click on a cell or a week number shows that week below the grid: its nights (or results, once played), its gate and net, and before a big show the feuds old enough to be blown off by then, with "Back to this week".
 - *The full calendar:* "Open the full calendar" opens the same grid in a wide dialog with the week's detail under it. The map stays at the top of the file.
 - *Tests:* browser checks 85 → 86: the grid's months, columns, big shows and Winter Classic; a played big Saturday opening its results; and the wide view.
+
+**I132. D128 H2: the Talent screen.** Page only.
+- *The screen:* a wide Talent screen with three tabs. **Your roster** is the former Roster board: portrait and names, side, age, the office's ring, talk and look grades, star power, record, feud, this week's slots and pay, with the side, feud, card and availability chips and search. **Free agents** lists this week's prospects the same way. **Other promotions** is shown locked: rosters will appear once scouts cover the neighbouring territories.
+- *Signing and releasing:* at the Office step each row has a Sign or Release button. A second click takes it back, and a line at the top says what this week's signing and release will be. They go into the Office's draft and take effect when the office is confirmed. At other steps the screen is read-only and says when moves can be made.
+- *The Office:* the two pick lists give way to one Talent line ("Sign nobody · release nobody · 12 on the roster, 4 free agents") with an Open Talent button. The office's own pick is marked. The Office now fits on one screen with the ticket price and the December budget.
+- *The sidebar:* the Roster tab is now Talent, with its compact list and an Open Talent button.
+- *Tests:* browser checks 86 → 88: signing from Free agents shows in the Office's summary, a second click takes it back, and other promotions are locked. The release check releases from the Talent screen.
