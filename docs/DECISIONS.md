@@ -2030,3 +2030,23 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The J1 keep check now requires a planned blowoff.
   - Browser checks 118 → 134, one per reported scenario: full storage (autosave eviction, Save As, New Game), a gapped log, an unrelated import, Load Game in an empty browser, the plan check on Keep my edits and play ahead, a fix keeping another edit, a new plan voiding Run anyway, the Run label, Keep it going for an untouched Saturday, the guide with a locked bout and after a delegated first week, Export through a slow service, two tabs, a long name at 390 px, poster fit, and the finale.
   - Unit tests cover the classifier (complete log, gaps, newer, not a save, odd weeks, finished week, unknown plan subjects) and the plans (unbooked feuds, end by blowoff, roster-aware fixes, protected tradeoffs, edits by bout).
+
+**I142. Closing I141: the remaining exact-path checks, and what a save file holds.** Page only; the simulation is unchanged (engine 0.17.1).
+- *Hidden ratings in save files (accepted, documented):* a save, exported or not, is the whole game: the world with every wrestler's true grades, hidden ratings and the office's estimate records, because resuming or rebuilding needs all of it. A player who opens an exported file can read what the office can't see.
+  - Kept as it is. Obscuring the file wouldn't stop a determined reader, and it would make a save harder to inspect when something goes wrong.
+  - The page says so where files are made: Load Game ("A save file is the whole game, so it also holds what your office can't see…") and Save As, beside Export.
+- *Checks for the exact paths the review reported* (browser checks 134 → 144), territory 2:
+  - Week 40:
+    - protecting both wrestlers of the loop main event names the tradeoff ("Put Calder over (The Weasel then loses)");
+    - Complete my card and play ahead stops at the plan check;
+    - a plan pinned after Approve and review is checked by Run the week;
+    - loading another save drops a pending question;
+    - a fix taken inside the question keeps an earlier edit to another bout (the semi-main stays at 17 minutes);
+    - loading another save with no room for a backup loads nothing.
+  - A rebuild whose replay stops short of the saved week is refused, and the original stays, exportable.
+  - Week 43:
+    - Calder refuses his loop DQ loss. Delegating from the refusal stops at the plan check with the question on the desk.
+    - Answering the refusal with "Change the finish" changes the loop result. The check then asks only about his Saturday loss, which shows it reads the cards as the refusal left them.
+    - An End plan for Sid Tully vs The Midnight Condor, with their bout taken off both cards, misses with "not with a blowoff". With Gil Boyle released at the Office, "Book it as the main event" isn't offered for his feud.
+  - Discarding the guide's build brings back its booking step.
+- *Unchanged, as I141 says:* backups are taken at the first save of each new week (once per Play ahead), and focus moves explicitly only when the guide ends, not between its steps.

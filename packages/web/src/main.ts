@@ -944,7 +944,9 @@ function loadScreen(): HTMLElement[] {
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
     // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
     h('div', { class: 'row' }, h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile }))),
-    h('p', { class: 'note' }, `Saves live in this browser. Export one to keep it safe or move it to another browser. The first time each new week is saved, the game as it stood is kept as a backup; the last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump.`))];
+    h('p', { class: 'note' }, `Saves live in this browser. Export one to keep it safe or move it to another browser. The first time each new week is saved, the game as it stood is kept as a backup; the last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump.`),
+    // A save is the whole game, so it holds what the office can't see (I142).
+    h('p', { class: 'note', id: 'save-contents' }, 'A save file is the whole game, so it also holds what your office can\'t see, such as wrestlers\' true ratings. Anyone who opens the file can read them.'))];
 }
 
 /**
@@ -975,7 +977,8 @@ function saveAsDialog(): HTMLElement {
         (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
       } }, 'Save'),
       h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(game), safeFileName(`payoff-${profile().shortName}-${level()}-week-${i.week ?? 0}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
-    h('p', { class: 'note', id: 'export-status', role: 'status' }));
+    h('p', { class: 'note', id: 'export-status', role: 'status' }),
+    h('p', { class: 'note' }, 'The file is the whole game, including wrestlers\' true ratings your office can\'t see.'));
 }
 
 /** The territory New Game will set up: the challenge, or the number under Advanced setup; null if that number isn't valid. */
