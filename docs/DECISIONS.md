@@ -1700,3 +1700,13 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - a main event shorter than another bout on the card.
   - A long bout is already covered by the length advice (I122).
 - *Tests:* engine 929 (warnings: a sound card is quiet, each rule fires). Browser checks 69 → 72: the feud call's costs and the tentpole advice, the hand-off preview bout by bout, and a lineup warning that clears when fixed.
+
+**I125. The week in review (D125 E5, the judgment pass, part two).** The simulation is unchanged.
+- *What's kept:* when a week runs, its report keeps the forecasts the player saw (`WeekReport.forecast`). These are the office's crowd range for each town at the chosen price, and the booker's star range and recommended length for every bout on the approved cards. They come only from this week's views, so a week the office played ahead on its own keeps none. Match lines now carry their match ID. Older saves load without either.
+- *Where:* at the Office step, "Week in review" takes the place of last week's strip. The other steps keep the strip.
+  - *Crowds against the forecast:* each loop town's crowd (marked full), the forecast range (a floor for a sold-out town), ✓ as forecast, ▲ above or ▼ below, and the change since the town's last visit when there is one.
+  - *Bouts against the booker's forecast:* the main events, plus any bout with a reason. Each shows its official stars (averaged over the loop nights) against the forecast range, and the main reason as far as the owner can tell: a broken finish capped it at 2★; it ran long past the pair's stamina, against the booker's length; below the booker's read with no finish or length to blame; or better than his read.
+  - *What to try this week:* up to three takeaways, most useful first. A town sold out (demand above the hall, so a higher price may pay) or two or more ran under a third full; these link to the price table. Also: book a pair that ran long nearer the booker's length; give a pair that beat the read a bigger spot, or rethink one that fell short; and a feud ended because the pair wasn't booked.
+- *Phone:* the forecast tables drop the Hall column and the "full" note under 520 px, so the gate column fits.
+- *Still to come from D125:* trend charts in the Books, the card-level crowd and gate projection, and the Feuds and Roster boards.
+- *Tests:* browser checks 72 → 73 (the review after a week with a long main event: crowds against the forecast, the reason, the takeaway). The Approve-and-run check now expects the review at the Office step.

@@ -13,7 +13,7 @@ import {
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
-import { directory, nameIn, townIn, weekLabel, weekReport, type WeekReport } from './report';
+import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, droppedNotice, type Dropped, type Save } from './save';
 import { bannerSvg, clippingPhotoSvg, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
@@ -98,7 +98,7 @@ function starRange(f: BoutForecast): string {
  * The booker's forecast for the bout in top-down slot `t` of a card of `size` (D125 E2, D126 F4): this week's production
  * dial, the card's production and hype shares, and the tentpole's occasion lift, as the match will have them.
  */
-function forecastBout(d: CardsDecision, kind: Card['kind'], pair: readonly [string, string], t: number, size: number, minutes: number, shares?: { production: number; hype: number }): BoutForecast | null {
+function forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonly [string, string], t: number, size: number, minutes: number, shares?: { production: number; hype: number }): BoutForecast | null {
   const eb = game?.world.promotion?.eventBudget;
   const occasion = kind === 'tentpole' && eb && eb.year === d.view.calendar.year ? occasionLift(eb.production / 100, C) : 1;
   return boutForecast(d.view, { kind, wrestlers: pair, label: positionLabel(size - 1 - t, size), minutes, matchCount: size, ...(shares ? { shares } : {}), productionDial: game?.world.promotion?.dials.production ?? 'normal', occasion }, C);
@@ -241,13 +241,13 @@ function priceForecastPanel(v: OwnerView, chosen: number): HTMLElement {
   return h('div', { class: 'form-sub', id: 'price-forecast' },
     h('h3', {}, `What ${price(chosen)} should draw on the loop`),
     h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd (est.)'), h('th', { class: 'r' }, 'Hall'), h('th', { class: 'r' }, 'Gate (est.)')),
+      h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd (est.)'), h('th', { class: 'r hall' }, 'Hall'), h('th', { class: 'r' }, 'Gate (est.)')),
       rows.map((t) => h('tr', {},
         h('td', {}, town(t.townId), t.floorOnly ? h('span', { class: 'note' }, ' · sold out') : null),
-        h('td', { class: 'r num' }, t.floorOnly ? `${t.low.toLocaleString('en-US')}+` : countRange(t.low, t.high), t.high >= t.capacity && !t.floorOnly ? h('span', { class: 'note', title: 'The top of the range fills the hall' }, ' full') : null),
-        h('td', { class: 'r num note' }, t.capacity.toLocaleString('en-US')),
+        h('td', { class: 'r num' }, t.floorOnly ? `${t.low.toLocaleString('en-US')}+` : countRange(t.low, t.high), t.high >= t.capacity && !t.floorOnly ? h('span', { class: 'note full-note', title: 'The top of the range fills the hall' }, ' full') : null),
+        h('td', { class: 'r num note hall' }, t.capacity.toLocaleString('en-US')),
         h('td', { class: 'r num' }, t.floorOnly ? `${kDollars(t.low * chosen)}+` : moneyRange(t.low * chosen, t.high * chosen)))),
-      h('tr', { class: 'total' }, h('td', {}, h('b', {}, 'The week')), h('td', { class: 'r num' }, h('b', {}, countRange(f.crowd.low, f.crowd.high))), h('td', {}), h('td', { class: 'r num' }, h('b', {}, moneyRange(f.gate.low, f.gate.high)))))),
+      h('tr', { class: 'total' }, h('td', {}, h('b', {}, 'The week')), h('td', { class: 'r num' }, h('b', {}, countRange(f.crowd.low, f.crowd.high))), h('td', { class: 'hall' }), h('td', { class: 'r num' }, h('b', {}, moneyRange(f.gate.low, f.gate.high)))))),
     h('p', { class: 'num', id: 'price-take' }, `Take after payoffs and rent: ${moneyRange(f.take.low, f.take.high)}`,
       chosen !== v.ticketPrice ? h('span', { class: 'note' }, ` · at the current ${price(v.ticketPrice)}: ${moneyRange(now.take.low, now.take.high)}`) : null),
     h('p', { class: 'note num' }, `Last week at ${price(last[0]?.price ?? v.ticketPrice)}: ${lastCrowd.toLocaleString('en-US')} fans, ${dollars(lastGate)} at the gate. `,
@@ -512,9 +512,37 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
 }
 
 /** Record a played week: its report, the new world, a fresh set of answers, and the verdict at the end. */
+/**
+ * The forecasts the player saw for the week about to run (D125 E5): the office's crowds at the chosen price, and the
+ * booker's stars for every bout on the cards as approved. Only from views taken this week; a week the office played
+ * ahead on its own keeps none.
+ */
+function weekForecastNow(g: Save): WeekForecast | undefined {
+  const wk = g.world.week + 1, out: WeekForecast = {};
+  const chosen = g.answers.owner?.ticketPrice ?? g.world.promotion?.ticketPrice;
+  if (lastOwnerView && lastOwnerView.calendar.week === wk && chosen !== undefined) {
+    const f = priceForecast(lastOwnerView, chosen, C);
+    if (f) { out.price = chosen; out.towns = Object.fromEntries(f.towns.map((t) => [townIn(g.world, t.townId), { low: t.low, mid: t.mid, high: t.high, floorOnly: t.floorOnly }])); }
+  }
+  const cards = g.answers.cards;
+  if (lastBookerView && lastBookerView.week === wk && cards) {
+    const bouts: NonNullable<WeekForecast['bouts']> = {};
+    for (const cd of [cards.loop, cards.big]) {
+      if (!cd) continue;
+      cd.matches.forEach((m, i) => {
+        const f = forecastBout({ view: lastBookerView!.view }, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
+        if (f) bouts[m.id] = { low: f.stars.low, mid: f.stars.mid, high: f.stars.high, recommended: f.recommended };
+      });
+    }
+    out.bouts = bouts;
+  }
+  return out.towns || out.bouts ? out : undefined;
+}
+
 function applyWeek(result: TickResult): WeekReport {
   const g = game!;
-  const rep = weekReport(g.world, result);
+  const forecast = weekForecastNow(g);
+  const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
   g.reports.push(rep);
   g.world = result.world;
   g.answers = {};
@@ -744,7 +772,7 @@ function playScreen(): HTMLElement[] {
     h('nav', { class: 'views', 'aria-label': 'Views' }, (['desk', 'files', 'results'] as const).map((v) =>
       h('button', { id: `view-${v}`, class: 'tab', 'aria-pressed': String(phoneView === v), onclick: () => { phoneView = v; render(); window.scrollTo({ top: 0 }); } }, ic(v === 'desk' ? 'desk' : v === 'files' ? 'files' : 'results'), v === 'desk' ? 'Desk' : v === 'files' ? 'Files' : 'Results'))),
     h('div', { class: 'layout', 'data-view': phoneView },
-      h('main', {}, recap ? recapPanel(recap) : null, last ? resultsSummary(last) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
+      h('main', {}, recap ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
       h('aside', {}, sidePanel(), goalsPanel()))].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -1944,6 +1972,98 @@ function showNight(id: string): void {
   el.open = true;
   el.scrollIntoView({ block: 'start' });
   el.querySelector('summary')?.focus({ preventScroll: true });
+}
+
+/** A bout's results over the week: its official stars each night it ran, and whether any night ran long or broke. */
+interface BoutWeek { id: string; a: string; b: string; slot: string; card: string; minutes: number; stars: number[]; broken: boolean; tiredAfter?: number; blowoff: boolean }
+function boutWeeks(r: WeekReport): BoutWeek[] {
+  const out = new Map<string, BoutWeek>();
+  for (const n of r.nights) for (const m of n.matches) {
+    const key = m.id ?? `${n.kind}:${m.a}|${m.b}`;
+    const b = out.get(key) ?? { id: key, a: m.a, b: m.b, slot: m.slot, card: n.kind, minutes: m.minutes, stars: [], broken: false, blowoff: m.blowoff };
+    if (m.official !== null) b.stars.push(m.official);
+    b.broken ||= m.broken;
+    if (m.tiredAfter !== undefined) b.tiredAfter = m.tiredAfter;
+    out.set(key, b);
+  }
+  return [...out.values()];
+}
+/** The main reason a bout landed where it did against the booker's forecast, as far as the owner can tell (D125 E5). */
+function boutReason(b: BoutWeek, f: { low: number; high: number; recommended: number } | undefined, avg: number): string | null {
+  if (b.broken) return 'A broken finish capped it at 2★.';
+  if (b.tiredAfter !== undefined) return `It ran long: the pair tired after about ${b.tiredAfter} minutes (the booker would have booked ${f?.recommended ?? 'less'}).`;
+  if (!f) return null;
+  if (avg < f.low - 0.125) return 'Below the booker\'s read, with no finish or length to blame: he may be overrating the pair, or they didn\'t work together in the ring.';
+  if (avg > f.high + 0.125) return 'Better than the booker\'s read: they work well together, worth a bigger spot.';
+  return null;
+}
+/**
+ * The week in review (D125 E5), at the top of the Office step: the week's numbers, each town's crowd against the
+ * office's forecast and its last visit, the bouts that told the owner something against the booker's forecast (with
+ * the main reason), and two or three takeaways that point at this week's decisions.
+ */
+function weekReview(r: WeekReport): HTMLElement {
+  const g = game!;
+  const net = r.cashAfter - r.cashBefore;
+  const prev = g.reports.length >= 2 ? g.reports[g.reports.length - 2] : undefined;
+  const loop = r.nights.filter((n) => n.kind === 'loop');
+  const fcTowns = r.forecast?.towns;
+  const townRows = loop.map((n) => {
+    const f = fcTowns?.[n.town];
+    const before = prev?.nights.find((x) => x.kind === 'loop' && x.town === n.town);
+    const sold = n.attendance >= n.capacity;
+    const verdict = !f ? null : f.floorOnly || sold ? (n.attendance >= f.low ? 'as expected' : 'below') : n.attendance < f.low ? 'below' : n.attendance > f.high ? 'above' : 'as expected';
+    const change = before && before.attendance > 0 ? Math.round((100 * (n.attendance - before.attendance)) / before.attendance) : null;
+    return { n, f, sold, verdict, change };
+  });
+  const bouts = boutWeeks(r);
+  const rows = bouts.map((b) => {
+    const f = r.forecast?.bouts?.[b.id];
+    const avg = b.stars.length ? b.stars.reduce((x, y) => x + y, 0) / b.stars.length : 0;
+    return { b, f, avg, reason: boutReason(b, f, avg) };
+  });
+  const shown = rows.filter((x) => x.reason || x.b.slot === 'main').slice(0, 6);
+  // Takeaways, most useful first, each pointing at a decision.
+  const takeaways: Array<{ text: string; go?: { label: string; to: string } }> = [];
+  const soldOut = loop.filter((n) => n.attendance >= n.capacity);
+  const thin = loop.filter((n) => n.capacity > 0 && n.attendance / n.capacity < 1 / 3);
+  const lastPrice = r.forecast?.price;
+  if (soldOut.length) takeaways.push({ text: `${soldOut.map((n) => n.town).join(' and ')} sold out${lastPrice ? ` at ${price(lastPrice)}` : ''}: demand there is above the hall, so a higher price may pay. The price table shows what each price should draw.`, go: { label: 'Price table', to: 'price' } });
+  if (thin.length >= 2) takeaways.push({ text: `${thin.map((n) => n.town).join(', ')} ran under a third full: a lower price may fill seats there. Check the table before you change it.`, go: { label: 'Price table', to: 'price' } });
+  const long = rows.find((x) => x.b.tiredAfter !== undefined);
+  if (long) takeaways.push({ text: `${long.b.a} vs ${long.b.b} ran long. Book them nearer the booker's ${long.f?.recommended ?? 'recommended'} minutes; the builder flags a length past their stamina.` });
+  const over = rows.find((x) => x.f && x.avg > x.f.high + 0.125 && !x.b.broken);
+  if (over) takeaways.push({ text: `${over.b.a} vs ${over.b.b} beat the booker's read: worth a bigger spot on the card.` });
+  const under = rows.find((x) => x.f && x.avg < x.f.low - 0.125 && !x.b.broken && x.b.tiredAfter === undefined);
+  if (under) takeaways.push({ text: `${under.b.a} vs ${under.b.b} fell short of the booker's read: a different pairing may serve better.` });
+  const apart = r.feudsEnded.filter((f) => f.how === 'apart');
+  if (apart.length) takeaways.push({ text: `${apart.map((f) => `${f.a} vs ${f.b}`).join(' and ')} ended because the pair wasn't booked: a feud keeps only while it's on the card each week.` });
+  const go = (to: string) => () => { const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); el?.focus(); };
+  const verdictCell = (v: string | null) => (v === null ? h('span', { class: 'note' }, '—') : h('span', { class: v === 'as expected' ? 'good' : v === 'above' ? 'good' : 'bad' }, v === 'as expected' ? '✓ as forecast' : v === 'above' ? '▲ above' : '▼ below'));
+  return h('section', { class: 'summary review', id: 'week-review', 'aria-labelledby': 'review-title' },
+    h('div', { class: 'strip' },
+      h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, r.label.replace(/^Year \d+ · /, ''))),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0))))),
+    h('div', { class: 'review-grid' },
+      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, 'Crowds against the forecast'),
+        h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
+          h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Forecast'), h('th', {}, ''), prev ? h('th', { class: 'r' }, 'vs last visit') : null),
+          townRows.map((x) => h('tr', {},
+            h('td', {}, x.n.town),
+            h('td', { class: 'r num' }, `${x.n.attendance.toLocaleString('en-US')}${x.sold ? ' · full' : ''}`),
+            h('td', { class: 'r num note' }, x.f ? (x.f.floorOnly ? `${x.f.low.toLocaleString('en-US')}+` : countRange(x.f.low, x.f.high)) : '—'),
+            h('td', {}, verdictCell(x.verdict)),
+            prev ? h('td', { class: 'r num note' }, x.change === null ? '—' : `${x.change > 0 ? '+' : ''}${x.change}%`) : null)))),
+        fcTowns ? null : h('p', { class: 'note' }, 'No forecast was kept for this week: the office decided it on its own.')),
+      h('div', { class: 'stack', style: 'gap: 4px' }, h('h3', {}, 'Bouts against the booker\'s forecast'),
+        shown.length ? h('ul', { class: 'review-bouts' }, shown.map((x) => h('li', {},
+          h('span', {}, h('b', {}, `${x.b.a} vs ${x.b.b}`), h('span', { class: 'note' }, ` · ${x.b.card === 'loop' ? 'loop' : x.b.card === 'tentpole' ? 'tentpole' : 'Saturday'} ${(SLOT_TITLES[x.b.slot] ?? x.b.slot).toLowerCase()}`)),
+          h('span', { class: 'num' }, h('span', { class: 'stars' }, starText(q4(x.avg))), x.b.stars.length > 1 ? h('span', { class: 'note' }, ' avg') : null, x.f ? h('span', { class: 'note' }, ` · forecast ${starText(q4(x.f.low)).replace('★', '')}–${starText(q4(x.f.high))}`) : null),
+          x.reason ? h('span', { class: 'note warn' }, x.reason) : null))) : h('p', { class: 'note' }, 'Nothing stood out.'))),
+    takeaways.length ? h('div', { class: 'stack takeaways', style: 'gap: 4px' }, h('h3', {}, 'What to try this week'),
+      h('ul', {}, takeaways.slice(0, 3).map((t) => h('li', {}, t.text, t.go ? [' ', h('button', { class: 'link', onclick: go(t.go.to) }, t.go.label)] : null)))) : null,
+    r.feudsEnded.some((f) => f.how === 'blowoff') ? h('p', { class: 'note' }, `Blown off: ${r.feudsEnded.filter((f) => f.how === 'blowoff').map((f) => `${f.a} vs ${f.b}`).join('; ')}.`) : null);
 }
 
 /** Last week at a glance, one strip above the desk (D119 item 9, D121): net, seats, gate, the best match; then what went wrong. */

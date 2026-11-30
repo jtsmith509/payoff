@@ -5,7 +5,7 @@
 import { calendarWeek, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 
-export interface MatchLine { slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
+export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
 export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
@@ -14,6 +14,15 @@ export interface WeekReport {
   items: Array<{ id?: string; channel?: string; subjects?: string[]; masthead: string; headline: string; body: string }>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
   feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart' }>;
+  /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
+  forecast?: WeekForecast;
+}
+
+/** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
+export interface WeekForecast {
+  price?: number;
+  towns?: Record<string, { low: number; mid: number; high: number; floorOnly: boolean }>;
+  bouts?: Record<string, { low: number; mid: number; high: number; recommended: number }>;
 }
 
 export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.ringName ?? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
@@ -54,7 +63,7 @@ export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
   const raw = p.starsRaw as number | null;
   const [a, b] = e.participants;
   return {
-    slot: String(p.position), a: nameIn(w, a), b: nameIn(w, b), winner: p.winnerId ? nameIn(w, p.winnerId as string) : null, finish: String(p.finish), minutes: Number(p.minutes),
+    id: String(p.matchId), slot: String(p.position), a: nameIn(w, a), b: nameIn(w, b), winner: p.winnerId ? nameIn(w, p.winnerId as string) : null, finish: String(p.finish), minutes: Number(p.minutes),
     blowoff: booked.blowoff === true, critic: raw === null ? null : criticStars(seed, `${e.week}/${e.day ?? ''}/${String(p.matchId)}`, raw),
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
     ...ranLong(w, a, b, Number(p.minutes)),
