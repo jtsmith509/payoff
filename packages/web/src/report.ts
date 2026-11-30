@@ -24,6 +24,8 @@ export interface WeekForecast {
   towns?: Record<string, { low: number; mid: number; high: number; floorOnly: boolean }>;
   /** By match ID; `pair` names the booked wrestlers, so a substitute's results aren't set against it (I126). */
   bouts?: Record<string, { low: number; mid: number; high: number; recommended: number; pair?: [string, string] }>;
+  /** The booker's heat estimate for each running feud, by pair key, as the week's cards were decided (for the Feuds board's change). */
+  heat?: Record<string, number>;
 }
 
 export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.ringName ?? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');

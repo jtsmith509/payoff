@@ -1753,3 +1753,18 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The week in review's price takeaway now only observes: which towns sold out and which ran under a third full, at what price. It leaves the price to the player and links to it.
 - *Prospects and releases:* "Sign a prospect" is a radio list in the Roster's look: portrait, name (opening his file), the office's ring, talk and look grades, star power, then side, age and record. "Release a wrestler" uses the same list, folded under "Nobody · N on the roster" until opened, sorted by star power. The lists share the Roster's styles by selector, so the Roster's search filters only the Roster.
 - *Tests:* browser checks stay at 78. Check 22 now covers the attendance line: prices only, attendance falling as the price rises, no money on the Office. The release check uses the list, and the title check the new tagline.
+
+**I128. The Feuds and Roster boards (D125 E3, E4).** Page only; the simulation is unchanged.
+- *The sim table (`simTable`):* one sortable, filterable table for the boards. Click a header to sort, again to reverse (`aria-sort` follows). Filter chips widen within a group (Face or Heel) and narrow across groups. An optional search box re-renders only the body, keeping its caret, and a count reads "N of M". Each list's sort and filters are remembered for the session and, where the browser allows, across visits.
+- *The Feuds board:* opened from the Feuds file ("Open the Feuds board") in a wide dialog. Columns:
+  - both faces and names;
+  - a heat bar with the booker's estimate and its change since last week's cards (`WeekForecast.heat`, kept as the cards are decided);
+  - a weeks-built bar marked where a feud can end (4) and where it goes stale (10);
+  - a status chip (Can end now, Ready by December, Too late for December, On hold) and a freshness chip;
+  - the last result, with the critic's stars, winner and finish;
+  - this week's slots on both cards.
+  - Chips: Can end now, Ready by December, Going stale, On the card. Search by name.
+- *The Feuds file:* a compact list sorted by heat, with the same bars and chips, the status line, the heat estimate and the last result, and the board's button.
+- *The Roster board:* portrait and name (with the real name when the ring name hides it), side, age, the office's ring, talk and look grades, star power, record, feud, this week's slots (or the status when he can't work), and last week's pay. Chips: Face, Heel, In a feud, On the card, Unavailable. It searches ring and real names. The Roster file gets a sort menu (star power, name, the grades, age), side chips, and the board's button.
+- *Phone:* the boards scroll sideways inside the dialog. The name column keeps its width, and the other cells stay on one line.
+- *Tests:* browser checks 78 → 80: the Feuds board sorts, filters with a count, remembers its sort, and the sidebar shows bars and chips; the Roster board filters by side (either side widens), searches real names, and counts.

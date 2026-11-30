@@ -66,6 +66,9 @@ let sideTab: 'calendar' | 'feuds' | 'inbox' | 'roster' | 'books' = 'calendar';
 let phoneView: 'desk' | 'files' | 'results' = 'desk';
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
+/** The Roster file's sort and side filter (D125 E4). */
+let rosterSort: 'star' | 'name' | 'ring' | 'talk' | 'look' | 'age' = 'star';
+let rosterSide: 'all' | 'face' | 'heel' = 'all';
 let openBout: string | null = null;
 /**
  * A card being built bout by bout (D122): slots top-down (0 is the main event), the slot being booked, how the owner is
@@ -187,7 +190,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = 'big';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'roster' } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -546,6 +549,7 @@ function forecastFor(g: Save, answers: WeekAnswers): WeekForecast {
       });
     }
     out.bouts = bouts;
+    out.heat = Object.fromEntries([...lastBookerView.view.pairs.values()].filter((x) => x.program).map((x) => [pairKeyOf(x.a, x.b), x.estHeat]));
   }
   return out;
 }
@@ -557,7 +561,7 @@ function snapshotForecast(answers: WeekAnswers): void {
   if (!game) return;
   const wk = game.world.week + 1, now = forecastFor(game, answers);
   const prev = game.forecast?.week === wk ? game.forecast.value : {};
-  const value: WeekForecast = { ...prev, ...(now.towns ? { towns: now.towns, price: now.price } : {}), ...(now.bouts ? { bouts: now.bouts } : {}) };
+  const value: WeekForecast = { ...prev, ...(now.towns ? { towns: now.towns, price: now.price } : {}), ...(now.bouts ? { bouts: now.bouts, heat: now.heat } : {}) };
   if (value.towns || value.bouts) game.forecast = { week: wk, value };
 }
 
@@ -611,10 +615,10 @@ function render(): void {
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   if (focusAfter) { const el = document.getElementById(focusAfter); focusAfter = null; el?.focus(); if (el) return; }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : 'Your books'),
+    const dlg = h('dialog', { class: `file-dialog${dialogFor.kind === 'board' ? ' board-dialog' : ''}`, id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : 'The Roster board') : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
-      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : weekFile(dialogFor.week)) as HTMLDialogElement;
+      dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : rosterBoard()) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     return;
@@ -892,47 +896,212 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
   return { entries, available };
 }
 
-function feudsFile(): HTMLElement {
+/** A column of a sim table (D125 E4): its header, how to sort by it, and its cell. */
+interface SimCol<T> { key: string; label: Child; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child }
+/** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
+interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
+/** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
+const listState = new Map<string, { sort: string; dir: 1 | -1; on: string[]; q: string }>();
+function listStateOf(id: string, sort: string, dir: 1 | -1) {
+  if (!listState.has(id)) {
+    let kept: { sort: string; dir: 1 | -1; on: string[]; q: string } | null = null;
+    try { kept = JSON.parse(localStorage.getItem(`payoff-list-${id}`) ?? 'null'); } catch { /* not kept */ }
+    listState.set(id, kept && typeof kept.sort === 'string' && (kept.dir === 1 || kept.dir === -1) && Array.isArray(kept.on) ? { ...kept, q: '' } : { sort, dir, on: [], q: '' });
+  }
+  return listState.get(id)!;
+}
+function keepListState(id: string): void { try { const st = listState.get(id); if (st) localStorage.setItem(`payoff-list-${id}`, JSON.stringify({ ...st, q: '' })); } catch { /* not kept */ } }
+/**
+ * A sortable, filterable table (D125 E4), shared by the boards: click a header to sort (again to reverse), filter chips,
+ * an optional search box, and a count ("7 of 10"). Re-renders its own body in place, so the search box keeps its caret.
+ */
+function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<T>>, opts: { filters?: ReadonlyArray<SimFilter<T>>; search?: (r: T) => string; sort: string; dir?: 1 | -1; empty: string; caption: string }): HTMLElement {
+  const st = listStateOf(id, opts.sort, opts.dir ?? -1);
+  const body = h('div', { id: `${id}-body` });
+  const count = h('span', { class: 'note num', id: `${id}-count`, 'aria-live': 'polite' });
+  const draw = () => {
+    const on = (opts.filters ?? []).filter((f) => st.on.includes(f.key));
+    const groups = new Map<string, Array<SimFilter<T>>>();
+    for (const f of on) groups.set(f.group ?? f.key, [...(groups.get(f.group ?? f.key) ?? []), f]);
+    const q = st.q.trim().toLowerCase();
+    const col = cols.find((c) => c.key === st.sort && c.sort) ?? cols.find((c) => c.sort);
+    const shown = rows.filter((r) => [...groups.values()].every((g) => g.some((f) => f.test(r))) && (!q || !opts.search || opts.search(r).toLowerCase().includes(q)));
+    if (col?.sort) shown.sort((x, y) => st.dir * col.sort!(x, y));
+    count.textContent = `${shown.length} of ${rows.length}`;
+    body.replaceChildren(shown.length ? h('div', { class: 'scroll' }, h('table', { class: 'sim-table' },
+      h('caption', { class: 'visually-hidden' }, opts.caption),
+      h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (st.dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
+        c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, onclick: () => { if (st.sort === c.key) st.dir = st.dir === 1 ? -1 : 1; else { st.sort = c.key; st.dir = -1; } keepListState(id); draw(); } }, c.label, c.key === col?.key ? (st.dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
+      h('tbody', {}, shown.map((r) => h('tr', {}, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))))))) : h('p', { class: 'note' }, opts.empty));
+  };
+  draw();
+  return h('div', { class: 'sim-list', id },
+    h('div', { class: 'row sim-tools' },
+      opts.search ? h('input', { type: 'search', id: `${id}-search`, placeholder: 'Search', 'aria-label': 'Search', value: st.q, autocomplete: 'off', oninput: (e: Event) => { st.q = (e.target as HTMLInputElement).value; draw(); } }) : null,
+      (opts.filters ?? []).map((f) => h('button', { class: 'chip', id: `${id}-chip-${f.key}`, 'aria-pressed': String(st.on.includes(f.key)), onclick: (e: Event) => {
+        st.on = st.on.includes(f.key) ? st.on.filter((k) => k !== f.key) : [...st.on, f.key];
+        (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(st.on.includes(f.key)));
+        keepListState(id); draw();
+      } }, f.label)),
+      count),
+    body);
+}
+
+/** Where a wrestler pair is booked this week, on the cards as they stand ("Loop main", "Sat semi"). */
+function weekCardsNow(): WeekCards | null {
+  const g = game!;
+  if (g.answers.cards) return g.answers.cards;
+  if (g.draft?.key === 'cards') return g.draft.value as WeekCards;
+  return step?.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal : null;
+}
+const SLOT_SHORT: Record<string, string> = { main: 'main', semi: 'semi', third: '3rd', fourth: '4th', fifth: '5th', opener: 'opener' };
+function slotsThisWeek(): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const cards = weekCardsNow();
+  for (const cd of [cards?.loop, cards?.big]) {
+    if (!cd) continue;
+    cd.matches.forEach((m, i) => {
+      const where = `${cd.kind === 'loop' ? 'Loop' : 'Sat'} ${SLOT_SHORT[positionLabel(i, cd.matches.length)] ?? ''}`.trim();
+      for (const w of m.wrestlers) out.set(w, [...(out.get(w) ?? []), where]);
+      const k = pairKeyOf(m.wrestlers[0], m.wrestlers[1]);
+      out.set(k, [...(out.get(k) ?? []), where]);
+    });
+  }
+  return out;
+}
+
+/** A running feud as the boards show it (D125 E3): heat and its change, weeks built, status, freshness, last result, this week's slot. */
+interface FeudRow { a: string; b: string; key: string; weeks: number; heat: number | null; prev: number | null; status: 'hold' | 'now' | 'december' | 'late'; statusText: string; fresh: ReturnType<typeof freshness>; last: { stars: number | null; text: string; short: string } | null; slot: string | null }
+function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekReport['feudsEnded'] } {
   const w = game!.world;
   const week = w.week + 1;
-  // The decision-stage roster (I116): a man released, departed or fired this week is gone; one suspended is on hold.
   const desk = deskRoster();
   const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
   const out = (id: string) => desk !== null && !desk.available.has(id);
-  const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
-  // Heat is the booker's attributed estimate; one more than a week old is hidden and no longer used to rank (I114).
   const bv = lastBookerView && lastBookerView.week >= week - 1 ? lastBookerView : null;
-  const heat = (a: string, b: string) => bv?.view.pairs.get(pairKeyOf(a, b))?.estHeat ?? null;
-  feuds.sort((x, y) => (heat(y.a, y.b) ?? 0) - (heat(x.a, x.b) ?? 0) || y.program!.weeks - x.program!.weeks);
-  const ended = game!.reports.at(-1)?.feudsEnded ?? [];
-  const lastFinish = (a: string, b: string): string | null => {
-    const na = nameOf(a), nb = nameOf(b);
-    for (const r of [...game!.reports].reverse()) for (const n of r.nights) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) return `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${r.label.replace(/^Year \d+ · /, '')})`;
-    return null;
-  };
+  const prevHeat = game!.reports.at(-1)?.forecast?.heat;
   const big = nextBigShow(week);
-  const bigLabel = big === week ? 'this Saturday\'s big show' : `the big show in week ${calendarWeek(big).weekOfYear} (${calendarWeek(big).monthName})`;
-  const endedList = ended.length ? h('div', { class: 'item' }, h('b', {}, 'Ended last week'), ended.map((e) => h('p', { class: 'note' }, `${e.a} vs ${e.b}: ${e.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}`))) : null;
-  if (!feuds.length) return h('div', { class: 'list' }, endedList, h('p', { class: 'note' }, 'No feuds are running. The booker starts them on the cards; a blowoff needs one that has run four weeks.'));
-  return h('div', { class: 'list' }, endedList, feuds.map((r) => {
-    const o = feudOutlook(r.program!.weeks);
-    const ht = heat(r.a, r.b);
-    const last = lastFinish(r.a, r.b);
+  const slots = slotsThisWeek();
+  const rows = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b)).map((r): FeudRow => {
+    const weeks = r.program!.weeks, o = feudOutlook(weeks), key = pairKeyOf(r.a, r.b);
     const away = [r.a, r.b].filter(out);
-    const built = `${r.program!.weeks} completed week${r.program!.weeks === 1 ? '' : 's'}`;
-    const need = C.BLOWOFF_MIN_WEEKS - r.program!.weeks;
-    const status = away.length
+    const need = C.BLOWOFF_MIN_WEEKS - weeks;
+    const built = `${weeks} completed week${weeks === 1 ? '' : 's'}`;
+    const status: FeudRow['status'] = away.length ? 'hold' : o.now ? 'now' : o.december ? 'december' : 'late';
+    const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
-      : o.now ? `Eligible ${big === week ? 'this Saturday' : `at ${bigLabel}`} · ${built}`
+      : o.now ? `Eligible ${big === week ? 'this Saturday' : `at the big show in week ${calendarWeek(big).weekOfYear} (${calendarWeek(big).monthName})`} · ${built}`
       : o.december ? `Ready by December · needs ${need} more week${need === 1 ? '' : 's'}`
       : `Not ready by December · ${o.atTentpole} weeks by the tentpole; needs ${C.BLOWOFF_MIN_WEEKS}`;
-    return h('div', { class: 'item' },
-      h('p', { class: `status ${!away.length && (o.now || o.december) ? 'good' : ''}` }, status),
-      h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`),
-      ht !== null ? h('p', { class: 'note' }, `Heat ${ht.toFixed(2)} (the booker's estimate, week ${calendarWeek(bv!.week).weekOfYear})`) : null,
-      last ? h('p', { class: 'note' }, `Last time: ${last}`) : null,
-      o.stale ? h('details', { class: 'note' }, h('summary', {}, 'Past its peak by December'), `By December it will be ${o.atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null);
-  }));
+    let last: FeudRow['last'] = null;
+    const na = nameOf(r.a), nb = nameOf(r.b);
+    outer: for (const rep of [...game!.reports].reverse()) for (const n of [...rep.nights].reverse()) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) {
+      last = { stars: m.critic, text: `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${rep.label.replace(/^Year \d+ · /, '')})`, short: `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}` };
+      break outer;
+    }
+    return { a: r.a, b: r.b, key, weeks, heat: bv?.view.pairs.get(key)?.estHeat ?? null, prev: prevHeat?.[key] ?? null, status, statusText, fresh: freshness(weeks, C), last, slot: slots.get(key)?.join(', ') ?? null };
+  });
+  rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
+  return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
+}
+const STATUS_CHIP: Record<FeudRow['status'], [string, string]> = { now: ['Can end now', 'ready'], december: ['Ready by December', 'fresh-ok'], late: ['Too late for December', 'stale'], hold: ['On hold', 'peaking'] };
+/** A heat bar: estimated heat 1–3 across the bar, with last week's change. */
+function heatBar(r: FeudRow): HTMLElement {
+  const pct = r.heat === null ? 0 : Math.round(100 * Math.max(0, Math.min(1, (r.heat - 1) / 2)));
+  const d = r.heat !== null && r.prev !== null ? r.heat - r.prev : null;
+  return h('span', { class: 'bar-cell' }, h('span', { class: 'bar heat', 'aria-hidden': 'true' }, h('span', { style: `width: ${pct}%` })),
+    h('span', { class: 'num' }, r.heat === null ? '—' : r.heat.toFixed(2)),
+    d === null ? null : h('span', { class: `num ${d > 0.005 ? 'good' : d < -0.005 ? 'bad' : 'note'}`, title: 'Change since last week (the booker\'s estimate)' }, d > 0.005 ? ` ▲${d.toFixed(2)}` : d < -0.005 ? ` ▼${Math.abs(d).toFixed(2)}` : ' –'));
+}
+/** A weeks-built bar, marked where a feud can end (BLOWOFF_MIN_WEEKS) and where it goes stale (MAX_RUN). */
+function builtBar(weeks: number): HTMLElement {
+  const span = C.MAX_RUN + 4, at = (x: number) => `${Math.round((100 * Math.min(x, span)) / span)}%`;
+  return h('span', { class: 'bar-cell' }, h('span', { class: 'bar built', 'aria-hidden': 'true' }, h('span', { style: `width: ${at(weeks)}` }), h('i', { class: 'mark', style: `left: ${at(C.BLOWOFF_MIN_WEEKS)}`, title: 'Can end from here' }), h('i', { class: 'mark stale', style: `left: ${at(C.MAX_RUN)}`, title: 'Goes stale past here' })),
+    h('span', { class: 'num' }, `${weeks} wk`));
+}
+
+function feudsBoard(): HTMLElement {
+  const { rows, ended } = feudRows();
+  return h('div', { class: 'stack' },
+    h('h2', { id: 'dialog-title' }, 'Feuds'),
+    ended.length ? h('p', { class: 'note' }, `Ended last week: ${ended.map((e) => `${e.a} vs ${e.b} (${e.how === 'blowoff' ? 'blown off' : 'stopped working together'})`).join('; ')}.`) : null,
+    simTable<FeudRow>('feuds-board', rows, [
+      { key: 'feud', label: 'Feud', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b))) },
+      { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: heatBar },
+      { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it can end and where it goes stale', sort: (x, y) => x.weeks - y.weeks, cell: (r) => builtBar(r.weeks) },
+      { key: 'status', label: 'Status', sort: (x, y) => ['hold', 'late', 'december', 'now'].indexOf(x.status) - ['hold', 'late', 'december', 'now'].indexOf(y.status), cell: (r) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP[r.status][1]}`, title: r.statusText }, STATUS_CHIP[r.status][0]), h('span', { class: `fresh ${r.fresh}` }, FRESHNESS_WORDS[r.fresh])) },
+      { key: 'last', label: 'Last result', sort: (x, y) => (x.last?.stars ?? -1) - (y.last?.stars ?? -1), cell: (r) => (r.last ? h('span', { class: 'cell-stack', title: r.last.text }, h('span', { class: 'stars' }, starText(r.last.stars)), h('span', { class: 'note' }, r.last.short)) : h('span', { class: 'note' }, '—')) },
+      { key: 'slot', label: 'This week', cell: (r) => (r.slot ? h('span', {}, r.slot) : h('span', { class: 'note' }, 'not booked')) },
+    ], {
+      sort: 'heat', caption: 'Running feuds', empty: 'No feuds match.',
+      search: (r) => `${nameOf(r.a)} ${nameOf(r.b)}`,
+      filters: [
+        { key: 'now', label: 'Can end now', group: 'status', test: (r) => r.status === 'now' },
+        { key: 'december', label: 'Ready by December', group: 'status', test: (r) => r.status === 'december' || r.status === 'now' },
+        { key: 'stale', label: 'Going stale', test: (r) => r.fresh === 'stale' || r.fresh === 'peaking' },
+        { key: 'booked', label: 'On the card', test: (r) => r.slot !== null },
+      ],
+    }),
+    h('p', { class: 'note' }, `Heat is the booker's estimate; its change is since last week's cards. A feud can end once it has run ${C.BLOWOFF_MIN_WEEKS} weeks and goes stale past ${C.MAX_RUN}.`));
+}
+
+/** The sidebar's Feuds file (D125 E3): a compact list with the same chips and bars, sorted by heat, and the board. */
+function feudsFile(): HTMLElement {
+  const { rows, heatWeek, ended } = feudRows();
+  const endedList = ended.length ? h('div', { class: 'item' }, h('b', {}, 'Ended last week'), ended.map((e) => h('p', { class: 'note' }, `${e.a} vs ${e.b}: ${e.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}`))) : null;
+  const open = h('button', { id: 'open-feuds-board', onclick: () => { dialogFor = { kind: 'board', board: 'feuds' }; render(); } }, ic('list', 14), 'Open the Feuds board');
+  if (!rows.length) return h('div', { class: 'list' }, endedList, h('p', { class: 'note' }, 'No feuds are running. The booker starts them on the cards; a blowoff needs one that has run four weeks.'));
+  return h('div', { class: 'list feud-list' }, open, endedList, rows.map((r) => h('div', { class: 'item' },
+    h('p', { class: `status ${r.status === 'now' || r.status === 'december' ? 'good' : ''}` }, r.statusText),
+    h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`),
+    h('div', { class: 'row feud-bars' }, heatBar(r), builtBar(r.weeks), h('span', { class: `fresh ${r.fresh}` }, FRESHNESS_WORDS[r.fresh])),
+    r.heat !== null ? h('p', { class: 'note' }, `Heat ${r.heat.toFixed(2)} (the booker's estimate, week ${heatWeek})`) : null,
+    r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`) : null,
+    feudOutlook(r.weeks).stale ? h('details', { class: 'note' }, h('summary', {}, 'Past its peak by December'), `By December it will be ${feudOutlook(r.weeks).atTentpole} weeks old, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud: it gets harder to build heat, though it can still be blown off.`) : null)));
+}
+
+/** A wrestler as the Roster board shows him (D125 E4). */
+interface RosterRow { r: OwnerRosterEntry; name: string; feud: string | null; slot: string | null; pay: number | null; out: boolean }
+function rosterRows(): RosterRow[] | null {
+  const desk = deskRoster();
+  if (!desk) return null;
+  const w = game!.world, here = new Set(desk.entries.map((r) => r.id));
+  const feudOf = new Map<string, string>();
+  for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) { feudOf.set(r.a, `vs ${nameOf(r.b)} (${r.program.weeks} wk)`); feudOf.set(r.b, `vs ${nameOf(r.a)} (${r.program.weeks} wk)`); }
+  const slots = slotsThisWeek();
+  const pay = lastOwnerView?.history.at(-1)?.pay ?? {};
+  return desk.entries.map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
+}
+function rosterBoard(): HTMLElement {
+  const rows = rosterRows();
+  if (!rows) return h('div', { class: 'stack' }, h('h2', { id: 'dialog-title' }, 'Roster'), h('p', { class: 'note' }, 'The roster appears with your first decision of the week.'));
+  const g = (k: 'physicality' | 'storytelling' | 'persona') => (x: RosterRow, y: RosterRow) => x.r.est[k] - y.r.est[k];
+  return h('div', { class: 'stack' },
+    h('h2', { id: 'dialog-title' }, 'Roster'),
+    simTable<RosterRow>('roster-board', rows, [
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, face(x.r.id, 28), h('span', { class: 'stack', style: 'gap: 0' }, who(x.r.id), x.r.legalName && !x.name.includes(x.r.legalName) ? h('span', { class: 'note' }, x.r.legalName) : null)) },
+      { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => x.r.alignment ?? '—' },
+      { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
+      { key: 'ring', label: ic('ring', 14), title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g('physicality'), cell: (x) => grade(x.r.est.physicality) },
+      { key: 'talk', label: ic('mic', 14), title: 'Talk', cls: 'r', sort: g('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
+      { key: 'look', label: ic('eye', 14), title: 'Look', cls: 'r', sort: g('persona'), cell: (x) => grade(x.r.est.persona) },
+      { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
+      { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
+      { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
+      { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
+      { key: 'pay', label: 'Pay/wk', cls: 'r num', title: 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
+    ], {
+      sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
+      search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
+      filters: [
+        { key: 'face', label: 'Face', group: 'side', test: (x) => x.r.alignment === 'face' },
+        { key: 'heel', label: 'Heel', group: 'side', test: (x) => x.r.alignment === 'heel' },
+        { key: 'feud', label: 'In a feud', test: (x) => x.feud !== null },
+        { key: 'booked', label: 'On the card', test: (x) => x.slot !== null },
+        { key: 'out', label: 'Unavailable', test: (x) => x.out },
+      ],
+    }),
+    h('p', { class: 'note' }, 'Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked.'));
 }
 
 const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office_memo: 'memo', phone_call: 'phone' };
@@ -973,12 +1142,20 @@ function rosterFile(): HTMLElement {
     const n = document.getElementById('roster-count');
     if (n) n.textContent = q ? `${shown} match${shown === 1 ? '' : 'es'}` : '';
   };
+  const sortBy = rosterSort;
+  const key = (r: OwnerRosterEntry) => (sortBy === 'name' ? 0 : sortBy === 'age' ? -(r.age ?? 0) : sortBy === 'ring' ? r.est.physicality : sortBy === 'talk' ? r.est.storytelling : sortBy === 'look' ? r.est.persona : r.starPower);
+  const sorted = [...desk.entries].filter((r) => rosterSide === 'all' || r.alignment === rosterSide).sort((x, y) => (sortBy === 'name' ? (nameOf(x.id) < nameOf(y.id) ? -1 : 1) : key(y) - key(x)));
   return h('div', { class: 'stack' },
+    h('button', { id: 'open-roster-board', onclick: () => { dialogFor = { kind: 'board', board: 'roster' }; render(); } }, ic('list', 14), 'Open the Roster board'),
+    h('div', { class: 'row sim-tools' },
+      h('label', { class: 'note' }, 'Sort ', h('select', { id: 'roster-sort', onchange: (e: Event) => { rosterSort = (e.target as HTMLSelectElement).value as typeof rosterSort; render(); } },
+        ([['star', 'Star power'], ['name', 'Name'], ['ring', 'Ring work'], ['talk', 'Talk'], ['look', 'Look'], ['age', 'Age (youngest)']] as const).map(([v, t]) => h('option', { value: v, selected: rosterSort === v }, t)))),
+      (['all', 'face', 'heel'] as const).map((x) => h('button', { class: 'chip', id: `roster-side-${x}`, 'aria-pressed': String(rosterSide === x), onclick: () => { rosterSide = x; render(); } }, x === 'all' ? 'All' : x === 'face' ? 'Faces' : 'Heels'))),
     h('div', { class: 'field' }, h('label', { class: 'label', for: 'roster-search' }, 'Find a wrestler'),
       h('input', { type: 'search', id: 'roster-search', placeholder: 'Ring name or real name', oninput: filter, autocomplete: 'off' }), h('span', { class: 'note', id: 'roster-count', 'aria-live': 'polite' })),
     h('div', { class: 'list roster' },
       h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}), h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, ic('ring', 14)), h('span', { title: 'Talk' }, ic('mic', 14)), h('span', { title: 'Look' }, ic('eye', 14)), h('span', { title: 'Star power' }, ic('spark', 14))),
-      [...desk.entries].sort((x, y) => y.starPower - x.starPower).map((r) => h('div', { class: 'item', 'data-search': `${nameOf(r.id)} ${r.legalName ?? ''}`.toLowerCase() },
+      sorted.map((r) => h('div', { class: 'item', 'data-search': `${nameOf(r.id)} ${r.legalName ?? ''}`.toLowerCase() },
         h('div', { class: 'line' }, face(r.id, 32), h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
         h('p', { class: 'sub' }, [r.alignment ?? 'unsigned', r.age !== undefined ? `age ${r.age}` : null].filter(Boolean).join(' · '),
           r.record ? [' · ', h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, RECORD_SHORT[r.record] ?? r.record)] : null,
