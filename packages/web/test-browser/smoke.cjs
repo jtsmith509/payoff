@@ -2342,6 +2342,53 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 43. D125's leftovers (I144): the crowd a loop card should draw, against the booker's, live as it's edited (a length
+  // changes nothing; moving the main event down does); in words on Hard. The Books chart the weeks: gate, crowd, net, and
+  // occupancy by town.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const stock = await page.textContent('#loop-crowd');
+    const mm = await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    await page.fill('#' + mm[0], String(Number(await page.inputValue('#' + mm[0])) - 3));
+    const lengthOnly = await page.textContent('#loop-crowd');
+    await page.click('#' + mm[0].replace(/-minutes$/, '-more'));
+    await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
+    const moved = await page.textContent('#loop-crowd');
+    await page.click('#tab-books');
+    await page.waitForSelector('#trends');
+    const figs = await page.$$eval('#trends figure', (els) => els.map((e) => e.id));
+    const gateTop = await page.$eval('#trend-gate .tc-tick', (e) => e.textContent);
+    const cells = (await page.$$('#trend-occupancy .tc-cell')).length;
+    const tip = await page.$eval('#trend-occupancy .tc-cell title', (e) => e.textContent);
+    check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
+      && figs.join() === 'trend-gate,trend-crowd,trend-net,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && errors.length === 0,
+      `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells)`);
+    await ctx.close();
+    // Hard: the office says it in words.
+    const t = await fresh(browser);
+    await t.page.click('#new-game');
+    await t.page.click('label[for="difficulty-hard"]');
+    await t.page.click('#start-scenario');
+    await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await t.page.click('#intro-close');
+    await t.page.click('#delegate-run');
+    await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await t.page.click('#confirm-owner');
+    await lineup(t.page);
+    const hm = await t.page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id));
+    await t.page.click('#' + hm[0].replace(/-minutes$/, '-more'));
+    await t.page.click('#' + hm[0].replace(/-minutes$/, '-down'));
+    const hard = await t.page.textContent('#loop-crowd');
+    check(/^The office reads this loop card as (a bigger|a smaller|about the same) draw/.test(hard.trim()) && !/\d/.test(hard) && t.errors.length === 0, `on Hard the crowd comparison is in words (${hard.trim()})`);
+    await t.ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);

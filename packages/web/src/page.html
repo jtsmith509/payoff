@@ -719,6 +719,19 @@ fieldset.setting > legend { float: left; width: 120px; padding: 0; margin-right:
 
 .loading-screen { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; padding: 40px 0; }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .2s ease-out; } @keyframes rise { from { opacity: .6; } to { opacity: 1; } } }
+/* The Books' trends (D125 E5) */
+.trends { display: grid; gap: 12px; }
+.trend-chart { margin: 0; display: grid; gap: 2px; }
+.tc-svg svg { width: 100%; height: auto; display: block; overflow: visible; }
+.tc-bar { fill: var(--accent); }
+.tc-bar:hover { fill-opacity: .8; }
+.tc-cell { fill: var(--accent); }
+.tc-cell:hover { stroke: var(--ink); stroke-width: 1; }
+.tc-base { stroke: var(--line-2); stroke-width: 1; }
+.tc-tick { font-size: 9.5px; fill: var(--muted); font-family: var(--body); }
+.tc-value { font-size: 10px; fill: var(--ink-2); font-weight: 600; font-family: var(--body); }
+.tc-scale { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.tc-ramp { flex: 0 0 90px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), var(--accent)); }
 /* Closing the loop (D133 L3) */
 .decision-lines { margin: 4px 0 0; display: grid; gap: 2px; font-size: 14px; }
 .season-plans ul { margin: 4px 0 0; display: grid; gap: 3px; }

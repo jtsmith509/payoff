@@ -56,9 +56,10 @@ const priceFactor = (price: Cents, c: Constants) => Math.exp(-c.LAMBDA * (price 
 /**
  * The office's forecast for the week's loop shows at `price`, or null with no loop shows in the books yet. `scheduled`
  * names this week's loop towns (from `weekNights`: a big-show week's loop skips Saturday's town, I126); towns without
- * books are left out. Without it, every town in the books is forecast.
+ * books are left out. Without it, every town in the books is forecast. `draw` scales each town's demand for a card that
+ * should draw more or less than recent ones (`drawFactor`, D125 E2 card level); 1 assumes cards like recent ones.
  */
-export function priceForecast(view: OwnerView, price: Cents, c: Constants, scheduled?: readonly string[]): PriceForecast | null {
+export function priceForecast(view: OwnerView, price: Cents, c: Constants, scheduled?: readonly string[], draw = 1): PriceForecast | null {
   const weeks = view.history.slice(-WEEKS_READ);
   const byTown = new Map<string, ShowRecord[]>();
   for (const wk of weeks) for (const s of wk.shows) if (s.kind === 'loop' && (!scheduled || scheduled.includes(s.townId))) byTown.set(s.townId, [...(byTown.get(s.townId) ?? []), s]);
@@ -76,7 +77,7 @@ export function priceForecast(view: OwnerView, price: Cents, c: Constants, sched
     // Demand at the reference price: recent unsold shows weighted toward the latest; a sell-out sets a floor.
     const floor = Math.max(0, ...shows.filter((s) => s.attendance >= s.capacity).map((s) => s.capacity / priceFactor(s.price, c)));
     const est = open.length ? Math.exp(open.reduce((a, { s, w }) => a + w * Math.log(Math.max(1, s.attendance) / priceFactor(s.price, c)), 0) / open.reduce((a, { w }) => a + w, 0)) : floor;
-    const demand = Math.max(est, floor);
+    const demand = Math.max(est, floor) * Math.max(0, draw);
     const sigma = Math.hypot(NIGHT_NOISE, PRICE_FORECAST_DRIFT, NIGHT_NOISE / Math.sqrt(Math.max(1, open.length))) * (0.8 + 0.4 * (1 - skill));
     sigmaSum += sigma;
     const at = (z: number) => Math.round(Math.min(capacity, demand * pfNew * Math.exp(z * sigma)));
