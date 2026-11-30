@@ -343,6 +343,11 @@ const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-we
  * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
  * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.
  */
+/**
+ * Keep a line inside its column (Codex, I141): when the text would run past `maxW` at this size (estimated from the
+ * condensed face's average capital width), it's set to exactly that width instead.
+ */
+const fit = (text: string, size: number, maxW: number): string => (text.length * size * 0.62 > maxW ? ` textLength="${maxW}" lengthAdjust="spacingAndGlyphs"` : '');
 export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile'): string {
   if (variant === 'tile') {
     return `<svg viewBox="0 0 60 44" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="60" height="44" fill="${P_INK}"/><rect y="30" width="60" height="14" fill="${P_RED}"/>`
@@ -358,16 +363,16 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   if (tall) {
     s += `<rect x="14" y="14" width="${W - 28}" height="44" fill="${P_RED}"/>`
       + `<text x="${W / 2}" y="44" text-anchor="middle" ${F} font-size="22" fill="${P_PAPER}" letter-spacing="5">${esc(p.promotion.toUpperCase())} PRESENTS</text>`
-      + `<text x="${W / 2}" y="128" text-anchor="middle" ${F} font-size="64" fill="${P_INK}" letter-spacing="3">${esc(p.town.toUpperCase())}</text>`
-      + `<text x="${W / 2}" y="232" text-anchor="middle" ${F} font-size="124" fill="${P_RED}" letter-spacing="1">${esc(p.event.split(' ')[0]!.toUpperCase())}</text>`
-      + `<text x="${W / 2}" y="330" text-anchor="middle" ${F} font-size="124" fill="${P_INK}" letter-spacing="1">${esc(p.event.split(' ').slice(1).join(' ').toUpperCase())}</text>`
+      + `<text x="${W / 2}" y="128" text-anchor="middle" ${F} font-size="64" fill="${P_INK}" letter-spacing="3"${fit(p.town, 64, W - 120)}>${esc(p.town.toUpperCase())}</text>`
+      + `<text x="${W / 2}" y="232" text-anchor="middle" ${F} font-size="124" fill="${P_RED}" letter-spacing="1"${fit(p.event.split(' ')[0]!, 124, W - 120)}>${esc(p.event.split(' ')[0]!.toUpperCase())}</text>`
+      + `<text x="${W / 2}" y="330" text-anchor="middle" ${F} font-size="124" fill="${P_INK}" letter-spacing="1"${fit(p.event.split(' ').slice(1).join(' '), 124, W - 120)}>${esc(p.event.split(' ').slice(1).join(' ').toUpperCase())}</text>`
       + `<path d="M60 356H${W - 60}" stroke="${P_INK}" stroke-width="2"/><path d="M60 362H${W - 60}" stroke="${P_RED}" stroke-width="1"/>`
       + `<text x="${W / 2}" y="394" text-anchor="middle" ${F} font-size="24" fill="${P_INK}" letter-spacing="4">${esc(p.date.toUpperCase())}</text>`;
     if (p.main) {
       s += `<text x="${W / 2}" y="440" text-anchor="middle" ${F} font-size="20" fill="${P_RED}" letter-spacing="6">MAIN EVENT</text>`
-        + `<text x="${W / 2}" y="492" text-anchor="middle" ${F} font-size="${p.main[0].length > 18 ? 40 : 50}" fill="${P_INK}">${esc(p.main[0].toUpperCase())}</text>`
+        + `<text x="${W / 2}" y="492" text-anchor="middle" ${F} font-size="${p.main[0].length > 18 ? 40 : 50}" fill="${P_INK}"${fit(p.main[0], p.main[0].length > 18 ? 40 : 50, W - 120)}>${esc(p.main[0].toUpperCase())}</text>`
         + `<text x="${W / 2}" y="530" text-anchor="middle" ${F} font-size="28" fill="${P_RED}" letter-spacing="4">— VS —</text>`
-        + `<text x="${W / 2}" y="580" text-anchor="middle" ${F} font-size="${p.main[1].length > 18 ? 40 : 50}" fill="${P_INK}">${esc(p.main[1].toUpperCase())}</text>`;
+        + `<text x="${W / 2}" y="580" text-anchor="middle" ${F} font-size="${p.main[1].length > 18 ? 40 : 50}" fill="${P_INK}"${fit(p.main[1], p.main[1].length > 18 ? 40 : 50, W - 120)}>${esc(p.main[1].toUpperCase())}</text>`;
     }
     s += `<text x="${W / 2}" y="618" text-anchor="middle" ${F} font-size="18" fill="${P_INK}" letter-spacing="5">${esc(p.hall.toUpperCase())}</text>`
       + skyline(W - 28, H - 70, 1).replace('<g ', '<g transform="translate(14 0)" ') + water(W, H - 70, 1);
@@ -382,14 +387,15 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   } else {
     s += `<rect x="14" y="14" width="30" height="${H - 28}" fill="${P_RED}"/>`
       + `<text transform="translate(35 ${H / 2}) rotate(-90)" text-anchor="middle" ${F} font-size="16" fill="${P_PAPER}" letter-spacing="4">${esc(p.short)} PRESENTS</text>`
-      + `<text x="68" y="70" ${F} font-size="34" fill="${P_INK}" letter-spacing="3">${esc(p.town.toUpperCase())}</text>`
-      + `<text x="66" y="150" ${F} font-size="84" fill="${P_RED}" letter-spacing="1">${esc(p.event.toUpperCase())}</text>`
-      + `<text x="68" y="186" ${F} font-size="20" fill="${P_INK}" letter-spacing="4">${esc(`${p.date} · ${p.hall}`.toUpperCase())}</text>`;
+      // Two columns that never meet (Codex, I141): the title block on the left, the main event on the right.
+      + `<text class="poster-title" x="68" y="70" ${F} font-size="34" fill="${P_INK}" letter-spacing="3"${fit(p.town, 34, 488)}>${esc(p.town.toUpperCase())}</text>`
+      + `<text class="poster-title" x="66" y="150" ${F} font-size="84" fill="${P_RED}" letter-spacing="1"${fit(p.event, 84, 490)}>${esc(p.event.toUpperCase())}</text>`
+      + `<text class="poster-title" x="68" y="186" ${F} font-size="20" fill="${P_INK}" letter-spacing="4"${fit(`${p.date} · ${p.hall}`, 20, 488)}>${esc(`${p.date} · ${p.hall}`.toUpperCase())}</text>`;
     if (p.main) {
-      s += `<text x="${W - 60}" y="62" text-anchor="end" ${F} font-size="16" fill="${P_RED}" letter-spacing="5">MAIN EVENT</text>`
-        + `<text x="${W - 60}" y="104" text-anchor="end" ${F} font-size="36" fill="${P_INK}">${esc(p.main[0].toUpperCase())}</text>`
-        + `<text x="${W - 60}" y="134" text-anchor="end" ${F} font-size="22" fill="${P_RED}" letter-spacing="3">VS</text>`
-        + `<text x="${W - 60}" y="170" text-anchor="end" ${F} font-size="36" fill="${P_INK}">${esc(p.main[1].toUpperCase())}</text>`;
+      s += `<text class="poster-main" x="${W - 60}" y="62" text-anchor="end" ${F} font-size="16" fill="${P_RED}" letter-spacing="5">MAIN EVENT</text>`
+        + `<text class="poster-main" x="${W - 60}" y="104" text-anchor="end" ${F} font-size="36" fill="${P_INK}"${fit(p.main[0], 36, 340)}>${esc(p.main[0].toUpperCase())}</text>`
+        + `<text class="poster-main" x="${W - 60}" y="134" text-anchor="end" ${F} font-size="22" fill="${P_RED}" letter-spacing="3">VS</text>`
+        + `<text class="poster-main" x="${W - 60}" y="170" text-anchor="end" ${F} font-size="36" fill="${P_INK}"${fit(p.main[1], 36, 340)}>${esc(p.main[1].toUpperCase())}</text>`;
     } else {
       s += `<text x="${W - 60}" y="120" text-anchor="end" ${F} font-size="24" fill="${P_RED}" letter-spacing="4">MAIN EVENT TO BE ANNOUNCED</text>`;
     }

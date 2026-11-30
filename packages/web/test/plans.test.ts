@@ -4,13 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Card, MatchBooking, WeekCards } from '@payoff/engine';
-import { planConflicts, planText, settlePlans, validPlans, type Plan, type PlanContext } from '../src/plans';
+import { applyEdits, planConflicts, planText, settlePlans, validPlans, type Plan, type PlanContext, type PlanFix } from '../src/plans';
 
 const m = (id: string, a: string, b: string, o: Partial<MatchBooking> = {}): MatchBooking => ({ id, wrestlers: [a, b], plannedWinner: a, finish: 'dirty', minutes: 12, ...o });
 const card = (kind: Card['kind'], matches: MatchBooking[]): Card => ({ id: kind, kind, matches });
 const ctx: PlanContext = { name: (id) => id.toUpperCase(), canBlowoff: (_a, _b, cd) => cd.kind !== 'loop' };
 const plan = (kind: Plan['kind'], who: string[], until = 48, o: Partial<Plan> = {}): Plan => ({ id: `${kind}-${who.join('')}`, kind, who, until, made: 40, ...o });
 const show = (w: number) => `week ${w}`;
+/** A fix's cards: its edits applied to `cards`. */
+const fixed = (fix: PlanFix | undefined, cards: WeekCards): WeekCards => applyEdits(cards, (fix as { edits: Parameters<typeof applyEdits>[1] }).edits);
 
 describe('planConflicts', () => {
   const cards: WeekCards = {
@@ -21,9 +23,9 @@ describe('planConflicts', () => {
   it('a feud kept going is flagged when a card ends it early, and the fix keeps it going', () => {
     const [c] = planConflicts([plan('keep', ['b', 'h'])], cards, 44, ctx);
     expect(c?.text).toBe('The card ends B vs H now, before your plan\'s show.');
-    const fixed = (c!.fix as { cards: WeekCards }).cards;
-    expect(fixed.big!.matches[1]!.blowoff).toBe(false);
-    expect(planConflicts([plan('keep', ['b', 'h'])], fixed, 44, ctx)).toEqual([]);
+    const fx = fixed(c!.fix, cards);
+    expect(fx.big!.matches[1]!.blowoff).toBe(false);
+    expect(planConflicts([plan('keep', ['b', 'h'])], fx, 44, ctx)).toEqual([]);
     // ending it at the plan's own show is fine
     expect(planConflicts([plan('keep', ['b', 'h'], 44)], cards, 44, ctx)).toEqual([]);
   });
@@ -33,8 +35,8 @@ describe('planConflicts', () => {
     const notEnding: WeekCards = { ...cards, big: card('big', [m('b1', 'e', 'f'), m('b2', 'h', 'b')]) };
     const [c] = planConflicts([plan('end', ['h', 'b'], 44)], notEnding, 44, ctx);
     expect(c?.text).toBe('H vs B is booked tonight but not as its blowoff.');
-    const fixed = (c!.fix as { cards: WeekCards }).cards.big!.matches[1]!;
-    expect([fixed.blowoff, fixed.finish]).toEqual([true, 'clean']);
+    const fb = fixed(c!.fix, notEnding).big!.matches[1]!;
+    expect([fb.blowoff, fb.finish]).toEqual([true, 'clean']);
     // not booked at all: the fix books it
     const [d] = planConflicts([plan('end', ['x', 'y'], 44)], cards, 44, ctx);
     expect(d?.fix).toEqual({ label: 'Book it as the main event', book: ['x', 'y'] });
@@ -45,10 +47,10 @@ describe('planConflicts', () => {
 
   it('a protected wrestler booked to lose is flagged on every card, and the fix puts him over', () => {
     const [c] = planConflicts([plan('protect', ['b'])], cards, 44, ctx);
-    expect(c?.text).toBe('B is booked to lose to H and H.');
-    const fixed = (c!.fix as { cards: WeekCards }).cards;
-    expect([fixed.loop.matches[1]!.plannedWinner, fixed.big!.matches[1]!.plannedWinner]).toEqual(['b', 'b']);
-    expect(planConflicts([plan('protect', ['b'])], fixed, 44, ctx)).toEqual([]);
+    expect(c?.text).toBe('B is booked to lose to H on both cards.');
+    const fx = fixed(c!.fix, cards);
+    expect([fx.loop.matches[1]!.plannedWinner, fx.big!.matches[1]!.plannedWinner]).toEqual(['b', 'b']);
+    expect(planConflicts([plan('protect', ['b'])], fx, 44, ctx)).toEqual([]);
     expect(planConflicts([plan('protect', ['h'])], cards, 44, ctx)).toEqual([]);
   });
 
@@ -56,10 +58,39 @@ describe('planConflicts', () => {
     expect(planConflicts([plan('clean-win', ['f'], 48)], cards, 44, ctx)).toEqual([]);
     const [c] = planConflicts([plan('clean-win', ['b'], 44)], cards, 44, ctx);
     expect(c?.text).toMatch(/last show for B's clean win, and he isn't booked to win clean/);
-    const fixed = (c!.fix as { cards: WeekCards }).cards;
-    expect(fixed.big!.matches[1]).toMatchObject({ plannedWinner: 'b', finish: 'clean' });
-    expect(fixed.loop.matches[1]!.plannedWinner).toBe('h');
+    const fx = fixed(c!.fix, cards);
+    expect(fx.big!.matches[1]).toMatchObject({ plannedWinner: 'b', finish: 'clean' });
+    expect(fx.loop.matches[1]!.plannedWinner).toBe('h');
     expect(planConflicts([plan('clean-win', ['z'], 44)], cards, 44, ctx)[0]).toMatchObject({ text: /he isn't booked\.$/ });
+  });
+
+  it('a kept or ended feud is flagged in any week before its show when the pair has no match or promo together (I141)', () => {
+    const [c] = planConflicts([plan('keep', ['x', 'y'])], cards, 44, ctx);
+    expect(c?.text).toMatch(/X and Y aren't booked together this week, so their feud ends/);
+    expect(c?.fix).toBeUndefined();
+    expect(planConflicts([plan('end', ['x', 'y'], 48)], cards, 44, ctx)[0]?.text).toMatch(/aren't booked together/);
+    // a promo one cuts on the other keeps it
+    const promo: WeekCards = { ...cards, loop: { ...cards.loop, segments: [{ id: 's1', wrestlerId: 'y', targetId: 'x' }] } };
+    expect(planConflicts([plan('keep', ['x', 'y'])], promo, 44, ctx)).toEqual([]);
+  });
+
+  it('Book it as the main event is offered only for wrestlers still on the roster after the Office (I141)', () => {
+    const gone: PlanContext = { ...ctx, available: (id) => id !== 'y' };
+    expect(planConflicts([plan('end', ['x', 'y'], 44)], cards, 44, gone)[0]?.fix).toBeUndefined();
+  });
+
+  it('two protected wrestlers in one bout: the fix names who then loses (I141)', () => {
+    const [c] = planConflicts([plan('protect', ['b']), plan('protect', ['h'])], cards, 44, ctx);
+    expect(c?.text).toMatch(/H is protected too, so one of your plans has to give/);
+    expect(c?.fix?.label).toBe('Put B over (H then loses)');
+  });
+
+  it('a fix edits only its own bouts, on the cards as they are when it is clicked (I141)', () => {
+    const [c] = planConflicts([plan('protect', ['b'])], cards, 44, ctx);
+    const edited: WeekCards = { ...cards, loop: { ...cards.loop, matches: cards.loop.matches.map((x) => (x.id === 'l1' ? { ...x, minutes: 9 } : x)) } };
+    const after = fixed(c!.fix, edited);
+    expect(after.loop.matches[0]!.minutes).toBe(9);
+    expect(after.loop.matches[1]!.plannedWinner).toBe('b');
   });
 
   it('settled plans and plans past their show are left alone', () => {
@@ -72,7 +103,7 @@ describe('settlePlans', () => {
   it('settles each kind by what happened', () => {
     const plans = [plan('keep', ['a', 'b'], 48), plan('end', ['c', 'd'], 44), plan('protect', ['e'], 48), plan('clean-win', ['f'], 48), plan('clean-win', ['g'], 44)];
     const played = [{ a: 'e', b: 'x', winner: 'x', finish: 'dq' }, { a: 'f', b: 'y', winner: 'f', finish: 'clean' }, { a: 'g', b: 'z', winner: 'g', finish: 'dirty' }];
-    const { plans: after, settled } = settlePlans(plans, 44, played, [['d', 'c']], on, ctx);
+    const { plans: after, settled } = settlePlans(plans, 44, played, [{ a: 'd', b: 'c', how: 'blowoff' as const }], on, ctx);
     expect(settled.map((p) => [p.id, p.result!.met, p.result!.why])).toEqual([
       ['end-cd', true, 'C vs D ended at the show, as planned.'],
       ['protect-e', false, 'E lost to X.'],
@@ -83,10 +114,15 @@ describe('settlePlans', () => {
     // a later week: a settled plan stays as it was
     expect(settlePlans(after, 45, [], [], on, ctx).settled).toEqual([]);
   });
+  it('an end plan needs a blowoff: a feud that went cold at the show misses it (I141)', () => {
+    const r = settlePlans([plan('end', ['a', 'b'], 44)], 44, [], [{ a: 'b', b: 'a', how: 'apart' }], () => true, ctx).settled[0]!.result!;
+    expect(r).toMatchObject({ met: false, why: 'A vs B ended because they weren\'t booked together, not with a blowoff.' });
+    expect(settlePlans([plan('keep', ['a', 'b'], 48)], 44, [], [{ a: 'a', b: 'b', how: 'apart' }], () => true, ctx).settled[0]!.result!.why).toMatch(/weren't booked together/);
+  });
   it('a feud ended early misses keep and end; reaching the show meets keep; leaving the roster misses', () => {
-    expect(settlePlans([plan('keep', ['a', 'b'], 48)], 44, [], [['a', 'b']], on, ctx).settled[0]!.result).toMatchObject({ met: false, why: 'A vs B ended early.' });
-    expect(settlePlans([plan('end', ['a', 'b'], 48)], 44, [], [['a', 'b']], on, ctx).settled[0]!.result!.met).toBe(false);
-    expect(settlePlans([plan('keep', ['a', 'b'], 48)], 48, [], [['a', 'b']], on, ctx).settled[0]!.result!.met).toBe(true);
+    expect(settlePlans([plan('keep', ['a', 'b'], 48)], 44, [], [{ a: 'a', b: 'b', how: 'blowoff' as const }], on, ctx).settled[0]!.result).toMatchObject({ met: false, why: 'A vs B ended early.' });
+    expect(settlePlans([plan('end', ['a', 'b'], 48)], 44, [], [{ a: 'a', b: 'b', how: 'blowoff' as const }], on, ctx).settled[0]!.result!.met).toBe(false);
+    expect(settlePlans([plan('keep', ['a', 'b'], 48)], 48, [], [{ a: 'a', b: 'b', how: 'blowoff' as const }], on, ctx).settled[0]!.result!.met).toBe(true);
     expect(settlePlans([plan('protect', ['e'], 48)], 44, [], [], (id) => id !== 'e', ctx).settled[0]!.result!.why).toBe('E left the roster.');
   });
 });

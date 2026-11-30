@@ -4,7 +4,7 @@
  * Every claim here is derived from the measured values, the constants the report was run with, or the
  * controlled reruns, so the text regenerates with the data and can't go stale (Codex review #3). Each
  * section is written only when one of its own measures misses, and says which side of the target the miss
- * is on. A driver is called causal only when a controlled rerun (one constant changed, same seeds) is
+ * is on. A driver is called causal only when a controlled rerun that changes that one constant on the same seeds is
  * cited; everything else is a hypothesis with its evidence. Qualitative statements cite a spec section or
  * override, never a number that isn't computed here.
  */
@@ -53,7 +53,10 @@ export function diagnose(a: Aggregate, reruns: readonly Rerun[], constants?: Con
       if (!b || !v || b.status === 'unavailable' || v.status === 'unavailable' || b.measured === 'n/a' || v.measured === 'n/a') return [];
       return [`${b.title} ${b.measured} → ${v.measured}`];
     });
-    return effects.length ? [`- **Controlled rerun (causal for what it moves).** ${change} on the same seeds: ${effects.join('; ')}.`] : [];
+    // Several constants changed together test a candidate setting; they say nothing about any one of them (Codex, I141).
+    const several = r.set !== undefined && Object.keys(r.set).length > 1;
+    const head = several ? `**Candidate setting (${Object.keys(r.set!).length} constants changed together; not attributable to any one).**` : '**Controlled rerun (causal for what it moves).**';
+    return effects.length ? [`- ${head} ${change} on the same seeds: ${effects.join('; ')}.`] : [];
   });
   const noRerun = (ids: readonly string[]) => (rerunLines(ids).length ? rerunLines(ids) : ['- **Untested.** No controlled rerun in this report bears on these measures; the drivers above are hypotheses.']);
   const out: DiagnosisSection[] = [];

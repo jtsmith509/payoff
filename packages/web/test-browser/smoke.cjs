@@ -10,7 +10,21 @@
 const { chromium } = require('playwright');
 const path = require('path');
 
-const PAGE = 'file://' + path.join(__dirname, '..', 'dist', 'payoff-preview.html');
+const http = require('http');
+const fs = require('fs');
+/**
+ * The page is served from a local HTTP origin (Codex, I141): browser storage for file:// pages is undefined behaviour,
+ * and reloads and two tabs must be tested where the game really runs. Set once the server is listening.
+ */
+let PAGE = '';
+function serve() {
+  const file = path.join(__dirname, '..', 'dist', 'payoff-preview.html');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(fs.readFileSync(file)); return; }
+    res.writeHead(404); res.end();
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
+}
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
@@ -23,8 +37,7 @@ async function fresh(browser, init, opts = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(PAGE);
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a
-  // newcomer. Set after the first load, then reloaded: storage written by an init script at document start can be lost
-  // on a later reload of a file:// page.
+  // newcomer. Set after the first load, then reloaded, so no init script touches storage at document start.
   if (!opts.newcomer) {
     const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); return true; } catch { return false; } });
     if (set) await page.reload();
@@ -61,7 +74,7 @@ async function buildLoop(page) {
 async function runCards(page) {
   await page.waitForSelector('#run-booker, #approve-run');
   if (await page.isVisible('#run-booker').catch(() => false)) await page.click('#run-booker');
-  else await runCards(page);
+  else await page.click('#approve-run');
 }
 /** D129: a bout's winner and finish are chosen step by step; take the booker's call on each that isn't chosen yet. */
 async function pickDetails(page) {
@@ -107,6 +120,7 @@ async function playTo(page, week) {
 const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
 
 (async () => {
+  const server = await serve();
   const browser = await chromium.launch();
 
   // 1. Territory 2: $3,000 production, then let the office decide every week. One click on Confirm must do it.
@@ -536,14 +550,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#continue');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
-    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && cont.detail === 'Road to December · Territory 2 · Week 40' && ['desk-title', 'bout-title'].includes(resumedFocus),
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && cont.detail === 'Harbor City Wrestling · Road to December · Normal · Week 40 · Territory 2' && ['desk-title', 'bout-title'].includes(resumedFocus),
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
     await page.click('#advanced summary');
     await page.fill('#seed', '5');
     await page.click('#start-scenario');
-    const asked = await page.isVisible('#replace-dialog') && /Territory 2 · Week 40/.test(await page.textContent('#replace-dialog'));
+    const asked = await page.isVisible('#replace-dialog') && /Week 40 · Territory 2/.test(await page.textContent('#replace-dialog')) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
     await page.click('#cancel-replace');
     const keptSave = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 2;
     const backOnStart = await page.evaluate(() => document.activeElement?.id);
@@ -1378,7 +1392,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#complete-rest, #complete-card');
     const finish = await page.$eval('#complete-rest', (b) => ({ text: b.textContent, primary: b.classList.contains('primary') })).catch(async () => page.$eval('#complete-card', (b) => ({ text: b.textContent, primary: b.classList.contains('primary') })));
     const beside = !!(await page.$('#planned-ends'));
-    check(bookPrimary && (kept === 'ok' || kept === 'none planned') && /Let the booker finish the card/.test(finish.text) && finish.primary && beside && errors.length === 0,
+    // The week has a booker-planned blowoff, so keeping it going is really tested (Codex, I141).
+    check(bookPrimary && kept === 'ok' && /Let the booker finish the card/.test(finish.text) && finish.primary && beside && errors.length === 0,
       `a big Saturday makes booking the main event primary; a planned blowoff can be kept going (${kept}: ${ends0.join(' | ').slice(0, 80)}); after a lock, Let the booker finish the card is primary, with his planned blowoffs beside it`);
     await ctx.close();
   }
@@ -1479,6 +1494,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await page.waitForSelector('#week-choice');
     const poster = await page.$eval('#week-choice .event-poster svg', (e) => e.getAttribute('aria-label'));
+    // The title block and the main event never overlap (Codex, I141): their boxes, as laid out.
+    const overlap = await page.$eval('#week-choice .event-poster svg', (svg) => {
+      const box = (sel) => [...svg.querySelectorAll(sel)].map((t) => t.getBBox());
+      const hit = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+      return box('.poster-title').some((a) => box('.poster-main').some((b) => hit(a, b)));
+    });
+    check(!overlap, 'the wide Classic poster keeps its title and its main event apart');
     await page.click('#tab-calendar');
     const tile = !!(await page.$('#calendar-grid .cal-day.classic .cal-poster svg'));
     const banners = (await page.$$('.banner-svg')).length;
@@ -1490,6 +1512,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     await page.waitForSelector('#replay', { timeout: 60000 });
     const result = await page.$eval('.event-poster.tall svg', (e) => e.getAttribute('aria-label')).catch(() => '');
+    // The finale (Codex, I141): fits a phone, offers Save As, and Main menu keeps the finished campaign, listed at its last week.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const endWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    const offersSave = !!(await page.$('#end-save-as')) && !!(await page.$('#save-as'));
+    await page.click('#main-menu');
+    await page.waitForSelector('#load-game');
+    const kept = await page.evaluate(() => { const s = localStorage.getItem('payoff-road-to-december'); return s ? !!JSON.parse(s).verdict : false; });
+    await page.click('#load-game');
+    const row = await page.textContent('#slot-auto');
+    check(endWidth <= 390 && offersSave && kept && /Week 51/.test(row) && /finished/.test(row),
+      `the finale fits 390 px (${endWidth}), offers Save As, and Main menu keeps the finished campaign, listed at week 51 (${row.replace(/\s+/g, ' ').trim().slice(0, 100)})`);
     check(/Saturday night in Harbor City/i.test(bill) && / vs /.test(bill) && /Winter Classic poster: .+ vs .+/.test(poster) && tile && banners === 0 && /Result: /.test(result) && errors.length === 0,
       `a Saturday's bill names its main event; the Winter Classic's poster heads its week, marks the calendar and carries the result (${result.slice(0, 90)})`);
     await ctx.close();
@@ -1537,7 +1570,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const week = await page.textContent('.ticker b'), mast = await page.textContent('#mast-level'), app = await page.textContent('#app');
-    const keptOld = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-saves') ?? '[]').some((m) => m.kind === 'backup' && JSON.parse(localStorage.getItem('payoff-save-' + m.id)).engine === '0.16.0'));
+    // The original is kept as a backup before the rebuilt game replaces it; a slot is its description line, then the save (I141).
+    const keptOld = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-backup')).some((k) => { const v = localStorage.getItem(k); return JSON.parse(v.slice(v.indexOf('\n') + 1)).engine === '0.16.0'; }));
     check(/rebuilds it on this version/.test(autoRow) && keptOld && Number(week) === 41 && /Hard/.test(mast) && /rebuilt on this version by replaying your decisions/.test(app) && errors.length === 0,
       `a save from an older version is listed as rebuildable and rebuilt by replaying its decisions, at the same week and level (week ${week}; continue offered ${cont}; ${JSON.stringify({ row: /rebuilds/.test(autoRow), mast, notice: /rebuilt on this version/.test(app), errors })})`);
     // one made before decisions were recorded: start again with its settings
@@ -1660,9 +1694,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ask = await page.textContent('#plan-ask');
     const firstFix = await page.$eval('#plan-ask button[id^="plan-askfix-"]', (b) => b.id);
     await page.click('#' + firstFix);
-    const afterFix = { clashes: (await page.$$('#plans-strip li.clash')).length, ask: !!(await page.$('#plan-ask')), winner: await page.$eval(`[id^="loop-"][id$="-winner"] option[value="${losers[0]}"]`, (o) => o.selected).catch(() => null) };
+    // After approval the question comes at the commit (I141); a fix edits the approved cards, read back from the save.
+    const afterFix = { clashes: (await page.$$('#plans-strip li.clash')).length, ask: !!(await page.$('#plan-ask')), winner: await page.evaluate((id) => (JSON.parse(localStorage.getItem('payoff-road-to-december')).answers.cards?.loop?.matches ?? []).filter((m) => m.wrestlers.includes(id)).every((m) => m.plannedWinner === id), losers[0]) };
     check(kinds.join() === 'plan-kind-keep,plan-kind-end' && /Your plans/.test(office) && /Keep .+ vs .+ going until/.test(office)
-      && /doesn't lose through/.test(cards) && clashes === 2 && /Before you run: this breaks 2 of your plans/.test(ask) && /is booked to lose to/.test(ask)
+      && /doesn't lose through/.test(cards) && clashes === 2 && /Before this week runs: it breaks 2 of your plans/.test(ask) && /is booked to lose to/.test(ask)
       && afterFix.clashes === 1 && !afterFix.ask && afterFix.winner === true && errors.length === 0,
       `plans pinned from Feuds and a wrestler's file show at the Office and the Cards; a clash says why, Run asks first, and a fix puts him over (${JSON.stringify(afterFix)})`);
     // the plans survive a reload; running anyway settles the broken one in the week's headline
@@ -1670,7 +1705,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#plans-strip');
     const kept = (await page.$$('#plans-strip li')).length;
-    await runCards(page);
+    await page.click('#run-week');
     await page.waitForSelector('#plan-anyway');
     await page.click('#plan-anyway');
     await page.waitForSelector('#week-headline', { timeout: 60000 });
@@ -1678,6 +1713,241 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const left = await page.textContent('#plans-strip').catch(() => '');
     check(kept === 3 && /Your plans: ✗ .+ doesn't lose through .+\. .+ (lost to|left)/.test(result) && /Keep .+ going/.test(left) && errors.length === 0,
       `plans survive a reload; Run anyway plays the card and the headline notes the plan missed (${result.trim().slice(0, 110)})`);
+    await ctx.close();
+  }
+
+  // 40. The Codex review of D131–D132 (I141), each scenario as reported.
+  // Full storage: New Game keeps the current campaign when its backup can't be stored; a named save that doesn't fit
+  // leaves nothing behind; an ordinary autosave makes room by dropping the oldest backups.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 3; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    const backupsBefore = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-backup')).length);
+    // Storage at its limit: any write that would grow it fails, as a full browser's does.
+    await page.evaluate(() => {
+      const orig = Storage.prototype.setItem;
+      const used = () => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += k.length + localStorage.getItem(k).length; } return n; };
+      const cap = used();
+      Storage.prototype.setItem = function (k, v) { const old = this.getItem(k); if (used() - (old === null ? 0 : k.length + old.length) + k.length + v.length > cap) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); };
+    });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const after = await page.evaluate(() => ({ week: JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week, backups: Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-backup')).length }));
+    const warned = /isn't keeping a save/.test(await page.textContent('#app'));
+    check(after.week === 43 && !warned && after.backups < backupsBefore + 1 && errors.length === 0,
+      `a full browser's autosave drops the oldest backups and still saves the new week (week index ${after.week}, backups ${backupsBefore} → ${after.backups})`);
+    // Save As that can't fit: nothing stored, nothing listed.
+    await page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await page.click('#save-as');
+    await page.fill('#save-name', 'Will not fit');
+    await page.click('#save-confirm');
+    const noRoom = /no room left/.test(await page.textContent('#app'));
+    const named = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-slot')).length);
+    // New Game → territory 3 → Replace: the backup can't be stored, so the territory 2 campaign stays.
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '3');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-replace');
+    await page.click('#confirm-replace');
+    await page.waitForSelector('#seed-error:not([hidden])', { timeout: 60000 });
+    const why = await page.textContent('#seed-error');
+    const seed = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed);
+    check(noRoom && named === 0 && /no room in this browser to keep your current game/.test(why) && seed === 2 && errors.length === 0,
+      `with no room for a backup, Save As stores nothing and New Game leaves the current campaign in place (${why.trim().slice(0, 70)})`);
+    await ctx.close();
+  }
+  // A save whose decision record has a gap (resumed from before recording) isn't rebuilt to an earlier week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.log = s.log.slice(1); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    const cont = !!(await page.$('#continue'));
+    await page.click('#load-game');
+    const row = await page.textContent('#slot-auto');
+    const loadable = !!(await page.$('#load-auto'));
+    const exportable = !!(await page.$('#export-auto'));
+    check(!cont && !loadable && exportable && /record of decisions is incomplete/.test(row) && /Week 42/.test(row) && errors.length === 0,
+      `a save with a gap in its decisions isn't offered for rebuild (no rewind to week 40), and stays exportable (${row.replace(/\s+/g, ' ').trim().slice(0, 110)})`);
+    // A file that isn't a Payoff save is turned away at import, and nothing is stored.
+    const junk = require('path').join(require('os').tmpdir(), `payoff-junk-${process.pid}.json`);
+    require('fs').writeFileSync(junk, JSON.stringify({ hello: 'world', engine: '9.9.9' }));
+    await page.setInputFiles('#import-file', junk);
+    await page.waitForSelector('#load-notice');
+    const notice = await page.textContent('#load-notice');
+    const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-slot')).length);
+    check(/can't be imported: it isn't a Payoff save/.test(notice) && stored === 0, `an unrelated file is turned away at import and nothing is stored (${notice.trim()})`);
+    await ctx.close();
+  }
+  // Load Game is always on the title, even in an empty browser, so Import can be reached.
+  {
+    const { ctx, page } = await fresh(browser);
+    check(!!(await page.$('#load-game')) && !(await page.$('#continue')), 'an empty browser still offers Load Game (and so Import)');
+    await ctx.close();
+  }
+  // One plan check before a week commits, whichever button runs it: Keep my edits and play ahead stops; a fix changes
+  // only its own bout; a new plan voids an earlier Run anyway; Run anyway then plays and the plan is settled.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const sels = await page.$$eval('[id^="loop-"][id$="-winner"]', (els) => els.map((s) => ({ id: s.id, loser: [...s.options].map((o) => o.value).find((v) => v !== s.value) })));
+    const target = sels[0];
+    await page.click(`[data-wrestler="${target.loser}"]`);
+    await page.click(`#pin-${target.loser}`);
+    await page.waitForSelector('#plan-kind-protect');
+    await page.click('#plan-pin');
+    // edit another bout's length, then fix the plan from the strip: the other edit stays
+    const otherMin = sels[1].id.replace(/-winner$/, '-minutes');
+    const was = Number(await page.inputValue('#' + otherMin));
+    await page.fill('#' + otherMin, String(was - 1));
+    await page.click(`#plans-strip button[id^="plan-fix-"]`);
+    const kept = Number(await page.inputValue('#' + otherMin));
+    const flipped = await page.$eval('#' + target.id, (s) => s.value);
+    check(kept === was - 1 && flipped === target.loser, `a plan's fix changes only its own bout; an unrelated edit made before it stays (${was} → ${kept})`);
+    // put the loss back, then play ahead keeping the edits: the check stops it before the week commits
+    await page.selectOption('#' + target.id, [...await page.$$eval(`#${target.id} option`, (os) => os.map((o) => o.value))].find((v) => v !== target.loser));
+    await page.click('#play-ahead summary');
+    await page.click('#play-keep');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const stopped = { week: await page.textContent('.ticker b'), recap: await page.textContent('#recap').catch(() => ''), ask: await page.textContent('#plan-ask') };
+    // a plan pinned after the question voids its Run anyway; running asks again
+    await page.click('#tab-feuds');
+    const pinFeud = await page.$eval('.feud-plan button[id^="pin-"]', (b) => b.id);
+    await page.click('#' + pinFeud);
+    await page.waitForSelector('#plan-pin');
+    await page.click('#plan-pin');
+    const anywayGone = !(await page.$('#plan-anyway'));
+    await page.click('#run-week');
+    await page.waitForSelector('#plan-anyway');
+    const still40 = await page.textContent('.ticker b');
+    await page.click('#plan-anyway');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const result = await page.textContent('#plan-results').catch(() => '');
+    check(Number(stopped.week) === 40 && /Paused/.test(stopped.recap) && /Before this week runs/.test(stopped.ask) && anywayGone && Number(still40) === 40 && /✗ .+ doesn't lose through/.test(result) && errors.length === 0,
+      `Keep my edits and play ahead stops at the plan check; a new plan voids Run anyway; Run anyway then plays and settles it (${result.trim().slice(0, 90)})`);
+    await ctx.close();
+  }
+  // The week's Run button follows an inline edit; Keep it going holds for the untouched Saturday card in a hand-off.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const before = await page.textContent('#run-booker');
+    const mainMin = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
+    await page.fill('#' + mainMin, String(Number(await page.inputValue('#' + mainMin)) - 1));
+    const after = await page.textContent('#run-booker');
+    check(/Run the booker's card/.test(before) && /Approve and run/.test(after), `the week's Run button relabels after an inline edit (${before.trim()} → ${after.trim()})`);
+    // territory 2, week 43: the booker plans a Saturday blowoff; build the loop, keep that feud going, complete and delegate
+    await page.click('#reset-cards');
+    await page.click('#delegate-run');
+    for (let k = 0; k < 3; k++) { await page.waitForSelector('#confirm-owner', { timeout: 60000 }); if (Number(await page.textContent('.ticker b')) >= 43) break; await page.click('#delegate-run'); }
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#planned-ends');
+    const keepBig = await page.$$eval('#planned-ends li', (els) => els.filter((e) => /Saturday|big/i.test(e.textContent)).map((e) => e.querySelector('button[id^="keep-"]')?.id).filter(Boolean)[0] ?? null);
+    if (keepBig) {
+      await page.click('#card-tab-loop').catch(() => {});
+      await buildLoop(page);
+      await page.click('#suggest-bout');
+      await page.click('#lock-bout');
+      await page.click('#' + keepBig);
+      await page.click('#complete-delegate');
+      const pair = keepBig.replace(/^keep-/, '').split('-');
+      const big = await page.evaluate((p) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return (s.answers.cards?.big?.matches ?? []).filter((m) => m.wrestlers.includes(p[0]) && m.wrestlers.includes(p[1])).map((m) => m.blowoff === true); }, pair);
+      check(big.length > 0 && big.every((x) => !x) && errors.length === 0, `Keep it going holds for the untouched Saturday card when the loop is completed and handed off (${keepBig})`);
+    } else check(false, 'territory 2 week 43 should have a booker-planned Saturday blowoff to keep going');
+    await ctx.close();
+  }
+  // The guide resumes a main event the player is already building, and a week delegated from the price step moves it on.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await newRun(page);
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#book-main');
+    await page.click('#book-main');
+    await page.waitForSelector('#matchups');
+    const rows = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs) => bs.map((b) => b.id));
+    await page.click('#' + rows[rows.length > 1 ? 1 : 0]);
+    await pickDetails(page);
+    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt');
+    await callFeud(page);
+    const mine = await page.textContent('#bout-summary');
+    await page.click('#lock-bout');
+    const lockedLine = await page.$eval('.slots', (e) => e.textContent.replace(/\s+/g, ' '));
+    if (await page.$('#guide-book')) await page.click('#guide-book');
+    const lineAfter = await page.$eval('.slots', (e) => e.textContent.replace(/\s+/g, ' '));
+    check(lockedLine === lineAfter && errors.length === 0, `the guide picks up a main event the player locked instead of replacing it (${mine.trim().slice(0, 60)})`);
+    await ctx.close();
+    const t = await fresh(browser, undefined, { newcomer: true });
+    await newRun(t.page);
+    await t.page.waitForSelector('#guide-coach', { timeout: 60000 });
+    await t.page.click('#delegate-run');
+    await t.page.waitForSelector('#guide-done', { timeout: 60000 });
+    check(/Step 4 of 4/.test(await t.page.textContent('#guide-coach')) && t.errors.length === 0, 'a first week delegated from the price step moves the guide on to its result');
+    await t.ctx.close();
+  }
+  // Export waits for the viewer's file-save service when the page is published, and never uses a plain link there.
+  {
+    const { ctx, page, errors } = await fresh(browser, () => {
+      window.claude = { use: (name) => new Promise((r) => window.setTimeout(() => r(name === 'downloads' ? { save: async (x) => { window.__saved = x.filename; return { status: 'saved' }; } } : null), 1500)) };
+    });
+    let linkDownload = false;
+    page.on('download', () => { linkDownload = true; });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#save-as');
+    await page.click('#export-current');
+    const busy = await page.textContent('#export-current');
+    await page.waitForFunction(() => !!window.__saved, null, { timeout: 10000 });
+    const name = await page.evaluate(() => window.__saved);
+    check(/Preparing/.test(busy) && /^[a-z0-9-]+\.json$/.test(name) && !linkDownload && errors.length === 0, `Export waits for a slow file-save service and saves through it, with a safe file name (${name})`);
+    await ctx.close();
+  }
+  // Two tabs on one game: once the other tab saves a newer week, the tab left behind stops and offers Reload, so it
+  // can't overwrite that week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const other = await ctx.newPage();
+    await other.goto(PAGE);
+    await continueRun(other);
+    await other.waitForSelector('#delegate-run', { timeout: 60000 });
+    await other.click('#delegate-run');
+    await other.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.waitForSelector('#reload-tab', { timeout: 10000 });
+    const week = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
+    const otherOk = !(await other.$('#reload-tab'));
+    check(week === 40 && otherOk && errors.length === 0, `a tab left behind stops with Reload once another tab saves a newer week, and the newer week stands (saved week index ${week})`);
+    await ctx.close();
+  }
+  // At 390 px a long unbroken save name wraps in Load Game instead of widening the page.
+  {
+    const { ctx, page } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#save-as');
+    await page.fill('#save-name', 'X'.repeat(60));
+    await page.click('#save-confirm');
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    check(width <= 390, `a 60-character save name wraps in Load Game at 390 px (page ${width} px wide)`);
     await ctx.close();
   }
 
@@ -1713,6 +1983,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   await browser.close();
+  server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
   console.log('all browser checks passed');
 })();

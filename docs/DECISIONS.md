@@ -1980,3 +1980,53 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:* unit tests for the save list (`saveInfo`) and the plans (conflicts, fixes, settling, validation). Browser checks 110 → 118: Save As, Load Game, backups, export and import, a rebuilt save and an unrebuildable one; a newcomer's guided week on Easy, Skip, and the blowoff note; plans from Feuds and a wrestler's file, a clash and its fix, Run asking first, a reload, and a missed plan in the headline.
   - Browser checks set the returning-player flags after the first load, not in an init script: storage written by an init script at document start was sometimes lost on a later reload of the file:// page.
   - Export goes through the published page's file-save service (the `downloads` capability), which asks the viewer to confirm: the viewer blocks a plain download link, so Export did nothing on v36. Opened as a local file, where there is no such service, it keeps the plain link.
+
+**I141. The Codex review of D131–D132 (on commit a5cc7a9).** Page only; the simulation is unchanged (engine 0.17.1). The reviewer blocked the next beta on save integrity first, then on the card that runs honouring what was approved.
+- *P1, saves:*
+  - **Storage full.** New Game keeps the current campaign as a backup first and replaces nothing if that backup can't be stored. Loading another save needs the same backup. Nothing is deleted before the replacement is written.
+    - The autosave makes room by dropping the oldest backups, one at a time, never the backup just made to switch games, then retries.
+    - The saved-week marker moves only once a write lands, so a failed week is backed up and saved again next time.
+  - **A slot is one key** (`slots.ts`): its description on the first line, then the save, written in one step. A slot can no longer be stored without being listed, or the other way round. K1's slots (the save alone, described in the old index) still read; the index is no longer written.
+  - **Rebuilds need a complete record.** A save is rebuildable only with one log entry per played week, in order, from the scenario's first week through the saved week (`completeLog`). The replay must also reach that week, or the original stands.
+    - A save resumed from before decisions were recorded is listed as "its record of decisions is incomplete": exportable, with Start again, never rewound.
+    - A newer version's save is listed as such, and a file without a save's shape is "not a Payoff save". Odd week values show no week rather than throw.
+  - **Continue doesn't rebuild to draw the title.** The rebuild happens on the click: the exact source text is backed up first (whatever changed: version or rules), and the rebuilt game and its acknowledgment are saved at once, so a reload doesn't rebuild or back up again.
+  - **The finale keeps its campaign.** Main menu no longer deletes the finished game. The finale offers Save As and Export (the masthead's Save as… and "Save or export this campaign"), and Load Game lists a finished run at the week it finished ("Week 51 · finished").
+  - A damaged autosave's Discard keeps it as a backup first.
+- *P2, the card that runs:*
+  - **One plan check, at commitment.** Before any week commits, whichever button got it there (Run, Approve and run, every delegation, Run the week, Play ahead, a refusal's or recovery's delegation), its plans are checked against the cards it will actually run. These are read back from the week's result after refusals and recoveries are settled (`cardsRun`). A clash stops it with the week's decisions kept, and the desk shows the question. Play ahead stops at that week ("Paused … its decisions are kept for you to fix or run").
+    - The approval-time and hand-off gates are gone. The strip still flags clashes at the Cards step, and after approval it shows them from the cards that will run.
+  - **Run anyway covers exactly what it was asked about** (`planKey`: this save, week, the cards that run and the plans). On acceptance it's checked again: a new plan, an edit or a fix asks again. Loading another save or starting one clears any pending question.
+  - **Fixes are bout edits by match ID** (`BoutEdit`), applied to the cards as they are when clicked: the draft at the Cards step, the approved cards after. An unrelated edit made since is kept. When two protected wrestlers meet, the text and the fix name who then loses.
+  - **Feud plans:**
+    - *End* is met only by a blowoff at its show; a feud that ends apart that week misses it.
+    - *Keep* and *end* are flagged in any week before the show when the pair has no match and no promo between them on either card, since that ends the feud. This warning has no fix.
+    - "Book it as the main event" is offered only for wrestlers on the roster after the Office, and only with a big card.
+  - **The week's Run button follows inline edits** (label, state, and whether the bar's Approve and run shows).
+  - **Keep it going holds for the whole week:** in a hand-off, a card that isn't being built has the booker's blowoffs of kept feuds turned into continuations too.
+  - **The guide:**
+    - "Choose its winner and finish" picks up a loop card already being built instead of replacing it.
+    - Any first week played (even delegated from the price step) moves the guide to its result.
+    - A step whose controls aren't on screen moves to one whose are (`reconcileGuide`). With no loop card being built, the details step shows the booking step again.
+    - The copy says a feud ends at a blowoff or when the pair stop working together.
+- *Recovery and portability:*
+  - Load Game is always on the title, so Import can be reached from an empty browser.
+  - Import checks a file before storing it. A current save is stored as checked (re-serialized, not verbatim); an older one with a complete record is rebuilt and stored rebuilt; anything else is turned away with the reason, and nothing is stored. Plans about wrestlers the world doesn't know are dropped on load.
+  - Export waits for the published page's file-save service, with the button showing "Preparing…", and never falls back to the link the viewer blocks. Cancelled, busy, a refused file type and an unavailable service are told apart. A local browser keeps the link.
+  - File names are built from the promotion, level and week only (`safeFileName`), never a slot's own name.
+  - **Two tabs:** when another tab saves the game, a tab left behind stops with "This game is open in another tab" and Reload, so it can't overwrite the newer week. A write of exactly what this tab last saved is ignored.
+  - Load Game's backup note now says when backups are taken (the first save of each new week, so after Play ahead the backup is from before the jump).
+- *Polish:*
+  - Load Game's actions are named in context ("Load: …", "Export: …", "Delete: …").
+  - Import's label shows keyboard focus (the input is inside it).
+  - Focus returns to the plans after a fix or an unpin, and to the desk after the guide.
+  - Long save names wrap; the finale heading wraps.
+  - The wide Classic poster keeps its title block and main event in separate columns, compressing a line that would overflow.
+  - On a big-show week the loop is "Tuesday to Friday" everywhere it's named.
+- *Calibration report:* a rerun that changes several constants together is labelled a candidate setting, not attributable to any one constant. The report's wording says only a single-constant rerun is causal. The numbers are unchanged.
+- *Tests:*
+  - The browser suite now serves the page from a local HTTP origin instead of file://. The unexplained file:// storage loss is not chased further: storage for file URLs is undefined behaviour.
+  - `runCards` clicks Approve and run instead of recursing.
+  - The J1 keep check now requires a planned blowoff.
+  - Browser checks 118 → 134, one per reported scenario: full storage (autosave eviction, Save As, New Game), a gapped log, an unrelated import, Load Game in an empty browser, the plan check on Keep my edits and play ahead, a fix keeping another edit, a new plan voiding Run anyway, the Run label, Keep it going for an untouched Saturday, the guide with a locked bout and after a delegated first week, Export through a slow service, two tabs, a long name at 390 px, poster fit, and the finale.
+  - Unit tests cover the classifier (complete log, gaps, newer, not a save, odd weeks, finished week, unknown plan subjects) and the plans (unbooked feuds, end by blowoff, roster-aware fixes, protected tradeoffs, edits by bout).

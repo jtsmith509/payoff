@@ -15,8 +15,8 @@ import {
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
-import { activePlans, pairKey, planConflicts, planText, settlePlans, validPlans, type Plan, type PlanConflict, type PlanContext, type PlanKind } from './plans';
-import { backUp, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, writeSlot, type SlotMeta } from './slots';
+import { activePlans, applyEdits, pairKey, planConflicts, planText, settlePlans, validPlans, type Plan, type PlanConflict, type PlanContext, type PlanKind } from './plans';
+import { backUp, BACKUPS, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -199,6 +199,16 @@ function planHandoff(d: CardsDecision, base: WeekCards): HandoffPlan {
     const slots = keepGoing(res.slots);
     cards = which === 'loop' ? { ...cards, loop: builtCardOf(d, 'loop', slots) } : { ...cards, big: builtCardOf(d, 'big', slots) };
   }
+  // Keep it going holds for the whole week (Codex, I141): an untouched card's booker blowoffs of those feuds become continuations too.
+  const keep = new Set(builds.keep ?? []);
+  if (keep.size) {
+    const off = (cd: Card): Card => ({ ...cd, matches: cd.matches.map((m) => (m.blowoff && keep.has(pairKeyOf(m.wrestlers[0], m.wrestlers[1])) ? { ...m, blowoff: false } : m)) });
+    for (const which of ['loop', 'big'] as const) {
+      if (touched(builds[which])) continue;
+      if (which === 'loop') cards = { ...cards, loop: off(cards.loop) };
+      else if (cards.big) cards = { ...cards, big: off(cards.big) };
+    }
+  }
   const st = stepWeek(game!.world, C, { ...game!.answers, cards });
   if (st.kind === 'invalid') return { ok: false, which: cardTab, alert: `${st.message} Nothing was handed off; your cards are as you left them.`, focus: 'cards-alert' };
   return { ok: true, cards };
@@ -338,28 +348,43 @@ const pairFaces = (a: string, b: string, size = 26) => h('span', { class: 'pair-
 
 // ---- saving ------------------------------------------------------------------
 
-function save(): void {
-  if (!game) return;
+/**
+ * Another tab saved over this game (I141): this one stops writing, so an older tab can't overwrite newer progress, and
+ * says so until it's reloaded.
+ */
+let otherTab = false;
+/** What this tab last wrote to the autosave: another tab writing exactly that changes nothing. */
+let lastWritten: string | null = null;
+/** The backup made when this session switched games (New Game, Load, a rebuild): never dropped to make room this session. */
+let heldBackups = new Set<string>();
+try {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== AUTO_KEY || !game || otherTab || e.newValue === lastWritten) return;
+    otherTab = true;
+    render();
+  });
+} catch { /* no storage events */ }
+
+/** Write the game to the autosave. `keep` names backups that mustn't be dropped to make room. False if it wasn't saved. */
+function save(keep: ReadonlySet<string> = new Set()): boolean {
+  if (!game) return false;
+  if (otherTab) return false;
   const live = builds.week === game.world.week + 1 && (builds.loop || builds.big || builds.started || builds.keep?.length);
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
-  if (savedWeek !== null && savedWeek !== game.world.week) { const prev = readAuto(); if (prev) backUp(prev); }
-  savedWeek = game.world.week;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(game)); storageWarning = ''; } catch { storageWarning = 'This browser isn\'t keeping a save, so refreshing or closing the page will lose this game.'; }
+  const data = JSON.stringify(game);
+  // The first save of a new week keeps the last week's autosave as a backup; the marker moves only once the write lands,
+  // so a failed write is backed up and tried again next time (Codex, I141).
+  const extra = new Set([...keep, ...heldBackups]);
+  if (savedWeek !== null && savedWeek !== game.world.week) { const prev = readAuto(); if (prev && prev !== data) { const b = backUp(prev); if (b) extra.add(b); } }
+  if (writeAuto(data, extra)) { savedWeek = game.world.week; lastWritten = data; storageWarning = ''; return true; }
+  storageWarning = 'This browser isn\'t keeping a save (its storage is full or blocked), so refreshing or closing the page will lose your progress since the last save. Export the game, or delete old saves from Load Game.';
+  return false;
 }
 
-/** The saved game, if it is whole and from this build; otherwise null, with the reason in `rejectedSave` (I111). */
-function loadSave(): Save | null {
-  let raw: string | null;
-  try { raw = localStorage.getItem(SAVE_KEY); } catch { return null; }
-  if (!raw) return null;
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { rejectedSave = 'it could not be read'; return null; }
-  const s = loadParsed(parsed);
-  if (typeof s === 'string') { rejectedSave = s; return null; }
-  return s;
-}
+/** Keep a damaged autosave as a backup (so it can still be exported), then clear it. */
+function discardAuto(): void { const raw = readAuto(); if (raw) backUp(raw); clearSave(); }
 const SAVE_ID = { engine: ENGINE_VERSION, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w).weekOfYear);
 /** A parsed save, ready to resume: as it is, or rebuilt by replaying its log if an older version made it (D132 K1). */
@@ -405,6 +430,9 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
       if (!done) throw new Error(`week ${calendarWeek(entry.week).weekOfYear} would not replay`);
       applyWeek(done, a);
     }
+    // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
+    const target = (raw.world as { week: number }).week;
+    if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
     const out: Save = { ...game, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks } };
     return out;
   } catch (e) {
@@ -421,11 +449,11 @@ function resume(saved: Save & { dropped?: Dropped }): void {
   try {
     resetViews();
     if (saved.dropped) startNotice = droppedNotice(saved.dropped);
-    // The version it was made on is kept as a backup before the rebuilt run replaces it (D132 K1).
-    if (saved.rebuilt && !saved.rebuilt.seen) { const old = readAuto(); if (old && (() => { try { return JSON.parse(old).engine !== ENGINE_VERSION; } catch { return false; } })()) backUp(old); }
     if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); saved.rebuilt.seen = true; }
     game = saved;
     savedWeek = saved.world.week;
+    planAsk = null;
+    planAck = null;
     // A build in progress comes back with the save, for its own week only (I120).
     const sb = saved.build;
     if (sb && sb.week === saved.world.week + 1) builds = { week: sb.week, ...(sb.started ? { started: true } : {}), ...(sb.keep?.length ? { keep: [...sb.keep] } : {}), ...(sb.loop ? { loop: { ...sb.loop, problems: [], fixes: [] } } : {}), ...(sb.big ? { big: { ...sb.big, problems: [], fixes: [] } } : {}) };
@@ -473,6 +501,8 @@ function resetViews(): void {
   openBout = null;
   dialogFor = null;
   builds = { week: -1 };
+  planAsk = null;
+  planAck = null;
 }
 
 /** Open a side file; on a phone, switch to the Files view (D119 items 10, 12). */
@@ -494,14 +524,25 @@ function newGame(seed: number): void {
     try {
       const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
       const { world, scenario } = startRoadToDecember(identity, C);
+      // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
+      const old = readAuto();
+      const kept = old ? backUp(old) : null;
+      if (old && !kept) {
+        screen = 'setup';
+        setupError = 'There\'s no room in this browser to keep your current game as a backup, so it hasn\'t been replaced. Export it or delete old saves from Load Game, then try again.';
+        focusAfter = 'start-scenario';
+        render();
+        return;
+      }
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide ? { guide: { step: 'price' as const } } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
-      { const old = readAuto(); if (old) backUp(old); }
-      savedWeek = world.week;
+      savedWeek = null;
+      otherTab = false;
       try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
-      clearSave();
+      rejectedSave = null;
       resetViews();
       afterChange();
       screen = 'play';
+      heldBackups = kept ? new Set([kept]) : new Set();
       save();
     } catch (e) {
       game = null;
@@ -540,6 +581,7 @@ function afterChange(): void {
   snapshotForecast(game.answers);
   // A refused week keeps the builds, so going back to the cards finds them (D126 F2).
   if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
+  reconcileGuide();
   focusDesk = true;
   phoneView = 'desk';
 }
@@ -569,10 +611,9 @@ function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResul
  * Hand the rest of the week to the office (D119 items 3, 4): `prep` keeps or drops the player's unsaved edit first. With
  * `run`, a finished week runs at once; otherwise the Ready screen shows the receipt.
  */
-function delegate(prep: (a: WeekAnswers) => WeekAnswers, run: boolean, asked = false): void {
+function delegate(prep: (a: WeekAnswers) => WeekAnswers, run: boolean): void {
   if (!game) return;
   const r = officeRest(prep(game.answers));
-  if (!asked && r.answers.cards && planGate(r.answers.cards, 'hand off', () => delegate(prep, run, true), step?.kind === 'decision' && step.decision.kind === 'cards')) return;
   if (run && r.step.kind === 'done') { game.answers = r.answers; game.draft = null; commitWeek(r.step.result); return; }
   answer(() => r.answers);
 }
@@ -606,14 +647,12 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     const s = stepWeek(game.world, C, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
-      if (s.decision.kind === 'cards' && !a.cards) {
-        const clash = planConflicts(game.plans ?? [], s.decision.proposal, game.world.week + 1, planCtx());
-        if (clash.length) { stop = `Paused in ${weekLabel(game.world.week + 1)}: the booker's cards break your plan (${clash[0]!.text})`; break; }
-      }
       a = withProposal(a, s.decision);
       continue;
     }
     if (s.kind !== 'done') { stop = 'Stopped: something needs your attention.'; break; }
+    if (planStops(s.result)) { stop = `Paused in ${weekLabel(game.world.week + 1)}: this week's cards break your plan. Its decisions are kept for you to fix or run.`; break; }
+    planAck = null;
     const rep = applyWeek(s.result, a);
     a = {};
     const notes = [
@@ -684,13 +723,14 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const g = game!;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers }];
-  if (g.guide && g.guide.step !== 'price' && g.guide.step !== 'result') g.guide = { step: 'result' };
+  // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
+  if (g.guide && g.guide.step !== 'result') g.guide = { step: 'result' };
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
   delete g.forecast;
   const rep: WeekReport = { ...weekReport(g.world, result), ...(forecast ? { forecast } : {}) };
   if (g.plans?.length) {
     const played = result.events.filter((e) => e.type === 'match_result').map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, winner: (e.payload.winnerId as string | null) ?? null, finish: String(e.payload.finish) }));
-    const ended = result.events.filter((e) => e.type === 'blowoff' || e.type === 'program_end').map((e) => [e.participants[0]!, e.participants[1]!] as const);
+    const ended = result.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart')).map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
     const roster = new Set(result.world.promotion?.roster ?? []);
     const out = settlePlans(g.plans, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     g.plans = out.plans;
@@ -711,6 +751,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
 
 function commitWeek(result: TickResult): void {
   if (!game) return;
+  // The one plan check (I141): the week's decisions stay as they are, and the desk shows the question.
+  if (planStops(result)) { afterChange(); focusAfter = 'plan-ask'; save(); render(); return; }
+  planAck = null;
   applyWeek(result);
   recap = null;
   afterChange();
@@ -737,6 +780,15 @@ function render(): void {
   const focusedId = document.activeElement instanceof HTMLElement && document.activeElement.id ? document.activeElement.id : null;
   const newDecision = focusDesk;
   focusDesk = false;
+  // A tab whose game was moved on in another tab stops here: nothing it does would be kept (I141).
+  if (otherTab && game && (screen === 'play' || screen === 'end')) {
+    app.replaceChildren(h('section', { class: 'panel desk stale-tab', 'aria-labelledby': 'stale-title' },
+      h('h2', { id: 'stale-title', tabindex: -1 }, 'This game is open in another tab'),
+      h('p', {}, 'It was saved from another tab after this one, so this tab has stopped: anything done here wouldn\'t be kept. Reload to pick up where the other tab left off.'),
+      h('div', { class: 'row' }, h('button', { class: 'primary', id: 'reload-tab', onclick: () => window.location.reload() }, 'Reload'))));
+    document.getElementById('stale-title')?.focus();
+    return;
+  }
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
@@ -765,23 +817,33 @@ function render(): void {
 
 // ---- the title screen and New Game (D120) -------------------------------------------------
 
-/** The save that Continue would resume: whole, from this build, and not finished. */
-function resumableSave(): (Save & { dropped?: Dropped }) | null {
-  const s = rejectedSave === null ? loadSave() : null;
-  return s && !s.verdict ? s : null;
+/**
+ * The autosave Continue would resume, as text and description: loadable as it is or by a rebuild, and not finished.
+ * Nothing is rebuilt to show the title; Continue does that (Codex, I141).
+ */
+function resumableSave(): { text: string; info: SaveInfo } | null {
+  const text = readAuto();
+  if (!text) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return null; }
+  const info = infoOf(parsed);
+  return (info.status === 'ok' || info.status === 'rebuild') && !info.finished ? { text, info } : null;
 }
-/** "Road to December · Territory 2 · Week 43", from whatever the save provides (older saves have no menu labels). */
-function saveCaption(s: Save): string {
-  const territory = s.world?.identity?.seed;
-  const week = typeof s.world?.week === 'number' ? calendarWeek(s.world.week + 1).weekOfYear : null;
-  return [scenarioTitle(s.scenario?.id), territory ? `Territory ${territory}` : null, week ? `Week ${week}` : null].filter(Boolean).join(' · ');
+/** Why the autosave can't be continued, if it can't: shown on the title with Discard (which backs it up first). */
+function autosaveProblem(): string | null {
+  const text = readAuto();
+  if (!text) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return 'it could not be read'; }
+  const i = infoOf(parsed);
+  return i.status === 'damaged' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /** The title (D120): the wordmark, one line, and the menu framed by a thin rule. Continue leads when there is a game to resume. */
 function titleScreen(): HTMLElement[] {
-  const saved = resumableSave();
+  const saved = rejectedSave === null ? resumableSave() : null;
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
     raw(titleArtSvg(), 'title-art-wrap'),
     h('div', { class: 'cover' },
@@ -790,12 +852,13 @@ function titleScreen(): HTMLElement[] {
       h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, ic('play', 16), 'Continue'),
-        h('p', { class: 'note', id: 'continue-detail' }, saveCaption(saved))) : null,
-      listSlots().length || readAuto() ? h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')) : null,
+        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => loadRaw(saved.text, true) }, ic('play', 16), 'Continue'),
+        h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`)) : null,
+      // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
+      h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
       h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
-    rejectedSave ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${rejectedSave}.`),
-      h('button', { id: 'discard-save', onclick: () => { clearSave(); render(); } }, 'Discard it')) : null)];
+    ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
+      h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()))];
 }
 
 /** A save's one-line description (D132 K1): promotion, scenario, difficulty and week. */
@@ -803,15 +866,27 @@ function infoLine(i: SaveInfo): string {
   return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', i.week !== null ? `Week ${i.week}` : null, i.territory !== null ? `Territory ${i.territory}` : null, i.finished ? 'finished' : null].filter(Boolean).join(' · ');
 }
 const savedWhen = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-/** Load or rebuild a save's text and resume it, keeping the current autosave as a backup first (D132 K1). */
-function loadRaw(text: string): void {
+/**
+ * Load or rebuild a save's text and resume it (D132 K1, I141). Before the autosave is replaced, it's kept as a backup:
+ * the current game when another save is loaded, or the original when the autosave itself is rebuilt on this version.
+ * If that backup can't be stored, nothing is loaded. `fromAuto`: the text is the autosave (Continue, or its row).
+ */
+function loadRaw(text: string, fromAuto = false): void {
+  const fail = (why: string) => { if (fromAuto && screen === 'title') rejectedSave = why; else loadNotice = why; render(); };
   let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { loadNotice = 'That save could not be read.'; render(); return; }
+  try { parsed = JSON.parse(text); } catch { fail('That save could not be read.'); return; }
   const s = loadParsed(parsed);
-  if (typeof s === 'string') { loadNotice = `That save can't be loaded: ${s}.`; render(); return; }
+  if (typeof s === 'string') { fail(fromAuto && screen === 'title' ? s : `That save can't be loaded: ${s}.`); return; }
   const cur = readAuto();
-  if (cur && cur !== text) backUp(cur);
+  const keep = new Set<string>();
+  if (cur && (cur !== text || s.rebuilt)) {
+    const b = backUp(cur);
+    if (!b) { fail('There\'s no room in this browser to keep your current game as a backup, so nothing was loaded. Export it or delete old saves, then try again.'); return; }
+    keep.add(b);
+  }
   rejectedSave = null;
+  otherTab = false;
+  heldBackups = keep;
   resume(s);
   save();
 }
@@ -821,16 +896,31 @@ function loadScreen(): HTMLElement[] {
   const rows: Array<{ id: string; label: string; when: string | null; text: string; kind: 'auto' | SlotMeta['kind'] }> = [];
   if (auto) rows.push({ id: 'auto', label: 'Current game (autosave)', when: null, text: auto, kind: 'auto' });
   for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? 'Backup' : m.name, when: savedWhen(m.savedAt), text, kind: m.kind }); }
-  const fileName = (i: SaveInfo, label: string) => `payoff-${(i.promotion ?? 'save').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-week-${i.week ?? 0}-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`.replace(/-+/g, '-');
+  // File names carry the promotion and week, never the slot's own name (Codex, I141).
+  const fileName = (i: SaveInfo) => safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-week-${i.week ?? 0}${i.finished ? '-final' : ''}`);
+  /**
+   * Import (Codex, I141): a file is checked before anything is stored. A save from this version is stored as checked
+   * (re-serialized, not verbatim); one from an older version with a complete record is rebuilt now and stored rebuilt;
+   * anything else is turned away with the reason, and nothing is stored.
+   */
   const importFile = (e: Event) => {
-    const f = (e.target as HTMLInputElement).files?.[0];
+    const input = e.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
     if (!f) return;
+    const name = f.name.replace(/\.json$/i, '').slice(0, 60);
     void f.text().then((text) => {
       let parsed: unknown;
-      try { parsed = JSON.parse(text); } catch { loadNotice = `${f.name} isn't a Payoff save.`; render(); return; }
+      try { parsed = JSON.parse(text); } catch { loadNotice = `“${name}” isn't a Payoff save.`; render(); return; }
       const i = infoOf(parsed);
-      if (i.status === 'damaged' && i.territory === null) { loadNotice = `${f.name} isn't a Payoff save.`; render(); return; }
-      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: f.name.replace(/\.json$/i, ''), savedAt: Date.now() }, text) ? `Imported ${f.name}.` : 'There is no room left to keep that save in this browser.';
+      if (i.status !== 'ok' && i.status !== 'rebuild') { loadNotice = `“${name}” can't be imported: ${i.reason ?? 'it isn\'t a Payoff save'}.`; render(); return; }
+      const s2 = loadParsed(parsed);
+      if (typeof s2 === 'string') { loadNotice = `“${name}” can't be imported: ${s2}.`; render(); return; }
+      const { dropped: _d, ...clean } = s2;
+      if (clean.rebuilt) clean.rebuilt = { ...clean.rebuilt, seen: true };
+      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now() }, JSON.stringify(clean))
+        ? `Imported “${name}”${clean.rebuilt ? `, rebuilt on this version from ${clean.rebuilt.from}` : ''}.` : 'There\'s no room left in this browser to keep that save. Delete an old save, then try again.';
+      focusAfter = 'load-notice';
       render();
     });
   };
@@ -842,19 +932,33 @@ function loadScreen(): HTMLElement[] {
       let parsed: unknown = null;
       try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ }
       const i = infoOf(parsed);
-      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}) before decisions were recorded, so it can't be continued.` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued.` : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+      const what = `${r.label}, ${infoLine(i)}`;
       return h('li', { class: `slot-row ${i.status}`, id: `slot-${r.id}` },
-        h('div', { class: 'stack', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
+        h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
         h('div', { class: 'row slot-actions' },
-          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, onclick: () => loadRaw(r.text) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
-          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); newGame(i.territory!); } }, 'Start again with these settings') : null,
-          h('button', { class: 'link', id: `export-${r.id}`, onclick: () => void exportSave(r.text, fileName(i, r.label)).then((why) => { if (why) { loadNotice = why; render(); } }) }, 'Export'),
-          r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, onclick: () => { deleteSlot(r.id); render(); } }, 'Delete') : null));
-    })) : h('p', { class: 'note' }, 'No saved games yet.'),
-    h('div', { class: 'row' }, h('label', { class: 'button-like', for: 'import-file' }, 'Import a save file…'), h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile })),
-    h('p', { class: 'note' }, 'Saves live in this browser. Export one to keep it safe or move it to another browser. The last three weeks of your current game are kept as backups automatically.'))];
+          i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => loadRaw(r.text, r.kind === 'auto') }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
+          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); newGame(i.territory!); } }, 'Start again with these settings') : null,
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, r.text, fileName(i), (m) => { loadNotice = m; render(); }) }, 'Export'),
+          r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
+    })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
+    // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
+    h('div', { class: 'row' }, h('label', { class: 'button-like import-label' }, 'Import a save file…', h('input', { type: 'file', id: 'import-file', accept: '.json,application/json', class: 'sr', onchange: importFile }))),
+    h('p', { class: 'note' }, `Saves live in this browser. Export one to keep it safe or move it to another browser. The first time each new week is saved, the game as it stood is kept as a backup; the last ${BACKUPS} are kept, so after Play ahead the backup is from before the jump.`))];
 }
 
+/**
+ * Export with the button showing it's working while the viewer's file-save service answers (Codex, I141), then say what
+ * happened: nothing on success, "cancelled", or why it couldn't be offered.
+ */
+function runExport(btn: HTMLButtonElement | null, data: string, filename: string, say: (m: string) => void): void {
+  const label = btn?.textContent ?? '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Preparing…'; }
+  void exportSave(data, filename).then((r) => {
+    if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = label; }
+    if (!r.ok) say(r.message);
+  });
+}
 /** Save As (D132 K1): keep the current game under a name, alongside the autosave. */
 function saveAsDialog(): HTMLElement {
   const i = infoOf(JSON.parse(JSON.stringify(game)));
@@ -870,7 +974,8 @@ function saveAsDialog(): HTMLElement {
         startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
         (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
       } }, 'Save'),
-      h('button', { id: 'export-current', onclick: () => { save(); void exportSave(JSON.stringify(game), `payoff-${profile().shortName.toLowerCase()}-week-${i.week ?? 0}.json`).then((why) => { if (why) window.alert(why); }); } }, 'Export to a file')));
+      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, JSON.stringify(game), safeFileName(`payoff-${profile().shortName}-${level()}-week-${i.week ?? 0}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
+    h('p', { class: 'note', id: 'export-status', role: 'status' }));
 }
 
 /** The territory New Game will set up: the challenge, or the number under Advanced setup; null if that number isn't valid. */
@@ -898,7 +1003,7 @@ function replaceDialog(): HTMLElement {
   const keep = () => { confirmReplace = false; focusAfter = 'start-scenario'; render(); };
   return h('dialog', { class: 'file-dialog replace', id: 'replace-dialog', 'aria-labelledby': 'replace-title', 'aria-describedby': 'replace-detail', oncancel: (e: Event) => { e.preventDefault(); keep(); } },
     h('h3', { id: 'replace-title' }, 'Replace your game in progress?'),
-    h('p', { id: 'replace-detail' }, `Starting ${scenarioTitle(setup.scenarioId) ?? 'this scenario'} in territory ${chosenTerritory()} replaces your saved game${saved ? ` (${saveCaption(saved)})` : ''}. It can't be recovered.`),
+    h('p', { id: 'replace-detail' }, `Starting ${scenarioTitle(setup.scenarioId) ?? 'this scenario'} in territory ${chosenTerritory()} replaces your saved game${saved ? ` (${infoLine(saved.info)})` : ''}. It's kept as a backup in Load Game, where you can load or export it.`),
     h('div', { class: 'row' },
       h('button', { class: 'ghost', id: 'cancel-replace', onclick: keep }, 'Keep my game'),
       h('button', { class: 'primary danger', id: 'confirm-replace', onclick: () => { const n = chosenTerritory(); confirmReplace = false; if (n !== null) newGame(n); } }, 'Replace it and start')));
@@ -974,7 +1079,7 @@ function masthead(): HTMLElement {
       screen === 'play' ? nextShowLink(shown) : null,
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, g.scenario.endWeek - w.week)} wk`)),
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
-    screen === 'play' ? h('div', { class: 'row mast-actions' },
+    screen === 'play' || screen === 'end' ? h('div', { class: 'row mast-actions' },
       h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, ic('home'), 'Main menu')) : null);
 }
@@ -1689,12 +1794,14 @@ function desk(): HTMLElement {
 function showName(week: number): string {
   return game && week === game.scenario.endWeek ? classic() : `the week ${calendarWeek(week).weekOfYear} big show`;
 }
-/** What the plans need from the page (D132 K3). */
+/** What the plans need from the page (D132 K3): names, blowoff eligibility, and who's on the roster after the Office. */
 function planCtx(): PlanContext {
   const w = game!.world;
+  const roster = step?.kind === 'decision' && step.decision.kind === 'cards' ? new Set(step.decision.view.roster.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
   return {
     name: nameOf,
     canBlowoff: (a, b, cd) => cd.kind !== 'loop' && (w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? -1) >= C.BLOWOFF_MIN_WEEKS,
+    available: (id) => roster.has(id),
   };
 }
 /** The cards as they stand at the Cards step: the draft, or the booker's proposal. */
@@ -1702,63 +1809,117 @@ function cardsNow(): WeekCards | null {
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
   return game!.draft?.key === 'cards' ? (game!.draft.value as WeekCards) : step.decision.proposal;
 }
-/** A pending approval or hand-off that breaks a plan, waiting on the owner's word. Not saved: a reload asks again. */
-let planAsk: { what: string; conflicts: PlanConflict[]; go: () => void } | null = null;
 /**
- * Before cards run or are handed off: if they break a plan, ask first (true: asked, so wait). With `keep`, the cards are
- * kept as the draft while it asks, so a card the booker just completed isn't lost on Not yet.
+ * The cards a played week will run, read back from its result (I141): each bout as booked after every refusal and
+ * recovery was settled, with the promos that ran. This is what the plans are checked against before a week commits.
  */
-function planGate(cards: WeekCards, what: string, go: () => void, keep = false): boolean {
-  const conflicts = game?.plans?.length ? planConflicts(game.plans, cards, game.world.week + 1, planCtx()) : [];
+function cardsRun(result: TickResult): WeekCards {
+  const byCard = new Map<string, Card & { matches: MatchBooking[]; segments: SegmentBooking[] }>();
+  const seen = new Set<string>();
+  for (const e of result.events) {
+    if (e.type !== 'match_result') continue;
+    const p = e.payload as { matchId: string; cardId: string; cardKind: Card['kind']; index: number; booked: { winner: string; finish: MatchBooking['finish']; minutes: number; blowoff: boolean } };
+    if (seen.has(p.matchId)) continue;
+    seen.add(p.matchId);
+    const cd = byCard.get(p.cardId) ?? { id: p.cardId, kind: p.cardKind, matches: [], segments: [] };
+    byCard.set(p.cardId, cd);
+    cd.matches[p.index] = { id: p.matchId, wrestlers: [e.participants[0]!, e.participants[1]!], plannedWinner: p.booked.winner, finish: p.booked.finish, minutes: p.booked.minutes, ...(p.booked.blowoff ? { blowoff: true } : {}) };
+  }
+  const segs: SegmentBooking[] = result.events.filter((e) => e.type === 'segment').map((e) => ({ id: String(e.payload.segmentId), wrestlerId: String(e.payload.wrestlerId), ...(e.payload.targetId ? { targetId: String(e.payload.targetId) } : {}) }));
+  const cards = [...byCard.values()].map((cd) => ({ ...cd, matches: cd.matches.filter(Boolean) }));
+  const loop = cards.find((cd) => cd.kind === 'loop') ?? { id: 'loop', kind: 'loop' as const, matches: [] };
+  const big = cards.find((cd) => cd.kind !== 'loop');
+  return { loop: { ...loop, segments: segs }, ...(big ? { big } : {}) };
+}
+/** The plans a played week would break, from what it will actually run. */
+function runConflicts(result: TickResult): PlanConflict[] {
+  return game?.plans?.length ? planConflicts(game.plans, cardsRun(result), game.world.week + 1, planCtx()) : [];
+}
+/** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
+function planKey(result: TickResult): string {
+  return JSON.stringify([game!.world.identity.seed, game!.world.week, cardsRun(result), activePlans(game!.plans ?? [], game!.world.week + 1)]);
+}
+/** A week that breaks a plan, waiting on the owner's word. Not saved: a reload asks again. */
+let planAsk: { key: string; conflicts: PlanConflict[] } | null = null;
+/** The run the owner said to go ahead with in spite of a plan; any change to it asks again. */
+let planAck: string | null = null;
+/**
+ * The one plan check (Codex, I141): a week about to commit is checked against the plans, from the cards it will
+ * actually run, whichever button got it here. True when it stops to ask: the week's decisions stay as they are.
+ */
+function planStops(result: TickResult): boolean {
+  const conflicts = runConflicts(result);
   if (!conflicts.length) return false;
-  if (keep) setDraft('cards', cards, false);
-  planAsk = { what, conflicts, go };
-  focusAfter = 'plan-ask';
-  render();
+  const key = planKey(result);
+  if (planAck === key) return false;
+  planAsk = { key, conflicts };
   return true;
 }
-/** Apply a plan's fix: edited cards become the draft; a feud to book opens Saturday's builder with it as the blowoff main event. */
+/** Apply a plan's fix to the cards as they are now (I141): the draft at the Cards step, or the approved cards after. */
 function applyPlanFix(c: PlanConflict): void {
   const fix = c.fix;
-  if (!fix || step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
+  if (!fix || !game) return;
   planAsk = null;
-  if ('cards' in fix) { setDraft('cards', fix.cards, false); cardsNotice = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`; save(); render(); return; }
-  const which: 'loop' | 'big' = step.decision.proposal.big ? 'big' : 'loop';
-  const n = (which === 'big' ? step.decision.proposal.big! : step.decision.proposal.loop).matches.length;
-  builds = { ...builds, week: game!.world.week + 1, [which]: { slots: [{ wrestlers: fix.book, blowoff: true, blowoffBy: 'owner' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false }, started: true };
-  cardTab = which;
+  const note = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
+  if ('edits' in fix) {
+    const now = cardsNow();
+    if (now) { setDraft('cards', applyEdits(now, fix.edits), false); cardsNotice = note; }
+    else if (game.answers.cards) { game.answers = { ...game.answers, cards: applyEdits(game.answers.cards, fix.edits) }; afterChange(); }
+    focusAfter = 'plans-strip';
+    save(); render();
+    return;
+  }
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards' || !step.decision.proposal.big) return;
+  const n = step.decision.proposal.big.matches.length;
+  builds = { ...builds, week: game.world.week + 1, big: { slots: [{ wrestlers: fix.book, blowoff: true, blowoffBy: 'owner' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false }, started: true };
+  cardTab = 'big';
   focusAfter = 'bout-title';
   save(); render();
 }
+/** Run the week now, if it's ready and nothing stops it. */
+function runReadyWeek(): void {
+  if (step?.kind === 'done') commitWeek(step.result);
+  else render();
+}
 /**
- * "Your plans" (D132 K3), at the Office and the Cards steps: each running plan in a line; at the Cards step, where the
- * cards break one, why, with its one-click fix; and the question before an approval or hand-off that breaks one.
+ * "Your plans" (D132 K3, I141), at the head of the desk whenever a plan is running: each plan in a line; where the
+ * cards break one (the draft at the Cards step, the cards that will run once they're approved), why, with its
+ * one-click fix; and the question when a week about to run breaks one.
  */
 function plansStrip(): HTMLElement | null {
   const g = game;
-  if (!g || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
+  if (!g || !step || screen !== 'play') return null;
   const wk = g.world.week + 1, live = activePlans(g.plans ?? [], wk);
   if (!live.length) return null;
   const ctx = planCtx();
-  const cards = cardsNow();
-  const building = !!(builds.week === wk && (builds.loop || builds.big));
-  const clashes = cards && !building ? planConflicts(live, cards, wk, ctx) : [];
-  const fixBtn = (c: PlanConflict, at = 'plan-fix') => (c.fix ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null);
-  return h('aside', { class: 'plans-strip', id: 'plans-strip', 'aria-label': 'Your plans' },
-    planAsk ? h('div', { class: 'msg warn plan-ask', id: 'plan-ask', tabindex: -1, role: 'alert' },
-      h('p', {}, h('b', {}, `Before you ${planAsk.what}: `), planAsk.conflicts.length === 1 ? 'this breaks one of your plans.' : `this breaks ${planAsk.conflicts.length} of your plans.`),
-      h('ul', { class: 'plain' }, planAsk.conflicts.map((c) => h('li', {}, h('b', {}, planText(c.plan, ctx, showName)), ': ', c.text, ' ', planAsk!.what === 'hand off' ? null : fixBtn(c, 'plan-askfix')))),
+  const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
+  const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
+  const cards = atCards && !building ? cardsNow() : null;
+  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? planConflicts(live, cards, wk, ctx) : [];
+  const fixBtn = (c: PlanConflict, at = 'plan-fix') => (c.fix && (('edits' in c.fix) || atCards) ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null);
+  const ask = planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
+  return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
+    ask ? h('div', { class: 'msg warn plan-ask', id: 'plan-ask', tabindex: -1, role: 'alert' },
+      h('p', {}, h('b', {}, 'Before this week runs: '), ask.conflicts.length === 1 ? 'it breaks one of your plans.' : `it breaks ${ask.conflicts.length} of your plans.`),
+      h('ul', { class: 'plain' }, ask.conflicts.map((c) => h('li', {}, h('b', {}, planText(c.plan, ctx, showName)), ': ', c.text, ' ', fixBtn(c, 'plan-askfix')))),
       h('div', { class: 'row' },
-        h('button', { class: 'ghost', id: 'plan-anyway', onclick: () => { const go = planAsk!.go; planAsk = null; go(); } }, planAsk.what === 'hand off' ? 'Hand off anyway' : `${Cap(planAsk.what)} anyway`),
-        h('button', { class: 'link', id: 'plan-cancel', onclick: () => { planAsk = null; render(); } }, 'Not yet'))) : null,
-    planAsk ? null : h('div', { class: 'row plans-head' }, h('b', {}, ic('flag', 14), 'Your plans'), building ? h('span', { class: 'note' }, 'checked when you finish the card or hand it off') : null),
-    planAsk ? null : h('ul', { class: 'plain' }, live.map((p) => {
+        h('button', { class: 'ghost', id: 'plan-anyway', onclick: () => {
+          // Revalidated on acceptance: what runs now must be what was asked about (Codex, I141).
+          if (step?.kind !== 'done') { planAsk = null; render(); return; }
+          const key = planKey(step.result);
+          if (key !== ask.key) { planAsk = null; planStops(step.result); focusAfter = 'plan-ask'; render(); return; }
+          planAck = key; planAsk = null; runReadyWeek();
+        } }, 'Run anyway'),
+        h('button', { class: 'link', id: 'plan-cancel', onclick: () => { planAsk = null; focusAfter = 'plans-strip'; render(); } }, 'Not yet'))) : null,
+    ask ? null : h('div', { class: 'row plans-head' }, h('b', {}, ic('flag', 14), 'Your plans'), building ? h('span', { class: 'note' }, 'checked when you finish the card or hand it off') : null),
+    ask ? null : h('ul', { class: 'plain' }, live.map((p) => {
       const c = clashes.find((x) => x.plan.id === p.id);
       const last = p.until === wk;
+      const checked = step!.kind === 'done' || cards !== null;
       return h('li', { id: `plan-${p.id}`, class: c ? 'clash' : '' },
         h('span', {}, planText(p, ctx, showName)), ' ',
-        c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : h('span', { class: 'note' }, step!.kind === 'decision' && step!.decision.kind === 'cards' && !building ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
-        ' ', h('button', { class: 'link unpin', id: `unpin-${p.id}`, 'aria-label': `Unpin: ${planText(p, ctx, showName)}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); save(); render(); } }, 'Unpin'));
+        c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : h('span', { class: 'note' }, checked ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
+        ' ', h('button', { class: 'link unpin', id: `unpin-${p.id}`, 'aria-label': `Unpin: ${planText(p, ctx, showName)}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); focusAfter = 'plans-strip'; save(); render(); } }, 'Unpin'));
     })));
 }
 /** The big shows from this week to the end: the shows a plan can run to. */
@@ -1811,11 +1972,20 @@ function guideEnd(): void {
   if (game) delete game.guide;
   setFlag(GUIDE_KEY);
   setup.guide = false;
+  focusAfter = 'desk-title';
   save(); render();
 }
 /** Open the loop main event the booker picked, with his length set, for the player to choose its winner and finish. */
 function guideBookMain(): void {
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
+  // A loop card already being built is the player's work: the guide picks it up where it is, never replaces it (Codex, I141).
+  if (touched(builds.loop)) {
+    cardTab = 'loop';
+    guideTo('book', 'details');
+    focusAfter = 'bout-title';
+    save(); render();
+    return;
+  }
   const main = step.decision.proposal.loop.matches.at(-1)!;
   const n = step.decision.proposal.loop.matches.length;
   builds.loop = { slots: [{ wrestlers: [main.wrestlers[0], main.wrestlers[1]], minutes: main.minutes, minutesBy: 'booker' }, ...new Array<BoutPlan | null>(n - 1).fill(null)], active: 0, pick: 'feuds', problems: [], fixes: [], listOpen: false };
@@ -1827,7 +1997,7 @@ function guideBookMain(): void {
 }
 /** The element the guide's current step is about, outlined on the page. */
 function guideTarget(): string | null {
-  const st = game?.guide?.step;
+  const st = guideStep();
   if (!st || step?.kind !== 'decision' && st !== 'finish') return null;
   if (st === 'price') return 'price';
   if (st === 'book') return 'guide-book';
@@ -1839,9 +2009,25 @@ function guideTarget(): string | null {
  * The first-week guide (D132 K2): one short card at the head of the desk for each step, with the control it's about
  * outlined. On Easy each step also says why the recommended choice works. Skippable at any step.
  */
+/**
+ * Keep the guide in phase with the week (Codex, I141): a step whose controls aren't on screen (after a reload, a
+ * discarded build, or a week played another way) moves to the step whose controls are.
+ */
+function reconcileGuide(): void {
+  const g = game;
+  if (!g?.guide || !step) return;
+  const at = step.kind === 'decision' ? step.decision.kind : null;
+  const st = g.guide.step;
+  if (st === 'price' && at === 'cards') g.guide = { step: 'book' };
+  else if ((st === 'book' || st === 'details' || st === 'finish') && at === 'owner') g.guide = { step: g.reports.length ? 'result' : 'price' };
+  else if (st === 'result' && at !== 'owner' && step.kind !== 'done') { delete g.guide; setFlag(GUIDE_KEY); }
+}
+/** The guide's step as shown: "details" with no loop card being built shows the booking step again. */
+const guideStep = (): GuideStep | null => { const st = game?.guide?.step ?? null; return st === 'details' && !builds.loop ? 'book' : st; };
 function guideCoach(): HTMLElement | null {
-  const g = game?.guide;
-  if (!g || !step) return null;
+  const g0 = game?.guide;
+  if (!g0 || !step) return null;
+  const g = { step: guideStep()! };
   const easy = level() === 'easy';
   const at = step.kind === 'decision' ? step.decision.kind : null;
   let title: string, text: string, why = '', action: HTMLElement | null = null;
@@ -1857,7 +2043,7 @@ function guideCoach(): HTMLElement | null {
     action = h('button', { class: 'primary', id: 'guide-book', onclick: guideBookMain }, 'Choose its winner and finish');
   } else if (g.step === 'details' && at === 'cards') {
     title = 'Step 2 of 4 · Winner and finish';
-    text = 'Pick a winner, then a finish. Each option shows what it does: the win moves star power to the winner, most with a clean finish; a dirty finish or a disqualification protects the loser. The feud goes on either way; only a blowoff ends one. The length is the booker\'s. Then lock the bout.';
+    text = 'Pick a winner, then a finish. Each option shows what it does: the win moves star power to the winner, most with a clean finish; a dirty finish or a disqualification protects the loser. A feud ends at a blowoff, or when the pair stop working together: a week with no match or promo between them. The length is the booker\'s. Then lock the bout.';
     why = 'The booker\'s calls are marked. He usually puts the bigger draw over, and a dirty finish keeps a young feud\'s heat building toward a blowoff later.';
   } else if (g.step === 'finish' && at === 'cards') {
     title = 'Step 3 of 4 · Let the booker do the rest';
@@ -2090,7 +2276,7 @@ const REFUSAL_WORDS: Record<string, string> = { pay: 'pay him', change_finish: '
 function runWeekPanel(r: TickResult): HTMLElement {
   const rows = receipt();
   return h('div', { class: 'stack' },
-    h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run Monday to Friday${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
+    h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run ${loopDays(r.summary.calendar.week)}${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
     rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
       h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'),
       x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => changeAnswer(x.key) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null,
@@ -2295,6 +2481,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const tab = document.getElementById(`${which}-tab-time`), cd = cardOf(which);
     if (tab) { tab.textContent = `${cardMinutes(cd, C)}/${showMinutes(cd.kind, C)}`; tab.className = `num${t.over ? ' bad' : ''}`; }
     for (const bid of ['approve-cards', 'approve-run']) { const b = document.getElementById(bid) as HTMLButtonElement | null; if (b) b.disabled = approvalBlocked(); }
+    // The week's own Run button and the bar's Approve and run follow the draft too: label, state and whether shown (Codex, I141).
+    const ar = document.getElementById('approve-run') as HTMLButtonElement | null;
+    if (ar) ar.hidden = !builds.loop && !builds.big && !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal);
+    const wc = document.getElementById('week-choice'), fresh = weekChoice();
+    if (wc && fresh) wc.replaceWith(fresh);
     document.getElementById('card-status')?.replaceWith(cardStatus());
     refreshDelegation();
   };
@@ -2363,7 +2554,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       h('div', { class: 'card-head' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('div', { class: 'row', style: 'gap: 12px; align-items: baseline' },
-            card.kind === 'loop' ? h('h3', { id: `${which}-card-title`, tabindex: -1 }, 'Loop card · Monday to Friday') : h('h3', { class: 'bill', id: `${which}-card-title`, tabindex: -1 }, card.kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
+            card.kind === 'loop' ? h('h3', { id: `${which}-card-title`, tabindex: -1 }, `Loop card · ${loopDays(game!.world.week + 1)}`) : h('h3', { class: 'bill', id: `${which}-card-title`, tabindex: -1 }, card.kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
             which === (latest().big ? 'big' : 'loop') && !builds.loop && !builds.big ? null : h('button', { id: `build-${which}`, onclick: () => startBuild(which) }, card.kind === 'loop' ? 'Book the loop card\'s main event' : 'Build the card')),
           card.kind === 'tentpole' ? h('p', { class: 'card-note' }, 'The night\'s focus is split between the main event and the semi-final. Mark the feud to end tonight as the blowoff.') : null),
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
@@ -2791,7 +2982,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     return h('div', { class: 'stack builder', id: `${which}-card` },
       showArt(baseCardOf(d, which).kind, b.slots[0]?.wrestlers ?? null),
       h('div', { class: 'card-head' },
-        h('div', {}, baseCardOf(d, which).kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, baseCardOf(d, which).kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
+        h('div', {}, baseCardOf(d, which).kind === 'loop' ? h('h3', {}, `Loop card · ${loopDays(game!.world.week + 1)}`) : h('h3', { class: 'bill' }, baseCardOf(d, which).kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
           h('p', { class: 'card-note' }, `Building from the top · ${lockedCount} of ${size} bouts locked`))),
       // The compact lineup: locked, draft (unlocked but holding wrestlers and time), open, and the one being booked now.
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
@@ -2884,7 +3075,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
   /** One approval rule (Codex, I126): no card over its time or with a flagged length, and no card still being built. Used at render, after inline edits, and again inside both handlers. */
   const approvalBlocked = () => anyOver() || building().length > 0;
-  const approve = (run: boolean) => () => { if (approvalBlocked()) return; const go = () => (run ? answerAndRun : answer)((a) => ({ ...a, cards: latest() })); if (planGate(latest(), run ? 'run' : 'approve', go)) return; go(); };
+  const approve = (run: boolean) => () => { if (approvalBlocked()) return; (run ? answerAndRun : answer)((a) => ({ ...a, cards: latest() })); };
   const tabs = latest().big ? h('div', { class: 'tabs card-tabs' }, (['loop', 'big'] as const).map((which) => {
     const cd = cardOf(which), over = timeOf(cd).over;
     return h('button', { id: `card-tab-${which}`, class: 'tab', 'aria-pressed': String(active === which), 'aria-controls': `${which}-card`, onclick: () => { cardTab = which; render(); } },
@@ -3030,7 +3221,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   // The card it hits, with its running order and the bout marked (D131 J4): the world pushing back gets room.
   const cal = calendarWeek(game!.world.week + 1);
   const bigTown = game!.world.towns[weekNights(cal).find((x) => x.card === 'big')?.townIndex ?? 0]?.name ?? '';
-  const cardTitle = s.cardKind === 'loop' ? 'The loop card · Monday to Friday, every loop town' : s.cardKind === 'tentpole' ? `${classic()} · Saturday in ${bigTown}` : `Saturday's big show in ${bigTown}`;
+  const cardTitle = s.cardKind === 'loop' ? `The loop card · ${loopDays(game!.world.week + 1)}, every loop town` : s.cardKind === 'tentpole' ? `${classic()} · Saturday in ${bigTown}` : `Saturday's big show in ${bigTown}`;
   const affected = card ? h('div', { class: 'refusal-card', id: 'refusal-card' }, h('b', {}, cardTitle),
     h('ol', { class: 'mini-order' }, [...card.matches].reverse().map((m, k) => h('li', { class: m.id === s.matchId ? 'hit' : '' },
       h('span', { class: 'note' }, `${slotTitle(k, n)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`, m.id === s.matchId ? h('span', { class: 'badge warn' }, 'refused') : null)))) : null;
@@ -3128,6 +3319,8 @@ function boutWeeks(r: WeekReport): BoutWeek[] {
   }
   return [...out.values()];
 }
+/** The loop's days in week `wk`: Saturday's show in the home town takes Monday's place on a big-show week (Codex, I141). */
+const loopDays = (wk: number) => (calendarWeek(wk).isBigShowWeek ? 'Tuesday to Friday' : 'Monday to Friday');
 const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
 const daysText = (days: readonly string[], all: number) => (days.length === all && all > 1 ? 'every night' : days.map((d) => DAY_NAMES[d] ?? d).join(' and '));
 /**
@@ -3349,7 +3542,9 @@ function endScreen(): HTMLElement[] {
     h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => { setup.difficulty = level(); newGame(seed); } }, 'Replay this scenario'),
-      h('button', { class: 'ghost', id: 'main-menu', onclick: () => { clearSave(); game = null; goTitle('new-game'); } }, 'Main menu')),
+      h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+      // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
+      h('button', { class: 'ghost', id: 'main-menu', onclick: () => { save(); game = null; goTitle('new-game'); } }, 'Main menu')),
     h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`)),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }

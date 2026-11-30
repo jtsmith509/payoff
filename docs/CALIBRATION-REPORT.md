@@ -47,14 +47,14 @@ Scenario `standard-1950s`, engine 0.17.1, ruleset formula-spec-0.3, constants `d
 
 ## Diagnosis of the misses
 
-For each missed target: the evidence, which side of the target it misses on, and candidate drivers. Every number is computed from these runs or their constants. Drivers are hypotheses unless a controlled rerun (one constant changed, same seeds) is cited.
+For each missed target: the evidence, which side of the target it misses on, and candidate drivers. Every number is computed from these runs or their constants. Drivers are hypotheses unless a controlled rerun that changes that one constant on the same seeds is cited; a rerun that changes several constants together tests a candidate setting and isn't attributed to any one of them.
 
 ### Occupancy at launch is too high
 
 - **Evidence.** Occupancy at launch (year 1), circuit-wide, owner pricing: 80.4% (attendance / capacity over every show in year 1, 100 runs; target 40–80%).
-- **Controlled rerun (causal for what it moves).** `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 79.2%.
-- **Controlled rerun (causal for what it moves).** `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 80.2%.
-- **Controlled rerun (causal for what it moves).** `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 80.0%.
+- **Candidate setting (3 constants changed together; not attributable to any one).** `FINISH_BUILD_CLEAN` 0.9 → 1, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 79.2%.
+- **Candidate setting (3 constants changed together; not attributable to any one).** `FINISH_BUILD_CLEAN` 0.9 → 0.85, `FINISH_BUILD_DIRTY` 1.05 → 1, `FINISH_BUILD_DQ` 1.1 → 1.05 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 80.2%.
+- **Candidate setting (3 constants changed together; not attributable to any one).** `FINISH_BUILD_CLEAN` 0.9 → 0.88, `FINISH_BUILD_DIRTY` 1.05 → 1.02, `FINISH_BUILD_DQ` 1.1 → 1.07 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.4% → 80.0%.
 
 ### Other findings for tuning (not §11.2 targets)
 
@@ -62,7 +62,7 @@ For each missed target: the evidence, which side of the target it misses on, and
 
 ## Controlled reruns
 
-One constant changed, the same seeds, everything else equal. Each row compares the variant with the baseline on those seeds.
+Each rerun changes the constants listed, on the same seeds, everything else equal, and each row compares it with the baseline on those seeds. A row that changes one constant is causal for it; a row that changes several is a candidate setting.
 
 | Change | Measure | Baseline | Variant |
 |---|---|---|---|

@@ -26,15 +26,24 @@ export interface Plan {
   result?: { week: number; met: boolean; why: string };
 }
 
-/** What a plan needs from the page: names, and whether a pair's feud may be blown off on a card. */
+/** What a plan needs from the page: names, whether a pair's feud may be blown off on a card, and who can be booked. */
 export interface PlanContext {
   name: (id: string) => string;
   /** The pair has a running feud that may be blown off on this card (a big show or the tentpole, built long enough). */
   canBlowoff: (a: string, b: string, card: Card) => boolean;
+  /** On the roster this week, as it stands after the Office (a released wrestler can't be booked). Default: everyone. */
+  available?: (id: string) => boolean;
 }
 
-/** A way to keep the plan with one click: edited cards, or (when the feud isn't booked) a pair to book. */
-export type PlanFix = { label: string; cards: WeekCards } | { label: string; book: [string, string] };
+/** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
+export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'plannedWinner' | 'finish' | 'blowoff'>> }
+/** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
+export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string] };
+
+/** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. */
+export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
+  return mapMatches(cards, (m) => { const e = edits.find((x) => x.id === m.id); return e ? { ...m, ...e.set } : m; });
+}
 
 export interface PlanConflict {
   plan: Plan;
@@ -69,32 +78,47 @@ export function planText(p: Plan, ctx: Pick<PlanContext, 'name'>, show: (week: n
 export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: number, ctx: PlanContext): PlanConflict[] {
   const out: PlanConflict[] = [];
   const all = cardsOf(cards).flatMap(([, cd]) => cd.matches.map((m) => ({ m, cd })));
-  for (const p of activePlans(plans, week)) {
+  const segs = [cards.loop, cards.big].flatMap((cd) => cd?.segments ?? []);
+  const live = activePlans(plans, week);
+  const available = ctx.available ?? (() => true);
+  const protectedHere = new Set(live.filter((p) => p.kind === 'protect').map((p) => p.who[0]!));
+  for (const p of live) {
     const [x, y] = p.who.map(ctx.name);
     if (p.kind === 'keep' || p.kind === 'end') {
       const ends = all.filter(({ m }) => isPair(m, p.who) && m.blowoff);
-      const keepOn = (label: string): PlanFix => ({ label, cards: mapMatches(cards, (m) => (isPair(m, p.who) && m.blowoff ? { ...m, blowoff: false } : m)) });
       if (ends.length && week < p.until) {
-        out.push({ plan: p, text: `The card ends ${x} vs ${y} now, before your plan's show.`, fix: keepOn('Keep it going') });
+        out.push({ plan: p, text: `The card ends ${x} vs ${y} now, before your plan's show.`, fix: { label: 'Keep it going', edits: ends.map(({ m }) => ({ id: m.id, set: { blowoff: false } })) } });
+        continue;
+      }
+      // A feud keeps only while the pair works together each week: a match, or a promo one cuts on the other (Codex, I141).
+      const worked = all.some(({ m }) => isPair(m, p.who)) || segs.some((g) => g.targetId !== undefined && pairKey(g.wrestlerId, g.targetId) === pairKey(p.who[0]!, p.who[1]!));
+      if (week < p.until && !worked) {
+        out.push({ plan: p, text: `${x} and ${y} aren't booked together this week, so their feud ends: it keeps only while they have a match or a promo together each week.` });
         continue;
       }
       if (p.kind === 'end' && week === p.until && !ends.length) {
         const booked = all.find(({ m, cd }) => isPair(m, p.who) && ctx.canBlowoff(p.who[0]!, p.who[1]!, cd));
+        const canBook = !booked && p.who.every(available) && cards.big !== undefined && ctx.canBlowoff(p.who[0]!, p.who[1]!, cards.big);
         out.push({
           plan: p, text: booked ? `${x} vs ${y} is booked tonight but not as its blowoff.` : `${x} vs ${y} isn't booked to end tonight.`,
-          ...(booked
-            ? { fix: { label: 'Make it the blowoff', cards: mapMatches(cards, (m) => (m === booked.m ? { ...m, blowoff: true, finish: 'clean' } : m)) } }
-            : ctx.canBlowoff(p.who[0]!, p.who[1]!, cards.big ?? cards.loop) ? { fix: { label: 'Book it as the main event', book: [p.who[0]!, p.who[1]!] as [string, string] } } : {}),
+          ...(booked ? { fix: { label: 'Make it the blowoff', edits: [{ id: booked.m.id, set: { blowoff: true, finish: 'clean' } }] } }
+            : canBook ? { fix: { label: 'Book it as the main event', book: [p.who[0]!, p.who[1]!] as [string, string] } } : {}),
         });
       }
       continue;
     }
     const me = p.who[0]!;
+    const oppOf = (m: MatchBooking) => (m.wrestlers[0] === me ? m.wrestlers[1] : m.wrestlers[0]);
     if (p.kind === 'protect') {
       const losses = all.filter(({ m }) => m.wrestlers.includes(me) && m.plannedWinner !== me);
       if (losses.length) {
-        const opp = (m: MatchBooking) => ctx.name(m.wrestlers[0] === me ? m.wrestlers[1] : m.wrestlers[0]);
-        out.push({ plan: p, text: `${x} is booked to lose to ${losses.map(({ m }) => opp(m)).join(' and ')}.`, fix: { label: `Put ${x} over`, cards: mapMatches(cards, (m) => (m.wrestlers.includes(me) && m.plannedWinner !== me ? { ...m, plannedWinner: me } : m)) } });
+        // Two protected wrestlers in one bout: say what putting one over costs the other (Codex, I141).
+        const opps = [...new Set(losses.map(({ m }) => oppOf(m)))];
+        const clash = opps.filter((o) => protectedHere.has(o));
+        out.push({
+          plan: p, text: `${x} is booked to lose to ${opps.map(ctx.name).join(' and ')}${losses.length > opps.length ? ' on both cards' : ''}.${clash.length ? ` ${clash.map(ctx.name).join(' and ')} ${clash.length === 1 ? 'is' : 'are'} protected too, so one of your plans has to give.` : ''}`,
+          fix: { label: clash.length ? `Put ${x} over (${clash.map(ctx.name).join(' and ')} then lose${clash.length === 1 ? 's' : ''})` : `Put ${x} over`, edits: losses.map(({ m }) => ({ id: m.id, set: { plannedWinner: me } })) },
+        });
       }
       continue;
     }
@@ -105,9 +129,10 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
     // His biggest booking: on the big card if he's on it, and the highest there (a card's main event is its last match).
     const onBig = mine.filter(({ cd }) => cd === cards.big);
     const best = (onBig.length ? onBig : mine).at(-1);
+    const costs = best && protectedHere.has(oppOf(best.m)) ? ` (${ctx.name(oppOf(best.m))}, protected too, then loses)` : '';
     out.push({
       plan: p, text: mine.length ? `This is the last show for ${x}'s clean win, and he isn't booked to win clean.` : `This is the last show for ${x}'s clean win, and he isn't booked.`,
-      ...(best ? { fix: { label: `Give ${x} the clean win`, cards: mapMatches(cards, (m) => (m === best.m ? { ...m, plannedWinner: me, finish: 'clean', blowoff: m.blowoff ?? false } : m)) } } : {}),
+      ...(best ? { fix: { label: `Give ${x} the clean win${costs}`, edits: [{ id: best.m.id, set: { plannedWinner: me, finish: 'clean' } }] } } : {}),
     });
   }
   return out;
@@ -120,21 +145,25 @@ export interface PlayedMatch { a: string; b: string; winner: string | null; fini
  * Settle plans after week `week` ran: `played` is every match of the week, `ended` each feud that ended (by pair), and
  * `onRoster` who is still on the roster. Returns the plans with results set, and those settled this week.
  */
-export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: ReadonlyArray<readonly [string, string]>, onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): { plans: Plan[]; settled: Plan[] } {
+export interface EndedFeud { a: string; b: string; how: 'blowoff' | 'apart' }
+export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
     if (p.result || week > p.until || week < p.made) return p;
     const [x, y] = p.who.map(ctx.name);
     const done = (met: boolean, why: string): Plan => { const q = { ...p, result: { week, met, why } }; settled.push(q); return q; };
     const gone = p.who.find((id) => !onRoster(id));
-    const isEnded = ended.some(([a, b]) => p.who.length === 2 && pairKey(a, b) === pairKey(p.who[0]!, p.who[1]!));
+    const end = p.who.length === 2 ? ended.find((e) => pairKey(e.a, e.b) === pairKey(p.who[0]!, p.who[1]!)) : undefined;
+    const isEnded = end !== undefined;
     if (p.kind === 'keep') {
-      if (isEnded && week < p.until) return done(false, `${x} vs ${y} ended early.`);
+      if (isEnded && week < p.until) return done(false, end.how === 'apart' ? `${x} vs ${y} ended early, because they weren't booked together.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
       if (week === p.until) return done(true, `${x} vs ${y} kept going to the show.`);
       return p;
     }
     if (p.kind === 'end') {
+      // Only a blowoff at the show keeps it: a feud that went cold that week ended, but not as planned (Codex, I141).
+      if (isEnded && end.how === 'apart') return done(false, `${x} vs ${y} ended because they weren't booked together, not with a blowoff.`);
       if (isEnded) return done(week === p.until, week === p.until ? `${x} vs ${y} ended at the show, as planned.` : `${x} vs ${y} ended early.`);
       if (gone) return done(false, `${ctx.name(gone)} left the roster.`);
       if (week === p.until) return done(false, `${x} vs ${y} didn't end at the show.`);

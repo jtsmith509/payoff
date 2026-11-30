@@ -35,10 +35,10 @@ export function renderReport(r: ReportInput): string {
   for (const m of a.metrics) out.push(`| ${cell(m.title)} | ${cell(m.target)} | ${cell(m.measured)} | ${cell(m.basis)} | ${STATUS[m.status]}${m.note ? `: ${cell(m.note)}` : ''} |`);
   out.push('');
   out.push('## Diagnosis of the misses', '');
-  out.push('For each missed target: the evidence, which side of the target it misses on, and candidate drivers. Every number is computed from these runs or their constants. Drivers are hypotheses unless a controlled rerun (one constant changed, same seeds) is cited.', '');
+  out.push('For each missed target: the evidence, which side of the target it misses on, and candidate drivers. Every number is computed from these runs or their constants. Drivers are hypotheses unless a controlled rerun that changes that one constant on the same seeds is cited; a rerun that changes several constants together tests a candidate setting and isn\'t attributed to any one of them.', '');
   for (const section of diagnose(a, r.reruns, r.constants)) out.push(`### ${section.title}`, '', ...section.lines, '');
   if (r.reruns.length) {
-    out.push('## Controlled reruns', '', 'One constant changed, the same seeds, everything else equal. Each row compares the variant with the baseline on those seeds.', '');
+    out.push('## Controlled reruns', '', 'Each rerun changes the constants listed, on the same seeds, everything else equal, and each row compares it with the baseline on those seeds. A row that changes one constant is causal for it; a row that changes several is a candidate setting.', '');
     out.push('| Change | Measure | Baseline | Variant |', '|---|---|---|---|');
     for (const x of r.reruns) {
       for (const id of RERUN_MEASURES) {
