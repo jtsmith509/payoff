@@ -7,8 +7,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
-  type BookingWarning, type BoutForecast, type HeatForecast,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  type BookingWarning, type BoutForecast, type FeudOption, type HeatForecast,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
@@ -74,6 +74,10 @@ let openBout: string | null = null;
  * A card being built bout by bout (D122): slots top-down (0 is the main event), the slot being booked, how the owner is
  * picking, and what the booker said when he couldn't complete it. Kept for the session, per card, for one week.
  */
+/** A pairing in the Matchups table (D128 H6). */
+interface MatchupRow { a: string; b: string; f: BoutForecast; minutes: number; prog: FeudOption | null; hf: HeatForecast | null; same: boolean }
+/** How many pairings the Matchups table shows by projected stars (running feuds are always added). */
+const MATCHUPS_SHOWN = 25;
 interface Build { slots: Array<BoutPlan | null>; active: number; pick: 'feuds' | 'wrestlers'; problems: string[]; fixes: CardFix[]; /** Phone flow (D126 F6): the feud list folds away once a feud is tapped. */ listOpen?: boolean; /** After a lock, the next empty slot first asks: book it, or let the booker complete the card (D126 F1). */ choose?: boolean; /** What the owner typed for the active bout's length, kept on screen when it isn't a valid length. */ typed?: { slot: number; text: string } }
 let builds: { week: number; loop?: Build; big?: Build; /** The big Saturday's builder has been opened for this week (D126 F1). */ started?: boolean } = { week: -1 };
 type CardsDecision = Extract<Decision, { kind: 'cards' }>;
@@ -180,14 +184,16 @@ const touched = (b?: Build): b is Build => !!b && b.slots.some((x) => x !== null
 const settled = (): typeof builds => ({ week: builds.week, ...(builds.started ? { started: true } : {}) });
 const hasBuilds = () => (touched(builds.loop) || touched(builds.big)) && step?.kind === 'decision' && step.decision.kind === 'cards';
 /**
- * On a big-show week the Cards step opens straight into the Saturday builder at the main event, once (D126 F1); the loop
- * card is the booker's unless the player opens it.
+ * The Cards step opens straight into the builder at the main event, once a week (D126 F1, D128 H6): the loop card every
+ * week, and on a big-show week Saturday's too, which comes first. "Use the booker's proposal instead" leaves either.
  */
 function autoOpenBuilder(d: CardsDecision): void {
-  if (builds.started || builds.loop || builds.big || !d.proposal.big || game?.draft?.key === d.key) return;
-  builds.big = { slots: new Array<BoutPlan | null>(d.proposal.big.matches.length).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] };
+  if (builds.started || builds.loop || builds.big || game?.draft?.key === d.key) return;
+  const fresh = (n: number): Build => ({ slots: new Array<BoutPlan | null>(n).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] });
+  builds.loop = fresh(d.proposal.loop.matches.length);
+  if (d.proposal.big) builds.big = fresh(d.proposal.big.matches.length);
   builds.started = true;
-  cardTab = 'big';
+  cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'talent' | 'calendar' } | null = null;
@@ -1921,7 +1927,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const whyNot = (): string | null => {
       const s = b.slots[b.active];
       if (s?.one && !s.wrestlers) return 'Pick an opponent, or let the booker suggest one.';
-      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a feud or two wrestlers first.';
+      if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return 'Pick a matchup or two wrestlers first.';
       if (eligibleOf(s) && s.blowoffBy !== 'owner') return 'Choose whether the feud continues or ends tonight.';
       if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
       if (otherMin + s.minutes! > hardRoom) return `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`;
@@ -1976,6 +1982,57 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       });
       const segment = [base, other].some((cd) => (cd?.segments ?? []).some((x2) => x2.targetId !== undefined && pairKeyOf(x2.wrestlerId, x2.targetId) === pairKeyOf(s.wrestlers![0], s.wrestlers![1])));
       return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], segment);
+    };
+    /**
+     * Every reasonable pairing for this bout (D128 H6): the free wrestlers two by two, the best MATCHUPS_SHOWN by the
+     * booker's projected stars at his length, plus every running feud. Each with the heat it would build this week.
+     */
+    const matchupsTable = (): HTMLElement => {
+      const free = roster.map((r) => r.id).filter((id) => !reservedBy.has(id));
+      const sideOf = new Map(roster.map((r) => [r.id, r.alignment] as const));
+      const shares = builtShares(base, b.active, size);
+      const all: MatchupRow[] = [];
+      for (let x = 0; x < free.length; x++) for (let y = x + 1; y < free.length; y++) {
+        const pair = [free[x]!, free[y]!] as const;
+        const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, shares);
+        const f = f0 && forecastBout(d, base.kind, pair, b.active, size, f0.recommended, shares);
+        if (!f || !f0) continue;
+        const prog = feuds.find((q) => pairKeyOf(q.a, q.b) === pairKeyOf(pair[0], pair[1])) ?? null;
+        const hf = heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], false);
+        all.push({ a: pair[0], b: pair[1], f, minutes: f0.recommended, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]) });
+      }
+      all.sort((p, q) => q.f.stars.mid - p.f.stars.mid);
+      const shown = [...all.slice(0, MATCHUPS_SHOWN), ...all.slice(MATCHUPS_SHOWN).filter((m) => m.prog)];
+      const chosenKey = cur.wrestlers ? pairKeyOf(cur.wrestlers[0], cur.wrestlers[1]) : null;
+      const heatCell = (m: MatchupRow) => {
+        if (!m.hf) return h('span', { class: 'note' }, '—');
+        const before = m.prog ? feudGrade(m.hf.now) : 'new', after = feudGrade(m.hf.after);
+        return h('span', { class: 'num' }, `${before} → ${after}`, m.hf.after > m.hf.now + 0.005 ? h('span', { class: 'good' }, ' ▲') : null);
+      };
+      return h('div', { class: 'matchups' },
+        simTable<MatchupRow>('matchups', shown, [
+          { key: 'act', label: '', cell: (m) => {
+            const on = chosenKey === pairKeyOf(m.a, m.b);
+            return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onpointerdown: () => { tapPick = true; }, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
+          } },
+          { key: 'pair', label: 'Matchup', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: (m) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(m.a, m.b, 22),
+            h('span', { class: 'stack', style: 'gap: 0' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''))) },
+          { key: 'stars', label: 'Proj. stars', title: 'The booker\'s projection at his length: the middle 80% range', cls: 'r num', sort: (p, q) => p.f.stars.mid - q.f.stars.mid, cell: (m) => starRange(m.f) },
+          { key: 'heat', label: 'Heat', title: 'The feud\'s heat now and after this week, by the booker\'s estimate', cls: 'r', sort: (p, q) => (p.hf?.after ?? 0) - (q.hf?.after ?? 0), cell: heatCell },
+          { key: 'feud', label: 'Feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Can end tonight') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
+          { key: 'fresh', label: 'Fresh', cls: 'wide-only', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) },
+          { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
+        ], {
+          sort: 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
+          search: (m) => `${name(m.a)} ${name(m.b)}`,
+          filters: [
+            { key: 'feuds', label: 'Feuds', group: 'kind', test: (m) => m.prog !== null },
+            { key: 'new', label: 'New pairs', group: 'kind', test: (m) => m.prog === null },
+            { key: 'end', label: 'Can end tonight', test: (m) => m.prog?.canBlowoff === true },
+            { key: 'same', label: 'Same side', test: (m) => m.same },
+          ],
+        }),
+        h('p', { class: 'note' }, `The best ${Math.min(MATCHUPS_SHOWN, all.length)} of ${all.length} pairings of the free wrestlers by projected stars${shown.length > MATCHUPS_SHOWN ? ', and every running feud' : ''}. Stars and heat are the booker's estimates. Pick wrestlers for anyone else.`));
     };
     const forecastNodes = (): Array<HTMLElement | null> => {
       const x = activeForecast(), s = b.slots[b.active];
@@ -2089,27 +2146,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('button', { class: 'primary', id: 'complete-rest', onclick: complete }, ic('list', 14), `Booker completes the other ${b.slots.filter((x) => !x?.locked).length} bout${b.slots.filter((x) => !x?.locked).length === 1 ? '' : 's'}`),
             h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
         b.choose && !cur.wrestlers && !cur.one ? null : h('div', { class: 'modes' },
-          h('button', { id: 'pick-feuds', 'aria-pressed': String(b.pick === 'feuds'), onclick: () => { b.pick = 'feuds'; save(); render(); } }, 'From feuds'),
+          h('button', { id: 'pick-feuds', 'aria-pressed': String(b.pick === 'feuds'), onclick: () => { b.pick = 'feuds'; save(); render(); } }, 'Matchups'),
           h('button', { id: 'pick-wrestlers', 'aria-pressed': String(b.pick === 'wrestlers'), onclick: () => { b.pick = 'wrestlers'; save(); render(); } }, 'Pick wrestlers')),
-        b.choose && !cur.wrestlers && !cur.one ? null : b.pick === 'feuds' && b.listOpen === false && cur.wrestlers && program
-          ? h('div', { class: 'feud-chosen row' }, pairFaces(program.a, program.b, 24), h('b', {}, `${name(program.a)} vs ${name(program.b)}`),
-            h('span', { class: 'note num' }, `${program.grade} · ${program.weeks} wk`), h('span', { class: `fresh ${freshness(program.weeks, C)}` }, FRESHNESS_WORDS[freshness(program.weeks, C)]),
-            h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; focusAfter = `feud-${program.a}-${program.b}`; render(); } }, 'Change feud'))
+        b.choose && !cur.wrestlers && !cur.one ? null : b.pick === 'feuds' && b.listOpen === false && cur.wrestlers
+          ? h('div', { class: 'feud-chosen row' }, pairFaces(cur.wrestlers[0], cur.wrestlers[1], 24), h('b', {}, `${name(cur.wrestlers[0])} vs ${name(cur.wrestlers[1])}`),
+            program ? [h('span', { class: 'note num' }, `${program.grade} · ${program.weeks} wk`), h('span', { class: `fresh ${freshness(program.weeks, C)}` }, FRESHNESS_WORDS[freshness(program.weeks, C)])] : h('span', { class: 'note' }, 'a new pairing'),
+            h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Change matchup'))
           : b.pick === 'feuds'
-          ? (feuds.length ? h('fieldset', { class: 'feud-pick', onkeydown: () => { tapPick = false; } }, h('legend', { class: 'visually-hidden' }, 'Running feuds'),
-            h('div', { class: 'feud-head', 'aria-hidden': 'true' }, h('span', {}, 'Feud'), h('span', { class: 'r' }, 'Est. feud heat'), h('span', { class: 'r' }, 'Built'), h('span', {}, 'On this show')),
-            feuds.map((f) => {
-              const busy = [f.a, f.b].filter((w) => reservedBy.has(w));
-              const chosen = cur.wrestlers !== undefined && program === f;
-              return h('label', { class: `feud-row${chosen ? ' chosen' : ''}${busy.length ? ' busy' : ''}`, for: `feud-${f.a}-${f.b}`, onpointerdown: () => { tapPick = true; } },
-                h('span', { class: 'feud-name' }, h('input', { type: 'radio', name: `feud-${which}`, id: `feud-${f.a}-${f.b}`, value: `${f.a}|${f.b}`, checked: chosen, disabled: busy.length > 0, onchange: () => pickPair(f.a, f.b) }),
-                  pairFaces(f.a, f.b, 24), h('b', {}, `${name(f.a)} vs ${name(f.b)}`), busy.length ? h('span', { class: 'note busy-why' }, `${busy.map((w) => `${name(w)} is in the ${slotTitle(reservedBy.get(w)!, size).toLowerCase()}`).join('; ')}`) : null),
-                h('span', { class: 'r', title: 'The booker\'s estimate of the feud\'s heat, not a match rating' }, f.grade),
-                h('span', { class: 'r num' }, `${f.weeks} wk`, h('span', { class: `fresh ${freshness(f.weeks, C)}` }, FRESHNESS_WORDS[freshness(f.weeks, C)])),
-                h('span', {}, f.canBlowoff ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Can end tonight') : h('span', { class: 'note' }, assist.kind === 'loop' ? 'Builds this week' : `${C.BLOWOFF_MIN_WEEKS - f.weeks} more wk to end`)));
-            }),
-            h('p', { class: 'note' }, 'Estimated feud heat is the booker\'s read of the crowd, as a letter, not a match rating.'))
-            : h('p', { class: 'note' }, 'No feuds are running. Pick two wrestlers instead.'))
+          ? matchupsTable()
           : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1))),
         cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · estimated heat ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
