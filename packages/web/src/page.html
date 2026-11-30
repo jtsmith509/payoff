@@ -288,6 +288,26 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .fresh.ready { background: var(--ok-bg); color: var(--ok); } .fresh.peaking { background: var(--warn-bg); color: var(--warn); } .fresh.stale { background: var(--bad-bg); color: var(--bad); }
 .feud-chosen { align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--sunken); }
 .feud-chosen #change-feud { margin-left: auto; }
+/* ---- the look (D131 J5): the Classic's poster, a Saturday's type bill, fewer boxes, a clear primary ---- */
+.event-poster { display: block; line-height: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 8px 20px -14px rgba(0,0,0,.45); }
+.event-poster svg { display: block; width: 100%; height: auto; }
+.event-poster.tall { max-width: 420px; justify-self: center; margin: 4px auto; }
+.show-bill { display: grid; justify-items: center; gap: 2px; padding: 12px 14px 10px; background: #efe6d2; color: #1f3a5f; border-top: 3px solid #1f3a5f; border-bottom: 3px solid #7a2430; text-align: center; }
+.show-bill .sb-top, .show-bill .sb-foot { font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .14em; font-size: 12.5px; color: #7a2430; }
+.show-bill .sb-main { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: clamp(22px, 4vw, 34px); line-height: 1.05; letter-spacing: .02em; }
+.show-bill .sb-main em { font-style: normal; color: #7a2430; font-size: .7em; }
+.cal-day.classic .cal-cell { overflow: hidden; }
+.cal-poster { position: absolute; inset: 0; line-height: 0; opacity: .95; }
+.cal-poster svg { width: 100%; height: 100%; display: block; }
+.cal-day.classic .cal-cell > :not(.cal-poster) { position: relative; z-index: 1; color: #efe6d2; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.cal-grid-wrap:not(.wide) .cal-day.classic .cal-cell > .town, .cal-grid-wrap:not(.wide) .cal-day.classic .cal-cell > .tag { opacity: 0; }
+.week-choice .show-bill, .week-choice .event-poster { margin: -2px -4px 4px; }
+/* a clear primary, quieter secondaries */
+button.primary { box-shadow: 0 1px 0 rgba(0,0,0,.12), 0 6px 14px -10px var(--accent); }
+.wc-actions button:not(.primary), .builder-actions button:not(.primary):not(.link) { background: transparent; }
+/* fewer bordered boxes: a step is a heading and its options */
+.bout-step:not(.done) { border: 0; padding: 4px 0 6px; }
+.bout-step legend { padding: 0; }
 /* ---- the week in one headline (D131 J4) ---- */
 .week-head { display: grid; gap: 6px; }
 .week-head .headline { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; }

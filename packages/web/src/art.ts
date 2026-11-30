@@ -294,3 +294,106 @@ export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: str
     + `<g filter="grayscale(1)" style="filter: grayscale(1) contrast(1.15)">${faces}</g>`
     + `<rect width="200" height="110" fill="url(#${pat})" opacity=".22"/></svg>`;
 }
+
+// ---- the Winter Classic's show art (D131 J5) ---------------------------------------------------
+
+export interface PosterInfo {
+  /** "HARBOR CITY WRESTLING" and the crest's initials. */
+  promotion: string;
+  short: string;
+  /** "Harbor City", "Winter Classic" (the event's name split at the home town). */
+  town: string;
+  event: string;
+  /** "Saturday, December · week 51" and "4,000 seats". */
+  date: string;
+  hall: string;
+  /** The main event's names, set in type; absent until it's booked. */
+  main?: readonly [string, string];
+  /** On the result: who won, how, and the rating. */
+  result?: { line: string; stars: string };
+}
+
+const P_INK = '#1f3a5f', P_RED = '#7a2430', P_PAPER = '#efe6d2';
+
+/** Harbor City's skyline and harbour, flat, in two colours, across `w` at baseline `y`. */
+function skyline(w: number, y: number, scale: number): string {
+  const r = seeded('harbor-skyline');
+  let x = 0, out = '';
+  while (x < w) {
+    const bw = (18 + r() * 34) * scale, bh = (20 + r() * 70) * scale;
+    out += `<rect x="${x.toFixed(1)}" y="${(y - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}"/>`;
+    if (r() < 0.25) out += `<rect x="${(x + bw * 0.4).toFixed(1)}" y="${(y - bh - 14 * scale).toFixed(1)}" width="${(3 * scale).toFixed(1)}" height="${(14 * scale).toFixed(1)}"/>`;
+    x += bw + r() * 3 * scale;
+  }
+  // a lighthouse and a harbour crane
+  const lx = w * 0.82;
+  out += `<path d="M${lx - 9 * scale} ${y}L${lx - 5 * scale} ${y - 70 * scale}h${10 * scale}L${lx + 9 * scale} ${y}z"/><rect x="${lx - 8 * scale}" y="${y - 82 * scale}" width="${16 * scale}" height="${12 * scale}"/>`;
+  const cx = w * 0.12;
+  out += `<path d="M${cx} ${y}v${-90 * scale}h${70 * scale}v${5 * scale}h${-64 * scale}v${85 * scale}z"/><path d="M${cx + 60 * scale} ${y - 85 * scale}v${30 * scale}" stroke="${P_INK}" stroke-width="${1.5 * scale}"/>`;
+  return `<g fill="${P_INK}">${out}</g>`;
+}
+/** Water lines under the skyline. */
+const water = (w: number, y: number, scale: number) => `<g stroke="${P_RED}" stroke-width="${2 * scale}" opacity=".85">${[0, 1, 2].map((k) => `<path d="M0 ${y + (6 + k * 7) * scale}h${w}" stroke-dasharray="${(18 + k * 6) * scale} ${(8 + k * 3) * scale}"/>`).join('')}</g>`;
+/** Halftone dots for newsprint. */
+const halftone = (id: string) => `<defs><pattern id="${id}" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r=".9" fill="${P_INK}" opacity=".10"/></pattern></defs>`;
+const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800"';
+
+/**
+ * The Winter Classic's poster (D131 J5): a two-colour letterpress fight poster in navy and oxblood on newsprint, the
+ * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
+ * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.
+ */
+export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile'): string {
+  if (variant === 'tile') {
+    return `<svg viewBox="0 0 60 44" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="60" height="44" fill="${P_INK}"/><rect y="30" width="60" height="14" fill="${P_RED}"/>`
+      + `<g fill="${P_PAPER}" opacity=".9">${[6, 14, 22, 30, 38, 46, 54].map((x, k) => `<rect x="${x}" y="${22 - (k % 3) * 4}" width="5" height="${8 + (k % 3) * 4}"/>`).join('')}</g>`
+      + `<text x="30" y="16" text-anchor="middle" ${F} font-size="11" fill="${P_PAPER}" letter-spacing="1">${esc(p.short)}</text></svg>`;
+  }
+  const tall = variant === 'tall';
+  const W = tall ? 600 : 1000, H = tall ? 800 : 300;
+  const id = `ht-${variant}`;
+  let s = `<svg class="poster-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${p.town} ${p.event} poster${p.main ? `: ${p.main[0]} vs ${p.main[1]}` : ''}${p.result ? `. Result: ${p.result.line}` : ''}`)}" focusable="false">${halftone(id)}`
+    + `<rect width="${W}" height="${H}" fill="${P_PAPER}"/><rect width="${W}" height="${H}" fill="url(#${id})"/>`
+    + `<rect x="8" y="8" width="${W - 16}" height="${H - 16}" fill="none" stroke="${P_INK}" stroke-width="3"/><rect x="14" y="14" width="${W - 28}" height="${H - 28}" fill="none" stroke="${P_RED}" stroke-width="1.2"/>`;
+  if (tall) {
+    s += `<rect x="14" y="14" width="${W - 28}" height="44" fill="${P_RED}"/>`
+      + `<text x="${W / 2}" y="44" text-anchor="middle" ${F} font-size="22" fill="${P_PAPER}" letter-spacing="5">${esc(p.promotion.toUpperCase())} PRESENTS</text>`
+      + `<text x="${W / 2}" y="128" text-anchor="middle" ${F} font-size="64" fill="${P_INK}" letter-spacing="3">${esc(p.town.toUpperCase())}</text>`
+      + `<text x="${W / 2}" y="232" text-anchor="middle" ${F} font-size="124" fill="${P_RED}" letter-spacing="1">${esc(p.event.split(' ')[0]!.toUpperCase())}</text>`
+      + `<text x="${W / 2}" y="330" text-anchor="middle" ${F} font-size="124" fill="${P_INK}" letter-spacing="1">${esc(p.event.split(' ').slice(1).join(' ').toUpperCase())}</text>`
+      + `<path d="M60 356H${W - 60}" stroke="${P_INK}" stroke-width="2"/><path d="M60 362H${W - 60}" stroke="${P_RED}" stroke-width="1"/>`
+      + `<text x="${W / 2}" y="394" text-anchor="middle" ${F} font-size="24" fill="${P_INK}" letter-spacing="4">${esc(p.date.toUpperCase())}</text>`;
+    if (p.main) {
+      s += `<text x="${W / 2}" y="440" text-anchor="middle" ${F} font-size="20" fill="${P_RED}" letter-spacing="6">MAIN EVENT</text>`
+        + `<text x="${W / 2}" y="492" text-anchor="middle" ${F} font-size="${p.main[0].length > 18 ? 40 : 50}" fill="${P_INK}">${esc(p.main[0].toUpperCase())}</text>`
+        + `<text x="${W / 2}" y="530" text-anchor="middle" ${F} font-size="28" fill="${P_RED}" letter-spacing="4">— VS —</text>`
+        + `<text x="${W / 2}" y="580" text-anchor="middle" ${F} font-size="${p.main[1].length > 18 ? 40 : 50}" fill="${P_INK}">${esc(p.main[1].toUpperCase())}</text>`;
+    }
+    s += `<text x="${W / 2}" y="618" text-anchor="middle" ${F} font-size="18" fill="${P_INK}" letter-spacing="5">${esc(p.hall.toUpperCase())}</text>`
+      + skyline(W - 28, H - 70, 1).replace('<g ', '<g transform="translate(14 0)" ') + water(W, H - 70, 1);
+    if (p.result) {
+      // The stamp sits over the hall line and the skyline, below the bill, so the names stay readable.
+      s += `<g transform="rotate(-6 ${W / 2} 676)"><rect x="${W / 2 - 230}" y="612" width="460" height="128" fill="${P_PAPER}" fill-opacity=".95" stroke="${P_RED}" stroke-width="6"/>`
+        + `<rect x="${W / 2 - 222}" y="620" width="444" height="112" fill="none" stroke="${P_RED}" stroke-width="1.5"/>`
+        + `<text x="${W / 2}" y="668" text-anchor="middle" ${F} font-size="44" fill="${P_RED}" letter-spacing="12">RESULT</text>`
+        + `<text x="${W / 2}" y="698" text-anchor="middle" ${F} font-size="${p.result.line.length > 36 ? 18 : 22}" fill="${P_INK}">${esc(p.result.line.toUpperCase())}</text>`
+        + `<text x="${W / 2}" y="724" text-anchor="middle" ${F} font-size="20" fill="${P_RED}" letter-spacing="2">${esc(p.result.stars.toUpperCase())}</text></g>`;
+    }
+  } else {
+    s += `<rect x="14" y="14" width="30" height="${H - 28}" fill="${P_RED}"/>`
+      + `<text transform="translate(35 ${H / 2}) rotate(-90)" text-anchor="middle" ${F} font-size="16" fill="${P_PAPER}" letter-spacing="4">${esc(p.short)} PRESENTS</text>`
+      + `<text x="68" y="70" ${F} font-size="34" fill="${P_INK}" letter-spacing="3">${esc(p.town.toUpperCase())}</text>`
+      + `<text x="66" y="150" ${F} font-size="84" fill="${P_RED}" letter-spacing="1">${esc(p.event.toUpperCase())}</text>`
+      + `<text x="68" y="186" ${F} font-size="20" fill="${P_INK}" letter-spacing="4">${esc(`${p.date} · ${p.hall}`.toUpperCase())}</text>`;
+    if (p.main) {
+      s += `<text x="${W - 60}" y="62" text-anchor="end" ${F} font-size="16" fill="${P_RED}" letter-spacing="5">MAIN EVENT</text>`
+        + `<text x="${W - 60}" y="104" text-anchor="end" ${F} font-size="36" fill="${P_INK}">${esc(p.main[0].toUpperCase())}</text>`
+        + `<text x="${W - 60}" y="134" text-anchor="end" ${F} font-size="22" fill="${P_RED}" letter-spacing="3">VS</text>`
+        + `<text x="${W - 60}" y="170" text-anchor="end" ${F} font-size="36" fill="${P_INK}">${esc(p.main[1].toUpperCase())}</text>`;
+    } else {
+      s += `<text x="${W - 60}" y="120" text-anchor="end" ${F} font-size="24" fill="${P_RED}" letter-spacing="4">MAIN EVENT TO BE ANNOUNCED</text>`;
+    }
+    s += skyline(W - 74, H - 48, 0.62).replace('<g ', '<g transform="translate(44 0)" ') + water(W, H - 48, 0.6);
+  }
+  return `${s}</svg>`;
+}

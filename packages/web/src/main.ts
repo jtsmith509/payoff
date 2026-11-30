@@ -15,7 +15,7 @@ import {
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, droppedNotice, type Difficulty, type Dropped, type Save } from './save';
-import { bannerSvg, clippingPhotoSvg, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
+import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 const SAVE_KEY = 'payoff-road-to-december';
@@ -845,6 +845,25 @@ function playScreen(): HTMLElement[] {
 /** The engine's "the tentpole" in a goal's label, as the promotion calls it. */
 const tentpoleWords = (x: string) => x.replace(/\bThe tentpole\b/g, Cap(classicShort())).replace(/\bthe tentpole\b/g, classicShort());
 
+/** What the Classic's poster says (D131 J5): the promotion, the event, its date and hall, and the main event if booked. */
+function posterInfo(main?: readonly [string, string], result?: { line: string; stars: string }): PosterInfo {
+  const p = profile(), end = calendarWeek(game!.scenario.endWeek);
+  const home = game!.world.towns.find((t) => t.id === p.homeTownId);
+  return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
+    date: `Saturday, ${end.monthName} · week ${end.weekOfYear}`, hall: `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
+}
+/** The Winter Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's type bill. */
+function showArt(kind: Card['kind'], main: readonly [string, string] | null): HTMLElement | null {
+  if (kind === 'loop') return null;
+  const names = main ? [nameOf(main[0]), nameOf(main[1])] as const : undefined;
+  if (kind === 'tentpole') return raw(classicPosterSvg(posterInfo(names), 'wide'), 'event-poster');
+  const c = calendarWeek(game!.world.week + 1), town = game!.world.towns[weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0];
+  return h('div', { class: 'show-bill', id: 'show-bill' },
+    h('span', { class: 'sb-top' }, `${profile().shortName} presents · Saturday night in ${town?.name ?? homeTown()}`),
+    h('span', { class: 'sb-main' }, names ? [names[0], h('em', {}, ' vs '), names[1]] : 'Main event to be announced'),
+    h('span', { class: 'sb-foot' }, `${c.monthName} · week ${c.weekOfYear}${town ? ` · ${town.capacity.toLocaleString('en-US')} seats` : ''}`));
+}
+
 /** The takeover (D128 H1): who the promotion is, before the first week. */
 function introPanel(): HTMLElement {
   const p = profile(), w = game!.world;
@@ -917,6 +936,7 @@ function calendarGrid(wide: boolean): HTMLElement {
     return h('td', { class: `cal-day ${kind}${played ? ' played' : ''}${wk === now ? ' now' : ''}`, title: label },
       h('button', { class: 'cal-cell', id: `cal-${wide ? 'w' : 's'}-${wk}-${day}`, 'aria-label': label, onclick: () => { calWeek = wk; if (wide) dialogFocus = `cal-w-${wk}-${day}`; else focusAfter = `cal-s-${wk}-${day}`; render(); document.getElementById('cal-detail')?.scrollIntoView({ block: 'nearest' }); } },
         h('span', { class: 'town' }, wide ? town?.name ?? '?' : short(town?.name ?? '?')),
+        kind === 'classic' ? raw(classicPosterSvg(posterInfo(), 'tile'), 'cal-poster') : null,
         kind !== 'loop' ? h('span', { class: 'tag' }, kind === 'classic' ? (wide ? classicShort().replace(/^the /, '') : '★') : (wide ? 'Big show' : 'Big')) : null,
         wide && played ? h('span', { class: 'crowd num' }, `${played.attendance.toLocaleString('en-US')}`) : null,
         house !== null ? h('span', { class: 'fill', style: `--fill: ${Math.min(100, Math.round(100 * house))}%` }) : null));
@@ -1978,7 +1998,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const t = timeOf(card);
     const warns = cardWarnings(which);
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
-      ((main) => main && card.kind !== 'loop' ? raw(bannerSvg(card.id, { kind: card.kind, a: { id: main.wrestlers[0], ...portraitOpts(main.wrestlers[0]) }, b: { id: main.wrestlers[1], ...portraitOpts(main.wrestlers[1]) } }), `event-banner ${card.kind}`) : null)(ms[ms.length - 1]),
+      builds.loop || builds.big ? ((main) => showArt(card.kind, main ? main.wrestlers : null))(ms[ms.length - 1]) : null,
       h('div', { class: 'card-head' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('div', { class: 'row', style: 'gap: 12px; align-items: baseline' },
@@ -2407,7 +2427,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       ? [h('b', {}, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'note' }, ` · ${name(s.plannedWinner ?? s.wrestlers[0])} wins, ${FINISH_WORDS[s.finish ?? 'clean']} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`), s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null]
       : s.one ? [h('b', {}, name(s.one)), h('span', { class: 'note' }, ' · opponent open')] : [h('span', { class: 'note' }, 'Open')];
     return h('div', { class: 'stack builder', id: `${which}-card` },
-      baseCardOf(d, which).kind === 'loop' ? null : ((main) => raw(bannerSvg(baseCardOf(d, which).id, { kind: baseCardOf(d, which).kind, ...(main?.wrestlers ? { a: { id: main.wrestlers[0], ...portraitOpts(main.wrestlers[0]) }, b: { id: main.wrestlers[1], ...portraitOpts(main.wrestlers[1]) } } : {}) }), `event-banner ${baseCardOf(d, which).kind}`))(b.slots[0]),
+      showArt(baseCardOf(d, which).kind, b.slots[0]?.wrestlers ?? null),
       h('div', { class: 'card-head' },
         h('div', {}, baseCardOf(d, which).kind === 'loop' ? h('h3', {}, 'Loop card · Monday to Friday') : h('h3', { class: 'bill' }, baseCardOf(d, which).kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
           h('p', { class: 'card-note' }, `Building from the top · ${lockedCount} of ${size} bouts locked`))),
@@ -2548,6 +2568,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const runLabel = JSON.stringify(latest()) === JSON.stringify(d.proposal) && !badMinutes.size ? (bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card') : 'Approve and run';
     const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book the main event';
     return h('section', { class: 'week-choice', id: 'week-choice', 'aria-label': 'This week\'s cards' },
+      big ? showArt(big.kind, big.matches.at(-1)!.wrestlers) : null,
       h('div', { class: 'row wc-actions' },
         h('button', { class: bigNight ? '' : 'primary', id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), runLabel),
         h('button', { class: bigNight ? 'primary' : '', id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel)),
@@ -2950,9 +2971,9 @@ function endScreen(): HTMLElement[] {
   const seed = g.world.identity.seed;
   return [masthead(), h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
     h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, v.won ? 'You made it to December' : folded ? 'The promotion went out of business' : 'December got away from you'),
-    !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()} · ${big.town} · ${g.world.promotion?.name ?? ''}`) : null,
+    !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
     folded ? h('p', {}, `It ran out of money in ${last ? last.label.replace(/^Year \d+ · /, '') : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
-    !folded && deciding ? ((a, b) => a && b ? raw(bannerSvg(`end-${seed}`, { kind: big!.kind === 'tentpole' ? 'tentpole' : 'big', a: { id: a, ...portraitOpts(a) }, b: { id: b, ...portraitOpts(b) } }), 'event-banner tentpole') : null)(idByName(deciding.a), idByName(deciding.b)) : null,
+    !folded && deciding && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([deciding.a, deciding.b], { line: deciding.winner === null ? `${deciding.a} and ${deciding.b}: no contest` : `${deciding.winner} beat ${deciding.winner === deciding.a ? deciding.b : deciding.a}${deciding.finish === 'clean' ? '' : deciding.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(deciding.official)} official` }), 'tall'), 'event-poster tall') : null,
     !folded && big ? h('div', { class: 'headline-stats' },
       deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),

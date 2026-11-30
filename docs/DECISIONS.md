@@ -1911,3 +1911,31 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the Feuds heat is the same after a reload, and marked provisional;
   - territory 24's Classic week separates eligible, recommended and stale;
   - a reloaded Hard run replays on Hard.
+
+**I139. D131: the weekly flow, and the Winter Classic's look.** Page only; the simulation is unchanged (engine 0.17.1).
+- *J1, the week's opening:* no builder opens by itself. The Cards step opens on the booker's running order under two choices: Run the booker's card and Book the main event. On an ordinary week Run is the primary action, and it fits without scrolling at 1280×800 and 390×844. On a big Saturday or the Winter Classic, booking that card's main event is primary. The sticky bar offers Approve and run only once the cards differ from the booker's, so there's never a second "run". The lineup no longer repeats the book button for the card the choice already offers.
+  - The booker's planned blowoffs are listed under the choices: "The booker plans to end 3 feuds this week", each with where it is and a Keep it going link. That link edits the draft or, while building, is remembered (`builds.keep`, saved with the week) and applied when the booker finishes a card (`keepGoing`). The list sits beside the hand-off too. Your own blowoffs are listed apart.
+  - After a lock, the one primary action is Let the booker finish the card, in the next-step choice and the tray. "Booker completes the other N bouts" and "Booker completes the card" are the same action under that name.
+- *J2, a tighter bout screen:* a chosen winner folds to one line ("1 Winner The Weasel, takes about 7 star power…, Change"), and focus moves to the finish options so Finish comes into view; a chosen finish folds the same way. Minutes stays open with its Other box.
+  - The tray is one line (what's chosen and "53/91 min"; the full runtime sentence is kept for screen readers) plus one primary button. The others are links. Lock's reason stays visible only when the steps don't already show it.
+  - At 390 px the tray drops from about 230 px to 136 px.
+- *J3, three questions:* the Feuds tab tags each feud as Hottest feud (the crowd's investment), Best match on paper (the booker's star forecast for a main event at the next big show; not on Hard) and Can end, with a short note saying which question each answers. Matchups names the same three above its table, and adds "Stars win the rating; heat fills the house and is what a blowoff pays off" when the top two differ. The Classic strip no longer prints an empty "would save", and it sums up a long stale list.
+- *J4, quick weeks:*
+  - The Office step's week panel leads with a headline in the game's voice, for example "Harbor City sold out. Three towns missed the office's estimate.", or on a big night "Saturday in Harbor City: The Weasel beat "Steady" Sam Calder in the main event (3★ critic), ending their feud, before a sold-out house."
+  - Under the headline come one "Try this week" line and, after Play ahead, a one-line recap with Dismiss. The tables (the played-ahead weeks, crowds, bouts and takeaways) fold under "The week's numbers".
+  - "No forecast saved for this week" is gone; without a saved forecast the crowds simply show without forecast columns.
+  - A refusal shows the card it hits (title, day and town) with its running order and the refused bout marked.
+- *J5, the look:*
+  - The Winter Classic has one poster (`classicPosterSvg`): a two-colour letterpress bill in HCW navy and oxblood on halftone newsprint, the name in condensed type, the date and hall, the main event set in type, and Harbor City's skyline with a lighthouse and crane over the harbour. There are no faces.
+  - It heads the Classic week's choice and its booking screen (wide), marks the calendar's Classic cell (tile), and carries the result (tall), where a RESULT stamp sits below the bill so the names stay readable.
+  - Big Saturdays get a type-led bill ("HCW presents · Saturday night in Harbor City", the main event, the date and seats) instead of the ring banner. The generic ring-and-spotlights banner and its enlarged portraits are gone from every screen.
+  - Primary buttons get a little lift; secondary ones on the week's choice and the tray are quieter; the bout steps lose their boxes.
+- *Tests:* browser checks 103 → 110:
+  - the week's opening at desktop and phone size;
+  - a big Saturday's primary, keeping a planned blowoff going, and finishing after a lock;
+  - the phone tray and the folded winner;
+  - the three questions;
+  - the one-headline week, the folded recap, a Saturday's ring-first result and a refusal's card;
+  - the Saturday bill, the Classic poster on the week, the calendar and the stamped result.
+
+  Test helpers book through the week's choice (`buildLoop`, `openBig`) and run through it (`runCards`).

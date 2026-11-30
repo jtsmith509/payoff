@@ -1451,6 +1451,42 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 36. D131 J5: a big Saturday gets a type-led bill naming its main event; the Winter Classic has one poster, on the
+  // week's choice, the calendar and the result (stamped RESULT); no generic ring banner remains.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 2 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice');
+    const bill = await page.textContent('#week-choice #show-bill');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice');
+    const poster = await page.$eval('#week-choice .event-poster svg', (e) => e.getAttribute('aria-label'));
+    await page.click('#tab-calendar');
+    const tile = !!(await page.$('#calendar-grid .cal-day.classic .cal-poster svg'));
+    const banners = (await page.$$('.banner-svg')).length;
+    await runCards(page);
+    for (let k = 0; k < 10 && !(await page.$('#replay')); k++) {
+      await page.waitForTimeout(300);
+      if (await page.$('#refusal-pay')) await page.click('#refusal-pay');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+    }
+    await page.waitForSelector('#replay', { timeout: 60000 });
+    const result = await page.$eval('.event-poster.tall svg', (e) => e.getAttribute('aria-label')).catch(() => '');
+    check(/Saturday night in Harbor City/i.test(bill) && / vs /.test(bill) && /Winter Classic poster: .+ vs .+/.test(poster) && tile && banners === 0 && /Result: /.test(result) && errors.length === 0,
+      `a Saturday's bill names its main event; the Winter Classic's poster heads its week, marks the calendar and carries the result (${result.slice(0, 90)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
