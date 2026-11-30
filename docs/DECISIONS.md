@@ -373,6 +373,15 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *Each option shows its outcome:* Winner, the star power the win moves this week; Finish, the heat it leaves the feud with and how much of the star-power swing it allows, with the crowd's view of a dirty finish or a DQ; Minutes, the projected rating at that length. Easy shows the likeliest figure and its centre, Normal the fogged range, and Hard no projection: only the booker's call, marked, with his reason in words.
 - *Minutes:* a row of lengths around the booker's (short of his, his own, longer, and past the pair's stamina), each with its projected stars and a "rushed" or "tired" mark, plus a box for any other whole number from 1 to 60.
 
+**D130. The Feuds tab plans to December** (the designer, from play: "the Feuds tab still isn't useful").
+- *What it's for:* planning each feud to the Winter Classic.
+- *A strip at the top* names the Winter Classic's candidates: the feuds that can end there without going stale, by projected heat.
+- *Each feud gets:*
+  - its heat now, weeks built and whether it's on this week's cards;
+  - a timeline of the weeks left to the Winter Classic, marking the big shows, where it can end, where it goes stale and its projected heat along the way (fogged by difficulty; none on Hard);
+  - the booker's plan in one line: blow it off at a named big show, save it for the Winter Classic, still building (ready from week N), too young for December, or not booked this week, so it will end.
+- *The loop card's banner* (a thin strip of crowd and ropes with no names) is removed: it read as stray red lines.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -1841,3 +1850,23 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Minutes: five lengths (six and three short of the booker's, his, three over, and three past the pair's stamina), each with its projected stars and a "rushed" or "tired" mark, plus an Other box (the old minutes field, with its validation).
 - *By difficulty:* Easy shows each figure with its centre (the likeliest range, star power to one decimal). Normal shows the fogged range and whole star power; heat is shown to two decimals on both, as in the bout forecast. Hard shows no figures: the booker's call is marked, with his reason in words under each step ("He'd put … over: the bigger draw", "He'd go clean: it settles who's better", "He'd book N minutes; this pair tires after about M"), and the finish options say whether they settle the feud or leave it unresolved.
 - *Tests:* browser checks 93 → 96, at each level: nothing preselected; Finish waits for a winner; the winner, finish and length options carry their outcomes (Easy with centres, Hard with none and the booker's three reasons); and Lock opens once all three are chosen. The builder checks choose the winner and finish through the booker's calls, read the booker's length from the chosen option, and accept any finish on an ended feud.
+
+**I137. D130: the Feuds tab plans to December, and the loop banner goes.** Page and read-only engine helpers; the simulation is unchanged.
+- *Engine:*
+  - `heatPath` (ai/forecast.ts) projects a feud week by week to a target week if it keeps being booked. It uses one bout each loop night at a given rating, with a dirty finish, through the engine's own weekly heat update on the booker's estimates. For each week it gives the completed weeks, the heat, whether it's a big show, whether the feud could end there, and whether it's stale.
+  - `bookerViewOf` (ai/view.ts) rebuilds the booker's view between weeks from the estimate records already in the world. It adds no record and draws nothing; a wrestler or pair without a record is left out. Its pair estimates match the next cards step's.
+- *The Feuds tab:*
+  - A Winter Classic strip names the feuds that can end there without going stale, by projected heat.
+  - Each feud shows its heat now with an arrow, weeks built and whether it's on this week's card (red at the Cards step if it isn't). Below that, a timeline from this week to the Winter Classic: a heat bar per week, big shows tinted, the Classic filled, stale weeks hatched, ◆ where it could end and ★ at the Classic.
+  - Then the booker's plan in one line, in this order:
+    - "not on this week's cards, so it will end unless you book it" (at the Cards step);
+    - "too young to end by December";
+    - "past its peak … end it at" the next big show;
+    - "save it for the Winter Classic" (with its projected heat);
+    - "blow it off at the week-N big show … before it goes stale in week M";
+    - "ready to end from …" for a feud still short of four weeks.
+  - The ratings fed to the path are the booker's forecast for a semi-main loop bout. The view is this week's cards view, or the rebuilt one at the Office step or after Play ahead, so a plan is always there.
+  - On Hard there are no bars and no heat figures in the plan or the strip; heat shows as letters.
+  - The Feuds board (the wide table) is unchanged.
+- *The loop card's banner,* a 40 px strip of crowd and ropes with no names, is removed from the lineup and the builder. Saturday's and the Winter Classic's banners stay.
+- *Tests:* engine 952 → 954: the path's built weeks, end weeks and staleness; `bookerViewOf` draws nothing and matches the next cards step. Browser checks 96 → 98: at Normal and at Hard, the strip, a timeline ending at the Classic for every feud and the booker's plan, with no heat at Hard, and no loop banner. The week-47 and week-51 Feuds checks read the plan, and the board check reads its weeks cell.

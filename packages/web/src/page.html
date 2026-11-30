@@ -288,6 +288,27 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .fresh.ready { background: var(--ok-bg); color: var(--ok); } .fresh.peaking { background: var(--warn-bg); color: var(--warn); } .fresh.stale { background: var(--bad-bg); color: var(--bad); }
 .feud-chosen { align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--sunken); }
 .feud-chosen #change-feud { margin-left: auto; }
+/* ---- the Feuds tab plans to December (D130) ---- */
+.classic-strip { padding: 10px 12px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent-soft); display: grid; gap: 4px; }
+.classic-strip p { margin: 0; }
+.classic-strip .cand { font-weight: 600; }
+.feud-plan { display: grid; gap: 6px; }
+.fp-head { display: flex; align-items: center; gap: 8px; }
+.fp-meta, .fp-plan { margin: 0; }
+.fp-plan.bad { color: var(--bad, #b3261e); }
+.ftl { display: grid; gap: 2px; align-items: end; }
+.ftl-wk { display: grid; grid-template-rows: 30px 14px 14px; justify-items: center; border-radius: 3px; padding: 2px 0; }
+.ftl-wk.big { background: var(--accent-soft); }
+.ftl-wk.classic { background: var(--accent); color: var(--accent-ink); }
+.ftl-wk.stale { background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--line) 4px 5px); }
+.ftl-wk.now { box-shadow: inset 0 0 0 1px var(--ink-2); }
+.ftl-bar { position: relative; width: 60%; height: 100%; display: flex; align-items: flex-end; }
+.ftl-bar i { display: block; width: 100%; background: var(--accent); border-radius: 2px 2px 0 0; opacity: .85; }
+.ftl-wk.classic .ftl-bar i { background: var(--accent-ink); }
+.ftl-mark { font-size: 11px; line-height: 14px; color: var(--accent-text); }
+.ftl-wk.classic .ftl-mark { color: var(--accent-ink); }
+.ftl-num { font-size: 10.5px; line-height: 14px; color: var(--ink-2); }
+.ftl-wk.classic .ftl-num { color: var(--accent-ink); }
 /* ---- a bout's details as steps (D129) ---- */
 .bout-step { border: 1px solid var(--line-2); border-radius: 6px; padding: 8px 12px 10px; display: grid; gap: 8px; min-width: 0; }
 .bout-step legend { font-weight: 600; padding: 0 4px; display: flex; align-items: center; gap: 6px; }

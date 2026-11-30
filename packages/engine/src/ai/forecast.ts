@@ -15,6 +15,7 @@ import { alignMult, build, heatMult, qbasePair, starsFrom, tOpt, type WorkGrades
 import { defaultAllocation } from '../match/allocation';
 import { positionLabel } from '../sim/card';
 import { PHASE_WEIGHTS } from '../sim/phases';
+import { calendarWeek } from '../sim/calendar';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
 
@@ -157,4 +158,37 @@ export function freshness(weeks: number, c: Constants): Freshness {
   if (weeks >= c.MAX_RUN - 1) return 'peaking';
   if (weeks >= c.BLOWOFF_MIN_WEEKS) return 'ready';
   return 'building';
+}
+
+/** One week of a feud's projected path (D130). */
+export interface HeatPathWeek {
+  readonly week: number;
+  /** Completed weeks by the end of this week, if it's booked every week. */
+  readonly built: number;
+  /** The booker's projected heat after this week. */
+  readonly heat: number;
+  /** A big show (or the tentpole) this week, where it could be blown off once it's built enough. */
+  readonly big: boolean;
+  readonly canEnd: boolean;
+  readonly stale: boolean;
+}
+
+/**
+ * A feud's path to `toWeek` (D130), if it keeps being booked: one bout a loop night at `stars`, with a dirty finish (the
+ * booker's usual way of keeping a feud going), by the engine's weekly heat update on the booker's estimates. Read-only.
+ */
+export function heatPath(view: BookerView, a: string, b: string, fromWeek: number, toWeek: number, stars: number, c: Constants, nightsOf: (week: number) => number): HeatPathWeek[] {
+  const pair = view.pairs.get(pairKey(a, b));
+  if (!pair || !pair.program) return [];
+  let rel = { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 };
+  const out: HeatPathWeek[] = [];
+  for (let wk = fromWeek; wk <= toWeek; wk++) {
+    const cal = calendarWeek(wk);
+    const n = Math.max(1, nightsOf(wk));
+    const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
+    const built = (r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1);
+    out.push({ week: wk, built, heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && (rel.program?.weeks ?? 0) >= c.BLOWOFF_MIN_WEEKS, stale: r.stale });
+    rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };
+  }
+  return out;
 }
