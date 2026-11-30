@@ -46,6 +46,14 @@ async function buildLoop(page) {
   await page.waitForSelector('#build-loop, #loop-card.builder', { timeout: 60000 });
   if (await page.$('#build-loop')) await page.click('#build-loop');
 }
+/** D129: a bout's winner and finish are chosen step by step; take the booker's call on each that isn't chosen yet. */
+async function pickDetails(page) {
+  for (const st of ['winner', 'finish']) {
+    if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+    const btn = (await page.$(`#step-${st} .step-opt:has(.booker-call)`)) ?? (await page.$(`#step-${st} .step-opt`));
+    await btn.click();
+  }
+}
 async function toCards(page) {
   await newRun(page);
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -544,16 +552,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // D126: a tap folds the feud list and brings the bout into view; the feud call is the owner's, and Lock waits for it;
     // the booker's forecast and recommended length sit with the fields, and a long bout gets a plain warning.
     const folded = { list: !(await page.$('#matchups')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => document.activeElement?.id) };
-    const callWhy = await page.textContent('#lock-why');
-    const lockWaits = await page.$eval('#lock-bout', (b) => b.disabled);
+    const firstWhy = await page.textContent('#lock-why');
+    const minutesClosed = !(await page.$('#bout-minutes'));
+    await pickDetails(page);
     await page.fill('#bout-minutes', '45');
     const longAdvice = await page.textContent('#length-advice').catch(() => '');
     await page.fill('#bout-minutes', '24');
     const calmAgain = !(await page.$('#length-advice'));
+    const callWhy = await page.textContent('#lock-why');
+    const lockWaits = await page.$eval('#lock-bout', (b) => b.disabled);
     await callFeud(page, true);
     const forecast = await page.textContent('#bout-forecast');
     const summary = await page.textContent('#bout-summary');
-    check(folded.list && folded.change && folded.focus === 'bout-details' && /Choose whether the feud continues/.test(callWhy) && lockWaits
+    check(folded.list && folded.change && folded.focus === 'bout-details' && /Choose the winner/.test(firstWhy) && minutesClosed && /Choose whether the feud continues/.test(callWhy) && lockWaits
       && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ → [\d.]+ · ends the feud/.test(forecast) && /He'd book \d+ minutes/.test(forecast) && calmAgain
       && /wins · .* · 24 min · ends the feud/.test(summary),
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
@@ -573,10 +584,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#suggest-bout');
     await callFeud(page);
     // O106: a continuing feud's heat forecast depends on the finish: a clean one settles it, a DQ builds it.
-    const finishWas = await page.inputValue('#bout-finish');
-    const heatOf = async (fin) => { await page.selectOption('#bout-finish', fin); return Number(((await page.textContent('#bout-forecast')).match(/heat [\d.]+ → ([\d.]+)/) || [])[1]); };
+    const finishWas = await page.$eval('#step-finish .step-opt[aria-pressed="true"]', (b) => b.id);
+    const heatOf = async (fin) => { await page.click(`#finish-${fin}`); return Number(((await page.textContent('#bout-forecast')).match(/heat [\d.]+ → ([\d.]+)/) || [])[1]); };
     const [clean, dq] = [await heatOf('clean'), await heatOf('dq')];
-    await page.selectOption('#bout-finish', finishWas);
+    await page.click('#' + finishWas);
     check(clean > 0 && dq > clean, `the semi-main's continuing feud forecasts more heat after a DQ than after a clean finish (clean ${clean}, DQ ${dq})`);
     const semi = await page.textContent('.bout-editor .versus');
     await page.click('#lock-bout');
@@ -802,7 +813,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#complete-card');
     const refused = /needs a length/.test(await page.textContent('#build-problems').catch(() => ''));
     await page.click('#minutes-booker');
-    const back = { value: await page.inputValue('#bout-minutes'), label: await page.textContent('label:has(#bout-minutes) .label'), focus: await page.evaluate(() => document.activeElement?.id) };
+    const back = { value: await page.inputValue('#bout-minutes'), label: await page.$eval('#step-minutes .step-opt[aria-pressed="true"]', (b) => b.textContent).catch(() => ''), focus: await page.evaluate(() => document.activeElement?.id) };
     check(refused && /^\d+$/.test(back.value) && /booker's/.test(back.label) && back.focus === 'bout-minutes', `unreadable text is refused, and Use the booker's length brings his back (${JSON.stringify(back)})`);
     await page.click('#lock-bout');
     await page.click('#suggest-bout');
@@ -877,6 +888,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#bout-title');
     const feud = await page.$$eval('#matchups tbody tr', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('button[id^="match-"]')?.id);
     await page.click('#' + feud);
+    await pickDetails(page);
     await callFeud(page, true);
     await page.fill('#bout-minutes', '24');
     await page.click('#lock-bout');
@@ -899,7 +911,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#complete-delegate');
     await page.waitForSelector('#run-week');
     const sent = (await saved(page)).answers.cards.big.matches.at(-1);
-    check(/Grim Spectre vs \S+ Mike Zeller · .* wins, clean · 25 min · ends the feud · yours/.test(preview[0]) && sent.minutes === 25 && sent.blowoff === true,
+    check(/Grim Spectre vs \S+ Mike Zeller · .* wins, (clean|dirty|DQ) · 25 min · ends the feud · yours/.test(preview[0]) && sent.minutes === 25 && sent.blowoff === true,
       `the hand-off preview follows the length as it's typed and matches what's submitted (${preview[0]} | ${sent.minutes})`);
     await ctx.close();
   }
@@ -1121,6 +1133,40 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     } else {
       check(/Easy/.test(mast) && /likely [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /\(centre \d\.\d\d\)/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
         `Easy: the likeliest crowd with its centre and the gate; matchups and the forecast show their centre (${price.trim().slice(0, 90)})`);
+    }
+    await ctx.close();
+  }
+
+  // 29. A bout's details step by step (D129): Winner, then Finish, then Minutes, nothing prefilled, the booker's call
+  // marked; each option shows its outcome by difficulty.
+  for (const lvl of ['standard', 'easy', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click(`label[for="difficulty-${lvl}"]`);
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    await page.click('#matchups-chip-new');
+    await page.click('#matchups tbody tr button[id^="match-"]');
+    const start = { pressed: (await page.$$('.bout-step .step-opt[aria-pressed="true"]')).length, finishWaits: /Choose the winner first/.test(await page.textContent('#step-finish')), why: await page.textContent('#lock-why') };
+    const winners = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => e.textContent));
+    await page.click('#step-winner .step-opt');
+    const finishes = await page.$$eval('#step-finish .step-opt', (els) => els.map((e) => e.textContent));
+    await page.click('#finish-dirty');
+    const lengths = await page.$$eval('#step-minutes .step-opt', (els) => els.map((e) => e.textContent));
+    const pick = await page.$eval('#step-minutes .step-opt', (b) => b.id);
+    await page.click('#' + pick);
+    const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
+    const calls = (await page.$$('.bout-step .booker-call')).length;
+    const base = start.pressed === 0 && start.finishWaits && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 3 && lengths.length >= 3 && calls >= 2 && ready && errors.length === 0;
+    if (lvl === 'hard') {
+      const why = await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent));
+      check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && why.length === 3,
+        `Hard: the three steps show no projections, only the booker's call and his reasons (${why.join(' | ').slice(0, 120)})`);
+    } else {
+      check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /heat|ends the feud/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /heat \d\.\d\d → \d\.\d\d/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
+        `${lvl}: winner, finish and minutes are chosen in turn, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
   }
