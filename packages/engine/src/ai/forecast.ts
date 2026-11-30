@@ -12,6 +12,8 @@ import { clamp } from '../core/numeric';
 import type { CardKind, DialLevel, FinishType } from '../model/types';
 import type { PositionLabel } from '../sim/card';
 import { alignMult, build, heatMult, qbasePair, starsFrom, tOpt, type WorkGrades } from '../match/quality';
+import { defaultAllocation } from '../match/allocation';
+import { positionLabel } from '../sim/card';
 import { PHASE_WEIGHTS } from '../sim/phases';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
@@ -20,9 +22,13 @@ import type { BookerRosterEntry, BookerView } from './view';
  * What the dilemma and the booth typically do to a match, as a factor on its base quality: most phases are worked
  * cooperatively and called, with the odd competed phase or sold story. Calibrated on simulated weeks (assist.test).
  */
-export const TYPICAL_WORK_FACTOR = 1.02;
+export const TYPICAL_WORK_FACTOR = 0.99;
 /** The spread the dilemma and the booth add to a match beyond its execution noise (calibrated with the factor above). */
-export const WORK_SPREAD = 0.12;
+export const WORK_SPREAD = 0.06;
+/** On a big show the focus and the booth concentrate on the top bouts, which spreads results wider (calibrated, I126). */
+export const WORK_SPREAD_BIG = 0.09;
+/** Past the pair's stamina, his physicality estimate's error compounds: extra spread per minute over (calibrated, I126). */
+export const OVERRUN_SPREAD = 0.003;
 /** The forecast range covers the middle 80% of the match noise (z = ±1.2816), widened for the booker's own estimates. */
 const Z80 = 1.2816;
 
@@ -73,10 +79,12 @@ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry,
   const same = x.alignment === y.alignment;
   const face = x.alignment === 'face' ? x : y, heel = x.alignment === 'heel' ? x : y;
   const heat = view.pairs.get(pairKey(x.id, y.id))?.estHeat ?? 1;
-  const even = 1 / Math.max(1, i.matchCount);
+  // Without an explicit allocation, the engine weights a card's production and hype by position (I126: not evenly).
+  const labels = Array.from({ length: Math.max(1, i.matchCount) }, (_, k) => positionLabel(k, Math.max(1, i.matchCount)));
+  const share = defaultAllocation(labels, c)[Math.max(0, labels.indexOf(i.label))]!;
   const b = build({
     minutes, label: i.label, meanPhysicality: (x.est.physicality + y.est.physicality) / 2,
-    production: i.shares?.production ?? even, hype: i.shares?.hype ?? even, matchCount: i.matchCount,
+    production: i.shares?.production ?? share.production, hype: i.shares?.hype ?? share.hype, matchCount: i.matchCount,
     dial: i.productionDial ?? 'normal', storyAngle: false,
   });
   return raw * heatMult(heat, c) * alignMult(face.est.face, heel.est.heel, same) * b * (i.occasion ?? 1);
@@ -93,7 +101,13 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   const s = clamp(0.8 * ((x.est.storytelling + y.est.storytelling) / 2 / 100) + 0.2 * (view.booker.matchMaking / 100), 0, 1);
   const up = c.SIGMA_BASE * (1 - 0.6 * s), down = up * (1 + c.KAPPA * (1 - s));
   const estimate = 0.06 * (1.1 - clamp(view.booker.talentEvaluation, 0, 100) / 100);
-  const low = starsFrom(M * (1 - Z80 * Math.hypot(down, estimate, WORK_SPREAD)), c), high = starsFrom(M * (1 + Z80 * Math.hypot(up, estimate, WORK_SPREAD)), c);
+  const overrun = Math.max(0, i.minutes - estimatedStamina(x, y));
+  const work = (i.kind === 'loop' ? WORK_SPREAD : WORK_SPREAD_BIG) + OVERRUN_SPREAD * overrun;
+  // His heat estimate is B̂^E, and B̂'s error (§1.6: 0.08 × (1.1 − MatchMaking/100)) grows with the feud's exponent E,
+  // so a built-up feud (usually the main event) is the one he's least sure of; through HEAT_MULT it moves the match.
+  const pair = view.pairs.get(pairKey(x.id, y.id));
+  const heatErr = pair ? (c.HEAT_MULT_EXP * pair.exponent * 0.08 * (1.1 - clamp(view.booker.matchMaking, 0, 100) / 100)) / pair.estBase : 0;
+  const low = starsFrom(M * (1 - Z80 * Math.hypot(down, estimate, work, heatErr)), c), high = starsFrom(M * (1 + Z80 * Math.hypot(up, estimate, work, heatErr)), c);
   const recommended = recommendedMinutes(x, y, i.label);
   const stamina = estimatedStamina(x, y), ideal = tOpt(i.label);
   const length = i.minutes > stamina + 2 ? 'long' : i.minutes < ideal * 0.6 ? 'short' : 'ok';

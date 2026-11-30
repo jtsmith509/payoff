@@ -53,11 +53,15 @@ export interface PriceForecast {
 
 const priceFactor = (price: Cents, c: Constants) => Math.exp(-c.LAMBDA * (price / 100 / c.PRICE_REF - 1));
 
-/** The office's forecast for the week's loop shows at `price`, or null with no loop shows in the books yet. */
-export function priceForecast(view: OwnerView, price: Cents, c: Constants): PriceForecast | null {
+/**
+ * The office's forecast for the week's loop shows at `price`, or null with no loop shows in the books yet. `scheduled`
+ * names this week's loop towns (from `weekNights`: a big-show week's loop skips Saturday's town, I126); towns without
+ * books are left out. Without it, every town in the books is forecast.
+ */
+export function priceForecast(view: OwnerView, price: Cents, c: Constants, scheduled?: readonly string[]): PriceForecast | null {
   const weeks = view.history.slice(-WEEKS_READ);
   const byTown = new Map<string, ShowRecord[]>();
-  for (const wk of weeks) for (const s of wk.shows) if (s.kind === 'loop') byTown.set(s.townId, [...(byTown.get(s.townId) ?? []), s]);
+  for (const wk of weeks) for (const s of wk.shows) if (s.kind === 'loop' && (!scheduled || scheduled.includes(s.townId))) byTown.set(s.townId, [...(byTown.get(s.townId) ?? []), s]);
   if (byTown.size === 0) return null;
   const skill = clamp(view.owner.financialMgmt, 0, 100) / 100;
   // The payoff pool's share of the gate, as the books show it (it carries the owner's negotiation and the cap).

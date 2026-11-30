@@ -499,19 +499,19 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const forecast = await page.textContent('#bout-forecast');
     const summary = await page.textContent('#bout-summary');
     check(folded.list && folded.change && folded.focus === 'bout-details' && /Choose whether the feud continues/.test(callWhy) && lockWaits
-      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ · ends the feud/.test(forecast) && /He'd book \d+ minutes/.test(forecast) && calmAgain
+      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ → [\d.]+ · ends the feud/.test(forecast) && /He'd book \d+ minutes/.test(forecast) && calmAgain
       && /wins · .* · 24 min · ends the feud/.test(summary),
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
     const call = { end: await page.textContent('#feud-cost-end'), cont: await page.textContent('#feud-cost-continue'), advice: await page.$eval('#feud-end', (e) => e.closest('label').textContent) };
-    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of|on course for) the 4★ goal; a clean finish spends \d+% of its heat/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
-      && /Booker's advice: the tentpole is the night to pay it off/.test(call.advice),
+    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of|on course for) the 4★ goal\. Heat [\d.]+ → [\d.]+ as it's paid off/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
+      && /Booker's advice: the 4★ goal needs a blowoff tonight/.test(call.advice),
       `the feud call says what ending costs against the goal, and the booker advises ending it at the tentpole (${call.end.trim()})`);
     await page.click('#lock-bout');
     const atSemi = await page.evaluate(() => document.activeElement?.textContent);
     const lineup = await page.textContent('.slots');
     const preview = await page.$$eval('#handoff-preview li', (els) => els.map((e) => e.textContent));
-    check(preview.length === 6 && /^Main event · .*Walt Sutter vs Doctor Zeller · 24 min · ends the feud · yours$/.test(preview[0]) && preview.slice(1).every((t) => /· booker$/.test(t)),
+    check(preview.length === 6 && /^Main event · .*Walt Sutter vs Doctor Zeller · .* wins, \w+ · 24 min · ends the feud · yours$/.test(preview[0]) && preview.slice(1).every((t) => /· booker$/.test(t)),
       `before a hand-off, the delegation box shows exactly what the booker will book, bout by bout (${preview[0]} | ${preview[1]})`);
     check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Walt Sutter vs Doctor Zeller.*24 min.*Blowoff/.test(lineup),
       `the main event is booked from Feuds, locked as a 24-minute blowoff, and the editor moves to the semi-main (${time}; ${atSemi})`);
@@ -776,11 +776,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     // main reason, and a takeaway that points at this week's decisions.
     await page.waitForSelector('#week-review', { timeout: 60000 });
     const review = (await page.textContent('#week-review')).replace(/\s+/g, ' ');
-    check(/Crowds against the forecast/.test(review) && /\d[\d,]*(–[\d,]+|\+)\s?(✓ as forecast|▼ below|▲ above)/.test(review) && /It ran long: the pair tired after about \d+ minutes/.test(review)
+    check(/Crowds against the forecast/.test(review) && /\d[\d,]*(–[\d,]+|\+)\s?(✓ as forecast|▼ below|▲ above)/.test(review) && /It ran long for this pair; the booker would have booked \d+ minutes/.test(review)
       && /What to try this week.*ran long\. Book them nearer the booker's \d+ minutes/.test(review),
       `the week in review sets crowds against the forecast, explains the bout that ran long, and says what to try (${review.slice(0, 160)}…)`);
     check(/Use the booker's loop card and run/.test(label) && /est\. [\d.–]+★/.test(meta) && /heat [\d.]+ → [\d.]+/.test(meta) && /best bout about [\d.]+★ · average about [\d.]+★/.test(cardFc)
-      && /long for this pair \(he'd book \d+\)/.test(flagged) && ranLong.some((t) => /Ran long: this pair tired after about \d+ minutes/.test(t)) && errors.length === 0,
+      && /long for this pair \(he'd book \d+\)/.test(flagged) && ranLong.some((t) => /Ran long: this pair tired before the end/.test(t)) && errors.length === 0,
       `the lineup forecasts each bout; a main event booked far past the pair's stamina is flagged, then named as running long in the results (${meta.trim()} | ${flagged.trim().slice(-40)} | ${ranLong[0] ?? 'none'})`);
     await ctx.close();
   }
@@ -804,6 +804,111 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     check(/should draw on the loop/.test(first) && opts.every((o) => /^\$\d\.\d\d · gate ≈ \$[\d.,]+k?$/.test(o)) && before >= 7 && cheap !== dear && /Take after payoffs and rent: \$[\d.]+k?–[\d.]+k? · at the current/.test(take)
       && /The office's read: about ±\d+%, from \d weeks? of books/.test(read) && errors.length === 0,
       `the price forecast labels each price with its gate and follows the chosen price town by town (${opts[0]} … ${opts.at(-1)} | ${take.trim()})`);
+    await ctx.close();
+  }
+
+  // 23. The fifth review (I126). A locked Saturday main event can't be swapped out by an edit to the other card; the
+  // preview is the plan that gets submitted, kept fresh as lengths change; over-long typed text doesn't lose the build.
+  {
+    const { ctx, page } = await fresh(browser);
+    await newRun(page, 7);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#bout-title');
+    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Walt Sutter/.test(e.textContent) && /Doctor Zeller/.test(e.textContent))?.querySelector('input')?.id);
+    await page.click('#' + feud);
+    await callFeud(page, true);
+    await page.fill('#bout-minutes', '24');
+    await page.click('#lock-bout');
+    // P1: edit the loop card; approval stays shut, and a forced click submits nothing.
+    await page.click('#card-tab-loop');
+    const [opener] = await loopBouts(page);
+    await page.fill(`#loop-${opener}-minutes`, '7');
+    const shut = { review: await page.$eval('#approve-cards', (b) => b.disabled), run: await page.$eval('#approve-run', (b) => b.disabled) };
+    await page.$eval('#approve-cards', (b) => { b.disabled = false; b.click(); });
+    const stillCards = !!(await page.$('#card-tab-big')) && !(await page.$('#run-week'));
+    const kept = (await saved(page)).build?.big?.slots?.[0];
+    check(shut.review && shut.run && stillCards && kept?.locked && kept.minutes === 24,
+      `an edit to the loop card doesn't open approval while Saturday is being built, and a forced approval submits nothing (${JSON.stringify(shut)})`);
+    // P2-2: the preview is the plan, refreshed as the length changes, with winner and finish.
+    await page.click('#card-tab-big');
+    await page.click('#slot-0-edit');
+    await page.fill('#bout-minutes', '25');
+    const preview = await page.$$eval('#handoff-preview li', (els) => els.map((e) => e.textContent));
+    await page.click('#lock-bout');
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#run-week');
+    const sent = (await saved(page)).answers.cards.big.matches.at(-1);
+    check(/Walt Sutter vs Doctor Zeller · .* wins, clean · 25 min · ends the feud · yours/.test(preview[0]) && sent.minutes === 25 && sent.blowoff === true,
+      `the hand-off preview follows the length as it's typed and matches what's submitted (${preview[0]} | ${sent.minutes})`);
+    await ctx.close();
+  }
+  {
+    // P2-1: an over-long typed length is kept as an invalid field after a reload; the locked bouts survive.
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    await page.click('#build-loop');
+    await page.click('#suggest-bout');
+    await page.click('#lock-bout');
+    await page.click('#book-next');
+    await page.click('#suggest-bout');
+    await page.fill('#bout-minutes', '');
+    await page.focus('#bout-minutes');
+    await page.keyboard.type('1234567890123');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('.slots');
+    const s = await saved(page);
+    const field = await page.inputValue('#bout-minutes');
+    check(s.build?.loop?.slots?.[0]?.locked === true && field === '1234567890123' && (await page.$eval('#bout-minutes', (e) => e.getAttribute('aria-invalid'))) === 'true',
+      `an over-long typed length comes back as typed and flagged, and the locked bout is kept (${field})`);
+    await ctx.close();
+  }
+  {
+    // P2-3 and the snapshot: on a big-show week the price forecast covers only the scheduled loop towns; the review keeps
+    // the forecast for the price that was charged after Play ahead.
+    const { ctx, page } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const opts = await page.$$eval('#price option', (os) => os.map((o) => o.value));
+    await page.selectOption('#price', opts.at(-1));
+    const chosen = Number(opts.at(-1));
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 0 });
+    await page.click('#play-keep');
+    await page.waitForSelector('#recap');
+    const rep = (await saved(page)).reports.at(-1);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 1 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const rows = await page.$$eval('#price-forecast tr', (rs) => rs.map((r) => r.textContent));
+    const hasHarbor = rows.some((t) => /Harbor City/.test(t));
+    check(rep.forecast?.price === chosen && rep.nights.find((n) => n.kind === 'loop').matches.length > 0 && !hasHarbor && /loop only, Saturday not included/.test(rows.join(' ')),
+      `the review keeps the forecast for the price actually charged; a big-show week forecasts only the scheduled loop towns (${rep.forecast?.price} vs ${chosen}; ${rows.length - 2} towns)`);
+    await ctx.close();
+  }
+
+  {
+    // The snapshot survives a reload: Approve and review, reload, Continue, Run the week, and the review still has the
+    // booker's forecast for every approved bout (I126).
+    const { ctx, page } = await fresh(browser);
+    await toCards(page);
+    const ids = (await loopBouts(page)).length;
+    await page.click('#approve-cards');
+    await page.waitForSelector('#run-week');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#run-week');
+    await page.click('#run-week');
+    await page.waitForSelector('#week-review', { timeout: 60000 });
+    const rep = (await saved(page)).reports.at(-1);
+    check(Object.keys(rep.forecast?.bouts ?? {}).length === ids && !!rep.forecast?.towns,
+      `the forecasts approved before a reload are the ones the week is reviewed against (${Object.keys(rep.forecast?.bouts ?? {}).length} of ${ids} bouts)`);
     await ctx.close();
   }
 

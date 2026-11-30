@@ -6,7 +6,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, priceForecast, startRoadToDecember, stepWeek, type OwnerView, type PriceForecast, type WeekAnswers } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, priceForecast, startRoadToDecember, stepWeek, weekNights, type OwnerView, type PriceForecast, type WeekAnswers, type World } from '../src';
+
+/** This week's loop towns, from the calendar: a big-show week's loop skips Saturday's town (I126). */
+const scheduled = (w: World, view: OwnerView) => weekNights(view.calendar).filter((n) => n.card === 'loop').map((n) => w.towns[n.townIndex]!.id);
 
 const C = loadPinnedConstants();
 
@@ -24,14 +27,20 @@ describe('the office\'s ticket-price forecast', () => {
             const shows = s.result.world.history.at(-1)?.shows ?? [];
             for (const t of f?.towns ?? []) {
               const show = shows.find((x) => x.kind === 'loop' && x.townId === t.townId);
-              if (show) rows.push({ low: t.low, mid: t.mid, high: t.high, actual: show.attendance, floorOnly: t.floorOnly });
+              // Every town forecast must have had a loop show that week: none is skipped silently (I126).
+              expect(show, `week ${s.result.world.week}: ${t.townId} was forecast but had no loop show`).toBeDefined();
+              rows.push({ low: t.low, mid: t.mid, high: t.high, actual: show!.attendance, floorOnly: t.floorOnly });
             }
             w = s.result.world;
             break;
           }
           if (s.kind !== 'decision') throw new Error(s.kind);
           const d = s.decision;
-          if (d.kind === 'owner') { f = priceForecast(d.view as OwnerView, d.proposal.ticketPrice, C); a = { ...a, owner: d.proposal }; }
+          if (d.kind === 'owner') {
+            f = priceForecast(d.view as OwnerView, d.proposal.ticketPrice, C, scheduled(w, d.view as OwnerView));
+            if (f) expect(f.towns.map((t) => t.townId).sort()).toEqual([...scheduled(w, d.view as OwnerView)].sort());
+            a = { ...a, owner: d.proposal };
+          }
           else if (d.kind === 'cards') a = { ...a, cards: d.proposal };
           else if (d.kind === 'recovery') a = { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
           else if (d.kind === 'refusal') a = { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } };

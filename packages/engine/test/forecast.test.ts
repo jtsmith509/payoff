@@ -1,8 +1,8 @@
 /**
- * The booker's bout forecast (D125 E2, D126 F4), checked against simulated weeks: the stock booker's cards for three
- * territories from October to December, every bout forecast from the booker's view and compared with the stars it
- * earned (blown finishes aside), plus each big card's main event run 15 minutes past the pair's stamina on the side.
- * The forecast's centre is unbiased and its range holds about 80% of results, long bouts included.
+ * The booker's bout forecast (D125 E2, D126 F4, I126), checked against simulated weeks it wasn't fitted on: the stock
+ * booker's cards for territories 13–24 from October to December, every bout forecast from the booker's view and
+ * compared with the stars it earned (blown finishes aside), plus each big card's main event run 15 minutes past the
+ * pair's stamina on the side. Group by group, the centre is unbiased and the range holds about 80% of results.
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
@@ -10,10 +10,10 @@ import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, boutForecast, fresh
 
 const C = loadPinnedConstants();
 describe('the booker\'s bout forecast', () => {
-it('is unbiased with an 80% range, on ordinary and overlong bouts', () => {
-  const rows: Array<{ low: number; mid: number; high: number; actual: number; long: boolean; kind: string }> = [];
-  const longRows: typeof rows = [];
-  for (const seed of [2, 7, 11]) {
+it('is unbiased with an 80% range on held-out territories, group by group: main events, the rest, each show and overlong bouts', () => {
+  type Row = { low: number; mid: number; high: number; actual: number; main: boolean; kind: string; dial: string; long: boolean };
+  const rows: Row[] = [];
+  for (let seed = 13; seed <= 24; seed++) {
     let w = startRoadToDecember({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).world;
     for (let wk = 0; wk < 12 && w.status !== 'folded'; wk++) {
       let a: WeekAnswers = {};
@@ -21,32 +21,33 @@ it('is unbiased with an 80% range, on ordinary and overlong bouts', () => {
       for (let g = 0; g < 20; g++) {
         const s = stepWeek(w, C, a);
         if (s.kind === 'done') {
-          if (view !== undefined && cards !== undefined) {
-            const v = view;
+          const dial = w.promotion?.dials.production ?? 'normal';
+          const eb = w.promotion?.eventBudget;
+          const forecastOf = (card: Card, k: number, minutes: number) => {
+            const n = card.matches.length;
+            const occasion = card.kind === 'tentpole' && eb && eb.year === view!.calendar.year ? occasionLift(eb.production / 100, C) : 1;
+            return boutForecast(view!, { kind: card.kind, wrestlers: card.matches[k]!.wrestlers, label: positionLabel(k, n), minutes, matchCount: n, ...(card.allocation ? { shares: card.allocation[k] } : {}), productionDial: dial, occasion }, C);
+          };
+          if (view && cards) {
             for (const card of [cards.loop, cards.big].filter((x): x is Card => x !== undefined)) {
-              const n = card.matches.length;
               card.matches.forEach((m, k) => {
-                const label = positionLabel(k, n);
-                const eb = w.promotion?.eventBudget;
-                const occasion = card.kind === 'tentpole' && eb && eb.year === v.calendar.year ? occasionLift(eb.production / 100, C) : 1;
-                const f = boutForecast(v, { kind: card.kind, wrestlers: m.wrestlers, label, minutes: m.minutes, matchCount: n, ...(card.allocation ? { shares: card.allocation[k] } : {}), occasion }, C);
+                const f = forecastOf(card, k, m.minutes);
                 if (!f) return;
-                for (const e of s.result.events) if (e.type === 'match_result' && e.payload.matchId === m.id && e.payload.starsRaw !== null && ((e.payload.offenders as string[]).length === 0)) rows.push({ ...f.stars, actual: e.payload.starsRaw as number, long: f.length === 'long', kind: card.kind });
+                for (const e of s.result.events) if (e.type === 'match_result' && e.payload.matchId === m.id && e.payload.starsRaw !== null && (e.payload.offenders as string[]).length === 0)
+                  rows.push({ ...f.stars, actual: e.payload.starsRaw as number, main: k === card.matches.length - 1, kind: card.kind, dial, long: f.length === 'long' });
               });
             }
-          }
-          if (view && cards?.big) {
-            const big = cards.big; const n = big.matches.length; const m = big.matches[n - 1]!;
-            const label = positionLabel(n - 1, n);
-            const f0 = boutForecast(view, { kind: big.kind, wrestlers: m.wrestlers, label, minutes: m.minutes, matchCount: n }, C)!;
-            const longMin = Math.min(60, Math.round(f0.stamina + 15));
-            const alt: Card = { ...big, matches: big.matches.map((x, k) => (k === n - 1 ? { ...x, minutes: longMin } : x)) };
-            const s2 = stepWeek(w, C, { ...a, cards: { ...cards, big: alt } });
-            if (s2.kind === 'done') {
-              const eb = w.promotion?.eventBudget;
-              const occasion = big.kind === 'tentpole' && eb && eb.year === view.calendar.year ? occasionLift(eb.production / 100, C) : 1;
-              const f = boutForecast(view, { kind: big.kind, wrestlers: m.wrestlers, label, minutes: longMin, matchCount: n, ...(big.allocation ? { shares: big.allocation[n - 1] } : {}), occasion }, C)!;
-              for (const e of s2.result.events) if (e.type === 'match_result' && e.payload.matchId === m.id && e.payload.starsRaw !== null && (e.payload.offenders as string[]).length === 0) longRows.push({ ...f.stars, actual: e.payload.starsRaw as number, long: true, kind: 'long' });
+            if (cards.big) {
+              const big = cards.big, n = big.matches.length, m = big.matches[n - 1]!;
+              const f0 = forecastOf(big, n - 1, m.minutes)!;
+              const longMin = Math.min(60, Math.round(f0.stamina + 15));
+              const alt: Card = { ...big, matches: big.matches.map((x, k) => (k === n - 1 ? { ...x, minutes: longMin } : x)) };
+              const s2 = stepWeek(w, C, { ...a, cards: { ...cards, big: alt } });
+              if (s2.kind === 'done') {
+                const f = forecastOf(alt, n - 1, longMin)!;
+                for (const e of s2.result.events) if (e.type === 'match_result' && e.payload.matchId === m.id && e.payload.starsRaw !== null && (e.payload.offenders as string[]).length === 0)
+                  rows.push({ ...f.stars, actual: e.payload.starsRaw as number, main: true, kind: 'LONG', dial, long: true });
+              }
             }
           }
           w = s.result.world;
@@ -61,15 +62,25 @@ it('is unbiased with an 80% range, on ordinary and overlong bouts', () => {
       }
     }
   }
-  const stats = (xs: typeof rows) => ({ n: xs.length, bias: xs.reduce((x, r) => x + (r.actual - r.mid), 0) / xs.length, cover: xs.filter((r) => r.actual >= r.low && r.actual <= r.high).length / xs.length });
-  const all = stats(rows), long = stats(longRows);
-  expect(all.n).toBeGreaterThan(500);
-  expect(Math.abs(all.bias)).toBeLessThan(0.08);
-  expect(all.cover).toBeGreaterThan(0.72);
-  expect(all.cover).toBeLessThan(0.9);
-  expect(long.n).toBeGreaterThan(3);
-  expect(Math.abs(long.bias)).toBeLessThan(0.35);
-}, 600000);
+    const groups: Array<[string, Row[], number]> = [
+      ['all', rows.filter((r) => r.kind !== 'LONG'), 2000],
+      ['main events', rows.filter((r) => r.main && r.kind !== 'LONG'), 300],
+      ['the rest', rows.filter((r) => !r.main && r.kind !== 'LONG'), 1000],
+      ['loop', rows.filter((r) => r.kind === 'loop'), 1000],
+      ['Saturday', rows.filter((r) => r.kind === 'big'), 60],
+      ['tentpole', rows.filter((r) => r.kind === 'tentpole'), 30],
+      ['overlong', rows.filter((r) => r.kind === 'LONG'), 15],
+    ];
+    for (const [name, xs, min] of groups) {
+      const bias = xs.reduce((x, r) => x + (r.actual - r.mid), 0) / xs.length;
+      const cover = xs.filter((r) => r.actual >= r.low && r.actual <= r.high).length / xs.length;
+      expect(xs.length, name).toBeGreaterThan(min);
+      expect(Math.abs(bias), `${name} bias`).toBeLessThan(0.12);
+      expect(cover, `${name} coverage`).toBeGreaterThan(0.7);
+      expect(cover, `${name} coverage`).toBeLessThan(0.94);
+    }
+  }, 600000);
+
 
 it('recommends the slot\'s ideal length within the pair\'s stamina, projects heat with the weekly update, and reads freshness', () => {
   const w = startRoadToDecember({ seed: 7, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).world;

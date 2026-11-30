@@ -245,4 +245,24 @@ describe('the booker\'s help with building a card (D122, I120)', () => {
     const s = stepWeek(at.world, C, { ...at.owner, cards: { ...at.proposal, loop: card } });
     expect(s.kind === 'invalid' ? s.message : 'ok').toBe('ok');
   });
+
+  it('drops either participant of an unset promo, not both, before asking the owner to cut (Codex, I126)', () => {
+    const at = cardsAt(20, 47);
+    const loop = at.proposal.loop;
+    const ctx: AssistCard = { view: at.view, kind: 'loop', segments: loop.segments };
+    const id = (part: string) => at.view.roster.find((r) => r.name.includes(part))!.id;
+    const slots: Array<BoutPlan | null> = [
+      { wrestlers: [id('Steiger'), id('Farrell')], plannedWinner: id('Steiger'), finish: 'clean', minutes: 40, minutesBy: 'owner', locked: true },
+      { wrestlers: [id('Marsh'), id('Midnight Phantom')], plannedWinner: id('Marsh'), finish: 'clean', minutes: 40, minutesBy: 'owner', locked: true },
+      null, null, null, null,
+    ];
+    expect(slots.length).toBe(6);
+    const done = completeCard(ctx, slots, C);
+    expect(done.problems).toEqual([]);
+    expect(done.slots).toHaveLength(6);
+    const card = asCard(loop, done.slots);
+    expect(cardMinutes(card, C)).toBeLessThanOrEqual(100);
+    const st = stepWeek(at.world, C, { ...at.owner, cards: { ...at.proposal, loop: card } });
+    expect(st.kind === 'invalid' ? st.message : 'ok').toBe('ok');
+  });
 });
