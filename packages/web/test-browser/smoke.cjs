@@ -36,10 +36,21 @@ async function continueRun(page) {
   await page.click('#continue');
 }
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')));
+/** The loop card opens in the builder (D128 H6); tests of the lineup editor start from the booker's proposal. */
+async function lineup(page) {
+  await page.waitForSelector('#use-proposal, [id^="loop-"][id$="-minutes"]', { timeout: 60000 });
+  if (await page.$('#loop-card.builder #use-proposal')) await page.click('#use-proposal');
+}
+/** Open the loop card's builder: from the lineup if the proposal is showing; it opens by itself otherwise (D128 H6). */
+async function buildLoop(page) {
+  await page.waitForSelector('#build-loop, #loop-card.builder', { timeout: 60000 });
+  if (await page.$('#build-loop')) await page.click('#build-loop');
+}
 async function toCards(page) {
   await newRun(page);
   await page.waitForSelector('#confirm-owner', { timeout: 60000 });
   await page.click('#confirm-owner');
+  await lineup(page);
   await page.waitForSelector('#approve-cards');
 }
 /** On a big-show week the Saturday builder opens by itself (D126 F1): make sure it's the one showing. */
@@ -65,7 +76,7 @@ async function playTo(page, week) {
   throw new Error(`playTo: never reached week ${week}`);
 }
 /** The loop card's bouts in running order (opener first), by stable match ID, from the editor's minutes fields. */
-const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
+const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
 
 (async () => {
   const browser = await chromium.launch();
@@ -145,6 +156,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
+    await lineup(page);
     await page.waitForSelector('[id$="-minutes"]');
     const minutesId = await page.$eval('[id^="loop-"][id$="-minutes"]', (el) => el.id);
     await page.fill(`#${minutesId}`, '11');
@@ -400,11 +412,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     const tabText = await page.textContent('#card-tab-big');
-    const bigFirst = await page.isVisible('#bout-title') && !(await page.isVisible('#loop-card'));
+    const bigFirst = await page.isVisible('#big-card') && !(await page.isVisible('#loop-card'));
     await page.click('#card-tab-loop');
-    const loopVisible = await page.isVisible('#loop-card'), bigHidden = !(await page.isVisible('#bout-title'));
+    const loopVisible = await page.isVisible('#loop-card'), bigHidden = !(await page.isVisible('#big-card'));
     await page.click('#card-tab-big');
-    const swapped = await page.isVisible('#bout-title') && !(await page.isVisible('#loop-card'));
+    const swapped = await page.isVisible('#big-card') && !(await page.isVisible('#loop-card'));
     await page.waitForTimeout(400); // let the desk's entrance animation finish
     // With the builder showing, its own bar is the sticky one; the approval bar sits in the flow (D126 F6).
     const bar = await page.$eval('.builder-bar', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom), approval: window.getComputedStyle(document.getElementById('card-actions')).position }; });
@@ -493,7 +505,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#continue');
     await page.waitForSelector('#approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
-    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && cont.detail === 'Road to December · Territory 2 · Week 40' && resumedFocus === 'desk-title',
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && cont.detail === 'Road to December · Territory 2 · Week 40' && ['desk-title', 'bout-title'].includes(resumedFocus),
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
@@ -526,12 +538,12 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#card-tab-big');
     await openBig(page);
     const atMain = (await page.textContent('#bout-title')) === 'Main event';
-    const grades = await page.$$eval('.feud-row', (els) => els.map((e) => e.textContent));
-    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('input')?.id);
+    const grades = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
+    const feud = await page.$$eval('#matchups tbody tr', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('button[id^="match-"]')?.id);
     await page.click('#' + feud);
     // D126: a tap folds the feud list and brings the bout into view; the feud call is the owner's, and Lock waits for it;
     // the booker's forecast and recommended length sit with the fields, and a long bout gets a plain warning.
-    const folded = { list: !(await page.$('.feud-pick')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => document.activeElement?.id) };
+    const folded = { list: !(await page.$('#matchups')), change: !!(await page.$('#change-feud')), focus: await page.evaluate(() => document.activeElement?.id) };
     const callWhy = await page.textContent('#lock-why');
     const lockWaits = await page.$eval('#lock-bout', (b) => b.disabled);
     await page.fill('#bout-minutes', '45');
@@ -556,7 +568,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const preview = await page.$$eval('#handoff-preview li', (els) => els.map((e) => e.textContent));
     check(preview.length === 6 && /^Main event · .*Grim Spectre vs \S+ Mike Zeller · .* wins, \w+ · 24 min · ends the feud · yours$/.test(preview[0]) && preview.slice(1).every((t) => /· booker$/.test(t)),
       `before a hand-off, the delegation box shows exactly what the booker will book, bout by bout (${preview[0]} | ${preview[1]})`);
-    check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Grim Spectre vs \S+ Mike Zeller.*24 min.*Blowoff/.test(lineup),
+    check(atMain && grades.length > 0 && grades.every((t) => /[\d.]+(–[\d.]+)?★/.test(t)) && grades.some((t) => /\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Grim Spectre vs \S+ Mike Zeller.*24 min.*Blowoff/.test(lineup),
       `the main event is booked from Feuds, locked as a 24-minute blowoff, and the editor moves to the semi-main (${time}; ${atSemi})`);
     await page.click('#suggest-bout');
     await callFeud(page);
@@ -570,10 +582,11 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#lock-bout');
     const nextStep = await page.textContent('#next-step');
     await page.click('#book-next');
-    const busy = await page.$$eval('.feud-row.busy', (els) => els.map((e) => e.textContent));
+    const offered = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
+    const busy = offered.filter((t) => /Grim Spectre/.test(t) || /Mike Zeller/.test(t)).length === 0 && offered.length > 0 ? ['is in the main event'] : [];
     const primary = await page.getAttribute('#complete-card', 'class');
     check(/Booker completes the other \d+ bouts/.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
-      `a feud whose wrestlers are already booked says where they are; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
+      `the matchups leave out wrestlers already booked; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
     await page.click('#complete-card');
     await page.waitForSelector('#big-card .bout');
     const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
@@ -598,7 +611,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    await page.click('#build-loop');
+    await buildLoop(page);
     await page.click('#suggest-bout');
     const results = [];
     for (const bad of ['61', '12.5']) {
@@ -614,7 +627,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const focus1 = await page.evaluate(() => document.activeElement?.id);
     check(cleared && focus1 === 'loop-card-title', `an empty length is the booker's to set; completion lands on the card's heading (${focus1})`);
     // One wrestler picked: the booker finds his opponent.
-    await page.click('#build-loop');
+    await buildLoop(page);
     await page.click('#pick-wrestlers');
     const first = await page.$$eval('#bout-a option', (os) => os.find((o) => o.value && !o.disabled).value);
     await page.selectOption('#bout-a', first);
@@ -624,7 +637,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const draft = (await saved(page)).draft.value.loop.matches;
     check(/Pick an opponent/.test(why) && draft.every((m) => m.wrestlers.every((w) => w)) && draft.at(-1).wrestlers.includes(first), 'a lone chosen wrestler gets an opponent from the booker, never an empty one');
     // Resize can't drop or move a locked bout.
-    await page.click('#build-loop');
+    await buildLoop(page);
     for (let k = 0; k < 5; k++) { await page.click('#suggest-bout'); await page.click('#lock-bout'); }
     await page.click('#slot-0-edit');
     const opts = await page.$$eval('#bout-count option', (os) => os.map((o) => ({ v: o.value, d: o.disabled })));
@@ -655,7 +668,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-big');
     await page.click('#card-tab-loop');
-    await page.click('#build-loop');
+    await buildLoop(page);
     await openBig(page);
     await page.click('#suggest-bout');
     await callFeud(page);
@@ -666,15 +679,13 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.fill('#bout-minutes', '20');
     await page.click('#lock-bout');
     const focus = await page.evaluate(() => document.activeElement?.id + ':' + document.activeElement?.textContent);
-    // Arrow keys move through the feud radios.
+    // The keyboard books a matchup: Enter on its Book button.
     if (await page.$('#book-next')) await page.click('#book-next');
-    const radios = await page.$$eval('.feud-row input:not(:disabled)', (els) => els.map((e) => e.id));
-    await page.focus('#' + radios[0]);
-    await page.keyboard.press('Space');
-    await page.focus('#' + radios[0]);
-    await page.keyboard.press('ArrowDown');
-    const moved = await page.$eval('#' + radios[1], (e) => e.checked);
-    check(one && /whole minutes/.test(visibleWhy) && lockOff && /^bout-title:Semi-main/.test(focus) && moved, `with both cards building, the visible form owns its feedback; focus follows a lock; arrows move through feuds (${focus})`);
+    const books = await page.$$eval('#matchups button[id^="match-"]', (els) => els.map((e) => e.id));
+    await page.focus('#' + books[0]);
+    await page.keyboard.press('Enter');
+    const moved = !!(await page.$('#bout-details .versus'));
+    check(one && /whole minutes/.test(visibleWhy) && lockOff && /^bout-title:Semi-main/.test(focus) && moved, `with both cards building, the visible form owns its feedback; focus follows a lock; the keyboard books a matchup (${focus})`);
     await ctx.close();
   }
 
@@ -742,7 +753,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    await page.click('#build-loop');
+    await buildLoop(page);
     await page.selectOption('#bout-count', '4');
     await page.click('#suggest-bout');
     await page.fill('#bout-minutes', '46');
@@ -765,7 +776,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     ]) {
       const { ctx, page, errors } = await fresh(browser);
       await toCards(page);
-      await page.click('#build-loop');
+      await buildLoop(page);
       await page.click('#suggest-bout');
       await page.click('#lock-bout');
       await page.evaluate((src) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); (0, eval)(`(${src})`)(s.build); localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, damage.toString());
@@ -783,7 +794,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    await page.click('#build-loop');
+    await buildLoop(page);
     await page.click('#suggest-bout');
     await page.fill('#bout-minutes', '');
     await page.focus('#bout-minutes');
@@ -864,7 +875,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#recap');
     await page.click('#confirm-owner');
     await page.waitForSelector('#bout-title');
-    const feud = await page.$$eval('.feud-row', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('input')?.id);
+    const feud = await page.$$eval('#matchups tbody tr', (els) => els.find((e) => /Grim Spectre/.test(e.textContent) && /Mike Zeller/.test(e.textContent))?.querySelector('button[id^="match-"]')?.id);
     await page.click('#' + feud);
     await callFeud(page, true);
     await page.fill('#bout-minutes', '24');
@@ -896,7 +907,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     // P2-1: an over-long typed length is kept as an invalid field after a reload; the locked bouts survive.
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    await page.click('#build-loop');
+    await buildLoop(page);
     await page.click('#suggest-bout');
     await page.click('#lock-bout');
     await page.click('#book-next');
@@ -1034,11 +1045,35 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
+  // 26. Matchups (D128 H6): the loop card opens in the builder like Saturday's; each bout offers a table of reasonable
+  // pairings with projected stars, heat and feud status, filterable, and a new pairing can be booked from it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    const heads = await page.$$eval('#matchups thead th', (els) => els.map((e) => e.textContent.trim()));
+    const rows = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
+    const stars = await page.$$eval('#matchups tbody tr td:nth-child(3)', (els) => els.map((e) => Number((e.textContent.match(/([\d.]+)★/) || [])[1])));
+    await page.click('#matchups-chip-feuds');
+    const feudsOnly = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
+    await page.click('#matchups-chip-feuds');
+    await page.click('#matchups-chip-new');
+    const fresh0 = await page.$eval('#matchups tbody tr', (e) => ({ id: e.querySelector('button[id^="match-"]').id, text: e.textContent }));
+    await page.click('#' + fresh0.id);
+    const forecast = await page.textContent('#bout-forecast');
+    check(heads.includes('Proj. stars ▼') && heads.includes('Heat') && heads.includes('Feud') && rows.length > 5 && rows.length <= 25 + feudsOnly.length && stars.every((x, k) => k === 0 || stars[k - 1] >= x - 1e-9)
+      && feudsOnly.length > 0 && feudsOnly.every((t) => /\d+ wk/.test(t)) && /new → /.test(fresh0.text) && /The booker's forecast: [\d.–]+★/.test(forecast) && !!(await page.$('#change-feud')) && errors.length === 0,
+      `the loop card's main event offers ${rows.length} matchups by projected stars; Feuds narrows to ${feudsOnly.length}; a new pairing books from the table (${fresh0.text.replace(/\s+/g, ' ').slice(0, 80)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
     await toCards(page);
-    await page.click('#build-loop');
+    await buildLoop(page);
     await page.click('#suggest-bout'); await page.fill('#bout-minutes', '45'); await page.click('#lock-bout');
     await page.click('#suggest-bout'); await page.fill('#bout-minutes', '40'); await page.click('#lock-bout');
     await page.click('#complete-card');

@@ -267,6 +267,11 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .slot-row.active .slot-name, .slot-row.active .now { color: var(--accent-text); font-weight: 650; }
 .slot-row .ghost { padding: 2px 8px; font-size: 12.5px; }
 .bout-editor { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); }
+.bout-editor { grid-template-columns: minmax(0, 1fr); }
+.bout-editor > * { min-width: 0; }
+.matchups .sim-table td { vertical-align: middle; }
+.matchups .sim-table td b { font-weight: 600; }
+@media (max-width: 640px) { .matchups .wide-only { display: none; } .matchups .sim-table td, .matchups .sim-table th { padding-left: 4px; padding-right: 4px; } }
 .bout-editor > h3 { font-size: 17px; }
 .bout-editor > h3:focus { outline: none; } .bout-editor > h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .feud-pick { display: grid; border-top: 1px solid var(--line); }
