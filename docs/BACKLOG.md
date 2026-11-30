@@ -58,7 +58,7 @@ Build the game once with web technology and ship it two ways: a browser version 
 - *Started (D113):* the playable owner prototype, `packages/web` (`pnpm build:web` writes one self-contained page), published as a private claude.ai page. It runs on the main thread for now; a week takes a fraction of a second.
 - *Next for the prototype (D114):* a segment editor (who talks, at whom); adding and dropping bouts, with the minimum card size shown before approval; and timing a week with several refusals and recoveries on a slow phone before optimizing the replay (Codex measured 22–30 ms per decision on routine weeks at 6× CPU throttling). Browser regressions run with `pnpm test:web` (Playwright pinned in the workspace; a separate CI job, I111).
 - **Why first:** zero-friction feedback (a link, no install) for testers, early fans, publishers and outside reviewers, and every player always runs the newest build while tuning continues.
-- *Set up (I147):* the playtest is hosted on Cloudflare Pages behind Cloudflare Access; the steps are in [HOSTING.md](HOSTING.md).
+- *Set up (I147):* the playtest is hosted on a Cloudflare Worker (static assets) behind Cloudflare Access; the steps are in [HOSTING.md](HOSTING.md).
 - **Hosting (free):** Cloudflare Pages is the first choice (free, deploys from the private GitHub repo `jtsmith509/payoff`, free `*.pages.dev` address, custom domain optional). Netlify and Vercel offer similar free tiers. GitHub Pages is free only for public repos.
 - **Quickest share:** a single-page build can also be published as a private claude.ai page and shared by link.
 

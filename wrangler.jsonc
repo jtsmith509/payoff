@@ -1,0 +1,10 @@
+// Cloudflare Workers static assets (I149): the Worker "payoff" serves the built site, nothing else. Workers Builds runs
+// `pnpm build:web` (which writes packages/web/dist/site, with its _headers), then `npx wrangler deploy`.
+{
+  "name": "payoff",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./packages/web/dist/site",
+    "not_found_handling": "single-page-application"
+  }
+}
