@@ -68,3 +68,11 @@ describe('ring names (D118)', () => {
     expect(personFromLegal('Cher').last).toBe('Cher');
   });
 });
+
+describe('masked ring names (D124)', () => {
+  it('recognises the generator\'s masked templates and nothing else', async () => {
+    const { isMaskedRingName } = await import('@payoff/engine');
+    for (const n of ['The Masked Inquisitor', 'The Crimson Defender', 'The Midnight Avenger', 'Mr. Mystery', 'The Phantom Terror']) expect(isMaskedRingName(n), n).toBe(true);
+    for (const n of ['The Weasel', 'The Grizzly', 'Doctor Zeller', '"Smilin\'" Walt Sutter', 'Mr. Smith', 'The Tempest']) expect(isMaskedRingName(n), n).toBe(false);
+  });
+});

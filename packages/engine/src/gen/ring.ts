@@ -1,5 +1,6 @@
 import { RngStream, seedStream, type RngSource } from '../core/rng';
 import type { Alignment } from '../model/types';
+import { MASK_ADJECTIVES, MASK_MISTER, MASK_NOUNS } from './naming/ring-names';
 import { REGION_IDS, coherentCultures, generateRingName, generateUniqueRingName, type CultureId, type NamingContext, type PersonName, type RegionId, type RingName } from './naming/index';
 
 /**
@@ -44,4 +45,18 @@ export function billedName(rng: RngSource, seed: number, legal: string, alignmen
     if (!billed.has(x.display.toLowerCase()) && !words(x.display).some((t) => !own.has(t) && used.has(t))) return x;
   }
   return generateUniqueRingName(rng, ctx, person, taken, { alignment });
+}
+
+const MASK_ADJ = new Set(MASK_ADJECTIVES.map((w) => w.text));
+const MASK_NOUN = new Set(MASK_NOUNS.map((w) => w.text));
+/**
+ * Whether a billed name is a masked identity (D124), read from the name alone: the generator's masked templates are
+ * "The <mask adjective> <mask noun>", "The Masked <mask noun>" and "Mr. <Midnight|Mystery|Phantom>". The page draws
+ * these men in a mask. Nothing is stored, so worlds and saves are unchanged.
+ */
+export function isMaskedRingName(display: string): boolean {
+  const w = display.trim().split(/\s+/);
+  if (w.length === 2 && w[0] === 'Mr.' && MASK_MISTER.includes(w[1]!)) return true;
+  if (w.length !== 3 || w[0] !== 'The' || !MASK_NOUN.has(w[2]!)) return false;
+  return w[1] === 'Masked' || MASK_ADJ.has(w[1]!);
 }

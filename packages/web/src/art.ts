@@ -1,0 +1,296 @@
+/**
+ * Payoff's art (D124): a flat, modern-sim style drawn entirely in code as inline SVG, so the page stays one file.
+ *
+ * - `icon`: one family, 24-unit grid, 1.8 stroke, round joins. Each icon sits beside its words, never instead of them.
+ * - `portraitSvg`: a procedural flat head-and-shoulders portrait, fixed by the wrestler's ID (face shape, skin, hair,
+ *   facial hair, brows by side), greying with age, and a mask for a masked identity. Side shows in the singlet colour.
+ * - `bannerSvg`, `mapSvg`, `titleArtSvg`, `scenarioArtSvg`, `venueSvg`, `clippingPhotoSvg`: the larger illustrations.
+ *
+ * Colours come from CSS variables (see page.html), so the light and dark themes restyle everything. Pure: strings in,
+ * strings out; no DOM, so it can be tested directly.
+ */
+
+// ---- a seeded picker ---------------------------------------------------------------
+
+/** FNV-1a, then a small LCG: a deterministic stream of floats in [0, 1) from any string. */
+export function seeded(key: string): () => number {
+  let x = 2166136261 >>> 0;
+  for (let i = 0; i < key.length; i++) { x ^= key.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; }
+  return () => {
+    x = (Math.imul(x ^ (x >>> 15), 2246822507) + 0x6d2b79f5) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 3266489909) >>> 0;
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+  };
+}
+function pickW<T>(r: () => number, items: ReadonlyArray<readonly [T, number]>): T {
+  const total = items.reduce((a, [, w]) => a + w, 0);
+  let u = r() * total;
+  for (const [v, w] of items) { u -= w; if (u < 0) return v; }
+  return items[items.length - 1]![0];
+}
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+// ---- icons ---------------------------------------------------------------------------
+
+const ICONS: Record<string, string> = {
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  feuds: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  inbox: '<path d="M3 13l3-8h12l3 8v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+  roster: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.2 14.2A5 5 0 0 1 21.5 19"/>',
+  books: '<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11M8 8h6"/>',
+  desk: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
+  files: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  results: '<path d="M4 20V11M10 20V5M16 20v-7M2 20h20"/>',
+  ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 7v2M14 11v2M14 15v2"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-.5A6.5 6.5 0 0 1 4 15l-1.2-3a1.5 1.5 0 0 1 2.7-1.3L8 13"/>',
+  alert: '<path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  home: '<path d="M3 11 12 3l9 8M5 9.5V20h14V9.5"/>',
+  cash: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5v11"/>',
+  seats: '<path d="M6 11V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4M4 11h16v4H4zM6 15v5M18 15v5"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  flame: '<path d="M12 21c-4 0-6.5-2.7-6.5-6.3 0-3.6 2.7-5.5 3.7-8.7.6 1.8 1.5 2.8 2.6 3.4.3-2.6 1.5-4.8 3.7-6.4-.3 2.9.6 4.7 2 6.3 1.4 1.6 2 3.3 2 5.4 0 3.6-2.5 6.3-7.5 6.3z"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/>',
+  ring: '<path d="M3 8h18M3 12h18M3 16h18M5 5v15M19 5v15"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  injury: '<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  bell: '<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v2a3 3 0 0 0 4 3M16 6h4v2a3 3 0 0 1-4 3M12 13v4M8 21h8M9 17h6"/>',
+  newspaper: '<path d="M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v9a2 2 0 0 1-2 2M7 9h7M7 12h7M7 15h4"/>',
+  memo: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  phone: '<path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  wand: '<path d="m4 20 11-11M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>',
+  list: '<path d="M9 6h12M9 12h12M9 18h12M3.5 6l1 1 2-2M3.5 12l1 1 2-2M3.5 18l1 1 2-2"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  pin: '<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+  forward: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  mask: '<path d="M4 9c0-3 3.6-5 8-5s8 2 8 5v3c0 5-3.6 8-8 8s-8-3-8-8z"/><path d="M7.5 11.5c1-.8 2.4-.8 3.4 0M13.1 11.5c1-.8 2.4-.8 3.4 0"/>',
+};
+export const ICON_NAMES = Object.keys(ICONS);
+
+/** One icon as SVG markup; decorative (aria-hidden) unless `label` is given. */
+export function iconSvg(name: string, size = 16, label?: string): string {
+  const body = ICONS[name] ?? ICONS.alert!;
+  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="ic ic-${name}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${a11y}>${body}</svg>`;
+}
+
+// ---- portraits ------------------------------------------------------------------------
+
+const SKIN: ReadonlyArray<readonly [string, number]> = [['#f3d5b9', 3], ['#e9bd94', 4], ['#d9a274', 3], ['#c4885a', 2], ['#a56b43', 1.5], ['#7b4b2c', 1.2], ['#5c3720', 0.8]];
+const HAIR: ReadonlyArray<readonly [string, number]> = [['#231b16', 4], ['#3e2a1e', 4], ['#62432a', 3], ['#8c6136', 1.5], ['#c79b56', 1.2], ['#8a3a1d', 0.8]];
+const MASKS = ['#b3262b', '#1f2a44', '#1d5c8f', '#c9a227', '#2f6b4a', '#5b2f7a', '#e8e2d6', '#141414'];
+type Hair = 'bald' | 'crew' | 'slick' | 'pompadour' | 'curly' | 'receding' | 'flat';
+type Facial = 'none' | 'mustache' | 'handlebar' | 'beard' | 'sideburns' | 'goatee';
+
+/** Mix a hex colour toward black (amount > 0) or white (< 0). */
+function shade(hex: string, amount: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(amount >= 0 ? v * (1 - amount) : v + (255 - v) * -amount));
+  return `#${ch.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+export interface PortraitOptions { alignment?: 'face' | 'heel'; masked?: boolean; age?: number }
+/** Each drawn portrait gets its own clip ID: a shared one breaks when its first copy sits in a hidden element. */
+let clipCount = 0;
+
+/** The parts a wrestler's portrait is drawn from: fixed by his ID, with age and side applied. */
+export function portraitParts(id: string, o: PortraitOptions = {}) {
+  const r = seeded(`portrait:${id}`);
+  const skin = pickW(r, SKIN);
+  const shape = pickW(r, [['round', 3], ['square', 3], ['long', 2]] as const);
+  let hair = pickW<Hair>(r, [['crew', 3], ['slick', 3], ['pompadour', 2], ['curly', 1.5], ['flat', 2], ['receding', 1.5], ['bald', 1]]);
+  let hairColor = pickW(r, HAIR);
+  const facial = pickW<Facial>(r, [['none', 5], ['mustache', 2.5], ['handlebar', 0.8], ['beard', 1], ['sideburns', 1.2], ['goatee', 0.6]]);
+  const age = o.age ?? 30;
+  const grey = r();
+  if (age >= 44 || (age >= 37 && grey < 0.35)) hairColor = age >= 48 ? '#d4d4d4' : '#9b9b9b';
+  if (age >= 38 && (hair === 'pompadour' || hair === 'curly') && r() < 0.4) hair = 'receding';
+  const mask = MASKS[Math.floor(r() * MASKS.length)]!;
+  const maskTrim = MASKS[Math.floor(r() * MASKS.length)]!;
+  const maskPattern = pickW(r, [['stripe', 2], ['eyes', 2], ['star', 1], ['plain', 1]] as const);
+  return { skin, shape, hair, hairColor, facial, mask, maskTrim, maskPattern, alignment: o.alignment ?? 'face', masked: o.masked === true };
+}
+
+/** A flat head-and-shoulders portrait (viewBox 64×64). */
+export function portraitSvg(id: string, size = 40, o: PortraitOptions = {}, label?: string): string {
+  const p = portraitParts(id, o);
+  const sk = p.skin, skD = shade(sk, 0.18), hc = p.hairColor;
+  const side = p.alignment === 'heel' ? 'var(--side-heel)' : 'var(--side-face)';
+  const bg = p.alignment === 'heel' ? 'var(--pt-bg-heel)' : 'var(--pt-bg-face)';
+  const clip = `pc${++clipCount}`;
+  const head = p.shape === 'square' ? '<rect x="20" y="13" width="24" height="29" rx="10"/>' : p.shape === 'long' ? '<ellipse cx="32" cy="28" rx="11" ry="15.5"/>' : '<ellipse cx="32" cy="28" rx="12.5" ry="14"/>';
+  const heel = p.alignment === 'heel';
+  const brows = heel
+    ? `<path d="M24.5 23.2 29.5 25M39.5 23.2 34.5 25" stroke="${shade(hc, 0.1)}" stroke-width="2.2" stroke-linecap="round"/>`
+    : `<path d="M24.5 23.6h5M34.5 23.6h5" stroke="${shade(hc, 0.1)}" stroke-width="2.2" stroke-linecap="round"/>`;
+  const eyes = '<circle cx="27.3" cy="28" r="1.6" fill="#1c1f26"/><circle cx="36.7" cy="28" r="1.6" fill="#1c1f26"/>';
+  const nose = `<path d="M32.4 29v4.6h-2" fill="none" stroke="${skD}" stroke-width="1.4" stroke-linecap="round"/>`;
+  const mouth = heel ? `<path d="M28.3 38.2q3.7-1.6 7.4 0" fill="none" stroke="${shade(sk, 0.45)}" stroke-width="1.5" stroke-linecap="round"/>` : `<path d="M28.3 37.3q3.7 2.6 7.4 0" fill="none" stroke="${shade(sk, 0.45)}" stroke-width="1.5" stroke-linecap="round"/>`;
+  const hairSvg: Record<Hair, string> = {
+    bald: `<path d="M24 17q8-5 16 0" fill="none" stroke="${shade(sk, -0.25)}" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`,
+    crew: `<path d="M19.5 23q0-11.5 12.5-11.5T44.5 23q-5.5-5.2-12.5-5.2T19.5 23z" fill="${hc}"/>`,
+    flat: `<path d="M19.4 24q-.4-12.6 12.6-12.6T44.6 24q-2.5-7.2-12.6-7.6-10.1.4-12.6 7.6z" fill="${hc}"/><path d="M20 19.5h24" stroke="${shade(hc, 0.2)}" stroke-width="1.2"/>`,
+    slick: `<path d="M19 25q-1-15 13-15t13 15q-3-9.6-13-9.6-6.8 0-9.6 4.6z" fill="${hc}"/><path d="M27 12.6q-2.4 3.4-2.6 6.4" stroke="${shade(hc, -0.25)}" stroke-width="1.2" fill="none"/>`,
+    pompadour: `<path d="M19 24q-2.5-18 14-18 13.5.5 12 16-4-8.6-12-8.6-8.6 0-14 10.6z" fill="${hc}"/><path d="M26 9.2q6-2.4 12 .8" stroke="${shade(hc, -0.25)}" stroke-width="1.2" fill="none"/>`,
+    curly: `<g fill="${hc}"><circle cx="22" cy="19" r="4.2"/><circle cx="27" cy="14.6" r="4.6"/><circle cx="33" cy="13" r="4.8"/><circle cx="39" cy="15" r="4.5"/><circle cx="43" cy="20" r="4"/></g>`,
+    receding: `<path d="M19.6 27q-.6-9 3.6-12.6l1.4 8.2zM44.4 27q.6-9-3.6-12.6l-1.4 8.2z" fill="${hc}"/><path d="M27 13.6q5-1.6 10 0" stroke="${hc}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+  };
+  const facialSvg: Record<Facial, string> = {
+    none: '',
+    mustache: `<path d="M27 35.2q5-3.4 10 0-2.4.6-5-.6-2.6 1.2-5 .6z" fill="${hc}"/>`,
+    handlebar: `<path d="M25.4 34.2q2-2.6 6.6-1.4 4.6-1.2 6.6 1.4l1.2 2.4q-1.8-.8-2.4-1.8-2.8.6-5.4-.4-2.6 1-5.4.4-.6 1-2.4 1.8z" fill="${hc}"/>`,
+    beard: `<path d="M20.2 30q.6 13.6 11.8 14 11.2-.4 11.8-14-1.6 8.6-5.4 9.6-3.2-2-6.4-2t-6.4 2q-3.8-1-5.4-9.6z" fill="${hc}"/>`,
+    sideburns: `<path d="M20 25h2.4v9H20zM41.6 25H44v9h-2.4z" fill="${hc}"/>`,
+    goatee: `<path d="M29.6 39.4q2.4 1.4 4.8 0l-.4 4q-2 1.2-4 0z" fill="${hc}"/>`,
+  };
+  const maskSvg = () => {
+    const m = p.mask, t = p.maskTrim === m ? shade(m, -0.5) : p.maskTrim;
+    const deco = p.maskPattern === 'stripe' ? `<path d="M32 13v30" stroke="${t}" stroke-width="3.2"/>`
+      : p.maskPattern === 'star' ? `<path d="m32 14.5 1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="${t}"/>`
+        : p.maskPattern === 'eyes' ? '' : '';
+    const eyeHoles = p.maskPattern === 'eyes'
+      ? `<path d="M22.8 27.6q4.4-4.4 8.4 0-4.2 3.6-8.4 0zM32.8 27.6q4.2-4.4 8.4 0-4.2 3.6-8.4 0z" fill="${t}"/>`
+      : '<ellipse cx="27.3" cy="28" rx="3.4" ry="2.5" fill="#f4efe6"/><ellipse cx="36.7" cy="28" rx="3.4" ry="2.5" fill="#f4efe6"/>';
+    return `<g><path d="M18.5 29q0-18.5 13.5-18.5T45.5 29q0 10.5-5.8 15.5H24.3Q18.5 39.5 18.5 29z" fill="${m}"/>${deco}${eyeHoles}${eyes}<path d="M28.6 37.6q3.4 1.8 6.8 0" fill="none" stroke="${shade(m, -0.55)}" stroke-width="1.6" stroke-linecap="round"/></g>`;
+  };
+  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+  return `<svg class="pt-svg" viewBox="0 0 64 64" width="${size}" height="${size}" ${a11y}><defs><clipPath id="${clip}"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#${clip})">`
+    + `<rect width="64" height="64" fill="${bg}"/>`
+    + `<path d="M5 64q2-14.5 14-18.6 6.4-2.2 13-2.2t13 2.2Q57 49.5 59 64z" fill="${sk}"/>`
+    + `<path d="M19.5 64 22 49.4q10 5 20 0L44.5 64z" fill="${side}"/>`
+    + `<rect x="27" y="37" width="10" height="9" rx="3" fill="${skD}"/>`
+    + `<ellipse cx="19.6" cy="29" rx="2.4" ry="3.4" fill="${skD}"/><ellipse cx="44.4" cy="29" rx="2.4" ry="3.4" fill="${skD}"/>`
+    + `<g fill="${sk}">${head}</g>`
+    + (p.masked ? maskSvg() : hairSvg[p.hair] + brows + eyes + nose + facialSvg[p.facial] + (p.facial === 'mustache' || p.facial === 'handlebar' ? '' : mouth))
+    + '</g></svg>';
+}
+
+// ---- event banners ------------------------------------------------------------------
+
+/**
+ * A flat arena banner (viewBox 1000×150, drawn to be cropped at the sides on narrow screens): lights, crowd, ropes; with
+ * the main event's two portraits facing off in the middle. The loop card gets a plain strip of ropes.
+ */
+export function bannerSvg(key: string, o: { kind: 'big' | 'tentpole' | 'loop'; a?: { id: string } & PortraitOptions; b?: { id: string } & PortraitOptions }): string {
+  const r = seeded(`banner:${key}`);
+  const W = 1000, h = o.kind === 'loop' ? 46 : 150;
+  const crowd: string[] = [];
+  const rows = o.kind === 'loop' ? 1 : 3;
+  for (let row = 0; row < rows; row++) {
+    const y = o.kind === 'loop' ? 22 : h - 52 + row * 13;
+    for (let x = -10 + (row % 2) * 9; x < W + 10; x += 18) crowd.push(`<circle cx="${(x + r() * 4).toFixed(1)}" cy="${(y + r() * 3).toFixed(1)}" r="${(6 + r() * 1.5).toFixed(1)}"/><rect x="${x - 8}" y="${y + 3}" width="16" height="14" rx="5"/>`);
+  }
+  const beams = o.kind === 'loop' ? '' : [0.14, 0.5, 0.86].map((u, k) => `<path d="M${W * u - 14} 0h28l${(k - 1) * 60 + 70} ${h}H${W * u - 84 + (k - 1) * 60}z" fill="var(--bn-light)" opacity="${k === 1 ? 0.2 : 0.12}"/>`).join('');
+  const ropes = [0, 1, 2].map((k) => `<path d="M0 ${h - 30 + k * 8}H${W}" stroke="var(--bn-rope)" stroke-width="2.4"/>`).join('');
+  const posts = `<rect x="${W * 0.24}" y="${h - 40}" width="9" height="40" rx="2" fill="var(--bn-post)"/><rect x="${W * 0.76 - 9}" y="${h - 40}" width="9" height="40" rx="2" fill="var(--bn-post)"/>`;
+  const one = (s: { id: string } & PortraitOptions) => portraitSvg(s.id, 112, s).replace(/^<svg[^>]*>/, '<svg viewBox="0 0 64 64">');
+  const faces = o.a && o.b && o.kind !== 'loop'
+    ? `<svg x="${W / 2 - 172}" y="20" width="112" height="112">${one(o.a)}</svg>`
+      + `<g transform="translate(${W / 2 + 172} 20) scale(-1 1)"><svg x="0" y="0" width="112" height="112">${one(o.b)}</svg></g>`
+      + `<text x="${W / 2}" y="94" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800" font-size="44" fill="var(--bn-vs)">VS</text>`
+    : '';
+  return `<svg class="banner-svg" viewBox="0 0 ${W} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">`
+    + `<rect width="${W}" height="${h}" fill="var(--bn-bg)"/>${beams}`
+    + `<g fill="var(--bn-crowd)">${crowd.join('')}</g>${o.kind === 'loop' ? '' : posts}${ropes}`
+    + `<rect y="${h - 6}" width="${W}" height="6" fill="var(--bn-apron)"/>${faces}</svg>`;
+}
+
+// ---- the territory map ----------------------------------------------------------------
+
+export interface MapTown { name: string; population: number; day?: string; big?: boolean; tonight?: boolean }
+
+/** The territory's towns on a flat map (viewBox 320×200), sized by population, joined by the loop route in show order. */
+export function mapSvg(key: string, towns: readonly MapTown[]): string {
+  const r = seeded(`map:${key}`);
+  const n = towns.length;
+  const pts = towns.map((_, k) => {
+    const ang = (-Math.PI / 2) + (2 * Math.PI * k) / Math.max(1, n) + (r() - 0.5) * 0.5;
+    const rad = k === 0 ? 18 : 56 + r() * 16;
+    return [160 + Math.cos(ang) * rad * 1.25, 100 + Math.sin(ang) * rad * 1.05] as const;
+  });
+  const maxPop = Math.max(...towns.map((t) => t.population), 1);
+  const river = `M-10 ${40 + r() * 40} C 80 ${60 + r() * 60}, 140 ${r() * 80}, 210 ${90 + r() * 50} S 300 ${130 + r() * 40}, 340 ${150 + r() * 40}`;
+  const route = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ') + ' Z';
+  const marks = towns.map((t, k) => {
+    const [x, y] = pts[k]!;
+    const rad = 5 + 9 * Math.sqrt(t.population / maxPop);
+    const lx = x > 160 ? x + rad + 4 : x - rad - 4, anchor = x > 160 ? 'start' : 'end';
+    return `<g class="map-town${t.tonight ? ' tonight' : ''}${t.big ? ' big' : ''}">`
+      + (t.big ? `<circle cx="${x}" cy="${y}" r="${rad + 5}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 2"/>` : '')
+      + `<circle cx="${x}" cy="${y}" r="${rad}" fill="${t.tonight ? 'var(--accent)' : 'var(--map-town)'}" stroke="var(--surface)" stroke-width="2"/>`
+      + `<text x="${lx}" y="${y - 1}" text-anchor="${anchor}" class="map-label">${esc(t.name)}</text>`
+      + (t.day ? `<text x="${lx}" y="${y + 11}" text-anchor="${anchor}" class="map-day">${esc(t.day)}</text>` : '')
+      + '</g>';
+  }).join('');
+  return `<svg class="map-svg" viewBox="0 0 320 200" role="img" aria-label="Map of the territory's towns">`
+    + `<rect width="320" height="200" rx="6" fill="var(--map-land)"/>`
+    + `<path d="${river}" fill="none" stroke="var(--map-water)" stroke-width="7" stroke-linecap="round"/>`
+    + `<path d="${route}" fill="none" stroke="var(--map-route)" stroke-width="1.6" stroke-dasharray="4 4"/>${marks}</svg>`;
+}
+
+// ---- title, scenario, venue and clipping art -----------------------------------------------
+
+/** The title's backdrop: a lit ring under the lights, flat and quiet behind the wordmark. */
+export function titleArtSvg(): string {
+  const r = seeded('title');
+  const crowd: string[] = [];
+  for (let row = 0; row < 4; row++) for (let x = -20 + (row % 2) * 11; x < 820; x += 22) crowd.push(`<circle cx="${x + r() * 5}" cy="${300 + row * 16 + r() * 3}" r="${7 + r() * 2}"/><rect x="${x - 9}" y="${304 + row * 16}" width="18" height="16" rx="6"/>`);
+  return '<svg class="title-art" viewBox="60 200 680 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
+    + '<path d="M300 0h40l120 400H180z" fill="var(--ta-light)" opacity=".5"/><path d="M460 0h40l140 400H420z" fill="var(--ta-light)" opacity=".35"/>'
+    + `<g fill="var(--ta-crowd)">${crowd.join('')}</g>`
+    + '<path d="M150 270h500l60 70H90z" fill="var(--ta-mat)"/><path d="M90 340h620v26H90z" fill="var(--ta-apron)"/>'
+    + '<path d="M150 236h500M140 250h520M128 264h544" stroke="var(--ta-rope)" stroke-width="3"/>'
+    + '<rect x="144" y="222" width="10" height="56" rx="2" fill="var(--ta-post)"/><rect x="646" y="222" width="10" height="56" rx="2" fill="var(--ta-post)"/>'
+    + '</svg>';
+}
+
+/** A scenario's card art (viewBox 280×120). Road to December: an arena's marquee on a snowy December night. */
+export function scenarioArtSvg(id: string): string {
+  const r = seeded(`scenario:${id}`);
+  const snow = Array.from({ length: 40 }, () => `<circle cx="${(r() * 280).toFixed(1)}" cy="${(r() * 120).toFixed(1)}" r="${(0.8 + r() * 1.6).toFixed(1)}"/>`).join('');
+  const bulbs = Array.from({ length: 18 }, (_, k) => `<circle cx="${74 + k * 7.6}" cy="40" r="1.7"/><circle cx="${74 + k * 7.6}" cy="70" r="1.7"/>`).join('');
+  const windows = [0, 1, 2, 3].map((k) => `<rect x="${44 + k * 54}" y="86" width="22" height="20" rx="2"/>`).join('');
+  return '<svg class="scenario-art" viewBox="0 0 280 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
+    + '<rect width="280" height="120" fill="var(--sc-sky)"/><rect y="104" width="280" height="16" fill="var(--sc-ground)"/>'
+    + '<path d="M30 120V58l110-26 110 26v62z" fill="var(--sc-building)"/>'
+    + '<rect x="66" y="34" width="148" height="40" rx="3" fill="var(--sc-marquee)"/>'
+    + `<g fill="var(--sc-bulb)">${bulbs}</g>`
+    + '<text x="140" y="52" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800" font-size="13" fill="var(--sc-sign)">WRESTLING</text>'
+    + '<text x="140" y="66" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="700" font-size="10" fill="var(--sc-sign)">SATURDAY · DEC</text>'
+    + `<g fill="var(--sc-window)">${windows}</g><rect x="126" y="88" width="28" height="32" fill="var(--sc-door)"/>`
+    + `<g fill="#fff" opacity=".8">${snow}</g></svg>`;
+}
+
+/** A town's venue by its size (viewBox 40×28): an arena, a hall, an auditorium, or a fairground tent. */
+export function venueSvg(capacity: number, label?: string): string {
+  const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
+  const body = capacity >= 3000
+    ? '<path d="M3 26V13q17-12 34 0v13z" fill="var(--vn-main)"/><path d="M3 15h34" stroke="var(--vn-trim)" stroke-width="1.5"/><rect x="16" y="18" width="8" height="8" fill="var(--vn-door)"/><path d="M20 2v6M20 2l5 2-5 2" stroke="var(--vn-trim)" stroke-width="1.2" fill="var(--accent)"/>'
+    : capacity >= 1800
+      ? '<path d="M4 26V12l16-8 16 8v14z" fill="var(--vn-main)"/><rect x="16" y="17" width="8" height="9" fill="var(--vn-door)"/><rect x="8" y="15" width="5" height="4" fill="var(--vn-door)"/><rect x="27" y="15" width="5" height="4" fill="var(--vn-door)"/>'
+      : capacity >= 1000
+        ? '<rect x="5" y="10" width="30" height="16" fill="var(--vn-main)"/><path d="M3 10h34l-3-4H6z" fill="var(--vn-trim)"/><rect x="17" y="17" width="6" height="9" fill="var(--vn-door)"/>'
+        : '<path d="M4 26 20 6l16 20z" fill="var(--vn-main)"/><path d="M20 6v20M12 26l8-20 8 20" stroke="var(--vn-trim)" stroke-width="1.2" fill="none"/><path d="M20 6V1l6 2-6 2" fill="var(--accent)"/>';
+  return `<svg class="venue-svg" viewBox="0 0 40 28" width="34" height="24" ${a11y}>${body}</svg>`;
+}
+
+/** A newspaper photo of the bout's wrestlers: their portraits in greyscale under a halftone screen (viewBox 200×110). */
+export function clippingPhotoSvg(_key: string, subjects: ReadonlyArray<{ id: string } & PortraitOptions>): string {
+  const pat = `ht${++clipCount}`;
+  const two = subjects.slice(0, 2);
+  const faces = two.map((s, k) => `<svg x="${k === 0 ? 26 : 104}" y="10" width="70" height="70" viewBox="0 0 64 64">${portraitSvg(s.id, 70, s).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`).join('');
+  return `<svg class="clip-photo" viewBox="0 0 200 110" aria-hidden="true" focusable="false"><defs><pattern id="${pat}" width="3.2" height="3.2" patternUnits="userSpaceOnUse"><circle cx="1.6" cy="1.6" r="0.75" fill="#000"/></pattern></defs>`
+    + '<rect width="200" height="110" fill="#d9d4c8"/><path d="M0 84h200v26H0z" fill="#b9b2a3"/><path d="M0 74h200M0 80h200" stroke="#8d877b" stroke-width="1.6"/>'
+    + `<g filter="grayscale(1)" style="filter: grayscale(1) contrast(1.15)">${faces}</g>`
+    + `<rect width="200" height="110" fill="url(#${pat})" opacity=".22"/></svg>`;
+}
