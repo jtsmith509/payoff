@@ -1,3 +1,4 @@
+import { HARBOR_CITY_PROFILE } from './identity';
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import { EstimateBook } from '../core/belief';
@@ -167,6 +168,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
     rosterPrecedent: 0,
     eventBudget: null,
     lastTentpole: null,
+    profile: HARBOR_CITY_PROFILE,
   };
 
   // 7. relationships at shared employment (§3.1)
