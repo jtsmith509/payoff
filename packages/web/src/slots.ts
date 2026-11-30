@@ -83,11 +83,33 @@ export function backUp(rawAuto: string): void {
   for (const old of listSlots().filter((m) => m.kind === 'backup').slice(BACKUPS)) deleteSlot(old.id);
 }
 
-/** Offer a save as a file to download. */
-export function exportSave(data: string, filename: string): void {
+interface Downloads { save(r: { filename: string; data: string }): Promise<unknown> }
+/**
+ * The viewer's file-save service, when the page is published where downloads go through it (a plain link does nothing
+ * there). Asked for once at startup; until it answers, and wherever there is none (a local file), the link is used.
+ */
+let downloads: Downloads | null = null;
+try {
+  const host = (window as unknown as { claude?: { use?: (name: string) => Promise<unknown> } }).claude;
+  void host?.use?.('downloads').then((d) => { downloads = (d as Downloads | null) ?? null; }, () => { downloads = null; });
+} catch { /* no host */ }
+
+/**
+ * Offer a save as a file. Resolves with a reason when it couldn't be offered, or null (saved, or the viewer said no).
+ */
+export async function exportSave(data: string, filename: string): Promise<string | null> {
+  if (downloads) {
+    try { await downloads.save({ filename, data }); return null; } catch (e) {
+      const code = (e as { code?: string } | null)?.code;
+      if (code === 'declined') return null;
+      if (code === 'rate_limited') return 'Another save is waiting for your answer. Try again in a moment.';
+      return 'This view can\'t save files. Open the game in a browser on a computer to export it.';
+    }
+  }
   const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url; a.download = filename;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return null;
 }
