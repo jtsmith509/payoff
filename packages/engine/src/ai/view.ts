@@ -47,6 +47,8 @@ export interface BookerPair {
   /** B̂ ^ E. */
   readonly estHeat: number;
   readonly program: Relationship['program'];
+  /** A double-cross story angle is running for the pair (§4.13): the office set it up, so the booker knows. Set only when true. */
+  readonly storyAngle?: true;
 }
 
 /** What the booker may see when building the week's cards. */
@@ -143,7 +145,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const rec = idx.get(estimateKey(bookerId, `${r.a}&${r.b}`, 'heatBase'));
     if (!rec) continue;
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
-    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program });
+    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}) });
   }
   return { calendar: cal, roster, pairs, booker: g };
 }

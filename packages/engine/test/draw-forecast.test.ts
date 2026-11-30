@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, cardDrawEstimate, drawFactor, priceForecast, startRoadToDecember, stepWeek, type Card, type OwnerView, type BookerView, type WeekAnswers, type World } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, boutDrawEstimate, cardDrawEstimate, drawFactor, fHype, priceForecast, startRoadToDecember, stepWeek, type Card, type OwnerView, type BookerView, type WeekAnswers, type World } from '../src';
 
 const C = loadPinnedConstants();
 
@@ -43,6 +43,16 @@ describe('the booker\'s read of a card\'s draw', () => {
     const before = JSON.stringify(world);
     expect(cardDrawEstimate(booker, loop, C)).toBe(cardDrawEstimate(booker, loop, C));
     expect(JSON.stringify(world)).toBe(before);
+  });
+  it('rates one bout the same way, with a projected heat when given and a story angle\'s hype when one runs', () => {
+    const main = loop.matches.at(-1)!;
+    const now = boutDrawEstimate(booker, main.wrestlers, 'main', fHype(0.3, 6, false), C);
+    expect(now).toBeGreaterThan(0);
+    const pair = [...booker.pairs.values()].find((p) => [p.a, p.b].sort().join() === [...main.wrestlers].sort().join());
+    // more heat going in draws more; a story angle's hype draws more
+    expect(boutDrawEstimate(booker, main.wrestlers, 'main', fHype(0.3, 6, false), C, (pair?.estHeat ?? 1) + 1)).toBeGreaterThan(now);
+    expect(boutDrawEstimate(booker, main.wrestlers, 'main', fHype(0.3, 6, true), C)).toBeGreaterThan(now);
+    expect(boutDrawEstimate(booker, ['nobody', main.wrestlers[1]], 'main', 1, C)).toBe(0);
   });
   it('scales the price forecast\'s crowd, capped by each hall', () => {
     const price = world.promotion!.ticketPrice;

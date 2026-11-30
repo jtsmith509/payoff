@@ -45,6 +45,28 @@ describe('planConflicts', () => {
     expect(planConflicts([plan('end', ['x', 'y'], 44)], loopOnly, 44, ctx)[0]?.fix).toBeUndefined();
   });
 
+  it('a headliner must end as the main event (Codex R8): lower on the card is flagged, and the fix swaps it to the top', () => {
+    // E vs F ends tonight as the semi-main; the main event is B vs H
+    const semi: WeekCards = { ...cards, big: card('tentpole', [m('b1', 'e', 'f', { blowoff: true, finish: 'clean', minutes: 14 }), m('b2', 'h', 'b', { minutes: 20 })]) };
+    const hp = plan('end', ['e', 'f'], 44, { headliner: true });
+    const [c] = planConflicts([hp], semi, 44, ctx);
+    expect(c?.text).toBe('E vs F is booked to end tonight, but not as the main event.');
+    const fx = fixed(c!.fix, semi).big!.matches;
+    expect(fx.map((x) => [x.id, x.wrestlers.join(''), x.blowoff === true, x.minutes])).toEqual([['b1', 'hb', false, 20], ['b2', 'ef', true, 14]]);
+    expect(planConflicts([hp], fixed(c!.fix, semi), 44, ctx)).toEqual([]);
+    // an ordinary end plan is kept by any blowoff at the show
+    expect(planConflicts([plan('end', ['e', 'f'], 44)], semi, 44, ctx)).toEqual([]);
+  });
+
+  it('settles a headliner only by a main-event blowoff; an ordinary end plan by any blowoff at the show', () => {
+    const hp = plan('end', ['e', 'f'], 51, { headliner: true });
+    const semi = settlePlans([hp], 51, [], [{ a: 'e', b: 'f', how: 'blowoff' }], () => true, ctx).settled[0]!.result!;
+    expect(semi).toMatchObject({ met: false, why: 'E vs F ended at the show, but not as its main event.' });
+    const main = settlePlans([hp], 51, [], [{ a: 'e', b: 'f', how: 'blowoff', main: true }], () => true, ctx).settled[0]!.result!;
+    expect(main).toMatchObject({ met: true, why: 'E vs F ended at the show as its main event, as planned.' });
+    expect(settlePlans([plan('end', ['e', 'f'], 51)], 51, [], [{ a: 'e', b: 'f', how: 'blowoff' }], () => true, ctx).settled[0]!.result!.met).toBe(true);
+  });
+
   it('a protected wrestler booked to lose is flagged on every card, and the fix puts him over', () => {
     const [c] = planConflicts([plan('protect', ['b'])], cards, 44, ctx);
     expect(c?.text).toBe('B is booked to lose to H on both cards.');
