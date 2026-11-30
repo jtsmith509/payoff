@@ -1951,6 +1951,251 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 41. The remaining exact paths from the Codex review of D131–D132 (I141, I142).
+  // Week 40: Calder (C0011) loses the loop main event to The Weasel (C0004). Protecting both names the tradeoff; then
+  // Complete my card and play ahead stops at the plan check like every other way of running the week.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    for (const id of ['C0004', 'C0011']) {
+      await page.click(`[data-wrestler="${id}"]`);
+      await page.click(`#pin-${id}`);
+      await page.waitForSelector('#plan-kind-protect');
+      await page.click('#plan-pin');
+    }
+    const strip = await page.textContent('#plans-strip');
+    const label = await page.$$eval('#plans-strip button[id^="plan-fix-"]', (bs) => bs.map((b) => b.textContent));
+    check(/protected too, so one of your plans has to give/.test(strip) && label.some((t) => /over \(.+ then loses\)/.test(t)) && errors.length === 0,
+      `two protected wrestlers in one bout: the warning and its fix name who then loses (${label[0]})`);
+    await page.click('#book-main');
+    await page.waitForSelector('#loop-card.builder');
+    await page.click('#suggest-bout');
+    await page.click('#lock-bout');
+    await page.click('#play-ahead summary');
+    await page.click('#play-keep');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    check(Number(await page.textContent('.ticker b')) === 40 && /Paused/.test(await page.textContent('#recap').catch(() => '')) && errors.length === 0,
+      'Complete my card and play ahead stops at the plan check, with the week still to run');
+    await ctx.close();
+  }
+  // Approve and review, then pin a plan the approved cards break, then Run the week: the run asks first. A question
+  // pending when another save is loaded doesn't come with it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#save-as');
+    await page.fill('#save-name', 'Before the plan');
+    await page.click('#save-confirm');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    await page.click('#approve-cards');
+    await page.waitForSelector('#run-week');
+    await page.click('#tab-roster');
+    await page.click('aside [data-wrestler="C0011"]');
+    await page.click('#pin-C0011');
+    await page.waitForSelector('#plan-kind-protect');
+    await page.click('#plan-pin');
+    await page.click('#run-week');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const asked = Number(await page.textContent('.ticker b')) === 40;
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const slot = await page.$eval('#slot-list .slot-row:has(b) button[id^="load-slot-"]', (b) => b.id).catch(() => null)
+      ?? await page.$$eval('#slot-list .slot-row', (rows) => rows.filter((r) => /Before the plan/.test(r.textContent)).map((r) => r.querySelector('button[id^="load-"]')?.id)[0]);
+    await page.click('#' + slot);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const carried = !!(await page.$('#plan-ask'));
+    check(asked && !carried && errors.length === 0, 'a plan pinned after Approve and review is checked by Run the week; loading another save drops the pending question');
+    await ctx.close();
+  }
+  // Edit another bout, run, and take the fix inside the question: the fix changes only its bout in the approved cards.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.click('[data-wrestler="C0011"]');
+    await page.click('#pin-C0011');
+    await page.waitForSelector('#plan-kind-protect');
+    await page.click('#plan-pin');
+    const semiMin = (await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[1];
+    const semiId = semiMin.replace(/^loop-/, '').replace(/-minutes$/, '');
+    const was = Number(await page.inputValue('#' + semiMin));
+    await page.fill('#' + semiMin, String(was - 1));
+    await runCards(page);
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    await page.click('#plan-ask button[id^="plan-askfix-"]');
+    const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).answers.cards.loop.matches);
+    const semi = cards.find((m) => m.id === semiId), main = cards.find((m) => m.wrestlers.includes('C0011'));
+    check(semi?.minutes === was - 1 && main?.plannedWinner === 'C0011' && !(await page.$('#plan-ask')) && errors.length === 0,
+      `the fix inside the question changes only its bout: the semi-main stays at ${was - 1} minutes and Calder goes over`);
+    await ctx.close();
+  }
+  // Loading another save when there's no room to back up the current game: nothing is loaded.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#save-as');
+    await page.fill('#save-name', 'Week 40');
+    await page.click('#save-confirm');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.evaluate(() => { const orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return orig.call(this, k, v); }; });
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    const slot = await page.$$eval('#slot-list .slot-row', (rows) => rows.filter((r) => /Week 40/.test(r.querySelector('b')?.textContent ?? '')).map((r) => r.querySelector('button[id^="load-"]')?.id)[0]);
+    await page.click('#' + slot);
+    await page.waitForSelector('#load-notice');
+    const notice = await page.textContent('#load-notice');
+    const week = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
+    check(/no room in this browser to keep your current game as a backup, so nothing was loaded/.test(notice) && week === 40 && errors.length === 0,
+      `loading another save with no room for a backup loads nothing and keeps the current game (saved week index ${week})`);
+    await ctx.close();
+  }
+  // A rebuild whose replay ends short of the saved week is refused, and the original stays, exportable.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    // A complete-looking record claiming a week past the scenario's end: the replay stops at the Classic.
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; s.world.week = 52;
+      for (let wk = 42; wk <= 52; wk++) s.log.push({ week: wk, answers: {} });
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#discard-save', { timeout: 120000 });
+    const why = await page.textContent('[role="alert"]');
+    const still = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).engine);
+    await page.click('#load-game');
+    const exportable = !!(await page.$('#export-auto'));
+    check(/couldn't be rebuilt \(the replay stopped at week \d+, short of week \d+\)/.test(why) && still === '0.16.0' && exportable && errors.length === 0,
+      `a replay that ends short of the saved week is refused; the original stays and can be exported (${why.trim().slice(0, 120)})`);
+    await ctx.close();
+  }
+  // Week 43: Calder refuses his DQ loss in the loop main event, and he also loses Saturday's main event. With him
+  // protected, delegating from the refusal stops at the plan check (no dead button), naming both losses; answering the
+  // refusal with "Change the finish" changes the loop's result, and the check then names only Saturday's.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 3; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    await page.click('#confirm-owner');
+    // a big-show week opens on Saturday's card; the refusal is on the loop's
+    await page.waitForSelector('#card-tab-loop');
+    await page.click('#card-tab-loop');
+    await lineup(page);
+    await page.click('#loop-card [data-wrestler="C0011"]');
+    await page.click('#pin-C0011');
+    await page.waitForSelector('#plan-kind-protect');
+    await page.click('#plan-pin');
+    const flagged = !!(await page.$('#plans-strip li.clash'));
+    await runCards(page);
+    await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const stopped = Number(await page.textContent('.ticker b')) === 43;
+    const before = await page.textContent('#plan-ask');
+    check(flagged && stopped && /booked to lose to The Weasel/.test(before) && errors.length === 0, `delegating from a refusal stops at the plan check with the question on the desk, not a dead button (${before.trim().slice(0, 140)})`);
+    // start the week again and answer the refusal by changing the finish: Calder wins, so the check has nothing to ask
+    await page.click('#plan-cancel');
+    await page.click('#restart-week');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
+    await page.click('#refusal-change_finish');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    const askedAfter = !!(await page.$('#plan-ask'));
+    await page.click('#run-week');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const after = await page.textContent('#plan-ask');
+    check(!askedAfter && /booked to lose to The Weasel\./.test(after) && !/on both cards/.test(after) && Number(await page.textContent('.ticker b')) === 43 && errors.length === 0,
+      `the check reads the cards as the refusal left them: after "Change the finish" only Calder's Saturday loss is asked about (${after.trim().slice(0, 120)})`);
+    await ctx.close();
+  }
+  // Week 43: End Sid Tully vs The Midnight Condor (C0013, C0015) tonight with their bout taken off the cards, and End
+  // Hale vs Boyle (C0006, C0017) tonight with Boyle released. The feud that goes cold misses its plan (not credited as
+  // the scheduled ending), and "Book it as the main event" isn't offered for a released wrestler.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 3; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    const week43 = await page.$eval('#play-target option', (o) => Number(o.value) - 1).catch(() => null);
+    await page.click('#open-talent');
+    await page.click('#talent-tab-roster');
+    await page.click('#release-C0017');
+    await page.keyboard.press('Escape');
+    await page.click('#tab-feuds');
+    for (const pair of ['C0013-C0015', 'C0006-C0017']) {
+      await page.click(`#pin-${pair}`);
+      await page.waitForSelector('#plan-kind-end');
+      await page.click('#plan-kind-end');
+      await page.selectOption('#plan-until', { index: 0 });
+      await page.click('#plan-pin');
+    }
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop');
+    await page.click('#card-tab-loop');
+    await lineup(page);
+    // an edit saves the draft; then take Tully vs Condor off both cards (the editor can't unbook a pair; the draft can)
+    const mm = await page.$eval('[id^="loop-"][id$="-minutes"]', (e) => e.id);
+    await page.fill('#' + mm, String(Number(await page.inputValue('#' + mm)) - 1));
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const drop = (cd) => cd && { ...cd, matches: cd.matches.filter((m) => !(m.wrestlers.includes('C0013') && m.wrestlers.includes('C0015'))), segments: (cd.segments ?? []).filter((g) => !['C0013', 'C0015'].includes(g.wrestlerId) && !['C0013', 'C0015'].includes(g.targetId)) };
+      s.draft = { key: s.draft?.key ?? 'cards', week: s.world.week + 1, value: { ...s.draft.value, loop: drop(s.draft.value.loop), ...(s.draft.value.big ? { big: drop(s.draft.value.big) } : {}) } };
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#plans-strip');
+    const tully = await page.textContent('#plans-strip li[id*="C0013"]');
+    const boyleFix = !!(await page.$('#plans-strip li[id*="C0017"] button[id^="plan-fix-"]'));
+    const tullyFix = await page.textContent('#plans-strip li[id*="C0013"] button[id^="plan-fix-"]').catch(() => '');
+    await runCards(page);
+    for (let k = 0; k < 5 && !(await page.$('#plan-anyway')); k++) {
+      await page.waitForSelector('#plan-anyway, [id^="refusal-pay"]', { timeout: 60000 });
+      if (await page.$('#refusal-pay')) { await page.click('#refusal-pay'); await page.waitForSelector('#run-week, #plan-anyway', { timeout: 60000 }); if (await page.$('#run-week') && !(await page.$('#plan-anyway'))) await page.click('#run-week'); }
+    }
+    await page.click('#plan-anyway');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const result = await page.textContent('#plan-results').catch(() => '');
+    check(/isn't booked to end tonight/.test(tully) && /Book it as the main event/.test(tullyFix) && !boyleFix && /✗ End Sid Tully vs The Midnight Condor .+ ended because they weren't booked together, not with a blowoff/.test(result) && errors.length === 0,
+      `an End plan whose feud goes cold misses (not credited); no booking fix for a released wrestler (${week43}; ${result.trim().slice(0, 140)})`);
+    await ctx.close();
+  }
+  // The guide: discarding its build brings back the booking step, so the coach never points at missing controls.
+  {
+    const { ctx, page, errors } = await fresh(browser, undefined, { newcomer: true });
+    await newRun(page);
+    await page.waitForSelector('#guide-coach', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#guide-book');
+    await page.click('#guide-book');
+    await page.waitForSelector('#step-winner');
+    await page.click('#use-proposal');
+    if (await page.$('#discard-yes')) await page.click('#discard-yes');
+    await page.waitForSelector('#guide-book');
+    check(/Step 2 of 4 · Your main event/.test(await page.textContent('#guide-coach')) && errors.length === 0, 'discarding the guided build brings back the booking step and its button');
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
