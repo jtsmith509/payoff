@@ -17,10 +17,19 @@ const fs = require('fs');
  * and reloads and two tabs must be tested where the game really runs. Set once the server is listening.
  */
 let PAGE = '';
+/**
+ * The hosted site exactly as Cloudflare Pages serves it (I147): `dist/site/index.html` with the headers in its
+ * `_headers` file, including the content policy, so a check fails if the policy would block anything the game does.
+ */
 function serve() {
-  const file = path.join(__dirname, '..', 'dist', 'payoff-preview.html');
+  const site = path.join(__dirname, '..', 'dist', 'site');
+  const headers = {};
+  for (const line of fs.readFileSync(path.join(site, '_headers'), 'utf8').split('\n').slice(1)) {
+    const m = line.match(/^\s+([^:]+):\s*(.+)$/);
+    if (m) headers[m[1]] = m[2];
+  }
   const server = http.createServer((req, res) => {
-    if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(fs.readFileSync(file)); return; }
+    if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); res.end(fs.readFileSync(path.join(site, 'index.html'))); return; }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
@@ -35,6 +44,8 @@ async function fresh(browser, init, opts = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // Anything the site's content policy blocks counts as an error in every check (I147).
+  page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) errors.push(m.text()); });
   await page.goto(PAGE);
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a
   // newcomer. Set after the first load, then reloaded, so no init script touches storage at document start.
@@ -2614,11 +2625,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     const outside = [];
     await ctx.route('**/*', (r) => { const u = r.request().url(); if (u.startsWith(PAGE.replace(/\/payoff\.html$/, '')) || u.startsWith('data:')) return r.continue(); outside.push(u); return r.abort(); });
-    await page.reload();
+    const resp = await page.reload();
+    const csp = resp.headers()['content-security-policy'] ?? '';
     await page.waitForSelector('#title-foot');
     const fonts = await page.evaluate(async () => { await document.fonts.ready; return { display: document.fonts.check('800 40px "Big Shoulders Display"'), body: document.fonts.check('400 16px "Public Sans"'), loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')) }; });
     const foot = await page.textContent('#title-foot');
     const licences = await page.$eval('#font-licences', (e) => e.textContent).catch(() => '');
+    check(/default-src 'none'/.test(csp) && /font-src data:/.test(csp) && resp.headers()['x-robots-tag'] === 'noindex, nofollow', `the site is served with its content policy and no indexing (${csp.slice(0, 60)}…)`);
     check(outside.length === 0 && fonts.display && fonts.body && fonts.loaded.includes('Big Shoulders Display') && fonts.loaded.includes('Public Sans')
       && /© 2026 Joshua Smith\. All rights reserved\./.test(foot) && /collects nothing/.test(foot) && /SIL Open Font License/.test(foot) && (licences.match(/SIL Open Font License/g) ?? []).length >= 3 && errors.length === 0,
       `the fonts load from the page itself with nothing fetched outside it (${outside.length} outside requests; loaded ${[...new Set(fonts.loaded)].join(', ')}); the title shows the copyright, privacy note and credits`);

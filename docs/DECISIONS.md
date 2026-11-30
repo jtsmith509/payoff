@@ -2193,3 +2193,10 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - a save made under the old name shows the Lamplight Classic;
     - the lineup's matchup has at least 200 px at 1100 px.
   - Older checks now expect "Lamplight Classic".
+
+**I147. Hosting the playtest on Cloudflare Pages, behind Cloudflare Access.** The designer chose Cloudflare Pages with Access as the first real home for playtests. The repository side is done here; the account side is written out in `docs/HOSTING.md`.
+- **The deployable site.** The web build also writes `packages/web/dist/site/`. Pages builds it with `pnpm build:web` and serves that folder.
+  - `index.html` is a full document: title, description, light and dark theme colours, and an inline "P" icon in the accent colour.
+  - `_headers` sets a strict content security policy: nothing loads but the page itself (inline script and styles, inlined fonts and icons; no network connections, frames or forms). It also sets `nosniff`, `no-referrer`, a closed permissions policy, and `X-Robots-Tag: noindex, nofollow` while the playtest is private.
+- **Tests run against the deploy folder.** The browser checks serve `dist/site/index.html` with the headers from its `_headers` file. In every check, anything the content policy blocks counts as an error. Check 45 confirms the policy and the no-index header are served.
+- **Access.** Testers are allowed by email address and sign in with a one-time code, and the gate comes down by deleting one Access application. The Pages toggle alone protects only preview addresses, so the application has to be extended to the production hostname, as `docs/HOSTING.md` explains.
