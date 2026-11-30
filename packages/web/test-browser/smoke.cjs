@@ -484,8 +484,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       badge: await page.textContent('#scenario-badge'), difficulty: await page.textContent('#difficulty'), width: await page.evaluate(() => document.documentElement.scrollWidth) };
     await page.click('.victory summary');
     const victory = await page.$$eval('.victory li', (els) => els.length);
-    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Standard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
-      `${scheme}: New Game focuses its heading, preselects Road to December (Beta scenario) with territory 2 and Standard, and lists three victory conditions (${JSON.stringify(setup)})`);
+    check(setup.focus === 'setup-title' && setup.checked && /Territory 2 · the guided challenge/.test(setup.territory) && /Beta scenario/.test(setup.badge) && /Easy/.test(setup.difficulty) && /Normal/.test(setup.difficulty) && /Hard/.test(setup.difficulty) && (await page.isChecked('#difficulty-standard')) && /The 1950s/.test(await page.textContent('#scenario-badge')) && victory === 3 && setup.width <= 390,
+      `${scheme}: New Game focuses its heading, preselects Road to December (Beta scenario) with territory 2 and Normal of three levels, and lists three victory conditions (${JSON.stringify(setup)})`);
     await page.click('#advanced summary');
     await page.fill('#seed', '9');
     await page.click('#back-to-title');
@@ -1097,6 +1097,31 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const after = await page.$eval('#' + row.turn, (b) => ({ disabled: b.disabled, title: b.title, side: b.closest('tr').children[1].textContent }));
     check(after.disabled && /can turn again in week 1 of next year/.test(after.title) && new RegExp(`^${to}turned, \\d+% there`).test(after.side) && errors.length === 0,
       `the next week he works as a ${to}, still coming round, and can't turn back yet (${after.side} | ${after.title})`);
+    await ctx.close();
+  }
+
+  // 28. Difficulty (D128 H3): Hard shows no projected numbers; Easy shows the likeliest range, its centre and the gate.
+  for (const lvl of ['hard', 'easy']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click(`label[for="difficulty-${lvl}"]`);
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const mast = await page.textContent('#mast-level');
+    const price = await page.textContent('#price-attendance');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    const heads = await page.$$eval('#matchups thead th', (els) => els.map((e) => e.textContent.trim()));
+    const first = await page.$eval('#matchups tbody tr', (r) => ({ id: r.querySelector('button[id^="match-"]').id, text: r.textContent }));
+    await page.click('#' + first.id);
+    const forecast = await page.textContent('#bout-forecast');
+    if (lvl === 'hard') {
+      check(/Hard/.test(mast) && /doesn't guess the crowd/.test(price) && !/\d,\d{3}–/.test(price) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
+        `Hard: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
+    } else {
+      check(/Easy/.test(mast) && /likely [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /\(centre \d\.\d\d\)/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
+        `Easy: the likeliest crowd with its centre and the gate; matchups and the forecast show their centre (${price.trim().slice(0, 90)})`);
+    }
     await ctx.close();
   }
 
