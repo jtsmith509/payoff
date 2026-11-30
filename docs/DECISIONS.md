@@ -1684,3 +1684,19 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Money from $1,000 up reads "$3.2k", so the table fits a phone.
 - *Still to come (E2, card level):* the week's projected crowd and gate on the cards screen, with this card against the booker's proposal.
 - *Tests:* engine 926; browser checks 68 → 69. The new check covers the labels, the table following the chosen price, the take, and the office's read. The older price-delegation check now reads the price from its label.
+
+**I124. The trust and judgment passes, part one: the hand-off preview, the cost of the feud call, and booking warnings.** The simulation is unchanged.
+- *The hand-off preview (trust):* when a card is being built, the delegation box opens with "What the booker will book". It lists each built card bout by bout (slot, pairing, minutes, "ends the feud") and marks each bout yours or the booker's. If he can't complete it, it shows why, before "Complete my card and delegate" or "…and play ahead" hands anything off.
+- *The feud call's cost (judgment):* under each option, live as the finish and length change:
+  - "End it tonight" gives the expected stars against the 4★ goal at the tentpole, or "it won't be there to pay off in December" before it, and the share of the feud's heat the finish spends (`blowoffReset`).
+  - "Continue the feud" gives the heat now → after and how old the feud will be by December, flagged past MAX_RUN; at the tentpole, a feud left running doesn't count toward the goal.
+  - Choosing "End it tonight" now sets a clean finish (the booker's DQ was for a feud he'd continue). The owner can still change it.
+  - At the tentpole the booker always advises ending an eligible feud: "the tentpole is the night to pay it off".
+- *Booking warnings (judgment, `ai/warnings.ts`):* bookings that work against themselves by the game's own rules, in the lineup under the bout and in the builder with the forecast, and gone once fixed:
+  - two of the same side (about 85% of a face against a heel);
+  - a loser whose public Do Business is under 40, booked to lose a big match or a loop main event other than by DQ (he may refuse);
+  - a blowoff on a dirty finish or a DQ (60% or 30% of a clean payoff);
+  - the same pair on Monday's loop and in Saturday's town (the same town twice a week cools the feud);
+  - a main event shorter than another bout on the card.
+  - A long bout is already covered by the length advice (I122).
+- *Tests:* engine 929 (warnings: a sound card is quiet, each rule fires). Browser checks 69 → 72: the feud call's costs and the tentpole advice, the hand-off preview bout by bout, and a lineup warning that clears when fixed.

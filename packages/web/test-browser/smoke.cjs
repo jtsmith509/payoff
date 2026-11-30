@@ -503,9 +503,16 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
       && /wins · .* · 24 min · ends the feud/.test(summary),
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
+    const call = { end: await page.textContent('#feud-cost-end'), cont: await page.textContent('#feud-cost-continue'), advice: await page.$eval('#feud-end', (e) => e.closest('label').textContent) };
+    check(/Ends it tonight\. At about [\d.]+★ expected, it's (short of|on course for) the 4★ goal; a clean finish spends \d+% of its heat/.test(call.end) && /Tonight is the tentpole/.test(call.cont)
+      && /Booker's advice: the tentpole is the night to pay it off/.test(call.advice),
+      `the feud call says what ending costs against the goal, and the booker advises ending it at the tentpole (${call.end.trim()})`);
     await page.click('#lock-bout');
     const atSemi = await page.evaluate(() => document.activeElement?.textContent);
     const lineup = await page.textContent('.slots');
+    const preview = await page.$$eval('#handoff-preview li', (els) => els.map((e) => e.textContent));
+    check(preview.length === 6 && /^Main event · .*Walt Sutter vs Doctor Zeller · 24 min · ends the feud · yours$/.test(preview[0]) && preview.slice(1).every((t) => /· booker$/.test(t)),
+      `before a hand-off, the delegation box shows exactly what the booker will book, bout by bout (${preview[0]} | ${preview[1]})`);
     check(atMain && grades.length > 0 && grades.every((t) => /[A-F][+-]?\s*\d+ wk/.test(t)) && /^24 of \d+ min booked/.test(time) && atSemi === 'Semi-main' && /Walt Sutter vs Doctor Zeller.*24 min.*Blowoff/.test(lineup),
       `the main event is booked from Feuds, locked as a 24-minute blowoff, and the editor moves to the semi-main (${time}; ${atSemi})`);
     await page.click('#suggest-bout');
@@ -525,6 +532,13 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     const mins = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
     check(/Walt Sutter/.test(rows[0]) && mins[0] === '24' && /Cut|to spare/.test(after) && !/Cut/.test(after) && !(await page.$eval('#approve-run', (b) => b.disabled)),
       `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
+    const mainField = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
+    await page.fill('#' + mainField, '9');
+    const warned = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
+    await page.fill('#' + mainField, '24');
+    const cleared = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
+    check(warned.some((t) => /The main event \(9 min\) runs shorter than the semi-main/.test(t)) && !cleared.some((t) => /runs shorter/.test(t)),
+      `a contradiction in the lineup is flagged while it can be fixed, and clears when fixed (${warned.find((t) => /shorter/.test(t))?.trim()})`);
     await page.click('#approve-cards');
     await page.waitForSelector('#desk-title');
     check(!/won't work/.test(await title(page)) && errors.length === 0, `the built card is accepted by the engine (${(await title(page)).trim()})`);
