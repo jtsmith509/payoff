@@ -273,13 +273,14 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
-    const options = await page.$$eval('#release option', (os) => os.map((o) => ({ v: o.value, t: o.textContent })));
+    const options = await page.$$eval('#release-list .pick-row[data-name]', (els) => els.map((e) => ({ v: e.querySelector('input').id, t: e.dataset.name })));
     await page.click('#tab-feuds');
     const feudsBefore = await page.textContent('aside');
     // Release someone who is in a running feud, so both files have something to drop.
     const target = options.find((o) => o.v && feudsBefore.includes(o.t.split(' (')[0].split(' · ')[0])) ?? options.find((o) => o.v);
     const name = target.t.split(' (')[0].split(' · ')[0];
-    await page.selectOption('#release', target.v);
+    await page.click('.pick-fold summary');
+    await page.click('#' + target.v);
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
     const feuds = await page.textContent('aside');
@@ -422,7 +423,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#new-game');
     const fresh0 = { cont: !!(await page.$('#continue')), primary: await page.getAttribute('#new-game', 'class'), text: await page.textContent('.title-screen'),
       inView: await page.$eval('#new-game', (b) => b.getBoundingClientRect().bottom <= window.innerHeight), width: await page.evaluate(() => document.documentElement.scrollWidth) };
-    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Own the promotion\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
+    check(!fresh0.cont && /primary/.test(fresh0.primary) && /Every feud\. Every card\. Every crowd\./.test(fresh0.text) && !/1950/.test(fresh0.text) && fresh0.inView && fresh0.width <= 390,
       `${scheme}: a fresh launch shows PAYOFF, the line, and New Game as the primary action within the first screen (${JSON.stringify({ ...fresh0, text: undefined })})`);
     await page.click('#new-game');
     const setup = { focus: await page.evaluate(() => document.activeElement?.id), checked: await page.isChecked('#scenario-road-to-december'), territory: await page.textContent('#territory-choice'),
@@ -785,25 +786,21 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
-  // 22. The ticket-price forecast (D125 E1): from the scenario's opening books on, each price shows its expected gate,
-  // and the table follows the chosen price, town by town, with the week's total, the take and the office's read.
+  // 22. The ticket price (D125 E1, D127 G2): prices only in the dropdown; beside it the week's expected attendance, which
+  // follows the chosen price; no gate or take figures anywhere on the Office.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page, 3);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const first = await page.textContent('#price-forecast');
-    await page.click('#delegate-run');
-    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const opts = await page.$$eval('#price option', (os) => os.map((o) => o.textContent));
-    const before = await page.$$eval('#price-forecast tr', (rs) => rs.length);
-    const cheap = await page.textContent('#price-forecast h3');
+    const cheapAt = await page.textContent('#price-attendance');
     await page.selectOption('#price', { index: opts.length - 1 });
-    const dear = await page.textContent('#price-forecast h3');
-    const take = await page.textContent('#price-take');
-    const read = await page.textContent('#price-forecast');
-    check(/should draw on the loop/.test(first) && opts.every((o) => /^\$\d\.\d\d · gate ≈ \$[\d.,]+k?$/.test(o)) && before >= 7 && cheap !== dear && /Take after payoffs and rent: \$[\d.]+k?–[\d.]+k? · at the current/.test(take)
-      && /The office's read: about ±\d+%, from \d weeks? of books/.test(read) && errors.length === 0,
-      `the price forecast labels each price with its gate and follows the chosen price town by town (${opts[0]} … ${opts.at(-1)} | ${take.trim()})`);
+    const dearAt = await page.textContent('#price-attendance');
+    const office = await page.textContent('.desk');
+    const nums = (t) => (t.match(/about ([\d,]+)–([\d,]+)/) ?? []).slice(1).map((x) => Number(x.replace(/,/g, '')));
+    check(opts.every((o) => /^\$\d\.\d\d$/.test(o)) && /Expected attendance: about [\d,]+–[\d,]+ on the loop \(last week [\d,]+ at \$\d\.\d\d\)/.test(cheapAt)
+      && nums(dearAt)[1] < nums(cheapAt)[1] && !/gate ≈|Take after payoffs|Gate \(est\.\)/.test(office) && errors.length === 0,
+      `the price shows only the expected attendance, which falls as the price rises (${cheapAt.trim()} | ${dearAt.trim()})`);
     await ctx.close();
   }
 
@@ -886,10 +883,10 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.selectOption('#play-target', { index: 1 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    const rows = await page.$$eval('#price-forecast tr', (rs) => rs.map((r) => r.textContent));
-    const hasHarbor = rows.some((t) => /Harbor City/.test(t));
-    check(rep.forecast?.price === chosen && rep.nights.find((n) => n.kind === 'loop').matches.length > 0 && !hasHarbor && /loop only, Saturday not included/.test(rows.join(' ')),
-      `the review keeps the forecast for the price actually charged; a big-show week forecasts only the scheduled loop towns (${rep.forecast?.price} vs ${chosen}; ${rows.length - 2} towns)`);
+    const att = await page.textContent('#price-attendance');
+    const towns = Object.keys((await saved(page)).forecast?.value?.towns ?? {});
+    check(rep.forecast?.price === chosen && rep.nights.find((n) => n.kind === 'loop').matches.length > 0 && !towns.includes('Harbor City') && towns.length === 4 && /Saturday aside/.test(att),
+      `the review keeps the forecast for the price actually charged; a big-show week forecasts only the scheduled loop towns (${rep.forecast?.price} vs ${chosen}; ${towns.join(', ')})`);
     await ctx.close();
   }
 

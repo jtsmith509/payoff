@@ -8,7 +8,7 @@ import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
   cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookingWarnings, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
-  type BookingWarning, type BoutForecast, type HeatForecast, type PriceForecast,
+  type BookingWarning, type BoutForecast, type HeatForecast,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
@@ -231,10 +231,6 @@ function h(tag: string, attrs: Record<string, unknown> = {}, ...kids: Child[]): 
 }
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 const price = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-/** Money in a forecast: "$12.3k" from $1,000 up, "$720" below. */
-const kDollars = (cents: number) => (Math.abs(cents) >= 100_000 ? `$${(cents / 100_000).toFixed(1)}k` : dollars(cents));
-/** A forecast range of money: "$11.9k–13.4k". */
-const moneyRange = (lo: number, hi: number) => (Math.round(lo / 100) === Math.round(hi / 100) ? kDollars(lo) : `${kDollars(lo)}–${kDollars(hi).replace('$', '')}`);
 const countRange = (lo: number, hi: number) => (lo === hi ? lo.toLocaleString('en-US') : `${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')}`);
 
 /**
@@ -245,29 +241,28 @@ const countRange = (lo: number, hi: number) => (lo === hi ? lo.toLocaleString('e
 function loopTowns(cal: OwnerView['calendar']): string[] {
   return game ? weekNights(cal).filter((n) => n.card === 'loop').map((n) => game!.world.towns[n.townIndex]!.id) : [];
 }
-function priceForecastPanel(v: OwnerView, chosen: number): HTMLElement {
+/** A choice of wrestlers in the Roster's look (D127 G3): a radio per row, with the portrait, name (his file), the office's grades and star power, then side, age and record. */
+function pickList(kind: 'hire' | 'release', none: string, entries: readonly OwnerRosterEntry[], chosen: string | null, pick: (id: string | null) => void, empty: string | null): HTMLElement {
+  return h('fieldset', { class: 'list pick-list', id: `${kind}-list`, 'aria-labelledby': `${kind}-label` },
+    h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}), h('span', {}), h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, ic('ring', 14)), h('span', { title: 'Talk' }, ic('mic', 14)), h('span', { title: 'Look' }, ic('eye', 14)), h('span', { title: 'Star power' }, ic('spark', 14))),
+    h('label', { class: 'item pick-row', for: `${kind}-none` }, h('div', { class: 'line' }, h('input', { type: 'radio', name: kind, id: `${kind}-none`, value: '', checked: chosen === null, onchange: () => pick(null) }), h('span', {}), h('b', {}, none))),
+    entries.map((r) => h('label', { class: 'item pick-row', for: `${kind}-${r.id}`, 'data-name': r.name ?? nameOf(r.id) },
+      h('div', { class: 'line' }, h('input', { type: 'radio', name: kind, id: `${kind}-${r.id}`, value: r.id, checked: chosen === r.id, onchange: () => pick(r.id) }),
+        face(r.id, 32), h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
+      h('p', { class: 'sub' }, [r.alignment ?? 'unsigned', r.age !== undefined ? `age ${r.age}` : null].filter(Boolean).join(' · '),
+        r.record ? [' · ', h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, RECORD_SHORT[r.record] ?? r.record)] : null))),
+    empty ? h('p', { class: 'note' }, empty) : null);
+}
+/**
+ * The week's expected attendance on the loop at a price (D127 G2): a range, with last week's crowd and price. The money
+ * is the player's to work out, so no gate or take is shown.
+ */
+function attendanceLine(v: OwnerView, chosen: number): string {
   const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
-  if (!f) return h('div', { class: 'form-sub', id: 'price-forecast' }, h('p', { class: 'note' }, 'The office has no books yet to forecast crowds from. It will after the first week\'s shows.'));
-  const now = chosen === v.ticketPrice ? f : priceForecast(v, v.ticketPrice, C, loopTowns(v.calendar))!;
-  const last = v.history.at(-1)?.shows.filter((s) => s.kind === 'loop') ?? [];
-  const lastCrowd = last.reduce((a, s) => a + s.attendance, 0), lastGate = last.reduce((a, s) => a + s.gate, 0);
-  const town = (id: string) => (game ? townIn(game.world, id) : id);
-  const order = new Map(last.map((s, k) => [s.townId, k]));
-  const rows = [...f.towns].sort((a, b) => (order.get(a.townId) ?? 99) - (order.get(b.townId) ?? 99));
-  return h('div', { class: 'form-sub', id: 'price-forecast' },
-    h('h3', {}, `What ${price(chosen)} should draw on the loop`),
-    h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
-      h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd (est.)'), h('th', { class: 'r hall' }, 'Hall'), h('th', { class: 'r' }, 'Gate (est.)')),
-      rows.map((t) => h('tr', {},
-        h('td', {}, town(t.townId), t.floorOnly ? h('span', { class: 'note' }, ' · sold out, so an uncertain floor') : null),
-        h('td', { class: 'r num' }, t.floorOnly ? `${t.low.toLocaleString('en-US')}+` : countRange(t.low, t.high), t.high >= t.capacity && !t.floorOnly ? h('span', { class: 'note full-note', title: 'The top of the range fills the hall' }, ' full') : null),
-        h('td', { class: 'r num note hall' }, t.capacity.toLocaleString('en-US')),
-        h('td', { class: 'r num' }, t.floorOnly ? `${kDollars(t.low * chosen)}+` : moneyRange(t.low * chosen, t.high * chosen)))),
-      h('tr', { class: 'total' }, h('td', {}, h('b', {}, 'Planning range'), v.calendar.isBigShowWeek ? h('span', { class: 'note' }, ' · loop only, Saturday not included') : null), h('td', { class: 'r num' }, h('b', {}, countRange(f.crowd.low, f.crowd.high))), h('td', { class: 'hall' }), h('td', { class: 'r num' }, h('b', {}, moneyRange(f.gate.low, f.gate.high)))))),
-    h('p', { class: 'num', id: 'price-take' }, `Take after payoffs and rent: ${moneyRange(f.take.low, f.take.high)}`,
-      chosen !== v.ticketPrice ? h('span', { class: 'note' }, ` · at the current ${price(v.ticketPrice)}: ${moneyRange(now.take.low, now.take.high)}`) : null),
-    h('p', { class: 'note num' }, `Last week at ${price(last[0]?.price ?? v.ticketPrice)}: ${lastCrowd.toLocaleString('en-US')} fans, ${dollars(lastGate)} at the gate. `,
-      `The office's read: about ±${Math.round(100 * f.spread)}%, from ${f.weeks} week${f.weeks === 1 ? '' : 's'} of books, assuming cards like recent ones. The planning range adds each town's range, so the week will usually land well inside it. A town that sold out gives only an uncertain floor: demand above its hall was never seen.`));
+  const last = v.history.at(-1)?.shows.filter((x) => x.kind === 'loop') ?? [];
+  const lastLine = last.length ? ` (last week ${last.reduce((a2, x) => a2 + x.attendance, 0).toLocaleString('en-US')} at ${price(last[0]!.price)})` : '';
+  if (!f) return 'The office has no books yet to estimate the crowd from.';
+  return `Expected attendance: about ${countRange(f.crowd.low, f.crowd.high)} on the loop${v.calendar.isBigShowWeek ? ', Saturday aside' : ''}${lastLine}.`;
 }
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
 const grade = (v: number) => letterBand(v);
@@ -659,7 +654,7 @@ function titleScreen(): HTMLElement[] {
     h('div', { class: 'cover' },
       h('p', { class: 'kicker' }, 'Official program · Beta'),
       h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
-      h('p', { class: 'tagline' }, 'Own the promotion. Book the cards. Make the night pay off.')),
+      h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
         h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: () => resume(saved) }, ic('play', 16), 'Continue'),
@@ -1296,25 +1291,18 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
   const numberField = (id: string, label: string, key: 'production' | 'promotion') => h('input', { type: 'number', id, min: 0, step: 500, value: Math.round(o[key]), 'aria-label': label,
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } });
-  const hired = o.hire ? v.pool.find((r) => r.id === o.hire) : undefined, released = o.release ? active.find((r) => r.id === o.release) : undefined;
   const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   return h('div', { class: 'stack' },
     h('p', { class: 'note' }, `Your shows have taken about ${dollars(gate4)} a week at the gate lately. The office's suggestions are filled in.`),
     h('div', { class: 'form' },
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
-        h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, ((f: PriceForecast | null) => (f ? `${price(x)} · gate ≈ ${kDollars(f.gate.mid)}` : price(x)))(priceForecast(v, x as Cents, C, loopTowns(v.calendar)))))),
-        h('span', { class: 'help num', id: 'price-now' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)),
-      priceForecastPanel(v, o.price),
-      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'hire' }, 'Sign a prospect'),
-        h('select', { id: 'hire', onchange: (e: Event) => set({ hire: (e.target as HTMLSelectElement).value || null }) },
-          h('option', { value: '', selected: o.hire === null }, 'Nobody this week'),
-          [...v.pool].sort((x, y) => estSum(y) - estSum(x)).map((r) => h('option', { value: r.id, selected: o.hire === r.id }, r.name ?? nameOf(r.id)))),
-        h('span', { class: 'help', id: 'hire-file' }, hired ? fileLine(hired) : `${v.pool.length} prospect${v.pool.length === 1 ? '' : 's'} waiting.`)),
-      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'release' }, 'Release a wrestler'),
-        h('select', { id: 'release', onchange: (e: Event) => set({ release: (e.target as HTMLSelectElement).value || null }) },
-          h('option', { value: '', selected: o.release === null }, 'Nobody'),
-          active.map((r) => h('option', { value: r.id, selected: o.release === r.id }, r.name ?? nameOf(r.id)))),
-        h('span', { class: 'help', id: 'release-file' }, released ? fileLine(released) : `${active.length} on the roster.`)),
+        h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
+        h('span', { class: 'help num', id: 'price-now' }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`))),
+      h('div', { class: 'form-row stacked' }, h('span', { class: 'label', id: 'hire-label' }, 'Sign a prospect'),
+        pickList('hire', 'Nobody this week', [...v.pool].sort((x, y) => estSum(y) - estSum(x)), o.hire, (id) => set({ hire: id }), v.pool.length ? null : 'No prospects are waiting.')),
+      h('div', { class: 'form-row stacked' }, h('span', { class: 'label', id: 'release-label' }, 'Release a wrestler'),
+        h('details', { class: 'pick-fold', open: o.release !== null }, h('summary', {}, o.release ? `Releasing ${nameOf(o.release)}` : `Nobody · ${active.length} on the roster`),
+          pickList('release', 'Nobody', [...active].sort((x, y) => y.starPower - x.starPower), o.release, (id) => set({ release: id }), null))),
       budgetWeek ? [
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
           h('p', { class: 'note' }, p.eventBudget ? 'Paid now, spent on the tentpole in week 51.' : `Paid now, spent on the tentpole in week 51. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
@@ -2092,16 +2080,11 @@ function weekReview(r: WeekReport): HTMLElement {
   // Takeaways, most useful first, each pointing at a decision. A price change is suggested only when the office's own
   // forecast for this week says it would take more.
   const takeaways: Array<{ text: string; go?: { label: string; to: string } }> = [];
-  const v = lastOwnerView && lastOwnerView.calendar.week === g.world.week + 1 ? lastOwnerView : null;
-  if (v) {
-    const step = Math.round(C.PRICE_STEP * 100);
-    const at = (p: number) => (isValidPrice(p as Cents, C) ? priceForecast(v, p as Cents, C, loopTowns(v.calendar)) : null);
-    const here = at(v.ticketPrice), up = at(v.ticketPrice + step), down = at(v.ticketPrice - step);
-    const soldOut = loop.filter((n) => n.attendance >= n.capacity);
-    const thin = loop.filter((n) => n.capacity > 0 && n.attendance / n.capacity < 1 / 3);
-    if (here && up && up.take.mid > here.take.mid) takeaways.push({ text: `${soldOut.length ? `${soldOut.map((n) => n.town).join(' and ')} sold out. ` : ''}The office reckons ${price(v.ticketPrice + step)} would take about ${kDollars(up.take.mid - here.take.mid)} more this week across the loop.`, go: { label: 'Price table', to: 'price' } });
-    else if (here && down && down.take.mid > here.take.mid) takeaways.push({ text: `${thin.length ? `${thin.map((n) => n.town).join(', ')} ran under a third full. ` : ''}The office reckons ${price(v.ticketPrice - step)} would take about ${kDollars(down.take.mid - here.take.mid)} more this week across the loop.`, go: { label: 'Price table', to: 'price' } });
-    else if (soldOut.length) takeaways.push({ text: `${soldOut.map((n) => n.town).join(' and ')} sold out, but the office reckons the current price takes the most across the loop: the other towns would lose more than a raise gains.`, go: { label: 'Price table', to: 'price' } });
+  const soldOut = loop.filter((n) => n.attendance >= n.capacity);
+  const thin = loop.filter((n) => n.capacity > 0 && n.attendance / n.capacity < 1 / 3);
+  if (soldOut.length || thin.length) {
+    const bits = [soldOut.length ? `${soldOut.map((n) => n.town).join(' and ')} sold out, so demand there ran above the hall` : null, thin.length ? `${thin.map((n) => n.town).join(', ')} ran under a third full` : null].filter(Boolean);
+    takeaways.push({ text: `${bits.join('; ')}${r.forecast?.price ? ` at ${price(r.forecast.price)}` : ''}. The price is yours to weigh against the crowd.`, go: { label: 'Ticket price', to: 'price' } });
   }
   const long = rows.find((x) => x.b.long.length);
   if (long) takeaways.push({ text: `${long.b.a} vs ${long.b.b} ran long. Book them nearer the booker's ${long.f?.recommended ?? 'recommended'} minutes; the builder flags a length past their stamina.` });
