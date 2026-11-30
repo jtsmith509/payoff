@@ -306,7 +306,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#cal-back');
     await page.click('#tab-feuds');
     const at47 = await page.textContent('aside');
-    check(/(Eligible|Ready by December)/.test(at47), 'week 47: the Feuds file leads with which feuds can reach December');
+    check(/Harbor City Winter Classic · week 51/.test(at47) && /Booker: /.test(at47) && !/No read yet/.test(at47), 'week 47: the Feuds file leads with the Winter Classic\'s candidates and a plan for each feud');
     await ctx.close();
   }
   {
@@ -317,7 +317,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const items = await page.$$eval('aside .item', (els) => els.map((e) => e.textContent));
     const row = items.find((t) => /Grim Spectre vs \S+ Mike Zeller|Mike Zeller vs The Grim Spectre/.test(t)) ?? '';
-    check(/^Eligible this Saturday · 2\d completed weeks/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
+    check(/2\d wk built/.test(row) && /Booker: .*(Winter Classic)/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('aside .item', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t)) ?? '';
     check(/Real name Otis Jansen/.test(roster), `week 51, territory 24: the Roster file bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
@@ -991,7 +991,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#play-go');
     await page.waitForSelector('#recap');
     await page.click('#tab-feuds');
-    const side = await page.$$eval('aside .feud-list .item:has(.feud-bars)', (els) => els.map((e) => ({ bars: e.querySelectorAll('.bar').length, chip: !!e.querySelector('.fresh') })));
+    const side = await page.$$eval('aside .feud-list .feud-plan', (els) => els.map((e) => ({ bars: e.querySelectorAll('.ftl-wk').length > 0 ? 2 : 0, chip: !!e.querySelector('.fp-plan') })));
     await page.click('#open-feuds-board');
     await page.waitForSelector('#feuds-board');
     const all = await page.textContent('#feuds-board-count');
@@ -1000,7 +1000,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const statuses = await page.$$eval('#feuds-board tbody tr', (rs) => rs.map((r) => r.textContent));
     await page.click('#feuds-board-chip-now');
     await page.click('#feuds-board-sort-weeks');
-    const weeks = await page.$$eval('#feuds-board tbody tr', (rs) => rs.map((r) => Number((r.textContent.match(/(\d+) wk/) ?? [])[1])));
+    const weeks = await page.$$eval('#feuds-board tbody tr', (rs) => rs.map((r) => Number(([...r.querySelectorAll('td')].map((t) => t.textContent.trim()).find((t) => /^\d+ wk$/.test(t)) ?? '').replace(' wk', ''))));
     const sortedDesc = weeks.every((x, k) => k === 0 || weeks[k - 1] >= x);
     await page.keyboard.press('Escape');
     await page.click('#open-feuds-board');
@@ -1168,6 +1168,31 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /heat|ends the feud/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /heat \d\.\d\d → \d\.\d\d/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
+    await ctx.close();
+  }
+
+  // 30. The Feuds tab plans to December (D130): the Winter Classic's candidates; each feud's weeks to the Classic with its
+  // big shows, where it can end and where it's stale; the booker's plan in one line. Hard keeps the plan, without heat.
+  // The loop card has no banner.
+  for (const lvl of ['standard', 'hard']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click(`label[for="difficulty-${lvl}"]`);
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 4 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-feuds');
+    const strip = await page.textContent('#classic-strip');
+    const feuds = await page.$$eval('.feud-plan', (els) => els.map((e) => ({ weeks: [...e.querySelectorAll('.ftl-num')].map((x) => x.textContent), bars: e.querySelectorAll('.ftl-bar i').length, classic: !!e.querySelector('.ftl-wk.classic'), plan: e.querySelector('.fp-plan').textContent })));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#loop-card', { timeout: 60000 });
+    const banner = !!(await page.$('#loop-card .event-banner'));
+    const base = /Harbor City Winter Classic · week 51/.test(strip) && feuds.length > 0 && feuds.every((f) => f.weeks.at(-1) === '51' && f.classic && /^Booker: \S/.test(f.plan) && !/No read yet/.test(f.plan)) && !banner && errors.length === 0;
+    if (lvl === 'hard') check(base && feuds.every((f) => f.bars === 0 && !/heat about \d/.test(f.plan)) && !/heat \d/.test(strip), `Hard: the Feuds plan keeps the timeline and the booker's plan, without projected heat (${feuds[0].plan.slice(0, 80)})`);
+    else check(base && feuds.every((f) => f.bars === f.weeks.length) && feuds.some((f) => /Save it for the Winter Classic|Blow it off at|Past its peak|Ready to end from/.test(f.plan)), `the Feuds tab plans each feud to the Winter Classic; the loop card has no banner (${strip.replace(/\s+/g, ' ').slice(0, 90)} | ${feuds[0].plan.slice(0, 80)})`);
     await ctx.close();
   }
 

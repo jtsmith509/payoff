@@ -1,4 +1,6 @@
-import type { EstimateBook } from '../core/belief';
+import { estimateIndex, estimateKey, estimateValue, type EstimateBook } from '../core/belief';
+import type { World } from '../model/world';
+import { calendarWeek } from '../sim/calendar';
 import { clamp } from '../core/numeric';
 import type { Alignment, BookerGrades, OwnerArchetype, OwnerGrades, Relationship, WeekRecord, WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
@@ -110,4 +112,36 @@ export function estimateHeatBase(book: EstimateBook, booker: string, r: Pick<Rel
   if (!r.heat) throw new Error('estimateHeatBase: not a wrestler pair');
   const e = book.record(booker, `${r.a}&${r.b}`, 'heatBase').e;
   return Math.max(1.0001, r.heat.base + e * 0.08 * (1.1 - clamp(matchMaking, 0, 100) / 100));
+}
+
+/**
+ * The booker's view as it stands between weeks (D130), rebuilt from the estimate records already in the world: no
+ * record is added and nothing is drawn. A wrestler or pair the booker has no record for yet is left out. Read-only; for
+ * the page's planning when no week's decision has handed it a view.
+ */
+export function bookerViewOf(world: World): BookerView | null {
+  const p = world.promotion;
+  if (!p) return null;
+  const idx = estimateIndex(world.estimates);
+  const bookerId = p.staff.booker.id, g = p.staff.booker.grades, skill = g.talentEvaluation / 100;
+  const cal = calendarWeek(world.week + 1);
+  const roster: BookerRosterEntry[] = [];
+  for (const id of [...p.roster].sort()) {
+    const x = world.wrestlers[id];
+    if (!x || x.status !== 'active') continue;
+    const est: Partial<Record<(typeof GRADES)[number], number>> = {};
+    for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
+    if (GRADES.some((gr) => est[gr] === undefined)) continue;
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates });
+  }
+  const here = new Set(roster.map((r) => r.id));
+  const pairs = new Map<string, BookerPair>();
+  for (const r of world.relationships) {
+    if (!r.heat || !here.has(r.a) || !here.has(r.b)) continue;
+    const rec = idx.get(estimateKey(bookerId, `${r.a}&${r.b}`, 'heatBase'));
+    if (!rec) continue;
+    const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
+    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program });
+  }
+  return { calendar: cal, roster, pairs, booker: g };
 }
