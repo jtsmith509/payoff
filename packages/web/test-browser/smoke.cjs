@@ -76,6 +76,13 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await newRun(page);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     check(/budget/.test(await title(page)), 'week 40 opens with the office and the December budget');
+    // D128 H1: the takeover introduces the promotion; the masthead carries its crest and name.
+    const intro = await page.textContent('#intro');
+    const head = await page.textContent('.masthead .brand');
+    check(/You've taken over Harbor City Wrestling/.test(intro) && /since 1946/.test(intro) && /Winter Classic/.test(intro) && /HCW/.test(head) && /Harbor City Wrestling/.test(head),
+      `the takeover introduces Harbor City Wrestling and the Winter Classic; the masthead shows HCW (${head.trim()})`);
+    await page.click('#intro-close');
+    check(!(await page.$('#intro')), 'the introduction can be dismissed');
     await page.fill('#prod', '3000');
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
@@ -246,7 +253,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 47);
     const cal = await page.textContent('aside');
-    check(/Week 47/.test(cal) && /the tentpole/.test(cal), 'the Calendar is the first file, with the big shows and the tentpole');
+    check(/Week 47/.test(cal) && /Winter Classic/.test(cal), 'the Calendar is the first file, with the big shows and the Winter Classic');
     await page.click('#tab-feuds');
     const at47 = await page.textContent('aside');
     check(/(Eligible|Ready by December)/.test(at47), 'week 47: the Feuds file leads with which feuds can reach December');
@@ -366,7 +373,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await page.waitForTimeout(400); // let the desk's entrance animation finish
     // With the builder showing, its own bar is the sticky one; the approval bar sits in the flow (D126 F6).
     const bar = await page.$eval('.builder-bar', (el) => { const r = el.getBoundingClientRect(); return { pos: window.getComputedStyle(el).position, bottom: Math.round(r.bottom), approval: window.getComputedStyle(document.getElementById('card-actions')).position }; });
-    check(bar.approval === 'static' && filesShown && /Tentpole (\d+\/130|building)/.test(tabText) && bigFirst && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
+    check(bar.approval === 'static' && filesShown && /Winter Classic (\d+\/130|building)/.test(tabText) && bigFirst && loopVisible && bigHidden && swapped && bar.pos === 'sticky' && bar.bottom <= 844,
       `phone: the header's next show opens the Calendar in Files; the tentpole card has its own tab; Approve stays in reach (${tabText.trim()}, ${JSON.stringify(bar)})`);
     await ctx.close();
   }

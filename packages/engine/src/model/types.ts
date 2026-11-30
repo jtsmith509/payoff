@@ -5,6 +5,7 @@
  * estimates and AI views are added in steps 3, 4 and 8.
  */
 import type { Cents } from '../core/money';
+import type { PromotionProfile } from '../gen/identity';
 
 export type Alignment = 'face' | 'heel';
 export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
@@ -166,6 +167,8 @@ export interface Promotion {
   readonly eventBudget: EventBudget | null;
   /** The most recent tentpole's crowd, for the owner's next budget (a sellout needs no more ads) [override O104]. */
   readonly lastTentpole: { readonly year: number; readonly attendance: number; readonly capacity: number } | null;
+  /** Who the promotion is (D128 H1): descriptive only. Absent in worlds made before it; `promotionProfile` defaults it. */
+  readonly profile?: PromotionProfile;
 }
 
 /** The owner's December event budget (D98, D109) [override O103]: paid when committed, spent on the tentpole. */
