@@ -2206,3 +2206,9 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - The finale asks: "How did that feel? Send what worked, what confused you, and whether you'd play again". Its mail link's subject names the run, for example "Payoff feedback: territory 2, Normal, won". The subject carries only the territory, the level and the result, and nothing is sent unless the player sends it.
 - Mail links are ordinary navigation, so the site's content policy allows them.
 - *Tests:* check 45 checks the title's link, and check 36 the finale's. Browser checks 165 → 166.
+
+**I149. The playtest is served by a Cloudflare Worker, not Pages.** The designer's first deploy created a Worker, `payoff.jtsmith509.workers.dev`, from the dashboard's "Hello world" starter: Cloudflare now defaults new sites to Workers. Rather than start over on Pages, the Worker serves the site.
+- `wrangler.jsonc` at the root names the Worker `payoff` and gives it one job: serve `packages/web/dist/site` as static assets, with its `_headers`. A Wrangler dry run reads both files.
+- Workers Builds connects the Worker to the repository. It builds with `pnpm install --frozen-lockfile && pnpm build:web`, then deploys with `npx wrangler deploy`.
+- Access is one click on the Worker: Settings → Domains & Routes → Enable Cloudflare Access, for both workers.dev and preview addresses. Its policy allows the testers' emails, and requires the one-time PIN login.
+- `docs/HOSTING.md` is rewritten for this route. I147's Pages steps no longer apply; the build output and its headers are the same.
