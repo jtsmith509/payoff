@@ -7,8 +7,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, boutsToMatches, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
-  type BoutForecast, type HeatForecast,
+  cardMinutes, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, boutsToMatches, priceForecast, buildProblem, cardSizes, completeCard, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  type BoutForecast, type HeatForecast, type PriceForecast,
   type AssistCard, type BookerView, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
 } from '@payoff/engine';
@@ -219,6 +219,41 @@ function h(tag: string, attrs: Record<string, unknown> = {}, ...kids: Child[]): 
 }
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`;
 const price = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+/** Money in a forecast: "$12.3k" from $1,000 up, "$720" below. */
+const kDollars = (cents: number) => (Math.abs(cents) >= 100_000 ? `$${(cents / 100_000).toFixed(1)}k` : dollars(cents));
+/** A forecast range of money: "$11.9k–13.4k". */
+const moneyRange = (lo: number, hi: number) => (Math.round(lo / 100) === Math.round(hi / 100) ? kDollars(lo) : `${kDollars(lo)}–${kDollars(hi).replace('$', '')}`);
+const countRange = (lo: number, hi: number) => (lo === hi ? lo.toLocaleString('en-US') : `${lo.toLocaleString('en-US')}–${hi.toLocaleString('en-US')}`);
+
+/**
+ * The office's ticket-price forecast for the chosen price (D125 E1): each loop town's expected crowd and gate as a range,
+ * the week's totals and take, against the current price and last week's books.
+ */
+function priceForecastPanel(v: OwnerView, chosen: number): HTMLElement {
+  const f = priceForecast(v, chosen as Cents, C);
+  if (!f) return h('div', { class: 'form-sub', id: 'price-forecast' }, h('p', { class: 'note' }, 'The office has no books yet to forecast crowds from. It will after the first week\'s shows.'));
+  const now = chosen === v.ticketPrice ? f : priceForecast(v, v.ticketPrice, C)!;
+  const last = v.history.at(-1)?.shows.filter((s) => s.kind === 'loop') ?? [];
+  const lastCrowd = last.reduce((a, s) => a + s.attendance, 0), lastGate = last.reduce((a, s) => a + s.gate, 0);
+  const town = (id: string) => (game ? townIn(game.world, id) : id);
+  const order = new Map(last.map((s, k) => [s.townId, k]));
+  const rows = [...f.towns].sort((a, b) => (order.get(a.townId) ?? 99) - (order.get(b.townId) ?? 99));
+  return h('div', { class: 'form-sub', id: 'price-forecast' },
+    h('h3', {}, `What ${price(chosen)} should draw on the loop`),
+    h('div', { class: 'scroll' }, h('table', { class: 'forecast-table' },
+      h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd (est.)'), h('th', { class: 'r' }, 'Hall'), h('th', { class: 'r' }, 'Gate (est.)')),
+      rows.map((t) => h('tr', {},
+        h('td', {}, town(t.townId), t.floorOnly ? h('span', { class: 'note' }, ' · sold out') : null),
+        h('td', { class: 'r num' }, t.floorOnly ? `${t.low.toLocaleString('en-US')}+` : countRange(t.low, t.high), t.high >= t.capacity && !t.floorOnly ? h('span', { class: 'note', title: 'The top of the range fills the hall' }, ' full') : null),
+        h('td', { class: 'r num note' }, t.capacity.toLocaleString('en-US')),
+        h('td', { class: 'r num' }, t.floorOnly ? `${kDollars(t.low * chosen)}+` : moneyRange(t.low * chosen, t.high * chosen)))),
+      h('tr', { class: 'total' }, h('td', {}, h('b', {}, 'The week')), h('td', { class: 'r num' }, h('b', {}, countRange(f.crowd.low, f.crowd.high))), h('td', {}), h('td', { class: 'r num' }, h('b', {}, moneyRange(f.gate.low, f.gate.high)))))),
+    h('p', { class: 'num', id: 'price-take' }, `Take after payoffs and rent: ${moneyRange(f.take.low, f.take.high)}`,
+      chosen !== v.ticketPrice ? h('span', { class: 'note' }, ` · at the current ${price(v.ticketPrice)}: ${moneyRange(now.take.low, now.take.high)}`) : null),
+    h('p', { class: 'note num' }, `Last week at ${price(last[0]?.price ?? v.ticketPrice)}: ${lastCrowd.toLocaleString('en-US')} fans, ${dollars(lastGate)} at the gate. `,
+      `The office's read: about ±${Math.round(100 * f.spread)}%, from ${f.weeks} week${f.weeks === 1 ? '' : 's'} of books, assuming cards like recent ones. A town that sold out shows only what it's sure of.`,
+      v.calendar.isBigShowWeek ? ' Saturday\'s show isn\'t included.' : ''));
+}
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
 const grade = (v: number) => letterBand(v);
 const starText = (s: number | null) => (s === null ? 'unrated' : `${s.toFixed(2).replace(/\.?0+$/, '')}★`);
@@ -1180,8 +1215,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     h('p', { class: 'note' }, `Your shows have taken about ${dollars(gate4)} a week at the gate lately. The office's suggestions are filled in.`),
     h('div', { class: 'form' },
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
-        h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
+        h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, ((f: PriceForecast | null) => (f ? `${price(x)} · gate ≈ ${kDollars(f.gate.mid)}` : price(x)))(priceForecast(v, x as Cents, C))))),
         h('span', { class: 'help num', id: 'price-now' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)),
+      priceForecastPanel(v, o.price),
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'hire' }, 'Sign a prospect'),
         h('select', { id: 'hire', onchange: (e: Event) => set({ hire: (e.target as HTMLSelectElement).value || null }) },
           h('option', { value: '', selected: o.hire === null }, 'Nobody this week'),

@@ -198,6 +198,11 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .form-row select, .form-row input[type="number"] { width: 100%; }
 .form-row .help { font-size: 13px; color: var(--muted); }
 .form-sub { padding: 14px 0 4px; display: grid; gap: 2px; }
+.forecast-table td, .forecast-table th { padding: 5px 8px; }
+.forecast-table td.num { white-space: nowrap; }
+@media (max-width: 520px) { .forecast-table td, .forecast-table th { padding: 5px 4px; font-size: 12.5px; } }
+.forecast-table tr.total td { border-top: 1px solid var(--line-2); }
+#price-forecast h3 { font-size: 14.5px; margin-bottom: 4px; }
 .form-total { font-weight: 600; }
 .form-actions { padding-top: 12px; }
 @media (max-width: 640px) { .form-row { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

@@ -332,7 +332,7 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     check(widths.every((x) => x <= 390), `the Office fits a 390 px phone in weeks 40 and 41 (${widths.join(', ')} px)`);
     check(Number(ran) === 41 && !!(await page.$('#results-summary')), `Approve and run plays the week and shows last week's summary above the desk (week ${ran})`);
     if (await page.$('#price')) {
-      const options = await page.$$eval('#price option', (os) => os.map((o) => ({ v: o.value, t: o.textContent, s: o.selected })));
+      const options = await page.$$eval('#price option', (os) => os.map((o) => ({ v: o.value, t: o.textContent.split(' · ')[0], s: o.selected })));
       const pick = options.find((o) => !o.s);
       await page.selectOption('#price', pick.v);
       const two = !!(await page.$('#keep-delegate')) && /Use the office/.test(await page.textContent('#accept-rest'));
@@ -761,6 +761,28 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     check(/Use the booker's loop card and run/.test(label) && /est\. [\d.–]+★/.test(meta) && /heat [\d.]+ → [\d.]+/.test(meta) && /best bout about [\d.]+★ · average about [\d.]+★/.test(cardFc)
       && /long for this pair \(he'd book \d+\)/.test(flagged) && ranLong.some((t) => /Ran long: this pair tired after about \d+ minutes/.test(t)) && errors.length === 0,
       `the lineup forecasts each bout; a main event booked far past the pair's stamina is flagged, then named as running long in the results (${meta.trim()} | ${flagged.trim().slice(-40)} | ${ranLong[0] ?? 'none'})`);
+    await ctx.close();
+  }
+
+  // 22. The ticket-price forecast (D125 E1): from the scenario's opening books on, each price shows its expected gate,
+  // and the table follows the chosen price, town by town, with the week's total, the take and the office's read.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 3);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const first = await page.textContent('#price-forecast');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const opts = await page.$$eval('#price option', (os) => os.map((o) => o.textContent));
+    const before = await page.$$eval('#price-forecast tr', (rs) => rs.length);
+    const cheap = await page.textContent('#price-forecast h3');
+    await page.selectOption('#price', { index: opts.length - 1 });
+    const dear = await page.textContent('#price-forecast h3');
+    const take = await page.textContent('#price-take');
+    const read = await page.textContent('#price-forecast');
+    check(/should draw on the loop/.test(first) && opts.every((o) => /^\$\d\.\d\d · gate ≈ \$[\d.,]+k?$/.test(o)) && before >= 7 && cheap !== dear && /Take after payoffs and rent: \$[\d.]+k?–[\d.]+k? · at the current/.test(take)
+      && /The office's read: about ±\d+%, from \d weeks? of books/.test(read) && errors.length === 0,
+      `the price forecast labels each price with its gate and follows the chosen price town by town (${opts[0]} … ${opts.at(-1)} | ${take.trim()})`);
     await ctx.close();
   }
 
