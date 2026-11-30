@@ -909,6 +909,53 @@ const loopBouts = async (page) => (await page.$$eval('[id^="loop-"][id$="-minute
     await ctx.close();
   }
 
+  // 24. The Feuds and Roster boards (D125 E3, E4): sortable by header, filter chips with a count, a remembered sort, and
+  // the sidebar's compact lists with bars, chips and a sort menu.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 7);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', { index: 6 });
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-feuds');
+    const side = await page.$$eval('aside .feud-list .item', (els) => els.map((e) => ({ bars: e.querySelectorAll('.bar').length, chip: !!e.querySelector('.fresh') })));
+    await page.click('#open-feuds-board');
+    await page.waitForSelector('#feuds-board');
+    const all = await page.textContent('#feuds-board-count');
+    await page.click('#feuds-board-chip-now');
+    const now = await page.textContent('#feuds-board-count');
+    const statuses = await page.$$eval('#feuds-board tbody tr', (rs) => rs.map((r) => r.textContent));
+    await page.click('#feuds-board-chip-now');
+    await page.click('#feuds-board-sort-weeks');
+    const weeks = await page.$$eval('#feuds-board tbody tr', (rs) => rs.map((r) => Number((r.textContent.match(/(\d+) wk/) ?? [])[1])));
+    const sortedDesc = weeks.every((x, k) => k === 0 || weeks[k - 1] >= x);
+    await page.keyboard.press('Escape');
+    await page.click('#open-feuds-board');
+    const kept = await page.getAttribute('#feuds-board th[aria-sort]', 'aria-sort').catch(() => null);
+    const keptCol = await page.textContent('#feuds-board th[aria-sort]').catch(() => '');
+    check(side.length > 0 && side.every((x) => x.bars === 2 && x.chip) && /^(\d+) of \1$/.test(all) && statuses.every((t) => /Can end now/.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
+      `the Feuds board sorts by any column, filters by status with a count, and remembers its sort; the sidebar shows bars and chips (${all} → ${now}; weeks ${weeks.join(',')})`);
+    await page.keyboard.press('Escape');
+    await page.click('#tab-roster');
+    await page.selectOption('#roster-sort', 'name');
+    const names = await page.$$eval('aside .roster .item b', (els) => els.map((e) => e.textContent));
+    const byName = names.length > 3 && names.every((x, k) => k === 0 || names[k - 1] <= x);
+    await page.click('#open-roster-board');
+    await page.waitForSelector('#roster-board');
+    const total = await page.textContent('#roster-board-count');
+    await page.click('#roster-board-chip-face');
+    const faces = await page.textContent('#roster-board-count');
+    await page.click('#roster-board-chip-heel');
+    const both = await page.textContent('#roster-board-count');
+    await page.fill('#roster-board-search', 'zeller');
+    const found = await page.$$eval('#roster-board tbody tr', (rs) => rs.map((r) => r.textContent));
+    check(byName && /^(\d+) of \1$/.test(total) && faces !== total && both === total && found.length === 1 && /Doctor Zeller/.test(found[0]) && errors.length === 0,
+      `the Roster board filters by side (either side widens), searches real and ring names, and counts (${total} → ${faces} → ${both}; ${found.length} found)`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
