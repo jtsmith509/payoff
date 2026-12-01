@@ -1,4 +1,5 @@
 import type { Constants } from '@payoff/constants';
+import { chargeFor, openAllowance } from '../econ/allowance';
 import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
@@ -312,6 +313,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
     });
   };
+  const allowance0 = openAllowance(promo0.allowance, cal.week);
+  let allowance = allowance0;
   const ownerView: OwnerView = Object.freeze({
     calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
     payoffPct: payoffPctOf(payoffDialForArchetype(promo0.staff.owner.archetype), c),
@@ -319,6 +322,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pool: Object.freeze(talentPool.map((e) => ownerEntry(e.id))),
     history: world.history,
     lastTentpole: promo0.lastTentpole,
+    // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
+    ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),
   });
   /**
    * The owner answers a broken finish at the start of the week after it [overrides O69, O94], from what his inbox
@@ -462,10 +467,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   if (decisions.hire !== null) {
     const id = decisions.hire;
     if (!talentPool.some((e) => e.id === id) || !wrestlers[id]) throw new DecisionRejected('owner', 'owner', `tick: the owner can't hire ${id}: not in the talent pool`);
+    // While the opening allowance lasts (D135), a signing draws its tier's charge from it, and can't overdraw it.
+    const charge = allowance ? chargeFor(w(id), allowance) : null;
+    if (allowance && charge !== null && charge > allowance.left) throw new DecisionRejected('owner', 'owner', `tick: signing ${id} charges ${charge}¢ against an allowance with ${allowance.left}¢ left`);
+    if (allowance && charge !== null) allowance = Object.freeze({ ...allowance, left: cents(allowance.left - charge) });
     w(id).status = 'active';
     roster = [...roster, id].sort(byId);
     talentPool = talentPool.filter((e) => e.id !== id);
-    emit('hire', null, [ownerId, id], { wrestlerId: id });
+    emit('hire', null, [ownerId, id], { wrestlerId: id, ...(charge !== null ? { charge } : {}) });
   }
   // Turns (D128 H4) [override O108]: the owner's, on this week's cards; one per wrestler per TURN_COOLDOWN_WEEKS.
   const turns = decisions.turns ?? [];
@@ -1139,7 +1148,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const promotion: Promotion = { ...promo0, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole };
+  const { allowance: _spent, ...promoRest } = promo0;
+  // The allowance carries into next week only while its weeks last (D135); outside the sandbox there is none.
+  const allowanceNext = openAllowance(allowance, cal.week + 1);
+  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}) };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);

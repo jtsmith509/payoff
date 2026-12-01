@@ -18,6 +18,7 @@ import { replay } from './replay';
 import { createInterface } from 'node:readline/promises';
 import { parseChoice, runIncident, type Decide } from './incident';
 import { runHarness } from './harness';
+import { runDraftHarness } from './draft-harness';
 
 function arg(args: readonly string[], name: string): string | undefined {
   const i = args.indexOf(`--${name}`);
@@ -83,6 +84,14 @@ function main(argv: readonly string[]): number | Promise<number> {
     return 0;
   }
   if (cmd === 'harness') return harness(args_(argv));
+  if (cmd === 'draft') {
+    const rest = args_(argv);
+    const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-50');
+    const out = arg(rest, 'out') ?? 'out/draft';
+    const { report } = runDraftHarness(seeds, out);
+    console.log(report);
+    return 0;
+  }
   if (cmd === 'incident') {
     // --choose / --then: the first and (after "verify") the second decision; without them, a prompt on a terminal, else the AI owner.
     const specs = [arg(args, 'choose'), arg(args, 'then')];
@@ -114,7 +123,7 @@ function main(argv: readonly string[]): number | Promise<number> {
     else console.log(`replay of week ${week}: reconstructed; no comparison failed, but not everything could be checked (see above) → ${files}`);
     return r.ok ? 0 : 1;
   }
-  console.error('usage:\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
+  console.error('usage:\n  sim draft --seeds 1-50 [--out out/draft]\n  sim harness --seeds 1-100 [--years 30] [--workers N] [--fixed-price-seeds 1-20] [--rerun KEY=VALUE ...] [--rerun-seeds 1-20] [--out out/harness]\n  sim run --seed N | --seeds 1-10 [--years 30] [--mode full|summary] [--out out]\n  sim replay --dir <run dir> --week W\n  sim incident [--seed 7] [--week 104] [--choose fire|suspend:N|angle|right|verify|none|ai (combine with +)] [--then …]');
   return 2;
 }
 

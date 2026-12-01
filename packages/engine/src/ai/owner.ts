@@ -182,7 +182,10 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   return { ...rosterMoves(view, c, ticketPrice, recent, buffer), ...(eventBudget ? { eventBudget } : {}) };
 }
 
-function rosterMoves(view: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
+function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
+  // While the sandbox's opening allowance lasts (D135), he looks only at prospects it can still pay for.
+  const al = view0.allowance;
+  const view: OwnerView = al ? { ...view0, pool: view0.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view0;
   const forecast = view.cash + 4 * mean(recent.map(recurringNet));
   const active = view.roster.filter((r) => r.status === 'active');
   const losing = mean(recent.map(recurringNet)) < 0;

@@ -48,9 +48,9 @@ export function droppedNotice(d: Dropped): string {
 export interface SaveIdentity { readonly engine: string; readonly compatible: readonly string[]; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioIds: readonly string[] }
 /**
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
- * what the simulation does keeps them off the rebuild path. Empty while the engine is the version that made them.
+ * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = [];
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);

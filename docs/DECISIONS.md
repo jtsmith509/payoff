@@ -2324,3 +2324,43 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:*
   - Web: 10 new, for the registry and dates, the fixture loading unchanged and with a compatible engine, an unknown scenario, the year fields' validation, the year's facts, closing a year, the archive, and a real year that the office plays to week 52.
   - Browser checks: the whole suite, unchanged.
+
+**I154. D135 S2 built: the draft in the engine, the opening allowance, and the balance harness.** Engine 0.18.0. Every existing run is unchanged. Road to December and stock worlds, and their events, hash the same as 0.17.1's over a full year on six and two seeds, so 0.17.1 saves are declared compatible and load as they are.
+- *The pool* (`generateDraftPool`, `packages/engine/src/gen/draft.ts`):
+  - staff and 28 candidates, drawn in `generateWorld`'s order and streams; debut alignments across the whole pool; each fast-forwarded and given a ring name;
+  - everything about a candidate is frozen before any pick: id, name, grades, Star Power, tier and charge;
+  - Star Power is O9's formula, ranked across the whole pool. The warm-up's reference is a fixed, balanced 14 (every other candidate by card rank). It is never the picks, so no pick changes anyone's Star Power, and a strong class doesn't inflate itself. The plan asked to compare this reference with the top 14; I used the balanced one only. The harness's Prestige gate (below) is where a skewed reference would show.
+  - a fingerprint (the candidates hashed, with `DRAFT_POOL_VERSION`) lets a saved draft check that its seed still names the same people.
+- *Tiers and the allowance:*
+  - by card rank across the pool: the top 6 are stars ($5,000), the next 12 regulars ($2,500), the last 10 prospects ($1,000);
+  - the opening allowance is $35,000, so Booker's 14 (3 stars, 6 regulars, 5 prospects) uses it all, and a star-heavy 12 (5 stars) or a deep 16 also fits;
+  - the draft's numbers live in the engine's `DRAFT`, not in the pinned constants, so adding the sandbox leaves Road to December's rules, and its saves' constants hash, as they were.
+- *The world from picks* (`createDraftWorld`):
+  - the picks must be in the pool, with no repeats, 10–18 of them, within the allowance (`draftProblem`); they become the roster;
+  - the promotion carries the allowance they left (`Promotion.allowance`) through week 8;
+  - relationships, outside offices and ties are drawn as in `generateWorld`;
+  - the booker's estimates of the roster and every pair are drawn up front, so his view is full at week 0 (14 wrestlers and 91 pairs for Booker's picks);
+  - the undrafted go to the talent pool and leave one by one, best first, from week 6 to week 16, through the pool's own expiry rule.
+- *Early signings:*
+  - through week 8 a signing charges its tier against what's left and can't overdraw it (the tick refuses it), so drafting cheap and signing a star in week 1 costs what drafting him would have;
+  - the office sees what's left and each prospect's charge (`OwnerView.allowance`), and considers only those it can pay for;
+  - the allowance is dropped after its weeks;
+  - new arrivals are tiered by the pool's cuts.
+- *The office's drafts* (`officeDraft`): Booker's picks (balanced 14), a star-heavy 12, a depth-first 16 and a weak 10 (the cheapest prospects). All are legal by construction.
+- *The harness:* `pnpm sim draft --seeds 1-50 [--out out/draft]` drafts each seed four ways, plays each 52 weeks with the AI office beside the paired stock world on the same seed, and writes `draft.csv` and `draft-report.md`. 200 held-out seeds (1001–1200) are in `docs/SANDBOX-DRAFT-REPORT.md`, and every gate for Booker's picks passes:
+
+  | Measure | Gate | 50 seeds (1–50) | 200 held-out seeds |
+  |---|---|---|---|
+  | Folds | at most 2% | 0% | 0% |
+  | Median closing cash | at least $100,000 | $141,656 | $139,214 |
+  | 10th percentile of the lowest in-season cash | at least $25,000 | $76,881 | $73,657 |
+  | Median Prestige, against the paired stock run | at least 90% | 103% | 108% |
+
+  - **The other drafts** on the held-out seeds:
+    - the star-heavy 12 and the deep 16 are about as safe;
+    - the weak 10 folds 9 times in 200 (4.5%), with a median closing cash of $90,223 and Prestige of 499. It is a bad start that's usually recoverable, as the plan asked; it isn't gated.
+  - **Also tracked:** emergency cards (1 in 200 years for Booker's picks), and January losses (a median of −$2,997 over the first four weeks, against the stock run's −$3,879).
+- *Tests:*
+  - Engine: 13. The pool is deterministic and tiered. A tampered pool is refused. The picks only partition it. Star Power is independent of the picks. The allowance is what the picks left. The booker's view is full at week 0. The undrafted leave on schedule, as the week rules agree. Illegal drafts are refused. Every office strategy is legal at its size. Early signings are charged, refused when over and dropped after week 8. The office sees, and keeps to, what it can pay for. A stock world has no allowance.
+  - CLI: 2 for the harness (deterministic paired runs, and the gates).
+  - Web: 1 for the live build loading the 0.17.1 fixture as it is.

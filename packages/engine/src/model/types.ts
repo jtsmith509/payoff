@@ -171,6 +171,22 @@ export interface Promotion {
   readonly lastTentpole: { readonly year: number; readonly attendance: number; readonly capacity: number } | null;
   /** Who the promotion is (D128 H1): descriptive only. Absent in worlds made before it; `promotionProfile` defaults it. */
   readonly profile?: PromotionProfile;
+  /**
+   * The sandbox's opening allowance (D135): what the draft drew on and what signings draw on through `until`. Absent
+   * outside the sandbox, and dropped once its weeks are over.
+   */
+  readonly allowance?: Allowance;
+}
+
+/** The opening allowance (D135): a fixed charge by tier against what's left, for each signing while it lasts. */
+export interface Allowance {
+  /** What's left, in cents. */
+  readonly left: Cents;
+  /** Signings draw on it through this week (absolute); after it, the usual rules apply. */
+  readonly until: number;
+  /** Card-rank cuts (O30's score): at least `star` is a star, at least `regular` a regular, otherwise a prospect. */
+  readonly cuts: { readonly star: number; readonly regular: number };
+  readonly charges: { readonly star: Cents; readonly regular: Cents; readonly prospect: Cents };
 }
 
 /** The owner's December event budget (D98, D109) [override O103]: paid when committed, spent on the tentpole. */
