@@ -2302,3 +2302,25 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:*
   - Web: 2 new (the blowoff-too-soon conflict and its dedupe; settling each way), and validation of the new fields.
   - Browser checks 169 → 171: new check 47 lays out a script blown off too soon, plays ahead and delegates (no card turned away), sees the plan check's reason, the script marked missed, and Reschedule laying it out to the next reachable show.
+
+**I153. D135 S1 built: scenarios, the save identity and the year-end checkpoint.** Road to December plays exactly as before; the engine is unchanged and stays 0.17.1.
+- *The scenario registry* (`packages/web/src/scenarios.ts`): each scenario has its id, title and New Game copy, how a run starts (`start`), its first week, whether the guide is offered, how far ahead it can be played (`horizon`), when it's over (`over`), how it's judged (`judge`) and whether it ends in a verdict or a year scorecard (`goals`). Road to December is the one entry; New Game, a rebuild and the end of a run all go through it.
+- *Event dates from the calendar,* not from `scenario.endWeek`:
+  - `nextTentpole(week)` is the Classic the run is building to. Once a run is over, it's the Classic the run ended at. It drives the masthead countdown, the planner's ends, the headliner panel and nudge, the plan shows, the poster, the feud outlook and the Feuds board.
+  - `horizon()` is how far Play ahead and the pins reach: the scenario's end for Road to December, the year's end for the sandbox. `yearEnd` and `yearOf` are there for S3.
+  - A show is "the Classic" when its calendar week is the tentpole.
+- *The save identity:*
+  - a save loads if its scenario is any registered one and its engine is this version or one in `COMPATIBLE_ENGINES`;
+  - the list is empty while 0.17.1 is current; when S2 adds the draft API (0.18.0), 0.17.1 goes on it, so Road to December saves don't take the rebuild path;
+  - a rebuild starts the save's own scenario;
+  - a fixture, `test/fixtures/road-0.17.1-half-card.json`, is a real 0.17.1 Road to December save (week 40, a loop card half built, made by the page at `fb307ab`). It loads unchanged, both on this build and with a stand-in 0.18.0 that declares 0.17.1 compatible.
+- *The year-end checkpoint* (`packages/web/src/year.ts`):
+  - `Save.year` records the year's facts as each week commits: weeks played, cash in and out, the gate, the best-rated match (any slot), the biggest crowd, the Classic's house and main event, feuds blown off and ended apart, and each plan as it settles (with the week), and a fold;
+  - after week 52 the year closes into `Save.reviews`, with the engine's own profit and Prestige for that year, and `lastReviewedYear` will record which review the player has seen. `reviewDue` says which one to show; the screen itself is S3;
+  - a rebuild crosses year ends, recording facts and closing reviews as it replays, and keeps `lastReviewedYear`. It never stops for a review;
+  - everything is validated on load, and dropped if damaged.
+- *The archive shape:* `ArchivedWeek` and `archiveWeek`, a week older than the last 8 kept as its nights' crowds, houses and gates, its main event, the feuds it ended and its plans. They're defined now so S1's saves are forward-compatible; S3 uses them.
+- *Labels:* save rows, export names and file names read "Year 2 · Week 3" (`year-2-week-3`) from a run's second year. Year 1, all of Road to December, keeps "Week 40", so the browser suite's exact labels stand.
+- *Tests:*
+  - Web: 10 new, for the registry and dates, the fixture loading unchanged and with a compatible engine, an unknown scenario, the year fields' validation, the year's facts, closing a year, the archive, and a real year that the office plays to week 52.
+  - Browser checks: the whole suite, unchanged.

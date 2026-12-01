@@ -1,0 +1,151 @@
+/**
+ * D135 S1: the scenario registry, event dates from the calendar, the save identity (any registered scenario, declared
+ * compatible engine versions, a real 0.17.1 save loading unchanged), and the year's facts closing into a review at
+ * week 52, recorded as each week commits.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import { RULESET_VERSION, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { ROAD, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { checkSave, saveInfo } from '../src/save';
+import { weekReport, type WeekReport } from '../src/report';
+import { archiveWeek, closeYear, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
+
+const C = loadPinnedConstants();
+const when = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: ((w - 1) % 52) + 1 });
+
+describe('the scenario registry and the calendar dates', () => {
+  it('registers Road to December, which starts in week 40 and runs to the Classic', () => {
+    expect(scenarioIds()).toEqual([ROAD.id]);
+    expect(scenarioDef(ROAD.id)).toBe(ROAD);
+    expect(scenarioDef('nope')).toBeUndefined();
+    expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
+  });
+  it('finds the next Classic and the year\'s end from the calendar', () => {
+    expect([nextTentpole(1), nextTentpole(40), nextTentpole(51), nextTentpole(52), nextTentpole(53)]).toEqual([51, 51, 51, 103, 103]);
+    expect([yearEnd(1), yearEnd(40), yearEnd(52), yearEnd(53), yearEnd(104)]).toEqual([52, 52, 52, 104, 104]);
+    expect([yearOf(1), yearOf(52), yearOf(53)]).toEqual([1, 1, 2]);
+  });
+});
+
+describe('the save identity (D135 S1)', () => {
+  const fixture = (): Record<string, unknown> => JSON.parse(readFileSync(new URL('./fixtures/road-0.17.1-half-card.json', import.meta.url), 'utf8'));
+  const id = (engine: string, compatible: string[] = []) => ({ engine, compatible, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
+
+  it('loads a real 0.17.1 Road to December save, with its card half built, unchanged', () => {
+    const raw = fixture();
+    const s = checkSave(raw, id('0.17.1'));
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.world.week).toBe(39);
+    expect(s.build?.loop?.slots.filter(Boolean)).toHaveLength(1);
+    expect(s.build?.loop?.slots[0]).toMatchObject({ locked: true });
+    expect(s.world).toEqual(raw.world);
+    expect(saveInfo(raw, id('0.17.1'), when)).toMatchObject({ status: 'ok', year: 1, week: 40 });
+  });
+  it('keeps a save from a declared compatible engine off the rebuild path, and sends any other older one down it', () => {
+    const raw = fixture();
+    const s = checkSave(raw, id('0.18.0', ['0.17.1']));
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.engine).toBe('0.18.0');
+    expect(s.build?.loop?.slots[0]).toMatchObject({ locked: true });
+    expect(saveInfo(raw, id('0.18.0', ['0.17.1']), when).status).toBe('ok');
+    expect(checkSave(raw, id('0.18.0'))).toMatch(/older version/);
+  });
+  it('turns away a scenario this build doesn\'t know', () => {
+    const raw = fixture();
+    (raw.scenario as Record<string, unknown>).id = 'someone-elses';
+    expect(checkSave(raw, id('0.17.1'))).toMatch(/scenario is missing/);
+  });
+  it('keeps the year\'s facts and reviews only when whole', () => {
+    const raw = fixture();
+    const f = recordWeek(undefined, rep(40));
+    raw.year = f;
+    raw.reviews = [closeYear({ ...f, year: 0 } as YearFacts, { years: [] } as unknown as World)];
+    raw.lastReviewedYear = 0;
+    const s = checkSave(raw, id('0.17.1'));
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.year).toEqual(f);
+    expect(s.reviews).toHaveLength(1);
+    expect(s.lastReviewedYear).toBe(0);
+    raw.year = { ...f, best: { week: 'x' } };
+    raw.reviews = 'no';
+    const t = checkSave(raw, id('0.17.1'));
+    if (typeof t === 'string') throw new Error(t);
+    expect(t.year).toBeUndefined();
+    expect(t.reviews).toBeUndefined();
+  });
+});
+
+/** A week's report, made up: one loop night and, in a big-show week, Saturday. */
+function rep(week: number, o: Partial<WeekReport> = {}): WeekReport {
+  const m = (a: string, b: string, official: number | null, blowoff = false) => ({ slot: 'main', a, b, winner: a, finish: 'clean', minutes: 15, blowoff, critic: official, official, broken: false });
+  const nights = [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 1000 + week, capacity: 2000, gate: 50000, matches: [m('A', 'B', 2.5), m('C', 'D', null)] }];
+  if (week % 52 === 51) nights.push({ day: 'Sat', town: 'Harbor City', kind: 'tentpole', attendance: 4000, capacity: 4500, gate: 300000, matches: [m('E', 'F', 3), m('G', 'H', 4.25, true)] });
+  return { week, label: `week ${week}`, nights, cancelled: [], cashBefore: week * 100, cashAfter: week * 100 + 50, budget: null, folded: false, items: [], feudsEnded: [], ...o };
+}
+
+describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
+  it('records each week as it commits: weeks, cash, gate, the best match, the biggest crowd, the Classic, feuds and plans', () => {
+    let f: YearFacts | undefined;
+    f = recordWeek(f, rep(49, { feudsEnded: [{ a: 'A', b: 'B', how: 'apart' }], plans: [{ text: 'Keep A vs B going', met: false, why: 'x' }] }));
+    f = recordWeek(f, rep(50));
+    f = recordWeek(f, rep(51, { feudsEnded: [{ a: 'G', b: 'H', how: 'blowoff' }], plans: [{ text: 'End G vs H', met: true, why: 'y' }] }));
+    expect(f).toMatchObject({ year: 1, weeks: 3, first: 49, last: 51, cashStart: 4900, cashEnd: 5150, gate: 50000 * 3 + 300000, blowoffs: 1, apart: 1, folded: false });
+    expect(f.best).toMatchObject({ week: 51, a: 'G', b: 'H', official: 4.25, blowoff: true });
+    expect(f.crowd).toMatchObject({ week: 51, attendance: 4000 });
+    expect(f.classic).toMatchObject({ week: 51, attendance: 4000, capacity: 4500, main: { a: 'G', b: 'H', official: 4.25 } });
+    expect(f.plans.map((p) => [p.week, p.met])).toEqual([[49, false], [51, true]]);
+    expect(validFacts(f)).toBe(true);
+    // the next year starts its own facts
+    const g = recordWeek(f, rep(53));
+    expect(g).toMatchObject({ year: 2, weeks: 1, first: 53, classic: null, plans: [] });
+  });
+  it('closes the year after week 52 with the engine\'s profit and Prestige, and offers its review until seen', () => {
+    expect([closesYear(51), closesYear(52), closesYear(104), closesYear(53)]).toEqual([false, true, true, false]);
+    const f = recordWeek(undefined, rep(52));
+    const r = closeYear(f, { years: [{ year: 1, profit: 1234500, prestige: 701 }] } as unknown as World);
+    expect(r).toMatchObject({ year: 1, profit: 1234500, prestige: 701 });
+    expect(closeYear(f, { years: [] } as unknown as World)).toMatchObject({ profit: null, prestige: null });
+    expect(validReviews([r])).toBe(true);
+    expect(validReviews([r, r])).toBe(false);
+    expect(reviewDue([r], undefined)).toBe(r);
+    expect(reviewDue([r], 1)).toBeNull();
+    expect(reviewDue(undefined, undefined)).toBeNull();
+  });
+  it('summarises a week for the archive: crowds, houses and gates by night, the main event of the biggest show', () => {
+    const a = archiveWeek(rep(51, { plans: [{ text: 'p', met: true, why: 'w' }] }));
+    expect(a).toMatchObject({ archived: true, week: 51, cashAfter: 5150, main: { a: 'G', b: 'H', official: 4.25 }, plans: [{ text: 'p' }] });
+    expect(a.nights).toEqual([{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 1051, capacity: 2000, gate: 50000 }, { day: 'Sat', town: 'Harbor City', kind: 'tentpole', attendance: 4000, capacity: 4500, gate: 300000 }]);
+    expect(JSON.stringify(a).length).toBeLessThan(JSON.stringify(rep(51)).length);
+  });
+  it('closes a real year: the office plays Road to December\'s world through week 52, and the year\'s review has the engine\'s figures', () => {
+    let world = ROAD.start(2, C).world;
+    let facts: YearFacts | undefined;
+    let review = null;
+    while (world.week < 52) {
+      const r = play(world);
+      const report = weekReport(world, r);
+      facts = recordWeek(facts, report);
+      if (closesYear(report.week)) review = closeYear(facts, r.world);
+      world = r.world;
+    }
+    expect(review).toMatchObject({ year: 1, weeks: 13, first: 40, last: 52 });
+    expect(review!.classic?.week).toBe(51);
+    expect(typeof review!.profit).toBe('number');
+    expect(review!.prestige).toBeGreaterThan(0);
+  });
+});
+
+function play(world: World): TickResult {
+  let a: WeekAnswers = {};
+  for (let guard = 0; guard < 30; guard++) {
+    const s = stepWeek(world, C, a);
+    if (s.kind === 'done') return s.result;
+    if (s.kind !== 'decision') throw new Error(s.message);
+    const d = s.decision;
+    a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
+      : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } } : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+  }
+  throw new Error('too many decisions');
+}

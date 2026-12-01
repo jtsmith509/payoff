@@ -7,7 +7,7 @@ import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, s
 import { checkSave, droppedNotice, saveInfo } from '../src/save';
 
 const C = loadPinnedConstants();
-const id = { engine: ENGINE_VERSION, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
+const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
 const { world, scenario } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: id.constantsHash }, C);
 const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
@@ -103,11 +103,11 @@ describe('checking a save', () => {
 });
 
 describe('save info for Load Game (D132 K1)', () => {
-  const woy = (w: number) => ((w - 1) % 52) + 1;
+  const woy = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: ((w - 1) % 52) + 1 });
   it('describes a loadable save: promotion, scenario, difficulty, week', () => {
     const r = whole(); r.difficulty = 'hard'; r.log = [{ week: 40, answers: {} }];
     const i = saveInfo(r, id, woy);
-    expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', week: 40 });
+    expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
     expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
   });
   it('marks an older version\'s save with a complete decision log as rebuildable, and one without as old', () => {

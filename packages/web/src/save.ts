@@ -8,6 +8,7 @@ import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import type { WeekReport } from './report';
+import { validFacts, validReviews, type YearFacts, type YearReview } from './year';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown }
@@ -21,7 +22,13 @@ export type Difficulty = 'easy' | 'standard' | 'hard';
 export type GuideStep = 'price' | 'book' | 'details' | 'finish' | 'result';
 /** One played week's decisions (D132 K1): enough to rebuild the run on a later version by replaying it. */
 export interface WeekLog { week: number; answers: WeekAnswers }
-export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3). */ mine?: { week: number; ids: string[] }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast } }
+export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3). */ mine?: { week: number; ids: string[] }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
+  /** This year's facts so far (D135 S1), recorded as each week commits. */
+  year?: YearFacts;
+  /** Closed years, oldest first (D135 S1): the year-end checkpoints. */
+  reviews?: YearReview[];
+  /** The latest year whose review the player has seen. */
+  lastReviewedYear?: number }
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
@@ -34,7 +41,17 @@ export function droppedNotice(d: Dropped): string {
   return build;
 }
 
-export interface SaveIdentity { readonly engine: string; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioId: string }
+/**
+ * What a save must match to load as it is: this engine version (or one declared compatible), these rules, and a
+ * scenario this build knows (D135 S1).
+ */
+export interface SaveIdentity { readonly engine: string; readonly compatible: readonly string[]; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioIds: readonly string[] }
+/**
+ * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
+ * what the simulation does keeps them off the rebuild path. Empty while the engine is the version that made them.
+ */
+export const COMPATIBLE_ENGINES: readonly string[] = [];
+const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -107,13 +124,13 @@ function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: bo
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
     if (!isObj(raw)) throw new Error('it is not a saved game');
-    if (raw.v !== 2 || raw.engine !== id.engine) throw new Error('it was made by an older version of the game');
+    if (raw.v !== 2 || !sameEngine(raw.engine, id)) throw new Error('it was made by an older version of the game');
     const w = raw.world;
     if (!isObj(w) || !isObj(w.identity) || !isArr(w.towns) || !isNum(w.week) || !isObj(w.wrestlers) || !isArr(w.inbox)) throw new Error('the saved territory is incomplete');
     if (w.identity.constantsHash !== id.constantsHash || w.identity.rulesetVersion !== id.rulesetVersion) throw new Error('it was made with different rules');
     if (w.status !== 'folded' && !isObj(w.promotion)) throw new Error('the saved promotion is missing');
     const sc = raw.scenario;
-    if (!isObj(sc) || sc.id !== id.scenarioId || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek)) throw new Error('the scenario is missing');
+    if (!isObj(sc) || !id.scenarioIds.includes(sc.id as string) || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek)) throw new Error('the scenario is missing');
     if (!isArr(raw.reports)) throw new Error('the saved weeks are missing');
     raw.reports.forEach(checkReport);
     if (!isObj(raw.answers)) throw new Error('this week\'s decisions are damaged');
@@ -142,6 +159,9 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(isObj(raw.guide) && ['price', 'book', 'details', 'finish', 'result'].includes(raw.guide.step as string) ? { guide: { step: raw.guide.step as GuideStep } } : {}),
       ...(isObj(raw.rebuilt) && isStr(raw.rebuilt.from) && isNum(raw.rebuilt.fallbacks) ? { rebuilt: { from: raw.rebuilt.from, fallbacks: raw.rebuilt.fallbacks, ...(raw.rebuilt.seen === true ? { seen: true } : {}) } } : {}),
       ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
+      ...(validFacts(raw.year) ? { year: raw.year } : {}),
+      ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
+      ...(isInt(raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
       ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
@@ -171,8 +191,8 @@ export function compareVersions(a: string, b: string): number | null {
 /** What a save is, for listing it even when it can't be loaded (D132 K1): who, what, which week, and what can be done with it. */
 export interface SaveInfo {
   promotion: string | null; scenarioId: string | null; territory: number | null; difficulty: Difficulty;
-  /** The week of the year the save is at (the next week to play), or null. */
-  week: number | null; engine: string | null; finished: boolean;
+  /** The year and the week of the year the save is at (the next week to play), or null. */
+  year: number | null; week: number | null; engine: string | null; finished: boolean;
   /** Where in the week it was saved (D133): "At the Office", "Office done", "Cards approved", "Classic finished". */
   stage: string | null;
   /** The name it was exported under, if any (D133: a branch keeps its name across export and import). */
@@ -184,7 +204,7 @@ export interface SaveInfo {
   status: 'ok' | 'rebuild' | 'old' | 'newer' | 'damaged';
   reason?: string;
 }
-export function saveInfo(raw: unknown, id: SaveIdentity, weekOfYear: (absWeek: number) => number): SaveInfo {
+export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number) => { year: number; weekOfYear: number }): SaveInfo {
   const r = isObj(raw) ? raw : {};
   const w = isObj(r.world) ? r.world : {};
   const ident = isObj(w.identity) ? w.identity : {};
@@ -194,22 +214,22 @@ export function saveInfo(raw: unknown, id: SaveIdentity, weekOfYear: (absWeek: n
   const finished = isObj(r.verdict);
   // A finished run shows the week it finished; one in play, the week to play next. A week that isn't a sane whole number shows none.
   const wk = Number.isInteger(w.week) && (w.week as number) >= 0 && (w.week as number) < 100_000 ? (w.week as number) : null;
-  let week: number | null = null;
-  if (wk !== null) { try { week = weekOfYear(finished ? wk : wk + 1); } catch { week = null; } }
+  let week: number | null = null, year: number | null = null;
+  if (wk !== null) { try { const c = when(finished ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
   const stage = finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
-    difficulty, week, engine: isStr(r.engine) ? r.engine : null, finished,
+    difficulty, year, week, engine: isStr(r.engine) ? r.engine : null, finished,
   };
   // Anything without a save's shape isn't one, whatever its version says (Codex, I141).
   if (r.v !== 2 || !isObj(r.world) || !isObj(r.scenario) || base.territory === null || wk === null || !isStr(r.engine)) return { ...base, status: 'damaged', reason: 'it isn\'t a Payoff save' };
   const checked = checkSave(raw, id);
   if (typeof checked !== 'string') return { ...base, status: 'ok' };
-  const sameRules = r.engine === id.engine && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;
+  const sameRules = sameEngine(r.engine, id) && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;
   if (sameRules) return { ...base, status: 'damaged', reason: checked };
   if ((compareVersions(r.engine as string, id.engine) ?? 1) > 0) return { ...base, status: 'newer', reason: `it was made by a newer version (${r.engine as string})` };
-  if (sc.id === id.scenarioId && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) return { ...base, status: 'rebuild', reason: checked };
+  if (id.scenarioIds.includes(sc.id as string) && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) return { ...base, status: 'rebuild', reason: checked };
   return { ...base, status: 'old', reason: validLog(r.log) ? 'its record of decisions is incomplete, because part of it was played before decisions were recorded' : 'it was made before decisions were recorded' };
 }
