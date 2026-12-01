@@ -428,6 +428,20 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Change the cards** sits beside **Run anyway**.
   - The week's line links to Books or the Inbox when a cash swing or a backstage incident makes them relevant.
 
+**D134. Tabs across the top, and a feud planner that books the weeks** (the designer, 2026-12-01: "The sideboard approach with the roster isn't working… The calendar view isn't useful yet… We need some kind of feud builder where, when you lay the feud out, it shows the match each night of the loop, with the impact of the match").
+- *M1, tabs:* **This week · Feuds · Roster · Inbox · Books** across the top, at every width. They replace the right-hand sidebar and the phone's Desk/Files/Results switcher.
+  - This week is the decision desk with last week's result under it.
+  - The calendar stops being a view of its own: its dates, towns and big shows live in the planner's week columns.
+- *M2, the feud planner (a week-by-week script the booker follows):* for a pairing, the player lays out each week from now to the show where it ends:
+  - a match, with winner and finish;
+  - a promo, one cutting on the other;
+  - the blowoff at a big show or the Classic.
+  
+  The booker's proposed cards book the script: its bouts are placed and locked, and the booker completes the card around them. The plan check warns when a week's cards stray from the script. The headliner plan (D133 L1) becomes a script ending at the Classic.
+- *M3, the impact of each planned week, as the simulation works:*
+  - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
+  - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
