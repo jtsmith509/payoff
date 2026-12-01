@@ -1294,7 +1294,7 @@ function chosenTerritory(): number | null {
 }
 const territoryLine = () => {
   const n = chosenTerritory();
-  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · the guided challenge` : n ? `Territory ${n} · from Advanced setup` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
+  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · ${scenarioDef(setup.scenarioId)?.goals === 'scorecard' ? 'the standard territory' : 'the guided challenge'}` : n ? `Territory ${n} · from Advanced setup` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
 };
 
 /** Start scenario: check the territory, ask before replacing a game in progress, then take it over. */
@@ -3132,7 +3132,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } });
   const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, `Lately about ${dollars(gate4)} a week at the gate.`),
+    h('p', { class: 'note' }, v.history.length ? `Lately about ${dollars(gate4)} a week at the gate.` : 'No shows yet, so no gate to go on.'),
     h('div', { class: 'form' },
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),

@@ -2786,6 +2786,120 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 48. D135 S3: the sandbox, a year from scratch. New Game says how it's scored; the run opens on week 1 with Booker's
+  // picks, no feuds and the office's cold start; December's shortlist waits; Play ahead stops at the first big show,
+  // then plays through the year's end to its review; a reload keeps the review; Save As, export and import carry it;
+  // Continue opens year 2's week 1; a rebuild by replay crosses the boundary; year 2 closes against year 1 and opens
+  // week 105; a fold in a partial year ends the run with the year so far.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    const setupText = await page.textContent('.detail');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const intro = await page.textContent('#intro');
+    const ticker = await page.textContent('.ticker');
+    const yearSoFar = await page.textContent('#year-so-far');
+    await page.click('#intro-close');
+    const noFeuds = await viewText(page, 'feuds');
+    await toWeek(page);
+    check(/A year from scratch/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers/.test(intro) && /no crowds to go on yet/.test(intro)
+      && /Week\s*1\s*Jan/.test(ticker) && /Year 1 so far/.test(yearSoFar) && /No feuds are running/.test(noFeuds) && errors.length === 0,
+      `the sandbox opens on week 1 with Booker's picks, no feuds and the cold start said (${intro.replace(/\s+/g, ' ').trim().slice(30, 150)})`);
+    // Play ahead stops at the first big show; then plays through the year's end, to its review
+    await page.click('#play-ahead summary');
+    const first = await page.$eval('#play-target', (s) => s.options[s.selectedIndex].textContent);
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const atBig = await page.textContent('.ticker');
+    // with feuds running in January, December's shortlist still waits for October, or for the player to ask
+    await page.click('#tab-feuds');
+    const december = await page.textContent('#headliner');
+    const gated = !!(await page.$('#december-early')) && !(await page.$('[id^="headline-"]'));
+    await page.click('#december-early');
+    const asked = !(await page.$('#december-early'));
+    await toWeek(page);
+    await page.click('#play-ahead summary');
+    const last = await page.$$eval('#play-target option', (os) => [os.at(-1).value, os.at(-1).textContent]);
+    await page.selectOption('#play-target', last[0]);
+    await page.click('#play-go');
+    await page.waitForSelector('#year-review', { timeout: 120000 });
+    const review = await page.textContent('#year-review');
+    const blown = Number((review.match(/Feuds blown off(\d+)/) ?? [])[1] ?? 0);
+    check(gated && /starts looking for .+ in October/.test(december) && asked && /Week 4 · Jan · big show/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /Year 1 in review/.test(review) && /Your first year/.test(review)
+      && /Best match.+★/.test(review) && blown >= 1 && /Continue to year 2/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
+      `December's shortlist waits until asked; Play ahead stops at week 4's big show, then plays through the year's end to its review (${blown} blown off; ${review.replace(/\s+/g, ' ').slice(60, 200)})`);
+    // the review survives a reload; Save As, export and import carry it
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#year-review', { timeout: 60000 });
+    await page.click('#review-save-as');
+    await page.fill('#save-name', 'Year one done');
+    await page.click('#save-confirm');
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const exportId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Year one done/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.querySelector('button[id^="export-"]').id)[0]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
+    const fileName = dl.suggestedFilename();
+    await page.setInputFiles('#import-file', await dl.path());
+    await page.waitForSelector('#load-notice');
+    const imported = await page.textContent('#load-notice');
+    const loadId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Imported|Year one done/.test(e.textContent)).map((e) => e.querySelector('button[id^="load-"]')?.id).filter(Boolean).at(-1));
+    await page.click('#' + loadId);
+    await page.waitForSelector('#year-review', { timeout: 60000 });
+    await page.click('#review-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const y2 = await page.textContent('.ticker');
+    const s2 = await saved(page);
+    check(/Imported/.test(imported) && /-year-2-week-1\.json$/.test(fileName) && /Week\s*1\s*Jan/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+      && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
+      `the review survives a reload, Save As, export and import; Continue opens year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed)`);
+    // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
+    await page.click('#to-menu');
+    await page.click('#load-game');
+    await page.waitForSelector('#slot-list');
+    const autoRow = await page.textContent('#slot-auto');
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const r2 = await saved(page);
+    check(/A year from scratch · Normal · Year 2 · Week 1/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
+      `the save list names the year, and a rebuild by replay crosses the year's end with its review read (${autoRow.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
+    // year 2 closes against year 1, and Continue opens week 105
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#year-review', { timeout: 120000 });
+    const review2 = await page.textContent('#year-review');
+    await page.click('#review-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s3 = await saved(page);
+    check(/Year 2 in review/.test(review2) && /Against year 1/.test(review2) && /Year 2.*Year 1/.test(review2) && s3.world.week === 104 && s3.reviews.length === 2 && s3.lastReviewedYear === 2 && /Week\s*1\s*Jan/.test(await page.textContent('.ticker')) && errors.length === 0,
+      `year 2 closes against year 1, and Continue opens week 105 (${review2.replace(/\s+/g, ' ').slice(60, 180)})`);
+    // the Books keep a line a year
+    await page.click('#tab-books');
+    const years = await page.$$eval('#years-table tr', (rs) => rs.slice(1).map((r) => r.firstElementChild.textContent));
+    await toWeek(page);
+    // a fold in a partial year ends the run with the year so far
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.world.promotion.cash = -50000000; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    for (let k = 0; k < 6 && !(await page.$('.verdict')); k++) {
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner, .verdict, #plan-ask', { timeout: 60000 });
+      if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
+    }
+    const end = await page.textContent('.panel.desk').catch(() => '');
+    check(years.join() === 'Year 2,Year 1' && /out of business/.test(end) && /Year 3, to the end/.test(end) && /Before it: year 1/.test(end) && !!(await page.$('#replay')) && errors.length === 0,
+      `the Books keep a line a year; a fold in a partial year ends the run with the year so far (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
