@@ -102,28 +102,65 @@ export function validReviews(x: unknown): x is YearReview[] {
     && (i === 0 || r.year > (x[i - 1] as YearReview).year));
 }
 
+/** How many recent weeks a run of many years keeps in full (D135 S3). */
+export const FULL_WEEKS = 8;
+
 /**
- * A week older than the last 8, kept as a summary (D135 S1, used from S3): what the Books' trends and the year's charts
- * read, without the nights' match lines and inbox items that make a full report large.
+ * A week older than the last FULL_WEEKS, as a scorecard run keeps it (D135 S3): every night's crowd, house and gate,
+ * every bout's result line (so the year's best match can be a January undercard, and a wrestler's or a pair's history
+ * still reads back), the money, the feuds it ended, the decisions and the plans. Its inbox and forecasts go, and the
+ * bouts lose their card IDs and fatigue notes. Still a week report, so everything that reads reports reads it.
  */
-export interface ArchivedWeek {
-  archived: true;
-  week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean;
-  /** Each night's crowd, house and gate, without its matches. */
-  nights: Array<{ day: string; town: string; kind: string; attendance: number; capacity: number; gate: number }>;
-  /** The week's main event: the last match of its biggest show. */
-  main: FactMatch | null;
-  feudsEnded: WeekReport['feudsEnded'];
-  plans?: WeekReport['plans'];
-}
-/** A full week's report, summarised for the archive. */
+export type ArchivedWeek = WeekReport & { archived: true };
+/** A full week's report, archived. */
 export function archiveWeek(rep: WeekReport): ArchivedWeek {
-  const top = [...rep.nights].sort((x, y) => (y.kind === 'loop' ? 0 : 1) - (x.kind === 'loop' ? 0 : 1) || y.attendance - x.attendance)[0];
-  const m = top?.matches.at(-1);
+  const { items: _items, forecast: _forecast, ...rest } = rep;
   return {
-    archived: true, week: rep.week, label: rep.label, cashBefore: rep.cashBefore, cashAfter: rep.cashAfter, folded: rep.folded,
-    nights: rep.nights.map(({ day, town, kind, attendance, capacity, gate }) => ({ day, town, kind, attendance, capacity, gate })),
-    main: m ? fact(rep.week, m) ?? { week: rep.week, a: m.a, b: m.b, winner: m.winner, finish: m.finish, official: 0, blowoff: m.blowoff } : null,
-    feudsEnded: rep.feudsEnded, ...(rep.plans ? { plans: rep.plans } : {}),
+    ...rest, items: [], archived: true,
+    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id: _id, tiredAfter: _t, ...m }) => m) })),
   };
 }
+/** The reports with all but the last FULL_WEEKS archived. */
+export function compactReports(reports: readonly WeekReport[]): WeekReport[] {
+  const cut = reports.length - FULL_WEEKS;
+  return reports.map((r, k) => (k < cut && !r.archived ? archiveWeek(r) : r));
+}
+
+/**
+ * An archived week as it's stored (D135 S3): its names once, and each night's bouts as positional lines naming them by
+ * index. Unpacked on load, so nothing that reads reports sees the difference. About a third of the archived size.
+ */
+export interface PackedWeek {
+  packed: 1;
+  week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean; budget: WeekReport['budget'];
+  cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions'];
+  names: string[];
+  /** [day, town, kind, attendance, capacity, gate, bouts]; each bout [slot, a, b, winner (a name's index or -1), finish, minutes, blowoff, broken, critic, official]. */
+  nights: Array<[string, string, string, number, number, number, Array<[string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null]>]>;
+}
+export function packWeek(r: WeekReport): PackedWeek {
+  const names: string[] = [], at = new Map<string, number>();
+  const ix = (n: string) => { let k = at.get(n); if (k === undefined) { k = names.length; names.push(n); at.set(n, k); } return k; };
+  const nights = r.nights.map((n): PackedWeek['nights'][number] => [n.day, n.town, n.kind, n.attendance, n.capacity, n.gate,
+    n.matches.map((m) => [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official])]);
+  return {
+    packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
+    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), names, nights,
+  };
+}
+export function unpackWeek(p: PackedWeek): ArchivedWeek {
+  const nm = (k: number) => { const n = p.names[k]; if (n === undefined) throw new Error('a packed week names someone it doesn\'t list'); return n; };
+  return {
+    week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
+    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), archived: true,
+    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts]) => ({
+      day, town, kind, attendance, capacity, gate,
+      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official]) => ({ slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official })),
+    })),
+  };
+}
+export const isPacked = (x: unknown): x is PackedWeek => typeof x === 'object' && x !== null && (x as { packed?: unknown }).packed === 1;
+/** A save's reports as stored: archived weeks packed. */
+export const packReports = (reports: readonly WeekReport[]): Array<WeekReport | PackedWeek> => reports.map((r) => (r.archived ? packWeek(r) : r));
+/** Stored reports as the page reads them: packed weeks unpacked; anything else as it is (checked after). */
+export const unpackReports = (reports: readonly unknown[]): unknown[] => reports.map((r) => { if (!isPacked(r)) return r; try { return unpackWeek(r); } catch { return null; } });

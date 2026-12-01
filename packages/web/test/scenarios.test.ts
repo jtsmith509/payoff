@@ -7,20 +7,37 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, RULESET_VERSION, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { ROAD, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
-import { checkSave, COMPATIBLE_ENGINES, saveInfo } from '../src/save';
+import { ROAD, SANDBOX, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
-import { archiveWeek, closeYear, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
+import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
 
 const C = loadPinnedConstants();
 const when = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: ((w - 1) % 52) + 1 });
 
 describe('the scenario registry and the calendar dates', () => {
   it('registers Road to December, which starts in week 40 and runs to the Classic', () => {
-    expect(scenarioIds()).toEqual([ROAD.id]);
+    expect(scenarioIds()).toEqual([ROAD.id, SANDBOX.id]);
     expect(scenarioDef(ROAD.id)).toBe(ROAD);
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
+  });
+  it('registers the sandbox: week 1 on Booker\'s picks, a scorecard, the year\'s end as its horizon, over only by a fold', () => {
+    const a = SANDBOX.start(2, C);
+    expect(a.world.week).toBe(0);
+    expect(a.scenario).toMatchObject({ id: 'sandbox-year', startWeek: 1, startCash: a.world.promotion!.cash });
+    expect(a.drafted!.picks).toHaveLength(14);
+    expect(a.world.promotion!.roster).toEqual([...a.drafted!.picks].sort());
+    expect(SANDBOX).toMatchObject({ goals: 'scorecard', firstWeek: 1 });
+    expect([SANDBOX.horizon(a.scenario, 1), SANDBOX.horizon(a.scenario, 53)]).toEqual([52, 104]);
+    expect(SANDBOX.over(a.scenario, a.world)).toBe(false);
+    expect(SANDBOX.over(a.scenario, { ...a.world, status: 'folded' } as World)).toBe(true);
+    // the same draft rebuilds the same world; a draft from another pool is turned away
+    const b = SANDBOX.start(2, C, { drafted: a.drafted });
+    expect(b.world).toEqual(a.world);
+    const other = { ...a.drafted!, picks: a.drafted!.picks.slice(0, 12) };
+    expect(SANDBOX.start(2, C, { drafted: other }).world.promotion!.roster).toHaveLength(12);
+    expect(() => SANDBOX.start(2, C, { drafted: { ...a.drafted!, fingerprint: 'nope' } })).toThrow(/different pool/);
   });
   it('finds the next Classic and the year\'s end from the calendar', () => {
     expect([nextTentpole(1), nextTentpole(40), nextTentpole(51), nextTentpole(52), nextTentpole(53)]).toEqual([51, 51, 51, 103, 103]);
@@ -121,11 +138,31 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
     expect(reviewDue([r], 1)).toBeNull();
     expect(reviewDue(undefined, undefined)).toBeNull();
   });
-  it('summarises a week for the archive: crowds, houses and gates by night, the main event of the biggest show', () => {
-    const a = archiveWeek(rep(51, { plans: [{ text: 'p', met: true, why: 'w' }] }));
-    expect(a).toMatchObject({ archived: true, week: 51, cashAfter: 5150, main: { a: 'G', b: 'H', official: 4.25 }, plans: [{ text: 'p' }] });
-    expect(a.nights).toEqual([{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 1051, capacity: 2000, gate: 50000 }, { day: 'Sat', town: 'Harbor City', kind: 'tentpole', attendance: 4000, capacity: 4500, gate: 300000 }]);
-    expect(JSON.stringify(a).length).toBeLessThan(JSON.stringify(rep(51)).length);
+  it('archives a week for a long run: every bout\'s result and the money kept, the inbox and forecasts dropped; the last 8 stay whole', () => {
+    const full = { ...rep(51, { plans: [{ text: 'p', met: true, why: 'w' }], decisions: [{ text: 'd' }] }), items: [{ masthead: 'm', headline: 'h', body: 'b'.repeat(500) }], forecast: { price: 150 } } as WeekReport;
+    const a = archiveWeek(full);
+    expect(a).toMatchObject({ archived: true, week: 51, cashAfter: 5150, items: [], plans: [{ text: 'p' }], decisions: [{ text: 'd' }] });
+    expect(a.forecast).toBeUndefined();
+    expect(a.nights.map((n) => n.matches.map((m) => [m.a, m.b, m.official]))).toEqual([[['A', 'B', 2.5], ['C', 'D', null]], [['E', 'F', 3], ['G', 'H', 4.25]]]);
+    expect(JSON.stringify(a).length).toBeLessThan(JSON.stringify(full).length);
+    const reps = Array.from({ length: 12 }, (_, k) => ({ ...full, week: 40 + k }));
+    const c = compactReports(reps);
+    expect(c.map((r) => r.archived === true)).toEqual([true, true, true, true, false, false, false, false, false, false, false, false]);
+    expect(compactReports(c)).toEqual(c);
+  });
+  it('packs an archived week for storage and unpacks it exactly; a save round-trips through its text', () => {
+    const a = archiveWeek({ ...rep(51, { plans: [{ text: 'p', met: true, why: 'w' }] }), nights: [...rep(51).nights, { day: 'Tue', town: 'T', kind: 'loop', attendance: 1, capacity: 2, gate: 3, matches: [{ slot: 'main', a: 'A', b: 'Z', winner: null, finish: 'no_contest', minutes: 9, blowoff: false, critic: null, official: null, broken: true }] }] });
+    const p = packWeek(a);
+    expect(unpackWeek(JSON.parse(JSON.stringify(p)))).toEqual(a);
+    expect(JSON.stringify(p).length).toBeLessThan(JSON.stringify(a).length * 0.7);
+    expect(unpackReports([p, { x: 1 }, { ...p, names: [] }])).toEqual([a, { x: 1 }, null]);
+    const raw = JSON.parse(readFileSync(new URL('./fixtures/road-0.17.1-half-card.json', import.meta.url), 'utf8')) as Save;
+    const long = { ...raw, reports: [a, a, ...raw.reports] } as Save;
+    const text = saveText(long);
+    expect(text).toContain('"packed":1');
+    const back = checkSave(JSON.parse(text), { engine: raw.engine, compatible: [], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
+    if (typeof back === 'string') throw new Error(back);
+    expect(back.reports.slice(0, 2)).toEqual([a, a]);
   });
   it('closes a real year: the office plays Road to December\'s world through week 52, and the year\'s review has the engine\'s figures', () => {
     let world = ROAD.start(2, C).world;

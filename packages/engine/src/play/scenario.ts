@@ -28,7 +28,8 @@ export const ROAD_TO_DECEMBER = {
 } as const;
 
 export interface ScenarioState {
-  readonly id: typeof ROAD_TO_DECEMBER.id;
+  /** Road to December's id, or another scenario's (the page's sandbox, D135). */
+  readonly id: string;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;

@@ -8,7 +8,8 @@ import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import type { WeekReport } from './report';
-import { validFacts, validReviews, type YearFacts, type YearReview } from './year';
+import { packReports, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
+import type { Drafted } from './scenarios';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown }
@@ -28,7 +29,12 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   /** Closed years, oldest first (D135 S1): the year-end checkpoints. */
   reviews?: YearReview[];
   /** The latest year whose review the player has seen. */
-  lastReviewedYear?: number }
+  lastReviewedYear?: number;
+  /** A sandbox run's draft (D135 S2): the picks, and the pool they were drawn from. */
+  drafted?: Drafted }
+
+/** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
+export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
 export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
@@ -132,7 +138,9 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     const sc = raw.scenario;
     if (!isObj(sc) || !id.scenarioIds.includes(sc.id as string) || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek)) throw new Error('the scenario is missing');
     if (!isArr(raw.reports)) throw new Error('the saved weeks are missing');
-    raw.reports.forEach(checkReport);
+    // Older weeks of a long run are stored packed (D135 S3): unpacked here, then checked like any other week.
+    const reports = unpackReports(raw.reports);
+    reports.forEach(checkReport);
     if (!isObj(raw.answers)) throw new Error('this week\'s decisions are damaged');
     checkVerdict(raw.verdict);
     const draft = raw.draft;
@@ -147,7 +155,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
-      reports: (raw.reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
+      reports: (reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? draft as unknown as Draft : null,
       ...(built.build ? { build: built.build } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),
@@ -162,6 +170,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
       ...(isInt(raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
+      ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
       ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
@@ -169,6 +178,8 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
   }
 }
 
+/** A sandbox draft's shape (D135 S2). Whether its pool still matches is checked when the run is rebuilt. */
+const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) && x.picks.every(isStr) && isInt(x.poolVersion) && isStr(x.fingerprint);
 const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers));
 /**
  * A log that can rebuild the run (Codex, I141): one entry for each played week, in order, from the scenario's first week

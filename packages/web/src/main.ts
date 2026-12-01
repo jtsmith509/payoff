@@ -14,9 +14,9 @@ import {
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
-import { closeYear, closesYear, recordWeek } from './year';
-import { ROAD, SCENARIOS, nextTentpole, scenarioDef, scenarioIds, type ScenarioDef } from './scenarios';
+import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearReview } from './year';
+import { ROAD, SCENARIOS, nextTentpole, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
@@ -47,6 +47,10 @@ function classicWeek(): number {
 }
 /** The last week this run can be played to from now (Play ahead, pins): the scenario's end, or the year's end. */
 const horizon = (): number => runDef().horizon(game!.scenario, game!.world.week + 1);
+/** A run judged by a yearly scorecard, not a verdict: the sandbox (D135). */
+const scorecard = (): boolean => runDef().goals === 'scorecard';
+/** The year's review still to read, if one closed and the player hasn't continued past it (D135 S3). */
+const dueReview = (): YearReview | null => (game ? reviewDue(game.reviews, game.lastReviewedYear) : null);
 /**
  * Difficulty (D123, D128 H3): how much of the office's arithmetic the page shows. The simulation is the same at every
  * level; the choice is made at the start and kept for the run.
@@ -463,7 +467,7 @@ function save(keep: ReadonlySet<string> = new Set()): boolean {
   const kept = (b: Build) => ({ slots: b.slots, active: b.active, pick: b.pick, ...(b.typed ? { typed: b.typed } : {}), ...(b.choose ? { choose: true } : {}), ...(b.resized ? { resized: true } : {}) });
   game.build = live ? { week: builds.week, tab: cardTab, ...(builds.started ? { started: true } : {}), ...(builds.keep?.length ? { keep: [...builds.keep] } : {}), ...(builds.loop ? { loop: kept(builds.loop) } : {}), ...(builds.big ? { big: kept(builds.big) } : {}) } : undefined;
   if (!game.build) delete game.build;
-  const data = JSON.stringify(game);
+  const data = saveText(game!);
   // Another tab saved since this one last did, whether or not it heard about it: stop rather than write over it (Codex R8).
   const prev = readAuto();
   if (prev !== lastWritten) { otherTab = true; return false; }
@@ -523,11 +527,11 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
   try {
     const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
     if (!def) throw new Error('its scenario isn\'t one this version knows');
-    const { world, scenario } = def.start(w.identity.seed, C);
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
-    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
     let fallbacks = 0;
     for (const entry of [...log].sort((x, y) => x.week - y.week)) {
       if (game.verdict || entry.week !== game.world.week + 1) break;
@@ -640,7 +644,7 @@ function newGame(seed: number): void {
   setTimeout(() => {
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
-      const { world, scenario } = def.start(seed, C);
+      const { world, scenario, drafted } = def.start(seed, C);
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -651,7 +655,7 @@ function newGame(seed: number): void {
         render();
         return;
       }
-      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       savedWeek = null;
       otherTab = false;
       lastWritten = old;
@@ -787,8 +791,21 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   snapshotForecast(a);
   game.draft = null;
   badMinutes.clear();
+  // In a long run, playing ahead also stops when the roster or the cash runway newly runs short (D135 S3): a warning
+  // already true when the player pressed Play isn't repeated.
+  const shortOf = () => {
+    const p = game!.world.promotion;
+    if (!p) return null;
+    const active = p.roster.filter((id) => game!.world.wrestlers[id]?.status === 'active').length;
+    if (active < C.ROSTER_FLOOR) return { kind: 'roster', text: `your roster is down to ${active} active wrestlers` };
+    const recent = game!.world.history.slice(-4), outflow = recent.length ? recent.reduce((x, w) => x + w.outflow, 0) / recent.length : 0;
+    if (outflow > 0 && p.cash < C.FLOOR_RUNWAY_WEEKS * outflow) return { kind: 'cash', text: `cash is down to ${dollars(p.cash)}, under ${C.FLOOR_RUNWAY_WEEKS} weeks of costs` };
+    return null;
+  };
+  const shortAtStart = scorecard() ? shortOf() : null;
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
+    if (scorecard() && rows.length) { const short = shortOf(); if (short && short.kind !== shortAtStart?.kind) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${short.text}.`; break; } }
     if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
     const s = stepScripted(game.world, a);
     if (s.kind === 'decision') {
@@ -808,6 +825,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
     ];
     rows.push({ label: rep.label.replace(/^Year \d+ · /, ''), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
+    // The year's end is a checkpoint (D135 S3): playing stops at its review.
+    if (dueReview()) { stop = `Year ${dueReview()!.year} is over: its review is ready.`; break; }
   }
   game.answers = a;
   recap = { rows, stop };
@@ -957,6 +976,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
   g.reports.push(rep);
+  // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
+  if (scorecard()) g.reports = compactReports(g.reports);
   // The year's facts, recorded as the week commits; after week 52 the year closes into its review (D135 S1).
   g.year = recordWeek(g.year, rep);
   if (closesYear(rep.week)) { g.reviews = [...(g.reviews ?? []), closeYear(g.year, result.world)]; delete g.year; }
@@ -1246,7 +1267,7 @@ function runExport(btn: HTMLButtonElement | null, data: string, filename: string
 }
 /** Save As (D132 K1): keep the current game under a name, alongside the autosave. */
 function saveAsDialog(): HTMLElement {
-  const i = infoOf(JSON.parse(JSON.stringify(game)));
+  const i = infoOf(JSON.parse(saveText(game!)));
   const def = `${profile().shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
   let name = def;
   return h('div', { class: 'stack save-as' }, h('h2', { id: 'dialog-title' }, 'Save As'),
@@ -1255,11 +1276,11 @@ function saveAsDialog(): HTMLElement {
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'save-confirm', onclick: () => {
         save();
-        const ok = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: name.trim() || def, savedAt: Date.now() }, JSON.stringify(game), heldBackups);
+        const ok = writeSlot({ id: newSlotId('slot'), kind: 'slot', name: name.trim() || def, savedAt: Date.now() }, saveText(game!), heldBackups);
         startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
         (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
       } }, 'Save'),
-      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(JSON.stringify(game), name.trim() || def), safeFileName(`payoff-${profile().shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
+      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(saveText(game!), name.trim() || def), safeFileName(`payoff-${profile().shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
     h('p', { class: 'note', id: 'export-status', role: 'status' }),
     h('p', { class: 'note' }, 'The file is the whole game, including wrestlers\' true ratings your office can\'t see.'));
 }
@@ -1273,7 +1294,7 @@ function chosenTerritory(): number | null {
 }
 const territoryLine = () => {
   const n = chosenTerritory();
-  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · the guided challenge` : n ? `Territory ${n} · from Advanced setup` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
+  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · ${scenarioDef(setup.scenarioId)?.goals === 'scorecard' ? 'the standard territory' : 'the guided challenge'}` : n ? `Territory ${n} · from Advanced setup` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
 };
 
 /** Start scenario: check the territory, ask before replacing a game in progress, then take it over. */
@@ -1324,7 +1345,7 @@ function setupScreen(): HTMLElement[] {
           h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era} · ${sc.span}`),
           h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title)),
         h('p', { class: 'lead' }, sc.description),
-        h('details', { class: 'victory' }, h('summary', {}, 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v)))),
+        h('details', { class: 'victory' }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v)))),
         h('div', { class: 'setup-rows' },
           h('div', { class: 'setting' }, h('span', { class: 'label' }, 'Territory'),
             h('div', { class: 'stack', style: 'gap: 6px' },
@@ -1401,7 +1422,7 @@ function playScreen(): HTMLElement[] {
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label, icon]) =>
       h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, ic(icon), label))),
-    view !== 'week' ? viewPanel(view) : h('div', { class: 'layout', 'data-view': 'week' },
+    view !== 'week' ? viewPanel(view) : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
       h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap && !(last && step?.kind === 'decision' && step.decision.kind === 'owner') ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : null, goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
 }
@@ -1616,7 +1637,7 @@ function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, 
     const t = pf?.towns.find((y) => y.townId === town.id);
     return h('tr', {},
       h('th', { scope: 'row' }, n.day), h('td', {}, town.name),
-      h('td', { class: 'r num' }, blind() ? '—' : t ? crowdRange(t) : `${town.capacity.toLocaleString('en-US')} seats`),
+      h('td', { class: 'r num' }, blind() ? '—' : t ? crowdRange(t) : h('span', { class: 'note', title: `${town.capacity.toLocaleString('en-US')} seats` }, 'No estimate yet')),
       h('td', { class: 'r num' }, blind() || !t || pr === undefined ? '—' : dollars(t.mid * pr)),
       h('td', { class: 'r num' }, blind() ? '—' : each >= 0.05 ? `+${spAmount(each * (k + 1))}` : '±0'));
   });
@@ -1673,6 +1694,16 @@ function showArt(kind: Card['kind'], main: readonly [string, string] | null): HT
 /** The takeover (D128 H1): who the promotion is, before the first week. */
 function introPanel(): HTMLElement {
   const p = profile(), w = game!.world;
+  if (scorecard()) {
+    const roster = w.promotion?.roster.length ?? 0;
+    return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
+      h('div', { class: 'row section-head', style: 'justify-content: space-between' },
+        h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
+          h('div', {}, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, 'January, year one: a territory from scratch.'))),
+        h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
+      h('p', {}, `${Cap(bookerName())} drafted ${roster} wrestlers with the opening allowance. Nobody is feuding yet: a feud starts when two of them work together, and you can lay any of them out in the Feuds tab.`),
+      h('p', { class: 'note', id: 'intro-cold' }, `The office has no crowds to go on yet, so its first weeks' forecasts are guesses. The first big show is Saturday of week 4; a feud started this week can be blown off at week 8's. ${Cap(classicShort())} is in week ${calendarWeek(classicWeek()).weekOfYear}, and each December closes the year with a review.`));
+  }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
       h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
@@ -1683,11 +1714,61 @@ function introPanel(): HTMLElement {
 }
 
 function goalsPanel(): HTMLElement {
+  if (scorecard()) return yearPanel();
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals' },
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `A blowoff of a feud at ${classicShort()} rated 4★ or better (the official rating, not the critic's)`)),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `${Cap(classicShort())} draws 90% of the house`)),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
+}
+
+// ---- the year's scorecard (D135 S3) ----------------------------------------------------------------------------------
+
+const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m.official)}${m.blowoff ? ' (a blowoff)' : ''}, week ${calendarWeek(m.week).weekOfYear}` : '—');
+const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString('en-US')} in ${c.town}, week ${calendarWeek(c.week).weekOfYear}` : '—');
+const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)}` : ''}` : 'not run');
+const factPlans = (f: YearFacts) => (f.plans.length ? `${f.plans.filter((p) => p.met).length} of ${f.plans.length} kept` : 'none settled');
+const factCash = (f: YearFacts) => { const d = f.cashEnd - f.cashStart; return `${dollars(f.cashEnd)} (${d >= 0 ? '+' : '−'}${dollars(Math.abs(d))})`; };
+
+/** The year so far, where Road to December lists its goals: the facts the review will read. */
+function yearPanel(): HTMLElement {
+  const g = game!, f = g.year, last = g.reviews?.at(-1);
+  const year = calendarWeek(g.world.week + 1).year;
+  const row = (k: string, v: string) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v));
+  return h('section', { class: 'panel', id: 'year-so-far' }, h('h3', {}, `Year ${year} so far`),
+    !f ? h('p', { class: 'note' }, 'The year\'s best match, biggest crowd, feuds, plans and cash fill in as the weeks run; December closes it with a review against the year before.')
+      : h('div', { class: 'goals' }, row('Best match', factMatch(f.best)), row('Biggest crowd', factCrowd(f.crowd)), row('Feuds blown off', String(f.blowoffs)), row('Your plans', factPlans(f)), row('Cash', factCash(f))),
+    last ? h('p', { class: 'note' }, `Last year: best match ${factMatch(last.best)}; ${last.blowoffs} blown off; ${dollars(last.cashEnd)} at the end.`) : null);
+}
+
+/** The year's review (D135 S3): this year against the one before, then Continue into the new year. */
+function reviewPanel(r: YearReview): HTMLElement {
+  const g = game!, prev = g.reviews?.find((x) => x.year === r.year - 1);
+  const pct = (k: YearFacts['classic']) => (k ? Math.round((100 * k.attendance) / Math.max(1, k.capacity)) : null);
+  const better = (a: number | null, b: number | null) => (a === null || b === null ? '' : a > b ? 'good' : a < b ? 'bad' : '');
+  const rows: Array<[string, string, string, string]> = [
+    ['Weeks played', String(r.weeks), prev ? String(prev.weeks) : '—', ''],
+    ['Best match', factMatch(r.best), prev ? factMatch(prev.best) : '—', prev ? better(r.best?.official ?? null, prev.best?.official ?? null) : ''],
+    ['Biggest crowd', factCrowd(r.crowd), prev ? factCrowd(prev.crowd) : '—', prev ? better(r.crowd?.attendance ?? null, prev.crowd?.attendance ?? null) : ''],
+    [Cap(classicShort()), factClassic(r.classic), prev ? factClassic(prev.classic) : '—', prev ? better(pct(r.classic), pct(prev.classic)) : ''],
+    ['Feuds blown off', String(r.blowoffs), prev ? String(prev.blowoffs) : '—', prev ? better(r.blowoffs, prev.blowoffs) : ''],
+    ['Your plans', factPlans(r), prev ? factPlans(prev) : '—', ''],
+    ['Gate', dollars(r.gate), prev ? dollars(prev.gate) : '—', prev ? better(r.gate, prev.gate) : ''],
+    ['Profit', r.profit === null ? '—' : `${r.profit >= 0 ? '' : '−'}${dollars(Math.abs(r.profit))}`, prev && prev.profit !== null ? `${prev.profit >= 0 ? '' : '−'}${dollars(Math.abs(prev.profit))}` : '—', prev ? better(r.profit, prev.profit) : ''],
+    ['Prestige', r.prestige === null ? '—' : String(Math.round(r.prestige)), prev && prev.prestige !== null ? String(Math.round(prev.prestige)) : '—', prev ? better(r.prestige, prev.prestige) : ''],
+    ['Cash at the end', dollars(r.cashEnd), prev ? dollars(prev.cashEnd) : '—', prev ? better(r.cashEnd, prev.cashEnd) : ''],
+  ];
+  const next = yearEnd(g.world.week) + 1;
+  return h('section', { class: 'panel desk year-review', id: 'year-review', 'aria-labelledby': 'desk-title' },
+    h('p', { class: 'label' }, `${g.world.promotion?.name ?? ''} · the year's end`),
+    h('h2', { id: 'desk-title', tabindex: -1 }, `Year ${r.year} in review`),
+    h('p', { class: 'lead' }, prev ? `Against year ${prev.year}: the better side of each line is marked.` : 'Your first year. Next December, each line is set against this one.'),
+    h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
+      h('tr', {}, h('th', {}, ''), h('th', {}, `Year ${r.year}`), h('th', {}, prev ? `Year ${prev.year}` : 'The year before')),
+      rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', id: 'review-continue', onclick: () => { g.lastReviewedYear = r.year; introDismissed = true; focusDesk = true; save(); render(); } }, `Continue to year ${calendarWeek(next).year}`),
+      h('button', { id: 'review-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run')));
 }
 
 // ---- side files ---------------------------------------------------------------------
@@ -2238,15 +2319,30 @@ function booksFile(): HTMLElement {
   const budget = [...g.reports].reverse().find((r) => r.budget)?.budget;
   return h('div', { class: 'stack' },
     h('div', { class: 'books-summary' },
-      h('p', { class: 'num' }, `Cash ${dollars(cash)} · ${change >= 0 ? '+' : '−'}${dollars(Math.abs(change))} since you took over`),
-      h('p', { class: 'note' }, `You need more than ${dollars(g.scenario.startCash)} at the end.${budget ? ` December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
-    trendCharts(g.reports),
+      h('p', { class: 'num' }, `Cash ${dollars(cash)} · ${change >= 0 ? '+' : '−'}${dollars(Math.abs(change))} since you ${scorecard() ? 'opened' : 'took over'}`),
+      h('p', { class: 'note' }, `${scorecard() ? '' : `You need more than ${dollars(g.scenario.startCash)} at the end.`}${budget ? ` December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
+    // A long run charts its recent half-year, and keeps a line a year (D135 S3).
+    scorecard() ? yearsTable() : null,
+    trendCharts(scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports),
     h('div', { class: 'scroll' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
       g.reports.slice().reverse().map((r) => h('tr', {},
         h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, r.label.replace(/^Year \d+ · /, ''))),
         h('td', { class: 'r num' }, r.nights.reduce((a, n) => a + n.attendance, 0).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(r.nights.reduce((a, n) => a + n.gate, 0))), h('td', { class: 'r num' }, `${r.cashAfter >= r.cashBefore ? '+' : '−'}${dollars(Math.abs(r.cashAfter - r.cashBefore))}`))))),
     h('p', { class: 'note' }, 'Open a week for its night-by-night report.'));
+}
+
+/** The weeks a long run's charts show (D135 S3): the occupancy grid fits about this many. */
+const RECENT_WEEKS = 26;
+/** A long run's years in the Books (D135 S3): each closed year, and this one so far. */
+function yearsTable(): HTMLElement | null {
+  const g = game!, rows: YearFacts[] = [...(g.reviews ?? []), ...(g.year ? [g.year] : [])];
+  if (!rows.length) return null;
+  return h('div', { class: 'scroll' }, h('table', { id: 'years-table' },
+    h('tr', {}, h('th', {}, 'Year'), h('th', { class: 'r' }, 'Weeks'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Cash at the end'), h('th', {}, 'Best match'), h('th', { class: 'r' }, 'Blown off')),
+    rows.slice().reverse().map((f) => h('tr', {},
+      h('td', {}, `Year ${f.year}${g.year === f ? ' (so far)' : ''}`), h('td', { class: 'r num' }, String(f.weeks)), h('td', { class: 'r num' }, dollars(f.gate)),
+      h('td', { class: 'r num' }, dollars(f.cashEnd)), h('td', {}, f.best ? `${f.best.a} vs ${f.best.b}, ${starText(f.best.official)}` : '—'), h('td', { class: 'r num' }, String(f.blowoffs))))));
 }
 
 // ---- the desk ---------------------------------------------------------------------
@@ -2543,9 +2639,16 @@ function bookedTogether(a: string, b: string): boolean | null {
  * headliner (and, at the Cards, Book this pairing); with one, where it stands at each big show to the Classic and the
  * next thing it needs.
  */
+/** December's shortlist is searched from October, or once the player asks for it (D135 S3): a January search is costly and early. */
+let decemberAsked = false;
+const decemberOpen = (): boolean => decemberAsked || calendarWeek(game!.world.week + 1).weekOfYear >= 40;
 function headlinerPanel(): HTMLElement | null {
   const g = game!, now = g.world.week + 1, end = classicWeek();
   if (now > end || screen !== 'play') return null;
+  if (!headlinerPlan() && !decemberOpen()) return h('section', { class: 'panel headliner', id: 'headliner' },
+    h('h3', {}, `${Cap(classicShort())}'s headliner`),
+    h('p', { class: 'note' }, `The office starts looking for ${classic()}'s headliner in October. You can lay a feud out to week ${calendarWeek(end).weekOfYear} in the planner any time.`),
+    h('button', { id: 'december-early', onclick: () => { decemberAsked = true; render(); } }, 'Look for candidates now'));
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
   const hp = headlinerPlan();
   const names = (a: string, b: string) => `${nameOf(a)} vs ${nameOf(b)}`;
@@ -2595,7 +2698,7 @@ function headlinerPanel(): HTMLElement | null {
 function decemberNudge(): HTMLElement | null {
   const g = game;
   if (!g || g.guide || headlinerPlan() || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
-  if (g.world.week + 1 >= classicWeek() || !headlinerCandidates().length) return null;
+  if (g.world.week + 1 >= classicWeek() || !decemberOpen() || !headlinerCandidates().length) return null;
   return h('p', { class: 'december-nudge', id: 'december-nudge' }, ic('flag', 14), h('span', {}, `Plan December: choose the feud to headline ${classic()}, and the office will track what it needs each week.`), ' ',
     h('button', { class: 'link', id: 'plan-december', onclick: () => { openFile('feuds'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } }, 'Choose a headliner'));
 }
@@ -2711,8 +2814,10 @@ function guideCoach(): HTMLElement | null {
   let title: string, text: string, why = '', action: HTMLElement | null = null;
   if (g.step === 'price' && at === 'owner') {
     title = 'Step 1 of 4 · The office';
-    text = 'Your office has filled in a ticket price and a December budget. A higher price earns more a seat but draws fewer people. Keep the suggestions and confirm.';
-    why = 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
+    text = scorecard() && !game!.reports.length
+      ? 'Your office has filled in a ticket price. It has no crowds to go on yet, so this first one is the standard price: a higher one earns more a seat but draws fewer people. Keep it and confirm.'
+      : 'Your office has filled in a ticket price and a December budget. A higher price earns more a seat but draws fewer people. Keep the suggestions and confirm.';
+    why = scorecard() && !game!.reports.length ? 'After a month of crowds the office starts setting its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'book' && at === 'cards') {
     const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
     title = 'Step 2 of 4 · Your main event';
@@ -2845,11 +2950,13 @@ function refreshDelegation(): void {
 
 /** "Play to week…" (D119 item 5): the office decides every week up to the target's first decision. */
 function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { finish: (then: (cards: WeekCards) => void) => () => void; discard: (then: () => void) => () => void }): HTMLElement | null {
-  const g = game!, now = g.world.week + 1, end = horizon();
+  const g = game!, now = g.world.week + 1;
+  // A scorecard run can also play through the year's end, stopping at its review (D135 S3).
+  const end = scorecard() ? horizon() + 1 : horizon();
   if (now >= end) return null;
   const weeks = Array.from({ length: end - now }, (_, k) => now + 1 + k);
   const nextBig = weeks.find((wk) => calendarWeek(wk).isBigShowWeek) ?? end;
-  const label = (wk: number) => { const c = calendarWeek(wk); return `Week ${c.weekOfYear} · ${c.monthName}${c.isTentpole ? ` · ${classic()}` : c.isBigShowWeek ? ' · big show' : ''}`; };
+  const label = (wk: number) => { if (scorecard() && wk > yearEnd(now)) return 'Through the year\'s end, to its review'; const c = calendarWeek(wk); return `Week ${c.weekOfYear} · ${c.monthName}${c.isTentpole ? ` · ${classic()}` : c.isBigShowWeek ? ' · big show' : ''}`; };
   const go = (prep: (a: WeekAnswers) => WeekAnswers) => () => {
     const target = Number((document.getElementById('play-target') as HTMLSelectElement).value);
     const pause = (document.getElementById('play-pause') as HTMLInputElement).checked;
@@ -3025,7 +3132,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } });
   const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, `Lately about ${dollars(gate4)} a week at the gate.`),
+    h('p', { class: 'note' }, v.history.length ? `Lately about ${dollars(gate4)} a week at the gate.` : 'No shows yet, so no gate to go on.'),
     h('div', { class: 'form' },
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
@@ -3927,7 +4034,8 @@ function wrestlerFile(id: string): HTMLElement {
 /** A past week's report, opened from the Books (D119 item 11). */
 function weekFile(week: number): HTMLElement {
   const r = game!.reports.find((x) => x.week === week);
-  return r ? weekReportPanel(r, false, 'past') : h('p', { id: 'dialog-title' }, 'That week isn\'t in your books.');
+  if (!r) return h('p', { id: 'dialog-title' }, 'That week isn\'t in your books.');
+  return r.archived ? h('div', { class: 'stack' }, weekReportPanel(r, false, 'past'), h('p', { class: 'note', id: 'archived-note' }, 'An older week: its results and money are kept; its inbox and forecasts aren\'t.')) : weekReportPanel(r, false, 'past');
 }
 
 const listNames = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
@@ -4257,6 +4365,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
 
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
 function endScreen(): HTMLElement[] {
+  if (scorecard()) return sandboxEnd();
   const g = game!, v = g.verdict!;
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
@@ -4315,6 +4424,35 @@ function endScreen(): HTMLElement[] {
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
+/** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
+function sandboxEnd(): HTMLElement[] {
+  const g = game!, last = g.reports.at(-1), f = g.year, seed = g.world.identity.seed;
+  const at = last ? last.label : 'its first week';
+  return [masthead(),
+    storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
+      h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
+    storageWarning || finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
+    h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
+      h('h2', { id: 'desk-title', tabindex: -1, class: 'verdict lost' }, 'The promotion went out of business'),
+      h('p', {}, `It ran out of money in ${at}. That ends the run.`),
+      f ? h('div', { class: 'goals', id: 'fold-year' }, h('p', { class: 'label' }, `Year ${f.year}, to the end`),
+        ...[['Best match', factMatch(f.best)], ['Biggest crowd', factCrowd(f.crowd)], ['Feuds blown off', String(f.blowoffs)], ['Your plans', factPlans(f)]].map(([k, v]) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v!)))) : null,
+      g.reviews?.length ? h('p', { class: 'note' }, `Before it: ${g.reviews.map((r) => `year ${r.year}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
+      finaleLeave ? h('div', { class: 'msg bad stack', id: 'finale-unsaved', role: 'alert', tabindex: -1 },
+        h('p', {}, 'This run still isn\'t saved in this browser (its storage is full or blocked). Export it to keep it, or leave without saving and it\'s gone.'),
+        h('div', { class: 'row' },
+          h('button', { class: 'primary', id: 'finale-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it'),
+          h('button', { class: 'danger', id: 'finale-leave', onclick: () => { const go = finaleLeave!; finaleLeave = null; go(); } }, 'Leave without saving'),
+          h('button', { class: 'ghost', id: 'finale-stay', onclick: () => { finaleLeave = null; focusAfter = 'desk-title'; render(); } }, 'Stay'))) : null,
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed); }) }, 'Start this territory again'),
+        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run'),
+        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
+      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
+        feedbackLink('feedback-end', `Payoff feedback: sandbox, territory ${seed}, folded`), '.')),
+    last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
+}
+
 /** Where the finale was going when its save failed; the choice to export or leave is shown. */
 let finaleLeave: (() => void) | null = null;
 /** Leave the finale: save first; if that fails, stay and offer Export or Leave without saving (Codex R8). */
@@ -4327,8 +4465,8 @@ function leaveFinale(go: () => void): void {
 }
 function exportFinale(btn: HTMLButtonElement): void {
   if (!game) return;
-  const i = infoOf(JSON.parse(JSON.stringify(game)));
-  runExport(btn, JSON.stringify(game), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
+  const i = infoOf(JSON.parse(saveText(game!)));
+  runExport(btn, saveText(game!), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
 }
 
 /** Escape on another view goes back to This week (D134 M1), unless a dialog is open or a field has focus. */

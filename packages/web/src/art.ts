@@ -266,7 +266,7 @@ export function scenarioArtSvg(id: string): string {
     + '<rect x="66" y="34" width="148" height="40" rx="3" fill="var(--sc-marquee)"/>'
     + `<g fill="var(--sc-bulb)">${bulbs}</g>`
     + '<text x="140" y="52" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800" font-size="13" fill="var(--sc-sign)">WRESTLING</text>'
-    + '<text x="140" y="66" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="700" font-size="10" fill="var(--sc-sign)">SATURDAY · DEC</text>'
+    + `<text x="140" y="66" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="700" font-size="10" fill="var(--sc-sign)">SATURDAY · ${id.includes('sandbox') ? 'JAN' : 'DEC'}</text>`
     + `<g fill="var(--sc-window)">${windows}</g><rect x="126" y="88" width="28" height="32" fill="var(--sc-door)"/>`
     + `<g fill="#fff" opacity=".8">${snow}</g></svg>`;
 }

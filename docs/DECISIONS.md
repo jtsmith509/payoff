@@ -2364,3 +2364,58 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Engine: 13. The pool is deterministic and tiered. A tampered pool is refused. The picks only partition it. Star Power is independent of the picks. The allowance is what the picks left. The booker's view is full at week 0. The undrafted leave on schedule, as the week rules agree. Illegal drafts are refused. Every office strategy is legal at its size. Early signings are charged, refused when over and dropped after week 8. The office sees, and keeps to, what it can pay for. A stock world has no allowance.
   - CLI: 2 for the harness (deterministic paired runs, and the gates).
   - Web: 1 for the live build loading the 0.17.1 fixture as it is.
+
+**I155. D135 S3 built: the sandbox's thin slice, week 1 to week 53 and on.** "A year from scratch" is on New Game, with Booker's picks as its only draft for now (the draft screen is S4). Road to December is unchanged, and the browser suite passes as before. The engine is unchanged (0.18.0). Its scenario state's id is now any string, a type-only change.
+- *The scenario* (`SANDBOX` in `scenarios.ts`):
+  - it generates the pool, drafts Booker's picks and builds the world from them;
+  - the save keeps the draft (`Save.drafted`: the picks, the pool's version and fingerprint). A rebuild replays from the same picks, and a pool that changed is refused, not replayed;
+  - the horizon is the year's end; the run is over only by folding;
+  - the New Game screen lists "How it's scored", and territory 2 is "the standard territory".
+- *January:*
+  - **Intro and goals:** the intro says the booker drafted the roster, that nobody is feuding yet, that the office has no crowds to go on, that the first big show is week 4 and the earliest payoff week 8. The goals panel becomes "Year N so far", the facts the review will read.
+  - **The office:** it says there's no gate yet (not "$0 a week").
+  - **The guide:** its first step says the price is the standard one, with no December budget.
+  - **The planner:** "No estimate yet" where it has no crowd forecast, with the hall's capacity as a tooltip, not passed off as a crowd.
+  - **December's shortlist:** searched from October (week 40) or when the player asks (Look for candidates now); before then, Feuds says when it starts. Road to December starts in week 40, so it's unchanged there.
+- *Rhythm:*
+  - Play ahead defaults to the next big show and lists the weeks to the year's end, plus "Through the year's end, to its review", which plays week 52 and stops at the review.
+  - In a sandbox it also pauses when the roster drops under `ROSTER_FLOOR` active wrestlers, or cash under `FLOOR_RUNWAY_WEEKS` of recent costs, when that wasn't already so when it started.
+  - The week's head is unchanged: the last week's review or result, then the desk.
+- *Compact reports:*
+  - a sandbox keeps the last 8 weeks in full; older weeks are archived (`archiveWeek`): every bout's result line (so the year's best match can be a January undercard, and a wrestler's or pair's history still reads back), each night's crowd, house and gate, the money, the feuds ended, the decisions and the plans;
+  - their inbox and forecasts go;
+  - in storage an archived week is packed (`packWeek`: names once, bouts as positional lines), about a third of its archived size, and unpacked on load, so everything that reads reports reads it as before;
+  - a week file for an archived week says what it keeps;
+  - no separate indexes are needed, since the result lines stay;
+  - the Books chart the last 26 weeks and add a line a year (`#years-table`).
+- *The year's end:*
+  - after week 52 the review takes the desk's place (the tabs stay): weeks, best match, biggest crowd, the Classic, feuds blown off, plans, gate, profit, Prestige and cash, set against the year before, with the better side marked;
+  - **Continue** records it as read (`lastReviewedYear`) and opens week 53's Office;
+  - a reload, Save As, export, import and a rebuild by replay all keep it.
+- *A fold* ends the run with its own finale: when it folded, the year so far, the years before, and Start this territory again.
+- *Measured:* one save, the whole browser set (autosave and backups), cold load and rebuild by replay, played by the office through each year:
+
+  | After | One save | The whole set | Cold load | Replay (same world) |
+  |---|---|---|---|---|
+  | Year 1 | 365 KB | 471 KB | 145 ms | 0.38 s ✓ |
+  | Year 2 | 539 KB | 1.0 MB | 147 ms | 0.49 s ✓ |
+  | Year 5 | 1.16 MB | 3.4 MB | 186 ms | 0.73 s ✓ |
+  | Year 10 | 2.15 MB | 4.1 MB | 248 ms | 1.33 s ✓ |
+
+  - **The year-1 budget** (400 KB) is met. Before packing, it was 562 KB.
+  - **The whole set's budget** is about 4.5 MB, under a browser's usual 5 MB. It holds because the rolling backups (3) are dropped oldest first as saves grow: by year 10 one backup fits beside the autosave, and a named slot is never dropped.
+  - **Still growing:** each year adds about 180 KB: reports (about 100 KB), the decision log (55 KB) and the world's past prospects and relationships (about 30 KB).
+  - **Not done yet:** compacting the log and the world is left for later, if long runs need it. A rebuild that can't keep the original refuses with its reason, as before.
+- *Tests:*
+  - Web:
+    - the sandbox scenario: its start, draft, horizon, fold, the same picks rebuilding the same world, and a changed pool refused;
+    - archiving a week and keeping the last 8 whole;
+    - packing and unpacking exactly, with a save round-tripping through its text.
+  - Browser checks 171 → 177. New check 48:
+    - the sandbox opens on week 1, with the cold start;
+    - December's shortlist waits until asked;
+    - Play ahead stops at week 4, then plays through the year's end to its review;
+    - the review survives a reload, Save As, export and import, and Continue opens year 2;
+    - the save list names the year, and a rebuild by replay crosses the boundary;
+    - year 2 closes against year 1 and opens week 105;
+    - the Books keep a line a year, and a fold in year 3 ends the run.
