@@ -2419,3 +2419,27 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - the save list names the year, and a rebuild by replay crosses the boundary;
     - year 2 closes against year 1 and opens week 105;
     - the Books keep a line a year, and a fold in year 3 ends the run.
+
+**I156. D135 S4 built: the draft screen, and the sandbox on a phone.** Starting "A year from scratch" now opens the draft before week 1; the engine is unchanged.
+- *The screen* (`draftScreen`): territory N's 28 candidates, frozen before any pick, as a sortable table, opening on Booker's picks:
+  - **The table:** pick, wrestler, tier and its charge, side, Star Power, Ring, Talk, Story and age.
+  - **Grades:** the territory's word on each man's work: letters, or numbers on Easy. The booker's own read starts once they're signed.
+  - **Sorting:** by any column, by its header, either way.
+- *The meters:* the allowance (a bar, and what's left or over); the roster (N of 10–18, 14 recommended); the running cost (about N × $75 a week in retainers, plus the payoff, 51% of each night's gate, which is shared by whoever works and doesn't grow with the roster).
+- *Warnings and the start:*
+  - `draftProblem` says why a draft can't start (outside 10–18, over the allowance), beside the meters and in the sticky footer by the button, so it's in view on a phone;
+  - **thin cover** (under 12: how few can be lost before a four-bout card can't be filled);
+  - **one-sided** (fewer than a third on one side: few face-against-heel bouts; a turn can even it later).
+- *The buttons:* Booker's picks, Clear, Back (to New Game) and Start the year.
+  - Start the year sets up the run from the picks (`newGame(seed, drafted)` → `SANDBOX.start` with the draft), the same path a rebuild takes.
+  - With a game in progress, New Game asks before replacing it ("Replace it and draft") and replaces it only on Start the year.
+- *Phones (390 px):*
+  - the draft stacks its meters, drops the Side, Story and Age columns (the side goes beside the name), and heads Star Power "SP";
+  - the year's review tightens its table;
+  - neither scrolls sideways.
+- *Tests:* browser checks 177 → 180. Check 48 now starts the year from the draft. New check 49:
+  - the draft opens on Booker's picks with the allowance spent;
+  - Clear, and the ten best by Star Power over the allowance, can't start, with the reasons, thin cover and one-sided;
+  - Booker's picks less two is a legal 12 that becomes the roster, keeping what's left of the allowance;
+  - Back returns to New Game;
+  - the draft and the review fit 390 px.
