@@ -5,8 +5,8 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
-  calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
+  ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
@@ -14,7 +14,9 @@ import {
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { closeYear, closesYear, recordWeek } from './year';
+import { ROAD, SCENARIOS, nextTentpole, scenarioDef, scenarioIds, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
@@ -32,21 +34,19 @@ const CHALLENGE_TERRITORY = 2;
 const LAST_KEY = 'payoff-last-territory';
 /** The territory last set up, for the start screen's quick button (a convenience; nothing depends on it). */
 const lastTerritory = (): number | null => { try { const n = Number(localStorage.getItem(LAST_KEY)); return Number.isInteger(n) && n > 0 ? n : null; } catch { return null; } };
+const scenarioTitle = (id: string | undefined) => scenarioDef(id)?.title;
+/** This run's scenario (D135 S1). */
+const runDef = (): ScenarioDef => scenarioDef(game?.scenario.id) ?? ROAD;
 /**
- * The scenarios New Game offers (D120). One today; the screen lays out a list, so a second playable scenario (and, later,
- * Open Play beside the scenarios) slots in without a redesign. Old saves name their scenario only by `id`.
+ * The Classic this run is building to (D135 S1): the next tentpole from the week to play, or, once the run is over, the
+ * one it ended at. From the calendar, never from the scenario's end, so a run of more than one year reads the same.
  */
-interface ScenarioEntry { id: string; title: string; badge: string; era: string; span: string; description: string; victory: readonly string[] }
-const SCENARIOS: readonly ScenarioEntry[] = [{
-  id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
-  description: 'Take over a territory in October. Build toward December\'s biggest show and finish the year ahead.',
-  victory: [
-    'Blow off a feud at the December tentpole (week 51) in a match rated 4★ or better. The official rating counts, not the critic\'s.',
-    'Draw 90% of the house at the tentpole.',
-    'End the year with more cash than you started with.',
-  ],
-}];
-const scenarioTitle = (id: string | undefined) => SCENARIOS.find((x) => x.id === id)?.title;
+function classicWeek(): number {
+  const g = game!;
+  return nextTentpole(g.verdict ? Math.max(1, g.world.week) : g.world.week + 1);
+}
+/** The last week this run can be played to from now (Play ahead, pins): the scenario's end, or the year's end. */
+const horizon = (): number => runDef().horizon(game!.scenario, game!.world.week + 1);
 /**
  * Difficulty (D123, D128 H3): how much of the office's arithmetic the page shows. The simulation is the same at every
  * level; the choice is made at the start and kept for the run.
@@ -61,7 +61,7 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
-const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean } = { scenarioId: ROAD_TO_DECEMBER.id as string, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY) };
+const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean } = { scenarioId: ROAD.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY) };
 /** This run's difficulty (D128 H3). */
 const level = (): Difficulty => game?.difficulty ?? 'standard';
 /** Hard: no projected numbers anywhere. */
@@ -491,8 +491,12 @@ function discardAuto(): void {
 let discardStuck: string | null = null;
 /** The permanent delete asked to be confirmed. */
 let confirmPurge = false;
-const SAVE_ID = { engine: ENGINE_VERSION, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioId: ROAD_TO_DECEMBER.id };
-const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w).weekOfYear);
+const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w));
+/** A save's week in words (D135 S1): "Week 40" in a run's first year, "Year 2 · Week 3" after. */
+const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `${i.year !== null && i.year > 1 ? `Year ${i.year} · ` : ''}Week ${i.week}`);
+/** The same for a file name: "week-40", "year-2-week-3". */
+const whenFile = (i: { year: number | null; week: number | null }): string => `${i.year !== null && i.year > 1 ? `year-${i.year}-` : ''}week-${i.week ?? 0}`;
 /** A parsed save, ready to resume: as it is, or rebuilt by replaying its log if an older version made it (D132 K1). */
 function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   const s = checkSave(parsed, SAVE_ID);
@@ -517,8 +521,9 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
   const log = raw.log as WeekLog[];
   const was = game;
   try {
-    const identity = { seed: w.identity.seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
-    const { world, scenario } = startRoadToDecember(identity, C);
+    const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
+    if (!def) throw new Error('its scenario isn\'t one this version knows');
+    const { world, scenario } = def.start(w.identity.seed, C);
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -540,7 +545,9 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
     // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
     const target = (raw.world as { week: number }).week;
     if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
-    const out: Save = { ...game, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks } };
+    // The replay records each year's facts and closes its reviews as it goes (D135 S1); which ones the player has seen is kept.
+    const seen = Number.isInteger(raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear as number } : {};
+    const out: Save = { ...game, ...seen, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -632,8 +639,8 @@ function newGame(seed: number): void {
   render();
   setTimeout(() => {
     try {
-      const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: CONSTANTS_HASH };
-      const { world, scenario } = startRoadToDecember(identity, C);
+      const def = scenarioDef(setup.scenarioId) ?? ROAD;
+      const { world, scenario } = def.start(seed, C);
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -644,7 +651,7 @@ function newGame(seed: number): void {
         render();
         return;
       }
-      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide ? { guide: { step: 'price' as const } } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       savedWeek = null;
       otherTab = false;
       lastWritten = old;
@@ -950,13 +957,16 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
   g.reports.push(rep);
+  // The year's facts, recorded as the week commits; after week 52 the year closes into its review (D135 S1).
+  g.year = recordWeek(g.year, rep);
+  if (closesYear(rep.week)) { g.reviews = [...(g.reviews ?? []), closeYear(g.year, result.world)]; delete g.year; }
   g.world = result.world;
   g.answers = {};
   g.answersWeek = result.world.week + 1;
   g.draft = null;
   badMinutes.clear();
-  if (result.world.status === 'folded' || result.world.week >= g.scenario.endWeek) {
-    g.verdict = judgeRoadToDecember(g.scenario, result.world, result.events);
+  if (runDef().over(g.scenario, result.world)) {
+    g.verdict = runDef().judge(g.scenario, result.world, result.events);
     screen = 'end';
   }
   return rep;
@@ -1114,7 +1124,7 @@ function discardStuckPanel(text: string): HTMLElement {
 
 /** A save's one-line description (D132 K1): promotion, scenario, difficulty and week. */
 function infoLine(i: SaveInfo): string {
-  return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', i.week !== null ? `Week ${i.week}` : null, i.stage, i.territory !== null ? `Territory ${i.territory}` : null].filter(Boolean).join(' · ');
+  return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', whenText(i), i.stage, i.territory !== null ? `Territory ${i.territory}` : null].filter(Boolean).join(' · ');
 }
 const savedWhen = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 /**
@@ -1168,7 +1178,7 @@ function loadScreen(): HTMLElement[] {
   if (auto) rows.push({ id: 'auto', label: 'Current game (autosave)', when: null, text: auto, kind: 'auto' });
   for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? 'Backup' : m.name, when: savedWhen(m.savedAt), text, kind: m.kind }); }
   // File names carry the promotion and week, never the slot's own name (Codex, I141).
-  const fileName = (i: SaveInfo) => safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-week-${i.week ?? 0}${i.finished ? '-final' : ''}`);
+  const fileName = (i: SaveInfo) => safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`);
   /**
    * Import (Codex, I141): a file is checked before anything is stored. A save from this version is stored as checked
    * (re-serialized, not verbatim); one from an older version with a complete record is rebuilt now and stored rebuilt;
@@ -1237,7 +1247,7 @@ function runExport(btn: HTMLButtonElement | null, data: string, filename: string
 /** Save As (D132 K1): keep the current game under a name, alongside the autosave. */
 function saveAsDialog(): HTMLElement {
   const i = infoOf(JSON.parse(JSON.stringify(game)));
-  const def = `${profile().shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · Week ${i.week ?? ''}`;
+  const def = `${profile().shortName} · ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'} · ${whenText(i) ?? ''}`;
   let name = def;
   return h('div', { class: 'stack save-as' }, h('h2', { id: 'dialog-title' }, 'Save As'),
     h('p', { class: 'note' }, infoLine(i)),
@@ -1249,7 +1259,7 @@ function saveAsDialog(): HTMLElement {
         startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
         (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
       } }, 'Save'),
-      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(JSON.stringify(game), name.trim() || def), safeFileName(`payoff-${profile().shortName}-${level()}-week-${i.week ?? 0}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
+      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(JSON.stringify(game), name.trim() || def), safeFileName(`payoff-${profile().shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
     h('p', { class: 'note', id: 'export-status', role: 'status' }),
     h('p', { class: 'note' }, 'The file is the whole game, including wrestlers\' true ratings your office can\'t see.'));
 }
@@ -1353,7 +1363,7 @@ function masthead(): HTMLElement {
     h('div', { class: 'ticker' },
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub' }, `${c.monthName}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
       screen === 'play' ? nextShowLink(shown) : null,
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, g.scenario.endWeek - w.week)} wk`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, classicWeek() - w.week)} wk`)),
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
     screen === 'play' || screen === 'end' ? h('div', { class: 'row mast-actions' },
       h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
@@ -1363,8 +1373,8 @@ function masthead(): HTMLElement {
 /** The next big show, linking to the Calendar (D119 item 12). */
 function nextShowLink(now: number): HTMLElement | null {
   let wk = now;
-  while (wk <= game!.scenario.endWeek && !calendarWeek(wk).isBigShowWeek) wk++;
-  if (wk > game!.scenario.endWeek) return null;
+  while (wk <= horizon() && !calendarWeek(wk).isBigShowWeek) wk++;
+  if (wk > horizon()) return null;
   const c = calendarWeek(wk), town = game!.world.towns[0]?.name;
   return h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), c.isTentpole ? Cap(classicShort().replace(/^the /, '')) : 'Next big show'),
     h('button', { class: 'link next-show', id: 'next-show', onclick: () => openFile('calendar') }, `${wk === now ? 'This Saturday' : `Sat, week ${c.weekOfYear}`}${town ? ` · ${town}` : ''}`));
@@ -1405,8 +1415,8 @@ let plannerWeek: number | null = null;
 let plannerForm: { a: string; b: string; end: number | null } | null = null;
 
 /** The big shows from `from` to the Classic. */
-const bigShowsFrom = (from: number): number[] => { const out: number[] = []; for (let wk = from; wk <= game!.scenario.endWeek; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk); return out; };
-const showWords = (wk: number) => (wk === game!.scenario.endWeek ? classic() : `the week ${calendarWeek(wk).weekOfYear} big show`);
+const bigShowsFrom = (from: number): number[] => { const out: number[] = []; for (let wk = from, end = classicWeek(); wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk); return out; };
+const showWords = (wk: number) => (calendarWeek(wk).isTentpole ? classic() : `the week ${calendarWeek(wk).weekOfYear} big show`);
 const weekWords = (wk: number) => { const c = calendarWeek(wk); return `${c.monthName.slice(0, 3)} · wk ${c.weekOfYear}`; };
 
 /** The shows a pairing's feud can end at if it's booked every week from now: big shows it will have run long enough for. */
@@ -1643,7 +1653,7 @@ const tentpoleWords = (x: string) => x.replace(/\bThe tentpole\b/g, Cap(classicS
 
 /** What the Classic's poster says (D131 J5): the promotion, the event, its date and hall, and the main event if booked. */
 function posterInfo(main?: readonly [string, string], result?: { line: string; stars: string }): PosterInfo {
-  const p = profile(), end = calendarWeek(game!.scenario.endWeek);
+  const p = profile(), end = calendarWeek(classicWeek());
   const home = game!.world.towns.find((t) => t.id === p.homeTownId);
   return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
     date: `Saturday, ${end.monthName} · week ${end.weekOfYear}`, hall: `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
@@ -1669,7 +1679,7 @@ function introPanel(): HTMLElement {
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
       h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
     h('p', {}, p.history),
-    h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}. The ${classic()} is in week ${game!.scenario.endWeek}.`));
+    h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}. The ${classic()} is in week ${calendarWeek(classicWeek()).weekOfYear}.`));
 }
 
 function goalsPanel(): HTMLElement {
@@ -1692,7 +1702,7 @@ function goalsPanel(): HTMLElement {
  */
 function feudOutlook(weeks: number): { now: boolean; december: boolean; stale: boolean; atTentpole: number } {
   const week = game!.world.week + 1;
-  const toGo = calendarWeek(week).weekOfYear <= game!.scenario.endWeek ? weeksToTentpole(week) : 0;
+  const toGo = calendarWeek(week).weekOfYear <= calendarWeek(classicWeek()).weekOfYear ? weeksToTentpole(week) : 0;
   const atTentpole = weeks + toGo;
   return { now: weeks >= C.BLOWOFF_MIN_WEEKS, december: atTentpole >= C.BLOWOFF_MIN_WEEKS, stale: atTentpole > C.MAX_RUN, atTentpole };
 }
@@ -1878,7 +1888,7 @@ function plannerView(): BookerView | null {
 }
 function feudsFile(): HTMLElement {
   const { rows, heatWeek, ended } = feudRows();
-  const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
+  const g = game!, now = g.world.week + 1, end = classicWeek();
   const endedList = ended.length ? h('div', { class: 'item' }, h('b', {}, 'Ended last week'), ended.map((e) => h('p', { class: 'note' }, `${e.a} vs ${e.b}: ${e.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}`))) : null;
   // The Feuds board sits below this list in the Feuds view (D134 M1), so there is nothing to open.
   const open = null;
@@ -2257,7 +2267,7 @@ function desk(): HTMLElement {
 
 /** The show a plan runs to, in words. */
 function showName(week: number): string {
-  return game && week === game.scenario.endWeek ? classic() : `the week ${calendarWeek(week).weekOfYear} big show`;
+  return game && calendarWeek(week).isTentpole ? classic() : `the week ${calendarWeek(week).weekOfYear} big show`;
 }
 /** What the plans need from the page (D132 K3): names, blowoff eligibility, and who's on the roster after the Office. */
 function planCtx(): PlanContext {
@@ -2462,7 +2472,7 @@ function toClassic(pv: BookerView, a: string, b: string, now: number, end: numbe
  */
 function headlinerCandidates(): Headliner[] {
   const g = game!, pv = plannerView();
-  const now = g.world.week + 1, end = g.scenario.endWeek;
+  const now = g.world.week + 1, end = classicWeek();
   if (!pv || now > end) return [];
   const key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${level()}|${JSON.stringify(g.answers.owner ?? null)}`;
   if (headlinerMemo?.key === key && headlinerMemo.view === pv) return headlinerMemo.list;
@@ -2510,7 +2520,7 @@ function headlinerCandidates(): Headliner[] {
 const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headliner && !p.result && p.until >= game!.world.week + 1);
 /** Make a pairing the Classic's headliner: one end plan for the Classic, replacing any earlier headliner or plan for the pair. */
 function pinHeadliner(a: string, b: string): void {
-  const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
+  const g = game!, now = g.world.week + 1, end = classicWeek();
   // Laid out week by week to the Classic (D134 M2), from the week it should start; a clash with another script keeps it a plan only.
   const pv = plannerView(), tc = pv ? toClassic(pv, a, b, now, end) : null;
   const start = tc ? tc.start : now;
@@ -2534,7 +2544,7 @@ function bookedTogether(a: string, b: string): boolean | null {
  * next thing it needs.
  */
 function headlinerPanel(): HTMLElement | null {
-  const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
+  const g = game!, now = g.world.week + 1, end = classicWeek();
   if (now > end || screen !== 'play') return null;
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
   const hp = headlinerPlan();
@@ -2585,7 +2595,7 @@ function headlinerPanel(): HTMLElement | null {
 function decemberNudge(): HTMLElement | null {
   const g = game;
   if (!g || g.guide || headlinerPlan() || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
-  if (g.world.week + 1 >= g.scenario.endWeek || !headlinerCandidates().length) return null;
+  if (g.world.week + 1 >= classicWeek() || !headlinerCandidates().length) return null;
   return h('p', { class: 'december-nudge', id: 'december-nudge' }, ic('flag', 14), h('span', {}, `Plan December: choose the feud to headline ${classic()}, and the office will track what it needs each week.`), ' ',
     h('button', { class: 'link', id: 'plan-december', onclick: () => { openFile('feuds'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } }, 'Choose a headliner'));
 }
@@ -2593,7 +2603,7 @@ function decemberNudge(): HTMLElement | null {
 /** The big shows from this week to the end: the shows a plan can run to. */
 function planShows(): number[] {
   const g = game!, out: number[] = [];
-  for (let wk = g.world.week + 1; wk <= g.scenario.endWeek; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk);
+  for (let wk = g.world.week + 1, end = classicWeek(); wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk);
   return out;
 }
 let planForm: { kind: PlanKind; until: number } | null = null;
@@ -2835,7 +2845,7 @@ function refreshDelegation(): void {
 
 /** "Play to week…" (D119 item 5): the office decides every week up to the target's first decision. */
 function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { finish: (then: (cards: WeekCards) => void) => () => void; discard: (then: () => void) => () => void }): HTMLElement | null {
-  const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
+  const g = game!, now = g.world.week + 1, end = horizon();
   if (now >= end) return null;
   const weeks = Array.from({ length: end - now }, (_, k) => now + 1 + k);
   const nextBig = weeks.find((wk) => calendarWeek(wk).isBigShowWeek) ?? end;
@@ -3904,7 +3914,7 @@ function wrestlerFile(id: string): HTMLElement {
     r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
     r ? h('p', { class: 'note' }, [r.alignment ?? 'unsigned', r.status !== 'active' ? r.status : null].filter(Boolean).join(' · ')) : null,
     r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, 'He isn\'t on your books.'),
-    g.world.promotion?.roster.includes(id) && g.world.week + 1 <= g.scenario.endWeek ? h('button', { class: 'link pin', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), 'Pin a plan for him') : null,
+    g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon() ? h('button', { class: 'link pin', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), 'Pin a plan for him') : null,
     feud ? h('p', {}, `Feud with ${nameOf(feud.a === id ? feud.b : feud.a)}: ${feud.program!.weeks} completed week${feud.program!.weeks === 1 ? '' : 's'}.`) : null,
     h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Recent results'),
       results.length ? h('ul', { class: 'plain' }, results.map(({ rep, n, m }) => {
@@ -4318,7 +4328,7 @@ function leaveFinale(go: () => void): void {
 function exportFinale(btn: HTMLButtonElement): void {
   if (!game) return;
   const i = infoOf(JSON.parse(JSON.stringify(game)));
-  runExport(btn, JSON.stringify(game), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-week-${i.week ?? 0}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
+  runExport(btn, JSON.stringify(game), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
 }
 
 /** Escape on another view goes back to This week (D134 M1), unless a dialog is open or a field has focus. */
