@@ -28,6 +28,8 @@ export interface ScenarioDef {
   readonly firstWeek: number;
   /** Whether the first-week guide is offered. */
   readonly guide: boolean;
+  /** The player drafts the roster before the run starts (D135 S4). */
+  readonly drafts?: boolean;
   /**
    * Set up a run in territory `seed`. A drafted scenario returns its draft, and is given it back to rebuild the same
    * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
@@ -83,6 +85,7 @@ export const SANDBOX: ScenarioDef = {
   goals: 'scorecard',
   firstWeek: 1,
   guide: true,
+  drafts: true,
   start(seed, c, saved) {
     const pool = generateDraftPool(runIdentity(seed, c), c);
     const d = saved?.drafted;

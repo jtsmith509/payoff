@@ -698,6 +698,34 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .setup-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
 .setup-head .kicker { letter-spacing: .2em; }
 .setup-grid { display: grid; gap: 16px; }
+/* The draft (D135 S4): meters, the pool's table, picked rows; on a phone, fewer columns and the meters stacked. */
+.draft { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.draft-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.meter-box { border: 1px solid var(--line-2); border-radius: 6px; padding: 10px 12px; background: var(--surface); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
+.meter-box .label { width: 100%; }
+.meter { width: 100%; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 4px 0 6px; }
+.meter > span { display: block; height: 100%; background: var(--accent); }
+.meter.over > span { background: var(--bad); }
+.draft-table { width: 100%; }
+.draft-table th button.sort { font-weight: 700; text-decoration: none; color: inherit; padding: 0; }
+.draft-table tr.picked td { background: var(--accent-soft); }
+.draft-table td:first-child { width: 28px; }
+.draft-table .narrow-only { display: none; }
+.badge.tier-star { background: var(--accent); color: var(--accent-ink); }
+.badge.tier-regular { background: var(--accent-soft); color: var(--accent-text); }
+.badge.tier-prospect { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+.draft-status { flex: 1 1 100%; margin: 0; } .draft-status.bad { color: var(--bad); }
+.draft-foot { justify-content: space-between; flex-wrap: wrap; position: sticky; bottom: 0; background: var(--bg); padding: 10px 0; border-top: 1px solid var(--line-2); }
+.year-review .review-table td, .year-review .review-table th { vertical-align: top; }
+@media (max-width: 640px) {
+  .draft-meters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .draft-table .wide-only { display: none; }
+  .draft-table .narrow-only { display: inline; }
+  .draft-table td, .draft-table th { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+  .year-review .review-table th[scope="row"] { width: 34%; }
+  .year-review .review-table td, .year-review .review-table th { font-size: 13px; padding-left: 4px; padding-right: 4px; }
+}
 @media (min-width: 760px) { .setup-grid { grid-template-columns: 280px minmax(0, 1fr); align-items: start; } }
 .scenarios { min-width: 0; }
 .scenario-list { display: grid; border-top: 1px solid var(--line-2); }

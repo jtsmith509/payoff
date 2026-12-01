@@ -2797,6 +2797,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#scenario-sandbox-year');
     const setupText = await page.textContent('.detail');
     await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const intro = await page.textContent('#intro');
     const ticker = await page.textContent('.ticker');
@@ -2898,6 +2900,64 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(years.join() === 'Year 2,Year 1' && /out of business/.test(end) && /Year 3, to the end/.test(end) && /Before it: year 1/.test(end) && !!(await page.$('#replay')) && errors.length === 0,
       `the Books keep a line a year; a fold in a partial year ends the run with the year so far (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
     await ctx.close();
+  }
+
+  // 49. D135 S4: the draft. It opens on Booker's picks (14, the allowance spent); Clear leaves nothing to start with; the
+  // ten best by star power are over the allowance, with the thin-cover and one-sided warnings; Booker's picks less two
+  // is a legal 12 that becomes the roster, with what's left of the allowance; Back returns to New Game; on a phone the
+  // draft and the year's review fit 390 px.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    const picked = () => page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).length);
+    const start0 = await picked(), meters = (await page.textContent('#draft-meters')).replace(/\s+/g, ' ');
+    await page.click('#draft-clear');
+    const cleared = await page.textContent('#draft-status'), clearedOff = await page.$eval('#draft-start', (x) => x.disabled);
+    await page.click('#draft-sort-sp');
+    const ids = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.slice(0, 10).map((x) => x.id));
+    for (const id of ids) await page.click('#' + id);
+    const over = (await page.textContent('#draft-warnings')).replace(/\s+/g, ' '), overOff = await page.$eval('#draft-start', (x) => x.disabled);
+    check(start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /about \$1,050 a week in retainers/.test(meters)
+      && /needs at least 10/.test(cleared) && clearedOff && /over the \$35,000 allowance/.test(over) && /Thin cover: with 10/.test(over) && overOff && errors.length === 0,
+      `the draft opens on Booker's picks; Clear and an over-allowance draft can't start, with the reasons and warnings (${over.slice(0, 160)})`);
+    // Booker's picks less two: a legal 12, which becomes the roster
+    await page.click('#draft-booker');
+    const two = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).slice(-2).map((x) => x.id));
+    for (const id of two) await page.click('#' + id);
+    const status = await page.textContent('#draft-status');
+    const chosen = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).map((x) => x.id.replace('draft-pick-', '')).sort());
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s = await saved(page);
+    check(/^12 picked · \$[\d,]+ of the allowance left$/.test(status.trim()) && JSON.stringify(s.drafted.picks) === JSON.stringify(chosen) && JSON.stringify(s.world.promotion.roster) === JSON.stringify(chosen)
+      && s.world.promotion.allowance.left > 0 && /drafted 12 wrestlers/.test(await page.textContent('#intro')) && errors.length === 0,
+      `a draft of 12 becomes the roster, with what it left of the allowance (${status.trim()})`);
+    await ctx.close();
+    // Back returns to New Game; on a phone the draft and the year's review fit
+    const t = await fresh(browser);
+    await t.page.setViewportSize({ width: 390, height: 844 });
+    await t.page.click('#new-game');
+    await t.page.click('#scenario-sandbox-year');
+    await t.page.click('#start-scenario');
+    await t.page.waitForSelector('#draft-table', { timeout: 60000 });
+    const draftWidth = await t.page.evaluate(() => document.documentElement.scrollWidth);
+    await t.page.click('#draft-back');
+    const back = !!(await t.page.$('#start-scenario')) && /A year from scratch/.test(await t.page.textContent('.detail'));
+    await t.page.click('#start-scenario');
+    await t.page.waitForSelector('#draft-start', { timeout: 60000 });
+    await t.page.click('#draft-start');
+    await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await t.page.click('#intro-close');
+    await t.page.click('#play-ahead summary');
+    await t.page.selectOption('#play-target', await t.page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await t.page.click('#play-go');
+    await t.page.waitForSelector('#year-review', { timeout: 120000 });
+    const reviewWidth = await t.page.evaluate(() => document.documentElement.scrollWidth);
+    check(draftWidth <= 390 && back && reviewWidth <= 390 && t.errors.length === 0, `Back returns to New Game; on a phone the draft (${draftWidth} px) and the year's review (${reviewWidth} px) fit 390 px`);
+    await t.ctx.close();
   }
 
   // 18. A card the booker can't fill in time says why and offers a fix that works.

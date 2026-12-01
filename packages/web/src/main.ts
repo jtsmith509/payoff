@@ -5,6 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
+  DRAFT, DRAFT_POOL_VERSION, ageAt, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -16,7 +17,7 @@ import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearReview } from './year';
-import { ROAD, SCENARIOS, nextTentpole, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
+import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
@@ -84,7 +85,7 @@ let focusAfter: string | null = null;
 
 let game: Save | null = null;
 let step: StepResult | null = null;
-let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' = 'title';
+let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' = 'title';
 /** The week the autosave was last written at: a new week backs the old autosave up first (D132 K1). */
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
@@ -635,16 +636,17 @@ function openFile(tab: View | 'calendar' | 'talent'): void {
   document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
 }
 
-function newGame(seed: number): void {
+function newGame(seed: number, drafted?: Drafted): void {
   screen = 'busy';
   startNotice = '';
   setupError = '';
   confirmReplace = false;
   render();
+  const drafted0 = drafted;
   setTimeout(() => {
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
-      const { world, scenario, drafted } = def.start(seed, C);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined);
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -1033,7 +1035,7 @@ function render(): void {
     document.getElementById('stale-title')?.focus();
     return;
   }
-  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'end' ? endScreen() : playScreen()));
+  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? endScreen() : playScreen()));
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
   { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
@@ -1302,7 +1304,12 @@ function startScenario(): void {
   const n = chosenTerritory();
   if (n === null) { setupError = 'Enter a whole number from 1 to 99,999.'; focusAfter = 'seed'; render(); return; }
   if (resumableSave()) { confirmReplace = true; render(); return; }
-  newGame(n);
+  begin(n);
+}
+/** Start the chosen scenario: the draft first if it drafts (D135 S4), else straight into the run. */
+function begin(seed: number): void {
+  if (scenarioDef(setup.scenarioId)?.drafts) openDraft(seed);
+  else newGame(seed);
 }
 
 function replaceDialog(): HTMLElement {
@@ -1313,7 +1320,118 @@ function replaceDialog(): HTMLElement {
     h('p', { id: 'replace-detail' }, `Starting ${scenarioTitle(setup.scenarioId) ?? 'this scenario'} in territory ${chosenTerritory()} replaces your saved game${saved ? ` (${infoLine(saved.info)})` : ''}. It's kept as a backup in Load Game, where you can load or export it.`),
     h('div', { class: 'row' },
       h('button', { class: 'ghost', id: 'cancel-replace', onclick: keep }, 'Keep my game'),
-      h('button', { class: 'primary danger', id: 'confirm-replace', onclick: () => { const n = chosenTerritory(); confirmReplace = false; if (n !== null) newGame(n); } }, 'Replace it and start')));
+      h('button', { class: 'primary danger', id: 'confirm-replace', onclick: () => { const n = chosenTerritory(); confirmReplace = false; if (n !== null) begin(n); } }, scenarioDef(setup.scenarioId)?.drafts ? 'Replace it and draft' : 'Replace it and start')));
+}
+
+// ---- the draft (D135 S4) ------------------------------------------------------------------------------------------------
+
+type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'story' | 'age';
+/** The draft in progress: the territory, its frozen pool, the picks, and how the table is sorted. */
+let drafting: { seed: number; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean } | null = null;
+
+function openDraft(seed: number): void {
+  screen = 'busy';
+  setupError = '';
+  render();
+  setTimeout(() => {
+    try {
+      const pool = generateDraftPool(runIdentity(seed, C), C);
+      drafting = { seed, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false };
+      screen = 'draft';
+      focusAfter = 'draft-title';
+    } catch (e) {
+      screen = 'setup';
+      setupError = `Territory ${seed}'s draft couldn't be set up (${e instanceof Error ? e.message : String(e)}). Try another number.`;
+      focusAfter = 'seed';
+    }
+    render();
+  }, 30);
+}
+
+const TIER_WORDS: Record<DraftTier, string> = { star: 'Star', regular: 'Regular', prospect: 'Prospect' };
+/** A grade as the draft shows it: the number on Easy, its letter otherwise. */
+const draftGrade = (v: number) => (level() === 'easy' ? String(Math.round(v)) : grade(v));
+
+/** The draft's warnings (D135): thin cover, a one-sided roster. */
+function draftWarnings(pool: DraftPool, picks: readonly string[]): string[] {
+  const out: string[] = [];
+  const n = picks.length, card = 2 * C.MIN_CARD_MATCHES;
+  if (n >= DRAFT.MIN && n < 12) out.push(`Thin cover: with ${n}, only ${n - card} can be hurt, suspended or refuse before a ${C.MIN_CARD_MATCHES}-bout card (${card} wrestlers) can't be filled.`);
+  const faces = picks.filter((id) => pool.wrestlers[id]!.alignment === 'face').length, heels = n - faces;
+  if (n >= 4 && Math.min(faces, heels) < n / 3) out.push(`One-sided: ${faces} face${faces === 1 ? '' : 's'} and ${heels} heel${heels === 1 ? '' : 's'}. Few face-against-heel bouts, the ones crowds come for; a turn can even it later.`);
+  return out;
+}
+
+function draftScreen(): HTMLElement[] {
+  const d = drafting!, pool = d.pool, picks = [...d.picks].sort();
+  const { spent, left } = draftSpend(pool, picks);
+  const problem = draftProblem(pool, picks);
+  const warnings = draftWarnings(pool, picks);
+  const total = pool.allowance.left;
+  const tierRank: Record<DraftTier, number> = { star: 0, regular: 1, prospect: 2 };
+  const key = (id: string): number | string => {
+    const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!;
+    switch (d.sort) {
+      case 'tier': return tierRank[c.tier] * 1000 - c.score;
+      case 'name': return (w.ringName ?? w.name).toLowerCase();
+      case 'side': return w.alignment;
+      case 'sp': return -w.starPower;
+      case 'ring': return -w.grades.physicality.value;
+      case 'talk': return -w.grades.persona.value;
+      case 'story': return -w.grades.storytelling.value;
+      case 'age': return ageOf(id);
+    }
+  };
+  const rows = pool.candidates.map((c) => c.id).sort((a, b) => { const x = key(a), y = key(b); const o = x < y ? -1 : x > y ? 1 : (a < b ? -1 : 1); return d.desc ? -o : o; });
+  const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (d.desc ? 'descending' : 'ascending') : 'none' },
+    h('button', { class: 'link sort', id: `draft-sort-${k}`, 'aria-label': `Sort by ${label.toLowerCase()}`, onclick: () => { if (d.sort === k) d.desc = !d.desc; else { d.sort = k; d.desc = false; } focusAfter = `draft-sort-${k}`; render(); } },
+      short ? [h('span', { class: 'wide-only' }, label), h('span', { class: 'narrow-only' }, short)] : label, d.sort === k ? (d.desc ? ' ↑' : ' ↓') : ''));
+  const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); focusAfter = `draft-pick-${id}`; render(); };
+  const n = picks.length;
+  const retainers = n * C.RETAINER_WEEKLY;
+  const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
+  return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
+    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `A year from scratch · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
+    h('p', { class: 'lead' }, `${pool.candidates.length} veterans are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. Those you pass on sign elsewhere over the first months, the best first.`),
+    h('div', { class: 'draft-meters', id: 'draft-meters' },
+      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
+        h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
+        h('b', { class: `num ${left < 0 ? 'bad' : ''}`, id: 'draft-left' }, left >= 0 ? `${dollars(left)} left` : `${dollars(-left)} over`), h('span', { class: 'note num' }, ` of ${dollars(total)}`)),
+      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
+        h('b', { class: `num ${n < DRAFT.MIN || n > DRAFT.MAX ? 'bad' : ''}`, id: 'draft-count' }, `${n}`), h('span', { class: 'note' }, ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
+      h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
+        h('b', { class: 'num', id: 'draft-cost' }, `about ${dollars(retainers * 100)} a week`),
+        h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
+    problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
+      problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
+      warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
+    h('div', { class: 'row draft-actions' },
+      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), 'Booker\'s picks'),
+      h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
+    h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
+      h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('story', 'Story', 'r wide-only'), head('age', 'Age', 'r wide-only')),
+      rows.map((id) => {
+        const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
+        return h('tr', { class: on ? 'picked' : '' },
+          h('td', {}, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) })),
+          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
+          h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
+          h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
+          h('td', { class: 'r num' }, spAmount(w.starPower)),
+          h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.persona.value)),
+          h('td', { class: 'r num wide-only' }, draftGrade(w.grades.storytelling.value)), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
+      }))),
+    h('p', { class: 'note' }, 'Ring, Talk and Story are what the territory knows of each man\'s work; your booker\'s own read starts once they\'re signed. Star power is drawing power: the crowds a name brings.'),
+    h('div', { class: 'row draft-foot' },
+      h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
+      h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
+      h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
+        onclick: () => { const dd = drafting!; drafting = null; newGame(dd.seed, { picks: [...dd.picks].sort(), poolVersion: DRAFT_POOL_VERSION, fingerprint: dd.pool.fingerprint }); } }, 'Start the year', ic('forward'))))];
+}
+/** A candidate's age in whole years at week 0. */
+function ageOf(id: string): number {
+  const ch = drafting?.pool.characters.find((c) => c.id === id);
+  return ch ? Math.floor(ageAt(ch, 0)) : 0;
 }
 
 /** New Game (D120, D121): a list of scenarios, then one pane with the chosen scenario's detail and its setup. */
