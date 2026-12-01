@@ -428,6 +428,20 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Change the cards** sits beside **Run anyway**.
   - The week's line links to Books or the Inbox when a cash swing or a backstage incident makes them relevant.
 
+**D134. Tabs across the top, and a feud planner that books the weeks** (the designer, 2026-12-01: "The sideboard approach with the roster isn't working… The calendar view isn't useful yet… We need some kind of feud builder where, when you lay the feud out, it shows the match each night of the loop, with the impact of the match").
+- *M1, tabs:* **This week · Feuds · Roster · Inbox · Books** across the top, at every width. They replace the right-hand sidebar and the phone's Desk/Files/Results switcher.
+  - This week is the decision desk with last week's result under it.
+  - The calendar stops being a view of its own: its dates, towns and big shows live in the planner's week columns.
+- *M2, the feud planner (a week-by-week script the booker follows):* for a pairing, the player lays out each week from now to the show where it ends:
+  - a match, with winner and finish;
+  - a promo, one cutting on the other;
+  - the blowoff at a big show or the Classic.
+  
+  The booker's proposed cards book the script: its bouts are placed and locked, and the booker completes the card around them. The plan check warns when a week's cards stray from the script. The headliner plan (D133 L1) becomes a script ending at the Classic.
+- *M3, the impact of each planned week, as the simulation works:*
+  - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
+  - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
@@ -2214,3 +2228,19 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - `docs/HOSTING.md` is rewritten for this route. I147's Pages steps no longer apply; the build output and its headers are the same.
 - *Done, 2026-12-01.* The Worker serves the build, byte-for-byte identical to `dist/site/index.html`. Played from the live address in a browser, it ran a week with no errors, the fonts loaded and the game saved. Its headers are served.
 - *Access.* Access covers all traffic. The policy for now is Cloudflare's "Cloudflare account" (the owner only): the Worker's access dialog offers only ready-made policies until a custom one exists. From the build container, the address answers with a 302 to the team's Cloudflare Access sign-in, and the game isn't served. The testers' email policy comes when the playtest starts (`docs/HOSTING.md`, step 3).
+
+**I150. First-impression pass: shorter copy and a link preview.** Before testers arrive, the first session was measured screen by screen: the title, setup, the guided first week, the result and Feuds. Each was checked at 1280 and 390 px, counting the words a player can see. The layout and art held up. The weight was copy: every control carried a full sentence, and a few warnings read like formulas. The simulation is unchanged; one engine warning is reworded.
+- **Copy, one short plain sentence each:**
+  - The difficulty descriptions on New Game ("Projections as ranges, only as sharp as your staff"), and the first-week guide's offer ("four short steps through your first week; skip any time").
+  - The guide's steps: the Office, the main event's winner and finish (the feud-ending lecture is gone; the blowoff is explained where it's chosen), and how it went.
+  - The Office: the gate line, the December budget ("You can change it later, but late money buys less") and the delegation note.
+  - The Cards: the same-side warning, now "Two faces in the third bout: with nobody to boo, the crowd holds back (×0.85). Put a face against a heel to give them a side." It was "works at 0.85× its base quality, where a face against a heel runs 0.70–1.30×…". The crowd line's basis is now "Ranges are based on recent weeks' cards."
+  - The map caption and the week report's footnote.
+  - The Feuds tab's three notes: the headliner shortlist, the tags key ("Hottest feud sells the house… Best match on paper wins ratings… Can end means old enough to blow off") and the heat basis.
+- **Less on screen in the guided week:** "What the booker will book" starts folded while the guide runs; it's open as before afterwards.
+- **Measured** at 1280 px, the visible words on each screen, sidebar included (much of the sidebar is calendar labels): setup 191 → 140; the guided Office 477 → 440; the guided Cards 646 → 605; the guided builder 723 → 687; the result 619 → 585; Feuds 872 → 786.
+- **The link preview.** The site's `index.html` carries Open Graph and Twitter card tags: the title "Payoff · a wrestling promotion sim", a description, and a 1200×630 image.
+  - The image is the title screen without its menu, rendered by `packages/web/scripts/og-image.cjs` and kept at `packages/web/public/og.png`; the build copies it into the site.
+  - The address comes from `PAYOFF_SITE_URL`, by default the workers.dev one.
+  - While Cloudflare Access is on, link previews show nothing, because the preview fetcher can't sign in. The card appears once the gate comes down.
+- *Tests:* the crowd-line check follows the new wording.

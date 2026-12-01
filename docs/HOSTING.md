@@ -70,4 +70,5 @@ If you ever move to a custom domain, check that Access covers it too ("All traff
 
 - **Saves belong to each website.** A game played on the claude.ai page doesn't appear on `payoff.jtsmith509.workers.dev`. Testers can move one with **Load Game → Export**, then **Import**.
 - **Export off claude.ai** is a normal file download. It works anywhere.
+- **Link previews** (the card chat apps and forums show for a pasted link) need the site to be reachable. Behind Access they show nothing; once the gate is down they show the title card (`og.png`). After moving to a custom domain, set `PAYOFF_SITE_URL` as a build variable so the preview points there.
 - **Caveat.** These steps follow Cloudflare's Workers and Zero Trust docs and community reports as of November 2026; the official pages couldn't be fetched from the build container. The dashboard moves things around now and then. The menu names may differ slightly, but the shape (a Worker built from the repository, with Access on its workers.dev and preview addresses) is the same.
