@@ -2443,3 +2443,16 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Booker's picks less two is a legal 12 that becomes the roster, keeping what's left of the allowance;
   - Back returns to New Game;
   - the draft and the review fit 390 px.
+
+**I157. D135 S5 built: polish for a fresh territory and a long run.** I played a sandbox year and searched every tab's text for wording that assumed Road to December's takeover, then fixed what was wrong for a fresh territory or a long run. Road to December is unchanged.
+- *Signings while the allowance lasts:* through week 8, the Roster tab's free agents add a Charge column. The caption says what's left ("a signing draws on the allowance: $N left"), and Sign is off, with the reason, for anyone the allowance can't pay for. Before this, the page offered signings the engine would refuse.
+- *December, in its season:* the Feuds list's Classic strip ("Can end there…", "Stale by then…") waits with the shortlist: from October, or once the player asks (Look for candidates now). In January, nothing running reaches the Classic, so it was only noise. Asking resets with a new game.
+- *The guide's last step* in a sandbox points to laying out a feud and playing ahead to the next big show, not "plan December".
+- *The Books over a long run:*
+  - the week table lists this year's weeks under the years table, saying so; earlier years are summed up in their own lines;
+  - the December budget line shows only this year's budget, so last year's isn't carried into January.
+- *The Inbox* says "Nothing new in the last three weeks" once weeks have run, not "Nothing on your desk yet".
+- *Tests:* browser checks 180 → 182. New check 50:
+  - the free agents' charges, with Sign off when unaffordable (Booker's picks spend the allowance);
+  - the Classic strip held back until asked;
+  - at the turn of the year, the Books (this year's weeks, the years table, no budget carried over) and the Inbox's wording.

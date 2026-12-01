@@ -2960,6 +2960,51 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await t.ctx.close();
   }
 
+  // 50. D135 S5: a fresh territory's copy over a long run. Through week 8 the free agents show what each would charge
+  // against the opening allowance, and Sign is off for those it can't pay for (Booker's picks spend it all); the Feuds
+  // list keeps the Classic strip back until December is asked for; at the turn of the year the Books list this year's
+  // weeks under the years, with no December budget carried over, and the Inbox doesn't say "yet".
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#tab-roster');
+    if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+    const free = await page.textContent('#free-agents');
+    const signs = await page.$$eval('#free-agents button[id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.disabled).length]);
+    await toWeek(page);
+    check(/a signing draws on the allowance: \$0 left/.test(free) && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
+      `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 6 ')).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-feuds');
+    const before = !(await page.$('#classic-strip'));
+    await page.click('#december-early');
+    const after = !!(await page.$('#classic-strip'));
+    await toWeek(page);
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#year-review', { timeout: 120000 });
+    await page.click('#review-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const books = await viewText(page, 'books');
+    const rows = await page.$$eval('#books-table tr', (rs) => rs.length - 1);
+    const yearRows = await page.$$eval('#years-table tr', (rs) => rs.slice(1).map((r) => r.firstElementChild.textContent));
+    const inbox = await viewText(page, 'inbox');
+    check(before && after && yearRows.join() === 'Year 1' && rows === 0 && /Year 2's weeks fill in as they run/.test(books) && !/December budget/.test(books)
+      && !/Nothing on your desk yet/.test(inbox) && errors.length === 0,
+      `the Classic strip waits until December is asked for; at the turn of the year the Books list this year's weeks under the years, with no budget carried over (${books.replace(/\s+/g, ' ').slice(0, 120)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
