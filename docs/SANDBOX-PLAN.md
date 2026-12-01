@@ -1,5 +1,7 @@
 # Sandbox: a year from scratch (plan, D135; revised after Codex's review)
 
+**Status (2026-12-01): built.** H (I152), S1 (I153), S2 (I154), S3 (I155), S4 (I156) and S5 (I157) are on `main`. What follows is the plan as written; the DECISIONS entries record what was built and where it differs.
+
 A second scenario beside Road to December: an open-world year.
 - The player drafts a roster in January for a fresh territory and runs all 52 weeks.
 - Feuds start organically, as the engine starts them whenever a pair works together. The player can also lay any feud out in the planner (D134).

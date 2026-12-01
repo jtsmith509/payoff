@@ -607,6 +607,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
 /** A new campaign starts with no views, names or estimates from the last one (I114). */
 function resetViews(): void {
   viewNames.clear();
+  decemberAsked = false;
   lastOwnerView = null;
   lastBookerView = null;
   badMinutes.clear();
@@ -2127,7 +2128,7 @@ function feudsFile(): HTMLElement {
     h('b', {}, 'Can end'), ' means old enough to blow off.') : null;
   return h('div', { class: 'list feud-list' },
     headlinerPanel(),
-    h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${calendarWeek(end).weekOfYear}${tonight ? ' · this Saturday' : ''}`),
+    !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${calendarWeek(end).weekOfYear}${tonight ? ' · this Saturday' : ''}`),
       eligible.length ? [
         h('p', { id: 'classic-eligible' }, tonight ? 'Can end tonight: ' : 'Can end there: ', list(tonight ? eligible : fresh, true), tonight || fresh.length ? '.' : 'none without going stale.'),
         saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((x) => saved.has(x.r.key)), false), '.') : null,
@@ -2255,8 +2256,12 @@ function talentScreen(): HTMLElement {
     { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
   ];
+  // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
+  const al = d?.view.allowance;
+  const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
+    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, title: `He'd charge ${dollars(al!.charges[id] ?? 0)}, more than the ${dollars(al!.left)} left of the allowance.` }, 'Sign');
     return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? 'He\'s being turned this week: take the turn back to release him instead.' : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
@@ -2292,8 +2297,9 @@ function talentScreen(): HTMLElement {
       { key: 'side', label: 'Side', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, 'to be decided') },
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
+      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What signing him draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}` });
+    ], { sort: 'ring', caption: al ? `Free agents · through week ${calendarWeek(game!.world.promotion?.allowance?.until ?? 8).weekOfYear} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}` });
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
@@ -2335,7 +2341,7 @@ const clipPhoto = (it: { id?: string; channel?: string; subjects?: readonly stri
 function inboxFile(): HTMLElement {
   const items = game!.reports.slice(-3).reverse().flatMap((r) => r.items);
   return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel ?? ''] ?? 'memo', 13), it.masthead), clipPhoto(it), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
-    : h('p', { class: 'note' }, 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
+    : h('p', { class: 'note' }, game!.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
 }
 /** Open the Inbox at one item, from a broken finish's evidence (D119 item 11). */
 function showInboxItem(itemId: string): void {
@@ -2434,7 +2440,9 @@ function booksFile(): HTMLElement {
   const g = game!;
   if (!g.reports.length) return h('p', { class: 'note' }, 'Your books fill in as the weeks run.');
   const cash = g.world.promotion?.cash ?? g.reports.at(-1)!.cashAfter, change = cash - g.scenario.startCash;
-  const budget = [...g.reports].reverse().find((r) => r.budget)?.budget;
+  // This year's December budget only: last year's is in its review (D135 S5).
+  const thisYear = calendarWeek(g.world.week + 1).year;
+  const budget = [...g.reports].reverse().find((r) => r.budget && calendarWeek(r.week).year === thisYear)?.budget;
   return h('div', { class: 'stack' },
     h('div', { class: 'books-summary' },
       h('p', { class: 'num' }, `Cash ${dollars(cash)} · ${change >= 0 ? '+' : '−'}${dollars(Math.abs(change))} since you ${scorecard() ? 'opened' : 'took over'}`),
@@ -2443,11 +2451,13 @@ function booksFile(): HTMLElement {
     scorecard() ? yearsTable() : null,
     trendCharts(scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports),
     h('div', { class: 'scroll' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
-      g.reports.slice().reverse().map((r) => h('tr', {},
+      (scorecard() ? g.reports.filter((r) => calendarWeek(r.week).year === thisYear) : g.reports).slice().reverse().map((r) => h('tr', {},
         h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, r.label.replace(/^Year \d+ · /, ''))),
         h('td', { class: 'r num' }, r.nights.reduce((a, n) => a + n.attendance, 0).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(r.nights.reduce((a, n) => a + n.gate, 0))), h('td', { class: 'r num' }, `${r.cashAfter >= r.cashBefore ? '+' : '−'}${dollars(Math.abs(r.cashAfter - r.cashBefore))}`))))),
-    h('p', { class: 'note' }, 'Open a week for its night-by-night report.'));
+    h('p', { class: 'note' }, scorecard()
+      ? (g.reports.some((r) => calendarWeek(r.week).year === thisYear) ? `Year ${thisYear}'s weeks; open one for its night-by-night report. Earlier years are summed up above.` : `Year ${thisYear}'s weeks fill in as they run. Earlier years are summed up above.`)
+      : 'Open a week for its night-by-night report.'));
 }
 
 /** The weeks a long run's charts show (D135 S3): the occupancy grid fits about this many. */
@@ -2952,7 +2962,7 @@ function guideCoach(): HTMLElement | null {
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
-    text = `That's the weekly loop: the office, the cards, the run. The headline sums up the week, with the numbers a click away. From here it's yours: plan December from the Feuds tab.`;
+    text = `That's the weekly loop: the office, the cards, the run. The headline sums up the week, with the numbers a click away. From here it's yours: ${scorecard() ? 'lay out a feud from the Feuds tab, and play ahead to the next big show when the week looks after itself' : 'plan December from the Feuds tab'}.`;
     action = h('button', { class: 'primary', id: 'guide-done', onclick: guideEnd }, 'Got it');
   } else return null;
   return h('aside', { class: 'coach', id: 'guide-coach', 'aria-label': 'Guide' },
