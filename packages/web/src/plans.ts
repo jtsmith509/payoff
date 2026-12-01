@@ -39,12 +39,15 @@ export interface PlanContext {
   running?: (a: string, b: string) => boolean;
   /** Completed weeks a feud needs before it can be blown off (BLOWOFF_MIN_WEEKS). */
   minWeeks?: number;
+  /** Completed weeks of the pair's running feud, 0 if none (for a script's blowoff, D135 H). Default: always enough. */
+  built?: (a: string, b: string) => number;
 }
 
 /** One bout's change, by its match ID, applied to whatever the cards are when the fix is clicked (Codex, I141). */
 export interface BoutEdit { id: string; set: Partial<Pick<MatchBooking, 'wrestlers' | 'plannedWinner' | 'finish' | 'minutes' | 'blowoff'>> }
 /** A way to keep the plan with one click: edits to named bouts, or (when the feud isn't booked) a pair to book. */
-export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean };
+export type PlanFix = { label: string; edits: BoutEdit[] } | { label: string; book: [string, string]; /** Start the feud (a loop bout), rather than book its blowoff. */ start?: boolean }
+  | { label: string; /** Move a feud script's blowoff to the next show the feud can reach (D135 H). */ reschedule: string };
 
 /** Apply a fix's bout edits to the cards as they are now; bouts the edits don't name are left exactly as they are. */
 export function applyEdits(cards: WeekCards, edits: readonly BoutEdit[]): WeekCards {
@@ -244,29 +247,45 @@ export interface FeudScript {
   end: number;
   /** By absolute week, as a string key (JSON). */
   beats: Record<string, ScriptBeat>;
-  /** The Classic's headliner (D133 L1). */
+  /** The Classic's headliner (D133 L1): booked in the main event. */
   headliner?: true;
+  /**
+   * Where it stands (D135 H): absent while it runs (active, or paused until `start`); `missed` once a week went unbooked,
+   * the feud ended early or a wrestler left, and it books nothing more until it's rescheduled; `completed` once blown off.
+   */
+  state?: 'missed' | 'completed';
+  /** The week it was missed or completed, and why. */
+  settled?: { week: number; why: string };
 }
 const FINISHES = ['clean', 'dirty', 'dq'] as const;
+/** A script still booking weeks. */
+export const scriptActive = (s: FeudScript): boolean => s.state === undefined;
 
 /** The scripts with a beat in `week`, and whether it's the blowoff. */
 export function scriptBeats(scripts: readonly FeudScript[], week: number): Array<{ script: FeudScript; beat: ScriptBeat; blowoff: boolean }> {
-  return scripts.filter((s) => week >= s.start && week <= s.end && s.beats[String(week)]).map((s) => ({ script: s, beat: s.beats[String(week)]!, blowoff: week === s.end }));
+  return scripts.filter((s) => scriptActive(s) && week >= s.start && week <= s.end && s.beats[String(week)]).map((s) => ({ script: s, beat: s.beats[String(week)]!, blowoff: week === s.end }));
 }
 
 /**
  * Where this week's cards stray from a script's beat before its last week (D134 M2): the pair not booked, or booked with
  * another winner or finish, or ended early. Each with a fix; the last week (the blowoff) is the companion End plan's.
  */
-export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available'>): PlanConflict[] {
+export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available' | 'built' | 'minWeeks'>): PlanConflict[] {
   const out: PlanConflict[] = [];
   const all = cardsOf(cards).flatMap(([, cd]) => cd.matches);
   const available = ctx.available ?? (() => true);
   for (const { script, beat, blowoff } of scriptBeats(scripts, week)) {
-    if (blowoff) continue;
     const plan = plans.find((p) => p.id === `script-${script.id}` && !p.result);
     if (!plan) continue;
     const [x, y] = script.who.map(ctx.name);
+    if (blowoff) {
+      // The blowoff needs a running feud built long enough; one that slipped (a missed week restarts it) can't have it yet (D135 H).
+      const built = ctx.built ? ctx.built(script.who[0], script.who[1]) : Infinity;
+      if (ctx.minWeeks !== undefined && built < ctx.minWeeks) {
+        out.push({ plan, text: `${x} vs ${y} has run ${built} week${built === 1 ? '' : 's'}, so it can't be blown off here: a blowoff needs ${ctx.minWeeks}. Move the blowoff to a later show, or run this week without it.`, fix: { label: 'Reschedule the blowoff', reschedule: script.id } });
+      }
+      continue;
+    }
     const w = ctx.name(beat.winner), l = ctx.name(beat.winner === script.who[0] ? script.who[1] : script.who[0]);
     const said = `this week's script has ${w} beat ${l}${beat.finish === 'clean' ? ' clean' : beat.finish === 'dq' ? ' by DQ' : ', dirty'}`;
     const bouts = all.filter((m) => isPair(m, script.who));
@@ -280,11 +299,44 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
   return out;
 }
 
+/**
+ * A week's plan and script conflicts together: where a script says its blowoff can't happen yet (with a reschedule),
+ * that explains its End plan's own complaint, which is left out (D135 H).
+ */
+export function withScriptConflicts(plan: readonly PlanConflict[], script: readonly PlanConflict[]): PlanConflict[] {
+  const explained = new Set(script.filter((c) => c.fix && 'reschedule' in c.fix).map((c) => c.plan.id));
+  return [...plan.filter((c) => !explained.has(c.plan.id)), ...script];
+}
+
+/**
+ * Settle the scripts after week `week` ran (D135 H): one whose pair didn't work together that week, whose feud ended
+ * early, or whose wrestler left is `missed`; one blown off in its last week is `completed`, and one that reached its last
+ * week without the blowoff is `missed`. Returns the scripts, changed where settled.
+ */
+export function settleScripts(scripts: readonly FeudScript[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): FeudScript[] {
+  return scripts.map((s) => {
+    if (!scriptActive(s) || week < s.start || week > s.end) return s;
+    const [x, y] = s.who.map(ctx.name);
+    const k = pairKey(s.who[0], s.who[1]);
+    const end = ended.find((e) => pairKey(e.a, e.b) === k);
+    const worked = played.some((m) => pairKey(m.a, m.b) === k);
+    const miss = (why: string): FeudScript => ({ ...s, state: 'missed', settled: { week, why } });
+    const gone = s.who.find((id) => !onRoster(id));
+    if (end?.how === 'blowoff') return week === s.end ? { ...s, state: 'completed', settled: { week, why: `${x} vs ${y} was blown off, as laid out.` } } : miss(`${x} vs ${y} was blown off early.`);
+    if (gone) return miss(`${ctx.name(gone)} left the roster.`);
+    if (week === s.end) return miss(`${x} vs ${y} wasn't blown off at its show.`);
+    if (end?.how === 'apart' || !worked) return miss(`${x} and ${y} weren't booked together, so the feud stopped.`);
+    return s;
+  });
+}
+
 /** A save's scripts, kept only if well formed. */
 export function validScripts(raw: unknown): raw is FeudScript[] {
   return Array.isArray(raw) && raw.every((s) => s && typeof s === 'object' && typeof s.id === 'string'
     && Array.isArray(s.who) && s.who.length === 2 && s.who.every((x: unknown) => typeof x === 'string')
     && Number.isInteger(s.start) && Number.isInteger(s.end) && s.end >= s.start && (s.headliner === undefined || s.headliner === true)
+    && (s.state === undefined || s.state === 'missed' || s.state === 'completed')
+    && (s.settled === undefined || (typeof s.settled === 'object' && Number.isInteger(s.settled.week) && typeof s.settled.why === 'string'))
     && s.beats && typeof s.beats === 'object' && Object.entries(s.beats).every(([k, b]) => Number.isInteger(Number(k)) && b && typeof b === 'object'
       && typeof (b as ScriptBeat).winner === 'string' && s.who.includes((b as ScriptBeat).winner) && FINISHES.includes((b as ScriptBeat).finish)));
 }

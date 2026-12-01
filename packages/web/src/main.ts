@@ -15,7 +15,7 @@ import {
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
-import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptBeats, scriptConflicts, settlePlans, validPlans, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
@@ -126,6 +126,9 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
   const here = new Set(d.view.roster.map((r) => r.id));
   const beats = scriptBeats(scripts, d.view.calendar.week).filter(({ script }) => script.who.every((id) => here.has(id)));
   if (!beats.length) return null;
+  // A blowoff needs a running feud built BLOWOFF_MIN_WEEKS before this week, as the engine checks it; a script that slipped
+  // books the pair as an ordinary bout instead, keeping the feud alive, and the plan check offers to reschedule (D135 H).
+  const built = (a: string, b: string) => d.view.pairs.get(pairKey(a, b))?.program?.weeks ?? 0;
   let out: WeekCards = d.proposal, changed = false;
   for (const which of ['big', 'loop'] as const) {
     const base = which === 'loop' ? d.proposal.loop : d.proposal.big;
@@ -136,11 +139,13 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
     const slots: Array<BoutPlan | null> = new Array<BoutPlan | null>(n).fill(null);
     for (const { script, beat, blowoff } of mine) {
       const i = base.matches.findIndex((m) => pairKeyOf(m.wrestlers[0], m.wrestlers[1]) === pairKeyOf(script.who[0], script.who[1]));
-      let k = i >= 0 ? n - 1 - i : -1;
+      // The headliner takes the main event (D135 H); any other keeps the booker's slot for the pair, or the highest open.
+      let k = script.headliner ? 0 : i >= 0 ? n - 1 - i : -1;
       if (k < 0 || slots[k]) k = slots.findIndex((x) => x === null);
       if (k < 0) continue;
       const f = forecastBout(d, base.kind, script.who, k, n, 20);
-      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes: f?.recommended ?? 12, minutesBy: 'booker', blowoff, blowoffBy: 'owner', locked: true };
+      const ends = blowoff && built(script.who[0], script.who[1]) >= C.BLOWOFF_MIN_WEEKS;
+      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes: f?.recommended ?? 12, minutesBy: 'booker', blowoff: ends, blowoffBy: 'owner', locked: true };
     }
     const res = completeCard(assistOf(d, which), slots, C);
     if (res.problems.length) continue;
@@ -154,7 +159,10 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const s = stepWeek(world, C, answers);
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
   const p = scriptedProposal(s.decision);
-  return p ? { ...s, decision: { ...s.decision, proposal: p } } : s;
+  if (!p) return s;
+  // Never hand on a card the engine would turn away: Delegate and Play ahead submit the proposal as it is (D135 H).
+  if (stepWeek(world, C, { ...answers, cards: p }).kind === 'invalid') return s;
+  return { ...s, decision: { ...s.decision, proposal: p } };
 }
 /** A build the owner asked to discard, waiting for his confirmation (Codex, I138). */
 let confirmDiscard: 'loop' | 'big' | null = null;
@@ -930,14 +938,15 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const lines = decisionLines(g, result, rep, used);
   if (lines.length) rep.decisions = lines;
   delete g.mine;
-  if (g.plans?.length) {
+  if (g.plans?.length || g.scripts?.length) {
     const played = result.events.filter((e) => e.type === 'match_result').map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, winner: (e.payload.winnerId as string | null) ?? null, finish: String(e.payload.finish) }));
     // A blowoff booked as a big show's main event, its last bout: what a headliner plan promises (Codex R8).
     const mainBlowoffs = new Set(result.events.filter((e) => e.type === 'match_result' && e.payload.cardKind !== 'loop' && e.payload.index === Number(e.payload.matchCount) - 1 && (e.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true).map((e) => pairKeyOf(e.participants[0]!, e.participants[1]!)));
     const ended = result.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart')).map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const, ...(e.type === 'blowoff' && mainBlowoffs.has(pairKeyOf(e.participants[0]!, e.participants[1]!)) ? { main: true } : {}) }));
     const roster = new Set(result.world.promotion?.roster ?? []);
-    const out = settlePlans(g.plans, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
+    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     g.plans = out.plans;
+    if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
   g.reports.push(rep);
@@ -1440,6 +1449,26 @@ function removeScript(id: string): void {
   if (plannerPick === id) plannerPick = null;
   afterScriptChange();
 }
+/** A script goes with its End plan (D135 H): unpinning the plan drops the script, so nothing keeps booking it. */
+function dropScriptOf(planId: string): void {
+  const g = game!;
+  g.scripts = (g.scripts ?? []).filter((x) => `script-${x.id}` !== planId);
+}
+/**
+ * Reschedule a script that slipped or can't be blown off yet (D135 H): it runs again from this week to the first show
+ * the feud can reach if it's booked every week from now, keeping the beats already set for the weeks it still covers.
+ */
+function rescheduleScript(id: string): void {
+  const g = game!, s = g.scripts?.find((x) => x.id === id);
+  if (!s) return;
+  const now = g.world.week + 1;
+  const end = endOptions(s.who[0], s.who[1])[0];
+  if (end === undefined) { cardsNotice = `There's no big show left that ${nameOf(s.who[0])} vs ${nameOf(s.who[1])} would be ready for.`; render(); return; }
+  const kept = Object.fromEntries(Object.entries(s.beats).filter(([k]) => Number(k) >= now && Number(k) < end));
+  addScript(s.who[0], s.who[1], now, end, s.headliner === true);
+  const fresh = g.scripts!.find((x) => pairKey(x.who[0], x.who[1]) === pairKey(s.who[0], s.who[1]) && scriptActive(x));
+  if (fresh) { fresh.beats = { ...fresh.beats, ...kept }; afterScriptChange(); }
+}
 function setBeat(id: string, wk: number, beat: ScriptBeat): void {
   const s = game!.scripts?.find((x) => x.id === id);
   if (!s) return;
@@ -1481,7 +1510,7 @@ function plannedWeeks(s: FeudScript, pv: BookerView | null): PlannedWeek[] {
  */
 function feudPlanner(): HTMLElement {
   const g = game!, now = g.world.week + 1, pv = plannerView();
-  const scripts = (g.scripts ?? []).filter((s) => s.end >= now);
+  const scripts = (g.scripts ?? []).filter((s) => s.state === 'missed' || (scriptActive(s) && s.end >= now));
   const cur = scripts.find((s) => s.id === plannerPick) ?? scripts[0] ?? null;
   const here = (pv?.roster ?? []).slice().sort((x, y) => (nameOf(x.id) < nameOf(y.id) ? -1 : 1));
   const running = g.world.relationships.filter((r) => r.program && here.some((x) => x.id === r.a) && here.some((x) => x.id === r.b) && !scripts.some((s) => pairKey(s.who[0], s.who[1]) === pairKey(r.a, r.b)));
@@ -1535,12 +1564,17 @@ function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
         !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null));
   }));
   const detail = open ? weekDetail(s, open, pathOf(open.wk), pv) : null;
-  const tooFar = s.start > now ? h('p', { class: 'note' }, `It starts in week ${calendarWeek(s.start).weekOfYear}: until then the booker books his own cards.`) : null;
+  const tooFar = s.state === 'missed'
+    ? h('div', { class: 'msg warn script-missed', id: `script-missed-${s.id}`, role: 'status' },
+      h('p', {}, h('b', {}, `Missed in week ${calendarWeek(s.settled?.week ?? now).weekOfYear}: `), s.settled?.why ?? 'it slipped.', ' The booker books nothing more for it until you reschedule.'),
+      h('div', { class: 'row' }, h('button', { class: 'primary', id: `script-reschedule-${s.id}`, onclick: () => rescheduleScript(s.id) }, 'Reschedule from this week'),
+        h('button', { class: 'ghost', id: `script-drop-${s.id}`, onclick: () => removeScript(s.id) }, 'Remove it')))
+    : s.start > now ? h('p', { class: 'note' }, `It starts in week ${calendarWeek(s.start).weekOfYear}: until then the booker books his own cards.`) : null;
   return h('div', { class: 'script', id: `script-${s.id}` },
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: center' },
-      h('div', { class: 'fp-head' }, pairFaces(a, b, 24), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`), h('span', { class: 'note' }, ` · ends at ${showWords(s.end)}${s.headliner ? ' (your headliner)' : ''}`)),
-      h('button', { class: 'link', id: `script-remove-${s.id}`, onclick: () => removeScript(s.id) }, 'Remove this plan')),
-    tooFar, strip, detail);
+      h('div', { class: 'fp-head' }, pairFaces(a, b, 24), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`), h('span', { class: 'note' }, ` · ${s.state === 'missed' ? 'was to end' : 'ends'} at ${showWords(s.end)}${s.headliner ? ' (your headliner)' : ''}`)),
+      s.state === 'missed' ? null : h('button', { class: 'link', id: `script-remove-${s.id}`, onclick: () => removeScript(s.id) }, 'Remove this plan')),
+    tooFar, s.state === 'missed' ? null : strip, s.state === 'missed' ? null : detail);
 }
 
 /** The territory map for a week (D124): its towns sized by population, each with its night, Saturday's town ringed. */
@@ -2234,6 +2268,7 @@ function planCtx(): PlanContext {
     canBlowoff: (a, b, cd) => cd.kind !== 'loop' && (w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? -1) >= C.BLOWOFF_MIN_WEEKS,
     available: (id) => roster.has(id),
     running: (a, b) => !!w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program,
+    built: (a, b) => w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0,
     minWeeks: C.BLOWOFF_MIN_WEEKS,
   };
 }
@@ -2275,7 +2310,7 @@ function cardsRun(result: TickResult): WeekCards {
 function runConflicts(result: TickResult): PlanConflict[] {
   if (!game?.plans?.length) return [];
   const wk = game.world.week + 1, cards = cardsRun(result), ctx = planCtx();
-  return [...planConflicts(game.plans, cards, wk, ctx), ...scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx)];
+  return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
 }
 /** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
 function planKey(result: TickResult): string {
@@ -2312,6 +2347,7 @@ function applyPlanFix(c: PlanConflict): void {
     save(); render();
     return;
   }
+  if ('reschedule' in fix) { rescheduleScript(fix.reschedule); return; }
   if (fix.start) { bookPair(fix.book[0], fix.book[1]); return; }
   if (step?.kind !== 'decision' || step.decision.kind !== 'cards' || !step.decision.proposal.big) return;
   const n = step.decision.proposal.big.matches.length;
@@ -2339,8 +2375,8 @@ function plansStrip(): HTMLElement | null {
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
   const cards = atCards && !building ? cardsNow() : null;
-  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? [...planConflicts(live, cards, wk, ctx), ...scriptConflicts(g.scripts ?? [], live, cards, wk, ctx)] : [];
-  const fixBtn = (c: PlanConflict, at = 'plan-fix') => (c.fix && (('edits' in c.fix) || atCards) ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null);
+  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx)) : [];
+  const fixBtn = (c: PlanConflict, at = 'plan-fix') => (c.fix && (('edits' in c.fix) || ('reschedule' in c.fix) || atCards) ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null);
   const ask = planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
     ask ? h('div', { class: 'msg warn plan-ask', id: 'plan-ask', tabindex: -1, role: 'alert' },
@@ -2364,7 +2400,7 @@ function plansStrip(): HTMLElement | null {
       return h('li', { id: `plan-${p.id}`, class: c ? 'clash' : '' },
         h('span', {}, planText(p, ctx, showName)), ' ',
         c ? [h('span', { class: 'bad' }, `· ${c.text} `), fixBtn(c)] : h('span', { class: 'note' }, checked ? (last ? '· this week ✓' : '· on track ✓') : last ? '· this week' : ''),
-        ' ', h('button', { class: 'link unpin', id: `unpin-${p.id}`, 'aria-label': `Unpin: ${planText(p, ctx, showName)}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); focusAfter = 'plans-strip'; save(); render(); } }, 'Unpin'));
+        ' ', h('button', { class: 'link unpin', id: `unpin-${p.id}`, 'aria-label': `Unpin: ${planText(p, ctx, showName)}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); dropScriptOf(p.id); focusAfter = 'plans-strip'; afterScriptChange(); } }, 'Unpin'));
     })));
 }
 /**
@@ -2592,7 +2628,7 @@ function planDialog(who: string[]): HTMLElement {
     h('p', { class: 'note' }, 'Your plans show at the Office and the Cards. When a card would break one, you\'re told why with a one-click fix, and asked before it runs or is handed off.'),
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'plan-pin', disabled: !options.length, onclick: pin }, ic('flag', 14), 'Pin this plan')),
     mine.length ? h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Pinned'),
-      h('ul', { class: 'plain' }, mine.map((p) => h('li', {}, planText(p, ctx, showName), ' ', h('button', { class: 'link', id: `unpin-${p.id}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); save(); render(); } }, 'Unpin'))))) : null);
+      h('ul', { class: 'plain' }, mine.map((p) => h('li', {}, planText(p, ctx, showName), ' ', h('button', { class: 'link', id: `unpin-${p.id}`, onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== p.id); dropScriptOf(p.id); afterScriptChange(); } }, 'Unpin'))))) : null);
 }
 
 /** Move the guide on from `from` to `to`, if that's where it is (D132 K2). */
