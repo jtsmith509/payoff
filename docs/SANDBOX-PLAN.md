@@ -1,142 +1,180 @@
-# Sandbox: a year from scratch (plan, D135 draft)
+# Sandbox: a year from scratch (plan, D135; revised after Codex's review)
 
-A second scenario beside Road to December: an open-world year. The player drafts a roster in January for a fresh territory and runs all 52 weeks. Every feud is built from scratch in the feud planner (D134). At year end there is a review with a scorecard, and the player can continue into the next year. There is no win or loss; folding ends the run.
+A second scenario beside Road to December: an open-world year.
+- The player drafts a roster in January for a fresh territory and runs all 52 weeks.
+- Feuds start organically, as the engine starts them whenever a pair works together. The player can also lay any feud out in the planner (D134).
+- At year end there's a review with a scorecard, and the player can continue into the next year. There is no win or loss; folding ends the run.
 
-The designer's choices (2026-12-01):
-- **Start:** draft a roster in January for a fresh territory.
-- **Roster:** chosen within a payroll budget.
-- **Ending:** a year-end review, then continue.
-- **Goals:** no win or loss, but a scorecard with personal bests.
+**The designer's choices** (2026-12-01):
+- a January draft;
+- an opening budget;
+- a year-end review, then continue;
+- a scorecard, not a win condition.
 
-This document is the plan for review before any code is written.
+After Codex's review: the budget is an **opening allowance** that also covers early signings, and the review compares each year **with the promotion's previous year**. Personal bests across saves come later.
+
+**Codex's verdict** (on `3b3a999`): build with changes. It asked for three things before the full draft screen:
+1. define what the allowance actually buys;
+2. make scripted feuds recover when a beat slips;
+3. make the year end a saved checkpoint that replay can cross.
+
+All three are in this plan.
 
 ## What already exists
 
-- **The engine runs multi-year worlds.**
-  - The calendar has 52 weeks in 4-4-5 months, a big show on Saturday of each month's last week, and the tentpole every December (`calendarWeek`, `weekNights`).
-  - The world model, AI and economy run 30-year careers (the calibration harness does).
-  - Arrivals, departures, injuries, retirements, the talent pool, the December event budget (committed in week 40 of each year), the inbox and outside contacts all already run for any year.
-- **Building a world from parts.** `createWorld(identity, territory)` builds a world from given towns, characters, wrestlers, a promotion and a talent pool. `generateWorld` is that plus generation: staff, `STARTING_ROSTER_SIZE` = 14 veterans, debut alignments from the announcer's estimates, a fast-forward of each veteran's career, ring names, relationships, contacts, then Star Power from a warm-up.
-- **Everything the player needs to run a promotion week by week:**
-  - the Office, Cards, refusals and broken finishes;
-  - Play ahead and delegation;
-  - pinned plans and the feud planner, which can start a feud between any two wrestlers;
-  - scripted proposals, the plan check, the week's report, and the Books with trends;
-  - saves with backups, export, import and rebuild-by-replay; difficulty levels; the tabs.
-- **Speed.** Playing 11 weeks ahead takes about 0.2 s in the browser.
+- **The engine:**
+  - 52-week years in 4-4-5 months, a big show on Saturday of each month's fourth week, and the tentpole every December. The first Classic is week 51, the year closes after week 52's loop, and the next Classic is absolute week 103.
+  - Annual accounting: the year's profit and Prestige.
+  - Arrivals, departures, injuries, retirements, the talent pool, the December event budget, the inbox and outside contacts, for any year.
+- **Building a world:** `createWorld(identity, territory)` builds a world from parts. `generateWorld` adds generation and the Star Power warm-up.
+- **The game page:**
+  - the week's decisions, Play ahead, delegation, plans and the feud planner, which the booker follows;
+  - saves, backups, export, import and rebuild-by-replay;
+  - difficulty levels and the tabs.
+- **Speed:** playing 11 weeks takes 0.2 s.
+- **Codex's baseline:** 50 stock starts at week 0, the office playing a year, gave 0 folds. Ending cash had a median of $136,141 and a 10th percentile of $74,976. Median Prestige was 736.
 
-## What's missing
+## What's missing, and what Codex found
 
-1. **A scenario abstraction in the page.** The page assumes Road to December in about 65 places:
-   - the start and end weeks, the Classic countdown, "Plan December", the headliner shortlist's horizon, and the planner's end options;
-   - the goals panel, the verdict and finale, the save identity (`scenarioId` is fixed), and `judgeRoadToDecember`.
-2. **A roster draft.** There is no engine path to generate a larger pool and build the world from a subset.
-3. **Save size over a year.**
+1. **The page assumes Road to December** in about 65 places: the start, the end, the Classic, the goals, the finale, the save identity and the replay.
+2. **No draft.** There's also no rule for what a budget buys: pay is a $75 retainer plus a share of the gate (51% at the normal dial). That share is split among whoever works, so it isn't a commitment the draft can price.
+3. **A live bug in D134** (also in Road to December): a script that slips can make the booker's own card illegal.
+   - `scriptedProposal` marks the script's last week as the blowoff by date, even after the pair missed a week and their feud restarted short of 4 weeks. The engine rejects that card, and Delegate and Play ahead consume it.
+   - Unpinning a script's plan leaves the script booking future weeks.
+   - A headliner script doesn't reserve the main-event slot.
+4. **A cold start:** at week 0, before the Office is confirmed, the booker's view has no wrestlers and no pairs (it fills to 14 wrestlers and 91 pairs after). The planner also puts the hall's capacity in the Crowd column when there's no estimate.
+5. **The year end:** the replay stops at a verdict and sets the live finale screen. Extending the run's end on Continue would tie the replay, the next Classic and the screen to one field.
+6. **Save growth.** Codex's probe, with 8 full weeks kept and older weeks as main-event summaries:
 
-   | Part | Now (11 played weeks plus 39 office-run weeks) | Projected after 52 played weeks |
-   |---|---|---|
-   | Whole save | 239 KB | about 600 KB |
-   | Weekly reports | 6.5 KB a week | |
-   | Decision log | 1 KB a week | |
-   | World | 155 KB, of which the past prospects are 38 KB and growing | |
+   | After | One save |
+   |---|---|
+   | Year 1 | 324–343 KB |
+   | Year 2 | 530–533 KB |
+   | Year 5 | 1.12–1.16 MB |
+   | Year 10 | 2.07–2.17 MB |
 
-   Keeping the autosave, three backups and a few named saves would approach browser storage's roughly 5 MB per site.
-4. **A year end** in place of the win/lose finale.
-5. **A fresh territory's first weeks.** With no books yet, the office's crowd forecast is unavailable until shows have run, and no feuds are running.
+   Four copies near 4.7 MB by year 5. The world, the decision log and the plans grow too. Past prospects' names also guide future name generation, so they can't simply be pruned.
+7. **The Books' occupancy chart** fits about 26 weeks.
+8. **Pacing.** Fifty-two weeks of similar decisions would dilute what works in Road to December. A naive January run of the December shortlist search evaluates about 200,000 pair-weeks for an 18-wrestler roster.
 
-## The plan, in phases
+## Decisions (D135)
 
-Each phase lands on its own branch with its tests, as usual.
+- **The opening allowance.**
+  - **Tier charges:** every candidate has a tier, *star*, *regular* or *prospect*, by card rank across the whole pool. Each tier has a fixed charge against the allowance. Charges are shown on every level, Hard included, because they decide whether a pick is legal.
+  - **Running costs:** shown separately, as an estimate: the retainer per wrestler plus the gate share as the whole roster's split.
+  - **Early signings:** for the first 8 weeks, a signing draws on what's left of the allowance. After that the normal one-a-week rule applies. This closes the "draft cheap, sign a star in week 1" bypass.
+  - **Calibration:** "Booker's picks" always finds a legal, balanced roster of 12–14. A star-heavy roster and a depth-first roster are both possible.
+- **Roster size:** 14 recommended, 12 a lean start, 10 a deliberate risk. With 10 there's no bench: three unavailable leaves fewer than the 8 a four-bout card needs. The draft warns about thin cover and a heavily one-sided roster. The maximum is 18.
+- **Feuds "from scratch":** the year starts with no feuds running. Feuds start as the engine starts them (a pair working together), and the planner lets the player author any of them. A script isn't required for a feud.
+- **The year end** is a saved checkpoint, not an extended end week (details in S1 and S4).
+- **Year-over-year scorecard** first; personal bests across saves later.
+- **Deferred:** rival promotions, staff changes, naming the promotion, and cross-save personal bests. "Fresh territory" means fresh talent and staff: the towns and the promotion's profile stay as generated.
 
-### S1. Scenarios in the page (no behaviour change for Road to December)
+## The plan, in order
 
-- **A scenario registry,** `scenarios.ts`. Each entry gives:
-  - an id, title, era and art;
-  - how a run starts: an engine function from the identity, and for the sandbox the picks;
-  - the first played week;
-  - the end of the run: a fixed week, or a year end that can be continued;
-  - the goals: judged with a verdict, or a scorecard;
-  - the intro text, and whether the first-week guide applies.
-- **"The next Classic,"** replacing `scenario.endWeek` wherever the page means the Classic: the next tentpole week from now (week 51 of the current year). This covers the masthead countdown, the headliner panel and shortlist, the planner's end options, "Plan December", and the December budget copy.
-- **The save identity** carries the scenario id. `checkSave` and `saveInfo` accept any registered scenario. A Road to December save is unchanged: its id and data are as they are today.
+The order follows Codex's advice: test the expensive assumptions while the screens are still cheap to change.
+
+### H. Fix script slips now (D134; also Road to December)
+
+- **States:** scripts get explicit states, *active*, *paused*, *missed* and *completed*.
+- **Before proposing a blowoff,** `scriptedProposal` checks current eligibility: a running feud built `BLOWOFF_MIN_WEEKS`. When it isn't eligible, it doesn't propose the blowoff. The planner and the plans strip offer **Reschedule**, which moves the end to the next show it can reach, or **Run it without the blowoff**.
+- **A missed week** (the pair not booked, or the feud ended apart) marks the script *missed* and stops it booking future weeks until the player reschedules or removes it.
+- **One thing:** a script and its End plan are one. Unpinning the plan removes the script, and removing the script removes the plan.
+- **A headliner script** reserves the main-event slot.
+- **Tests:**
+  - a unit test of a slipped script;
+  - a browser check where a missed week leads to *missed*, then Reschedule, and Delegate never submits an illegal card.
+
+### S1. Scenarios, the save identity and the year-end checkpoint (no behaviour change for Road to December)
+
+- **A scenario registry,** `scenarios.ts`: the id, title and art; how a run starts; the first played week; its goals (a verdict, or a year scorecard); the intro; and the guide.
+- **Event dates from the calendar,** never from `scenario.endWeek`:
+  - "the next Classic" is the next tentpole week from now;
+  - "the year's end" is week 52 of the current year.
+  
+  This covers the countdown, the headliner panel, the planner's ends and the December budget copy.
+- **The save identity** carries the scenario id.
+  - **Compatibility:** `checkSave` and `saveInfo` accept any registered scenario. The validator accepts saves from an engine version on a declared compatibility list. A new API that changes no behaviour (0.18.0) doesn't send Road to December saves down the rebuild path.
+  - **A fixture:** a real 0.17.1 Road to December save, with a card half built, loads unchanged.
+- **The year-end checkpoint:**
+  - **What it saves:** `review: { year, …facts }` with `lastReviewedYear`. Annual facts are recorded as they happen, so they never have to be reconstructed: the best match (any slot), the biggest crowd, the Classic's house and main event, feuds blown off, plans kept and missed, the cash and the Prestige. The engine's annual profit and Prestige are reused.
+  - **Plans:** plan outcomes are saved when each week commits, because a pin the player later replaced or removed can't be rebuilt from the log.
+  - **Replay:** rebuild-by-replay crosses year ends and restores the saved review screen, without setting the live screen mid-replay.
+- **The archive shape:** a distinct summary type for weeks older than the last 8 (S3). It's defined now so S1's saves are forward-compatible.
+- **Labels:** save rows and file names read "Year N · Week N".
 - **Test:** the whole browser suite passes unchanged.
 
-### S2. The draft in the engine
+### S2. The draft in the engine, and the balance harness
 
-- **New engine functions**, which leave `generateWorld`'s default path, and so every Road to December world, byte-for-byte the same:
-  - `generateDraftPool(identity, c, size)`: staff and `size` veterans (proposal: 28, twice the starting roster). Generated exactly as `generateWorld` does through alignment, fast-forward and ring names, from the same streams. Star Power comes from the warm-up, measured once on the pool's top 14 by card rank, so it doesn't depend on the picks.
-  - `createDraftWorld(identity, pool, picks, c)`: the picked wrestlers on the roster; the rest in the talent pool as free agents, arrived at week 0. Then relationships, contacts and estimates as `generateWorld` builds them. Picks are validated: unique, from the pool, within the roster bounds and the budget.
-- **Roster bounds.** At least `ROSTER_FLOOR` (10), so the weekly cards fill with cover, and at most 18 (proposal).
-- **The budget,** a new rule, because the simulation has no salaries: wrestlers are paid a flat retainer ($75 a week before Negotiation) plus a share of each night's gate (51% at the normal payoff dial), split by position and Star Power.
-  - **Proposal:** each wrestler's *expected weekly cost* is the retainer plus his expected gate share at a typical territory gate, by his Star Power share of a full roster. The payroll cap is a fixed sum (to be calibrated) that buys roughly the generated territory's usual roster, so taking every star means a thin card.
-  - It's shown in dollars as an estimate, never as the engine's own number. The draft doesn't touch the economy itself.
-  - **Alternatives:** an abstract points budget by card-rank tier, or a one-off signing fee taken from starting cash. The fee is real money, but it changes the economy and needs calibrating.
-- **Determinism.** Rebuild-by-replay needs the picks: they're stored in the save's scenario state with the seed, so a sandbox run can be regenerated and replayed like Road to December.
-- **Engine version:** 0.18.0, for the new API. Road to December worlds are unchanged, and its saves stay loadable.
+- **Engine functions:**
+  - `generateDraftPool(identity, c, 28)` generates staff and 28 candidates, as `generateWorld` does, from the same streams.
+    - **Frozen before any pick:** each candidate's ID, name, grades and Star Power.
+    - **Star Power:** ranked across the whole pool. The warm-up's reference is a fixed 14: compare the top 14 with a balanced 14, so a strong reference doesn't inflate the whole class.
+  - `createDraftWorld(identity, pool, picks, c)` validates and canonicalises the picks, puts the rest in the talent pool, and builds relationships, contacts and estimates.
+    - **The cold start:** it initialises the booker's estimates and neutral pair relationships, so the booker's view is full before the first tick.
+    - **The undrafted class:** it doesn't all expire together at `UNSIGNED_WEEKS`. Their leaving is staggered over the first months, to be checked against the pool's rules.
+  - **`generateWorld`'s default path is unchanged,** so every Road to December world stays byte-for-byte the same.
+- **The save** keeps the picks, plus the pool generator's version and fingerprint (or a validated snapshot of the starting world). A seed and pick IDs alone could name different people after a generator change.
 - **Unit tests:**
-  - the pool is deterministic per seed;
+  - the pool is deterministic;
   - the picks only partition it;
-  - Star Power doesn't depend on the picks;
-  - a draft world is valid (`createWorld` invariants, at least one legal card), and its free agents behave as ordinary pool entries.
-- **A harness check for balance:**
-  - **The draft:** the booker drafts by card rank within the cap.
-  - **The year:** the office then runs 52 weeks on 50 seeds.
-  - **Reported:** the fold rate, the end-of-year cash, Prestige, and the best match.
-  - **Purpose:** to catch a fresh territory folding too often from $100,000 starting cash with no history.
+  - Star Power is independent of the picks;
+  - a draft world is valid and its booker's view is full at week 0;
+  - the undrafted class leaves on schedule.
+- **The harness,** with the office drafting (Booker's picks, a star-heavy draft, a depth-first draft and a weak one) and running 52 weeks.
+  - **Seeds:** 50 for fast checks; 200 or more held-out seeds across the owner archetypes for release calibration.
+  - **Provisional gates for Booker's picks:**
 
-### S3. Setting up a sandbox
+    | Measure | Gate |
+    |---|---|
+    | Folds | at most 2% |
+    | Median closing cash | at least $100,000 |
+    | 10th percentile of the lowest in-season cash | at least $25,000 |
+    | Median Prestige | at least 90% of the paired stock run |
 
-- **On New Game:** "Sandbox · a year from scratch" beside Road to December, with the territory and difficulty as now.
-- **The draft screen,** a full-width view:
-  - the pool as a sortable table like the Talent screen: ring name, side, age, the office's ring, talk and look estimates, Star Power, record, and expected weekly cost;
-  - a **payroll meter** (committed against the cap) and a **roster count** (needs 10 to 18);
-  - **"Booker's picks",** which fills a sensible roster within the cap, and **"Clear"**;
-  - **Start the year,** enabled once the picks are valid.
-  - Hard hides the estimates' numbers, as the Talent screen does.
-- **The first week:** January, week 1, with the takeover intro rewritten for a new promotion. The first-week guide runs as now. The office's first price has no books behind it, and the copy says so ("the office has no crowds to go on yet"). The Feuds tab opens on the planner, with no running feuds.
+  - **Also tracked:** emergency cards, and January losses.
+  - **The target:** a forgiving recommended start, and a recoverable bad one.
+  - **Starting cash** stays $100,000 for the prototype.
 
-### S4. The year end, and continuing
+### S3. A thin slice: week 1 to week 53 on a fixed legal draft
 
-- **After week 52's shows,** a year-end review in place of the finale:
-  - **The scorecard:** cash against the start, Prestige, the year's best match by official rating, the biggest crowd, the Classic's house and its main event, feuds blown off, and plans kept or missed.
-  - **The highlights:** the 12 big shows' main events.
-  - **Personal bests** per difficulty, kept in their own storage key, and marked when beaten.
-- **Continue into year 2:** the run's end moves 52 weeks on and the page carries on. The December budget, the Classic and the planner all work from "the next Classic".
-- **End here:** keeps the save and returns to the title.
-- **Folding** ends the run with the review: "the promotion went out of business in week N".
+Built before any polished draft screen, to prove the expensive parts.
+- **The setup:** "Sandbox · a year from scratch" on New Game, with Booker's picks as the only draft for now.
+- **January:**
+  - **The guide:** a short sandbox version, "the office has no crowds to go on yet".
+  - **The planner:** "No estimate yet" in place of a crowd it can't forecast; centred on the first big shows.
+  - **The first showcase** is week 4.
+  - **The earliest payoff** for a feud started in week 1 is week 8. The calendar's big show is the fourth week of the month, so it can come before a five-week month ends.
+- **The December shortlist search** is deferred until the player opens the December plan, or the season reaches October.
+- **Rhythm:**
+  - **Play to the next big show,** pausing for any choice that threatens a plan, the roster or the cash runway.
+  - **The week's head** shows the last show's consequence and the next thing that needs a decision.
+- **Compact reports:**
+  - **Kept in full:** the last 8 weeks.
+  - **Older weeks** keep every bout's result line, not only main events, so the year's best match can be a January undercard. They also keep the nights' gate, crowd and net, the decisions, and the plans.
+  - **Small indexes** keep the histories the page promises: a wrestler's last appearances and a pair's last meeting.
+  - **Links:** bookmarks and evidence links open the archived summary when the full detail has aged out.
+  - **Books:** a recent-weeks chart and an annual view.
+- **The year end:**
+  - **The review screen** compares the year with the previous one.
+  - **Continue** acknowledges the review and opens week 53's Office.
+  - **Play through year end** is its own action. Playing *to* a week stops before its shows.
+- **Tests:**
+  - week 1 to the first blowoff, then the review, then week 53;
+  - 103, 104, the review, 105;
+  - reload, export, import and replay across the boundary;
+  - a fold in a partial year;
+  - the whole save set measured at years 1, 2, 5 and 10, with cold-load and replay times.
+  - **Size budgets:** 400 KB for one save at year 1. The whole set's budget is set from the measurements.
 
-### S5. Saves over a long run
+### S4. The draft screen and phone layouts
 
-- **Compact old reports.**
-  - **Kept in full:** the last 8 weeks' reports.
-  - **Older weeks:** become summaries, with the headline, the decision lines, the gate, crowd and net per night, plans settled, and the main events.
-  - **What doesn't change:** the Books, the trends and the year-end review read the summaries; the log and the world are untouched, so rebuild-by-replay still works.
-- **A size budget,** tested: a 52-week sandbox save under 400 KB.
-  - **Year two:** a second year adds roughly another 150 KB, so that's tested too.
-  - **Over budget:** the storage warning offers Export, as it does now.
-- **Compression** (`CompressionStream` is asynchronous; a small LZ library is synchronous) only if compaction isn't enough. It's not planned.
-
-### S6. Polish and tests
-
-- **Copy and layout** for a fresh territory: no books, no feuds, no history in Last week.
+- **The pool** as a sortable table, with tier charges.
+- **Meters:** the allowance meter, the running-cost estimate and the roster count.
+- **Warnings:** thin cover and a one-sided roster.
+- **Buttons:** Booker's picks, Clear, and Start the year.
 - **Phone layouts** for the draft and the year-end review.
-- **Browser checks:**
-  - a draft within and over the cap, and Booker's picks;
-  - the first week;
-  - laying out a feud from scratch and running it to a big show's blowoff;
-  - Play ahead to week 52;
-  - the year-end review, then Continue, then week 53 opening on the Office;
-  - a 52-week save under the size budget;
-  - a sandbox save's rebuild by replay;
-  - Road to December's whole suite unchanged.
 
-## Questions for review
+### S5. Polish
 
-1. **The draft budget.** Is an expected-weekly-cost cap the right constraint, given that pay is a retainer plus a gate share? Or would a points budget or a signing fee from cash serve the game better? How should the cap be calibrated?
-2. **Pool and roster sizes.** A pool of 28 and a roster of 10 to 18: enough choice, enough cover?
-3. **The engine API.** Separate `generateDraftPool` and `createDraftWorld` (default generation untouched), or a `generateWorld` option? And is Star Power measured on the pool's top 14 right?
-4. **A fresh territory's economy.** Starting cash of $100,000 with no books, no feuds and a drafted roster: is the S2 harness check (fold rate, cash and Prestige over 52 weeks on 50 seeds) the right gate before shipping? What threshold?
-5. **The year end.** Is extending the run's end on Continue sound, given the saves, the log, the backups and rebuild-by-replay over several years?
-6. **Save compaction.** Is summarising reports older than 8 weeks safe for everything that reads them (Books, trends, review, decision lines, Inbox links)? What else should be bounded?
-7. **Scope.** Is anything here unnecessary for a first open-world demo? Is anything essential missing, such as rival promotions (the territory era has none), staff changes, or a promotion name?
-8. **Sequencing.** S1 → S2 → S3 → S4 → S5 → S6: is there a safer order? For example, compaction (S5) before the year end (S4)?
+Copy for a fresh territory, the Inbox and Books over a long run, and the browser checks for everything above. Road to December's whole suite passes unchanged throughout.
