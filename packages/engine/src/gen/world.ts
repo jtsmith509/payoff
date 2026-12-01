@@ -56,11 +56,8 @@ export function isCompetentOwner(owner: Pick<Character, 'traits'>): boolean {
 
 const pad = characterId;
 
-/** Card-rank score for O9's percentile: mean of Physicality, Persona, Storytelling and the active alignment grade [override O30]. */
-export function cardRankScore(w: Pick<WrestlerState, 'grades' | 'alignment'>): number {
-  const g = w.grades;
-  return (g.physicality.value + g.persona.value + g.storytelling.value + (w.alignment === 'face' ? g.face.value : g.heel.value)) / 4;
-}
+export { cardRankScore } from './rank';
+import { cardRankScore } from './rank';
 
 /** Percentile of each ID by score: 0 = lowest, 1 = highest; ties share the lower rank's position by ID order. */
 export function rankPercentiles(scores: ReadonlyArray<{ id: string; score: number }>): Record<string, number> {

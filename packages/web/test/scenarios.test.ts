@@ -6,9 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { RULESET_VERSION, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { ENGINE_VERSION, RULESET_VERSION, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { ROAD, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
-import { checkSave, saveInfo } from '../src/save';
+import { checkSave, COMPATIBLE_ENGINES, saveInfo } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
 
@@ -51,6 +51,14 @@ describe('the save identity (D135 S1)', () => {
     expect(s.build?.loop?.slots[0]).toMatchObject({ locked: true });
     expect(saveInfo(raw, id('0.18.0', ['0.17.1']), when).status).toBe('ok');
     expect(checkSave(raw, id('0.18.0'))).toMatch(/older version/);
+  });
+  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save loads as it is, not by rebuilding`, () => {
+    const raw = fixture();
+    const live = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+    expect(saveInfo(raw, live, when).status).toBe('ok');
+    const s = checkSave(raw, live);
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.build?.loop?.slots[0]).toMatchObject({ locked: true });
   });
   it('turns away a scenario this build doesn\'t know', () => {
     const raw = fixture();

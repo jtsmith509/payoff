@@ -100,6 +100,8 @@ export interface OwnerView {
   readonly history: readonly WeekRecord[];
   /** The most recent tentpole's crowd, if any [override O104]. */
   readonly lastTentpole?: { readonly attendance: number; readonly capacity: number } | null;
+  /** The sandbox's opening allowance while signings draw on it (D135): what's left, and each prospect's charge. */
+  readonly allowance?: { readonly left: Cents; readonly charges: Readonly<Record<string, Cents>> };
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
