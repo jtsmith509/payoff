@@ -6,9 +6,12 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
   type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
+
+/** A sandbox run's draft, kept in its save (D135 S2). */
+export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string }
 
 export interface ScenarioDef {
   readonly id: string;
@@ -25,8 +28,11 @@ export interface ScenarioDef {
   readonly firstWeek: number;
   /** Whether the first-week guide is offered. */
   readonly guide: boolean;
-  /** Set up a run in territory `seed`. */
-  start(seed: number, c: Constants): { world: World; scenario: ScenarioState };
+  /**
+   * Set up a run in territory `seed`. A drafted scenario returns its draft, and is given it back to rebuild the same
+   * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
+   */
+  start(seed: number, c: Constants, saved?: { drafted?: Drafted }): { world: World; scenario: ScenarioState; drafted?: Drafted };
   /** The last week the run can be played to from `now` (absolute): Play ahead and the pins stop there. */
   horizon(scenario: ScenarioState, now: number): number;
   /** The run is over once this world has been played (a fold, or its last week). */
@@ -59,7 +65,44 @@ export const ROAD: ScenarioDef = {
  * The scenarios New Game offers (D120), in order. One today; the screen lays out a list, so the sandbox (D135) slots in
  * without a redesign. A save names its scenario by `id`; only these load.
  */
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD];
+/** The sandbox run's last possible week: a hundred years, so the scenario never ends by date. */
+const SANDBOX_HORIZON = 5200;
+
+/**
+ * Sandbox · a year from scratch (D135). A fresh territory in January with a roster the booker drafts from a pool of
+ * veterans (S3: Booker's picks; S4 lets the player draft), every feud started from scratch, and a year-end review
+ * each December against the year before. No win or loss: folding ends the run.
+ */
+export const SANDBOX: ScenarioDef = {
+  id: 'sandbox-year', title: 'A year from scratch', badge: 'Sandbox', era: 'The 1950s', span: 'January onward, year after year',
+  description: 'Open a new territory in January with a roster your booker drafts. No feuds are running: start them, lay them out and pay them off. Each December closes the year with a review against the one before.',
+  victory: [
+    'No win or loss: each year ends with a review of its best match, its biggest crowd, the Classic, your plans, the cash and Prestige, against the year before.',
+    'Folding ends the run.',
+  ],
+  goals: 'scorecard',
+  firstWeek: 1,
+  guide: true,
+  start(seed, c, saved) {
+    const pool = generateDraftPool(runIdentity(seed, c), c);
+    const d = saved?.drafted;
+    if (d && (d.poolVersion !== DRAFT_POOL_VERSION || d.fingerprint !== pool.fingerprint)) throw new Error('this version drafts from a different pool of wrestlers, so the run can\'t be rebuilt');
+    const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
+    const world = createDraftWorld(pool, picks, c);
+    return {
+      world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
+      drafted: { picks, poolVersion: DRAFT_POOL_VERSION, fingerprint: pool.fingerprint },
+    };
+  },
+  horizon: (_scenario, now) => yearEnd(now),
+  over: (_scenario, world) => world.status === 'folded' || !world.promotion,
+  judge: (_scenario, world) => {
+    const year = yearOf(Math.max(1, world.week));
+    return { finished: true, won: false, goals: [{ id: 'cash', label: 'Stay in business', met: false, detail: `the promotion folded in year ${year}, week ${calendarWeek(Math.max(1, world.week)).weekOfYear}` }] };
+  },
+};
+
+export const SCENARIOS: readonly ScenarioDef[] = [ROAD, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 

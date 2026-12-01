@@ -20,6 +20,8 @@ export interface WeekReport {
   plans?: Array<{ text: string; met: boolean; why: string }>;
   /** What the owner's decisions changed this week (D133 L3), each with a file worth opening, if any. */
   decisions?: Array<{ text: string; go?: 'books' | 'inbox' }>;
+  /** An older week, kept without its inbox and forecasts (D135 S3). */
+  archived?: true;
 }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
