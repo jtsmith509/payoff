@@ -560,7 +560,7 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
         else if (st.kind === 'invalid') { fallbacks++; a = dropAnswer(a, st.key); }
         else throw new Error(st.message);
       }
-      if (!done) throw new Error(`week ${wkNo(entry.week)} would not replay`);
+      if (!done) throw new Error(`week ${calendarWeek(entry.week).weekOfYear} would not replay`);
       applyWeek(done, a);
     }
     // Pins made since the last commit aren't in the log: the save's own unsettled ones stand (Codex R9).
@@ -569,7 +569,7 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
     if (log.some((e) => e.scripts !== undefined)) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...scripts.filter((x) => scriptActive(x))];
     // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
     const target = (raw.world as { week: number }).week;
-    if (game.world.week !== target) throw new Error(`the replay stopped at week ${wkNo(game.world.week + 1)}, short of week ${wkNo(target + 1)}`);
+    if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
     // The replay records each year's facts and closes its reviews as it goes (D135 S1); which ones the player has seen is kept.
     const seen = Number.isInteger(raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear as number } : {};
     const out: Save = { ...game, ...seen, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks } };
