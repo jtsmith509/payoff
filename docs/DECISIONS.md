@@ -2273,7 +2273,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:*
   - Engine: 4 for `scriptedHeatPath`.
   - Web: 3 for the scripts (each week's beat, strays and their fixes, validation).
-  - Browser:
+  - Browser checks 166 → 169:
     - checks that read the sidebar now read the active tab, and act on the desk from This week;
     - check 7's month calendar became the planner's dated weeks to the Classic;
     - new check 46: the tabs; laying out a feud with each week and five nights; the cards booking the script; a stray flagged and fixed; a reload; 390 px; Hard.
