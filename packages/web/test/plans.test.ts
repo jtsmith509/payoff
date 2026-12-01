@@ -216,5 +216,43 @@ describe('feud scripts (D134 M2)', () => {
     expect(validScripts([script({ end: 40 })])).toBe(false);
     expect(validScripts([script({ beats: { 44: { winner: 'x', finish: 'dirty' } } })])).toBe(false);
     expect(validScripts([script({ beats: { 44: { winner: 'h', finish: 'sideways' as 'dirty' } } })])).toBe(false);
+    expect(validScripts([script({ state: 'missed', settled: { week: 45, why: 'x' } })])).toBe(true);
+    expect(validScripts([script({ state: 'gone' as 'missed' })])).toBe(false);
+  });
+});
+
+describe('a script that slips (D135 H)', () => {
+  const script = (o: Partial<import('../src/plans').FeudScript> = {}): import('../src/plans').FeudScript =>
+    ({ id: 'bh', who: ['b', 'h'], start: 44, end: 46, beats: { 44: { winner: 'h', finish: 'dirty' }, 45: { winner: 'b', finish: 'clean' }, 46: { winner: 'h', finish: 'clean' } }, ...o });
+  const companion = plan('end', ['b', 'h'], 46, { id: 'script-bh' });
+  const on = () => true;
+  const bout = [{ a: 'h', b: 'b', winner: 'h', finish: 'dirty' }];
+
+  it('flags a blowoff the feud has not been built long enough for, with a reschedule', async () => {
+    const { scriptConflicts } = await import('../src/plans');
+    const big: WeekCards = { loop: card('loop', [m('l1', 'c', 'd')]), big: card('big', [m('m1', 'e', 'f'), m('m2', 'h', 'b', { plannedWinner: 'h', finish: 'clean', blowoff: true })]) };
+    const [c] = scriptConflicts([script()], [companion], big, 46, { ...ctx, minWeeks: 4, built: () => 2 });
+    expect(c).toMatchObject({ text: 'B vs H has run 2 weeks, so it can\'t be blown off here: a blowoff needs 4. Move the blowoff to a later show, or run this week without it.', fix: { label: 'Reschedule the blowoff', reschedule: 'bh' } });
+    expect(scriptConflicts([script()], [companion], big, 46, { ...ctx, minWeeks: 4, built: () => 4 })).toEqual([]);
+    const { planConflicts, withScriptConflicts } = await import('../src/plans');
+    const generic = planConflicts([companion], { ...big, big: card('big', [m('m1', 'e', 'f'), m('m2', 'h', 'b')]) }, 46, ctx);
+    expect(generic.length).toBe(1);
+    const both = withScriptConflicts(generic, [c!]);
+    expect(both).toEqual([c]);
+  });
+  it('settles a script: running, missed for a week off or an early end, completed at its blowoff', async () => {
+    const { settleScripts, scriptActive, scriptBeats } = await import('../src/plans');
+    expect(settleScripts([script()], 44, bout, [], on, ctx)[0]).toEqual(script());
+    expect(settleScripts([script()], 43, [], [], on, ctx)[0]).toEqual(script());
+    const missed = settleScripts([script()], 45, [], [], on, ctx)[0]!;
+    expect(missed).toMatchObject({ state: 'missed', settled: { week: 45, why: 'B and H weren\'t booked together, so the feud stopped.' } });
+    expect(scriptActive(missed)).toBe(false);
+    expect(scriptBeats([missed], 46)).toEqual([]);
+    // settled scripts stay as they are
+    expect(settleScripts([missed], 46, bout, [], on, ctx)[0]).toBe(missed);
+    expect(settleScripts([script()], 45, bout, [{ a: 'b', b: 'h', how: 'blowoff' }], on, ctx)[0]).toMatchObject({ state: 'missed', settled: { why: 'B vs H was blown off early.' } });
+    expect(settleScripts([script()], 45, bout, [], (id) => id !== 'h', ctx)[0]).toMatchObject({ state: 'missed', settled: { why: 'H left the roster.' } });
+    expect(settleScripts([script()], 46, bout, [], on, ctx)[0]).toMatchObject({ state: 'missed', settled: { why: 'B vs H wasn\'t blown off at its show.' } });
+    expect(settleScripts([script()], 46, bout, [{ a: 'h', b: 'b', how: 'blowoff' }], on, ctx)[0]).toMatchObject({ state: 'completed', settled: { week: 46, why: 'B vs H was blown off, as laid out.' } });
   });
 });

@@ -2287,3 +2287,18 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - checks that read the sidebar now read the active tab, and act on the desk from This week;
     - check 7's month calendar became the planner's dated weeks to the Classic;
     - new check 46: the tabs; laying out a feud with each week and five nights; the cards booking the script; a stray flagged and fixed; a reload; 390 px; Hard.
+
+**I152. D135 H built: a feud script that slips.** Codex's plan review found it: a script whose feud missed a week (and so restarted, with fewer than `BLOWOFF_MIN_WEEKS` built) still proposed its blowoff. The engine turned the card away, and Delegate and Play ahead submitted that card. The simulation is unchanged; the engine stays 0.17.1.
+- *The booker never proposes a blowoff the feud can't have:*
+  - `scriptedProposal` books the end week's bout as an ordinary bout when the pair's running feud has fewer than `BLOWOFF_MIN_WEEKS` weeks built.
+  - `stepScripted` checks the scripted proposal with `stepWeek` and falls back to the booker's own proposal if the engine would reject it, so Delegate and Play ahead never submit a card the engine refuses.
+  - A headliner's script takes the main event slot.
+- *The plan check says why:* in the end week, `scriptConflicts` says "X vs Y has run N weeks, so it can't be blown off here: a blowoff needs 4", with **Reschedule the blowoff**. That replaces the End plan's own "isn't booked to end tonight" for the same plan (`withScriptConflicts`).
+- *A script has a state* (`FeudScript.state`, `settled`; validated on load):
+  - after each week, `settleScripts` marks a running script **missed** when the pair wasn't booked together, the feud ended apart or was blown off early, a wrestler left, or its end week passed without the blowoff; and **completed** when it's blown off in its end week;
+  - a missed script books nothing more. The Feuds tab shows it with why, **Reschedule from this week** (to the first big show the feud can reach from now, keeping the beats set for the weeks it still covers) and **Remove it**;
+  - a completed script drops out of the planner after its week.
+- *A script and its plan go together:* Unpin on its End plan (the plans strip or the plan dialog) removes the script too.
+- *Tests:*
+  - Web: 2 new (the blowoff-too-soon conflict and its dedupe; settling each way), and validation of the new fields.
+  - Browser checks 169 → 171: new check 47 lays out a script blown off too soon, plays ahead and delegates (no card turned away), sees the plan check's reason, the script marked missed, and Reschedule laying it out to the next reachable show.

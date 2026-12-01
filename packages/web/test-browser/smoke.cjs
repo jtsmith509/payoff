@@ -2733,6 +2733,59 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await t.ctx.close();
   }
 
+  // 47. D135 H: a script whose feud can't be blown off yet. A script for two wrestlers with no feud, laid out to blow off
+  // at the next big show (too soon: a blowoff needs 4 weeks built). Play ahead and Delegate never hand the engine a
+  // blowoff it turns away; the plan check says why and offers to reschedule; the week runs with an ordinary bout; the
+  // script is marked missed, and the Feuds tab offers Reschedule, which lays it out to a show the feud can reach.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    const opts = await page.$$eval('#play-target option', (os) => os.map((o) => [Number(o.value), o.textContent]));
+    const big = opts.find(([, t]) => /big show/.test(t))[0];
+    const laid = await page.evaluate((B) => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      // two wrestlers with no feud between them (each may be in another one: the card is built around the scripted bout)
+      const roster = s.world.promotion.roster;
+      const feud = (x, y) => s.world.relationships.some((r) => r.program && ((r.a === x && r.b === y) || (r.a === y && r.b === x)));
+      const a = roster[0], b = roster.find((y) => y !== a && !feud(a, y));
+      const id = `${a}-${b}-${B}`;
+      const now = s.world.week + 1, beats = {};
+      for (let wk = now; wk <= B; wk++) beats[wk] = wk === B ? { winner: b, finish: 'clean' } : { winner: a, finish: 'dirty' };
+      s.scripts = [{ id, who: [a, b], start: now, end: B, beats }];
+      s.plans = [...(s.plans ?? []), { id: `script-${id}`, kind: 'end', who: [a, b], until: B, made: s.world.week + 1 }];
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { id, a, b };
+    }, big);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', String(big));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const stop = await page.textContent('#recap');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#plan-ask', { timeout: 60000 });
+    const ask = await page.textContent('#plan-ask');
+    await page.click('#plan-anyway');
+    await page.waitForSelector('#week-headline', { timeout: 60000 });
+    const after = (await saved(page)).scripts?.find((x) => x.id === laid.id);
+    check(/Stopped at/.test(stop) && /can't be blown off here: a blowoff needs 4/.test(ask) && /Reschedule the blowoff/.test(ask) && !/isn't booked to end tonight/.test(ask) && after?.state === 'missed' && /wasn't blown off at its show/.test(after?.settled?.why) && errors.length === 0,
+      `a script blown off too soon: the week runs without the engine turning a card away, the plan check says why, and the script is marked missed (${ask.replace(/\s+/g, ' ').trim().slice(0, 150)} | ${after?.state}: ${after?.settled?.why})`);
+    await page.click('#tab-feuds');
+    await page.waitForSelector(`#script-missed-${laid.id}`, { timeout: 10000 }).catch(() => {});
+    const banner = await page.textContent(`#script-missed-${laid.id}`).catch(() => '');
+    await page.click(`#script-reschedule-${laid.id}`);
+    const now = (await saved(page)).world.week + 1;
+    const re = (await saved(page)).scripts.filter((x) => x.who.includes(laid.a) && x.who.includes(laid.b));
+    check(/Missed in week/.test(banner) && re.length === 1 && re[0].state === undefined && re[0].start === now && re[0].end > big && !!(await page.$('#plan-strip')) && errors.length === 0,
+      `a missed script says so in the Feuds tab, and Reschedule lays it out again to week ${re[0]?.end} (${banner.replace(/\s+/g, ' ').trim().slice(0, 120)})`);
+    await ctx.close();
+  }
+
   // 18. A card the booker can't fill in time says why and offers a fix that works.
   {
     const { ctx, page } = await fresh(browser);
