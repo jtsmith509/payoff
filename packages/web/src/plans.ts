@@ -227,3 +227,64 @@ export function validPlans(raw: unknown): raw is Plan[] {
     && Number.isInteger(p.until) && Number.isInteger(p.made) && (p.headliner === undefined || p.headliner === true)
     && (p.result === undefined || (typeof p.result === 'object' && Number.isInteger(p.result.week) && typeof p.result.met === 'boolean' && typeof p.result.why === 'string')));
 }
+
+// ---- feud scripts (D134 M2) ----------------------------------------------------------------------------------------
+
+/** One week of a feud script: who wins the pair's bout and how. The script's last week is the blowoff. */
+export interface ScriptBeat { winner: string; finish: 'clean' | 'dirty' | 'dq' }
+/**
+ * A feud laid out week by week (D134 M2): the pairing, the first week it's booked, the show it ends at (a big show or the
+ * Classic), and a beat for every week from `start` to `end`. The booker books each week's beat; the show is the blowoff.
+ * Its companion End plan (`plan`, id `script-<id>`) carries the ending to the plan check and settlement.
+ */
+export interface FeudScript {
+  id: string;
+  who: [string, string];
+  start: number;
+  end: number;
+  /** By absolute week, as a string key (JSON). */
+  beats: Record<string, ScriptBeat>;
+  /** The Classic's headliner (D133 L1). */
+  headliner?: true;
+}
+const FINISHES = ['clean', 'dirty', 'dq'] as const;
+
+/** The scripts with a beat in `week`, and whether it's the blowoff. */
+export function scriptBeats(scripts: readonly FeudScript[], week: number): Array<{ script: FeudScript; beat: ScriptBeat; blowoff: boolean }> {
+  return scripts.filter((s) => week >= s.start && week <= s.end && s.beats[String(week)]).map((s) => ({ script: s, beat: s.beats[String(week)]!, blowoff: week === s.end }));
+}
+
+/**
+ * Where this week's cards stray from a script's beat before its last week (D134 M2): the pair not booked, or booked with
+ * another winner or finish, or ended early. Each with a fix; the last week (the blowoff) is the companion End plan's.
+ */
+export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available'>): PlanConflict[] {
+  const out: PlanConflict[] = [];
+  const all = cardsOf(cards).flatMap(([, cd]) => cd.matches);
+  const available = ctx.available ?? (() => true);
+  for (const { script, beat, blowoff } of scriptBeats(scripts, week)) {
+    if (blowoff) continue;
+    const plan = plans.find((p) => p.id === `script-${script.id}` && !p.result);
+    if (!plan) continue;
+    const [x, y] = script.who.map(ctx.name);
+    const w = ctx.name(beat.winner), l = ctx.name(beat.winner === script.who[0] ? script.who[1] : script.who[0]);
+    const said = `this week's script has ${w} beat ${l}${beat.finish === 'clean' ? ' clean' : beat.finish === 'dq' ? ' by DQ' : ', dirty'}`;
+    const bouts = all.filter((m) => isPair(m, script.who));
+    if (!bouts.length) {
+      out.push({ plan, text: `${x} and ${y} aren't booked: ${said}.`, ...(script.who.every(available) ? { fix: { label: 'Book this pairing', book: [script.who[0], script.who[1]] as [string, string], start: true } } : {}) });
+      continue;
+    }
+    const off = bouts.filter((m) => m.plannedWinner !== beat.winner || m.finish !== beat.finish || m.blowoff);
+    if (off.length) out.push({ plan, text: `The card strays from the script: ${said}.`, fix: { label: 'Book it as scripted', edits: off.map((m) => ({ id: m.id, set: { plannedWinner: beat.winner, finish: beat.finish, blowoff: false } })) } });
+  }
+  return out;
+}
+
+/** A save's scripts, kept only if well formed. */
+export function validScripts(raw: unknown): raw is FeudScript[] {
+  return Array.isArray(raw) && raw.every((s) => s && typeof s === 'object' && typeof s.id === 'string'
+    && Array.isArray(s.who) && s.who.length === 2 && s.who.every((x: unknown) => typeof x === 'string')
+    && Number.isInteger(s.start) && Number.isInteger(s.end) && s.end >= s.start && (s.headliner === undefined || s.headliner === true)
+    && s.beats && typeof s.beats === 'object' && Object.entries(s.beats).every(([k, b]) => Number.isInteger(Number(k)) && b && typeof b === 'object'
+      && typeof (b as ScriptBeat).winner === 'string' && s.who.includes((b as ScriptBeat).winner) && FINISHES.includes((b as ScriptBeat).finish)));
+}

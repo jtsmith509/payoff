@@ -7,15 +7,15 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, judgeRoadToDecember, letterBand, occasionLift, positionLabel, startRoadToDecember,
-  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
-  type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards,
+  type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World,
 } from '@payoff/engine';
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, droppedNotice, saveInfo, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
-import { activePlans, applyEdits, pairKey, planConflicts, planText, settlePlans, validPlans, type Plan, type PlanConflict, type PlanContext, type PlanKind } from './plans';
+import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptBeats, scriptConflicts, settlePlans, validPlans, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
@@ -85,14 +85,12 @@ let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' = 'title';
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
 let loadNotice = '';
-let sideTab: 'calendar' | 'feuds' | 'inbox' | 'roster' | 'books' = 'calendar';
-/** On a phone, which view fills the screen (D119 item 13); a desktop shows all three. */
-let phoneView: 'desk' | 'files' | 'results' = 'desk';
+/** The views across the top (D134 M1): this week's desk and result, the feuds, the roster, the inbox and the books. */
+type View = 'week' | 'feuds' | 'roster' | 'inbox' | 'books';
+const VIEWS: ReadonlyArray<readonly [View, string, string]> = [['week', 'This week', 'desk'], ['feuds', 'Feuds', 'feuds'], ['roster', 'Roster', 'roster'], ['inbox', 'Inbox', 'inbox'], ['books', 'Books', 'books']];
+let view: View = 'week';
 /** The card editor's open card and open bout (D119 item 6). */
 let cardTab: 'loop' | 'big' = 'loop';
-/** The Roster file's sort and side filter (D125 E4). */
-let rosterSort: 'star' | 'name' | 'ring' | 'talk' | 'look' | 'age' = 'star';
-let rosterSide: 'all' | 'face' | 'heel' = 'all';
 let openBout: string | null = null;
 /**
  * A card being built bout by bout (D122): slots top-down (0 is the main event), the slot being booked, how the owner is
@@ -115,6 +113,48 @@ function builtCardOf(d: CardsDecision, which: 'loop' | 'big', slots: readonly Bo
   const n = slots.length;
   const allocation = base.allocation ? Array.from({ length: n }, (_, k) => { const x = n >= 2 ? (k >= n - 2 ? 0.5 : 0) : 1; return { focus: x, production: x, hype: x }; }) : undefined;
   return { id: base.id, kind: base.kind, matches: boutsToMatches(base.id, slots), ...(base.segments ? { segments: keptSegments(base.segments, slots) } : {}), ...(allocation ? { allocation } : {}) };
+}
+/**
+ * The booker's proposal with the owner's feud scripts booked in (D134 M2): each scripted bout locked with its beat's winner
+ * and finish (the blowoff on the big card in a script's last week), in the slot the booker gave the pair or the highest one
+ * open, the headliner first; the booker completes the card around them. Null when no script has a beat this week, or the
+ * booker can't complete a card around them (then his own stands and the plan check says what strays).
+ */
+function scriptedProposal(d: CardsDecision): WeekCards | null {
+  const scripts = game?.scripts ?? [];
+  if (!scripts.length) return null;
+  const here = new Set(d.view.roster.map((r) => r.id));
+  const beats = scriptBeats(scripts, d.view.calendar.week).filter(({ script }) => script.who.every((id) => here.has(id)));
+  if (!beats.length) return null;
+  let out: WeekCards = d.proposal, changed = false;
+  for (const which of ['big', 'loop'] as const) {
+    const base = which === 'loop' ? d.proposal.loop : d.proposal.big;
+    if (!base) continue;
+    const mine = beats.filter((b) => (which === 'big' ? b.blowoff : !b.blowoff)).sort((x, y) => Number(!!y.script.headliner) - Number(!!x.script.headliner));
+    if (!mine.length) continue;
+    const n = base.matches.length;
+    const slots: Array<BoutPlan | null> = new Array<BoutPlan | null>(n).fill(null);
+    for (const { script, beat, blowoff } of mine) {
+      const i = base.matches.findIndex((m) => pairKeyOf(m.wrestlers[0], m.wrestlers[1]) === pairKeyOf(script.who[0], script.who[1]));
+      let k = i >= 0 ? n - 1 - i : -1;
+      if (k < 0 || slots[k]) k = slots.findIndex((x) => x === null);
+      if (k < 0) continue;
+      const f = forecastBout(d, base.kind, script.who, k, n, 20);
+      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes: f?.recommended ?? 12, minutesBy: 'booker', blowoff, blowoffBy: 'owner', locked: true };
+    }
+    const res = completeCard(assistOf(d, which), slots, C);
+    if (res.problems.length) continue;
+    out = which === 'loop' ? { ...out, loop: builtCardOf(d, 'loop', res.slots) } : { ...out, big: builtCardOf(d, 'big', res.slots) };
+    changed = true;
+  }
+  return changed ? out : null;
+}
+/** The engine's next step, with a cards decision's proposal following the owner's scripts (D134 M2). */
+function stepScripted(world: World, answers: WeekAnswers): StepResult {
+  const s = stepWeek(world, C, answers);
+  if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
+  const p = scriptedProposal(s.decision);
+  return p ? { ...s, decision: { ...s.decision, proposal: p } } : s;
 }
 /** A build the owner asked to discard, waiting for his confirmation (Codex, I138). */
 let confirmDiscard: 'loop' | 'big' | null = null;
@@ -227,7 +267,7 @@ function completeBuilds(d: CardsDecision, base: WeekCards): WeekCards | null {
   const plan = planHandoff(d, base);
   if (plan.ok) return plan.cards;
   if (plan.problems) { const b = builds[plan.which]!; b.problems = [...plan.problems]; b.fixes = [...(plan.fixes ?? [])]; }
-  cardTab = plan.which; cardsAlert = plan.alert; focusAfter = plan.focus; phoneView = 'desk';
+  cardTab = plan.which; cardsAlert = plan.alert; focusAfter = plan.focus; view = 'week';
   return null;
 }
 /** A build with anything booked in it; an untouched builder (opened for a big Saturday) still means the booker's card. */
@@ -246,7 +286,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'board'; board: 'feuds' | 'talent' | 'calendar' } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -350,6 +390,8 @@ function attendanceLine(v: OwnerView, chosen: number): string {
 }
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
 const grade = (v: number) => letterBand(v);
+/** Star power as the level shows it: tenths on Easy, whole points otherwise. */
+const spAmount = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
 const starText = (s: number | null) => (s === null ? 'unrated' : `${s.toFixed(2).replace(/\.?0+$/, '')}★`);
 const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'DQ', no_contest: 'no contest' };
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
@@ -471,7 +513,8 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
     const { world, scenario } = startRoadToDecember(identity, C);
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
-    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(plans.length ? { plans } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+    const scripts = validScripts(raw.scripts) ? raw.scripts : [];
+    game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
     let fallbacks = 0;
     for (const entry of [...log].sort((x, y) => x.week - y.week)) {
       if (game.verdict || entry.week !== game.world.week + 1) break;
@@ -551,7 +594,7 @@ function resetViews(): void {
   cardsAlert = '';
   recap = null;
   receiptCache = null;
-  phoneView = 'desk';
+  view = 'week';
   cardTab = 'loop';
   openBout = null;
   dialogFor = null;
@@ -559,15 +602,18 @@ function resetViews(): void {
   planAsk = null;
   planAck = null;
   headlinerMemo = null;
+  plannerPick = null;
+  plannerWeek = null;
+  plannerForm = null;
 }
 
-/** Open a side file; on a phone, switch to the Files view (D119 items 10, 12). */
-function openFile(tab: typeof sideTab): void {
-  sideTab = tab;
-  phoneView = 'files';
+/** Switch to a view (D134 M1), its tab focused; the calendar and the talent board now live in the Feuds and Roster views. */
+function openFile(tab: View | 'calendar' | 'talent'): void {
+  view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
+  dialogFor = null;
   render();
-  document.getElementById(`tab-${tab}`)?.focus({ preventScroll: true });
-  document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: 'nearest' });
+  window.scrollTo({ top: 0 });
+  document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
 }
 
 function newGame(seed: number): void {
@@ -620,7 +666,7 @@ function newGame(seed: number): void {
 
 function afterChange(): void {
   if (!game) return;
-  step = stepWeek(game.world, C, game.answers);
+  step = stepScripted(game.world, game.answers);
   if (step.kind === 'decision') {
     const d = step.decision;
     if (d.kind === 'cards') { lastBookerView = { week: d.view.calendar.week, view: d.view }; for (const r of d.view.roster) viewNames.set(r.id, r.name); }
@@ -644,7 +690,7 @@ function afterChange(): void {
   if (step.kind !== 'invalid' && (step.kind !== 'decision' || step.decision.kind !== 'cards')) { if (builds.loop || builds.big) builds = settled(); }
   reconcileGuide();
   focusDesk = true;
-  phoneView = 'desk';
+  view = 'week';
 }
 
 /**
@@ -681,11 +727,11 @@ function answer(update: (a: WeekAnswers) => WeekAnswers): void {
 function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResult } {
   let a = start;
   for (let guard = 0; guard < 40; guard++) {
-    const s = stepWeek(game!.world, C, a);
+    const s = stepScripted(game!.world, a);
     if (s.kind !== 'decision') return { answers: a, step: s };
     a = withProposal(a, s.decision);
   }
-  return { answers: a, step: stepWeek(game!.world, C, a) };
+  return { answers: a, step: stepScripted(game!.world, a) };
 }
 
 /**
@@ -729,7 +775,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
     if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
-    const s = stepWeek(game.world, C, a);
+    const s = stepScripted(game.world, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
       a = withProposal(a, s.decision);
@@ -960,10 +1006,10 @@ function render(): void {
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const dlg = h('dialog', { class: `file-dialog${dialogFor.kind === 'board' ? ' board-dialog' : ''}`, id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'wrestler' ? 'Your file' : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? 'The Feuds board' : dialogFor.board === 'calendar' ? `The calendar · ${profile().circuitName.replace(/^the /, 'The ')}` : `Talent · ${profile().shortName}`) : 'Your books'),
+    const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'wrestler' ? 'Your file' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
-      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'board' ? (dialogFor.board === 'feuds' ? feudsBoard() : dialogFor.board === 'calendar' ? h('div', {}, h('h2', { id: 'dialog-title' }, 'Calendar'), calendarGrid(true), calendarWeekDetail(calWeek ?? game.world.week + 1)) : talentScreen()) : weekFile(dialogFor.week)) as HTMLDialogElement;
+      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
@@ -1334,11 +1380,228 @@ function playScreen(): HTMLElement[] {
   return [masthead(),
     storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
-    h('nav', { class: 'views', 'aria-label': 'Views' }, (['desk', 'files', 'results'] as const).map((v) =>
-      h('button', { id: `view-${v}`, class: 'tab', 'aria-pressed': String(phoneView === v), onclick: () => { phoneView = v; render(); window.scrollTo({ top: 0 }); } }, ic(v === 'desk' ? 'desk' : v === 'files' ? 'files' : 'results'), v === 'desk' ? 'Desk' : v === 'files' ? 'Files' : 'Results'))),
-    h('div', { class: 'layout', 'data-view': phoneView },
-      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap && !(last && step?.kind === 'decision' && step.decision.kind === 'owner') ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : h('p', { class: 'note results results-only' }, 'Results appear here after the first week runs.')),
-      h('aside', {}, sidePanel(), goalsPanel()))].filter((x): x is HTMLElement => x !== null);
+    h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label, icon]) =>
+      h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, ic(icon), label))),
+    view !== 'week' ? viewPanel(view) : h('div', { class: 'layout', 'data-view': 'week' },
+      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap && !(last && step?.kind === 'decision' && step.decision.kind === 'owner') ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : null, goalsPanel()),
+    )].filter((x): x is HTMLElement => x !== null);
+}
+
+// ---- the feud planner (D134 M2, M3) ----------------------------------------------------------------------------------
+
+/** The script the planner shows, and the week of it opened night by night. */
+let plannerPick: string | null = null;
+let plannerWeek: number | null = null;
+/** A new script being set up: the pairing and the show it ends at. */
+let plannerForm: { a: string; b: string; end: number | null } | null = null;
+
+/** The big shows from `from` to the Classic. */
+const bigShowsFrom = (from: number): number[] => { const out: number[] = []; for (let wk = from; wk <= game!.scenario.endWeek; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk); return out; };
+const showWords = (wk: number) => (wk === game!.scenario.endWeek ? classic() : `the week ${calendarWeek(wk).weekOfYear} big show`);
+const weekWords = (wk: number) => { const c = calendarWeek(wk); return `${c.monthName.slice(0, 3)} · wk ${c.weekOfYear}`; };
+
+/** The shows a pairing's feud can end at if it's booked every week from now: big shows it will have run long enough for. */
+function endOptions(a: string, b: string): number[] {
+  const g = game!, now = g.world.week + 1;
+  const built = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0;
+  return bigShowsFrom(now).filter((wk) => built + (wk - now) >= C.BLOWOFF_MIN_WEEKS);
+}
+/** A new script's beats, the booker's way: the bigger draw goes over, dirty, to keep it building; the blowoff clean, the face winning when there is one. */
+function defaultBeats(a: string, b: string, start: number, end: number): Record<string, ScriptBeat> {
+  const pv = plannerView();
+  const r = (id: string) => pv?.roster.find((x) => x.id === id);
+  const top = (r(a)?.starPower ?? 0) >= (r(b)?.starPower ?? 0) ? a : b;
+  const fa = r(a)?.alignment === 'face', fb = r(b)?.alignment === 'face';
+  const face = fa && !fb ? a : fb && !fa ? b : top;
+  const beats: Record<string, ScriptBeat> = {};
+  for (let wk = start; wk <= end; wk++) beats[String(wk)] = wk === end ? { winner: face, finish: 'clean' } : { winner: top, finish: 'dirty' };
+  return beats;
+}
+/** Another script that books one of these wrestlers in the same weeks: a wrestler works one bout a card. */
+function scriptClash(who: readonly string[], start: number, end: number, except?: string): FeudScript | undefined {
+  return (game!.scripts ?? []).find((s) => s.id !== except && s.start <= end && start <= s.end && s.who.some((x) => who.includes(x)));
+}
+/** Lay a feud out (D134 M2): the script, and its End plan for the plan check and the season's record. */
+function addScript(a: string, b: string, start: number, end: number, headliner = false): void {
+  const g = game!, id = `${a}-${b}-${end}`;
+  const s: FeudScript = { id, who: [a, b], start, end, beats: defaultBeats(a, b, start, end), ...(headliner ? { headliner: true as const } : {}) };
+  g.scripts = [...(g.scripts ?? []).filter((x) => pairKey(x.who[0], x.who[1]) !== pairKey(a, b) && !(headliner && x.headliner)), s];
+  const plan: Plan = { id: `script-${id}`, kind: 'end', who: [a, b], until: end, made: g.world.week + 1, ...(headliner ? { headliner: true } : {}) };
+  g.plans = [...(g.plans ?? []).filter((x) => x.result || !((x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)) || (headliner && x.headliner))), plan];
+  plannerPick = id;
+  plannerWeek = null;
+  plannerForm = null;
+  afterScriptChange();
+}
+function removeScript(id: string): void {
+  const g = game!;
+  g.scripts = (g.scripts ?? []).filter((x) => x.id !== id);
+  g.plans = (g.plans ?? []).filter((x) => x.result || x.id !== `script-${id}`);
+  if (plannerPick === id) plannerPick = null;
+  afterScriptChange();
+}
+function setBeat(id: string, wk: number, beat: ScriptBeat): void {
+  const s = game!.scripts?.find((x) => x.id === id);
+  if (!s) return;
+  s.beats = { ...s.beats, [String(wk)]: beat };
+  plannerWeek = wk;
+  afterScriptChange();
+}
+/** A script changed: this week's proposal follows it, unless the owner is already editing the cards; the view stays put. */
+function afterScriptChange(): void {
+  if (!game) return;
+  if (step?.kind === 'decision' && step.decision.kind === 'cards' && game.draft?.key !== step.decision.key && !touched(builds.loop) && !touched(builds.big)) {
+    const v = view;
+    afterChange();
+    view = v;
+    focusDesk = false;
+  }
+  save();
+  render();
+}
+
+/** One planned week, worked out for the planner: the beat, the bout's kind and forecast, its nights. */
+interface PlannedWeek { wk: number; beat: ScriptBeat; blowoff: boolean; kind: Card['kind']; f: BoutForecast | null; nights: number }
+function plannedWeeks(s: FeudScript, pv: BookerView | null): PlannedWeek[] {
+  const now = game!.world.week + 1, out: PlannedWeek[] = [];
+  for (let wk = Math.max(s.start, now); wk <= s.end; wk++) {
+    const cal = calendarWeek(wk), blowoff = wk === s.end;
+    const kind: Card['kind'] = blowoff ? (cal.isTentpole ? 'tentpole' : 'big') : 'loop';
+    const f0 = pv ? forecastBout({ view: pv }, kind, s.who, 0, 6, 20) : null;
+    const f = f0 && pv ? forecastBout({ view: pv }, kind, s.who, 0, 6, f0.recommended) : null;
+    out.push({ wk, beat: s.beats[String(wk)] ?? defaultBeats(s.who[0], s.who[1], wk, s.end)[String(wk)]!, blowoff, kind, f, nights: blowoff ? 1 : weekNights(cal).filter((n) => n.card === 'loop').length });
+  }
+  return out;
+}
+
+/**
+ * The Feuds view's planner (D134 M2, M3): each feud laid out week by week to the show where it ends, with what each week
+ * does (heat in and out, the booker's stars), and a week opened night by night (the town, the crowd and gate at today's
+ * price, the star power the winner takes). The booker books each week's beat; the plan check says when a card strays.
+ */
+function feudPlanner(): HTMLElement {
+  const g = game!, now = g.world.week + 1, pv = plannerView();
+  const scripts = (g.scripts ?? []).filter((s) => s.end >= now);
+  const cur = scripts.find((s) => s.id === plannerPick) ?? scripts[0] ?? null;
+  const here = (pv?.roster ?? []).slice().sort((x, y) => (nameOf(x.id) < nameOf(y.id) ? -1 : 1));
+  const running = g.world.relationships.filter((r) => r.program && here.some((x) => x.id === r.a) && here.some((x) => x.id === r.b) && !scripts.some((s) => pairKey(s.who[0], s.who[1]) === pairKey(r.a, r.b)));
+  const startForm = (a = '', b = '') => { plannerForm = { a, b, end: a && b ? endOptions(a, b)[0] ?? null : null }; focusAfter = a && b ? 'planner-end' : 'planner-a'; render(); };
+  let form: HTMLElement | null = null;
+  if (plannerForm) {
+    const f = plannerForm, ends = f.a && f.b && f.a !== f.b ? endOptions(f.a, f.b) : [];
+    const end = f.end !== null && ends.includes(f.end) ? f.end : ends[0] ?? null;
+    const clash = f.a && f.b && end !== null ? scriptClash([f.a, f.b], now, end) : undefined;
+    const why = !f.a || !f.b ? 'Pick two wrestlers.' : f.a === f.b ? 'Pick two different wrestlers.' : !ends.length ? 'There\'s no big show left that this feud would be ready for.' : clash ? `${nameOf(clash.who.find((x) => x === f.a || x === f.b)!)} is already in your ${nameOf(clash.who[0])} vs ${nameOf(clash.who[1])} plan those weeks.` : null;
+    const pick = (id: string, val: string, set: (v: string) => void) => h('select', { id, onchange: (e: Event) => { set((e.target as HTMLSelectElement).value); render(); } },
+      h('option', { value: '' }, 'Choose…'), here.map((r) => h('option', { value: r.id, selected: r.id === val }, nameOf(r.id))));
+    form = h('div', { class: 'planner-form', id: 'planner-form' },
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pick('planner-a', f.a, (v) => { f.a = v; f.end = null; })),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Against'), pick('planner-b', f.b, (v) => { f.b = v; f.end = null; })),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'planner-end', disabled: !ends.length, onchange: (e: Event) => { f.end = Number((e.target as HTMLSelectElement).value); render(); } },
+        ends.map((wk) => h('option', { value: wk, selected: wk === end }, `${Cap(showWords(wk))} (week ${calendarWeek(wk).weekOfYear})`)))),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', id: 'planner-create', disabled: why !== null || end === null, onclick: () => { if (end !== null) addScript(f.a, f.b, now, end); } }, 'Lay it out'),
+        h('button', { class: 'ghost', id: 'planner-cancel', onclick: () => { plannerForm = null; render(); } }, 'Cancel')),
+      why ? h('p', { class: 'note', id: 'planner-why' }, why) : null);
+  }
+  return h('section', { class: 'panel planner', id: 'feud-planner', 'aria-labelledby': 'planner-title' },
+    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'planner-title', tabindex: -1 }, 'Feud planner'),
+      plannerForm ? null : h('button', { id: 'planner-new', onclick: () => startForm() }, ic('edit', 13), 'Lay out a feud')),
+    h('p', { class: 'note' }, 'Set who wins each week and where the feud ends. The booker books it every week; open a week to see each night.'),
+    scripts.length > 1 ? h('div', { class: 'tabs planner-tabs' }, scripts.map((s) => h('button', { class: 'tab', id: `script-tab-${s.id}`, 'aria-pressed': String(s === cur), onclick: () => { plannerPick = s.id; plannerWeek = null; render(); } }, `${nameOf(s.who[0])} vs ${nameOf(s.who[1])}`))) : null,
+    form,
+    cur ? scriptView(cur, pv) : plannerForm ? null : h('p', { class: 'note', id: 'planner-empty' }, 'No feud laid out yet.'),
+    !plannerForm && running.length ? h('div', { class: 'row planner-quick', id: 'planner-quick' }, h('span', { class: 'note' }, 'Your feuds:'),
+      running.map((r) => h('button', { class: 'chip', id: `plan-out-${r.a}-${r.b}`, onclick: () => startForm(r.a, r.b) }, `${nameOf(r.a)} vs ${nameOf(r.b)}`))) : null);
+}
+
+/** One script: its weeks in a row, and the open week night by night. */
+function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
+  const g = game!, now = g.world.week + 1;
+  const [a, b] = s.who;
+  const weeks = plannedWeeks(s, pv);
+  const path = pv ? scriptedHeatPath(pv, a, b, weeks.map((x) => ({ week: x.wk, nights: x.nights, finish: x.beat.finish, blowoff: x.blowoff, stars: x.f?.stars.mid ?? 2.25 })), C) : [];
+  const pathOf = (wk: number) => path.find((p) => p.week === wk);
+  const open = weeks.find((x) => x.wk === plannerWeek) ?? weeks[0];
+  const heatWord = (v: number) => (blind() ? feudGrade(v) : v.toFixed(2));
+  const finishWord = (f: ScriptBeat['finish']) => (f === 'dq' ? 'DQ' : f);
+  const strip = h('ol', { class: 'plan-strip', id: 'plan-strip', 'aria-label': `${nameOf(a)} vs ${nameOf(b)}, week by week` }, weeks.map((x) => {
+    const p = pathOf(x.wk), c = calendarWeek(x.wk);
+    return h('li', { class: `plan-wk${x.wk === open?.wk ? ' open' : ''}${x.blowoff ? ' end' : ''}${c.isBigShowWeek ? ' big' : ''}` },
+      h('button', { id: `plan-wk-${x.wk}`, 'aria-pressed': String(x.wk === open?.wk), onclick: () => { plannerWeek = x.wk; focusAfter = `plan-wk-${x.wk}`; render(); } },
+        h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
+        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${finishWord(x.beat.finish)}`),
+        p ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(p.heatIn)} paid off` : `heat ${heatWord(p.heatIn)} → ${heatWord(p.heat)}`) : null,
+        !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null));
+  }));
+  const detail = open ? weekDetail(s, open, pathOf(open.wk), pv) : null;
+  const tooFar = s.start > now ? h('p', { class: 'note' }, `It starts in week ${calendarWeek(s.start).weekOfYear}: until then the booker books his own cards.`) : null;
+  return h('div', { class: 'script', id: `script-${s.id}` },
+    h('div', { class: 'row', style: 'justify-content: space-between; align-items: center' },
+      h('div', { class: 'fp-head' }, pairFaces(a, b, 24), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`), h('span', { class: 'note' }, ` · ends at ${showWords(s.end)}${s.headliner ? ' (your headliner)' : ''}`)),
+      h('button', { class: 'link', id: `script-remove-${s.id}`, onclick: () => removeScript(s.id) }, 'Remove this plan')),
+    tooFar, strip, detail);
+}
+
+/** The territory map for a week (D124): its towns sized by population, each with its night, Saturday's town ringed. */
+function weekMap(wk: number): HTMLElement {
+  const w = game!.world, nights = weekNights(calendarWeek(wk));
+  return h('figure', { class: 'map-figure' }, raw(mapSvg(`${w.identity.seed}`, w.towns.map((t, k) => {
+    const night = nights.find((n) => n.townIndex === k);
+    return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(wk).isTentpole ? 'Classic' : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
+  })), 'territory-map'), h('figcaption', { class: 'note' }, ic('pin', 13), `Week ${calendarWeek(wk).weekOfYear}'s towns, sized by population${nights.some((n) => n.card === 'big') ? '; the ringed one hosts Saturday' : ''}.`));
+}
+/** A planned week opened up: the beat to set, and each night's town, crowd, gate and star power. */
+function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, pv: BookerView | null): HTMLElement {
+  const g = game!, now = g.world.week + 1;
+  const [a, b] = s.who;
+  const loser = x.beat.winner === a ? b : a;
+  const cal = calendarWeek(x.wk);
+  const nights = weekNights(cal).filter((n) => (x.blowoff ? n.card === 'big' : n.card === 'loop'));
+  const ov = lastOwnerView && lastOwnerView.calendar.week === now ? lastOwnerView : null;
+  const pr = (g.answers.owner?.ticketPrice ?? g.world.promotion?.ticketPrice) as Cents | undefined;
+  const pf = !blind() && ov && pr !== undefined && !x.blowoff ? priceForecast(ov, pr, C, weekNights(cal).filter((n) => n.card === 'loop').map((n) => g.world.towns[n.townIndex]!.id)) : null;
+  const sp = (id: string) => pv?.roster.find((r) => r.id === id)?.starPower ?? 0;
+  const each = starPowerTransfer(sp(x.beat.winner), sp(loser), x.beat.finish, x.kind, C);
+  const winnerSel = h('select', { id: 'beat-winner', onchange: (e: Event) => setBeat(s.id, x.wk, { ...x.beat, winner: (e.target as HTMLSelectElement).value }) },
+    s.who.map((id) => h('option', { value: id, selected: id === x.beat.winner }, nameOf(id))));
+  const finishSel = h('select', { id: 'beat-finish', onchange: (e: Event) => setBeat(s.id, x.wk, { ...x.beat, finish: (e.target as HTMLSelectElement).value as ScriptBeat['finish'] }) },
+    (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: f === x.beat.finish }, f === 'clean' ? 'Clean' : f === 'dirty' ? 'Dirty' : 'Disqualification')));
+  const rows = nights.map((n, k) => {
+    const town = g.world.towns[n.townIndex]!;
+    const t = pf?.towns.find((y) => y.townId === town.id);
+    return h('tr', {},
+      h('th', { scope: 'row' }, n.day), h('td', {}, town.name),
+      h('td', { class: 'r num' }, blind() ? '—' : t ? crowdRange(t) : `${town.capacity.toLocaleString('en-US')} seats`),
+      h('td', { class: 'r num' }, blind() || !t || pr === undefined ? '—' : dollars(t.mid * pr)),
+      h('td', { class: 'r num' }, blind() ? '—' : each >= 0.05 ? `+${spAmount(each * (k + 1))}` : '±0'));
+  });
+  const heatLine = !p ? '' : x.blowoff ? `The blowoff pays off heat ${blind() ? feudGrade(p.heatIn) : p.heatIn.toFixed(2)} and ends the feud`
+    : blind() ? `Heat ${feudGrade(p.heatIn)} going in, ${feudGrade(p.heat)} after` : `Heat ${p.heatIn.toFixed(2)} going in, ${p.heat.toFixed(2)} after${p.stale ? ' (stale: it drains from here)' : ''}`;
+  const total = each * nights.length;
+  return h('div', { class: 'plan-detail', id: 'plan-detail', 'aria-label': `Week ${cal.weekOfYear}` },
+    h('div', { class: 'row', style: 'gap: 14px; align-items: end' },
+      h('b', {}, `Week ${cal.weekOfYear} · ${x.blowoff ? `the blowoff at ${showWords(x.wk)}` : `the loop, ${nights.length} night${nights.length === 1 ? '' : 's'}`}`),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Winner'), winnerSel),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Finish'), finishSel)),
+    h('p', { class: 'note', id: 'plan-week-line' }, [heatLine, !blind() && x.f ? `the booker's forecast ${starRange(x.f)}` : '', !blind() && total >= 0.05 ? `${nameOf(x.beat.winner)} takes about ${spAmount(total)} star power from ${nameOf(loser)}` : ''].filter(Boolean).join(' · ') + '.'),
+    h('div', { class: 'plan-nights-wrap' },
+      h('div', { class: 'scroll' }, h('table', { class: 'plan-nights', id: 'plan-nights' },
+        h('tr', {}, h('th', {}, 'Night'), h('th', {}, 'Town'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Star power')),
+        rows)),
+      weekMap(x.wk)),
+    h('p', { class: 'note' }, blind() ? 'On Hard the office doesn\'t project crowds or ratings.' : x.blowoff ? 'Saturday\'s crowd is the big show\'s, set by its whole card.' : 'The same bout runs every loop night. Crowds and gates are at today\'s price, from recent weeks\' cards; star power is the running total.'));
+}
+
+/**
+ * A view other than this week's (D134 M1): full width under the tabs. The Feuds view holds the December plan, the feuds
+ * and the season's weeks; Roster is the Talent screen; Inbox and Books as they were.
+ */
+function viewPanel(v: Exclude<View, 'week'>): HTMLElement {
+  const title = VIEWS.find((x) => x[0] === v)![1];
+  const body = v === 'feuds' ? [feudPlanner(), feudsFile(), feudsBoard()]
+    : v === 'roster' ? [talentScreen()] : v === 'inbox' ? [inboxFile()] : [booksFile()];
+  return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
 }
 
 /** The engine's "the tentpole" in a goal's label, as the promotion calls it. */
@@ -1385,106 +1648,8 @@ function goalsPanel(): HTMLElement {
 
 // ---- side files ---------------------------------------------------------------------
 
-function sidePanel(): HTMLElement {
-  const TAB_ICONS: Record<string, string> = { calendar: 'calendar', feuds: 'feuds', inbox: 'inbox', roster: 'roster', books: 'books' };
-  const tab = (id: typeof sideTab, label: string) => h('button', { id: `tab-${id}`, 'aria-pressed': String(sideTab === id), class: sideTab === id ? 'tab on' : 'tab', onclick: () => { sideTab = id; render(); } }, ic(TAB_ICONS[id]!, 14), label);
-  const body = sideTab === 'calendar' ? calendarFile() : sideTab === 'feuds' ? feudsFile() : sideTab === 'inbox' ? inboxFile() : sideTab === 'roster' ? rosterFile() : booksFile();
-  return h('section', { class: 'panel files-panel', 'aria-label': 'Files' }, h('div', { class: 'tabs' }, tab('calendar', 'Calendar'), tab('feuds', 'Feuds'), tab('inbox', 'Inbox'), tab('roster', 'Talent'), tab('books', 'Books')), body);
-}
 
-/**
- * The Calendar file (D119 item 12): the weeks of the scenario, each opening to its nights and towns. The budget week,
- * big shows and the tentpole are labelled; a big show lists the feuds old enough to be blown off by then; a played week
- * shows its gate and best match.
- */
-function calendarFile(): HTMLElement {
-  const g = game!, w = g.world, now = w.week + 1;
-  const thisWeek = weekNights(calendarWeek(now));
-  const map = raw(mapSvg(`${w.identity.seed}`, w.towns.map((t, k) => {
-    const night = thisWeek.find((n) => n.townIndex === k);
-    return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(now).isTentpole ? 'Classic' : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
-  })), 'territory-map');
-  return h('div', { class: 'calendar' },
-    h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population${thisWeek.some((n) => n.card === 'big') ? '; the ringed one hosts Saturday' : ''}.`)),
-    h('button', { id: 'open-calendar-board', onclick: () => { dialogFor = { kind: 'board', board: 'calendar' }; render(); } }, ic('calendar', 14), 'Open the full calendar'),
-    calendarGrid(false), calendarWeekDetail(calWeek ?? now));
-}
 
-/** The week the calendar's detail shows (D128 H5); null follows the current week. */
-let calWeek: number | null = null;
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-
-/**
- * The season as a calendar (D128 H5): a month at a time, Monday to Sunday, one cell per show with its town; the big
- * Saturdays and the Lamplight Classic marked, played nights with how full the house was. `wide` is the dialog's version,
- * with full town names and each night's crowd.
- */
-function calendarGrid(wide: boolean): HTMLElement {
-  const g = game!, w = g.world, now = w.week + 1;
-  const weeks = Array.from({ length: g.scenario.endWeek - g.scenario.startWeek + 1 }, (_, k) => g.scenario.startWeek + k);
-  const months = [...new Set(weeks.map((wk) => calendarWeek(wk).month))];
-  const short = (name: string) => name.slice(0, 3);
-  const cell = (wk: number, day: (typeof DAYS)[number]) => {
-    const c = calendarWeek(wk), n = weekNights(c).find((x) => x.day === day);
-    if (!n) return h('td', { class: 'cal-day off' }, h('span', { class: 'sr' }, `${day}, no show`));
-    const town = w.towns[n.townIndex], rep = g.reports.find((r) => r.week === wk), played = rep?.nights.find((x) => x.day === day);
-    const kind = n.card === 'big' ? (c.isTentpole ? 'classic' : 'big') : 'loop';
-    const what = kind === 'classic' ? classic() : kind === 'big' ? 'Big show' : 'Loop card';
-    const house = played && played.capacity ? played.attendance / played.capacity : null;
-    const label = `${day}, week ${c.weekOfYear}: ${what} in ${town?.name ?? '?'}${played ? `, ${played.attendance.toLocaleString('en-US')} of ${played.capacity.toLocaleString('en-US')}` : ''}`;
-    return h('td', { class: `cal-day ${kind}${played ? ' played' : ''}${wk === now ? ' now' : ''}`, title: label },
-      h('button', { class: 'cal-cell', id: `cal-${wide ? 'w' : 's'}-${wk}-${day}`, 'aria-label': label, onclick: () => { calWeek = wk; if (wide) dialogFocus = `cal-w-${wk}-${day}`; else focusAfter = `cal-s-${wk}-${day}`; render(); document.getElementById('cal-detail')?.scrollIntoView({ block: 'nearest' }); } },
-        h('span', { class: 'town' }, wide ? town?.name ?? '?' : short(town?.name ?? '?')),
-        kind === 'classic' ? raw(classicPosterSvg(posterInfo(), 'tile'), 'cal-poster') : null,
-        kind !== 'loop' ? h('span', { class: 'tag' }, kind === 'classic' ? (wide ? classicShort().replace(/^the /, '') : '★') : (wide ? 'Big show' : 'Big')) : null,
-        wide && played ? h('span', { class: 'crowd num' }, `${played.attendance.toLocaleString('en-US')}`) : null,
-        house !== null ? h('span', { class: 'fill', style: `--fill: ${Math.min(100, Math.round(100 * house))}%` }) : null));
-  };
-  return h('div', { class: `cal-grid-wrap${wide ? ' wide' : ''}`, id: wide ? 'calendar-board' : 'calendar-grid' },
-    months.map((m) => {
-      const mw = weeks.filter((wk) => calendarWeek(wk).month === m);
-      return h('section', { class: 'cal-month' }, h('h4', {}, `${calendarWeek(mw[0]!).monthName}${wide ? ` · year ${calendarWeek(mw[0]!).year}` : ''}`),
-        h('table', { class: 'cal-grid' },
-          h('thead', {}, h('tr', {}, h('th', { class: 'wk' }, 'Wk'), DAYS.map((d) => h('th', {}, wide ? d : d.slice(0, 2))))),
-          h('tbody', {}, mw.map((wk) => {
-            const c = calendarWeek(wk);
-            return h('tr', { class: `${wk === now ? 'now' : ''}${wk === (calWeek ?? now) ? ' picked' : ''}`, id: `cal-row-${wk}` },
-              h('th', { class: 'wk', scope: 'row' }, h('button', { class: 'link', 'aria-label': `Week ${c.weekOfYear}`, onclick: () => { calWeek = wk; render(); } }, `${c.weekOfYear}`)),
-              DAYS.map((d) => cell(wk, d)));
-          }))));
-    }),
-    h('p', { class: 'note cal-key' }, h('span', { class: 'key loop' }), 'loop card ', h('span', { class: 'key big' }), 'big Saturday ', h('span', { class: 'key classic' }), classic(), ' · the bar under a played night is how full the house was'));
-}
-
-/** One week of the calendar in detail: its nights (or results), and before a big show the feuds ready by then. */
-function calendarWeekDetail(wk: number): HTMLElement {
-  const g = game!, w = g.world, now = w.week + 1;
-  const desk = deskRoster();
-  const onRoster = desk ? new Set(desk.entries.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
-  const feuds = w.relationships.filter((r) => r.program !== null && onRoster.has(r.a) && onRoster.has(r.b));
-  const venueOf = (town: string) => { const t = w.towns.find((x) => x.name === town); return t ? raw(venueSvg(t.capacity, `${t.name}: ${t.capacity.toLocaleString('en-US')} seats`), 'venue') : null; };
-  const c = calendarWeek(wk), rep = g.reports.find((r) => r.week === wk);
-  const kind = c.isTentpole ? classic() : c.isBigShowWeek ? 'Big show' : isEventBudgetWeek(c, C) ? 'Budget week' : '';
-  const gate = rep ? rep.nights.reduce((x, n) => x + n.gate, 0) : 0, net = rep ? rep.cashAfter - rep.cashBefore : 0;
-  const ready = c.isBigShowWeek && wk >= now ? feuds.filter((r) => r.program!.weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS) : [];
-  const right = rep ? h('span', { class: 'r num' }, `${dollars(gate)} · `, h('span', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))
-    : wk === now ? h('span', { class: 'r note' }, 'This week') : ready.length ? h('span', { class: 'r note' }, `${ready.length} feud${ready.length === 1 ? '' : 's'} ready`) : h('span', {});
-  const nights = rep
-    ? h('table', {}, h('tr', {}, h('th', {}, 'Night'), h('th', {}, 'Best match (critic)'), h('th', { class: 'r' }, 'Seats'), h('th', { class: 'r' }, 'Gate')),
-      rep.nights.map((n) => {
-        const best = n.matches.filter((m) => m.critic !== null).sort((x, y) => (y.critic ?? 0) - (x.critic ?? 0))[0];
-        return h('tr', {}, h('td', { class: 'with-venue' }, venueOf(n.town), `${n.day} · ${n.town}`), h('td', { class: 'note' }, best ? [`${best.a} vs ${best.b} `, h('span', { class: 'stars' }, starText(best.critic))] : '—'),
-          h('td', { class: 'r' }, `${n.attendance.toLocaleString('en-US')}/${n.capacity.toLocaleString('en-US')}`), h('td', { class: 'r' }, dollars(n.gate)));
-      }))
-    : h('table', {}, weekNights(c).map((n) => h('tr', {}, h('td', {}, n.day), h('td', { class: 'with-venue' }, venueOf(w.towns[n.townIndex]?.name ?? ''), w.towns[n.townIndex]?.name ?? '?'), h('td', { class: 'r note' }, n.card === 'big' ? (c.isTentpole ? classicShort() : 'big show') : 'loop card'))));
-  return h('section', { class: `cal-week${wk === now ? ' now' : ''}${c.isBigShowWeek ? ' big' : ''}`, id: 'cal-detail', 'aria-live': 'polite' },
-    h('div', { class: 'cal-week-head' }, h('b', {}, `Week ${c.weekOfYear}`), h('span', { class: 'note' }, c.monthName), h('span', { class: 'kind' }, kind), right),
-    nights,
-    c.isBigShowWeek && wk >= now ? h('div', { class: 'eligible' },
-      ready.length ? [h('span', { class: 'good' }, `Old enough to blow off by then (${ready.length}):`), ready.map((r) => h('span', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`)), h('button', { class: 'link', onclick: () => openFile('feuds') }, 'See the feuds')]
-        : h('span', { class: 'note' }, 'No running feud will be old enough to blow off by then.')) : null,
-    wk !== now ? h('button', { class: 'link', id: 'cal-back', onclick: () => { calWeek = null; render(); } }, 'Back to this week') : null);
-}
 
 /**
  * A feud's December prospects (D114, I111). Eligibility is the engine's rule: a running feud with at least
@@ -1649,7 +1814,7 @@ function builtBar(weeks: number): HTMLElement {
 function feudsBoard(): HTMLElement {
   const { rows, ended } = feudRows();
   return h('div', { class: 'stack' },
-    h('h2', { id: 'dialog-title' }, 'Feuds'),
+    h('h2', { id: 'feuds-board-title' }, 'All feuds'),
     ended.length ? h('p', { class: 'note' }, `Ended last week: ${ended.map((e) => `${e.a} vs ${e.b} (${e.how === 'blowoff' ? 'blown off' : 'stopped working together'})`).join('; ')}.`) : null,
     simTable<FeudRow>('feuds-board', rows, [
       { key: 'feud', label: 'Feud', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b))) },
@@ -1681,7 +1846,8 @@ function feudsFile(): HTMLElement {
   const { rows, heatWeek, ended } = feudRows();
   const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
   const endedList = ended.length ? h('div', { class: 'item' }, h('b', {}, 'Ended last week'), ended.map((e) => h('p', { class: 'note' }, `${e.a} vs ${e.b}: ${e.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}`))) : null;
-  const open = h('button', { id: 'open-feuds-board', onclick: () => { dialogFor = { kind: 'board', board: 'feuds' }; render(); } }, ic('list', 14), 'Open the Feuds board');
+  // The Feuds board sits below this list in the Feuds view (D134 M1), so there is nothing to open.
+  const open = null;
   if (!rows.length) return h('div', { class: 'list' }, endedList, h('p', { class: 'note' }, 'No feuds are running. The booker starts them on the cards; a blowoff needs one that has run four weeks.'));
   const pv = plannerView();
   const plans = rows.map((r) => ({ r, path: feudPath(r, now, end, pv) }));
@@ -1889,7 +2055,7 @@ function talentScreen(): HTMLElement {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
   return h('div', { class: 'stack talent' },
-    h('h2', { id: 'dialog-title' }, 'Talent'),
+    h('h2', { id: 'talent-title' }, 'Talent'),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o)}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office. A turn counts on this week\'s cards. A wrestler can\'t be turned and released in the same week.'))
       : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
@@ -1938,47 +2104,6 @@ function showInboxItem(itemId: string): void {
   el.classList.add('flash');
 }
 
-function rosterFile(): HTMLElement {
-  const desk = deskRoster();
-  if (!desk) return h('p', { class: 'note' }, 'The roster appears with your first decision of the week.');
-  const w = game!.world;
-  const here = new Set(desk.entries.map((r) => r.id));
-  /** Each wrestler's running feud, from the territory's records: the other man and the feud's completed weeks. */
-  const feudOf = new Map<string, string>();
-  for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) {
-    feudOf.set(r.a, `vs ${nameOf(r.b)} (${r.program.weeks} wk)`);
-    feudOf.set(r.b, `vs ${nameOf(r.a)} (${r.program.weeks} wk)`);
-  }
-  /** Filter in place, so the search box keeps its caret. */
-  const filter = (e: Event) => {
-    const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
-    let shown = 0;
-    document.querySelectorAll<HTMLElement>('.roster .item').forEach((el) => { const hit = !q || (el.dataset.search ?? '').includes(q); el.hidden = !hit; if (hit) shown++; });
-    const n = document.getElementById('roster-count');
-    if (n) n.textContent = q ? `${shown} match${shown === 1 ? '' : 'es'}` : '';
-  };
-  const sortBy = rosterSort;
-  const key = (r: OwnerRosterEntry) => (sortBy === 'name' ? 0 : sortBy === 'age' ? -(r.age ?? 0) : sortBy === 'ring' ? r.est.physicality : sortBy === 'talk' ? r.est.storytelling : sortBy === 'look' ? r.est.persona : r.starPower);
-  const sorted = [...desk.entries].filter((r) => rosterSide === 'all' || r.alignment === rosterSide).sort((x, y) => (sortBy === 'name' ? (nameOf(x.id) < nameOf(y.id) ? -1 : 1) : key(y) - key(x)));
-  return h('div', { class: 'stack' },
-    h('button', { id: 'open-talent-file', onclick: () => { talentTab = 'roster'; dialogFor = { kind: 'board', board: 'talent' }; render(); } }, ic('list', 14), 'Open Talent'),
-    h('div', { class: 'row sim-tools' },
-      h('label', { class: 'note' }, 'Sort ', h('select', { id: 'roster-sort', onchange: (e: Event) => { rosterSort = (e.target as HTMLSelectElement).value as typeof rosterSort; render(); } },
-        ([['star', 'Star power'], ['name', 'Name'], ['ring', 'Ring work'], ['talk', 'Talk'], ['look', 'Look'], ['age', 'Age (youngest)']] as const).map(([v, t]) => h('option', { value: v, selected: rosterSort === v }, t)))),
-      (['all', 'face', 'heel'] as const).map((x) => h('button', { class: 'chip', id: `roster-side-${x}`, 'aria-pressed': String(rosterSide === x), onclick: () => { rosterSide = x; render(); } }, x === 'all' ? 'All' : x === 'face' ? 'Faces' : 'Heels'))),
-    h('div', { class: 'field' }, h('label', { class: 'label', for: 'roster-search' }, 'Find a wrestler'),
-      h('input', { type: 'search', id: 'roster-search', placeholder: 'Ring name or real name', oninput: filter, autocomplete: 'off' }), h('span', { class: 'note', id: 'roster-count', 'aria-live': 'polite' })),
-    h('div', { class: 'list roster' },
-      h('div', { class: 'roster-head', 'aria-hidden': 'true' }, h('span', {}), h('span', {}, 'Wrestler'), h('span', { title: 'Ring work' }, ic('ring', 14)), h('span', { title: 'Talk' }, ic('mic', 14)), h('span', { title: 'Look' }, ic('eye', 14)), h('span', { title: 'Star power' }, ic('spark', 14))),
-      sorted.map((r) => h('div', { class: 'item', 'data-search': `${nameOf(r.id)} ${r.legalName ?? ''}`.toLowerCase() },
-        h('div', { class: 'line' }, face(r.id, 32), h('b', {}, who(r.id)), h('span', {}, grade(r.est.physicality)), h('span', {}, grade(r.est.storytelling)), h('span', {}, grade(r.est.persona)), h('span', { class: 'num' }, Math.round(r.starPower))),
-        h('p', { class: 'sub' }, [r.alignment ?? 'unsigned', r.age !== undefined ? `age ${r.age}` : null].filter(Boolean).join(' · '),
-          r.record ? [' · ', h('span', { class: r.record === 'trouble' ? 'bad' : undefined }, RECORD_SHORT[r.record] ?? r.record)] : null,
-          r.status !== 'active' ? [' · ', h('span', { class: 'bad' }, r.status)] : null,
-          feudOf.has(r.id) ? ` · feud ${feudOf.get(r.id)}` : null),
-        r.legalName && !nameOf(r.id).includes(r.legalName) ? h('p', { class: 'sub legal' }, `Real name ${r.legalName}`) : null))),
-    h('p', { class: 'note' }, 'Wrestlers are billed under their ring names; your office knows the real ones. Ring work, talk and look are your office\'s estimates, not the truth. The record is his reputation for doing business as booked. Open a name for his file.'));
-}
 
 /** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
 const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
@@ -2148,7 +2273,9 @@ function cardsRun(result: TickResult): WeekCards {
 }
 /** The plans a played week would break, from what it will actually run. */
 function runConflicts(result: TickResult): PlanConflict[] {
-  return game?.plans?.length ? planConflicts(game.plans, cardsRun(result), game.world.week + 1, planCtx()) : [];
+  if (!game?.plans?.length) return [];
+  const wk = game.world.week + 1, cards = cardsRun(result), ctx = planCtx();
+  return [...planConflicts(game.plans, cards, wk, ctx), ...scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx)];
 }
 /** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
 function planKey(result: TickResult): string {
@@ -2175,6 +2302,7 @@ function applyPlanFix(c: PlanConflict): void {
   const fix = c.fix;
   if (!fix || !game) return;
   planAsk = null;
+  view = 'week';
   const note = `Fixed for your plan: ${planText(c.plan, planCtx(), showName)}.`;
   if ('edits' in fix) {
     const now = cardsNow();
@@ -2211,7 +2339,7 @@ function plansStrip(): HTMLElement | null {
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
   const cards = atCards && !building ? cardsNow() : null;
-  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? planConflicts(live, cards, wk, ctx) : [];
+  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? [...planConflicts(live, cards, wk, ctx), ...scriptConflicts(g.scripts ?? [], live, cards, wk, ctx)] : [];
   const fixBtn = (c: PlanConflict, at = 'plan-fix') => (c.fix && (('edits' in c.fix) || atCards) ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null);
   const ask = planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
@@ -2248,12 +2376,13 @@ function bookPair(a: string, b: string): void {
   const n = step.decision.proposal.loop.matches.length;
   const cur = touched(builds.loop) ? builds.loop! : null;
   const slots = cur ? [...cur.slots] : new Array<BoutPlan | null>(n).fill(null);
-  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; focusAfter = 'bout-title'; render(); return; }
+  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; view = 'week'; focusAfter = 'bout-title'; render(); return; }
   const at = slots[0] === null ? 0 : cur && slots[cur.active] === null ? cur.active : slots.findIndex((x) => x === null);
   if (at < 0) { cardsNotice = 'The loop card is full: clear a bout to book this pairing.'; render(); return; }
   slots[at] = { wrestlers: [a, b] };
   builds = { ...builds, week: game.world.week + 1, started: true, loop: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [] } };
   cardTab = 'loop';
+  view = 'week';
   focusAfter = 'step-winner';
   save(); render();
 }
@@ -2346,9 +2475,13 @@ const headlinerPlan = (): Plan | undefined => game?.plans?.find((p) => p.headlin
 /** Make a pairing the Classic's headliner: one end plan for the Classic, replacing any earlier headliner or plan for the pair. */
 function pinHeadliner(a: string, b: string): void {
   const g = game!, now = g.world.week + 1, end = g.scenario.endWeek;
+  // Laid out week by week to the Classic (D134 M2), from the week it should start; a clash with another script keeps it a plan only.
+  const pv = plannerView(), tc = pv ? toClassic(pv, a, b, now, end) : null;
+  const start = tc ? tc.start : now;
+  focusAfter = 'headliner';
+  if (!scriptClash([a, b], start, end)) { g.scripts = (g.scripts ?? []).filter((x) => !x.headliner); addScript(a, b, start, end, true); return; }
   const p: Plan = { id: `headliner-${a}-${b}`, kind: 'end', who: [a, b], until: end, made: now, headliner: true };
   g.plans = [...(g.plans ?? []).filter((x) => x.result || !(x.headliner || (x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)))), p];
-  focusAfter = 'headliner';
   save(); render();
 }
 /** Booked together on the cards as they stand (a match, or a promo one cuts on the other). */
@@ -2388,7 +2521,7 @@ function headlinerPanel(): HTMLElement | null {
       : together === false ? 'Book them together this week, or the feud ends.' : together ? 'On the card together this week ✓. Keep booking them every week.' : 'Book them together at the Cards this week: a feud ends in any week they don\'t work together.';
     return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('b', { id: 'headliner-title' }, `Your headliner for ${classic()}`),
-        h('button', { class: 'link', id: 'headliner-change', onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== hp.id); focusAfter = 'headliner'; save(); render(); } }, 'Choose another')),
+        h('button', { class: 'link', id: 'headliner-change', onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== hp.id); g.scripts = (g.scripts ?? []).filter((x) => `script-${x.id}` !== hp.id); focusAfter = 'headliner'; afterScriptChange(); } }, 'Choose another')),
       h('div', { class: 'fp-head' }, pairFaces(a, b, 22), h('b', {}, names(a, b)), h('span', { class: 'note' }, running ? ` · ${rel!.program!.weeks} wk built` : ' · not started')),
       path.length ? h('ul', { class: 'plain hl-steps', id: 'headliner-steps' }, path.map((x) => h('li', { class: x.week === now ? 'now' : '' },
         h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${calendarWeek(x.week).weekOfYear}`), ' · ',
@@ -2757,7 +2890,7 @@ interface ReceiptRow { what: string; detail: string; mine: boolean; key: string 
 function receipt(): ReceiptRow[] {
   const g = game!, a = g.answers, ck = JSON.stringify(a);
   if (receiptCache?.key === ck) return receiptCache.rows;
-  const proposalOf = (key: string): unknown => { const s = stepWeek(g.world, C, clearKey(a, key)); return s.kind === 'decision' && s.decision.key === key ? s.decision.proposal : undefined; };
+  const proposalOf = (key: string): unknown => { const s = stepScripted(g.world, clearKey(a, key)); return s.kind === 'decision' && s.decision.key === key ? s.decision.proposal : undefined; };
   const mine = (key: string, value: unknown) => JSON.stringify(proposalOf(key)) !== JSON.stringify(value);
   const rows: ReceiptRow[] = [];
   if (a.owner) {
@@ -2854,7 +2987,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('span', { id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
           h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`)),
-        h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; dialogFor = { kind: 'board', board: 'talent' }; render(); } }, ic('roster', 14), 'Open Talent')),
+        h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent')),
       budgetWeek ? [
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
           h('p', { class: 'note' }, p.eventBudget ? `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less.` : `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
@@ -3860,7 +3993,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
 const nightId = (r: WeekReport, day: string, prefix = 'night') => `${prefix}-${r.week}-${day}`;
 /** Open a night in the report and bring it into view (from the summary's incident links). */
 function showNight(id: string): void {
-  if (phoneView !== 'results' && window.matchMedia('(max-width: 860px)').matches) { phoneView = 'results'; render(); }
+  if (view !== 'week') { view = 'week'; render(); }
   const el = document.getElementById(id) as HTMLDetailsElement | null;
   if (!el) return;
   el.open = true;
@@ -4151,6 +4284,16 @@ function exportFinale(btn: HTMLButtonElement): void {
   const i = infoOf(JSON.parse(JSON.stringify(game)));
   runExport(btn, JSON.stringify(game), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-week-${i.week ?? 0}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
 }
+
+/** Escape on another view goes back to This week (D134 M1), unless a dialog is open or a field has focus. */
+try {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || screen !== 'play' || view === 'week' || dialogFor) return;
+    const t = e.target as HTMLElement | null;
+    if (t && t.closest('input, select, textarea, dialog')) return;
+    openFile('week');
+  });
+} catch { /* no keyboard */ }
 
 // ---- boot -----------------------------------------------------------------------------------
 
