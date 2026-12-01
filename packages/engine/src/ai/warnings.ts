@@ -40,7 +40,7 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
     const x = byId.get(a), y = byId.get(bb);
     if (!x || !y) return;
     if (x.alignment === y.alignment) {
-      out.push({ index: k, kind: 'same-side', text: `The ${title(k)} puts two ${x.alignment === 'face' ? 'faces' : 'heels'} together: the crowd has no side to take, so it works at 0.85× its base quality, where a face against a heel runs 0.70–1.30× by how well each plays his side.` });
+      out.push({ index: k, kind: 'same-side', text: `Two ${x.alignment === 'face' ? 'faces' : 'heels'} in the ${title(k)}: with nobody to ${x.alignment === 'face' ? 'boo' : 'cheer'}, the crowd holds back (×0.85). Put a face against a heel to give them a side.` });
     }
     const loser = b.plannedWinner === a ? y : b.plannedWinner === bb ? x : undefined;
     const bigMatch = kind !== 'loop' || k === 0;

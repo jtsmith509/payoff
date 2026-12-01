@@ -53,9 +53,9 @@ const scenarioTitle = (id: string | undefined) => SCENARIOS.find((x) => x.id ===
  */
 interface DifficultyEntry { id: Difficulty; title: string; description: string }
 const DIFFICULTIES: readonly DifficultyEntry[] = [
-  { id: 'easy', title: 'Easy · open books', description: 'Every projection, with a central planning range and the number at its centre, and the money behind the crowd. Try things and watch the numbers.' },
-  { id: 'standard', title: 'Normal', description: 'The booker\'s and the office\'s projections as ranges, fogged by their skill. The figures are estimates, not promises.' },
-  { id: 'hard', title: 'Hard · gut feel', description: 'No projections. Letter grades, the booker\'s words, and the results after the fact: you judge the cards and the price yourself.' },
+  { id: 'easy', title: 'Easy · open books', description: 'Every projection, with its likeliest value and the money behind it. Good for learning.' },
+  { id: 'standard', title: 'Normal', description: 'Projections as ranges, only as sharp as your staff.' },
+  { id: 'hard', title: 'Hard · gut feel', description: 'No projections: letter grades, the booker\'s word and the results. You judge the rest.' },
 ];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
@@ -328,7 +328,7 @@ function cardCrowdLine(d: CardsDecision, mine: Card): string {
   // Only who's on the card and where draws a crowd; a length or a finish doesn't (§5.2).
   // The office's range comes from recent loop crowds, so it takes the booker's card to draw like recent weeks' cards:
   // the comparison between two cards holds either way, the range itself only as far as that does (Codex R8).
-  const basis = ' The range assumes the booker\'s card draws like recent weeks\' cards.';
+  const basis = ' Ranges are based on recent weeks\' cards.';
   if (same || (pct === 0 && crowdRange(fMine.crowd) === crowdRange(fBase.crowd))) return `Expected crowd with this card: about ${crowdRange(fBase.crowd)} on the loop${same ? '' : ', the same draw as the booker\'s card'}.${basis}`;
   return `Expected crowd with this card: about ${crowdRange(fMine.crowd)} on the loop, against ${crowdRange(fBase.crowd)} with the booker's (${pct === 0 ? 'about the same' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`}).${basis}`;
 }
@@ -1277,10 +1277,10 @@ function setupScreen(): HTMLElement[] {
             h('div', { class: 'difficulty-list', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `difficulty-item${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}` },
               h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; render(); } }),
               h('span', {}, h('b', {}, x.title), h('span', { class: 'note' }, ` · ${x.description}`)))),
-              h('p', { class: 'note' }, 'Fixed for the run. The simulation is the same at every level; only what the office shows you changes.'))),
+              h('p', { class: 'note' }, 'Fixed for the run. Only what you\'re shown changes; the game underneath is the same.'))),
           h('fieldset', { class: 'setting' }, h('legend', { class: 'label' }, 'First week'),
             h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
-              h('span', {}, h('b', {}, 'Show me around my first week'), h('span', { class: 'note' }, ' · a short guide: set the price, book one main event\'s winner and finish, let the booker do the rest, and read the result. You can skip it at any step.'))))),
+              h('span', {}, h('b', {}, 'Show me around my first week'), h('span', { class: 'note' }, ' · four short steps through your first week; skip any time.'))))),
         h('div', { class: 'setup-actions' },
           h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back'),
           h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario', ic('forward'))))))];
@@ -1405,7 +1405,7 @@ function calendarFile(): HTMLElement {
     return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(now).isTentpole ? 'Classic' : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
   })), 'territory-map');
   return h('div', { class: 'calendar' },
-    h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population; the loop runs in order of the dashes${thisWeek.some((n) => n.card === 'big') ? '. The ringed town hosts Saturday\'s show' : ''}.`)),
+    h('figure', { class: 'map-figure' }, map, h('figcaption', { class: 'note' }, ic('pin', 13), `This week's towns, sized by population${thisWeek.some((n) => n.card === 'big') ? '; the ringed one hosts Saturday' : ''}.`)),
     h('button', { id: 'open-calendar-board', onclick: () => { dialogFor = { kind: 'board', board: 'calendar' }; render(); } }, ic('calendar', 14), 'Open the full calendar'),
     calendarGrid(false), calendarWeekDetail(calWeek ?? now));
 }
@@ -1713,9 +1713,9 @@ function feudsFile(): HTMLElement {
     endsAtNext(x) ? h('span', { class: 'badge ok tag-ends', title: 'Old enough to be blown off at the next big show' }, nextBig === now ? 'Can end tonight' : `Can end week ${calendarWeek(nextBig!).weekOfYear}`) : null,
   ].filter(Boolean);
   const questions = hottest || bestPaper ? h('p', { class: 'note three-questions', id: 'three-questions' },
-    hottest ? [h('b', {}, 'Hottest feud'), ` is the crowd's investment (${names(hottest)}). `] : null,
-    bestPaper ? [h('b', {}, 'Best match on paper'), ` is the booker's star forecast for a main event (${names(bestPaper)}). `] : null,
-    'Heat sells the house and is what a blowoff pays off; stars decide the rating goal. ', h('b', {}, 'Can end'), ' says who is old enough to be blown off.') : null;
+    hottest ? [h('b', {}, 'Hottest feud'), ` sells the house (${names(hottest)}). `] : null,
+    bestPaper ? [h('b', {}, 'Best match on paper'), ` wins ratings (${names(bestPaper)}). `] : null,
+    h('b', {}, 'Can end'), ' means old enough to blow off.') : null;
   return h('div', { class: 'list feud-list' },
     headlinerPanel(),
     h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${calendarWeek(end).weekOfYear}${tonight ? ' · this Saturday' : ''}`),
@@ -1738,7 +1738,7 @@ function feudsFile(): HTMLElement {
         h('p', { class: `fp-plan ${line.cls}` }, h('b', {}, 'Booker: '), line.text),
         r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`) : null);
     }),
-    h('p', { class: 'note', id: 'feuds-basis' }, `Heat is the booker's estimate for week ${heatWeek ?? '—'}${officeOrCards() === 'cards' ? '' : ', provisional until this week\'s releases, turns and injuries are settled at the Office'}.${blind() ? '' : ' The timeline shows the heat going into each week if you keep booking the feud every loop night with a dirty finish; it\'s a planning scenario, not a forecast of any card.'} A feud can end at a big show once it has run ${C.BLOWOFF_MIN_WEEKS} weeks, and goes stale past ${C.MAX_RUN}. A feud that isn't booked in a week ends.`));
+    h('p', { class: 'note', id: 'feuds-basis' }, `Heat is the booker's estimate for week ${heatWeek ?? '—'}${officeOrCards() === 'cards' ? '' : ', provisional until the Office is settled'}.${blind() ? '' : ' The timeline assumes the feud is booked every loop night.'} A feud can end at a big show after ${C.BLOWOFF_MIN_WEEKS} weeks, goes stale past ${C.MAX_RUN}, and ends in any week it isn't booked.`));
 }
 
 /** Where the week stands: the Office step, the Cards step, or neither. */
@@ -2401,7 +2401,7 @@ function headlinerPanel(): HTMLElement | null {
   if (!list.length) return h('section', { class: 'headliner', id: 'headliner', tabindex: -1 }, h('b', {}, `${Cap(classicShort().replace(/^the /, ''))} headliner`), h('p', { class: 'note' }, 'No pairing on the roster can be built and blown off there in time any more.'));
   return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
     h('b', { id: 'headliner-title' }, `Plan December: who headlines ${classic()}?`),
-    h('p', { class: 'note' }, 'Each can be blown off there if they work together every week from now (a new pairing, from the week it should start). They\'re picked for different reasons: stars win the rating goal; heat fills the house and is what the blowoff pays off.'),
+    h('p', { class: 'note' }, 'Each can end there if they work together every week. Stars win the rating goal; heat fills the house.'),
     h('ul', { class: 'plain hl-list', id: 'headliner-list' }, list.map((x) => h('li', { id: `cand-${x.a}-${x.b}` },
       h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, t))) : null,
@@ -2532,7 +2532,7 @@ function guideCoach(): HTMLElement | null {
   let title: string, text: string, why = '', action: HTMLElement | null = null;
   if (g.step === 'price' && at === 'owner') {
     title = 'Step 1 of 4 · The office';
-    text = 'Your office suggests a ticket price. A higher price earns more per seat but draws fewer people. Keep the office\'s price, and the December budget it suggests, then confirm.';
+    text = 'Your office has filled in a ticket price and a December budget. A higher price earns more a seat but draws fewer people. Keep the suggestions and confirm.';
     why = 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'book' && at === 'cards') {
     const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
@@ -2542,7 +2542,7 @@ function guideCoach(): HTMLElement | null {
     action = h('button', { class: 'primary', id: 'guide-book', onclick: guideBookMain }, 'Choose its winner and finish');
   } else if (g.step === 'details' && at === 'cards') {
     title = 'Step 2 of 4 · Winner and finish';
-    text = 'Pick a winner, then a finish. Each option shows what it does: the win moves star power to the winner, most with a clean finish; a dirty finish or a disqualification protects the loser. A feud ends at a blowoff, or when the pair stop working together: a week with no match or promo between them. The length is the booker\'s. Then lock the bout.';
+    text = 'Pick a winner, then a finish. A win moves star power to the winner, most of all a clean one; a dirty finish or a DQ protects the loser. Keep the booker\'s length, then lock the bout.';
     why = 'The booker\'s calls are marked. He usually puts the bigger draw over, and a dirty finish keeps a young feud\'s heat building toward a blowoff later.';
   } else if (g.step === 'finish' && at === 'cards') {
     title = 'Step 3 of 4 · Let the booker do the rest';
@@ -2550,7 +2550,7 @@ function guideCoach(): HTMLElement | null {
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
-    text = `The headline sums up your week; "The week's numbers" has the detail. That's the weekly loop: the office, the cards, the run. From here it's yours. The Feuds tab plans each feud toward ${classicShort()}.`;
+    text = `That's the weekly loop: the office, the cards, the run. The headline sums up the week, with the numbers a click away. From here it's yours: plan December from the Feuds tab.`;
     action = h('button', { class: 'primary', id: 'guide-done', onclick: guideEnd }, 'Got it');
   } else return null;
   return h('aside', { class: 'coach', id: 'guide-coach', 'aria-label': 'Guide' },
@@ -2622,7 +2622,7 @@ function delegationBox(): HTMLElement {
         h('button', { id: 'delegate-run', onclick: () => delegate((a) => a, true) }, 'Delegate and run this week'),
         h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate((a) => a, false) }, 'Delegate, then review')),
     edit && !edit.valid ? h('p', { class: 'note' }, 'Your edit has a problem, so it can\'t be kept as it is: fix it, or use the office\'s proposals.') : null,
-    h('p', { class: 'note' }, 'The office decides by its own lights, which may not be what the booker advised.'),
+    h('p', { class: 'note' }, 'The office decides the rest its own way.'),
     playAheadBox(edit));
 }
 /**
@@ -2634,7 +2634,7 @@ function handoffPreview(d: CardsDecision): HTMLElement {
   const cards = (['loop', 'big'] as const).filter((w) => touched(builds[w]) && (w === 'loop' || d.proposal.big));
   const title = (which: 'loop' | 'big') => (which === 'loop' ? 'Loop card' : d.proposal.big!.kind === 'tentpole' ? Cap(classicShort().replace(/^the /, '')) : 'Saturday');
   if (!plan.ok) {
-    return h('details', { class: 'handoff-preview', id: 'handoff-preview', open: true }, h('summary', {}, 'What the booker will book'),
+    return h('details', { class: 'handoff-preview', id: 'handoff-preview', open: !game?.guide }, h('summary', {}, 'What the booker will book'),
       h('p', { class: 'error' }, `Nothing can be handed off yet: the ${title(plan.which).toLowerCase()} needs fixing.`),
       (plan.problems ?? (plan.alert ? [plan.alert.replace(/ Nothing was handed off.*$/, '')] : [])).map((x) => h('p', { class: 'note' }, x)));
   }
@@ -2846,7 +2846,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } });
   const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, `Your shows have taken about ${dollars(gate4)} a week at the gate lately. The office's suggestions are filled in.`),
+    h('p', { class: 'note' }, `Lately about ${dollars(gate4)} a week at the gate.`),
     h('div', { class: 'form' },
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
@@ -2857,7 +2857,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; dialogFor = { kind: 'board', board: 'talent' }; render(); } }, ic('roster', 14), 'Open Talent')),
       budgetWeek ? [
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
-          h('p', { class: 'note' }, p.eventBudget ? `Paid now, spent on ${classicShort()} in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does.` : `Paid now, spent on ${classicShort()} in week 51. You can raise or cut it in the weeks after, but the later the change, the less a dollar does. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
+          h('p', { class: 'note' }, p.eventBudget ? `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less.` : `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'prod' }, 'Production'), numberField('prod', 'Production budget in dollars', 'production'),
           h('span', { class: 'help', id: 'lift' }, liftText(o.production))),
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'promo' }, 'Promotion'), numberField('promo', 'Promotion budget in dollars', 'promotion'),
@@ -4073,7 +4073,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
             h('td', { class: 'r stars' }, starText(m.critic)))))));
     })),
-    final ? null : h('p', { class: 'note' }, 'Critic\'s stars can be off by a quarter or half star. The loop card runs every weeknight; open a night to see it.'));
+    final ? null : h('p', { class: 'note' }, 'Open a night for its card. The critic\'s stars can be off by up to half a star.'));
 }
 
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */

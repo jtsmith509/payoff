@@ -39,7 +39,7 @@ export default tseslint.config(
   },
   {
     // The browser regression script runs under Node with the preinstalled Playwright (CommonJS).
-    files: ['packages/web/test-browser/**/*.cjs'],
+    files: ['packages/web/test-browser/**/*.cjs', 'packages/web/scripts/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: { require: 'readonly', __dirname: 'readonly', console: 'readonly', process: 'readonly', Storage: 'readonly', localStorage: 'readonly', window: 'readonly', document: 'readonly' } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

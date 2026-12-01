@@ -6,7 +6,7 @@
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
 import { build } from 'esbuild';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,10 +57,25 @@ writeFileSync(join(here, 'dist/payoff-preview.html'), `<!doctype html>\n<html la
 const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#9a4a32"/><text x="32" y="48" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="700" font-size="46" fill="#fff">P</text></svg>')}`;
 const siteDir = join(here, 'dist/site');
 mkdirSync(siteDir, { recursive: true });
+/** Where the site is served: the link preview's image needs an absolute address (I150). */
+const SITE_URL = (process.env.PAYOFF_SITE_URL ?? 'https://payoff.jtsmith509.workers.dev').replace(/\/+$/, '');
+const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
+// The link-preview image (scripts/og-image.cjs renders it from the title screen).
+copyFileSync(join(here, 'public/og.png'), join(siteDir, 'og.png'));
 writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Payoff: run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.">
+<meta name="description" content="${DESCRIPTION}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Payoff">
+<meta property="og:title" content="Payoff · a wrestling promotion sim">
+<meta property="og:description" content="${DESCRIPTION}">
+<meta property="og:url" content="${SITE_URL}/">
+<meta property="og:image" content="${SITE_URL}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Payoff: the title card, a wrestling ring under the words Every feud. Every card. Every crowd.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f3f1ec" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="${icon}">
