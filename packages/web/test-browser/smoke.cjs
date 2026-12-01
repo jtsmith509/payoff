@@ -2842,6 +2842,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#to-menu');
     await page.click('#load-game');
     await page.waitForSelector('#slot-list');
+    const pendingRow = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Year one done/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.textContent.replace(/\s+/g, ' '))[0] ?? '');
     const exportId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Year one done/.test(e.querySelector('b')?.textContent ?? '')).map((e) => e.querySelector('button[id^="export-"]').id)[0]);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#' + exportId)]);
     const fileName = dl.suggestedFilename();
@@ -2849,13 +2850,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#load-notice');
     const imported = await page.textContent('#load-notice');
     const loadId = await page.$$eval('#slot-list .slot-row', (els) => els.filter((e) => /Imported|Year one done/.test(e.textContent)).map((e) => e.querySelector('button[id^="load-"]')?.id).filter(Boolean).at(-1));
+    // the import kept the year's weeks packed, as the slot it came from (Codex R9)
+    const packedSlots = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-') && (localStorage.getItem(k).match(/"packed":1/g) ?? []).length === 44).length);
     await page.click('#' + loadId);
     await page.waitForSelector('#year-review', { timeout: 60000 });
     await page.click('#review-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.ticker');
     const s2 = await saved(page);
-    check(/Imported/.test(imported) && /-year-2-week-1\.json$/.test(fileName) && /Week\s*1\s*Jan/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(/Imported/.test(imported) && /Normal · Week 52 · Year 1 review pending/.test(pendingRow) && /-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*Jan/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; Continue opens year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed)`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
@@ -3002,6 +3005,167 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(before && after && yearRows.join() === 'Year 1' && rows === 0 && /Year 2's weeks fill in as they run/.test(books) && !/December budget/.test(books)
       && !/Nothing on your desk yet/.test(inbox) && errors.length === 0,
       `the Classic strip waits until December is asked for; at the turn of the year the Books list this year's weeks under the years, with no budget carried over (${books.replace(/\s+/g, ' ').slice(0, 120)})`);
+    await ctx.close();
+  }
+
+  // 51. Codex R9, Road to December side: a keep plan for a laid-out pair replaces its script; a finished Road run's Replay
+  // stays Road to December though New Game was last left on the sandbox; and Main menu with a save that won't write keeps
+  // the screen, with Try saving again, Export and Leave without saving, and leaves once the save lands.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds');
+    const chip = await page.$eval('#planner-quick button', (b) => b.textContent);
+    await page.click('#planner-quick button');
+    await page.click('#planner-create');
+    await page.waitForSelector('#plan-strip');
+    const laid = (await saved(page)).scripts.filter((x) => x.state === undefined).length;
+    const pinId = await page.$eval('#feud-planner', () => null).catch(() => null);
+    const [a, b] = (await saved(page)).scripts[0].who;
+    await page.click(`#pin-${a}-${b}, #pin-${b}-${a}`);
+    await page.waitForSelector('#plan-kind-keep');
+    await page.click('#plan-kind-keep');
+    await page.click('#plan-pin');
+    const after = await saved(page);
+    check(laid === 1 && after.scripts.filter((x) => x.state === undefined).length === 0 && after.plans.some((p) => p.kind === 'keep' && p.who.includes(a) && p.who.includes(b)) && !after.plans.some((p) => p.id.startsWith('script-')) && errors.length === 0,
+      `a keep plan for a laid-out pair replaces its script, so the booker stops following it (${chip}; ${pinId === null ? '' : ''}${after.plans.map((p) => p.kind).join(', ')})`);
+    // Main menu with a save that won't write: the screen stays, with the choices; leaving waits for the save
+    await toWeek(page);
+    await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'payoff-road-to-december') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
+    await page.click('#delegate-run');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const title = await page.$eval('#to-menu', (b) => b.title);
+    await page.click('#to-menu');
+    await page.waitForSelector('#finale-unsaved');
+    const stayed = !!(await page.$('#confirm-owner')) && !!(await page.$('#finale-export')) && !!(await page.$('#finale-leave'));
+    await page.click('#finale-retry');
+    const stillAsks = !!(await page.$('#finale-unsaved'));
+    await page.evaluate(() => { Storage.prototype.setItem = window.__orig; });
+    await page.click('#finale-retry');
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const week = await page.textContent('.ticker b');
+    check(/isn't saved/.test(title) && stayed && stillAsks && Number(week) === 41 && errors.length === 0,
+      `Main menu with a save that won't write keeps the screen with Try again, Export and Leave; once the save lands it leaves, and Continue resumes week ${week}`);
+    // a finished Road run replays Road, even with New Game left on the sandbox (the keep plan is unpinned first, so nothing pauses)
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.plans = []; s.scripts = []; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    await page.click('#delegate-run');
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    await page.click('#main-menu');
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#back-to-title');
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#replay', { timeout: 60000 });
+    await page.click('#replay');
+    await page.waitForSelector('#confirm-owner, #draft-table', { timeout: 120000 });
+    const replay = await saved(page);
+    check(!(await page.$('#draft-table')) && replay.scenario.id === 'road-to-december' && replay.world.week === 39 && errors.length === 0,
+      `a finished Road run's Replay starts Road to December again, whatever New Game was last left on (${replay.scenario.id}, week ${replay.world.week + 1})`);
+    await ctx.close();
+  }
+
+  // 52. Codex R9, sandbox side: the draft reads the new game's difficulty (Easy: numbers) and shows Ring, Talk and Look;
+  // a start whose backup can't be kept returns to the draft with the picks kept and says why, and the intro credits the
+  // player's own draft; the log keeps the plans in force when they change, and a rebuild replays them week by week; a
+  // save without its draft won't be rebuilt from a guess.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-replace');
+    await page.click('#confirm-replace');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    const heads = await page.$$eval('#draft-table th', (ths) => ths.map((t) => t.textContent.trim()));
+    const ring = await page.$eval('#draft-table tr:nth-child(2) td:nth-child(6)', (td) => td.textContent.trim());
+    const drop = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).at(-1).id);
+    await page.click('#' + drop);
+    await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('payoff-save-')) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
+    await page.click('#draft-start');
+    await page.waitForSelector('#draft-error', { timeout: 60000 });
+    const kept = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).length);
+    await page.evaluate(() => { Storage.prototype.setItem = window.__orig; });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const intro = await page.textContent('#intro');
+    check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
+      `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start can't back up, and credits the player's draft`);
+    // the log keeps the plans in force when they change; a rebuild replays them week by week
+    const roster = (await saved(page)).world.promotion.roster;
+    const pinAs = async (who) => {
+      await page.evaluate((w) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.plans = [{ id: `clean-win-${w}-30`, kind: 'clean-win', who: [w], until: 30, made: s.world.week + 1 }]; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, who);
+      await page.reload(); await continueRun(page); await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#delegate-run');
+      await page.waitForSelector('#confirm-owner, #plan-ask', { timeout: 60000 });
+      if (await page.$('#plan-anyway')) { await page.click('#plan-anyway'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    };
+    await pinAs(roster[0]);
+    await pinAs(roster[1]);
+    const before = await saved(page);
+    const logged = before.log.map((e) => (e.plans ? e.plans.map((p) => p.who[0]).join() : '-'));
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const rebuilt = await saved(page);
+    const relogged = rebuilt.log.map((e) => (e.plans ? e.plans.map((p) => p.who[0]).join() : '-'));
+    check(logged.join('|') === `${roster[0]}|${roster[1]}` && relogged.join('|') === logged.join('|') && rebuilt.plans.some((p) => p.who[0] === roster[1] && !p.result) && rebuilt.engine !== '0.16.0' && errors.length === 0,
+      `the log keeps the plans in force when they change, and a rebuild replays them week by week (${logged.join(' → ')})`);
+    // without its draft, a sandbox save isn't rebuilt from a guess
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; delete s.drafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#load-notice, #confirm-owner, .msg.bad', { timeout: 120000 });
+    const refused = (await page.textContent('#app')).replace(/\s+/g, ' ');
+    check(/draft isn't recorded/.test(refused) && !(await page.$('#confirm-owner')) && errors.length === 0,
+      `a sandbox save without its draft isn't rebuilt from a guess (${(refused.match(/[^.]*draft isn't recorded[^.]*/) ?? [''])[0].trim().slice(0, 140)})`);
+    await ctx.close();
+  }
+
+  // 53. Codex R9, the year's last week: in week 52 the Feuds list counts toward next year's Classic, saying so, with
+  // December's strip closed; a fold in week 52 shows that year's own scorecard, not as history before it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 52 ')).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const feuds = await viewText(page, 'feuds');
+    const strip = !!(await page.$('#classic-strip'));
+    await toWeek(page);
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.world.promotion.cash = -50000000; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#delegate-run');
+    await page.waitForSelector('.verdict, #confirm-owner, #year-review', { timeout: 60000 });
+    const end = (await page.textContent('#app')).replace(/\s+/g, ' ');
+    check(/next year/.test(feuds) && !strip && /went out of business/.test(end) && /Year 1, to the end/.test(end) && !/Before it: year 1/.test(end) && errors.length === 0,
+      `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week shows the year's own scorecard (${(feuds.match(/[^.]{0,60}next year[^.]{0,40}/) ?? [''])[0].trim()})`);
     await ctx.close();
   }
 

@@ -508,6 +508,19 @@ function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   if (typeof s !== 'string') return s;
   return infoOf(parsed).status === 'rebuild' ? rebuildSave(parsed as Record<string, unknown>) : s;
 }
+/**
+ * The plans and scripts in force for the week about to commit, for its log entry, each only when it differs from the
+ * last one logged (Codex R9): a replay then rebuilds the record of what the player pinned and laid out, week by week,
+ * not only what was pinned at the end. Unsettled plans; scripts still running.
+ */
+function pinsChanged(g: Save): Pick<WeekLog, 'plans' | 'scripts'> {
+  const plans = (g.plans ?? []).filter((p) => !p.result), scripts = (g.scripts ?? []).filter((x) => scriptActive(x));
+  const last = <K extends 'plans' | 'scripts'>(k: K) => { for (let i = (g.log?.length ?? 0) - 1; i >= 0; i--) { const v = g.log![i]![k]; if (v !== undefined) return v; } return []; };
+  return {
+    ...(JSON.stringify(plans) !== JSON.stringify(last('plans')) ? { plans: structuredClone(plans) } : {}),
+    ...(JSON.stringify(scripts) !== JSON.stringify(last('scripts')) ? { scripts: structuredClone(scripts) } : {}),
+  };
+}
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
 function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
   if (key === 'owner') { const { owner: _o, ...rest } = a; return rest; }
@@ -536,6 +549,9 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
     let fallbacks = 0;
     for (const entry of [...log].sort((x, y) => x.week - y.week)) {
       if (game.verdict || entry.week !== game.world.week + 1) break;
+      // The pins in force that week, as logged (Codex R9); settled ones stay, as the replay settled them.
+      if (entry.plans) game.plans = [...(game.plans ?? []).filter((p) => p.result), ...structuredClone(entry.plans)];
+      if (entry.scripts) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...structuredClone(entry.scripts)];
       let a = entry.answers, done: TickResult | null = null;
       for (let k = 0; k < 40 && !done; k++) {
         const st = stepWeek(game.world, C, a);
@@ -547,6 +563,10 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
       if (!done) throw new Error(`week ${calendarWeek(entry.week).weekOfYear} would not replay`);
       applyWeek(done, a);
     }
+    // Pins made since the last commit aren't in the log: the save's own unsettled ones stand (Codex R9).
+    const pinnedNow = validPlans(raw.plans) ? raw.plans.filter((p) => !p.result) : [];
+    if (log.some((e) => e.plans !== undefined)) game.plans = [...(game.plans ?? []).filter((p) => p.result), ...pinnedNow];
+    if (log.some((e) => e.scripts !== undefined)) game.scripts = [...(game.scripts ?? []).filter((x) => !scriptActive(x)), ...scripts.filter((x) => scriptActive(x))];
     // The replay must reach the week the save was at, or the run is incomplete and the original stands (Codex, I141).
     const target = (raw.world as { week: number }).week;
     if (game.world.week !== target) throw new Error(`the replay stopped at week ${calendarWeek(game.world.week + 1).weekOfYear}, short of week ${calendarWeek(target + 1).weekOfYear}`);
@@ -607,7 +627,7 @@ function resume(saved: Save & { dropped?: Dropped }): void {
 /** A new campaign starts with no views, names or estimates from the last one (I114). */
 function resetViews(): void {
   viewNames.clear();
-  decemberAsked = false;
+  decemberAsked = null;
   lastOwnerView = null;
   lastBookerView = null;
   badMinutes.clear();
@@ -652,12 +672,14 @@ function newGame(seed: number, drafted?: Drafted): void {
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
       if (old && !kept) {
-        screen = 'setup';
+        // Back where the player was: the draft keeps its picks (Codex R9).
+        screen = drafting ? 'draft' : 'setup';
         setupError = 'There\'s no room in this browser to keep your current game as a backup, so it hasn\'t been replaced. Export it or delete old saves from Load Game, then try again.';
-        focusAfter = 'start-scenario';
+        focusAfter = drafting ? 'draft-error' : 'start-scenario';
         render();
         return;
       }
+      drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       savedWeek = null;
       otherTab = false;
@@ -958,7 +980,7 @@ function snapshotForecast(answers: WeekAnswers): void {
 function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekReport {
   const g = game!;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
-  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers }];
+  g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
   if (g.guide && g.guide.step !== 'result') g.guide = { step: 'result' };
   const forecast = g.forecast?.week === g.world.week + 1 ? g.forecast.value : undefined;
@@ -1225,7 +1247,7 @@ function loadScreen(): HTMLElement[] {
       if (typeof s2 === 'string') { loadNotice = `“${name}” can't be imported: ${s2}.`; render(); return; }
       const { dropped: _d, ...clean } = s2;
       if (clean.rebuilt) clean.rebuilt = { ...clean.rebuilt, seen: true };
-      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now() }, JSON.stringify(clean), heldBackups)
+      loadNotice = writeSlot({ id: newSlotId('slot'), kind: 'slot', name, savedAt: Date.now() }, saveText(clean), heldBackups)
         ? `Imported “${name}”${clean.rebuilt ? `, rebuilt on this version from ${clean.rebuilt.from}` : ''}.` : 'There\'s no room left in this browser to keep that save. Delete an old save, then try again.';
       focusAfter = 'load-notice';
       render();
@@ -1245,7 +1267,7 @@ function loadScreen(): HTMLElement[] {
         h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
         h('div', { class: 'row slot-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
-          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); newGame(i.territory!); } }, 'Start again with these settings') : null,
+          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; begin(i.territory!); } }, scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Draft this territory again' : 'Start again with these settings') : null,
           h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
@@ -1326,7 +1348,7 @@ function replaceDialog(): HTMLElement {
 
 // ---- the draft (D135 S4) ------------------------------------------------------------------------------------------------
 
-type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'story' | 'age';
+type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'look' | 'age';
 /** The draft in progress: the territory, its frozen pool, the picks, and how the table is sorted. */
 let drafting: { seed: number; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean } | null = null;
 
@@ -1351,7 +1373,9 @@ function openDraft(seed: number): void {
 
 const TIER_WORDS: Record<DraftTier, string> = { star: 'Star', regular: 'Regular', prospect: 'Prospect' };
 /** A grade as the draft shows it: the number on Easy, its letter otherwise. */
-const draftGrade = (v: number) => (level() === 'easy' ? String(Math.round(v)) : grade(v));
+const draftGrade = (v: number) => (setup.difficulty === 'easy' ? String(Math.round(v)) : grade(v));
+/** A grade's letter band as a rank, so Hard sorts by what it shows and a tie inside a band leaks nothing (Codex R9). */
+const bandRank = (v: number) => { const l = grade(v); return 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' ? -1 : 0); };
 
 /** The draft's warnings (D135): thin cover, a one-sided roster. */
 function draftWarnings(pool: DraftPool, picks: readonly string[]): string[] {
@@ -1377,9 +1401,10 @@ function draftScreen(): HTMLElement[] {
       case 'name': return (w.ringName ?? w.name).toLowerCase();
       case 'side': return w.alignment;
       case 'sp': return -w.starPower;
-      case 'ring': return -w.grades.physicality.value;
-      case 'talk': return -w.grades.persona.value;
-      case 'story': return -w.grades.storytelling.value;
+      // Ring, Talk and Look as the Talent screen has them: Physicality, Storytelling, Persona (Codex R9).
+      case 'ring': return setup.difficulty === 'hard' ? -bandRank(w.grades.physicality.value) : -w.grades.physicality.value;
+      case 'talk': return setup.difficulty === 'hard' ? -bandRank(w.grades.storytelling.value) : -w.grades.storytelling.value;
+      case 'look': return setup.difficulty === 'hard' ? -bandRank(w.grades.persona.value) : -w.grades.persona.value;
       case 'age': return ageOf(id);
     }
   };
@@ -1393,7 +1418,7 @@ function draftScreen(): HTMLElement[] {
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `A year from scratch · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
-    h('p', { class: 'lead' }, `${pool.candidates.length} veterans are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. Those you pass on sign elsewhere over the first months, the best first.`),
+    h('p', { class: 'lead' }, `${pool.candidates.length} veterans are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
         h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
@@ -1403,6 +1428,7 @@ function draftScreen(): HTMLElement[] {
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
         h('b', { class: 'num', id: 'draft-cost' }, `about ${dollars(retainers * 100)} a week`),
         h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
+    setupError ? h('p', { class: 'msg bad', id: 'draft-error', role: 'alert', tabindex: -1 }, setupError) : null,
     problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
       problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
@@ -1410,7 +1436,7 @@ function draftScreen(): HTMLElement[] {
       h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), 'Booker\'s picks'),
       h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
     h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
-      h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('story', 'Story', 'r wide-only'), head('age', 'Age', 'r wide-only')),
+      h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('age', 'Age', 'r wide-only')),
       rows.map((id) => {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
         return h('tr', { class: on ? 'picked' : '' },
@@ -1418,16 +1444,16 @@ function draftScreen(): HTMLElement[] {
           h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
           h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
-          h('td', { class: 'r num' }, spAmount(w.starPower)),
-          h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.persona.value)),
-          h('td', { class: 'r num wide-only' }, draftGrade(w.grades.storytelling.value)), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
+          h('td', { class: 'r num' }, String(Math.round(w.starPower))),
+          h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.storytelling.value)),
+          h('td', { class: 'r num wide-only' }, draftGrade(w.grades.persona.value)), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
       }))),
-    h('p', { class: 'note' }, 'Ring, Talk and Story are what the territory knows of each man\'s work; your booker\'s own read starts once they\'re signed. Star power is drawing power: the crowds a name brings.'),
+    h('p', { class: 'note' }, 'Ring, Talk and Look are what the territory knows of each man\'s work; your booker\'s own read starts once they\'re signed. Star power is drawing power: the crowds a name brings.'),
     h('div', { class: 'row draft-foot' },
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
-        onclick: () => { const dd = drafting!; drafting = null; newGame(dd.seed, { picks: [...dd.picks].sort(), poolVersion: DRAFT_POOL_VERSION, fingerprint: dd.pool.fingerprint }); } }, 'Start the year', ic('forward'))))];
+        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: DRAFT_POOL_VERSION, fingerprint: dd.pool.fingerprint, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
 function ageOf(id: string): number {
@@ -1507,7 +1533,7 @@ function masthead(): HTMLElement {
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
     screen === 'play' || screen === 'end' ? h('div', { class: 'row mast-actions' },
       h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
-      h('button', { class: 'link to-menu', id: 'to-menu', title: 'Your game is saved', onclick: () => { save(); goTitle('continue'); } }, ic('home'), 'Main menu')) : null);
+      h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')) : null);
 }
 
 /** The next big show, linking to the Calendar (D119 item 12). */
@@ -1538,6 +1564,7 @@ function playScreen(): HTMLElement[] {
   const last = game!.reports.at(-1);
   return [masthead(),
     storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
+    unsavedPanel(),
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label, icon]) =>
       h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, ic(icon), label))),
@@ -1556,7 +1583,12 @@ let plannerForm: { a: string; b: string; end: number | null } | null = null;
 
 /** The big shows from `from` to the Classic. */
 const bigShowsFrom = (from: number): number[] => { const out: number[] = []; for (let wk = from, end = classicWeek(); wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk); return out; };
-const showWords = (wk: number) => (calendarWeek(wk).isTentpole ? classic() : `the week ${calendarWeek(wk).weekOfYear} big show`);
+const showWords = (wk: number) => (calendarWeek(wk).isTentpole ? classic() : `the week ${wkNo(wk)} big show`);
+/** A week's number for text: "41", or "41 next year" for a week in a later year than the one being played (Codex R9). */
+function wkNo(wk: number): string {
+  const c = calendarWeek(Math.max(1, wk));
+  return game && c.year > calendarWeek(game.world.week + 1).year ? `${c.weekOfYear} next year` : String(c.weekOfYear);
+}
 const weekWords = (wk: number) => { const c = calendarWeek(wk); return `${c.monthName.slice(0, 3)} · wk ${c.weekOfYear}`; };
 
 /** The shows a pairing's feud can end at if it's booked every week from now: big shows it will have run long enough for. */
@@ -1608,12 +1640,27 @@ function dropScriptOf(planId: string): void {
  * Reschedule a script that slipped or can't be blown off yet (D135 H): it runs again from this week to the first show
  * the feud can reach if it's booked every week from now, keeping the beats already set for the weeks it still covers.
  */
+/**
+ * Where a script would be rescheduled to, or why it can't be (Codex R9): the first big show the feud can reach if it's
+ * booked every week from now, unless another laid-out feud books one of the two in those weeks.
+ */
+function reschedulePlan(id: string): { end: number } | { why: string } {
+  const g = game!, s = g.scripts?.find((x) => x.id === id);
+  if (!s) return { why: 'That layout is gone.' };
+  const now = g.world.week + 1, names = `${nameOf(s.who[0])} vs ${nameOf(s.who[1])}`;
+  const end = endOptions(s.who[0], s.who[1])[0];
+  if (end === undefined) return { why: `There's no big show left that ${names} would be ready for.` };
+  const clash = (g.scripts ?? []).find((x) => x.id !== s.id && scriptActive(x) && pairKey(x.who[0], x.who[1]) !== pairKey(s.who[0], s.who[1]) && x.start <= end && now <= x.end && x.who.some((w) => s.who.includes(w)));
+  if (clash) return { why: `${nameOf(clash.who[0])} vs ${nameOf(clash.who[1])} is laid out in those weeks; remove or move it first.` };
+  return { end };
+}
 function rescheduleScript(id: string): void {
   const g = game!, s = g.scripts?.find((x) => x.id === id);
   if (!s) return;
   const now = g.world.week + 1;
-  const end = endOptions(s.who[0], s.who[1])[0];
-  if (end === undefined) { cardsNotice = `There's no big show left that ${nameOf(s.who[0])} vs ${nameOf(s.who[1])} would be ready for.`; render(); return; }
+  const r = reschedulePlan(id);
+  if ('why' in r) { cardsNotice = r.why; focusAfter = 'plans-strip'; render(); return; }
+  const end = r.end;
   const kept = Object.fromEntries(Object.entries(s.beats).filter(([k]) => Number(k) >= now && Number(k) < end));
   addScript(s.who[0], s.who[1], now, end, s.headliner === true);
   const fresh = g.scripts!.find((x) => pairKey(x.who[0], x.who[1]) === pairKey(s.who[0], s.who[1]) && scriptActive(x));
@@ -1677,7 +1724,7 @@ function feudPlanner(): HTMLElement {
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pick('planner-a', f.a, (v) => { f.a = v; f.end = null; })),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Against'), pick('planner-b', f.b, (v) => { f.b = v; f.end = null; })),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'planner-end', disabled: !ends.length, onchange: (e: Event) => { f.end = Number((e.target as HTMLSelectElement).value); render(); } },
-        ends.map((wk) => h('option', { value: wk, selected: wk === end }, `${Cap(showWords(wk))} (week ${calendarWeek(wk).weekOfYear})`)))),
+        ends.map((wk) => h('option', { value: wk, selected: wk === end }, `${Cap(showWords(wk))} (week ${wkNo(wk)})`)))),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'planner-create', disabled: why !== null || end === null, onclick: () => { if (end !== null) addScript(f.a, f.b, now, end); } }, 'Lay it out'),
         h('button', { class: 'ghost', id: 'planner-cancel', onclick: () => { plannerForm = null; render(); } }, 'Cancel')),
@@ -1716,10 +1763,10 @@ function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
   const detail = open ? weekDetail(s, open, pathOf(open.wk), pv) : null;
   const tooFar = s.state === 'missed'
     ? h('div', { class: 'msg warn script-missed', id: `script-missed-${s.id}`, role: 'status' },
-      h('p', {}, h('b', {}, `Missed in week ${calendarWeek(s.settled?.week ?? now).weekOfYear}: `), s.settled?.why ?? 'it slipped.', ' The booker books nothing more for it until you reschedule.'),
-      h('div', { class: 'row' }, h('button', { class: 'primary', id: `script-reschedule-${s.id}`, onclick: () => rescheduleScript(s.id) }, 'Reschedule from this week'),
+      h('p', {}, h('b', {}, `Missed in week ${wkNo(s.settled?.week ?? now)}: `), s.settled?.why ?? 'it slipped.', ' The booker books nothing more for it until you reschedule.'),
+      h('div', { class: 'row' }, ((r) => ('why' in r ? h('span', { class: 'note', id: `script-reschedule-why-${s.id}` }, r.why) : h('button', { class: 'primary', id: `script-reschedule-${s.id}`, onclick: () => rescheduleScript(s.id) }, 'Reschedule from this week')))(reschedulePlan(s.id)),
         h('button', { class: 'ghost', id: `script-drop-${s.id}`, onclick: () => removeScript(s.id) }, 'Remove it')))
-    : s.start > now ? h('p', { class: 'note' }, `It starts in week ${calendarWeek(s.start).weekOfYear}: until then the booker books his own cards.`) : null;
+    : s.start > now ? h('p', { class: 'note' }, `It starts in week ${wkNo(s.start)}: until then the booker books his own cards.`) : null;
   return h('div', { class: 'script', id: `script-${s.id}` },
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: center' },
       h('div', { class: 'fp-head' }, pairFaces(a, b, 24), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`), h('span', { class: 'note' }, ` · ${s.state === 'missed' ? 'was to end' : 'ends'} at ${showWords(s.end)}${s.headliner ? ' (your headliner)' : ''}`)),
@@ -1733,7 +1780,7 @@ function weekMap(wk: number): HTMLElement {
   return h('figure', { class: 'map-figure' }, raw(mapSvg(`${w.identity.seed}`, w.towns.map((t, k) => {
     const night = nights.find((n) => n.townIndex === k);
     return { name: t.name, population: t.population, ...(night ? { day: night.card === 'big' ? `Sat · ${calendarWeek(wk).isTentpole ? 'Classic' : 'big show'}` : night.day } : {}), big: night?.card === 'big', tonight: night?.card === 'big' };
-  })), 'territory-map'), h('figcaption', { class: 'note' }, ic('pin', 13), `Week ${calendarWeek(wk).weekOfYear}'s towns, sized by population${nights.some((n) => n.card === 'big') ? '; the ringed one hosts Saturday' : ''}.`));
+  })), 'territory-map'), h('figcaption', { class: 'note' }, ic('pin', 13), `Week ${wkNo(wk)}'s towns, sized by population${nights.some((n) => n.card === 'big') ? '; the ringed one hosts Saturday' : ''}.`));
 }
 /** A planned week opened up: the beat to set, and each night's town, crowd, gate and star power. */
 function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, pv: BookerView | null): HTMLElement {
@@ -1820,8 +1867,8 @@ function introPanel(): HTMLElement {
         h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
           h('div', {}, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, 'January, year one: a territory from scratch.'))),
         h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
-      h('p', {}, `${Cap(bookerName())} drafted ${roster} wrestlers with the opening allowance. Nobody is feuding yet: a feud starts when two of them work together, and you can lay any of them out in the Feuds tab.`),
-      h('p', { class: 'note', id: 'intro-cold' }, `The office has no crowds to go on yet, so its first weeks' forecasts are guesses. The first big show is Saturday of week 4; a feud started this week can be blown off at week 8's. ${Cap(classicShort())} is in week ${calendarWeek(classicWeek()).weekOfYear}, and each December closes the year with a review.`));
+      h('p', {}, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers with the opening allowance. Nobody is feuding yet: a feud starts when two of them work together, and you can lay any of them out in the Feuds tab.`),
+      h('p', { class: 'note', id: 'intro-cold' }, `The office has no crowds to go on yet, so its first weeks' forecasts are guesses. The first big show is Saturday of week 4; a feud started this week can be blown off at week 8's. ${Cap(classicShort())} is in week ${wkNo(classicWeek())}, and each December closes the year with a review.`));
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
@@ -1829,7 +1876,7 @@ function introPanel(): HTMLElement {
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
       h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
     h('p', {}, p.history),
-    h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}. The ${classic()} is in week ${calendarWeek(classicWeek()).weekOfYear}.`));
+    h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}. The ${classic()} is in week ${wkNo(classicWeek())}.`));
 }
 
 function goalsPanel(): HTMLElement {
@@ -1843,8 +1890,8 @@ function goalsPanel(): HTMLElement {
 
 // ---- the year's scorecard (D135 S3) ----------------------------------------------------------------------------------
 
-const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m.official)}${m.blowoff ? ' (a blowoff)' : ''}, week ${calendarWeek(m.week).weekOfYear}` : '—');
-const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString('en-US')} in ${c.town}, week ${calendarWeek(c.week).weekOfYear}` : '—');
+const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m.official)}${m.blowoff ? ' (a blowoff)' : ''}, week ${wkNo(m.week)}` : '—');
+const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString('en-US')} in ${c.town}, week ${wkNo(c.week)}` : '—');
 const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)}` : ''}` : 'not run');
 const factPlans = (f: YearFacts) => (f.plans.length ? `${f.plans.filter((p) => p.met).length} of ${f.plans.length} kept` : 'none settled');
 const factCash = (f: YearFacts) => { const d = f.cashEnd - f.cashStart; return `${dollars(f.cashEnd)} (${d >= 0 ? '+' : '−'}${dollars(Math.abs(d))})`; };
@@ -2025,7 +2072,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     const status: FeudRow['status'] = away.length ? 'hold' : o.now ? 'now' : o.december ? 'december' : 'late';
     const statusText = away.length
       ? `On hold: ${away.map(nameOf).join(' and ')} can't work this week (${desk!.entries.find((x) => x.id === away[0])?.status ?? 'unavailable'})`
-      : o.now ? `Eligible ${big === week ? 'this Saturday' : `at the big show in week ${calendarWeek(big).weekOfYear} (${calendarWeek(big).monthName})`} · ${built}`
+      : o.now ? `Eligible ${big === week ? 'this Saturday' : `at the big show in week ${wkNo(big)} (${calendarWeek(big).monthName})`} · ${built}`
       : o.december ? `Ready by December · needs ${need} more week${need === 1 ? '' : 's'}`
       : `Not ready by December · ${o.atTentpole} weeks by the tentpole; needs ${C.BLOWOFF_MIN_WEEKS}`;
     let last: FeudRow['last'] = null;
@@ -2120,7 +2167,7 @@ function feudsFile(): HTMLElement {
   const tags = (x: (typeof plans)[number]) => [
     hottest === x ? h('span', { class: 'badge tag-hot', title: 'The feud the crowd is most invested in: it sells tickets, and a blowoff pays it off' }, 'Hottest feud') : null,
     bestPaper === x ? h('span', { class: 'badge tag-paper', title: 'The booker\'s best star forecast for a main event at the next big show: what wins a rating' }, 'Best match on paper') : null,
-    endsAtNext(x) ? h('span', { class: 'badge ok tag-ends', title: 'Old enough to be blown off at the next big show' }, nextBig === now ? 'Can end tonight' : `Can end week ${calendarWeek(nextBig!).weekOfYear}`) : null,
+    endsAtNext(x) ? h('span', { class: 'badge ok tag-ends', title: 'Old enough to be blown off at the next big show' }, nextBig === now ? 'Can end tonight' : `Can end week ${wkNo(nextBig!)}`) : null,
   ].filter(Boolean);
   const questions = hottest || bestPaper ? h('p', { class: 'note three-questions', id: 'three-questions' },
     hottest ? [h('b', {}, 'Hottest feud'), ` sells the house (${names(hottest)}). `] : null,
@@ -2128,7 +2175,7 @@ function feudsFile(): HTMLElement {
     h('b', {}, 'Can end'), ' means old enough to blow off.') : null;
   return h('div', { class: 'list feud-list' },
     headlinerPanel(),
-    !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${calendarWeek(end).weekOfYear}${tonight ? ' · this Saturday' : ''}`),
+    !decemberOpen() ? null : h('div', { class: 'classic-strip', id: 'classic-strip' }, h('b', {}, `${classic()} · week ${wkNo(end)}${tonight ? ' · this Saturday' : ''}`),
       eligible.length ? [
         h('p', { id: 'classic-eligible' }, tonight ? 'Can end tonight: ' : 'Can end there: ', list(tonight ? eligible : fresh, true), tonight || fresh.length ? '.' : 'none without going stale.'),
         saved.size ? h('p', { id: 'classic-recommended' }, h('b', {}, tonight ? 'The booker would end tonight: ' : 'The booker would save: '), list(eligible.filter((x) => saved.has(x.r.key)), false), '.') : null,
@@ -2192,8 +2239,8 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
 /** A feud's weeks to the Lamplight Classic (D130): big shows marked, where it can end, where it's stale, and the heat going into each week. */
 function feudTimeline(path: readonly HeatPathWeek[], now: number, end: number): HTMLElement {
   const top = Math.max(3, ...path.map((p) => p.heatIn));
-  return h('div', { class: 'ftl', role: 'img', 'aria-label': `If booked every loop night: ${path.map((p) => `week ${calendarWeek(p.week).weekOfYear}${p.week === end ? `, ${classicShort()}` : p.big ? ', big show' : ''}${p.canEnd ? ', can end' : ''}${p.stale ? ', stale' : ''}${blind() ? '' : `, heat ${p.heatIn.toFixed(2)} going in`}`).join('; ')}`, style: `grid-template-columns: repeat(${path.length}, minmax(0, 1fr))` },
-    path.map((p) => h('div', { class: `ftl-wk${p.big ? ' big' : ''}${p.week === end ? ' classic' : ''}${p.stale ? ' stale' : ''}${p.week === now ? ' now' : ''}`, title: `Week ${calendarWeek(p.week).weekOfYear}` },
+  return h('div', { class: 'ftl', role: 'img', 'aria-label': `If booked every loop night: ${path.map((p) => `week ${wkNo(p.week)}${p.week === end ? `, ${classicShort()}` : p.big ? ', big show' : ''}${p.canEnd ? ', can end' : ''}${p.stale ? ', stale' : ''}${blind() ? '' : `, heat ${p.heatIn.toFixed(2)} going in`}`).join('; ')}`, style: `grid-template-columns: repeat(${path.length}, minmax(0, 1fr))` },
+    path.map((p) => h('div', { class: `ftl-wk${p.big ? ' big' : ''}${p.week === end ? ' classic' : ''}${p.stale ? ' stale' : ''}${p.week === now ? ' now' : ''}`, title: `Week ${wkNo(p.week)}` },
       h('span', { class: 'ftl-bar' }, blind() ? null : h('i', { style: `height: ${Math.round(100 * Math.max(0.06, (p.heatIn - 1) / Math.max(0.5, top - 1)))}%` })),
       h('span', { class: 'ftl-mark' }, p.canEnd ? (p.week === end ? '★' : '◆') : ''),
       h('span', { class: 'ftl-num num' }, String(calendarWeek(p.week).weekOfYear)))));
@@ -2299,7 +2346,7 @@ function talentScreen(): HTMLElement {
       ...gradeCols<FreeRow>(),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What signing him draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: al ? `Free agents · through week ${calendarWeek(game!.world.promotion?.allowance?.until ?? 8).weekOfYear} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}` });
+    ], { sort: 'ring', caption: al ? `Free agents · through week ${wkNo(game!.world.promotion?.allowance?.until ?? 8)} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}` });
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
@@ -2330,7 +2377,7 @@ function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLEleme
   const ok = canTurn(r.turnedWeek, week, C), releasing = o.release === r.id;
   const away = r.status !== 'active' ? ` He's ${r.status} this week: the turn and its ${C.TURN_RAMP_WEEKS} weeks of coming round start now, while he's out.` : '';
   return h('button', { class: on ? 'chip on' : 'chip', id: `turn-${r.id}`, 'aria-pressed': String(on), disabled: (!ok || releasing) && !on,
-    title: releasing ? 'He\'s being released this week: take the release back to turn him instead.' : ok ? `Push him as a ${otherSide(r.alignment)} from this week.${away}` : `Turned in week ${calendarWeek(r.turnedWeek!).weekOfYear}; he can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
+    title: releasing ? 'He\'s being released this week: take the release back to turn him instead.' : ok ? `Push him as a ${otherSide(r.alignment)} from this week.${away}` : `Turned in week ${wkNo(r.turnedWeek!)}; he can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
     onclick: () => talentTurn(r.id) }, on ? 'Turning ✓' : `Turn ${otherSide(r.alignment)}`);
 }
 
@@ -2491,7 +2538,7 @@ function desk(): HTMLElement {
 
 /** The show a plan runs to, in words. */
 function showName(week: number): string {
-  return game && calendarWeek(week).isTentpole ? classic() : `the week ${calendarWeek(week).weekOfYear} big show`;
+  return game && calendarWeek(week).isTentpole ? classic() : `the week ${wkNo(week)} big show`;
 }
 /** What the plans need from the page (D132 K3): names, blowoff eligibility, and who's on the roster after the Office. */
 function planCtx(): PlanContext {
@@ -2548,7 +2595,8 @@ function runConflicts(result: TickResult): PlanConflict[] {
 }
 /** What a "Run anyway" covers: this save, this week, the cards that run and the plans (I141). Anything else asks again. */
 function planKey(result: TickResult): string {
-  return JSON.stringify([game!.world.identity.seed, game!.world.week, cardsRun(result), activePlans(game!.plans ?? [], game!.world.week + 1)]);
+  const wk = game!.world.week + 1;
+  return JSON.stringify([game!.world.identity.seed, game!.world.week, cardsRun(result), activePlans(game!.plans ?? [], wk), scriptBeats(game!.scripts ?? [], wk).map((x) => [x.script.id, x.beat, x.blowoff])]);
 }
 /** A week that breaks a plan, waiting on the owner's word. Not saved: a reload asks again. */
 let planAsk: { key: string; conflicts: PlanConflict[] } | null = null;
@@ -2567,7 +2615,19 @@ function planStops(result: TickResult): boolean {
   return true;
 }
 /** Apply a plan's fix to the cards as they are now (I141): the draft at the Cards step, or the approved cards after. */
-function applyPlanFix(c: PlanConflict): void {
+/** The plan conflicts as things stand: the cards being decided, or the week ready to run. */
+function conflictsNow(): PlanConflict[] {
+  if (!game?.plans?.length) return [];
+  if (step?.kind === 'done') return runConflicts(step.result);
+  const cards = cardsNow();
+  if (!cards) return [];
+  const wk = game.world.week + 1, ctx = planCtx();
+  return withScriptConflicts(planConflicts(game.plans, cards, wk, ctx), scriptConflicts(game.scripts ?? [], activePlans(game.plans, wk), cards, wk, ctx));
+}
+function applyPlanFix(c0: PlanConflict): void {
+  // Recomputed now (Codex R9): a beat changed since the warning was shown gets today's fix, not the old one.
+  const c = c0.fix && 'edits' in c0.fix ? (conflictsNow().find((x) => x.plan.id === c0.plan.id && x.fix && 'edits' in x.fix) ?? null) : c0;
+  if (!c) { planAsk = null; cardsNotice = `Already as planned: ${planText(c0.plan, planCtx(), showName)}.`; focusAfter = 'plans-strip'; render(); return; }
   const fix = c.fix;
   if (!fix || !game) return;
   planAsk = null;
@@ -2610,7 +2670,12 @@ function plansStrip(): HTMLElement | null {
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
   const cards = atCards && !building ? cardsNow() : null;
   const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx)) : [];
-  const fixBtn = (c: PlanConflict, at = 'plan-fix') => (c.fix && (('edits' in c.fix) || ('reschedule' in c.fix) || atCards) ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null);
+  const fixBtn = (c: PlanConflict, at = 'plan-fix') => {
+    if (!c.fix) return null;
+    // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).
+    if ('reschedule' in c.fix) { const r = reschedulePlan(c.fix.reschedule); if ('why' in r) return h('span', { class: 'note', id: `${at}-why-${c.plan.id}` }, r.why); }
+    return ('edits' in c.fix) || ('reschedule' in c.fix) || atCards ? h('button', { class: 'link', id: `${at}-${c.plan.id}`, onclick: () => applyPlanFix(c) }, c.fix.label) : null;
+  };
   const ask = planAsk && step.kind === 'done' && planAsk.key === planKey(step.result) ? planAsk : null;
   return h('aside', { class: 'plans-strip', id: 'plans-strip', tabindex: -1, 'aria-label': 'Your plans' },
     ask ? h('div', { class: 'msg warn plan-ask', id: 'plan-ask', tabindex: -1, role: 'alert' },
@@ -2768,15 +2833,23 @@ function bookedTogether(a: string, b: string): boolean | null {
  * next thing it needs.
  */
 /** December's shortlist is searched from October, or once the player asks for it (D135 S3): a January search is costly and early. */
-let decemberAsked = false;
-const decemberOpen = (): boolean => decemberAsked || calendarWeek(game!.world.week + 1).weekOfYear >= 40;
+/** The Classic the player asked to look for a headliner for early, if any (it lapses with that Classic). */
+let decemberAsked: number | null = null;
+/**
+ * December's shortlist and strip show for this year's Classic from October (week 40), or once asked for (D135 S3). In
+ * week 52 the next Classic is a year away: the window is closed, though the next Classic's date is known (Codex R9).
+ */
+const decemberOpen = (): boolean => {
+  const now = game!.world.week + 1, classicWk = classicWeek();
+  return decemberAsked === classicWk || (calendarWeek(now).weekOfYear >= 40 && calendarWeek(classicWk).year === calendarWeek(now).year);
+};
 function headlinerPanel(): HTMLElement | null {
   const g = game!, now = g.world.week + 1, end = classicWeek();
   if (now > end || screen !== 'play') return null;
   if (!headlinerPlan() && !decemberOpen()) return h('section', { class: 'panel headliner', id: 'headliner' },
     h('h3', {}, `${Cap(classicShort())}'s headliner`),
-    h('p', { class: 'note' }, `The office starts looking for ${classic()}'s headliner in October. You can lay a feud out to week ${calendarWeek(end).weekOfYear} in the planner any time.`),
-    h('button', { id: 'december-early', onclick: () => { decemberAsked = true; render(); } }, 'Look for candidates now'));
+    h('p', { class: 'note' }, `The office starts looking for ${classic()}'s headliner in October. You can lay a feud out to week ${wkNo(end)} in the planner any time.`),
+    h('button', { id: 'december-early', onclick: () => { decemberAsked = classicWeek(); render(); } }, 'Look for candidates now'));
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
   const hp = headlinerPlan();
   const names = (a: string, b: string) => `${nameOf(a)} vs ${nameOf(b)}`;
@@ -2793,7 +2866,7 @@ function headlinerPanel(): HTMLElement | null {
     const atClassic = path.find((x) => x.week === end);
     const need = now === end ? (together ? 'Tonight: it\'s on the card. Make it the main event\'s blowoff.' : 'Tonight: book it as the main event and end it.')
       : !running ? (start === null ? 'It\'s too late to start this feud and end it at the Classic: choose another.'
-        : start > now ? (together ? `Booked together this week, it starts earlier than the office advises: by the Classic it will have run stale, its heat draining. Week ${calendarWeek(start).weekOfYear} is the best start.` : `Start it in week ${calendarWeek(start).weekOfYear}: that brings the most heat into the Classic. Earlier and it runs stale; later and it hasn't built.`)
+        : start > now ? (together ? `Booked together this week, it starts earlier than the office advises: by the Classic it will have run stale, its heat draining. Week ${wkNo(start)} is the best start.` : `Start it in week ${wkNo(start)}: that brings the most heat into the Classic. Earlier and it runs stale; later and it hasn't built.`)
         : together ? 'Booked together this week: the feud starts.' : `Start it: book them together this week (a match, or a promo one cuts on the other).${atClassic && start === end - C.BLOWOFF_MIN_WEEKS ? ' This is the last week it can start and still be ready.' : ''}`)
       : together === false ? 'Book them together this week, or the feud ends.' : together ? 'On the card together this week ✓. Keep booking them every week.' : 'Book them together at the Cards this week: a feud ends in any week they don\'t work together.';
     return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
@@ -2801,7 +2874,7 @@ function headlinerPanel(): HTMLElement | null {
         h('button', { class: 'link', id: 'headliner-change', onclick: () => { g.plans = (g.plans ?? []).filter((x) => x.id !== hp.id); g.scripts = (g.scripts ?? []).filter((x) => `script-${x.id}` !== hp.id); focusAfter = 'headliner'; afterScriptChange(); } }, 'Choose another')),
       h('div', { class: 'fp-head' }, pairFaces(a, b, 22), h('b', {}, names(a, b)), h('span', { class: 'note' }, running ? ` · ${rel!.program!.weeks} wk built` : ' · not started')),
       path.length ? h('ul', { class: 'plain hl-steps', id: 'headliner-steps' }, path.map((x) => h('li', { class: x.week === now ? 'now' : '' },
-        h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${calendarWeek(x.week).weekOfYear}`), ' · ',
+        h('b', {}, x.week === end ? Cap(classicShort().replace(/^the /, '')) : `Week ${wkNo(x.week)}`), ' · ',
         x.canEnd ? (x.week === end ? 'ends here' : 'could end here') : `still building (${x.built} of ${C.BLOWOFF_MIN_WEEKS} weeks)`,
         x.stale ? h('span', { class: 'bad' }, ' · stale') : null, !blind() && x.week === end ? h('span', { class: 'note' }, ` · heat about ${x.heatIn.toFixed(2)} going in`) : null))) : null,
       h('p', { class: together === false || (!running && start !== null && start <= now && !together) || (!running && start !== null && start > now && together) ? 'warn-line' : 'note', id: 'headliner-need' }, h('b', {}, 'Next: '), need),
@@ -2816,7 +2889,7 @@ function headlinerPanel(): HTMLElement | null {
       h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, t))) : null,
       h('p', { class: 'note num' }, x.running ? `A running feud, ${x.weeks} wk built${x.stale ? '; stale by the Classic, its heat draining' : ''}`
-        : `A new pairing: best start ${x.start > now ? `week ${calendarWeek(x.start).weekOfYear}` : 'this week'}, which brings the most heat into the Classic${x.lastStart > x.start ? `; last start week ${calendarWeek(x.lastStart).weekOfYear}` : x.lastStart === now ? '; this is the last week it can start' : ''}`,
+        : `A new pairing: best start ${x.start > now ? `week ${wkNo(x.start)}` : 'this week'}, which brings the most heat into the Classic${x.lastStart > x.start ? `; last start week ${wkNo(x.lastStart)}` : x.lastStart === now ? '; this is the last week it can start' : ''}`,
         blind() ? (x.heatNow !== null ? ` · heat ${feudGrade(x.heatNow)} now` : '') : `${x.stars !== null ? ` · about ${starText(q4(x.stars))} on paper as the Classic's main event, with that heat` : ''} · heat about ${x.heatIn.toFixed(2)} going in`,
         x.breaks?.length ? h('span', { class: 'warn' }, ` · it could end ${x.breaks.map(([p, q]) => `${nameOf(p)} vs ${nameOf(q)}`).join(' and ')}, unless ${x.breaks.length === 1 ? 'that pair keeps' : 'those pairs keep'} working together each week too (a promo counts)`) : null),
       h('div', { class: 'row' }, h('button', { id: `headline-${x.a}-${x.b}`, onclick: () => pinHeadliner(x.a, x.b) }, ic('flag', 13), 'Make it the headliner'), bookBtn(x.a, x.b, x.start))))));
@@ -2854,7 +2927,10 @@ function planDialog(who: string[]): HTMLElement {
   const pin = () => {
     if (!options.length) return;
     const p: Plan = { id: `${f.kind}-${who.join('-')}-${f.until}`, kind: f.kind, who: [...who], until: f.until, made: now };
-    g.plans = [...(g.plans ?? []).filter((x) => x.id !== p.id && !(x.who.join() === p.who.join() && !x.result && (x.kind === p.kind || (feud && (x.kind === 'keep' || x.kind === 'end'))))), p];
+    const same = (x: Plan) => (feud && x.who.length === 2 ? pairKey(x.who[0]!, x.who[1]!) === pairKey(p.who[0]!, p.who[1]!) : x.who.join() === p.who.join());
+    g.plans = [...(g.plans ?? []).filter((x) => x.id !== p.id && !(same(x) && !x.result && (x.kind === p.kind || (feud && (x.kind === 'keep' || x.kind === 'end'))))), p];
+    // A new keep or end plan for a pair replaces its laid-out script too (Codex R9), so the booker stops following it.
+    if (feud) g.scripts = (g.scripts ?? []).filter((x) => !scriptActive(x) || pairKey(x.who[0], x.who[1]) !== pairKey(p.who[0]!, p.who[1]!));
     planForm = null;
     dialogFor = null;
     save(); render();
@@ -2864,7 +2940,7 @@ function planDialog(who: string[]): HTMLElement {
     h('fieldset', { class: 'setting' }, h('legend', { class: 'label' }, 'Plan'),
       kinds.map(([k, label]) => h('label', { class: 'check-row', for: `plan-kind-${k}` }, h('input', { type: 'radio', name: 'plan-kind', id: `plan-kind-${k}`, checked: f.kind === k, onchange: () => { f.kind = k; render(); } }), h('span', {}, label)))),
     h('label', { class: 'label', for: 'plan-until' }, 'Show'),
-    options.length ? h('select', { id: 'plan-until', onchange: (e: Event) => { f.until = Number((e.target as HTMLSelectElement).value); } }, options.map((wk) => h('option', { value: wk, selected: wk === f.until }, `${showName(wk)} (week ${calendarWeek(wk).weekOfYear})`)))
+    options.length ? h('select', { id: 'plan-until', onchange: (e: Event) => { f.until = Number((e.target as HTMLSelectElement).value); } }, options.map((wk) => h('option', { value: wk, selected: wk === f.until }, `${showName(wk)} (week ${wkNo(wk)})`)))
       : h('p', { class: 'note', id: 'plan-none' }, f.kind === 'end' ? `This feud can't be blown off at a big show before the end: it needs ${C.BLOWOFF_MIN_WEEKS} completed weeks.` : 'No big shows are left.'),
     h('p', { class: 'note' }, 'Your plans show at the Office and the Cards. When a card would break one, you\'re told why with a one-click fix, and asked before it runs or is handed off.'),
     h('div', { class: 'row' }, h('button', { class: 'primary', id: 'plan-pin', disabled: !options.length, onclick: pin }, ic('flag', 14), 'Pin this plan')),
@@ -4516,7 +4592,7 @@ function endScreen(): HTMLElement[] {
     // The finale says when it isn't saved, with Export right there (Codex R8).
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
-    storageWarning || finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
+    storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
     h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, v.won ? 'You made it to December' : folded ? 'The promotion went out of business' : 'December got away from you'),
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
@@ -4534,14 +4610,9 @@ function endScreen(): HTMLElement[] {
         h('i', {}, p.result ? (p.result.met ? '✓' : '✗') : '·'), ' ', planText(p, { name: nameOf }, showName), p.result ? h('span', { class: 'note' }, ` · ${p.result.why}`) : h('span', { class: 'note' }, ' · not settled'))))) : null,
     h('div', { class: 'goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${tentpoleWords(x.label)}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
-    finaleLeave ? h('div', { class: 'msg bad stack', id: 'finale-unsaved', role: 'alert', tabindex: -1 },
-      h('p', {}, 'This finished campaign still isn\'t saved in this browser (its storage is full or blocked). Export it to keep it, or leave without saving and it\'s gone.'),
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'finale-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it'),
-        h('button', { class: 'danger', id: 'finale-leave', onclick: () => { const go = finaleLeave!; finaleLeave = null; go(); } }, 'Leave without saving'),
-        h('button', { class: 'ghost', id: 'finale-stay', onclick: () => { finaleLeave = null; focusAfter = 'desk-title'; render(); } }, 'Stay'))) : null,
+    unsavedPanel(),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); newGame(seed); }) }, 'Replay this scenario'),
+      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed); }) }, 'Replay this scenario'),
       h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
       // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
@@ -4554,31 +4625,47 @@ function endScreen(): HTMLElement[] {
 
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */
 function sandboxEnd(): HTMLElement[] {
-  const g = game!, last = g.reports.at(-1), f = g.year, seed = g.world.identity.seed;
+  const g = game!, last = g.reports.at(-1), seed = g.world.identity.seed;
+  // A fold in week 52 closed its year as it ended: that year's facts are its review, not history before it (Codex R9).
+  const foldYear = calendarWeek(Math.max(1, g.world.week)).year;
+  const f = g.year ?? g.reviews?.find((r) => r.year === foldYear);
+  const before = (g.reviews ?? []).filter((r) => r.year < foldYear);
   const at = last ? last.label : 'its first week';
   return [masthead(),
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
-    storageWarning || finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
+    storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       h('h2', { id: 'desk-title', tabindex: -1, class: 'verdict lost' }, 'The promotion went out of business'),
       h('p', {}, `It ran out of money in ${at}. That ends the run.`),
       f ? h('div', { class: 'goals', id: 'fold-year' }, h('p', { class: 'label' }, `Year ${f.year}, to the end`),
         ...[['Best match', factMatch(f.best)], ['Biggest crowd', factCrowd(f.crowd)], ['Feuds blown off', String(f.blowoffs)], ['Your plans', factPlans(f)]].map(([k, v]) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v!)))) : null,
-      g.reviews?.length ? h('p', { class: 'note' }, `Before it: ${g.reviews.map((r) => `year ${r.year}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
-      finaleLeave ? h('div', { class: 'msg bad stack', id: 'finale-unsaved', role: 'alert', tabindex: -1 },
-        h('p', {}, 'This run still isn\'t saved in this browser (its storage is full or blocked). Export it to keep it, or leave without saving and it\'s gone.'),
-        h('div', { class: 'row' },
-          h('button', { class: 'primary', id: 'finale-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it'),
-          h('button', { class: 'danger', id: 'finale-leave', onclick: () => { const go = finaleLeave!; finaleLeave = null; go(); } }, 'Leave without saving'),
-          h('button', { class: 'ghost', id: 'finale-stay', onclick: () => { finaleLeave = null; focusAfter = 'desk-title'; render(); } }, 'Stay'))) : null,
+      before.length ? h('p', { class: 'note' }, `Before it: ${before.map((r) => `year ${r.year}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
+      unsavedPanel(),
       h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed); }) }, 'Start this territory again'),
+        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; game = null; begin(seed); }) }, 'Draft this territory again'),
         h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
         feedbackLink('feedback-end', `Payoff feedback: sandbox, territory ${seed}, folded`), '.')),
     last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
+}
+
+/**
+ * Leaving when the game can't be saved (Codex R8, R9): every exit (the masthead's Main menu, the finale's buttons) tries
+ * the save first; if it fails, the screen stays with Retry, Export and an explicit Leave without saving.
+ */
+function unsavedPanel(): HTMLElement | null {
+  if (!finaleLeave) return null;
+  return h('div', { class: 'msg bad stack', id: 'finale-unsaved', role: 'alert', tabindex: -1 },
+    h('p', {}, game?.verdict ? 'This finished run still isn\'t saved in this browser (its storage is full or blocked). Export it to keep it, or leave without saving and it\'s gone.'
+      : 'This game isn\'t saved in this browser (its storage is full or blocked): leaving now loses what you\'ve played since the last save. Try again, export it, or leave without saving.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', id: 'finale-retry', onclick: () => { const go = finaleLeave!; leaveFinale(go); } }, 'Try saving again'),
+      h('button', { id: 'finale-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it'),
+      h('button', { class: 'danger', id: 'finale-leave', onclick: () => { const go = finaleLeave!; finaleLeave = null; go(); } }, 'Leave without saving'),
+      h('button', { class: 'ghost', id: 'finale-stay', onclick: () => { finaleLeave = null; focusAfter = 'desk-title'; render(); } }, 'Stay')),
+    h('p', { class: 'note', id: 'finale-export-status', role: 'status' }));
 }
 
 /** Where the finale was going when its save failed; the choice to export or leave is shown. */

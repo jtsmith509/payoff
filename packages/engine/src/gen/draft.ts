@@ -43,7 +43,7 @@ import { cardRankScore } from './rank';
 import { OWNER_ARCHETYPES, measureTypicalWeeklyGain, rankPercentiles } from './world';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
-export const DRAFT_POOL_VERSION = 1;
+export const DRAFT_POOL_VERSION = 2; // 2: the fingerprint covers the whole starting recipe (Codex R9); 1: the candidates only
 
 /**
  * The draft's numbers (D135). Kept here, not in the pinned constants, so adding the sandbox leaves Road to December's
@@ -81,7 +81,11 @@ export interface DraftCandidate {
 export interface DraftPool {
   readonly version: number;
   readonly identity: RunIdentity;
-  /** A fingerprint of the candidates (ids, names, grades, Star Power), to check a saved draft against. */
+  /**
+   * A fingerprint of the whole starting recipe, to check a saved draft against (Codex R9): the candidates (ids, names,
+   * grades, Star Power), the staff, the allowance, the warm-up's gain, the random streams, the estimates and the next
+   * character number. Version 1 pools fingerprinted the candidates alone (`draftFingerprint(pool, 1)`).
+   */
   readonly fingerprint: string;
   /** Best first by card rank. */
   readonly candidates: readonly DraftCandidate[];
@@ -102,13 +106,21 @@ export interface DraftOptions {
   readonly typicalWeeklyGain?: number;
 }
 
-/** The pool's fingerprint: the candidates' ids, names, alignments, grades and Star Power, hashed. */
+/** Version 1's fingerprint: the candidates' ids, names, alignments, grades and Star Power, hashed. */
 export function poolFingerprint(wrestlers: Readonly<Record<string, WrestlerState>>, ids: readonly string[]): string {
   const rows = [...ids].sort().map((id) => {
     const w = wrestlers[id]!, g = w.grades;
     return [id, w.name, w.ringName ?? '', w.alignment, g.physicality.value, g.storytelling.value, g.persona.value, g.face.value, g.heel.value, Math.round(w.starPower * 1000)].join('|');
   });
-  return sha256Hex(`${DRAFT_POOL_VERSION}\n${rows.join('\n')}`).slice(0, 16);
+  return sha256Hex(`1\n${rows.join('\n')}`).slice(0, 16);
+}
+/** A pool's fingerprint at a version (1: the candidates; 2: the whole starting recipe), or null for one this engine doesn't know. */
+export function draftFingerprint(pool: Omit<DraftPool, 'fingerprint' | 'version'>, version: number): string | null {
+  const v1 = poolFingerprint(pool.wrestlers, pool.candidates.map((x) => x.id));
+  if (version === 1) return v1;
+  if (version !== 2) return null;
+  const recipe = { v1, staff: pool.staff, allowance: pool.allowance, gain: Math.round(pool.typicalWeeklyGain * 1e6), rng: pool.rng, estimates: pool.estimates, seq: pool.nextCharacterSeq, characters: pool.characters.map((c) => c.id) };
+  return sha256Hex(`2\n${JSON.stringify(recipe)}`).slice(0, 16);
 }
 
 export function generateDraftPool(identity: RunIdentity, c: Constants, opts: DraftOptions = {}): DraftPool {
@@ -198,10 +210,8 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
   const wrestlers = Object.freeze(Object.fromEntries(list.map((w) => [w.id, Object.freeze({ ...w, starPower: 200 * g * (pct[w.id] ?? 0) })])));
 
   const candidates = ranked.map((x) => Object.freeze({ id: x.id, tier: tierOf(cardRankScore(x), cuts), charge: chargeFor(x, allowance), score: cardRankScore(x) }));
-  return Object.freeze({
-    version: DRAFT_POOL_VERSION,
+  const parts = {
     identity: Object.freeze({ ...identity }),
-    fingerprint: poolFingerprint(wrestlers, list.map((x) => x.id)),
     candidates: Object.freeze(candidates),
     characters: Object.freeze(characters.map((ch) => Object.freeze(ch))),
     wrestlers,
@@ -211,7 +221,8 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
     nextCharacterSeq: seq,
     allowance,
     typicalWeeklyGain: g,
-  });
+  };
+  return Object.freeze({ ...parts, version: DRAFT_POOL_VERSION, fingerprint: draftFingerprint(parts, DRAFT_POOL_VERSION)! });
 }
 
 /** Why a draft can't be used, or null if it can: picks in the pool, no repeats, MIN–MAX of them, within the allowance. */
@@ -239,7 +250,7 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (pool.version !== DRAFT_POOL_VERSION) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_POOL_VERSION}`);
-  if (poolFingerprint(pool.wrestlers, pool.candidates.map((x) => x.id)) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
+  if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
   return assemble(pool.identity, c, pool, [...picks].sort(), true);
 }
 

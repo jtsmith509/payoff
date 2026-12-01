@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, bookerViewOf, cardRankScore, chargeFor, createDraftWorld, draftProblem,
+  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, RULESET_VERSION, draftFingerprint, STANDARD_SCENARIO, bookerViewOf, cardRankScore, chargeFor, createDraftWorld, draftProblem,
   draftSpend, generateDraftPool, officeDraft, ownerPolicy, syntheticWeek, tick, tierOf, type DraftPool, type OwnerView, type World,
 } from '../src/index';
 
@@ -36,6 +36,17 @@ describe('the draft pool', () => {
     // Star Power rises with card rank across the whole pool
     const sp = pool2.candidates.map((x) => pool2.wrestlers[x.id]!.starPower);
     expect(sp[0]).toBeGreaterThan(sp.at(-1)!);
+  });
+  it('fingerprints the whole starting recipe (Codex R9), and still knows version 1\'s candidates-only print', () => {
+    expect(pool2.version).toBe(2);
+    expect(draftFingerprint(pool2, 2)).toBe(pool2.fingerprint);
+    const v1 = draftFingerprint(pool2, 1)!;
+    expect(v1).not.toBe(pool2.fingerprint);
+    const staff = { ...pool2, staff: { ...pool2.staff, owner: { ...pool2.staff.owner, yearsInBusiness: pool2.staff.owner.yearsInBusiness + 1 } } };
+    expect(draftFingerprint(staff, 2)).not.toBe(pool2.fingerprint);
+    expect(draftFingerprint(staff, 1)).toBe(v1);
+    expect(draftFingerprint({ ...pool2, allowance: { ...pool2.allowance, left: 1 as never } }, 2)).not.toBe(pool2.fingerprint);
+    expect(draftFingerprint(pool2, 3)).toBeNull();
   });
   it('refuses a fingerprint that doesn\'t match its people', () => {
     const tampered: DraftPool = { ...pool2, wrestlers: { ...pool2.wrestlers, [pool2.candidates[0]!.id]: { ...pool2.wrestlers[pool2.candidates[0]!.id]!, name: 'Someone Else' } } };

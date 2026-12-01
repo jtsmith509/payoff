@@ -442,6 +442,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D136. Testers before ambitions** (the designer, 2026-12-01, after Codex's review of the built sandbox). Codex suggested optional ambitions: one for the next quarter, offered at a big show, and one for the next year, chosen at the review, with progress shown at each big show. The designer chose to put the current draft and the first eight weeks in front of testers first. The playtest's question, as Codex framed it: do testers set themselves a new goal after their first payoff, and does it make them want to continue into year 2? Ambitions get designed from what they do.
+
 **D135. A sandbox year from scratch** (the designer, 2026-12-01, revised after Codex's plan review of `3b3a999`). The plan is in `docs/SANDBOX-PLAN.md`.
 - *The mode:* a second scenario, an open-world year. A January draft for a fresh territory (fresh talent and staff; the towns and profile as generated), 52 playable weeks, a year-end review, then continue. There is no win or loss; folding ends the run.
 - *The budget:* an **opening allowance**, charged per pick by tier (star, regular, prospect). It also covers signings in the first 8 weeks, so drafting cheap and then signing a star doesn't get round it. Estimated running costs are shown apart, and the charges show on every level. The engine has no salaries (pay is a retainer plus a share of the gate), so the allowance is a game rule, not the economy.
@@ -2456,3 +2458,45 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the free agents' charges, with Sign off when unaffordable (Booker's picks spend the allowance);
   - the Classic strip held back until asked;
   - at the turn of the year, the Books (this year's weeks, the years table, no budget carried over) and the Inbox's wording.
+
+**I158. Codex's review of the built sandbox (on `6e71754`), fixed.** Codex's verdict: ready for testers after targeted fixes. It confirmed that Road to December and stock worlds are unchanged (624 full tick results across 12 seeds), and it reproduced the draft harness's gates. All seven findings are fixed, along with the smaller points in its answers. The engine stays 0.18.0: no simulation changed.
+- *P1. Leaving with an unsaved game:*
+  - the masthead's Main menu now goes through the same save check as the finale's exits (`leaveFinale`);
+  - when the save won't write, the screen stays with one shared panel (`unsavedPanel`): Try saving again, Export it, Leave without saving, Stay;
+  - the button's tooltip no longer says "Your game is saved" when it isn't.
+- *P1. Rebuilds keep the run's own record:*
+  - **The roster:** a drafting scenario refuses to rebuild without its draft ("its draft isn't recorded…") instead of guessing Booker's picks.
+  - **The log:** each week's log entry records the plans and running scripts in force (`WeekLog.plans`, `.scripts`) when they differ from the last ones logged.
+  - **The replay:** a rebuild applies them week by week, so the record of what the player pinned (and the year's plan facts) is rebuilt. Pins made after the last week played stand as saved. Logs without snapshots replay as before.
+- *P1. An import keeps a long run's weeks packed:* it writes with `saveText`, as every other save does.
+- *P2. Scripts and plans agree:*
+  - pinning a keep or end plan for a laid-out pair replaces its script, compared by pair, not by order;
+  - a plan fix is recomputed against the cards and scripts as they are when it's clicked (`conflictsNow`), and the plan check's key includes the week's script beats, so changing a beat asks again;
+  - Reschedule is offered only when there's a show the feud can reach and no other laid-out feud books either man in those weeks (`reschedulePlan`); otherwise it says why;
+  - a headliner's script completes only as the main event, as its plan does.
+- *P2. Restarts use the run's own scenario:* Road to December's Replay, and Load Game's "Start again with these settings", set the saved run's scenario. A sandbox restart opens a fresh draft ("Draft this territory again").
+- *P2. The year's boundary:*
+  - **Load Game:** a save waiting on its review lists as "Week 52 · Year N review pending" (and exports as week 52).
+  - **A fold in week 52:** it shows that year's closed facts as the year to the end, not as history before it.
+  - **Weeks in text:** those of a later year read "week 41 next year" (`wkNo`).
+  - **December's window:** it opens only for this year's Classic (from week 40) or for the Classic it was asked for, so week 52 doesn't open next year's shortlist.
+  - **lastReviewedYear:** kept only if it names a year the save has closed.
+- *P2. The draft:*
+  - **Keeping the picks:** a start that can't keep the old game's backup returns to the draft with its picks and the reason.
+  - **Difficulty:** grades follow the new game's difficulty (Easy: numbers), not the old campaign's.
+  - **Columns:** Ring, Talk and Look as on the Talent screen (Physicality, Storytelling, Persona).
+  - **Sorting on Hard:** by the letter band shown, so a tie inside a band leaks nothing.
+  - **The intro:** it credits a draft the player changed to the player (`Drafted.mine`).
+  - **The deadline:** the lead says the allowance and the 18 limit end with week 8.
+- *From the answers:*
+  - the pool's fingerprint covers the whole starting recipe (`DRAFT_POOL_VERSION` 2: the candidates, the staff, the allowance, the warm-up's gain, the streams, the estimates and the next character number);
+  - drafts saved with version 1 are still checked by version 1's print (`draftFingerprint(pool, version)`).
+- *Not done here:* Codex's suggestion of an optional ambition for the next quarter and a Year 2 ambition at the review is a design question for the designer. So are its suggested player policies for the harness (fixed prices, waiting out the allowance), the next compaction target (the decision log), and measuring the save set with named slots at years 5 and 10.
+- *Tests:*
+  - **Engine:** a fingerprint test (the whole recipe; version 1 still known).
+  - **Web:** a version-1 draft rebuilds; a rebuild without its draft is refused; a headliner's script needs the main event.
+  - **Browser checks** 182 → 189:
+    - check 48 now also checks the pending-review label, the week-52 file name, and that an import keeps 44 packed weeks;
+    - new check 51: a keep plan replaces a script; Main menu with a failing save; Road's Replay stays Road;
+    - new check 52: the draft's difficulty and columns, picks kept on a failed start, the player credited, plan snapshots replayed, a draftless rebuild refused;
+    - new check 53: week 52's Feuds and a fold that week.
