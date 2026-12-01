@@ -9,3 +9,4 @@ review-packet/
 
 # the built prototype page (pnpm build:web)
 packages/web/dist/
+packages/web/test-browser/*.tmp.cjs

@@ -193,3 +193,40 @@ export function heatPath(view: BookerView, a: string, b: string, fromWeek: numbe
   }
   return out;
 }
+
+/** One week of a feud script (D134 M2): the finish its bout gets each night, whether it's the blowoff, and how it's rated. */
+export interface ScriptedWeek {
+  readonly week: number;
+  /** Nights the bout runs this week: the loop nights, or 1 for a big show's blowoff. */
+  readonly nights: number;
+  readonly finish: FinishType;
+  readonly blowoff: boolean;
+  /** The booker's stars for the bout. */
+  readonly stars: number;
+}
+
+/**
+ * A feud's heat through a script (D134 M2), week by week: like `heatPath`, but each week with the script's own finish,
+ * and a blowoff where the script ends it (the engine's weekly heat update on the booker's estimates). A pairing with no
+ * running feud starts one in its first scripted week. The path stops after the blowoff, or at the first week the script
+ * skips (the feud ends apart). Read-only: it draws nothing.
+ */
+export function scriptedHeatPath(view: BookerView, a: string, b: string, weeks: readonly ScriptedWeek[], c: Constants): HeatPathWeek[] {
+  const pair = view.pairs.get(pairKey(a, b));
+  if (!pair) return [];
+  let rel = { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program ?? null, storyAngleWeeksLeft: 0 };
+  const out: HeatPathWeek[] = [];
+  let prev: number | null = null;
+  for (const w of [...weeks].sort((x, y) => x.week - y.week)) {
+    if (prev !== null && w.week !== prev + 1) break;
+    prev = w.week;
+    const cal = calendarWeek(w.week);
+    const n = Math.max(1, w.nights);
+    const r = heatWeek(rel, w.week, { matches: Array.from({ length: n }, (_, k) => ({ stars: w.stars, finish: w.finish, blowoff: w.blowoff && k === n - 1, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
+    const built = r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1;
+    out.push({ week: w.week, built, heatIn: heatValue(pair.estBase, rel.heat.exponent), heat: heatValue(pair.estBase, r.heat.exponent), big: cal.isBigShowWeek, canEnd: cal.isBigShowWeek && (rel.program?.weeks ?? 0) >= c.BLOWOFF_MIN_WEEKS, stale: r.stale });
+    if (w.blowoff) break;
+    rel = { heat: r.heat, program: r.program ?? rel.program, storyAngleWeeksLeft: 0 };
+  }
+  return out;
+}

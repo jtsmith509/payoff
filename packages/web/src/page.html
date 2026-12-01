@@ -140,28 +140,26 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .cash { margin-left: auto; }
 .to-menu { font-size: 13px; white-space: nowrap; }
 
-/* ---- the workspace: the desk is the widest area; files sit on the right ---- */
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 0 28px; align-items: start; padding-top: 16px; }
+/* ---- the workspace (D134 M1): tabs across the top; this week is one centred column, the other views are full width ---- */
+.masthead { position: static; }
+.views { display: flex; gap: 2px; position: sticky; top: 0; z-index: 9; background: var(--bg); border-bottom: 1px solid var(--line-2); margin: 0 0 14px; overflow-x: auto; scrollbar-width: none; }
+.views::-webkit-scrollbar { display: none; }
+.views button { flex: 0 0 auto; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 11px 14px 9px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.views button:hover { color: var(--ink); }
+.views button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 940px; margin: 0 auto; }
 .layout > main { min-width: 0; display: grid; gap: 14px; align-content: start; }
-.layout > aside { min-width: 0; display: grid; gap: 18px; align-content: start; }
-@media (min-width: 861px) {
-  .layout > aside { position: sticky; top: 60px; max-height: calc(100vh - 72px); overflow-y: auto; overscroll-behavior: contain; padding: 0 2px 16px 22px; border-left: 1px solid var(--line); }
-  .layout .results-only { display: none; }
-}
-@media (max-width: 1180px) and (min-width: 861px) { .layout { grid-template-columns: minmax(0, 1fr) 330px; } }
-.views { display: none; }
+.view-panel { display: grid; gap: 22px; align-content: start; min-width: 0; padding-bottom: 32px; }
+.view-panel .feud-list, .view-panel .calendar { max-width: 940px; }
+.view-feuds .map-figure { max-width: 560px; }
+#desk-title, [id^="tab-"] { scroll-margin-top: 56px; }
 @media (max-width: 860px) {
-  .masthead { position: static; gap: 4px 18px; }
+  .masthead { gap: 4px 18px; }
   .ticker { gap: 2px 16px; }
   .cash { margin-left: 0; }
-  .layout { grid-template-columns: minmax(0, 1fr); padding-top: 0; }
-  .views { display: flex; position: sticky; top: 0; z-index: 9; background: var(--bg); border-bottom: 1px solid var(--line-2); margin: 0 -16px 12px; padding: 0 16px; }
-  .views button { flex: 1; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 11px 6px 9px; color: var(--muted); }
-  .views button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--ink); }
-  .layout[data-view="desk"] > aside, .layout[data-view="desk"] > main > .report, .layout[data-view="desk"] > main > .results { display: none; }
-  .layout[data-view="files"] > main { display: none; }
-  .layout[data-view="results"] > aside, .layout[data-view="results"] > main > :not(.report):not(.summary):not(.results) { display: none; }
-  #desk-title, .layout [id^="tab-"] { scroll-margin-top: 56px; }
+  .views { margin: 0 -16px 12px; padding: 0 16px; }
+  .views button { flex: 1 0 auto; padding: 11px 4px 9px; font-size: 14px; }
+  .views button .icw { display: none; }
 }
 
 /* ---- sections: a heading and rules, not boxes; only the desk sits on a surface ---- */
@@ -791,6 +789,36 @@ fieldset.setting > legend { float: left; width: 120px; padding: 0; margin-right:
 .plan-ask ul { margin: 0; padding-left: 1em; }
 .plan-results { margin: 0; }
 .fp-head .pin { margin-left: auto; }
+/* ---- the feud planner (D134 M2, M3): weeks in a row, the open week night by night ---- */
+.planner { gap: 12px; }
+.planner h2 { font-size: 20px; }
+.planner-form { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; padding: 12px; background: var(--sunken); border-radius: 6px; }
+.planner-form .field { display: grid; gap: 3px; }
+.planner-form #planner-why { flex-basis: 100%; margin: 0; }
+.planner-quick { gap: 6px; flex-wrap: wrap; align-items: center; }
+.script { display: grid; gap: 10px; }
+.plan-strip { list-style: none; margin: 0; padding: 2px 2px 6px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; }
+.plan-wk { flex: 0 0 148px; scroll-snap-align: start; }
+.plan-wk > button { width: 100%; height: 100%; display: grid; gap: 3px; align-content: start; text-align: left; padding: 8px 10px; border: 1px solid var(--line-2); border-top: 3px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12.5px; }
+.plan-wk.big > button { border-top-color: var(--accent); }
+.plan-wk.end > button { border-top-color: #7a2430; background: var(--accent-soft); }
+.plan-wk.open > button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pw-date { color: var(--muted); font-size: 11.5px; }
+.pw-beat { font-weight: 600; }
+.pw-heat, .pw-stars { color: var(--ink-2); }
+.plan-detail { display: grid; gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.plan-detail .field { display: grid; gap: 3px; }
+.plan-detail .note { margin: 0; }
+.plan-nights-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.plan-nights { width: 100%; }
+.plan-nights th[scope="row"] { font-weight: 600; text-align: left; }
+.plan-nights td.num { white-space: nowrap; }
+.plan-nights-wrap .map-figure { margin: 0; }
+@media (max-width: 860px) {
+  .plan-nights-wrap { grid-template-columns: minmax(0, 1fr); }
+  .plan-nights-wrap .map-figure { max-width: 360px; }
+  .plan-wk { flex-basis: 132px; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

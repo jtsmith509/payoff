@@ -2244,3 +2244,36 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The address comes from `PAYOFF_SITE_URL`, by default the workers.dev one.
   - While Cloudflare Access is on, link previews show nothing, because the preview fetcher can't sign in. The card appears once the gate comes down.
 - *Tests:* the crowd-line check follows the new wording.
+
+**I151. D134 built: tabs across the top, and the feud planner.** The simulation is unchanged. The engine gains one read-only function, `scriptedHeatPath`, and stays 0.17.1.
+- *M1, the tabs:*
+  - **This week · Feuds · Roster · Inbox · Books** run across the top in a sticky bar at every width, replacing the right-hand sidebar and the phone's Desk/Files/Results switcher. On a phone the tab icons are dropped, so all five fit at 390 px.
+  - **This week:** one centred column holding the takeover, the recap, the week's headline, the desk, last week's report and the goals.
+  - **Feuds:** the planner, the December plan and the feud timelines, then the full Feuds board (formerly a pop-up).
+  - **Roster:** the full Talent screen. The sidebar's compact roster is gone.
+  - **Inbox and Books:** as they were.
+  - **Navigation:** buttons that opened a sidebar file or a board switch tabs. Booking a pairing or applying a plan fix brings you to This week. Escape on another tab returns to This week.
+  - **Removed:** the month calendar, its dialog and the sidebar's Calendar file. The territory map now sits beside a planned week's nights.
+- *M2, the planner (Feuds tab):*
+  - **Lay out a feud:** pick two wrestlers, or a running feud from "Your feuds", and the show it ends at. Only big shows the feud will have run long enough for are offered.
+  - **Defaults, the booker's way:** the bigger draw goes over, dirty, every week; the blowoff is clean, the face winning when there is one.
+  - **Each week:** shows its beat, heat in and out (in the blowoff week, the heat it pays off) and the booker's stars. A week opens to set the winner and finish.
+  - **One plan per wrestler at a time:** a wrestler can't be in two scripts in the same weeks.
+  - **Storage:** scripts are saved with the game (`Save.scripts`, validated on load and kept by a rebuild). Each has a companion End plan (`script-<id>`) for the plan check and the season's record. Removing a script removes its plan.
+  - **The headliner:** "Make it the headliner" lays out a script to the Classic from the week it should start, unless it clashes with another script; then it stays a plain plan, as before.
+- *The booker follows it:*
+  - **Where it plugs in:** `stepScripted` wraps the engine's step, so a cards decision's proposal is `scriptedProposal`: the script's bouts locked in (the slot the booker gave the pair, or the highest open; the blowoff on the big card), and the rest completed by the booker's own `completeCard`.
+  - **What uses it:** the week's running order, Run the booker's cards, "the booker's version", Delegate, Play ahead and the week review's comparisons.
+  - **When a script changes:** the proposal follows it, unless the owner is already editing the cards.
+  - **Strays:** the plan check flags a card that strays from the week's beat (`scriptConflicts`: not booked, or another winner or finish), with **Book it as scripted** or **Book this pairing**. The blowoff week is the End plan's.
+- *M3, the impact:*
+  - **Heat, week by week:** `scriptedHeatPath` is `heatPath` with each week's own finish and the blowoff where the script ends it. It starts a feud for a pairing that has none, and stops at a skipped week.
+  - **Night by night:** the town, the crowd and the gate at today's price (from the office's forecast), and the winner's running star-power total. This shows the gate on Normal too, because the designer asked for crowd and gate here; elsewhere D127 G2's crowd-only rule stands.
+  - **Hard:** the beats and the heat's letter only, with no numbers.
+- *Tests:*
+  - Engine: 4 for `scriptedHeatPath`.
+  - Web: 3 for the scripts (each week's beat, strays and their fixes, validation).
+  - Browser checks 166 → 169:
+    - checks that read the sidebar now read the active tab, and act on the desk from This week;
+    - check 7's month calendar became the planner's dated weeks to the Classic;
+    - new check 46: the tabs; laying out a feud with each week and five nights; the cards booking the script; a stray flagged and fixed; a reload; 390 px; Hard.

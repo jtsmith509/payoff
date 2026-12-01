@@ -184,3 +184,37 @@ describe('planText and validPlans', () => {
     expect(validPlans('x')).toBe(false);
   });
 });
+
+describe('feud scripts (D134 M2)', () => {
+  const script = (o: Partial<import('../src/plans').FeudScript> = {}): import('../src/plans').FeudScript =>
+    ({ id: 'bh', who: ['b', 'h'], start: 44, end: 46, beats: { 44: { winner: 'h', finish: 'dirty' }, 45: { winner: 'b', finish: 'clean' }, 46: { winner: 'h', finish: 'clean' } }, ...o });
+  const companion = plan('end', ['b', 'h'], 46, { id: 'script-bh' });
+  const cards = (o: Partial<MatchBooking> = {}): WeekCards => ({ loop: card('loop', [m('l1', 'c', 'd'), m('l2', 'h', 'b', { plannedWinner: 'h', finish: 'dirty', ...o })]) });
+
+  it('gives each week its beat, the last one the blowoff', async () => {
+    const { scriptBeats } = await import('../src/plans');
+    expect(scriptBeats([script()], 43)).toEqual([]);
+    expect(scriptBeats([script()], 45)[0]).toMatchObject({ beat: { winner: 'b', finish: 'clean' }, blowoff: false });
+    expect(scriptBeats([script()], 46)[0]).toMatchObject({ blowoff: true });
+  });
+  it('flags a card that strays from the week\'s beat, with a fix, and is quiet when it follows it', async () => {
+    const { scriptConflicts } = await import('../src/plans');
+    expect(scriptConflicts([script()], [companion], cards(), 44, ctx)).toEqual([]);
+    const [c] = scriptConflicts([script()], [companion], cards({ plannedWinner: 'b', finish: 'clean' }), 44, ctx);
+    expect(c?.text).toBe('The card strays from the script: this week\'s script has H beat B, dirty.');
+    expect(fixed(c!.fix, cards({ plannedWinner: 'b', finish: 'clean' })).loop.matches[1]).toMatchObject({ plannedWinner: 'h', finish: 'dirty', blowoff: false });
+    const [d] = scriptConflicts([script()], [companion], { loop: card('loop', [m('l1', 'c', 'd')]) }, 44, ctx);
+    expect(d).toMatchObject({ text: 'B and H aren\'t booked: this week\'s script has H beat B, dirty.', fix: { label: 'Book this pairing', book: ['b', 'h'], start: true } });
+    // the last week is the blowoff: the companion End plan checks it, not the script
+    expect(scriptConflicts([script()], [companion], cards(), 46, ctx)).toEqual([]);
+    // without its End plan (settled or unpinned) a script asks nothing
+    expect(scriptConflicts([script()], [], cards({ plannedWinner: 'b' }), 44, ctx)).toEqual([]);
+  });
+  it('keeps only well-formed scripts', async () => {
+    const { validScripts } = await import('../src/plans');
+    expect(validScripts([script()])).toBe(true);
+    expect(validScripts([script({ end: 40 })])).toBe(false);
+    expect(validScripts([script({ beats: { 44: { winner: 'x', finish: 'dirty' } } })])).toBe(false);
+    expect(validScripts([script({ beats: { 44: { winner: 'h', finish: 'sideways' as 'dirty' } } })])).toBe(false);
+  });
+});
