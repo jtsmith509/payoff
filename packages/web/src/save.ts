@@ -22,7 +22,13 @@ export type Difficulty = 'easy' | 'standard' | 'hard';
 /** The first-week guide's steps (D132 K2). */
 export type GuideStep = 'price' | 'book' | 'details' | 'finish' | 'result';
 /** One played week's decisions (D132 K1): enough to rebuild the run on a later version by replaying it. */
-export interface WeekLog { week: number; answers: WeekAnswers }
+export interface WeekLog {
+  week: number; answers: WeekAnswers;
+  /** The unsettled plans in force that week, logged when they changed (Codex R9), so a replay rebuilds what was pinned. */
+  plans?: Plan[];
+  /** The running scripts in force that week, logged when they changed (Codex R9). */
+  scripts?: FeudScript[];
+}
 export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3). */ mine?: { week: number; ids: string[] }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
   /** This year's facts so far (D135 S1), recorded as each week commits. */
   year?: YearFacts;
@@ -169,7 +175,8 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
-      ...(isInt(raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
+      // Only a year the save has closed can have been read (Codex R9).
+      ...(isInt(raw.lastReviewedYear) && validReviews(raw.reviews) && (raw.reviews as YearReview[]).some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
       ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
@@ -223,12 +230,15 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   const sc = isObj(r.scenario) ? r.scenario : {};
   const difficulty: Difficulty = r.difficulty === 'easy' || r.difficulty === 'hard' ? r.difficulty : 'standard';
   const finished = isObj(r.verdict);
+  // A closed year whose review the player hasn't read yet (Codex R9): the save sits at that checkpoint, not in the next week.
+  const lastReview = validReviews(r.reviews) ? (r.reviews as YearReview[]).at(-1) : undefined;
+  const reviewPending = !finished && lastReview !== undefined && lastReview.year > (isInt(r.lastReviewedYear) ? r.lastReviewedYear as number : 0);
   // A finished run shows the week it finished; one in play, the week to play next. A week that isn't a sane whole number shows none.
   const wk = Number.isInteger(w.week) && (w.week as number) >= 0 && (w.week as number) < 100_000 ? (w.week as number) : null;
   let week: number | null = null, year: number | null = null;
-  if (wk !== null) { try { const c = when(finished ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
+  if (wk !== null) { try { const c = when(finished || reviewPending ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
-  const stage = finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
+  const stage = reviewPending ? `Year ${lastReview!.year} review pending` : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,

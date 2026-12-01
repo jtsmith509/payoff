@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { ROAD, SANDBOX, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { ROAD, SANDBOX, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -38,6 +38,10 @@ describe('the scenario registry and the calendar dates', () => {
     const other = { ...a.drafted!, picks: a.drafted!.picks.slice(0, 12) };
     expect(SANDBOX.start(2, C, { drafted: other }).world.promotion!.roster).toHaveLength(12);
     expect(() => SANDBOX.start(2, C, { drafted: { ...a.drafted!, fingerprint: 'nope' } })).toThrow(/different pool/);
+    // a version-1 draft is checked by version 1's print; a rebuild without a draft is refused, not guessed (Codex R9)
+    const v1 = { ...a.drafted!, poolVersion: 1, fingerprint: draftFingerprint(generateDraftPool(runIdentity(2, C), C), 1)! };
+    expect(SANDBOX.start(2, C, { drafted: v1 }).world).toEqual(a.world);
+    expect(() => SANDBOX.start(2, C, {})).toThrow(/draft isn't recorded/);
   });
   it('finds the next Classic and the year\'s end from the calendar', () => {
     expect([nextTentpole(1), nextTentpole(40), nextTentpole(51), nextTentpole(52), nextTentpole(53)]).toEqual([51, 51, 51, 103, 103]);

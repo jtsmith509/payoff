@@ -6,12 +6,12 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
   type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
-export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string }
+export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true }
 
 export interface ScenarioDef {
   readonly id: string;
@@ -89,12 +89,15 @@ export const SANDBOX: ScenarioDef = {
   start(seed, c, saved) {
     const pool = generateDraftPool(runIdentity(seed, c), c);
     const d = saved?.drafted;
-    if (d && (d.poolVersion !== DRAFT_POOL_VERSION || d.fingerprint !== pool.fingerprint)) throw new Error('this version drafts from a different pool of wrestlers, so the run can\'t be rebuilt');
+    // A rebuild must start from the run's own draft: without it, the roster can't be known, and Booker's picks would be a guess (Codex R9).
+    if (saved && !d) throw new Error('its draft isn\'t recorded, so the roster it started with can\'t be rebuilt');
+    // A draft saved by an older pool version is checked by that version's fingerprint (Codex R9: version 2 covers the whole recipe).
+    if (d && draftFingerprint(pool, d.poolVersion) !== d.fingerprint) throw new Error('this version drafts from a different pool of wrestlers, so the run can\'t be rebuilt');
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     const world = createDraftWorld(pool, picks, c);
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
-      drafted: { picks, poolVersion: DRAFT_POOL_VERSION, fingerprint: pool.fingerprint },
+      drafted: { picks, poolVersion: DRAFT_POOL_VERSION, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}) },
     };
   },
   horizon: (_scenario, now) => yearEnd(now),

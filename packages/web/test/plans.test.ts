@@ -254,5 +254,8 @@ describe('a script that slips (D135 H)', () => {
     expect(settleScripts([script()], 45, bout, [], (id) => id !== 'h', ctx)[0]).toMatchObject({ state: 'missed', settled: { why: 'H left the roster.' } });
     expect(settleScripts([script()], 46, bout, [], on, ctx)[0]).toMatchObject({ state: 'missed', settled: { why: 'B vs H wasn\'t blown off at its show.' } });
     expect(settleScripts([script()], 46, bout, [{ a: 'h', b: 'b', how: 'blowoff' }], on, ctx)[0]).toMatchObject({ state: 'completed', settled: { week: 46, why: 'B vs H was blown off, as laid out.' } });
+    // a headliner's script completes only as the main event (Codex R9)
+    expect(settleScripts([script({ headliner: true })], 46, bout, [{ a: 'h', b: 'b', how: 'blowoff' }], on, ctx)[0]).toMatchObject({ state: 'missed', settled: { why: 'B vs H was blown off, but not as the main event.' } });
+    expect(settleScripts([script({ headliner: true })], 46, bout, [{ a: 'h', b: 'b', how: 'blowoff', main: true }], on, ctx)[0]).toMatchObject({ state: 'completed' });
   });
 });

@@ -322,6 +322,8 @@ export function settleScripts(scripts: readonly FeudScript[], week: number, play
     const worked = played.some((m) => pairKey(m.a, m.b) === k);
     const miss = (why: string): FeudScript => ({ ...s, state: 'missed', settled: { week, why } });
     const gone = s.who.find((id) => !onRoster(id));
+    // A headliner's script completes only as the main event, as its plan does (Codex R9).
+    if (end?.how === 'blowoff' && week === s.end && s.headliner && !end.main) return miss(`${x} vs ${y} was blown off, but not as the main event.`);
     if (end?.how === 'blowoff') return week === s.end ? { ...s, state: 'completed', settled: { week, why: `${x} vs ${y} was blown off, as laid out.` } } : miss(`${x} vs ${y} was blown off early.`);
     if (gone) return miss(`${ctx.name(gone)} left the roster.`);
     if (week === s.end) return miss(`${x} vs ${y} wasn't blown off at its show.`);
