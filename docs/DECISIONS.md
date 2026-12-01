@@ -442,6 +442,16 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D135. A sandbox year from scratch** (the designer, 2026-12-01, revised after Codex's plan review of `3b3a999`). The plan is in `docs/SANDBOX-PLAN.md`.
+- *The mode:* a second scenario, an open-world year. A January draft for a fresh territory (fresh talent and staff; the towns and profile as generated), 52 playable weeks, a year-end review, then continue. There is no win or loss; folding ends the run.
+- *The budget:* an **opening allowance**, charged per pick by tier (star, regular, prospect). It also covers signings in the first 8 weeks, so drafting cheap and then signing a star doesn't get round it. Estimated running costs are shown apart, and the charges show on every level. The engine has no salaries (pay is a retainer plus a share of the gate), so the allowance is a game rule, not the economy.
+- *The roster:* 14 recommended, 12 lean, 10 a deliberate risk (no bench), 18 the most. The draft warns about thin cover and a one-sided roster.
+- *Feuds:* the year starts with none. They start as the engine starts them, and the planner can author any of them; a script isn't required.
+- *The year end:* a saved checkpoint (`review`, `lastReviewedYear`), with annual facts recorded as they happen and replay crossing year ends. Event dates come from the calendar, not from the scenario's end week.
+- *The scorecard:* compares the year with the promotion's previous year. Personal bests across saves come later.
+- *Deferred:* rival promotions, staff changes and naming the promotion.
+- *Order:* first a fix for script slips (a live D134 bug); then the scenario registry, save identity and checkpoint; then the engine draft and its balance harness (provisional gates: at most 2% folds, median closing cash at least $100,000, 10th-percentile lowest cash at least $25,000, median Prestige at least 90% of stock); then a thin slice from week 1 to week 53 on a fixed draft, with compact reports; then the draft screen and phone layouts.
+
 **D98. The tentpole event budget** (A1–A6a; designs D97).
 - *When:* the owner sets one December budget each autumn (A1, rec.).
 - *What it buys:* the owner splits it between **production** (match quality on the night) and **promotion** (crowd and gate) (A2).
