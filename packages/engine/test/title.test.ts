@@ -214,8 +214,8 @@ describe('the belt by ID (Codex R11)', () => {
     expect(() => tick(w, { constants: c, hooks: wrong })).toThrow(/no championship "tag-team"/);
     // a 0.19.0 belt, made before IDs, reads as the default one
     const { id: _i, division: _d, ...old } = newTitle();
-    expect(titleIdOf(old)).toBe('heavyweight');
-    expect(isTitleBout({ title: 'heavyweight' }, old)).toBe(true);
+    expect(titleIdOf(old as Championship)).toBe('heavyweight');
+    expect(isTitleBout({ title: 'heavyweight' }, old as Championship)).toBe(true);
   });
   it('an ineligible wrestler can\'t compete for it', () => {
     const card: Card = { id: 'C4-B', kind: 'big', matches: [{ id: 'M1', wrestlers: ['A', 'B'], plannedWinner: 'A', finish: 'clean', minutes: 10, title: 'heavyweight' }] };

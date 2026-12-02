@@ -66,7 +66,10 @@ async function toWeek(page) { if (await page.$('#tab-week[aria-pressed="false"]'
 async function playAheadTo(page, label = '', until = '#year-review') {
   for (let k = 0; k < 24; k++) {
     if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
-    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os, l) => (l ? os.find((o) => o.textContent.startsWith(l)) : os.at(-1)).value, label));
+    // The target week is no longer offered once the run has reached it (a pause can land on it).
+    const target = await page.$$eval('#play-target option', (os, l) => (l ? os.find((o) => o.textContent.startsWith(l)) : os.at(-1))?.value ?? null, label);
+    if (target === null) return;
+    await page.selectOption('#play-target', target);
     await page.click('#play-go');
     await page.waitForSelector(`${until}, #recap`, { timeout: 120000 });
     if (await page.$(until) && until !== '#recap') return;
@@ -3200,11 +3203,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    await page.click('#play-ahead summary');
-    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
-    await page.click('#play-go');
-    await page.waitForSelector('#recap', { timeout: 120000 });
-    const stop = await page.textContent('#recap');
+    // Play ahead from January: it pauses for a new champion (Codex R11), then stops for December's budget.
+    let stop = '';
+    for (let k = 0; k < 12; k++) {
+      if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      stop = await page.textContent('#recap');
+      if (!/is the new champion|is vacant/.test(stop)) break;
+    }
     const at40 = await page.textContent('.ticker');
     await playAheadTo(page);
     await page.waitForSelector('#year-review', { timeout: 120000 });
