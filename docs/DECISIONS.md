@@ -442,6 +442,11 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D140. The week's results screen** (the designer, 2026-12-02). After the loop, the week's results need a screen of their own before the next week's desk, with the results, the newspaper and the rest.
+- **When:** after every week the player runs by hand (Run, Delegate and run). Play ahead skips it and keeps its recap table, and any week reopens from the Books.
+- **What leads:** the morning paper's front page. The banner is a new champion, else the big show's main event, else who carried the loop. Under it come the week in a paragraph, the title news, each night's main event, and the papers that came in. Below the front page: the money, the office's review, and the night-by-night report.
+- **The desk:** the week-review block above the Office shrinks to one line, "Last week: … See the results", so the desk is about this week's decisions.
+
 **D139. The Heavyweight Championship is the men's title** (the designer, 2026-12-02, after Codex's review of the championship on `b917cf3`). Women join the bills in build 2, and a women's headline bout must not inherit the belt by accident. So the belt carries a stable ID (`heavyweight`) and a division (`men`), and one eligibility rule (`titleEligible`) serves the tick's validation, the AI booker and the page's Title tick. Characters carry no gender until build 2, so today everyone is eligible; build 2 adds the check in that one place. A women's title comes once that division can sustain repeat defenses (D138). Storage keeps one belt (`Promotion.title`), as Codex advised: bookings and events name it by ID now, and `titles[]` waits until a second belt is playable.
 
 **D138. The next three builds: a local championship, women wrestlers, a manager** (the designer, 2026-12-02, after Codex's playthrough-and-roadmap review of `da332cd`). Codex played the sandbox to year 2's first big show, plus a Hard run to week 12. It found no P1 bugs, and recommended one focused expansion: a consequence that survives the blowoff.
@@ -2606,3 +2611,15 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - **Engine:** 22 title tests (the belt by ID, `true` still read, another ID refused, eligibility, the DQ winner).
   - **Web:** 75 tests (`potential.test.ts` rewritten for the estimated headline, the better side, near/past and pace; `title.test.ts` for the booking-stage belt, IDs and the DQ lines).
   - **Browser:** new check 57; checks 48, 55 and 56 updated (Most improved; the new words); the Play ahead helper carries on past title pauses.
+
+**I163. D140 built: the week's results screen.** The simulation is unchanged.
+- *When it shows:*
+  - **Running a week:** a week the player runs (`commitWeek`) sets `Save.resultsDue` to its week. The week tab then shows `resultsScreen` in place of the desk, ahead of a due year-end review, until Continue clears it. A reload keeps it; `checkSave` keeps the field only if that week's report is in the save.
+  - **Exceptions:** Play ahead never sets it. The first-week guide's result step keeps the full review on the desk, as its coach points at it.
+- *The screen:*
+  - **The front page** (`frontPage`): the paper of the home town (`paperName`) and the week's date and edition. The banner (`frontHeadline`): "X is champion" after a crowning or a change, else the big show's main event ("X beats Y"), else who carried the loop. Then the week in a paragraph (`weekHeadline`), the title lines, each night's main event with its house, feuds ended, cancellations, and the week's sports-page clippings.
+  - **Below it:** the week's cash, gate and crowd; then **Continue to <next week>**; the office's review (`weekReview` without its headline or title lines, which the front page has); the night-by-night report; and Continue again. Focus goes to the banner.
+- *The desk:* last week is one line (`lastWeekLine`): the week, the banner, and **See the results**, which reopens the screen with "Back to this week". A broken finish still shows its alert, and its link opens the night on the results screen. The old results strip (`resultsSummary`) is gone; the night-by-night report moved to the screen.
+- *Tests:*
+  - **New check 58:** the paper after a crowning (banner, focus, title news, five nights, money, the review and the night-by-night report); a reload keeps it; Continue leads to the one-line desk; See the results reopens it; Play ahead skips it; on a phone it fits 390 px and opens on its banner.
+  - **The rest of the suite:** a shim (`shimResults`) has a check that waits for or clicks something past the screen press Continue first, as a player would. Checks of the review find its ids on the screen.

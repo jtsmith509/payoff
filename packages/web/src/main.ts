@@ -13,7 +13,7 @@ import {
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World,
 } from '@payoff/engine';
-import { renderItem } from '@payoff/media';
+import { paperName, renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -321,6 +321,8 @@ let focusDesk = false;
 /** What "Play to week…" did, shown above the desk until dismissed or the next week is run (D119 item 5). */
 interface Recap { rows: Array<{ label: string; gate: number; net: number; notes: string[] }>; stop: string }
 let recap: Recap | null = null;
+/** The player reopened last week's results screen from the desk (D140); not saved. */
+let resultsOpen = false;
 /** The Ready screen's receipt, cached for the answers it was built from. */
 let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
 
@@ -1127,6 +1129,10 @@ function commitWeek(result: TickResult): void {
   if (planStops(result)) { afterChange(); focusAfter = 'plan-ask'; save(); render(); return; }
   planAck = null;
   applyWeek(result);
+  // The week's results come first, the morning after (D140); the first-week guide shows its own result instead.
+  if (!game.guide) game.resultsDue = game.reports.at(-1)!.week;
+  resultsOpen = false;
+  if (game.resultsDue !== undefined) focusAfter = 'results-title';
   recap = null;
   afterChange();
   save();
@@ -1682,8 +1688,13 @@ function playScreen(): HTMLElement[] {
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label, icon]) =>
       h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, ic(icon), label))),
-    view !== 'week' ? viewPanel(view) : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
-      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap && !(last && step?.kind === 'decision' && step.decision.kind === 'owner') ? recapPanel(recap) : null, last ? (step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : resultsSummary(last)) : null, desk(), last ? weekReportPanel(last, false) : null, goalsPanel()),
+    view !== 'week' ? viewPanel(view)
+      // The week's results screen (D140) comes before the next week's desk, and before the year's review.
+      : last && (resultsOpen || game!.resultsDue === last.week) ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
+      : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
+      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
+        // While the first-week guide shows how it went, the full review stays on the desk; otherwise one line (D140).
+        last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : lastWeekLine(last)) : null, desk(), goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
 }
 
@@ -4587,7 +4598,7 @@ function boutReason(b: BoutWeek, f: { low: number; high: number; recommended: nu
  * office's forecast and its last visit, the pairings that told the owner something against the booker's forecast (on
  * the critic's scale, with the main reason), and two or three takeaways that point at this week's decisions.
  */
-function weekReview(r: WeekReport, recapNow: Recap | null = null): HTMLElement {
+function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headline?: boolean } = {}): HTMLElement {
   const g = game!;
   const net = r.cashAfter - r.cashBefore;
   const prev = g.reports.length >= 2 ? g.reports[g.reports.length - 2] : undefined;
@@ -4633,10 +4644,10 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null): HTMLElement {
   const misses = townRows.filter((x) => x.verdict === 'below' || x.verdict === 'above').length;
   const headline = weekHeadline(r, blind() || !fcTowns ? null : misses);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
-    h('p', { class: 'headline', id: 'week-headline' }, headline),
+    opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, headline),
     Array.isArray(r.decisions) && r.decisions.length ? h('ul', { class: 'plain decision-lines', id: 'decision-lines' }, r.decisions.map((x) => h('li', {}, x.text,
       x.go ? [' ', h('button', { class: 'link', onclick: () => openFile(x.go === 'books' ? 'books' : 'inbox') }, x.go === 'books' ? 'Open the Books' : 'Open the Inbox')] : null))) : null,
-    titleLines(r, 'title-lines'),
+    opts.headline === false ? null : titleLines(r, 'title-lines'),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     takeaways[0] ? h('p', { class: 'note lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].text, takeaways[0].go ? [' ', h('button', { class: 'link', onclick: go(takeaways[0].go.to) }, takeaways[0].go.label)] : null) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
@@ -4702,24 +4713,86 @@ function weekHeadline(r: WeekReport, misses: number | null): string {
   return say.join(' ');
 }
 
-/** Last week at a glance, one strip above the desk (D119 item 9, D121): net, seats, gate, the best match; then what went wrong. */
-function resultsSummary(r: WeekReport): HTMLElement {
+// ---- the week's results screen (D140) -------------------------------------------------------------------------------
+
+/** The front page's banner headline: a new champion, else the big show's main event, else who carried the loop. */
+function frontHeadline(r: WeekReport): string {
+  const crowned = (r.title ?? []).map((t) => /^(.+?) (?:won the vacant|beat .+ and won)/.exec(t)?.[1]).find((x) => x);
+  if (crowned) return `${crowned} is champion`;
+  const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
+  if (main) return main.winner === null ? `No decision at ${big!.town}` : `${main.winner} beats ${main.winner === main.a ? main.b : main.a}`;
+  const mains = r.nights.filter((n) => n.kind === 'loop').map((n) => n.matches.at(-1)).filter((m): m is NonNullable<typeof m> => !!m);
+  const wins = new Map<string, number>();
+  for (const m of mains) if (m.winner) wins.set(m.winner, (wins.get(m.winner) ?? 0) + 1);
+  const top = [...wins].sort((a, b) => b[1] - a[1])[0];
+  return top ? `${top[0]} tops the loop` : 'Wrestling on the loop';
+}
+/** How many loop towns missed the office's crowd estimate, as the week's review counts them (null: none to judge, or Hard). */
+function forecastMisses(r: WeekReport): number | null {
+  const fc = r.forecast?.towns;
+  if (blind() || !fc) return null;
+  return r.nights.filter((n) => n.kind === 'loop').filter((n) => { const f = fc[n.town]; return !!f && (n.attendance < f.low || (!f.floorOnly && n.attendance > f.high)); }).length;
+}
+/** The morning-after front page (D140): the banner, the week in a paragraph, the title news, each night's main event, and the papers that came in. */
+function frontPage(r: WeekReport): HTMLElement {
+  const home = game!.world.towns[0]?.name ?? 'Harbor City';
+  const cal = calendarWeek(r.week);
+  const big = r.nights.find((n) => n.kind !== 'loop');
+  const papers = r.items.filter((it) => it.channel === 'sports_page');
+  const house = (n: WeekReport['nights'][number]) => (n.attendance >= n.capacity ? 'a full house' : `${n.attendance.toLocaleString('en-US')} of ${n.capacity.toLocaleString('en-US')}`);
+  const mainLine = (n: WeekReport['nights'][number]) => {
+    const m = n.matches.at(-1);
+    if (!m) return `${n.day} · ${n.town}: no matches.`;
+    const how = m.winner === null ? `${m.a} and ${m.b} went to no contest` : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}, ${FINISH_WORDS[m.finish] ?? m.finish}`;
+    return `${n.day} · ${n.town}${n.kind === 'tentpole' ? ` · ${classic()}` : n.kind !== 'loop' ? ' · big show' : ''}: ${how}${m.blowoff ? ', ending their feud' : ''}, before ${house(n)}.`;
+  };
+  return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
+    h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${cal.monthName}, year ${cal.year}, week ${cal.weekOfYear} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
+    h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
+    h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))),
+    titleLines(r, 'title-lines'),
+    h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
+      h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
+        h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, r.nights.map((n) => h('li', {}, mainLine(n)))),
+        r.feudsEnded.length ? h('p', { class: 'note' }, r.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'was blown off' : 'is over: they stopped working together'}`).join('; '), '.') : null,
+        r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null),
+      papers.length ? h('section', { class: 'fp-col', 'aria-label': 'From the papers' }, h('h3', { class: 'fp-kicker' }, 'From the papers'),
+        papers.slice(0, 4).map((it) => h('div', { class: 'item clip sports_page' }, h('div', { class: 'mast' }, ic('newspaper', 13), it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)))) : null));
+}
+/** Leave the results for the week ahead. */
+function continueFromResults(): void {
+  if (!game) return;
+  delete game.resultsDue;
+  resultsOpen = false;
+  focusDesk = true;
+  save();
+  render();
+  window.scrollTo({ top: 0 });
+}
+/** The week's results screen (D140): the front page, then the office's review, the night-by-night report and the money. */
+function resultsScreen(r: WeekReport): HTMLElement {
   const net = r.cashAfter - r.cashBefore;
-  const att = r.nights.reduce((x, n) => x + n.attendance, 0), cap = r.nights.reduce((x, n) => x + n.capacity, 0);
-  const all = r.nights.flatMap((n) => n.matches.map((m) => ({ n, m })));
-  const best = all.filter((x) => x.m.critic !== null).sort((x, y) => (y.m.critic ?? 0) - (x.m.critic ?? 0))[0];
-  const broken = all.filter((x) => x.m.broken);
-  return h('section', { class: 'summary', id: 'results-summary', 'aria-label': 'Last week\'s results' },
-    h('div', { class: 'strip' },
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, 'Last week'), h('b', {}, r.label.replace(/^Year \d+ · /, ''))),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('seats'), 'Seats'), h('b', {}, `${att.toLocaleString('en-US')} / ${cap.toLocaleString('en-US')}`)),
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0)))),
-      best ? h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('star'), 'Best'), h('span', {}, `${best.m.a} vs ${best.m.b}`), h('span', { class: 'stars' }, starText(best.m.critic)), h('span', { class: 'note' }, `critic · ${best.n.day}`)) : null),
-    broken.map((x) => h('p', { class: 'msg bad' }, ic('alert'), h('b', {}, 'Broken finish: '), h('button', { class: 'link', onclick: () => showNight(nightId(r, x.n.day)) }, `${x.n.day} in ${x.n.town}, ${x.m.a} vs ${x.m.b}`), '. You decide what to do about it this week.')),
-    titleLines(r, 'summary-title-lines'),
-    r.feudsEnded.length ? h('p', { class: 'note' }, r.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'was blown off' : 'ended (they stopped working together)'}`).join('; '), '.') : null,
-    r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null);
+  const memos = r.items.filter((it) => it.channel !== 'sports_page').length;
+  const nextLabel = weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, '');
+  const foot = (id: string) => h('div', { class: 'row results-foot' },
+    h('button', { class: 'primary', id, onclick: continueFromResults }, resultsOpen && game!.resultsDue !== r.week ? 'Back to this week' : `Continue to ${nextLabel}`, ic('forward')),
+    h('button', { class: 'link', onclick: () => openFile('books') }, 'Open the Books'),
+    memos ? h('button', { class: 'link', onclick: () => openFile('inbox') }, `${memos} item${memos === 1 ? '' : 's'} in the Inbox`) : null);
+  return h('section', { class: 'results-screen stack', id: 'results-screen' },
+    frontPage(r),
+    h('p', { class: 'num results-money', id: 'results-money' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`),
+      ` · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))} · ${r.nights.reduce((x, n) => x + n.attendance, 0).toLocaleString('en-US')} through the doors`),
+    foot('results-continue'),
+    weekReview(r, null, { headline: false }),
+    weekReportPanel(r, false),
+    foot('results-continue-end'));
+}
+/** Last week in one line above the desk (D140), with the way back to its results; a broken finish still says so. */
+function lastWeekLine(r: WeekReport): HTMLElement {
+  const broken = r.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => ({ n, m })));
+  return h('section', { class: 'last-week-line', id: 'last-week-line', 'aria-label': 'Last week' },
+    h('p', {}, h('b', {}, `${r.label.replace(/^Year \d+ · /, '')}: `), frontHeadline(r), '. ', h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, 'See the results')),
+    broken.map((x) => h('p', { class: 'msg bad' }, ic('alert'), h('b', {}, 'Broken finish: '), h('button', { class: 'link', onclick: () => { resultsOpen = true; render(); showNight(nightId(r, x.n.day)); } }, `${x.n.day} in ${x.n.town}, ${x.m.a} vs ${x.m.b}`), '. You decide what to do about it this week.')));
 }
 
 /** The week's championship news (D138), a line each. */
