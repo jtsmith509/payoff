@@ -42,7 +42,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
  * or clicks something past it reads the results and presses Continue first, as a player would; a check about the
  * results themselves (their ids below) finds them on the screen.
  */
-const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|title-lines|results-|front-page|fp-|see-results|recap)|\.verdict|#year-review/;
+// The finale and the year's review come after the last paper (Codex R12), so waiting for them reads the paper first.
+const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|title-lines|results-|front-page|fp-|see-results|recap)/;
 function shimResults(page) {
   const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
   const $ = page.$.bind(page);
@@ -3498,7 +3499,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#delegate-run');
     await page.waitForSelector('#results-screen', { timeout: 120000 });
     const label = await page.textContent('#results-continue');
-    const noVerdictYet = !(await page.$('.verdict'));
+    const noVerdictYet = (await page.$$('.verdict')).length === 0; // $$ reads without the results shim
     await page.click('#results-continue');
     await page.waitForSelector('.verdict', { timeout: 60000 });
     check(/See the season's verdict/.test(label) && noVerdictYet && errors.length === 0, `Road to December's last week shows its paper before the verdict, its button saying so (${label.trim()})`);
