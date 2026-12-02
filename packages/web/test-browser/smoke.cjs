@@ -37,11 +37,29 @@ function serve() {
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
 
+/**
+ * The week's results screen (D140) comes between a week run by hand and the next week's Office. A check that waits for
+ * or clicks something past it reads the results and presses Continue first, as a player would; a check about the
+ * results themselves (their ids below) finds them on the screen.
+ */
+const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|title-lines|results-|front-page|fp-|see-results|recap)|\.verdict|#year-review/;
+function shimResults(page) {
+  const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
+  const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await page.$('#results-continue')) && !(await page.$(sel));
+  page.waitForSelector = async (sel, opts = {}) => {
+    if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
+    await wfs(`${sel}, #results-continue`, opts);
+    if (await past(sel)) await click('#results-continue');
+    return wfs(sel, opts);
+  };
+  page.click = async (sel, opts) => { if (sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return click(sel, opts); };
+  return page;
+}
 async function fresh(browser, init, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a newcomer.
   if (init) await ctx.addInitScript(init);
-  const page = await ctx.newPage();
+  const page = shimResults(await ctx.newPage());
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   // Anything the site's content policy blocks counts as an error in every check (I147).
@@ -453,7 +471,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // run runs the week, and Play ahead lands on week 51's first decision with a recap.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await ctx.newPage();
+    const page = shimResults(await ctx.newPage());
     await page.goto(PAGE);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -555,7 +573,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // choices, focus after navigation, Continue from a mid-decision save, and asking before a new run replaces it.
   for (const scheme of ['light', 'dark']) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
-    const page = await ctx.newPage();
+    const page = shimResults(await ctx.newPage());
     const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(PAGE);
     await page.waitForSelector('#new-game');
@@ -3246,7 +3264,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 9. On a phone, approving the card brings the next decision's heading into view.
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await ctx.newPage();
+    const page = shimResults(await ctx.newPage());
     await page.goto(PAGE);
     await toCards(page);
     await page.click('#approve-cards');
@@ -3395,6 +3413,64 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(Object.keys(seen).length >= 8 && Object.keys(seen).every((k) => /^C\d+$/.test(k)) && !bigText.includes(`${champName} defends`) && /For the vacant Heavyweight Championship/.test(bigText)
       && enabled > 1 && stillTitled && /A DQ leaves the title vacant/.test(dqNote) && errors.length === 0,
       `released champion ${champName} leaves Saturday's belt vacant on Cards: ${enabled} Title ticks open, an edit keeps the mark, and a DQ says it leaves the title vacant`);
+    await ctx.close();
+  }
+
+  // 58. D140: the week's results screen. A week run by hand opens on the morning paper: the banner (a new champion
+  // here), the week in a paragraph, the title news, each night's main event, the money, the review and the night-by-
+  // night report, with Continue to the next week. A reload keeps it until Continue. The desk then shows last week in one
+  // line, with the way back to its results. Play ahead skips the screen.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    const skipped = !(await page.$('#results-screen'));
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    const banner = await page.textContent('#results-title');
+    const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
+    const nights = await page.$$eval('#fp-nights li', (ls) => ls.length);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const kept = await page.textContent('#results-title');
+    await page.click('#results-continue');
+    await page.waitForSelector('#last-week-line');
+    const line = await page.textContent('#last-week-line');
+    const office = !!(await page.$('#confirm-owner'));
+    await page.click('#see-results');
+    await page.waitForSelector('#results-screen');
+    const back = await page.textContent('#results-continue');
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner');
+    check(skipped && /is champion$/i.test(banner.trim()) && focused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === 5
+      && /Continue to Feb, week 1/.test(screen) && /night by night/i.test(screen) && /Cash \$/.test(screen) && kept === banner && /is champion\. See the results/.test(line) && office
+      && /Back to this week/.test(back) && errors.length === 0,
+      `a week run by hand opens on the morning paper ("${banner.trim()}"), kept by a reload until Continue; the desk keeps one line back to it; Play ahead skips it`);
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = shimResults(await ctx.newPage());
+    await page.goto(PAGE);
+    await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); });
+    await page.reload();
+    await toCards(page);
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+    const box = await page.$eval('#results-title', (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: window.innerHeight }; });
+    check(wide <= 390 && box.top >= -1 && box.bottom <= box.h, `on a phone the results screen fits the width and opens on its banner (${wide}, ${JSON.stringify(box)})`);
     await ctx.close();
   }
 
