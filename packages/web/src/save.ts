@@ -29,7 +29,7 @@ export interface WeekLog {
   /** The running scripts in force that week, logged when they changed (Codex R9). */
   scripts?: FeudScript[];
 }
-export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3). */ mine?: { week: number; ids: string[] }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
+export interface Save { v: 2; engine: string; /** Fixed for the run; absent on older saves (standard). */ difficulty?: Difficulty; /** Each played week's decisions, oldest first (D132 K1); absent on saves made before it. */ log?: WeekLog[]; /** The first-week guide's place, while it runs (D132 K2). */ guide?: { step: GuideStep }; /** The owner's pinned plans (D132 K3). */ plans?: Plan[]; /** Feuds laid out week by week (D134 M2). */ scripts?: FeudScript[]; /** This week's bouts that are the owner's, not the booker's (D133 L3). */ mine?: { week: number; ids: string[] }; /** Set when the run was rebuilt by replaying its log on a newer version (D132 K1); `seen` once the player was told. */ rebuilt?: { from: string; fallbacks: number; seen?: boolean; /** This week's decisions kept through the upgrade (Codex R13). */ kept?: number; /** Keys of this week's decisions the player must make again. */ reentry?: string[] }; world: World; scenario: ScenarioState; answers: WeekAnswers; answersWeek: number; reports: WeekReport[]; verdict: ScenarioVerdict | null; draft: Draft | null; build?: SavedBuild ; /** The forecasts the player saw for this week, kept as decisions are made (I126). */ forecast?: { week: number; value: WeekForecast };
   /** This year's facts so far (D135 S1), recorded as each week commits. */
   year?: YearFacts;
   /** Closed years, oldest first (D135 S1): the year-end checkpoints. */
@@ -220,6 +220,8 @@ export interface SaveInfo {
   promotion: string | null; scenarioId: string | null; territory: number | null; difficulty: Difficulty;
   /** The year and the week of the year the save is at (the next week to play), or null. */
   year: number | null; week: number | null; engine: string | null; finished: boolean;
+  /** A finished run whose last week's paper hasn't been read (Codex R13): Continue still offers it. */
+  paperDue: boolean;
   /** Where in the week it was saved (D133): "At the Office", "Office done", "Cards approved", "Classic finished". */
   stage: string | null;
   /** The name it was exported under, if any (D133: a branch keeps its name across export and import). */
@@ -239,6 +241,8 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   const sc = isObj(r.scenario) ? r.scenario : {};
   const difficulty: Difficulty = r.difficulty === 'easy' || r.difficulty === 'hard' ? r.difficulty : 'standard';
   const finished = isObj(r.verdict);
+  const lastReport = Array.isArray(r.reports) ? r.reports.at(-1) as unknown : undefined;
+  const paperDue = finished && isInt(r.resultsDue) && isObj(lastReport) && lastReport.week === r.resultsDue;
   // A closed year whose review the player hasn't read yet (Codex R9): the save sits at that checkpoint, not in the next week.
   const lastReview = validReviews(r.reviews) ? (r.reviews as YearReview[]).at(-1) : undefined;
   const reviewPending = !finished && lastReview !== undefined && lastReview.year > (isInt(r.lastReviewedYear) ? r.lastReviewedYear as number : 0);
@@ -247,11 +251,11 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   let week: number | null = null, year: number | null = null;
   if (wk !== null) { try { const c = when(finished || reviewPending ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
-  const stage = reviewPending ? `Year ${lastReview!.year} review pending` : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
+  const stage = reviewPending ? `Year ${lastReview!.year} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
-    difficulty, year, week, engine: isStr(r.engine) ? r.engine : null, finished,
+    difficulty, year, week, engine: isStr(r.engine) ? r.engine : null, finished, paperDue,
   };
   // Anything without a save's shape isn't one, whatever its version says (Codex, I141).
   if (r.v !== 2 || !isObj(r.world) || !isObj(r.scenario) || base.territory === null || wk === null || !isStr(r.engine)) return { ...base, status: 'damaged', reason: 'it isn\'t a Payoff save' };

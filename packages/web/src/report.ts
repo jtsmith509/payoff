@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { calendarWeek, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { calendarWeek, deliveredByStartOf, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 import { titleLine } from './title';
 
@@ -97,7 +97,9 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   });
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
   const budget = r.events.find((e) => e.type === 'event_budget');
-  const items = after.inbox.filter((it) => it.deliveredWeek === r.summary.calendar.week && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
+  // The week's mail: what arrived during it, and what's on the desk the next morning (a Saturday's clipping, Codex R13).
+  const wk = r.summary.calendar.week;
+  const items = after.inbox.filter((it) => deliveredByStartOf(it, wk + 1) && !deliveredByStartOf(it, wk) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
   const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
     .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
   const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);

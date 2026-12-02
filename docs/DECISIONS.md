@@ -442,6 +442,32 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D142. Build 2's plan, and its three open questions** (the designer, 2026-12-02, after Codex's review of `e2bc0b8`, which turned D141 into a plan of three review cycles). Each answer took Codex's recommendation.
+- *The draft steers toward four women:* any legal roster is allowed, but the draft recommends four women and warns below that. It shows how many legal bouts the roster can make, and its injury cover.
+- *Replacements:* in the mixed setup, a small deterministic stream of women prospects arrives through ordinary free agency, so the division recovers by normal hiring when undrafted talent leaves or injuries thin it.
+- *Targeted promos stay within a division:* a promo can never start a feud that can't be booked. Ordinary promos, and feud promos within a division, are enough to test the loop. Relationships across divisions are kept for other systems.
+- *Codex's plan, in order (one review cycle each):*
+  1. **A versioned draft and a division that lasts:**
+     - an authored booking division on characters, with original billed names, stable IDs and names unique across the territory;
+     - try 22 men and six women in today's 28-person pool: four women signable with usable opponents, and a viable men's roster, inside the same $35,000 allowance, with talent at several prices and abilities;
+     - `SANDBOX.start` selects the saved generator before it checks the recipe, and the fingerprint adds the division and the recipe's version;
+     - the warm-up's reference roster can build legal programs in both divisions before opening Star Power is set; the tier charges stay shared, and what the pool actually costs is checked.
+  2. **One pair rule from planning to bell time:**
+     - one same-division rule in the owner's picker, the AI's pairing search, running-program selection, the feud planner, scripts, lineup edits, swaps, locked-bout completion, the committed card's validation and nightly substitutions;
+     - heat and match quality stay per pair;
+     - cards are sized by the legal pairs the roster can form (five men and three women make three bouts; six and two make four), in the draft's warnings, card sizes, the booker's fallback and the AI's hiring and releases;
+     - after a substitution, the pair and the belt's eligibility are checked again. A women's main event can share a card with the vacant men's title on an eligible undercard bout; with no eligible bout, the belt stays vacant.
+  3. **Mixed bills on the page, and delegation measured:**
+     - division shown in the draft, the Roster and Free Agents; legal opponents shown in the builder, and an excluded pairing explained when it's tried;
+     - both divisions in one running order, with the same gate, heat, match quality and pay;
+     - the booker proposes the strongest eligible programs for each slot.
+- *The gates:*
+  - **Correctness:** zero illegal proposed, committed or effective bouts, false shortage rejections, or ineligible title outcomes, in fixtures and paired runs. Covers 5+3, 6+2, a legal four-bout fallback, injuries, locked bouts, scripts, delegation and both vacant-title cases.
+  - **Replay:** zero mismatches for pinned legacy fixtures. The new draft, an edited card, a substitution and a completed mixed season round-trip. Road to December and the old sandbox recipe keep their results.
+  - **Economics:** 200 paired seeds × 52 weeks across draft strategies, holding the Booker's picks gates: at most 2% folds, a median closing cash of at least $100,000, a 10th-percentile low cash of at least $25,000, and a median organization Prestige at least 90% of paired stock. Emergency cards and cancellations are reported by cause.
+  - **Delegated visibility (provisional targets):** among runs with at least two available women for at least 40 weeks, 90% book a women's Saturday main or semi and 75% complete a women's blowoff in year 1. Runs that fail the availability condition are counted. A miss is diagnosed as depth, affordability or the AI's ranking before any booking quota is considered.
+- *The first playtest asks:* can a player draft a woman to build around, get her into a Saturday main event, and still have a credible next opponent afterward? That's the evidence wanted before a women's championship.
+
 **D141. Build 2's shape: women's singles on mixed bills** (the designer, 2026-12-02, after Codex's review of `d79fb05`, which scoped the smallest build 2). Each decision below took Codex's recommendation.
 - *Where they debut:* one sandbox setup. A year from scratch drafts from a versioned pool that includes women: enough across roles, tiers and ability for at least four signable and two alternates, so two can sustain a program and another can step in. Old draft recipes and IDs replay as they were. Road to December is unchanged.
 - *Which bouts are legal:* division singles on mixed bills. Women wrestle women and men wrestle men, on the same cards, and a women's bout can be the main event. One pair rule serves the owner's picker, the AI booker, scripts, edits and nightly substitutions. Codex's note stands: substitutions happen after the card is validated, so a replacement must pass the pair rule, and title eligibility is rechecked on the effective pairing.
@@ -2661,3 +2687,16 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - **Browser:**
     - **Check 58:** now checks the money and Continue by the headline, the folded loop, the desk line's net, and the focus after a reload.
     - **New check 59, without the results shim:** Road to December's last week shows its paper before the verdict, the sandbox's week 52 paper leads to the review, and a paper's Ticket price link lands on the price.
+
+**I165. Codex's review of the paper's fixes (on `e2bc0b8`), fixed.** Codex's verdict: ready for testers after three fixes. It found no P1. The simulation is unchanged (engine 0.19.2), so the calibration and draft reports stand.
+- *P2. An upgrade cleared the week's confirmed decisions.* A rebuild replayed the log and started the current week afresh, so an Office already confirmed, or a card build in progress, was lost. The rebuild now brings this week's answers, draft and card build with it, when the replay reaches the same week. Each answer is checked by stepping the week: one the new version rejects is dropped, and the resume notice names what to make again ("Make again for this week: the cards"). Otherwise it says "This week's decisions came with it." (`rebuildSave`, `Save.rebuilt.kept` and `reentry`).
+- *P2. A finished run's unread final paper had no Continue.* The title offered Continue only for a run in play, so a reload on the final paper left it reachable only through Load Game. A finished save whose last paper is unread is now offered as "Read the final paper", described as "Final paper unread" (`SaveInfo.paperDue`). Starting a new scenario still asks before replacing only a run in play.
+- *P2. A Saturday's clippings arrived a week late.* A clipping from the last night of the week is delivered at the start of the next, so the report for the week it happened left it out, and the next week's report carried it. A week's report now holds what arrived during the week and what's on the desk the next morning, so a crowning is in its own week's paper. The Inbox also shows this morning's mail that an older report left out, each item once (`weekReport`, `inboxFile`).
+- *P3:*
+  - **Old reports' DQ line:** `legacyDqLine` (now in `title.ts`) reads only Saturday's or the Classic's bout, where a title is at stake. Where the pair also met on a loop night, or the result can't settle it, the line names the champion who kept the title and no winner.
+  - **Most improved:** the review showed a start figure the booker never held (his estimate now minus the true gain). It now shows who, the booker's grade for him now, and the bouts ("…: now B−, over 22 bouts"). Old reviews keep their `from`, unused.
+  - **Ticket price:** the paper's link to the price shows only when the Office comes next. It's not offered on the final paper, before a year's review, at a refusal or broken-finish call, or once the Office is done.
+- *D142:* the designer's answers to Codex's three build 2 questions, and Codex's plan and gates.
+- *Tests:*
+  - **Unit:** the save list's `paperDue` (finished and the last paper only); a title change's clipping in its own week's report and in no other, with no item shown twice across the year; the legacy DQ line for a loop-night meeting.
+  - **Browser, new check 60:** an upgrade keeps the confirmed Office and says so; a finished run with its final paper unread is offered on the title, opens on the paper, and has no Ticket price link; a Saturday crowning's clipping is in that week's paper and once in the next morning's Inbox.

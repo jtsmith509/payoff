@@ -3540,6 +3540,80 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 60. Codex R13. An upgrade keeps the week's confirmed decisions; a finished run whose final paper is unread is still
+  // offered on the title ("Read the final paper"), and the paper has no Ticket price link (nothing follows it); a
+  // Saturday crowning's clipping is in that week's paper and Inbox, once.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#run-booker, #approve-run, #confirm-owner', { timeout: 60000 });
+    const atCards = !(await page.$('#confirm-owner'));
+    const app = await page.textContent('#app');
+    check(atCards && /rebuilt on this version/.test(app) && /This week's decisions came with it/.test(app) && errors.length === 0,
+      `an upgrade keeps the Office's confirmed decisions for the week and says so (${atCards ? 'on the cards' : 'back at the Office'})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playAheadTo(page, 'Week 51', '#recap');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    // a thin house on the final paper, so the price takeaway shows: it mustn't offer the Office's price
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const n = s.reports.at(-1).nights.find((x) => x.kind === 'loop' && x.capacity > 0); n.attendance = 1; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#continue', { timeout: 30000 });
+    const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
+    await page.click('#continue');
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const takeaway = /The price is yours to weigh/.test(await page.textContent('#results-screen'));
+    const links = (await page.$$('#results-screen button.link:text-is("Ticket price")')).length;
+    const onward = await page.textContent('#results-continue');
+    await page.click('#results-continue');
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    check(/Read the final paper/.test(label) && /Final paper unread/.test(detail) && /See the season's verdict/.test(onward) && takeaway && links === 0 && errors.length === 0,
+      `a finished run with its final paper unread is offered on the title and opens on it, with no Ticket price link (${label.trim()}; ${detail.trim().slice(0, 80)}; takeaway ${takeaway})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    const front = await page.textContent('#front-page');
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const inbox = await viewText(page, 'inbox');
+    const times = (inbox.match(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/g) ?? []).length;
+    check(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/.test(front) && times === 1 && errors.length === 0,
+      `a Saturday crowning's clipping is in that week's paper and in the Inbox the next morning, once (${times} in the Inbox)`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

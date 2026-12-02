@@ -3,7 +3,7 @@
  * DOM or storage. The engine's rules decide what counts; this only keeps the owner's cards legal and words the results.
  */
 import { isTitleBout, titleIdOf, type BookerView, type Card, type Championship, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
-import { nameIn, townIn } from './report';
+import { nameIn, townIn, type WeekReport } from './report';
 
 /** The promotion's title, if it has one. */
 export const titleOf = (w: World | null | undefined): Championship | undefined => w?.promotion?.title;
@@ -88,3 +88,18 @@ const Cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The reigns that began in absolute weeks [from, to]. */
 export const reignsWon = (t: Championship | undefined, from: number, to: number) => (t?.lineage ?? []).filter((r) => r.won >= from && r.won <= to);
+
+/**
+ * 0.19.0 wrote every title DQ as the challenger's win (Codex R11), and its reports kept that sentence. Where the week's
+ * own result shows the champion won the DQ, say so; where it can't tell, don't name a winner (Codex R12).
+ */
+export function legacyDqLine(r: WeekReport, line: string): string {
+  const m = /^(.+?) won by disqualification( in [^,]+)?, but a title doesn't change hands on a DQ: (.+?) is still champion\.$/.exec(line);
+  if (!m) return line;
+  const [, challenger, where = '', holder] = m;
+  // Title bouts are Saturday's or the Classic's, never a loop night's (Codex R13): the pair may have met on both.
+  const bouts = r.nights.filter((n) => n.kind !== 'loop').flatMap((n) => n.matches).filter((x) => x.finish === 'dq' && [x.a, x.b].includes(challenger!) && [x.a, x.b].includes(holder!));
+  if (bouts.length && bouts.every((x) => x.winner === holder)) return `${holder} kept the championship, beating ${challenger} by disqualification${where}.`;
+  if (bouts.length && bouts.every((x) => x.winner === challenger)) return line;
+  return `${holder} vs ${challenger}${where} ended in a disqualification, and a title doesn't change hands on a DQ: ${holder} is still champion.`;
+}

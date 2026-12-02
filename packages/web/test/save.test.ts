@@ -140,7 +140,17 @@ describe('save info for Load Game (D132 K1)', () => {
   });
   it('a finished run shows the week it finished, not the week after (Codex, I141)', () => {
     const f = whole(); f.world.week = 51; f.verdict = { finished: true, won: true, goals: [] };
-    expect(saveInfo(f, id, woy)).toMatchObject({ finished: true, week: 51 });
+    expect(saveInfo(f, id, woy)).toMatchObject({ finished: true, week: 51, paperDue: false });
+  });
+  it('a finished run whose final paper is unread says so, and only for the last week\'s paper (Codex R13)', () => {
+    const f = whole(); f.world.week = 51; f.verdict = { finished: true, won: true, goals: [] };
+    f.reports = [{ week: 50 }, { week: 51 }];
+    f.resultsDue = 51;
+    expect(saveInfo(f, id, woy)).toMatchObject({ finished: true, paperDue: true, stage: 'Final paper unread' });
+    f.resultsDue = 50;
+    expect(saveInfo(f, id, woy).paperDue).toBe(false);
+    const g = whole(); g.reports = [{ week: g.world.week }]; g.resultsDue = g.world.week;
+    expect(saveInfo(g, id, woy).paperDue).toBe(false);
   });
   it('plans about wrestlers the world doesn\'t know are dropped on load (Codex, I141)', () => {
     const r = whole();
