@@ -442,6 +442,23 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D137. Potential: a headline grade and a progress rating** (the designer, 2026-12-02). To be built after Codex's playthrough-and-roadmap reply, in the first milestone that follows. Every wrestler shows two estimates, never the hidden truth:
+- *Potential:* a letter grade for how good he can become. It's his estimated peak on the draft's card-rank scale (Ring, Talk, Look and his better side), the same scale as the grade beside it.
+- *Progress:* 0–100, how close he is to that potential. It's his current headline score as a share of his estimated peak; 100 means at his peak. The two read as a pair:
+  - high potential, far from it: a project worth investing in;
+  - high potential, nearly there: a star now;
+  - low potential, nearly there: a finished journeyman;
+  - low potential, far from it: filler.
+- *By difficulty:*
+  - **Easy:** the likeliest value (Potential B, Progress 72).
+  - **Normal:** a range that narrows as the booker watches him work (B− to A−, 60–80).
+  - **Hard:** the potential's letter and progress in words: raw, developing, nearly there, at his peak.
+- *Decline:* from 32 a wrestler's ring ceiling falls (spec §2), so a veteran can end up above his shrinking peak. Progress caps at 100 and he is labelled "past his peak", never over 100.
+- *Pace:* not in the number. His file adds a word on how fast he develops ("develops quickly", "slow learner"), from Work Ethic, age and career matches (spec §6.1).
+- *How it moves:* only when the read sharpens (more of his work seen) or the truth changes (age). Never because a prediction proved right (backlog 4: checking a scout against hidden ceilings would leak them).
+- *The engine:* hidden ceilings already exist on every grade (spec §1.4). Estimating them is new, the "ceiling inference" the spec left for M1b. It reuses the grade estimates' error model (spec §1.6): a persistent error per observer, shrinking with matches seen. The booker's Talent Evaluation drives it for now; scouting staff can sharpen it later.
+- *Where it shows:* the draft table, free agents, the Roster tab (sortable columns), the wrestler's file, and the year review ("biggest climber"). It's what a goal such as "build a successor to your top draw" would measure.
+
 **D136. Testers before ambitions** (the designer, 2026-12-01, after Codex's review of the built sandbox). Codex suggested optional ambitions: one for the next quarter, offered at a big show, and one for the next year, chosen at the review, with progress shown at each big show. The designer chose to put the current draft and the first eight weeks in front of testers first. The playtest's question, as Codex framed it: do testers set themselves a new goal after their first payoff, and does it make them want to continue into year 2? Ambitions get designed from what they do.
 
 **D135. A sandbox year from scratch** (the designer, 2026-12-01, revised after Codex's plan review of `3b3a999`). The plan is in `docs/SANDBOX-PLAN.md`.
