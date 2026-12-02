@@ -13,12 +13,12 @@ import {
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
 } from '@payoff/engine';
-import { paperName, renderItem } from '@payoff/media';
+import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Draft, type SavedBuild, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
-import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, setTitleBout, titleOf, withTitleMatch } from './title';
+import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
@@ -476,8 +476,9 @@ function recordGrowth(g: Save, world: World): void {
  * The year's most improved (Codex R11, R12): the roster wrestler whose headline (better side, so a turn alone earns
  * nothing) rose most since his baseline, among those who worked at least IMPROVED_MIN_BOUTS bouts since. Two estimates
  * taken at different points don't compare (their error narrows as he's seen, so a sharper read would look like growth),
- * so the change is measured on his headline as it truly stands at both ends; it's shown against the booker's estimate
- * now, the figure the Roster shows. None if nobody rose a point.
+ * so the change is measured on his headline as it truly stands at both ends. It's shown as the booker's grade now (the
+ * Roster's figure) and the bouts, with no start: no figure the booker ever held measures the rise (Codex R13). None if
+ * nobody rose a point.
  */
 function improvedOf(g: Save, world: World): YearImproved | undefined {
   const growth = g.year?.growthTrue;
@@ -489,7 +490,7 @@ function improvedOf(g: Save, world: World): YearImproved | undefined {
     const bouts = (seen[id] ?? 0) - base[1], gain = Math.round((trueHeadline(w) - base[0]) * 10) / 10;
     return bouts >= IMPROVED_MIN_BOUTS ? [{ id, gain, to: Math.round(est * 10) / 10, bouts }] : [];
   }).sort((a, b) => b.gain - a.gain || (a.id < b.id ? -1 : 1))[0];
-  return best && best.gain >= 1 ? { name: nameIn(world, best.id), from: Math.round((best.to - best.gain) * 10) / 10, to: best.to, bouts: best.bouts } : undefined;
+  return best && best.gain >= 1 ? { name: nameIn(world, best.id), to: best.to, bouts: best.bouts } : undefined;
 }
 /** Potential as a table shows it: the grade, and progress after it ("B− · 72", "C+ to B · 60–80", "B− · developing"). */
 const potCell = (p: Potential | null, d: Difficulty = level()) => {
@@ -668,7 +669,24 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
     const seen = Number.isInteger(raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear as number } : {};
     // An unread paper stays unread, if it's the last week the replay reached (Codex R12).
     const due = Number.isInteger(raw.resultsDue) && game.reports.at(-1)?.week === raw.resultsDue ? { resultsDue: raw.resultsDue as number } : {};
-    const out: Save = { ...game, ...seen, ...due, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks } };
+    // This week's decisions, made before the upgrade, come with it where this version still takes them (Codex R13): each
+    // one it turns away is named for the player to make again. A draft and a card being built for this week come too.
+    const thisWeek = game.world.week + 1, reentry: string[] = [];
+    let answers: WeekAnswers = {};
+    if (!game.verdict && raw.answersWeek === thisWeek && raw.answers && typeof raw.answers === 'object') {
+      answers = structuredClone(raw.answers) as WeekAnswers;
+      for (let k = 0; k < 12; k++) {
+        const st = stepWeek(game.world, C, answers);
+        if (st.kind === 'invalid') { reentry.push(st.key); answers = dropAnswer(answers, st.key); continue; }
+        if (st.kind === 'error') { reentry.push(...Object.keys(answers)); answers = {}; }
+        break;
+      }
+    }
+    // What came through: the Office and cards answers, and each refusal or broken-finish answer (not an emptied map).
+    const kept = Number(!!answers.owner) + Number(!!answers.cards) + Object.keys(answers.refusals ?? {}).length + Object.keys(answers.recoveries ?? {}).length;
+    const draft = raw.draft && typeof raw.draft === 'object' && (raw.draft as { week?: unknown }).week === thisWeek ? { draft: raw.draft as Draft } : {};
+    const build = raw.build && typeof raw.build === 'object' && (raw.build as { week?: unknown }).week === thisWeek ? { build: raw.build as SavedBuild } : {};
+    const out: Save = { ...game, ...seen, ...due, answers, answersWeek: thisWeek, ...draft, ...build, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry } : {}) } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -678,12 +696,14 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
   }
 }
 
+/** A decision the player must make again after an upgrade, in words. */
+const reentryWord = (key: string) => (key === 'owner' ? 'the office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'a refusal answer' : 'a broken-finish answer');
 /** Resume a save; if anything in it breaks the first screen, turn it away and go back to the picker (I111). */
 function resume(saved: Save & { dropped?: Dropped }): void {
   try {
     resetViews();
     if (saved.dropped) startNotice = droppedNotice(saved.dropped);
-    if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); saved.rebuilt.seen = true; }
+    if (saved.rebuilt && !saved.rebuilt.seen) { startNotice = [startNotice, `This game was made on version ${saved.rebuilt.from} and rebuilt on this version by replaying your decisions, so results may differ.${saved.rebuilt.fallbacks ? ` ${saved.rebuilt.fallbacks} decision${saved.rebuilt.fallbacks === 1 ? '' : 's'} no longer fit and went to the office.` : ''}`].filter(Boolean).join(' '); if (saved.rebuilt.kept) startNotice += ' This week\'s decisions came with it.'; if (saved.rebuilt.reentry?.length) startNotice += ` Make again for this week: ${listNames([...new Set(saved.rebuilt.reentry.map(reentryWord))])}.`; saved.rebuilt.seen = true; }
     game = saved;
     savedWeek = saved.world.week;
     planAsk = null;
@@ -1213,16 +1233,17 @@ function render(): void {
 // ---- the title screen and New Game (D120) -------------------------------------------------
 
 /**
- * The autosave Continue would resume, as text and description: loadable as it is or by a rebuild, and not finished.
+ * The autosave Continue would resume, as text and description: loadable as it is or by a rebuild, and not finished,
+ * unless its final paper is still unread (Codex R13). `inPlay`: only a run still in play (replacing one asks first).
  * Nothing is rebuilt to show the title; Continue does that (Codex, I141).
  */
-function resumableSave(): { text: string; info: SaveInfo } | null {
+function resumableSave(inPlay = false): { text: string; info: SaveInfo } | null {
   const text = readAuto();
   if (!text) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return null; }
   const info = infoOf(parsed);
-  return (info.status === 'ok' || info.status === 'rebuild') && !info.finished ? { text, info } : null;
+  return (info.status === 'ok' || info.status === 'rebuild') && (!info.finished || (!inPlay && info.paperDue)) ? { text, info } : null;
 }
 /** Why the autosave can't be continued, if it can't: shown on the title with Discard (which backs it up first). */
 function autosaveProblem(): string | null {
@@ -1247,7 +1268,7 @@ function titleScreen(): HTMLElement[] {
       h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
-        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: continueAuto }, ic('play', 16), 'Continue'),
+        h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: continueAuto }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
         h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`)) : null,
       // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
       h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
@@ -1445,7 +1466,7 @@ const territoryLine = () => {
 function startScenario(): void {
   const n = chosenTerritory();
   if (n === null) { setupError = 'Enter a whole number from 1 to 99,999.'; focusAfter = 'seed'; render(); return; }
-  if (resumableSave()) { confirmReplace = true; render(); return; }
+  if (resumableSave(true)) { confirmReplace = true; render(); return; }
   begin(n);
 }
 /** Start the chosen scenario: the draft first if it drafts (D135 S4), else straight into the run. */
@@ -1455,7 +1476,7 @@ function begin(seed: number): void {
 }
 
 function replaceDialog(): HTMLElement {
-  const saved = resumableSave();
+  const saved = resumableSave(true);
   const keep = () => { confirmReplace = false; focusAfter = 'start-scenario'; render(); };
   return h('dialog', { class: 'file-dialog replace', id: 'replace-dialog', 'aria-labelledby': 'replace-title', 'aria-describedby': 'replace-detail', oncancel: (e: Event) => { e.preventDefault(); keep(); } },
     h('h3', { id: 'replace-title' }, 'Replace your game in progress?'),
@@ -2039,12 +2060,10 @@ function championLine(): string | null {
   const reign = t.holder ? t.lineage.at(-1) : undefined;
   return `${t.holder ? `${nameOf(t.holder)}, since ${dated(reign?.won ?? 0)}${reign && reign.defenses ? ` (${reign.defenses} defense${reign.defenses === 1 ? '' : 's'})` : ''}` : 'Vacant: it\'s won in a title match at a big show'} · Prestige ${Math.round(t.prestige)}`;
 }
-/** The year's most improved: numbers on Easy, letters otherwise (a rise inside one band says so), over how many bouts. */
+/** The year's most improved: who, the booker's grade for him now (a number on Easy, a letter otherwise), over how many bouts. */
 const factImproved = (c: YearReview['improved']) => {
   if (!c) return '—';
-  if (level() === 'easy') return `${c.name}: ${Math.round(c.from)} → ${Math.round(c.to)}, over ${c.bouts} bouts`;
-  const a = letterBand(c.from), b = letterBand(c.to);
-  return `${c.name}: ${a === b ? `improved within ${a}` : `${a} → ${b}`}, over ${c.bouts} bouts`;
+  return `${c.name}: now ${level() === 'easy' ? Math.round(c.to) : letterBand(c.to)}, over ${c.bouts} bouts`;
 };
 const factCash = (f: YearFacts) => { const d = f.cashEnd - f.cashStart; return `${dollars(f.cashEnd)} (${d >= 0 ? '+' : '−'}${dollars(Math.abs(d))})`; };
 
@@ -2545,7 +2564,12 @@ const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office
 const clipPhoto = (it: { id?: string; channel?: string; subjects?: readonly string[] }) => it.channel === 'sports_page' && it.subjects && it.subjects.length >= 2
   ? raw(clippingPhotoSvg(it.id ?? it.subjects.join('|'), it.subjects.slice(0, 2).map((s) => ({ id: s, ...portraitOpts(s) }))), 'clip-photo-wrap') : null;
 function inboxFile(): HTMLElement {
-  const items = game!.reports.slice(-3).reverse().flatMap((r) => r.items);
+  const shown = game!.reports.slice(-3).reverse().flatMap((r) => r.items);
+  // This morning's mail that a report from an older version left for next week (Codex R13), then the reports', each once.
+  const morning = game!.world.inbox.filter((it) => it.deliveredWeek === game!.world.week + 1 && it.deliveredPhase === 'start_of_week' && RENDERED_CLAIMS.includes(it.claim))
+    .map((it) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(game!.world)) }));
+  const seenIds = new Set<string>();
+  const items = [...morning, ...shown].filter((it) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
   return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel ?? ''] ?? 'memo', 13), it.masthead), clipPhoto(it), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
     : h('p', { class: 'note' }, game!.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
 }
@@ -4641,7 +4665,10 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   const thin = loop.filter((n) => n.capacity > 0 && n.attendance / n.capacity < 1 / 3);
   if (soldOut.length || thin.length) {
     const bits = [soldOut.length ? `${soldOut.map((n) => n.town).join(' and ')} sold out, so demand there ran above the hall` : null, thin.length ? `${thin.map((n) => n.town).join(', ')} ran under a third full` : null].filter(Boolean);
-    takeaways.push({ text: `${bits.join('; ')}${r.forecast?.price ? ` at ${price(r.forecast.price)}` : ''}. The price is yours to weigh against the crowd.`, go: { label: 'Ticket price', to: 'price' } });
+    // The link goes to the price only when the Office is next (Codex R13): not after the last week, before a year's
+    // review, a recovery or refusal call, or once the Office is done.
+    const officeNext = screen !== 'end' && !(g.resultsDue === r.week && scorecard() && closesYear(r.week)) && step?.kind === 'decision' && step.decision.kind === 'owner';
+    takeaways.push({ text: `${bits.join('; ')}${r.forecast?.price ? ` at ${price(r.forecast.price)}` : ''}. The price is yours to weigh against the crowd.`, ...(officeNext ? { go: { label: 'Ticket price', to: 'price' } } : {}) });
   }
   const long = rows.find((x) => x.b.long.length);
   if (long) takeaways.push({ text: `${long.b.a} vs ${long.b.b} ran long. Book them nearer the booker's ${long.f?.recommended ?? 'recommended'} minutes; the builder flags a length past their stamina.` });
@@ -4853,19 +4880,6 @@ function lastWeekLine(r: WeekReport): HTMLElement {
 function titleLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.title) && r.title.length ? h('p', { class: 'title-line', id }, ic('trophy', 14), ' ', r.title.map((t) => legacyDqLine(r, t)).join(' ')) : null;
 }
-/**
- * 0.19.0 wrote every title DQ as the challenger's win (Codex R11), and its reports kept that sentence. Where the week's
- * own result shows the champion won the DQ, say so; where it can't tell, don't name a winner (Codex R12).
- */
-function legacyDqLine(r: WeekReport, line: string): string {
-  const m = /^(.+?) won by disqualification( in [^,]+)?, but a title doesn't change hands on a DQ: (.+?) is still champion\.$/.exec(line);
-  if (!m) return line;
-  const [, challenger, where = '', holder] = m;
-  const bouts = r.nights.flatMap((n) => n.matches).filter((x) => x.finish === 'dq' && [x.a, x.b].includes(challenger!) && [x.a, x.b].includes(holder!));
-  if (!bouts.length) return `${holder} vs ${challenger}${where} ended in a disqualification, and a title doesn't change hands on a DQ: ${holder} is still champion.`;
-  return bouts.every((x) => x.winner === holder) ? `${holder} kept the championship, beating ${challenger} by disqualification${where}.` : line;
-}
-
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLElement {
   const heading = final ? (r.folded ? 'The week it ended' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
   const net = r.cashAfter - r.cashBefore;

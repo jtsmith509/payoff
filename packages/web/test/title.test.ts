@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, newTitle, resolveTitleMatch, tick, type Card, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
 import { SANDBOX } from '../src/scenarios';
-import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, setTitleBout, titleLine, withTitleMatch } from '../src/title';
-import { weekReport } from '../src/report';
+import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleLine, withTitleMatch } from '../src/title';
+import { weekReport, type MatchLine, type WeekReport } from '../src/report';
 import { closeYear, packWeek, recordWeek, unpackWeek, validReviews } from '../src/year';
 
 const C = loadPinnedConstants();
@@ -88,6 +88,31 @@ describe('the results and the review', () => {
     expect(rep.title![0]).toMatch(/won the vacant Heavyweight Championship, beating .+ in .+: a new champion\./);
     // archived weeks keep the line
     expect(unpackWeek(packWeek({ ...rep, archived: true })).title).toEqual(rep.title);
+  });
+  it('a title change\'s clipping is in that week\'s paper, the next morning, and in no other week\'s (Codex R13)', () => {
+    const reps = results.map((r, i) => weekReport(i ? results[i - 1]!.world : start, r));
+    const clips = world.inbox.filter((it) => it.claim === 'title_change' && it.channel === 'sports_page' && it.deliveredWeek <= results.at(-1)!.summary.calendar.week);
+    expect(clips.length).toBeGreaterThan(0);
+    for (const it of clips) {
+      const holders = reps.filter((rep) => rep.items.some((x) => x.id === it.id));
+      expect(holders).toHaveLength(1);
+      const changed = results.find((r) => r.events.some((e) => e.type === 'title_change' && e.id === it.eventRef));
+      expect(holders[0]!.week).toBe(changed?.summary.calendar.week);
+    }
+    // nothing is shown twice across the year
+    const ids = reps.flatMap((rep) => rep.items.map((x) => x.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+  it('an old report\'s DQ line reads the title bout, never a loop night\'s (Codex R13)', () => {
+    const line = 'Bo Ames won by disqualification in Lake City, but a title doesn\'t change hands on a DQ: Cy Reed is still champion.';
+    const bout = (winner: string): MatchLine => ({ slot: 'main', a: 'Cy Reed', b: 'Bo Ames', winner, finish: 'dq', minutes: 12, blowoff: false, critic: null, official: null, broken: false });
+    const rep = (loop: string | null, sat: string | null): WeekReport => ({ week: 8, label: 'Week 8', cancelled: [], cashBefore: 0, cashAfter: 0, budget: null, folded: false, items: [], feudsEnded: [],
+      nights: [{ day: 'Tue', town: 'Ash', kind: 'loop', attendance: 0, capacity: 0, gate: 0, matches: loop ? [bout(loop)] : [] }, { day: 'Sat', town: 'Lake City', kind: 'saturday', attendance: 0, capacity: 0, gate: 0, matches: sat ? [bout(sat)] : [] }] } as WeekReport);
+    expect(legacyDqLine(rep('Bo Ames', 'Cy Reed'), line)).toBe('Cy Reed kept the championship, beating Bo Ames by disqualification in Lake City.');
+    expect(legacyDqLine(rep('Cy Reed', 'Bo Ames'), line)).toBe(line);
+    // a loop night's DQ alone doesn't decide it: the champion is named, the winner isn't
+    expect(legacyDqLine(rep('Cy Reed', null), line)).toBe('Cy Reed vs Bo Ames in Lake City ended in a disqualification, and a title doesn\'t change hands on a DQ: Cy Reed is still champion.');
+    expect(legacyDqLine(rep(null, null), 'Anything else.')).toBe('Anything else.');
   });
   it('a DQ, a no contest, a vacancy each read as they should', () => {
     const at = (type: SimEvent['type'], payload: Record<string, unknown>, participants = ['A', 'B']): SimEvent => ({ id: 'E1', week: 8, day: 'Sat', townId: null, showId: null, phase: 'night', type, participants, payload: { title: 'Heavyweight Championship', ...payload } });

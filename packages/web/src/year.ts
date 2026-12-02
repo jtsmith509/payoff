@@ -47,8 +47,11 @@ export interface YearFacts {
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
 /** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
 export interface YearTitle { name: string; holder: string | null; since: number | null; changes: number; prestige: number }
-/** The year's most improved (Codex R11): the wrestler whose estimated current headline rose most, by name, from and to, over how many bouts. */
-export interface YearImproved { name: string; from: number; to: number; bouts: number }
+/**
+ * The year's most improved (Codex R11): the wrestler whose headline truly rose most, by name, the booker's estimate of
+ * it at the year's end, and over how many bouts. `from` is 0.19.2's invented start, kept in old reviews, not shown (Codex R13).
+ */
+export interface YearImproved { name: string; from?: number; to: number; bouts: number }
 /** 0.19.0's biggest climber, by progress: kept in old reviews, no longer shown. */
 export interface YearClimber { name: string; from: number; to: number }
 export interface YearReview extends YearFacts { profit: number | null; prestige: number | null; title?: YearTitle; improved?: YearImproved; climber?: YearClimber }
@@ -125,7 +128,7 @@ export function validFacts(x: unknown): x is YearFacts {
   return Array.isArray(x.plans) && x.plans.every((p) => isObj(p) && isNum(p.week) && isStr(p.text) && typeof p.met === 'boolean');
 }
 const climberOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to));
-const improvedOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to) && isNum(c.bouts));
+const improvedOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && (c.from === undefined || isNum(c.from)) && isNum(c.to) && isNum(c.bouts));
 const titleOk = (t: unknown) => t === undefined || (isObj(t) && isStr(t.name) && (t.holder === null || isStr(t.holder)) && (t.since === null || isNum(t.since)) && isNum(t.changes) && isNum(t.prestige));
 /** A save's closed years, kept only if whole and in order. */
 export function validReviews(x: unknown): x is YearReview[] {
