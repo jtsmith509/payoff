@@ -46,7 +46,10 @@ export type EventType =
   | 'recovery_deferred'
   | 'booker_finding'
   | 'locker_room_reaction'
-  | 'case_closed';
+  | 'case_closed'
+  | 'title_change'
+  | 'title_defense'
+  | 'title_vacated';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */

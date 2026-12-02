@@ -259,3 +259,21 @@ describe('a script that slips (D135 H)', () => {
     expect(settleScripts([script({ headliner: true })], 46, bout, [{ a: 'h', b: 'b', how: 'blowoff', main: true }], on, ctx)[0]).toMatchObject({ state: 'completed' });
   });
 });
+
+describe('a wrestler who can\'t work (Codex R10)', () => {
+  it('says why, once, at the Office and the Cards: a feud plan can\'t be kept; a protect plan only when he has gone', async () => {
+    const { planConflicts, unavailableConflict, withScriptConflicts } = await import('../src/plans');
+    const why = (id: string) => (id === 'b' ? 'has left the promotion' : id === 'e' ? 'isn\'t fit to work this week' : null);
+    const c2 = { ...ctx, unavailable: why };
+    expect(unavailableConflict(plan('end', ['b', 'h'], 46), c2)?.text).toBe('B has left the promotion, so B and H can\'t be booked together and this plan can\'t be kept.');
+    expect(unavailableConflict(plan('protect', ['e'], 46), c2)).toBeNull();
+    expect(unavailableConflict(plan('protect', ['b'], 46), c2)?.text).toBe('B has left the promotion, so this plan can\'t be kept.');
+    const cards: WeekCards = { loop: card('loop', [m('l1', 'c', 'd')]) };
+    const got = planConflicts([plan('end', ['b', 'h'], 46)], cards, 44, c2);
+    expect(got).toHaveLength(1);
+    expect(got[0]!.text).toMatch(/has left the promotion/);
+    // one commitment, one warning: a script's own warning stands for its End plan's
+    const p = plan('end', ['b', 'h'], 46, { id: 'script-bh' });
+    expect(withScriptConflicts([{ plan: p, text: 'plan' }], [{ plan: p, text: 'script' }]).map((x) => x.text)).toEqual(['script']);
+  });
+});

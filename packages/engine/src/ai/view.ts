@@ -59,6 +59,8 @@ export interface BookerView {
   /** Wrestler pairs among the roster, by pair key. */
   readonly pairs: ReadonlyMap<string, BookerPair>;
   readonly booker: BookerGrades;
+  /** The promotion's championship, when it has one (D138): who holds it (null: vacant). */
+  readonly title?: { readonly holder: string | null };
 }
 
 export interface OwnerRosterEntry {

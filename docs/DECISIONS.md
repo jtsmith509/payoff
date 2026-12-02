@@ -442,6 +442,27 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D138. The next three builds: a local championship, women wrestlers, a manager** (the designer, 2026-12-02, after Codex's playthrough-and-roadmap review of `da332cd`). Codex played the sandbox to year 2's first big show, plus a Hard run to week 12. It found no P1 bugs, and recommended one focused expansion: a consequence that survives the blowoff.
+- *Build 1 (the next review cycle), in this order:*
+  1. **Codex's playthrough fixes:**
+     - an unavailable wrestler is explained at the Office and Cards as soon as it's known, not as a card omission;
+     - one broken commitment shows as one warning;
+     - star ratings are labelled where they switch measure;
+     - the review's date stays in view until Continue;
+     - the refusal recap says both outcomes;
+     - Play ahead stops for the December budget.
+  2. **A local championship:**
+     - **Crowning:** the title starts vacant, and the first champion is crowned in one match at a big show; the player picks the two challengers and books the winner.
+     - **Changing hands:** only on a decisive win (a clean or dirty fall). A DQ, a no contest or a cancelled show leaves it with the champion. A champion who leaves vacates it.
+     - **History:** a stable title, its holder, its prestige (scaled by title-match quality, design §14) and a dated lineage, carried across years.
+     - **Draw:** no extra drawing power for the belt until paired seeds have measured occupancy, Star Power concentration, refusal rates and tentpole quality (the elite 5★ tentpole rate is 19.4%, against a target of 10–25%).
+     - **Parity:** existing runs without a title stay byte for byte as they were.
+  3. **D137's potential grade and progress rating.**
+- *Build 2: women wrestlers as a singles division on mixed bills.* They use the same match, draw, heat and finish models, and a woman can headline. A women's title comes once the division can sustain repeat defenses.
+- *Build 3: one on-air manager,* a mouthpiece for one client, who uses the promo slot.
+- *After those:* tag teams (a true 2v2 needs sides, legal participants and team outcomes) and one outside booking offer (a visiting date through an existing office contact). Deferred: full alliances, rival promotions, recursive affiliations, belts as objects, weight classes, broad staff customization and a tournament builder.
+- *D136 stands:* testers are asked what they want to do next before any explicit ambitions are offered.
+
 **D137. Potential: a headline grade and a progress rating** (the designer, 2026-12-02). To be built after Codex's playthrough-and-roadmap reply, in the first milestone that follows. Every wrestler shows two estimates, never the hidden truth:
 - *Potential:* a letter grade for how good he can become. It's his estimated peak on the draft's card-rank scale (Ring, Talk, Look and his better side), the same scale as the grade beside it.
 - *Progress:* 0–100, how close he is to that potential. It's his current headline score as a share of his estimated peak; 100 means at his peak. The two read as a pair:
@@ -2517,3 +2538,42 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - new check 51: a keep plan replaces a script; Main menu with a failing save; Road's Replay stays Road;
     - new check 52: the draft's difficulty and columns, picks kept on a failed start, the player credited, plan snapshots replayed, a draftless rebuild refused;
     - new check 53: week 52's Feuds and a fold that week.
+
+**I159. D138 build 1, part 1: Codex's playthrough fixes (R10a).** The simulation is unchanged.
+- *An unavailable wrestler is explained where it's first known.* A plan or a laid-out feud whose wrestler can't work says why at the Office ("has left the promotion", "is suspended", "isn't fit to work this week"…) and that the pair can't be booked, rather than surfacing later as a card that left them out (`unavailableConflict`). A single-wrestler plan conflicts only when he has left or is leaving.
+- *One commitment, one warning.* A plan whose script already warns is not warned about again (`withScriptConflicts`), and a script with an unavailable wrestler is skipped by the script check.
+- *Ratings are labelled where the measure switches:* the year's facts and the review say "official".
+- *The review keeps its own week:* the masthead shows week 52 while the year's review is due.
+- *The refusal recap says both halves:* what the owner did and whether it settled it, then how the night went ("In the end he did the job", or "He went into business for himself and broke the finish").
+- *Play ahead stops for December's budget,* in the week it's committed, rather than let the office decide it.
+- *Tests:* web 55 (a wrestler who can't work); browser check 54; the browser helper `playAheadTo` carries on past the budget stop as a player would.
+
+**I160. D138 build 1, part 2: the local championship (R10b).** Engine 0.19.0. Promotions without a title are unchanged: Road to December and stock worlds, and their events, hash the same as 0.18.0's over a year on six and two seeds, so 0.18.0 saves are declared compatible.
+- *The model:* `Promotion.title?: Championship` (name, holder or null, Prestige 0–100, a dated lineage of `TitleReign`s: who, the week, night and town he won it, whom he beat, clean or dirty, the official rating, his defenses, and when and how it ended). `MatchBooking.title?: true` marks the title match. The rules live in `sim/title.ts`, not the constants, so constants hashes don't move.
+- *Booking:* a title match is on a big-show or tentpole card, at most one a card, with the champion in it (any two wrestlers while it's vacant); the tick rejects any other (`titleProblems`).
+- *Resolution:* after each title match's result. A clean or dirty win by the challenger changes hands (or crowns, while vacant), closing the old reign as lost; a DQ or a no contest leaves it with the champion and counts as a defense; while vacant, no decisive winner leaves it vacant. A cancelled show or a dropped match runs no match, so nothing changes. If a substitution took the champion out of the match, nothing was on the line.
+- *Vacancy:* before the booker builds the week, a champion who has retired, departed or been released (by the owner or a firing) leaves the title vacant, dated, with the reason; Prestige falls 10.
+- *Prestige* moves a fifth of the way toward each title match's worth (its official rating × 20: 2.5★ is worth 50, 5★ 100), starting at 25. In AI runs it settles between about 45 and 80 by year 2. It is descriptive: no draw bonus, as D138 says, until one is measured.
+- *Stakes:* the refusal check passes `title` for a title match (+0.5 stakes, the registry's existing rule).
+- *Events and facts:* `title_change`, `title_defense` and `title_vacated`, each disclosed publicly (the crowd sees a change or a defense; a vacancy is announced). The booker's view carries the holder.
+- *The AI booker:* on a big card, the champion's bout is the title match; while it's vacant, the main event is, with a DQ finish made dirty so someone wins it.
+- *The sandbox* opens with a vacant "Heavyweight Championship" (`createDraftWorld(…, { title })`, default on). The run's draft records it (`Drafted.title`), so a run drafted on 0.18.0 rebuilds without one and keeps playing as it was.
+- *The page:*
+  - **Cards:** a new big card's title match is set the booker's way; the lineup has a Title tick beside Blowoff (any bout while vacant, the champion's once held), a badge on the title bout, and a note when there's none or the champion isn't booked. A swap that takes the champion out moves the title to his bout or takes it off (`keepTitleLegal`); nothing puts one back that the owner took off.
+  - **Results:** the week's review, the results strip and Play ahead's recap each give a line per title event ("X won the vacant Heavyweight Championship, beating Y clean in Harbor City: a new champion"; "Y won by disqualification, but a title doesn't change hands on a DQ").
+  - **Files:** a Champion badge on the Roster; the Books' lineage table (each reign, newest first, with how it began and ended); "Year N so far" names the champion, since when and with how many defenses, and the title's Prestige.
+  - **The year's review** has a Championship row (the champion at the year's end, the new champions that year, Prestige), against the year before; it's kept with the review (`YearReview.title`).
+- *The draft harness* still passes every gate for Booker's picks on its 200 held-out seeds (no folds; median closing cash $138,261; 10th-percentile low $73,589; median Prestige 108% of the paired stock run).
+- *Tests:* engine 18 (clean and dirty changes, DQ and no contest retain, a vacant title crowned or left vacant, a substitution, Prestige, vacating by departure and by release, illegal bookings, determinism over two years with one lineage entry per change, no title in Road to December or a pre-title sandbox); web 8; browser check 55 (vacant title on week 4's main event, off and on again, a clean win crowns, results, Roster, Books, the year so far and a reload) and a Road to December check with no Title tick.
+
+**I161. D138 build 1, part 3: D137's potential and progress (R10c).** The simulation is unchanged: the read is the page's, built in `web/src/potential.ts`, and draws nothing from the engine's streams.
+- *The truth it estimates:* his peak is his card-rank score (O30: Ring, Talk, Look and his active side) at each grade's hidden ceiling; his current headline is the same score at today's values. From 32 the Ring ceiling falls (spec §2.3), so a veteran's peak can drop below what he is.
+- *The read:* the true peak plus an error that is persistent for him (a hash of the run's seed and his ID, as the critic's error is), times a spread of 10 × (1.15 − Talent Evaluation/100) ÷ √(1 + matches seen/25). "Matches seen" are his bouts on the run's own cards (counted from its week reports), plus an eighth of up to 400 of the rest of his career (what the office hears), so a stranger's read starts wide however long he's worked elsewhere. The read moves only as it sharpens or as age changes the truth, never because a guess proved right. It never reads a peak below what he is now, unless he's 32 or older.
+- *Progress:* his current headline as a share of the read peak, capped at 100. At 32 or older and at or above that peak, he's "past his peak".
+- *By difficulty:*
+  - **Easy:** the likeliest letter and progress ("B− · 88").
+  - **Normal:** the 80% range ("C+ to B · 82–100"), narrowing with matches seen (82–88 after 400).
+  - **Hard:** the letter, and progress in words (raw under 65, developing, nearly there from 85, at his peak from 97, past his peak). Sorting follows what's shown, so Hard sorts by letter band.
+- *Pace* is in words, from Work Ethic, youth and the experience still ahead (spec §6.1's drivers): develops quickly, develops steadily, slow learner.
+- *Where it shows:* a Potential column in the draft table (sortable), Potential and Progress columns on the Roster and free agents, a line in the wrestler's file ("Potential B− · progress 79–93 · develops steadily"), and the year's review: "Biggest climber", the roster wrestler whose progress rose most since the year's first week (`YearFacts.climb`, `YearReview.climber`; by name; in words on Hard).
+- *Tests:* web 9 (the read is deterministic and narrows with matches seen and the booker's skill, never under the current headline while young, caps at 100 and marks the past-peak veteran; each difficulty's text and sort; pace); browser check 56 (the draft, the Roster and the file; Hard's words), and check 48 now finds the review's Championship and Biggest climber rows.

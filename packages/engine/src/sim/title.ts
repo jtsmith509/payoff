@@ -1,0 +1,103 @@
+/**
+ * The local championship (D138). Pure rules, applied by the tick:
+ *  - a title match is booked on a big-show or tentpole card, at most one a card, with the champion in it (or any two
+ *    wrestlers while the title is vacant);
+ *  - it changes hands, or is won while vacant, only on a decisive finish (clean or dirty) with a winner; a
+ *    disqualification or a no contest leaves it where it is, and so does a cancelled show (no match is run);
+ *  - the champion's leaving (retired, departed or released) vacates it;
+ *  - Prestige moves a fifth of the way toward each title match's worth (its official rating × 20), and falls when the
+ *    title is vacated. It is descriptive:
+ *    no draw bonus until one is measured with paired seeds (D138).
+ * Its numbers live here, not in the constants, so runs without a title keep their constants hash.
+ */
+import { clamp } from '../core/numeric';
+import type { Card, Championship, FinishType, MatchOutcome, TitleReign, Weekday } from '../model/types';
+
+/** A new title's Prestige. */
+export const TITLE_PRESTIGE_START = 25;
+/** A title match pulls Prestige this share of the way toward its own worth: 20 a star, so 2.5★ is worth 50 and 5★ 100. */
+export const TITLE_PRESTIGE_PULL = 0.2;
+export const TITLE_PRESTIGE_PER_STAR = 20;
+/** Prestige lost when the champion leaves and the title is vacated. */
+export const TITLE_VACATED_COST = 10;
+
+export const DEFAULT_TITLE_NAME = 'Heavyweight Championship';
+
+/** A vacant title, as a promotion starts with one. */
+export function newTitle(name: string = DEFAULT_TITLE_NAME): Championship {
+  return Object.freeze({ name, holder: null, prestige: TITLE_PRESTIGE_START, lineage: Object.freeze([]) });
+}
+
+/** Prestige after a title match rated `starsRaw` (unrated: unchanged). */
+export function titleMatchPrestige(prestige: number, starsRaw: number | null): number {
+  if (starsRaw === null) return prestige;
+  const worth = clamp(TITLE_PRESTIGE_PER_STAR * starsRaw, 0, 100);
+  return clamp(prestige + TITLE_PRESTIGE_PULL * (worth - prestige), 0, 100);
+}
+
+/** Whether a finish can change a title's hands: a decisive one, with a winner. */
+export const decisive = (finish: MatchOutcome['finish'], winnerId: string | null): finish is 'clean' | 'dirty' =>
+  winnerId !== null && (finish === 'clean' || finish === 'dirty');
+
+/** What a title match did. */
+export type TitleResult =
+  | { readonly kind: 'crowned' | 'changed'; readonly from: string | null; readonly to: string }
+  | { readonly kind: 'defended'; readonly holder: string }
+  /** No winner while vacant (a DQ or a no contest): still vacant. */
+  | { readonly kind: 'still_vacant' }
+  /** The champion wasn't in the match after all (a substitution): nothing was on the line. */
+  | { readonly kind: 'off' };
+
+export interface TitleMatchFacts {
+  readonly wrestlers: readonly [string, string];
+  readonly winnerId: string | null;
+  readonly finish: MatchOutcome['finish'];
+  readonly starsRaw: number | null;
+  readonly week: number;
+  readonly day: Weekday;
+  readonly townId: string;
+}
+
+/** The title after a title match. */
+export function resolveTitleMatch(title: Championship, m: TitleMatchFacts): { title: Championship; result: TitleResult } {
+  const holder = title.holder;
+  if (holder !== null && !m.wrestlers.includes(holder)) return { title, result: { kind: 'off' } };
+  const prestige = titleMatchPrestige(title.prestige, m.starsRaw);
+  if (decisive(m.finish, m.winnerId) && m.winnerId !== holder) {
+    const to = m.winnerId!;
+    const lineage = title.lineage.map((r, k) => (holder !== null && k === title.lineage.length - 1 ? Object.freeze({ ...r, ended: m.week, endedBy: 'lost' as const }) : r));
+    const reign: TitleReign = Object.freeze({ holder: to, won: m.week, day: m.day, townId: m.townId, from: holder, finish: m.finish as 'clean' | 'dirty', starsRaw: m.starsRaw, defenses: 0 });
+    return {
+      title: Object.freeze({ ...title, holder: to, prestige, lineage: Object.freeze([...lineage, reign]) }),
+      result: { kind: holder === null ? 'crowned' : 'changed', from: holder, to },
+    };
+  }
+  if (holder === null) return { title: Object.freeze({ ...title, prestige }), result: { kind: 'still_vacant' } };
+  const last = title.lineage.length - 1;
+  const lineage = title.lineage.map((r, k) => (k === last ? Object.freeze({ ...r, defenses: r.defenses + 1 }) : r));
+  return { title: Object.freeze({ ...title, prestige, lineage: Object.freeze(lineage) }), result: { kind: 'defended', holder } };
+}
+
+/** The title once its champion has left. */
+export function vacateTitle(title: Championship, week: number, why: 'retired' | 'departed' | 'released'): Championship {
+  const last = title.lineage.length - 1;
+  return Object.freeze({
+    ...title, holder: null, prestige: clamp(title.prestige - TITLE_VACATED_COST, 0, 100),
+    lineage: Object.freeze(title.lineage.map((r, k) => (k === last ? Object.freeze({ ...r, ended: week, endedBy: why }) : r))),
+  });
+}
+
+/** What's wrong with a card's title matches, given the title as it stands (empty: nothing). */
+export function titleProblems(card: Card, title: Championship | undefined): string[] {
+  const flagged = card.matches.filter((m) => m.title);
+  if (!flagged.length) return [];
+  if (!title) return [`${flagged[0]!.id}: this promotion has no championship to put on the line`];
+  if (card.kind === 'loop') return [`${flagged[0]!.id}: the championship is defended at a big show, not on the loop`];
+  if (flagged.length > 1) return [`card ${card.id} puts the championship on the line ${flagged.length} times; one title match a card`];
+  const m = flagged[0]!;
+  if (title.holder !== null && !m.wrestlers.includes(title.holder)) return [`${m.id}: the champion isn't in this match, so the championship can't be on the line`];
+  return [];
+}
+
+/** The finish a booker gives a vacant title's match: a crowning needs a decisive finish, so a DQ becomes a dirty win. */
+export const crowningFinish = (finish: FinishType): FinishType => (finish === 'dq' ? 'dirty' : finish);
