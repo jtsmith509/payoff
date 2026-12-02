@@ -25,6 +25,8 @@ export interface WeekReport {
   archived?: true;
   /** What happened to the championship this week (D138), a line each. */
   title?: string[];
+  /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
+  champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
 }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
@@ -99,8 +101,11 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
     .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
   const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);
+  const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
+  const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
   return {
     ...(title.length ? { title } : {}),
+    ...(champ ? { champ } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,
   };

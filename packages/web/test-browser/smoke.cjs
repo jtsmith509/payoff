@@ -42,7 +42,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
  * or clicks something past it reads the results and presses Continue first, as a player would; a check about the
  * results themselves (their ids below) finds them on the screen.
  */
-const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|title-lines|results-|front-page|fp-|see-results|recap)|\.verdict|#year-review/;
+// The finale and the year's review come after the last paper (Codex R12), so waiting for them reads the paper first.
+const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|title-lines|results-|front-page|fp-|see-results|recap)/;
 function shimResults(page) {
   const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
   const $ = page.$.bind(page);
@@ -3453,6 +3454,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     const kept = await page.textContent('#results-title');
+    // Resuming on an unread paper lands on its banner (Codex R12).
+    const refocused = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    // The money and the way on sit with the headline (Codex R12), before the title news and the nights.
+    const order = await page.$eval('#front-page', (fp) => ['results-money', 'results-continue', 'title-lines', 'fp-nights'].map((id) => [...fp.querySelectorAll('[id]')].findIndex((e) => e.id === id)));
     await page.click('#results-continue');
     await page.waitForSelector('#last-week-line');
     const line = await page.textContent('#last-week-line');
@@ -3462,10 +3467,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const back = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
-    check(skipped && /is champion$/i.test(banner.trim()) && focused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights === 5
-      && /Continue to Feb, week 1/.test(screen) && /night by night/i.test(screen) && /Cash \$/.test(screen) && kept === banner && /is champion\. See the results/.test(line) && office
-      && /Back to this week/.test(back) && errors.length === 0,
-      `a week run by hand opens on the morning paper ("${banner.trim()}"), kept by a reload until Continue; the desk keeps one line back to it; Play ahead skips it`);
+    check(skipped && /is champion$/i.test(banner.trim()) && focused === 'results-title' && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
+      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && /Continue to Feb, week 1/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
+      && kept === banner && /is champion\. [+−]\$[\d,]+.*See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
+      `a week run by hand opens on the morning paper ("${banner.trim()}"), money and Continue by the headline and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
   {
@@ -3480,6 +3485,58 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);
     const box = await page.$eval('#results-title', (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: window.innerHeight }; });
     check(wide <= 390 && box.top >= -1 && box.bottom <= box.h, `on a phone the results screen fits the width and opens on its banner (${wide}, ${JSON.stringify(box)})`);
+    await ctx.close();
+  }
+
+  // 59. Codex R12, the paper's way on, read without the results shim: Road to December's last week, run by hand, shows
+  // its paper before the verdict ("See the season's verdict"); the sandbox's week 52 paper leads to the year's review
+  // ("Review year 1"); a Ticket price link on a paper continues to the Office and lands on the price.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playAheadTo(page, 'Week 51', '#recap');
+    await page.click('#delegate-run');
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    const label = await page.textContent('#results-continue');
+    const noVerdictYet = (await page.$$('.verdict')).length === 0; // $$ reads without the results shim
+    await page.click('#results-continue');
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    check(/See the season's verdict/.test(label) && noVerdictYet && errors.length === 0, `Road to December's last week shows its paper before the verdict, its button saying so (${label.trim()})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await playAheadTo(page, 'Week 52 ', '#recap');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    const label = await page.textContent('#results-continue');
+    await page.click('#results-continue');
+    await page.waitForSelector('#year-review', { timeout: 60000 });
+    check(/Review year 1/.test(label) && errors.length === 0, `the sandbox's week 52 paper leads to the year's review, and says so (${label.trim()})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    const link = await page.$('#results-screen button.link:text-is("Ticket price")');
+    let landed = 'no price takeaway this week';
+    if (link) {
+      await link.click();
+      await page.waitForSelector('#price');
+      landed = await page.evaluate(() => document.activeElement && document.activeElement.id);
+    }
+    check((!link || landed === 'price') && !(await page.$('#results-screen')) === !!link && errors.length === 0, `a paper's Ticket price link continues to the Office and lands on the price (${landed})`);
     await ctx.close();
   }
 

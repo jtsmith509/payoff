@@ -160,6 +160,16 @@ describe('the championship in a sandbox run', () => {
     expect(r.world.promotion!.title!.holder).toBeNull();
     expect(r.world.promotion!.title!.lineage[0]).toMatchObject({ holder, ended: 5, endedBy: 'departed' });
     expect(r.facts.some((f) => f.claim === 'title_vacated' && f.audience === 'public')).toBe(true);
+    // the paper carries it, over the wire: there's no host town for an announcement between shows (Codex R12)
+    const vacancy = r.world.inbox.find((it) => it.claim === 'title_vacated');
+    expect(vacancy).toMatchObject({ channel: 'sports_page', sender: 'press:wire' });
+  });
+  it('the sports page carries a crowning the morning after it, from the town it happened in (Codex R12)', () => {
+    const w = play(start, 4).world;
+    const item = w.inbox.find((it) => it.claim === 'title_change');
+    expect(item).toMatchObject({ channel: 'sports_page', occurredWeek: 4, occurredDay: 'Sat', deliveredWeek: 5, deliveredPhase: 'start_of_week' });
+    expect(item!.sender).toMatch(/^press:T/);
+    expect(item!.names[item!.content.to as string]).toBeTruthy();
   });
   it('the owner\'s releasing the champion vacates it', () => {
     const crowned = play(start, 4).world;

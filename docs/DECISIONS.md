@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D141. Build 2's shape: women's singles on mixed bills** (the designer, 2026-12-02, after Codex's review of `d79fb05`, which scoped the smallest build 2). Each decision below took Codex's recommendation.
+- *Where they debut:* one sandbox setup. A year from scratch drafts from a versioned pool that includes women: enough across roles, tiers and ability for at least four signable and two alternates, so two can sustain a program and another can step in. Old draft recipes and IDs replay as they were. Road to December is unchanged.
+- *Which bouts are legal:* division singles on mixed bills. Women wrestle women and men wrestle men, on the same cards, and a women's bout can be the main event. One pair rule serves the owner's picker, the AI booker, scripts, edits and nightly substitutions. Codex's note stands: substitutions happen after the card is validated, so a replacement must pass the pair rule, and title eligibility is rechecked on the effective pairing.
+- *How they draw:* the existing attraction model. The same match quality, heat, pay and draw formulas apply; the program, the slot and the town explain the gate.
+- *The women's title:* not in build 2. It arrives once the harness shows the division can sustain repeat defenses. Build 2 keeps the one men's belt (D139), and its vacant belt goes to the highest eligible bout or stays vacant when none is.
+- *Build 2's gates:*
+  - **Booking:** a women's main event while the vacant men's belt goes to an eligible undercard bout, and a card where it stays vacant;
+  - **Thin rosters:** odd and thin rosters, injury replacements and a legal four-bout fallback;
+  - **Other paths:** scripted and delegated booking, and deterministic save and replay;
+  - **The harness:** the paired draft harness for cash, folds and card shortages, plus whether women get meaningful slots under delegation.
+
 **D140. The week's results screen** (the designer, 2026-12-02). After the loop, the week's results need a screen of their own before the next week's desk, with the results, the newspaper and the rest.
 - **When:** after every week the player runs by hand (Run, Delegate and run). Play ahead skips it and keeps its recap table, and any week reopens from the Books.
 - **What leads:** the morning paper's front page. The banner is a new champion, else the big show's main event, else who carried the loop. Under it come the week in a paragraph, the title news, each night's main event, and the papers that came in. Below the front page: the money, the office's review, and the night-by-night report.
@@ -2623,3 +2634,30 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:*
   - **New check 58:** the paper after a crowning (banner, focus, title news, five nights, money, the review and the night-by-night report); a reload keeps it; Continue leads to the one-line desk; See the results reopens it; Play ahead skips it; on a phone it fits 390 px and opens on its banner.
   - **The rest of the suite:** a shim (`shimResults`) has a check that waits for or clicks something past the screen press Continue first, as a player would. Checks of the review find its ids on the screen.
+
+**I164. Codex's review of the results screen (on `d79fb05`), fixed.** Codex's verdict: ready for testers after a short fix pass. It found no P1, and confirmed that three of the four P2 fixes from I162 held. It also confirmed parity: 728 no-title tick results matched. Engine 0.19.2. Runs without a title are unchanged: Road to December and stock worlds and events hash as before.
+- *P2. Most improved still rewarded a sharper read.* Two booker estimates taken at different times don't compare: the error narrows as he's seen, by up to 20 points in Codex's probe. Growth is now measured on his headline as it truly stands (better side) at both ends, `YearFacts.growthTrue`. It's shown against the booker's estimate now, the figure the Roster shows. The 10-bout minimum stays. The older `growth` stays in saves, unused.
+- *P2. Title news never reached the sports page.* The paper's filter for match results (broken finishes only, in the prototype) applied to every claim. It now applies to match results alone. A crowning is in the next morning's paper, from its town. A vacancy, which has no host town, comes over the wire (`press:wire`).
+- *P2. The last week run by hand skipped its paper.* Road to December's last week, or a fold, went straight to the finale. An unread last paper now comes first (`lastPaperDue`). Its button says where it leads: "See the season's verdict", or "See how it ended" after a fold. Play ahead still goes straight to the finale.
+- *P3. Losing or carrying over a paper:*
+  - **Rebuild:** a rebuild keeps an unread paper when it's the last week the replay reached.
+  - **Switching runs:** a reopened paper (`resultsOpen`) closes when the run changes (`resetViews`).
+  - **Resuming:** resuming on an unread paper lands on its banner.
+- *P3. Misleading actions:*
+  - **Ticket price:** the paper's Ticket price link continues to the Office and lands on the price.
+  - **Week 52:** the paper's button says "Review year N" where the review follows.
+- *P3. Old reports' DQ lines:* a 0.19.0 report kept its wrong sentence ("the challenger won by DQ"). Where the week's own result shows the champion won the DQ, it now reads that way; where it can't tell, it names no winner (`legacyDqLine`).
+- *From the play notes:*
+  - **Headlines from facts:** reports keep the week's last title change as a fact (`WeekReport.champ`: a new champion by name, or a vacancy). The banner reads it, not the wording of the recap. A vacancy and a cancelled Saturday get headlines of their own.
+  - **A shorter ordinary edition:** the week's net, cash and gate sit with the headline, beside the first Continue. Loop nights with the same main event and result fold into one line, with any sold-out town called out (`nightLines`).
+  - **The desk's one line:** it carries the week's net and a sold-out or thin town, for the price.
+  - **Smaller fixes:**
+    - a new arrival with no read yet shows "Not yet scouted";
+    - the hand-off says "the highest eligible bout";
+    - on Hard the Roster's grade and side columns sort by letter band, so equal-looking letters keep one order either way.
+- *Not changed:* Play ahead's stop for a title change or vacancy, as Codex advised keeping it. Codex's build 2 notes are in D141, including the substitution check.
+- *Tests:*
+  - **Engine:** 23 title tests: the crowning's clipping arrives the next morning, and a vacancy comes over the wire.
+  - **Browser:**
+    - **Check 58:** now checks the money and Continue by the headline, the folded loop, the desk line's net, and the focus after a reload.
+    - **New check 59, without the results shim:** Road to December's last week shows its paper before the verdict, the sandbox's week 52 paper leads to the review, and a paper's Ticket price link lands on the price.
