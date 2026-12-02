@@ -18,7 +18,7 @@ import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, ty
 import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearReview } from './year';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
-import { activePlans, applyEdits, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
+import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
@@ -832,6 +832,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
     if (scorecard() && rows.length) { const short = shortOf(); if (short && short.kind !== shortAtStart?.kind) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${short.text}.`; break; } }
     if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
+    // December's budget is committed in its own week: Play ahead stops for it rather than let the office decide it (Codex R10).
+    if (rows.length && isEventBudgetWeek(calendarWeek(game.world.week + 1), C)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: December's budget is committed this week.`; break; }
     const s = stepScripted(game.world, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
@@ -902,12 +904,16 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   const mains = [used.cards?.big?.matches.at(-1), used.cards?.loop.matches.at(-1)].filter((m): m is MatchBooking => !!m);
   const told = new Set<string>();
   const RESPONSE: Record<string, string> = { pay: 'you paid him', change_finish: 'you changed the finish', threaten: 'you leaned on him', call_bluff: 'you called his bluff' };
-  const OUTCOME: Record<string, string> = { finish_changed: '', paid_off: ', and he did the job', complied: ', and he gave in', bluff_called: ', and he didn\'t go along with it' };
+  const OUTCOME: Record<string, string> = { finish_changed: '', paid_off: ', and he agreed to do the job', complied: ', and he gave in' };
+  // A refusal still standing is settled on one night (Codex R10): say that, then how it ended, so the two never read as one.
+  const STANDING: Record<string, string> = { pay: ', but the money didn\'t settle it: it came down to one night', threaten: ', but he didn\'t back down: it came down to one night', call_bluff: ': it came down to one night' };
   for (const e of result.events.filter((x) => x.type === 'refusal')) {
     const p = e.payload as { matchId: string; wrestlerId: string; response: string; outcome: string; cost?: number };
     const res = boutOutcome(rep, p.matchId);
     const cost = p.response === 'pay' && p.cost ? ` ${dollars(p.cost)}` : '';
-    out.push({ text: `${name(p.wrestlerId)} refused his loss: ${RESPONSE[p.response] ?? p.response}${cost}${OUTCOME[p.outcome] ?? ''}. ${res ? `${res}.` : ''}`.trim() });
+    const broke = rep.nights.some((n) => n.matches.some((m) => m.id === p.matchId && m.broken));
+    const ended = p.outcome !== 'bluff_called' ? '' : broke ? ' He went into business for himself and broke the finish.' : ' In the end he did the job.';
+    out.push({ text: `${name(p.wrestlerId)} refused his loss: ${RESPONSE[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING[p.response] ?? '' : OUTCOME[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
     // the same wrestler elsewhere on the week's cards, as booked
     const elsewhere = rep.nights.flatMap((n) => n.matches.filter((m) => m.id !== p.matchId && (m.a === name(p.wrestlerId) || m.b === name(p.wrestlerId))).map((m) => ({ n, m })));
     told.add(p.matchId);
@@ -1520,7 +1526,8 @@ function setupScreen(): HTMLElement[] {
 /** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
 function masthead(): HTMLElement {
   const g = game!, w = g.world, p = w.promotion;
-  const shown = screen === 'end' ? w.week : w.week + 1;
+  // A finished run, or a year whose review is still up, shows the week it ended (Codex R10), not the one after.
+  const shown = screen === 'end' || dueReview() ? Math.max(1, w.week) : w.week + 1;
   const c = calendarWeek(shown);
   return h('header', { class: 'masthead' },
     h('div', { class: 'brand' }, h('span', { class: 'wordmark' }, 'Payoff'),
@@ -1890,9 +1897,9 @@ function goalsPanel(): HTMLElement {
 
 // ---- the year's scorecard (D135 S3) ----------------------------------------------------------------------------------
 
-const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m.official)}${m.blowoff ? ' (a blowoff)' : ''}, week ${wkNo(m.week)}` : '—');
+const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m.official)} official${m.blowoff ? ' (a blowoff)' : ''}, week ${wkNo(m.week)}` : '—');
 const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString('en-US')} in ${c.town}, week ${wkNo(c.week)}` : '—');
-const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)}` : ''}` : 'not run');
+const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)} official` : ''}` : 'not run');
 const factPlans = (f: YearFacts) => (f.plans.length ? `${f.plans.filter((p) => p.met).length} of ${f.plans.length} kept` : 'none settled');
 const factCash = (f: YearFacts) => { const d = f.cashEnd - f.cashStart; return `${dollars(f.cashEnd)} (${d >= 0 ? '+' : '−'}${dollars(Math.abs(d))})`; };
 
@@ -2548,10 +2555,25 @@ function planCtx(): PlanContext {
     name: nameOf,
     canBlowoff: (a, b, cd) => cd.kind !== 'loop' && (w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? -1) >= C.BLOWOFF_MIN_WEEKS,
     available: (id) => roster.has(id),
+    unavailable: (id) => unavailableWhy(id, roster),
     running: (a, b) => !!w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program,
     built: (a, b) => w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0,
     minWeeks: C.BLOWOFF_MIN_WEEKS,
   };
+}
+/**
+ * Why a wrestler can't work this week, as the office knows it (Codex R10): gone from the promotion (and how), leaving
+ * this week, suspended, or not fit to work. Null when he can work.
+ */
+function unavailableWhy(id: string, available: ReadonlySet<string>): string | null {
+  const w = game!.world, x = w.wrestlers[id];
+  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : 'has left the promotion';
+  const week = w.week + 1, ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
+  if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
+  if (game!.answers.owner?.release === id) return 'is being released this week';
+  if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
+  if (!available.has(id)) return 'isn\'t fit to work this week';
+  return null;
 }
 /** The cards as they stand at the Cards step: the draft, or the booker's proposal. */
 function cardsNow(): WeekCards | null {
@@ -2669,7 +2691,9 @@ function plansStrip(): HTMLElement | null {
   const building = !!(builds.week === wk && (touched(builds.loop) || touched(builds.big)));
   const atCards = step.kind === 'decision' && step.decision.kind === 'cards';
   const cards = atCards && !building ? cardsNow() : null;
-  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx)) : [];
+  // At the Office there are no cards yet, but a wrestler who can't work this week is already known (Codex R10).
+  const clashes = step.kind === 'done' ? runConflicts(step.result) : cards ? withScriptConflicts(planConflicts(live, cards, wk, ctx), scriptConflicts(g.scripts ?? [], live, cards, wk, ctx))
+    : live.map((p) => unavailableConflict(p, ctx)).filter((x): x is PlanConflict => x !== null);
   const fixBtn = (c: PlanConflict, at = 'plan-fix') => {
     if (!c.fix) return null;
     // Reschedule only when there's somewhere to move it; otherwise say why (Codex R9).

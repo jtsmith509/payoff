@@ -35,6 +35,11 @@ export interface PlanContext {
   canBlowoff: (a: string, b: string, card: Card) => boolean;
   /** On the roster this week, as it stands after the Office (a released wrestler can't be booked). Default: everyone. */
   available?: (id: string) => boolean;
+  /**
+   * Why a wrestler can't work this week, if known (Codex R10): "has left the promotion", "is suspended", "isn't fit to
+   * work this week". A plan he's in says so at the Office and the Cards, not as a card that left him off.
+   */
+  unavailable?: (id: string) => string | null;
   /** The pair has a running feud. Default: yes. A pair that hasn't started has nothing to lose by waiting a week, until it's the last week it can start (D133 L1). */
   running?: (a: string, b: string) => boolean;
   /** Completed weeks a feud needs before it can be blown off (BLOWOFF_MIN_WEEKS). */
@@ -87,6 +92,16 @@ export function planText(p: Plan, ctx: Pick<PlanContext, 'name'>, show: (week: n
 }
 
 /**
+ * A plan a wrestler can't work for this week (Codex R10): a feud plan can't be kept, and a man who has left can't be
+ * protected or given his win. Known at the Office as well as the Cards.
+ */
+export function unavailableConflict(p: Plan, ctx: Pick<PlanContext, 'name' | 'unavailable'>): PlanConflict | null {
+  const out1 = p.who.map((id) => [id, ctx.unavailable?.(id) ?? null] as const).find(([, why]) => why !== null);
+  if (!out1 || !(p.who.length === 2 || /left|leaving|retired|released/.test(out1[1]!))) return null;
+  const [x, y] = p.who.map(ctx.name);
+  return { plan: p, text: p.who.length === 2 ? `${ctx.name(out1[0])} ${out1[1]}, so ${x} and ${y} can't be booked together and this plan can't be kept.` : `${ctx.name(out1[0])} ${out1[1]}, so this plan can't be kept.` };
+}
+/**
  * Where this week's cards break a running plan, each with a one-click fix when there is one. `week` is the week the
  * cards are for (absolute).
  */
@@ -99,6 +114,8 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
   const protectedHere = new Set(live.filter((p) => p.kind === 'protect').map((p) => p.who[0]!));
   for (const p of live) {
     const [x, y] = p.who.map(ctx.name);
+    const gone = unavailableConflict(p, ctx);
+    if (gone) { out.push(gone); continue; }
     if (p.kind === 'keep' || p.kind === 'end') {
       const ends = all.filter(({ m }) => isPair(m, p.who) && m.blowoff);
       // A headliner ends as the big show's main event, its last bout (Codex R8): anywhere lower on the card, it's moved up.
@@ -270,7 +287,7 @@ export function scriptBeats(scripts: readonly FeudScript[], week: number): Array
  * Where this week's cards stray from a script's beat before its last week (D134 M2): the pair not booked, or booked with
  * another winner or finish, or ended early. Each with a fix; the last week (the blowoff) is the companion End plan's.
  */
-export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available' | 'built' | 'minWeeks'>): PlanConflict[] {
+export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly Plan[], cards: WeekCards, week: number, ctx: Pick<PlanContext, 'name' | 'available' | 'unavailable' | 'built' | 'minWeeks'>): PlanConflict[] {
   const out: PlanConflict[] = [];
   const all = cardsOf(cards).flatMap(([, cd]) => cd.matches);
   const available = ctx.available ?? (() => true);
@@ -278,6 +295,8 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
     const plan = plans.find((p) => p.id === `script-${script.id}` && !p.result);
     if (!plan) continue;
     const [x, y] = script.who.map(ctx.name);
+    // Said once, by the plan check (Codex R10): a script whose wrestler can't work adds no second warning.
+    if (script.who.some((id) => (ctx.unavailable?.(id) ?? null) !== null)) continue;
     if (blowoff) {
       // The blowoff needs a running feud built long enough; one that slipped (a missed week restarts it) can't have it yet (D135 H).
       const built = ctx.built ? ctx.built(script.who[0], script.who[1]) : Infinity;
@@ -304,7 +323,8 @@ export function scriptConflicts(scripts: readonly FeudScript[], plans: readonly 
  * that explains its End plan's own complaint, which is left out (D135 H).
  */
 export function withScriptConflicts(plan: readonly PlanConflict[], script: readonly PlanConflict[]): PlanConflict[] {
-  const explained = new Set(script.filter((c) => c.fix && 'reschedule' in c.fix).map((c) => c.plan.id));
+  // One commitment, one warning (Codex R10): a script's own warning, with its fix, stands for its End plan's.
+  const explained = new Set(script.map((c) => c.plan.id));
   return [...plan.filter((c) => !explained.has(c.plan.id)), ...script];
 }
 
