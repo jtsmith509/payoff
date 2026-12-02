@@ -185,7 +185,11 @@ export interface Promotion {
  * a disqualification, a no contest or a cancelled show leaves it where it is, and the champion's leaving vacates it.
  */
 export interface Championship {
+  /** Its stable ID ('heavyweight'). Absent on belts made by 0.19.0, which read as `DEFAULT_TITLE_ID` (`titleIdOf`). */
+  readonly id?: string;
   readonly name: string;
+  /** Who may hold it (D138, the designer, 2026-12-02): the Heavyweight Championship is the men's title. Absent: 'men'. */
+  readonly division?: TitleDivision;
   /** The champion, or null while it's vacant. */
   readonly holder: string | null;
   /** 0–100. Grows with good title matches and falls with poor ones and with a vacancy. Descriptive only: no draw bonus until one is measured (D138). */
@@ -193,6 +197,9 @@ export interface Championship {
   /** Every reign, oldest first; while the title is held, the last is the current one (no `ended`). */
   readonly lineage: readonly TitleReign[];
 }
+
+/** A title's division. A women's title comes once that division can sustain defenses (D138 build 2). */
+export type TitleDivision = 'men' | 'open';
 
 /** One reign in a championship's lineage (D138). */
 export interface TitleReign {
@@ -246,8 +253,12 @@ export interface MatchBooking {
   readonly minutes: number;
   /** The planned blowoff of this pair's program (spec §3.2). Only on big-show and tentpole cards. */
   readonly blowoff?: boolean;
-  /** The promotion's championship is on the line (D138). Only on big-show and tentpole cards, at most one a card, with the champion in it unless the title is vacant. */
-  readonly title?: true;
+  /**
+   * The championship on the line (D138), by the belt's ID. Only on big-show and tentpole cards, at most one a card, with
+   * the champion in it unless the title is vacant, and both wrestlers eligible for its division. `true`, as 0.19.0 booked
+   * it, means the promotion's one belt.
+   */
+  readonly title?: string | true;
 }
 
 /** One match's share of the show's three finite resources (spec §4.7). Each sums to 1 across the card. */

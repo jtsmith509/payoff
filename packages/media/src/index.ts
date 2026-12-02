@@ -50,7 +50,7 @@ export const incidentNight = (key: unknown): string => {
 };
 
 /** The claims this package can render: exactly those the channels carry. */
-export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'finish_deviation', 'outside_account', 'recovery_deferred', 'booker_finding', 'locker_room_reaction', 'case_closed'];
+export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_change', 'title_vacated', 'finish_deviation', 'outside_account', 'recovery_deferred', 'booker_finding', 'locker_room_reaction', 'case_closed'];
 
 export function renderItem(it: InboxItem, dir: Directory): Rendered {
   const name = (id: unknown): string => (typeof id === 'string' ? it.names[id] ?? 'someone' : 'nobody');
@@ -67,6 +67,22 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
         return { masthead, headline: 'NO DECISION IN MAT FEATURE', body: `The ${what} at the ${town} arena ${night} between ${a} and ${b} ended without a decision after ${c.minutes} minutes, when the referee stopped the contest.` };
       }
       return { masthead, headline: `${name(c.winnerId).toUpperCase()} WINS`, body: `${name(c.winnerId)} won the ${what} at the ${town} arena ${night} in ${c.minutes} minutes, ${FINISH_WORDS[String(c.finish)] ?? ''}.`.replace(' ,', ',').replace(', .', '.') };
+    }
+    // The championship on the sports page (D138; Codex R11): a new champion the morning after, a vacancy when it's announced.
+    case 'title_change': {
+      const town = it.sender.startsWith('press:') ? dir.townName(it.sender.slice(6)) : 'town';
+      const night = it.occurredDay ? `${DAY_NAMES[it.occurredDay]} night` : 'last night';
+      const belt = String(c.title ?? 'championship');
+      const how = c.finish === 'dirty' ? ', with help the referee never saw' : '';
+      return {
+        masthead: `${paperName(town)} · ${deliveredWhen(it)}`, headline: `${name(c.to).toUpperCase()} NEW ${belt.toUpperCase()} HOLDER`,
+        body: c.from ? `${name(c.to)} took the ${belt} from ${name(c.from)} at the ${town} arena ${night}${how}.` : `${name(c.to)} won the vacant ${belt} at the ${town} arena ${night}${how}.`,
+      };
+    }
+    case 'title_vacated': {
+      const belt = String(c.title ?? 'championship');
+      const why = c.reason === 'retired' ? 'has retired' : c.reason === 'released' ? 'is no longer with the promotion' : 'has left the territory';
+      return { masthead: `Sports wire · ${deliveredWhen(it)}`, headline: `${belt.toUpperCase()} VACANT`, body: `${name(c.holder)} ${why}, and the ${belt} he held is vacant until it's won at a big show.` };
     }
     case 'finish_deviation': {
       const booked = c.booked as { winner: string | null; finish: string };

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TITLE_PRESTIGE_START, TITLE_VACATED_COST, createDraftWorld, generateDraftPool,
-  newTitle, officeDraft, resolveTitleMatch, startRoadToDecember, tick, titleMatchPrestige, titleProblems, vacateTitle,
+  isTitleBout, newTitle, officeDraft, resolveTitleMatch, startRoadToDecember, tick, titleEligible, titleIdOf, titleMatchPrestige, titleProblems, vacateTitle,
   type Card, type Championship, type MatchOutcome, type SimEvent, type SimHooks, type World,
 } from '../src/index';
 
@@ -195,6 +195,40 @@ describe('the championship in a sandbox run', () => {
     const { world, events } = play(old, 8);
     expect(events).toEqual([]);
     expect(world.promotion!.title).toBeUndefined();
+  });
+});
+
+describe('the belt by ID (Codex R11)', () => {
+  const start = sandbox(2);
+  it('a new belt is the men\'s Heavyweight Championship, with a stable ID; the booker books it by that ID', () => {
+    expect(newTitle()).toMatchObject({ id: 'heavyweight', name: 'Heavyweight Championship', division: 'men' });
+    const r = tick(play(start, 3).world, { constants: c, hooks: DEFAULT_HOOKS });
+    expect(r.summary.cards.big!.matches.filter((m) => m.title)).toEqual([expect.objectContaining({ title: 'heavyweight' })]);
+    expect(r.events.find((e) => e.type === 'title_change')!.payload).toMatchObject({ titleId: 'heavyweight' });
+  });
+  it('a 0.19.0 booking marked true still puts the one belt on the line; another ID is turned away', () => {
+    const asTrue: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { const p = DEFAULT_HOOKS.bookCards(input); return p.big ? { ...p, big: { ...p.big, matches: p.big.matches.map((m) => (m.title ? { ...m, title: true as const } : m)) } } : p; } };
+    const w = play(start, 3).world;
+    expect(tick(w, { constants: c, hooks: asTrue }).events.some((e) => e.type === 'title_change')).toBe(true);
+    const wrong: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { const p = DEFAULT_HOOKS.bookCards(input); return p.big ? { ...p, big: { ...p.big, matches: p.big.matches.map((m) => (m.title ? { ...m, title: 'tag-team' } : m)) } } : p; } };
+    expect(() => tick(w, { constants: c, hooks: wrong })).toThrow(/no championship "tag-team"/);
+    // a 0.19.0 belt, made before IDs, reads as the default one
+    const { id: _i, division: _d, ...old } = newTitle();
+    expect(titleIdOf(old)).toBe('heavyweight');
+    expect(isTitleBout({ title: 'heavyweight' }, old)).toBe(true);
+  });
+  it('an ineligible wrestler can\'t compete for it', () => {
+    const card: Card = { id: 'C4-B', kind: 'big', matches: [{ id: 'M1', wrestlers: ['A', 'B'], plannedWinner: 'A', finish: 'clean', minutes: 10, title: 'heavyweight' }] };
+    expect(titleProblems(card, newTitle(), (x) => x !== 'B')[0]).toMatch(/B can't compete for the Heavyweight Championship/);
+    expect(titleEligible(newTitle(), undefined)).toBe(true); // no division on characters until build 2
+  });
+  it('a challenger\'s DQ win names him as the night\'s winner, and the champion keeps the belt', () => {
+    const crowned = play(start, 4).world;
+    const holder = crowned.promotion!.title!.holder!;
+    const byDq = forcing((ws, h) => ({ winnerId: ws[0] === h ? ws[1] : ws[0], finish: 'dq' }), () => holder);
+    const ev = play(crowned, 4, byDq).events.find((e) => e.type === 'title_defense')!;
+    expect(ev.payload).toMatchObject({ holder, finish: 'dq' });
+    expect(ev.payload.winnerId).toBe(ev.payload.challenger);
   });
 });
 

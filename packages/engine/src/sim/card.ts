@@ -85,7 +85,7 @@ export function cardShapeProblems(card: unknown): string[] {
     if (!Array.isArray(x.wrestlers) || x.wrestlers.length !== 2 || !x.wrestlers.every(isStr)) p.push(`bout ${k + 1} must have exactly two wrestlers`);
     if (!isStr(x.plannedWinner)) p.push(`bout ${k + 1} has no planned winner`);
     if (x.blowoff !== undefined && typeof x.blowoff !== 'boolean') p.push(`bout ${k + 1}'s blowoff mark must be yes or no`);
-    if (x.title !== undefined && x.title !== true) p.push(`bout ${k + 1}'s title mark must be yes or left off`);
+    if (x.title !== undefined && x.title !== true && !isStr(x.title)) p.push(`bout ${k + 1}'s title mark must name a championship or be left off`);
   });
   if (cd.segments !== undefined) {
     if (!Array.isArray(cd.segments)) p.push('the promos are not a list');

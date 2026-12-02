@@ -7,12 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, newTitle, resolveTitleMatch, tick, type Card, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
 import { SANDBOX } from '../src/scenarios';
-import { canBeTitleBout, keepTitleLegal, setTitleBout, titleLine, withTitleMatch } from '../src/title';
+import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, setTitleBout, titleLine, withTitleMatch } from '../src/title';
 import { weekReport } from '../src/report';
 import { closeYear, packWeek, recordWeek, unpackWeek, validReviews } from '../src/year';
 
 const C = loadPinnedConstants();
-const bout = (id: string, a: string, b: string, title = false): MatchBooking => ({ id, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: 10, ...(title ? { title: true as const } : {}) });
+const bout = (id: string, a: string, b: string, title = false): MatchBooking => ({ id, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: 10, ...(title ? { title: 'heavyweight' } : {}) });
+const on = (ms: readonly MatchBooking[]) => ms.map((m) => m.title === 'heavyweight');
 const held = resolveTitleMatch(newTitle(), { wrestlers: ['A', 'B'], winnerId: 'A', finish: 'clean', starsRaw: 3, week: 4, day: 'Sat', townId: 'T1' }).title;
 
 describe('a sandbox run and its title', () => {
@@ -38,7 +39,7 @@ describe('the owner\'s title match', () => {
   });
   it('follows the champion when he\'s swapped into another bout, and comes off when he leaves the card', () => {
     const moved = keepTitleLegal('big', [bout('1', 'A', 'C'), bout('2', 'X', 'Y', true)], held);
-    expect(moved.map((m) => m.title === true)).toEqual([true, false]);
+    expect(on(moved)).toEqual([true, false]);
     const gone = keepTitleLegal('big', [bout('1', 'Z', 'C'), bout('2', 'X', 'Y', true)], held);
     expect(gone.some((m) => m.title)).toBe(false);
     expect(keepTitleLegal('loop', [bout('1', 'A', 'C', true)], held).some((m) => m.title)).toBe(false);
@@ -46,15 +47,27 @@ describe('the owner\'s title match', () => {
     // it never puts one on a card that had none: the owner may book a card without a title match
     expect(keepTitleLegal('big', [bout('1', 'A', 'C')], held).some((m) => m.title)).toBe(false);
   });
-  it('the booker\'s way on a new card: the champion\'s bout, or the main event while vacant', () => {
+  it('the booker\'s way on a new card: the champion\'s bout, or the highest eligible bout while vacant, by the belt\'s ID', () => {
     const card = (ms: MatchBooking[]): Card => ({ id: 'C4-B', kind: 'big', matches: ms });
-    expect(withTitleMatch(card([bout('1', 'A', 'C'), bout('2', 'X', 'Y')]), held).matches.map((m) => m.title === true)).toEqual([true, false]);
-    expect(withTitleMatch(card([bout('1', 'P', 'C'), bout('2', 'X', 'Y')]), newTitle()).matches.map((m) => m.title === true)).toEqual([false, true]);
+    expect(on(withTitleMatch(card([bout('1', 'A', 'C'), bout('2', 'X', 'Y')]), held).matches)).toEqual([true, false]);
+    expect(on(withTitleMatch(card([bout('1', 'P', 'C'), bout('2', 'X', 'Y')]), newTitle()).matches)).toEqual([false, true]);
+    // a main event with someone who can't compete leaves the vacant belt to the next eligible bout down
+    expect(on(withTitleMatch(card([bout('1', 'P', 'C'), bout('2', 'X', 'Y')]), { ...newTitle(), eligible: ['P', 'C', 'X'] }).matches)).toEqual([true, false]);
     expect(withTitleMatch({ ...card([bout('1', 'A', 'C')]), kind: 'loop' }, held).matches[0]!.title).toBeUndefined();
   });
-  it('one at a time', () => {
-    expect(setTitleBout([bout('1', 'A', 'B', true), bout('2', 'C', 'D')], '2', true).map((m) => m.title === true)).toEqual([false, true]);
-    expect(setTitleBout([bout('1', 'A', 'B', true)], '1', false)[0]!.title).toBeUndefined();
+  it('one at a time; 0.19.0\'s true still counts as the belt', () => {
+    expect(on(setTitleBout([bout('1', 'A', 'B', true), bout('2', 'C', 'D')], '2', true, held))).toEqual([false, true]);
+    expect(setTitleBout([bout('1', 'A', 'B', true)], '1', false, held)[0]!.title).toBeUndefined();
+    expect(carriesTitle({ title: true }, held)).toBe(true);
+    expect(carriesTitle({ title: 'tag-team' }, held)).toBe(false);
+  });
+  it('follows the booking-stage view: a champion released at the Office has already left it vacant (Codex R11)', () => {
+    const belt = bookingBelt(held, { title: { id: 'heavyweight', holder: null } })!;
+    expect(belt.holder).toBeNull();
+    // his old bout can still carry the vacant belt, and an edit keeps it
+    expect(on(keepTitleLegal('big', [bout('1', 'X', 'Y', true)], belt))).toEqual([true]);
+    expect(canBeTitleBout(belt, 'big', bout('2', 'P', 'Q'))).toBe(true);
+    expect(bookingBelt(held, null)).toBe(held);
   });
 });
 
@@ -78,7 +91,11 @@ describe('the results and the review', () => {
   });
   it('a DQ, a no contest, a vacancy each read as they should', () => {
     const at = (type: SimEvent['type'], payload: Record<string, unknown>, participants = ['A', 'B']): SimEvent => ({ id: 'E1', week: 8, day: 'Sat', townId: null, showId: null, phase: 'night', type, participants, payload: { title: 'Heavyweight Championship', ...payload } });
-    expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'dq' }))).toMatch(/won by disqualification, but a title doesn't change hands on a DQ: .+ is still champion/);
+    // the night's winner from 0.19.1 (Codex R11): the champion's own DQ win isn't the challenger's
+    expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', winnerId: 'B', finish: 'dq' }))).toMatch(/won by disqualification, but a title doesn't change hands on a DQ: .+ is still champion/);
+    expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', winnerId: 'A', finish: 'dq' }))).toMatch(/kept the Heavyweight Championship, beating .+ by disqualification/);
+    // a 0.19.0 event without the winner doesn't guess
+    expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'dq' }))).toMatch(/ended in a disqualification, and a title doesn't change hands on a DQ/);
     expect(titleLine(world, at('title_defense', { holder: 'A', challenger: 'B', finish: 'no_contest' }))).toMatch(/ended in a no contest: .+ is still champion/);
     expect(titleLine(world, at('title_defense', { holder: null, challenger: null, finish: 'dq' }))).toMatch(/^The Heavyweight Championship is still vacant/);
     expect(titleLine(world, at('title_vacated', { holder: 'A', reason: 'departed' }, ['A']))).toMatch(/left the promotion: the Heavyweight Championship is vacant/);

@@ -38,7 +38,7 @@ import { byDelivery, deliveredByStartOf, routeFacts, type Recipient } from '../i
 import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
-import { resolveTitleMatch, titleProblems, vacateTitle } from './title';
+import { isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -527,7 +527,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const holder = title.holder, st = w(holder).status;
     const why = st === 'retired' || st === 'departed' ? st : 'released';
     title = vacateTitle(title, cal.week, why);
-    emit('title_vacated', null, [holder], { title: title.name, holder, reason: why });
+    emit('title_vacated', null, [holder], { titleId: titleIdOf(title), title: title.name, holder, reason: why });
   }
   const staffIds = employees({ roster, staff: promo0.staff });
   const employed = new Set(staffIds);
@@ -576,14 +576,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
     })),
     pairs,
     booker: bookerGrades,
-    ...(title ? { title: Object.freeze({ holder: title.holder }) } : {}),
+    ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))) }) } : {}),
   });
   // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [override O74].
   const shortage = activeRoster.length < 2 * c.MIN_CARD_MATCHES;
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title);
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]));
   };
   const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai, check: checkCards });
   checkCards(proposed);
@@ -605,7 +605,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     for (const { match, setting } of significantMatches(card.kind, card.matches)) {
       const loser = match.wrestlers[0] === match.plannedWinner ? match.wrestlers[1] : match.wrestlers[0];
       const winner = match.plannedWinner;
-      const stakes = refusalStakes(setting, match.finish, match.title === true);
+      const stakes = refusalStakes(setting, match.finish, !!title && isTitleBout(match, title));
       const x = w(loser);
       const r = hooks.refusalCheck({
         constants: c, wrestlerId: loser, opponentId: winner, match, card, stakes, rng: rng.refusal,
@@ -657,7 +657,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const loopCard = resolveRefusals(proposed.loop);
   const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
   const cards: WeekCards = bigCard ? { loop: loopCard, big: bigCard } : { loop: loopCard };
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title);
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]));
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -837,13 +837,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null,
       });
-      if (m.title && title) {
+      if (title && m.title && isTitleBout(m, title)) {
         const t = resolveTitleMatch(title, { wrestlers: m.wrestlers, winnerId: outcome.winnerId, finish: outcome.finish, starsRaw: outcome.starsRaw, week: cal.week, day: night.day, townId: town.id });
         title = t.title;
         const r = t.result;
-        if (r.kind === 'crowned' || r.kind === 'changed') emit('title_change', night.day, m.wrestlers, { matchId: m.id, townId: town.id, title: title.name, from: r.from, to: r.to, finish: outcome.finish, starsRaw: outcome.starsRaw, prestige: title.prestige });
-        else if (r.kind === 'defended') emit('title_defense', night.day, m.wrestlers, { matchId: m.id, townId: town.id, title: title.name, holder: r.holder, challenger: m.wrestlers[0] === r.holder ? m.wrestlers[1] : m.wrestlers[0], finish: outcome.finish, starsRaw: outcome.starsRaw, prestige: title.prestige });
-        else if (r.kind === 'still_vacant') emit('title_defense', night.day, m.wrestlers, { matchId: m.id, townId: town.id, title: title.name, holder: null, challenger: null, finish: outcome.finish, starsRaw: outcome.starsRaw, prestige: title.prestige });
+        // Each title event names the belt and the night's actual winner, so a DQ win by the challenger reads right (Codex R11).
+        const base = { matchId: m.id, townId: town.id, titleId: titleIdOf(title), title: title.name, winnerId: outcome.winnerId, finish: outcome.finish, starsRaw: outcome.starsRaw, prestige: title.prestige };
+        if (r.kind === 'crowned' || r.kind === 'changed') emit('title_change', night.day, m.wrestlers, { ...base, from: r.from, to: r.to });
+        else if (r.kind === 'defended') emit('title_defense', night.day, m.wrestlers, { ...base, holder: r.holder, challenger: m.wrestlers[0] === r.holder ? m.wrestlers[1] : m.wrestlers[0] });
+        else if (r.kind === 'still_vacant') emit('title_defense', night.day, m.wrestlers, { ...base, holder: null, challenger: null });
       }
       if (outcome.offenders && outcome.offenders.length > 0) {
         emit('blown_finish', night.day, m.wrestlers, { matchId: m.id, townId: town.id, offenders: outcome.offenders, booked: { winner: m.plannedWinner, finish: m.finish } });
@@ -1341,7 +1343,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title']): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -1356,7 +1358,7 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
   for (const card of [loop, big].filter((x): x is Card => x !== undefined)) {
     const check = checkCard(card.matches, c);
     if (check.problems.length) throw cardRejected(`tick: illegal card ${card.id}: ${check.problems.join('; ')}`);
-    const titled = titleProblems(card, title);
+    const titled = titleProblems(card, title, eligible);
     if (titled.length) throw cardRejected(`tick: ${titled.join('; ')}`);
     if (check.emergency && !shortage) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
     // The show's running time (D116) [override O105].

@@ -442,6 +442,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D139. The Heavyweight Championship is the men's title** (the designer, 2026-12-02, after Codex's review of the championship on `b917cf3`). Women join the bills in build 2, and a women's headline bout must not inherit the belt by accident. So the belt carries a stable ID (`heavyweight`) and a division (`men`), and one eligibility rule (`titleEligible`) serves the tick's validation, the AI booker and the page's Title tick. Characters carry no gender until build 2, so today everyone is eligible; build 2 adds the check in that one place. A women's title comes once that division can sustain repeat defenses (D138). Storage keeps one belt (`Promotion.title`), as Codex advised: bookings and events name it by ID now, and `titles[]` waits until a second belt is playable.
+
 **D138. The next three builds: a local championship, women wrestlers, a manager** (the designer, 2026-12-02, after Codex's playthrough-and-roadmap review of `da332cd`). Codex played the sandbox to year 2's first big show, plus a Hard run to week 12. It found no P1 bugs, and recommended one focused expansion: a consequence that survives the blowoff.
 - *Build 1 (the next review cycle), in this order:*
   1. **Codex's playthrough fixes:**
@@ -2577,3 +2579,30 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Pace* is in words, from Work Ethic, youth and the experience still ahead (spec §6.1's drivers): develops quickly, develops steadily, slow learner.
 - *Where it shows:* a Potential column in the draft table (sortable), Potential and Progress columns on the Roster and free agents, a line in the wrestler's file ("Potential B− · progress 79–93 · develops steadily"), and the year's review: "Biggest climber", the roster wrestler whose progress rose most since the year's first week (`YearFacts.climb`, `YearReview.climber`; by name; in words on Hard).
 - *Tests:* web 9 (the read is deterministic and narrows with matches seen and the booker's skill, never under the current headline while young, caps at 100 and marks the past-peak veteran; each difficulty's text and sort; pace); browser check 56 (the draft, the Roster and the file; Hard's words), and check 48 now finds the review's Championship and Biggest climber rows.
+
+**I162. Codex's review of the championship and potential (on `b917cf3`), fixed.** Codex's verdict: ready for testers after four targeted fixes. It found no P1. It confirmed parity over 728 tick results, and found that the title gave its playthrough a goal after the first payoff (a program against the champion) and a starting point for year 2 (D136). Engine 0.19.1. Runs without a title are unchanged: Road to December and stock worlds and events hash as before, so 0.19.0 saves are declared compatible.
+- *P2. A champion released at the Office went stale on Cards.* By the time the cards are booked, the week has already vacated his belt, but the page read the world from before the week. Cards now use the booking-stage view's holder (`bookingBelt`, from `CardsDecision.view.title`) in `builtCardOf`, the lineup's edits and the Title tick. Browser check 57 releases the champion in week 8 and checks the vacant badge, the open ticks, an edit keeping the mark, and the DQ note.
+- *P2. The DQ recap named the wrong winner.* `title_defense` and `title_change` now carry the night's `winnerId`, and their public facts do too. `titleLine` uses it: "X kept the title, beating Y by disqualification" or "Y won by disqualification, but a title doesn't change hands on a DQ". A 0.19.0 event without it names no winner.
+- *P2. Potential readings crossed between saves.* The observation count was a memo keyed by seed and report dates, which two runs can share. It's now `Save.seen`: each wrestler's bouts on this run's cards, by ID, counted as weeks commit. An older save is counted once from its reports, by name.
+- *P2. Biggest climber rewarded a sharper read.* It's replaced by **Most improved** (`YearReview.improved`). That's the rise in the booker's estimate of his current headline, better side so a turn alone earns nothing. It runs from his baseline in his first week on the roster that year (`YearFacts.growth`, so midyear signings count), among wrestlers who worked at least 10 bouts since. The booker's estimate errors are persistent, so the change is growth, not narrowing. It shows numbers on Easy and letters otherwise ("improved within C" for a rise inside one band). 0.19.0's `climber` and `climb` are kept in old saves and not shown. Progress stays out of goals and rewards.
+- *Potential, as Codex advised:*
+  - Progress and the under-32 floor use the headline the office shows (the Roster's Ring, Talk and Look and the booker's side read, `estimatedHeadline`), never his true current score. The draft keeps the territory's known grades, which it shows.
+  - The peak takes his better side, as D137 says.
+  - From 32, "past his peak" needs his headline above the top of the read's range. Inside it, he's "near his peak".
+  - Pace reads as expected development from here: should improve quickly, should improve steadily, little development ahead.
+- *The belt by ID (D139):*
+  - `Championship.id` and `division`; `MatchBooking.title` is the belt's ID (`true`, as 0.19.0 booked it, still reads as the one belt; `isTitleBout`).
+  - A booking naming another belt is turned away.
+  - `titleEligible` is one rule for the tick, the booker (`BookerView.title.eligible`; while vacant, the highest eligible bout carries it) and the page (`canBeTitleBout`).
+- *P3:*
+  - **Reports:** the week's night-by-night report (older weeks included) shows the title lines.
+  - **Dates:** lineage, "since" and the review give the year ("year 1, week 4").
+  - **Wording:** the review says "reigns began", not "new champions".
+  - **Booking screens:** the hand-off preview marks the title match and says it's the booker's choice for a card he completes; the Ready receipt names the title bout; a DQ on the title bout says "A DQ leaves the title vacant" or "keeps the title with the champion".
+  - **The paper:** it covers a new champion and a vacancy (`sports_page` carries `title_change` and `title_vacated`).
+- *From the playthrough (D136):* Play ahead now pauses after a week in which the title changed hands or was vacated, so a new champion isn't found months later.
+- *Not changed:* the single stored belt (D139); the substitution rules (a replacement challenger can win a held title, a substitute a vacant one), as Codex advised keeping them; and Prestige, a descriptive rating, as Codex found it suitable. A draw bonus, if added, is to be measured as Codex set out: title on with zero bonus against title on with the bonus, on the same seeds and drafts, plus a same-card comparison.
+- *Tests:*
+  - **Engine:** 22 title tests (the belt by ID, `true` still read, another ID refused, eligibility, the DQ winner).
+  - **Web:** 75 tests (`potential.test.ts` rewritten for the estimated headline, the better side, near/past and pace; `title.test.ts` for the booking-stage belt, IDs and the DQ lines).
+  - **Browser:** new check 57; checks 48, 55 and 56 updated (Most improved; the new words); the Play ahead helper carries on past title pauses.

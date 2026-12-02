@@ -16,9 +16,9 @@ import {
 import { renderItem } from '@payoff/media';
 import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
-import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearClimber, type YearFacts, type YearReview } from './year';
-import { potentialOf, potentialSortKey, potentialText, progressWord, type Level, type Potential } from './potential';
-import { canBeTitleBout, keepTitleLegal, setTitleBout, titleOf, withTitleMatch } from './title';
+import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
+import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
+import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, setTitleBout, titleOf, withTitleMatch } from './title';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
@@ -120,7 +120,7 @@ function builtCardOf(d: CardsDecision, which: 'loop' | 'big', slots: readonly Bo
   const n = slots.length;
   const allocation = base.allocation ? Array.from({ length: n }, (_, k) => { const x = n >= 2 ? (k >= n - 2 ? 0.5 : 0) : 1; return { focus: x, production: x, hype: x }; }) : undefined;
   // The title match, the booker's way (D138): the champion's bout, or the main event while it's vacant.
-  return withTitleMatch({ id: base.id, kind: base.kind, matches: boutsToMatches(base.id, slots), ...(base.segments ? { segments: keptSegments(base.segments, slots) } : {}), ...(allocation ? { allocation } : {}) }, titleOf(game?.world));
+  return withTitleMatch({ id: base.id, kind: base.kind, matches: boutsToMatches(base.id, slots), ...(base.segments ? { segments: keptSegments(base.segments, slots) } : {}), ...(allocation ? { allocation } : {}) }, bookingBelt(titleOf(game?.world), d.view));
 }
 /**
  * The booker's proposal with the owner's feud scripts booked in (D134 M2): each scripted bout locked with its beat's winner
@@ -408,36 +408,81 @@ const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nam
 const grade = (v: number) => letterBand(v);
 
 // ---- potential and progress (D137) ----
-/** Each wrestler's bouts on the run's own cards, by billed name, counted once per set of reports. */
-let ownMemo: { key: string; map: Map<string, number> } | null = null;
-function ownMatches(name: string): number {
-  const g = game;
-  if (!g) return 0;
-  const key = `${g.world.identity.seed}/${g.reports.length}/${g.reports.at(-1)?.week ?? 0}`;
-  if (ownMemo?.key !== key) {
-    const map = new Map<string, number>();
-    for (const r of g.reports) for (const n of r.nights) for (const m of n.matches) for (const x of [m.a, m.b]) map.set(x, (map.get(x) ?? 0) + 1);
-    ownMemo = { key, map };
+/**
+ * Each wrestler's bouts on this run's cards, by ID (Codex R11): kept in the save and counted as weeks commit, so two
+ * saves never share a count. A save from before it is counted once from its reports, by billed name.
+ */
+function seenOf(g: Save): Record<string, number> {
+  if (!g.seen) {
+    const byName = new Map<string, string>();
+    for (const id of Object.keys(g.world.wrestlers)) byName.set(nameIn(g.world, id), id);
+    const seen: Record<string, number> = {};
+    for (const r of g.reports) for (const n of r.nights) for (const m of n.matches) for (const x of [m.a, m.b]) { const id = byName.get(x); if (id) seen[id] = (seen[id] ?? 0) + 1; }
+    g.seen = seen;
   }
-  return ownMemo.map.get(name) ?? 0;
+  return g.seen;
+}
+/** Count a committed week's bouts into the save (every night a bout ran is one more seen). */
+function countSeen(g: Save, result: TickResult): void {
+  const seen = { ...seenOf(g) };
+  for (const e of result.events) if (e.type === 'match_result') for (const id of e.participants) seen[id] = (seen[id] ?? 0) + 1;
+  g.seen = seen;
 }
 const potLevel = (d: Difficulty = level()): Level => d;
-const NO_POT: Potential = { peak: 0, low: 0, high: 0, progress: 0, progressLow: 0, progressHigh: 0, past: false, word: 'raw', pace: 'slow learner' };
-/** The office's read of a wrestler's potential and progress in the current run, or in `world` (null: not in it). */
-function potentialFor(id: string, world: World | undefined = game?.world): Potential | null {
+const NO_POT: Potential = { peak: 0, low: 0, high: 0, progress: 0, progressLow: 0, progressHigh: 0, past: false, near: false, word: 'raw', pace: 'little development ahead' };
+/** The booker's view of `world` (memoized: it's rebuilt from the world's estimate records, drawing nothing). */
+const bookerMemo = new WeakMap<World, BookerView | null>();
+function bookerOf(world: World): BookerView | null {
+  if (!bookerMemo.has(world)) bookerMemo.set(world, bookerViewOf(world, C));
+  return bookerMemo.get(world) ?? null;
+}
+/** The booker's estimate of his current headline in `world`, with his better side (null: no read of him yet). */
+function bookerHeadline(id: string, world: World): number | null {
+  const r = bookerOf(world)?.roster.find((x) => x.id === id);
+  return r ? estimatedHeadline(r.est, r.est) : null;
+}
+/**
+ * The office's read of a wrestler's potential and progress (D137). Progress is set against the same estimates the
+ * screen shows beside it (Codex R11): the Roster's Ring, Talk and Look and the booker's side read, or the booker's own
+ * estimates where there's no roster entry; never his true current score. Null: not in the world, or no read of him yet.
+ */
+function potentialFor(id: string, world: World | undefined = game?.world, entry?: OwnerRosterEntry | null): Potential | null {
   const w = world?.wrestlers[id], ch = world?.characters[id];
   if (!world || !w || !ch) return null;
-  return potentialOf({ seed: world.identity.seed, id, truth: w, own: ownMatches(nameIn(world, id)), workEthic: traitValue(ch, 'workEthic'), age: ageAt(ch, world.week), skill: world.promotion?.staff.booker.grades.talentEvaluation ?? 50 });
+  const r = entry ?? (world === game?.world ? deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id) : undefined);
+  const current = r ? estimatedHeadline(r.est, r.sides) : bookerHeadline(id, world);
+  if (current === null) return null;
+  return potentialOf({ seed: world.identity.seed, id, truth: w, current, own: game ? seenOf(game)[id] ?? 0 : 0, workEthic: traitValue(ch, 'workEthic'), age: ageAt(ch, world.week), skill: world.promotion?.staff.booker.grades.talentEvaluation ?? 50 });
 }
-/** The roster's progress in `world`, by ID (D137), for the year's biggest climber. */
-const rosterProgress = (world: World): Record<string, number> =>
-  Object.fromEntries((world.promotion?.roster ?? []).flatMap((id) => { const p = potentialFor(id, world); return p ? [[id, Math.round(p.progress * 10) / 10]] : []; }));
-/** The year's biggest climber: the roster wrestler whose progress rose most since the year's first week, if anyone rose. */
-function climberOf(start: Record<string, number> | undefined, world: World): YearClimber | undefined {
-  if (!start) return undefined;
-  const now = rosterProgress(world);
-  const best = Object.keys(now).filter((id) => id in start).map((id) => ({ id, from: start[id]!, to: now[id]! })).sort((a, b) => (b.to - b.from) - (a.to - a.from) || (a.id < b.id ? -1 : 1))[0];
-  return best && best.to - best.from >= 1 ? { name: nameIn(world, best.id), from: best.from, to: best.to } : undefined;
+/** Bouts a wrestler must work between his baseline and the year's end to be the year's most improved. */
+const IMPROVED_MIN_BOUTS = 10;
+/** Record each roster wrestler's baseline for the year's most improved, in his first week on the roster that year. */
+function recordGrowth(g: Save, world: World): void {
+  if (!g.year) return;
+  const growth = { ...(g.year.growth ?? {}) };
+  for (const id of world.promotion?.roster ?? []) {
+    if (growth[id]) continue;
+    const now = bookerHeadline(id, world);
+    if (now !== null) growth[id] = [Math.round(now * 10) / 10, seenOf(g)[id] ?? 0];
+  }
+  g.year.growth = growth;
+}
+/**
+ * The year's most improved (Codex R11): the roster wrestler whose estimated current headline (better side, so a turn
+ * alone earns nothing) rose most since his baseline, among those who worked at least IMPROVED_MIN_BOUTS bouts since.
+ * The booker's estimate errors are persistent, so the change is growth, not a sharper read. None if nobody rose a point.
+ */
+function improvedOf(g: Save, world: World): YearImproved | undefined {
+  const growth = g.year?.growth;
+  if (!growth) return undefined;
+  const seen = seenOf(g);
+  const best = (world.promotion?.roster ?? []).flatMap((id) => {
+    const base = growth[id], now = bookerHeadline(id, world);
+    if (!base || now === null) return [];
+    const bouts = (seen[id] ?? 0) - base[1];
+    return bouts >= IMPROVED_MIN_BOUTS ? [{ id, from: base[0], to: Math.round(now * 10) / 10, bouts }] : [];
+  }).sort((a, b) => (b.to - b.from) - (a.to - a.from) || (a.id < b.id ? -1 : 1))[0];
+  return best && best.to - best.from >= 1 ? { name: nameIn(world, best.id), from: best.from, to: best.to, bouts: best.bouts } : undefined;
 }
 /** Potential as a table shows it: the grade, and progress after it ("B− · 72", "C+ to B · 60–80", "B− · developing"). */
 const potCell = (p: Potential | null, d: Difficulty = level()) => {
@@ -895,6 +940,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
     ];
     rows.push({ label: rep.label.replace(/^Year \d+ · /, ''), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
+    // A new champion or a vacancy is worth seeing as it happens, not found months later (Codex R11, D136).
+    if (s.result.events.some((e) => e.type === 'title_change' || e.type === 'title_vacated')) { stop = `Paused after ${weekLabel(s.result.summary.calendar.week)}: ${titleOf(s.result.world)?.holder ? `${nameIn(s.result.world, titleOf(s.result.world)!.holder)} is the new champion` : `the ${titleOf(s.result.world)?.name ?? 'championship'} is vacant`}.`; break; }
     // The year's end is a checkpoint (D135 S3): playing stops at its review.
     if (dueReview()) { stop = `Year ${dueReview()!.year} is over: its review is ready.`; break; }
   }
@@ -1049,16 +1096,17 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
+  countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   g.reports.push(rep);
   // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
   if (scorecard()) g.reports = compactReports(g.reports);
   // The year's facts, recorded as the week commits; after week 52 the year closes into its review (D135 S1).
   g.year = recordWeek(g.year, rep);
-  // Progress after the year's first week, for its biggest climber (D137).
-  if (g.year.weeks === 1 && scorecard()) g.year.climb = rosterProgress(result.world);
+  // Each wrestler's baseline for the year's most improved, in his first week on the roster that year (Codex R11).
+  if (scorecard()) recordGrowth(g, result.world);
   if (closesYear(rep.week)) {
-    const climber = climberOf(g.year.climb, result.world);
-    g.reviews = [...(g.reviews ?? []), { ...closeYear(g.year, result.world), ...(climber ? { climber } : {}) }];
+    const improved = scorecard() ? improvedOf(g, result.world) : undefined;
+    g.reviews = [...(g.reviews ?? []), { ...closeYear(g.year, result.world), ...(improved ? { improved } : {}) }];
     delete g.year;
   }
   g.world = result.world;
@@ -1516,7 +1564,10 @@ function draftScreen(): HTMLElement[] {
 function draftPotential(id: string): Potential | null {
   const d = drafting, w = d?.pool.wrestlers[id], ch = d?.pool.characters.find((c) => c.id === id);
   if (!d || !w || !ch) return null;
-  return potentialOf({ seed: d.seed, id, truth: w, own: 0, workEthic: traitValue(ch, 'workEthic'), age: ageAt(ch, 0), skill: d.pool.staff.booker.grades.talentEvaluation });
+  // The draft shows what the territory knows of each man's work, so his current headline is that, better side and all.
+  const g2 = w.grades;
+  const current = estimatedHeadline({ physicality: g2.physicality.value, storytelling: g2.storytelling.value, persona: g2.persona.value }, { face: g2.face.value, heel: g2.heel.value });
+  return potentialOf({ seed: d.seed, id, truth: w, current, own: 0, workEthic: traitValue(ch, 'workEthic'), age: ageAt(ch, 0), skill: d.pool.staff.booker.grades.talentEvaluation });
 }
 function ageOf(id: string): number {
   const ch = drafting?.pool.characters.find((c) => c.id === id);
@@ -1957,15 +2008,23 @@ const factMatch = (m: YearFacts['best']) => (m ? `${m.a} vs ${m.b}, ${starText(m
 const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString('en-US')} in ${c.town}, week ${wkNo(c.week)}` : '—');
 const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)} official` : ''}` : 'not run');
 const factPlans = (f: YearFacts) => (f.plans.length ? `${f.plans.filter((p) => p.met).length} of ${f.plans.length} kept` : 'none settled');
-const factTitle = (t: YearReview['title']) => (!t ? '—' : `${t.holder ? `${t.holder}, champion since week ${wkNo(t.since ?? 0)}` : 'vacant'} · ${t.changes === 0 ? 'no new champion' : `${t.changes} new champion${t.changes === 1 ? '' : 's'}`} · Prestige ${Math.round(t.prestige)}`);
+const factTitle = (t: YearReview['title']) => (!t ? '—' : `${t.holder ? `${t.holder}, champion since ${dated(t.since ?? 0)}` : 'vacant'} · ${t.changes === 0 ? 'no reign began' : `${t.changes} reign${t.changes === 1 ? '' : 's'} began`} · Prestige ${Math.round(t.prestige)}`);
+/** A week with its year, for history that spans years (Codex R11): "year 1, week 4". */
+const dated = (week: number) => { const c = calendarWeek(Math.max(1, week)); return `year ${c.year}, week ${c.weekOfYear}`; };
 /** The championship now (D138): who holds it and since when, and its Prestige. */
 function championLine(): string | null {
   const t = titleOf(game?.world);
   if (!t) return null;
   const reign = t.holder ? t.lineage.at(-1) : undefined;
-  return `${t.holder ? `${nameOf(t.holder)}, since week ${wkNo(reign?.won ?? 0)}${reign && reign.defenses ? ` (${reign.defenses} defense${reign.defenses === 1 ? '' : 's'})` : ''}` : 'Vacant: it\'s won in a title match at a big show'} · Prestige ${Math.round(t.prestige)}`;
+  return `${t.holder ? `${nameOf(t.holder)}, since ${dated(reign?.won ?? 0)}${reign && reign.defenses ? ` (${reign.defenses} defense${reign.defenses === 1 ? '' : 's'})` : ''}` : 'Vacant: it\'s won in a title match at a big show'} · Prestige ${Math.round(t.prestige)}`;
 }
-const factClimber = (c: YearReview['climber']) => (!c ? '—' : blind() ? `${c.name}: ${progressWord(c.from)} → ${progressWord(c.to)}` : `${c.name}: progress ${Math.round(c.from)} → ${Math.round(c.to)}`);
+/** The year's most improved: numbers on Easy, letters otherwise (a rise inside one band says so), over how many bouts. */
+const factImproved = (c: YearReview['improved']) => {
+  if (!c) return '—';
+  if (level() === 'easy') return `${c.name}: ${Math.round(c.from)} → ${Math.round(c.to)}, over ${c.bouts} bouts`;
+  const a = letterBand(c.from), b = letterBand(c.to);
+  return `${c.name}: ${a === b ? `improved within ${a}` : `${a} → ${b}`}, over ${c.bouts} bouts`;
+};
 const factCash = (f: YearFacts) => { const d = f.cashEnd - f.cashStart; return `${dollars(f.cashEnd)} (${d >= 0 ? '+' : '−'}${dollars(Math.abs(d))})`; };
 
 /** The year so far, where Road to December lists its goals: the facts the review will read. */
@@ -1992,7 +2051,7 @@ function reviewPanel(r: YearReview): HTMLElement {
     [Cap(classicShort()), factClassic(r.classic), prev ? factClassic(prev.classic) : '—', prev ? better(pct(r.classic), pct(prev.classic)) : ''],
     ['Feuds blown off', String(r.blowoffs), prev ? String(prev.blowoffs) : '—', prev ? better(r.blowoffs, prev.blowoffs) : ''],
     ...(r.title || prev?.title ? [['Championship', factTitle(r.title), prev ? factTitle(prev.title) : '—', prev?.title && r.title ? better(r.title.prestige, prev.title.prestige) : ''] as [string, string, string, string]] : []),
-    ...(r.climber || prev?.climber ? [['Biggest climber', factClimber(r.climber), prev ? factClimber(prev.climber) : '—', ''] as [string, string, string, string]] : []),
+    ...(r.improved || prev?.improved ? [['Most improved', factImproved(r.improved), prev ? factImproved(prev.improved) : '—', ''] as [string, string, string, string]] : []),
     ['Your plans', factPlans(r), prev ? factPlans(prev) : '—', ''],
     ['Gate', dollars(r.gate), prev ? dollars(prev.gate) : '—', prev ? better(r.gate, prev.gate) : ''],
     ['Profit', r.profit === null ? '—' : `${r.profit >= 0 ? '' : '−'}${dollars(Math.abs(r.profit))}`, prev && prev.profit !== null ? `${prev.profit >= 0 ? '' : '−'}${dollars(Math.abs(prev.profit))}` : '—', prev ? better(r.profit, prev.profit) : ''],
@@ -2375,8 +2434,8 @@ function talentScreen(): HTMLElement {
     { key: 'ring', label: ic('ring', 14), title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: ic('mic', 14), title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
     { key: 'look', label: ic('eye', 14), title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
-    { key: 'pot', label: 'Potential', title: 'Potential: how good he can become, as your booker reads it, then progress: how close he is (100: at his peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : '—'; } },
-    { key: 'prog', label: 'Progress', title: 'Progress toward his potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id); return p ? potentialText(p, level()).progress : '—'; } },
+    { key: 'pot', label: 'Potential', title: 'Potential: how good he can become, as your booker reads it, then progress: how close he is (100: at his peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : '—'; } },
+    { key: 'prog', label: 'Progress', title: 'Progress toward his potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level()).progress : '—'; } },
     { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
   ];
@@ -2597,9 +2656,9 @@ function lineageTable(): HTMLElement | null {
     t.lineage.length ? h('div', { class: 'scroll' }, h('table', { id: 'lineage-table' },
       h('tr', {}, h('th', {}, 'Champion'), h('th', {}, 'Won'), h('th', {}, 'From'), h('th', { class: 'r' }, 'Defenses'), h('th', {}, 'Ended')),
       t.lineage.slice().reverse().map((r) => h('tr', {},
-        h('td', {}, nameOf(r.holder)), h('td', {}, `week ${wkNo(r.won)} in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
+        h('td', {}, nameOf(r.holder)), h('td', {}, `${Cap(dated(r.won))} in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
         h('td', {}, r.from ? nameOf(r.from) : 'vacant'), h('td', { class: 'r num' }, String(r.defenses)),
-        h('td', {}, r.ended === undefined ? 'reigning' : `${ENDED[r.endedBy ?? ''] ?? r.endedBy}, week ${wkNo(r.ended)}`))))) : null);
+        h('td', {}, r.ended === undefined ? 'reigning' : `${ENDED[r.endedBy ?? ''] ?? r.endedBy}, ${dated(r.ended)}`))))) : null);
 }
 
 /** The weeks a long run's charts show (D135 S3): the occupancy grid fits about this many. */
@@ -3253,8 +3312,9 @@ function handoffPreview(d: CardsDecision): HTMLElement {
           const details = pairing && !!sl!.plannedWinner && !!sl!.finish && Number.isInteger(sl!.minutes);
           const whose = details || sl?.locked === true ? 'yours' : pairing ? 'your pairing · booker\'s details' : 'booker';
           return h('li', {}, h('span', { class: 'note' }, `${slotTitle(k, bouts.length)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`,
-            h('span', { class: 'note num' }, ` · ${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
+            h('span', { class: 'note num' }, ` · ${nameOf(m.plannedWinner)} wins, ${FINISH_WORDS[m.finish] ?? m.finish} · ${m.minutes} min${m.blowoff ? ' · ends the feud' : ''}${m.title ? ' · title match' : ''} · `), h('span', { class: `whose${whose === 'booker' ? '' : ' mine'}` }, whose));
         })),
+        card.matches.some((m) => m.title) ? h('p', { class: 'note', id: `handoff-title-${which}` }, 'The title match is the booker\'s choice for a card he completes: the champion\'s bout, or the top bout while it\'s vacant. Change it on the lineup after.') : null,
         dropped.length ? h('p', { class: 'note' }, `Promo${dropped.length === 1 ? '' : 's'} dropped: ${dropped.map((x) => (x.targetId ? `${nameOf(x.wrestlerId)} on ${nameOf(x.targetId)}` : nameOf(x.wrestlerId))).join('; ')} (not on the card).`) : null);
     }));
 }
@@ -3366,7 +3426,7 @@ function receipt(): ReceiptRow[] {
     const o = a.owner, b = o.eventBudget;
     rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
   }
-  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top, ${cardMinutes(cd, C)} min`).join(' · ') });
+  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
   for (const [key, r] of Object.entries(a.refusals ?? {})) rows.push({ what: `Refusal by ${nameOf(key.split(':')[2])}`, key, mine: mine(key, r), detail: REFUSAL_WORDS[r] ?? r });
   for (const [key, p] of Object.entries(a.recoveries ?? {})) rows.push({ what: 'Broken finish', key, mine: mine(key, p), detail: p.verify ? 'look into it first' : [p.storyAngle && 'story angle', p.suspendWeeks > 0 && `suspend ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire'].filter(Boolean).join(', ') || 'nothing' });
   receiptCache = { key: ck, rows };
@@ -3508,7 +3568,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const edit = (which: 'loop' | 'big', fn: (list: MatchBooking[]) => MatchBooking[], rerender = true) => {
     const all = latest(), card = cardOf(which);
     // A swap that takes the champion out of the title match moves it to his bout, or takes it off (D138).
-    const list = keepTitleLegal(card.kind, fn([...card.matches]), titleOf(game!.world));
+    const list = keepTitleLegal(card.kind, fn([...card.matches]), bookingBelt(titleOf(game!.world), d.view));
     const booked = new Set(list.flatMap((m) => m.wrestlers));
     const before = card.segments ?? [];
     const segments = before.filter((x) => booked.has(x.wrestlerId) && (x.targetId === undefined || booked.has(x.targetId)));
@@ -3654,8 +3714,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const boutOf = new Map(ms.flatMap((m) => m.wrestlers.map((w) => [w, m] as const)));
     const t = timeOf(card);
     const warns = cardWarnings(which);
-    const belt = big ? titleOf(game!.world) : undefined;
-    const beltNote = !belt ? null : ms.some((m) => m.title) ? null
+    // The belt as this week is booked: a champion released or fired at the Office has already left it vacant (Codex R11).
+    const belt = big ? bookingBelt(titleOf(game!.world), d.view) : undefined;
+    const beltNote = !belt ? null : ms.some((m) => carriesTitle(m, belt)) ? null
       : belt.holder !== null && !ms.some((m) => m.wrestlers.includes(belt.holder!)) ? `${nameOf(belt.holder)}, the champion, isn't on this card: no title defense tonight.`
       : `No title match on this card. Tick Title on ${belt.holder === null ? 'a bout to put the vacant championship on the line' : 'the champion\'s bout to put it on the line'}.`;
     return h('div', { class: 'stack', id: `${which}-card`, hidden: which !== active },
@@ -3687,7 +3748,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           return h('div', { class: `bout${slot === 'main' ? ' main' : ''}${open ? ' open' : ''}` },
             h('div', { class: 'c-slot slot' }, SLOT_NAMES[slot] ?? slot),
             h('div', { class: 'c-match' }, h('div', { class: 'versus' }, pairFaces(a, b), who(a), h('em', {}, 'vs'), who(b)),
-              belt && m.title ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
+              belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
+              belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
               h('div', { class: 'meta', id: id('fc') }, boutMeta(which, i))),
             h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
@@ -3703,8 +3765,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
                 h('input', { type: 'checkbox', id: id('blowoff'), 'aria-label': `${label}: blowoff`, disabled: !canBlow && m.blowoff !== true, checked: m.blowoff === true, onchange: (e: Event) => byId(which, m.id, (x) => withBlowoff(x, (e.target as HTMLInputElement).checked)) }),
                 h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Blowoff')),
               canBlow ? h('span', { class: 'badge ok' }, ic('bell', 12), 'Eligible') : h('span', { class: 'note' }, prog ? `${prog.weeks} of ${C.BLOWOFF_MIN_WEEKS} wk` : 'No feud'),
-              belt ? h('label', { title: canBeTitleBout(belt, card.kind, m) ? (belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win') : 'The champion isn\'t in this bout' },
-                h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: !canBeTitleBout(belt, card.kind, m) && m.title !== true, checked: m.title === true, onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked)) }),
+              belt ? h('label', { title: canBeTitleBout(belt, card.kind, m) ? (belt.holder === null ? 'Put the vacant championship on the line: a clean or dirty win takes it' : 'Put the championship on the line: it changes hands only on a clean or dirty win')
+                : belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)) ? `Only eligible wrestlers compete for the ${belt.name}` : 'The champion isn\'t in this bout' },
+                h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
                 h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')) : null) : null,
             h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Edit')),
             h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'Whole minutes, 1 to 60.'),
@@ -4673,6 +4736,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
       h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, r.label.replace(/^Year \d+ · /, ''))),
       h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
+    // The week's championship news, in an older week's report too (Codex R11).
+    titleLines(r, `${prefix}-title-lines`),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
       const broken = n.matches.some((m) => m.broken);
