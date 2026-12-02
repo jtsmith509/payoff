@@ -1535,6 +1535,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     let refusal = null;
     for (let k = 0; k < 8; k++) {
       await page.waitForSelector('#refusal-card, #week-headline, #run-week', { timeout: 60000 });
+      if (await page.$('#results-screen')) break; // the week ran: its results are up (D140)
       if (await page.$('#refusal-card')) { refusal ??= await page.textContent('#refusal-card'); await page.click('#refusal-pay'); }
       else if (await page.$('#run-week')) await page.click('#run-week');
       else break;

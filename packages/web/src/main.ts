@@ -4727,6 +4727,12 @@ function frontHeadline(r: WeekReport): string {
   const top = [...wins].sort((a, b) => b[1] - a[1])[0];
   return top ? `${top[0]} tops the loop` : 'Wrestling on the loop';
 }
+/** How many loop towns missed the office's crowd estimate, as the week's review counts them (null: none to judge, or Hard). */
+function forecastMisses(r: WeekReport): number | null {
+  const fc = r.forecast?.towns;
+  if (blind() || !fc) return null;
+  return r.nights.filter((n) => n.kind === 'loop').filter((n) => { const f = fc[n.town]; return !!f && (n.attendance < f.low || (!f.floorOnly && n.attendance > f.high)); }).length;
+}
 /** The morning-after front page (D140): the banner, the week in a paragraph, the title news, each night's main event, and the papers that came in. */
 function frontPage(r: WeekReport): HTMLElement {
   const home = game!.world.towns[0]?.name ?? 'Harbor City';
@@ -4743,7 +4749,7 @@ function frontPage(r: WeekReport): HTMLElement {
   return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
     h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${cal.monthName}, year ${cal.year}, week ${cal.weekOfYear} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
-    h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, null)),
+    h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))),
     titleLines(r, 'title-lines'),
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
