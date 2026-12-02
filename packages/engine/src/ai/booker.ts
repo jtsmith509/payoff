@@ -6,6 +6,7 @@ import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
 import { pairKey } from '../rel/relationships';
 import { positionLabel } from '../sim/card';
+import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair, tOpt } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 
@@ -137,6 +138,13 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
           return { id: `${id}-S${k + 1}`, wrestlerId: talker.id, targetId: target.id };
         })
       : [];
+    // The championship (D138): on a big card, the champion's match is the title match; while it's vacant, the main
+    // event is, with a decisive finish so someone wins it.
+    if (kind !== 'loop' && view.title && matches.length) {
+      const holder = view.title.holder;
+      const k = holder === null ? matches.length - 1 : matches.findIndex((m) => m.wrestlers.includes(holder));
+      if (k >= 0) matches[k] = { ...matches[k]!, title: true, ...(holder === null ? { finish: crowningFinish(matches[k]!.finish) } : {}) };
+    }
     const card: Card = { id, kind, matches, ...(segments.length ? { segments } : {}) };
     return kind === 'tentpole' ? { ...card, ...concentrate(order, n) } : card;
   };

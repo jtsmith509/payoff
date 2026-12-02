@@ -41,6 +41,7 @@ import { byKey, employees, ensureRelationships } from '../rel/employment';
 import { billedName } from './ring';
 import { cardRankScore } from './rank';
 import { OWNER_ARCHETYPES, measureTypicalWeeklyGain, rankPercentiles } from './world';
+import { newTitle } from '../sim/title';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
 export const DRAFT_POOL_VERSION = 2; // 2: the fingerprint covers the whole starting recipe (Codex R9); 1: the candidates only
@@ -246,19 +247,23 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
 }
 
 /** The world a draft starts: the picks are the roster, the allowance is what they left, the rest are the talent pool. */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants): World {
+/**
+ * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
+ * runs drafted before titles (engine 0.18.0) rebuild without one.
+ */
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (pool.version !== DRAFT_POOL_VERSION) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_POOL_VERSION}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
-  return assemble(pool.identity, c, pool, [...picks].sort(), true);
+  return assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true);
 }
 
 /**
  * A draft world from the pool's parts and a roster. `real` adds the undrafted to the talent pool on their schedule,
  * the allowance left after the picks, and the booker's estimates; the warm-up's reference world needs none of them.
  */
-function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff' | 'characters' | 'wrestlers' | 'estimates' | 'rng' | 'nextCharacterSeq' | 'allowance'> & { candidates?: readonly DraftCandidate[] }, roster: readonly string[], real: boolean): World {
+function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff' | 'characters' | 'wrestlers' | 'estimates' | 'rng' | 'nextCharacterSeq' | 'allowance'> & { candidates?: readonly DraftCandidate[] }, roster: readonly string[], real: boolean, title = false): World {
   const week = 0;
   const rng = openStreams(p.rng);
   const picked = new Set(roster);
@@ -270,6 +275,7 @@ function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff
     cash: toCents(c.STARTING_CASH), dials: { production: 'normal', promotion: 'normal' }, ticketPrice: cents(toCents(c.PRICE_REF)),
     prestige: 0, rosterPrecedent: 0, eventBudget: null, lastTentpole: null, profile: HARBOR_CITY_PROFILE,
     ...(real ? { allowance: Object.freeze({ ...p.allowance, left: cents(p.allowance.left - spent) }) } : {}),
+    ...(real && title ? { title: newTitle() } : {}),
   };
 
   // Relationships among everyone employed (§3.1), as generateWorld.

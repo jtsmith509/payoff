@@ -786,7 +786,7 @@ Boundary cases: 6
 - dirty loss at a big show
 - clean loss at a big show
 - clean loss at the tentpole
-- title on the line adds 0.5 (titles arrive later)
+- title on the line adds 0.5 (a title match, D138)
 
 ## match.refusal_response
 

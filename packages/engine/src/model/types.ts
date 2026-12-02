@@ -176,6 +176,41 @@ export interface Promotion {
    * outside the sandbox, and dropped once its weeks are over.
    */
   readonly allowance?: Allowance;
+  /** The promotion's local championship (D138). Absent in promotions without one (Road to December, the stock run). */
+  readonly title?: Championship;
+}
+
+/**
+ * A local championship (D138): it changes hands only on a decisive win (clean or dirty) in a title match at a big show;
+ * a disqualification, a no contest or a cancelled show leaves it where it is, and the champion's leaving vacates it.
+ */
+export interface Championship {
+  readonly name: string;
+  /** The champion, or null while it's vacant. */
+  readonly holder: string | null;
+  /** 0–100. Grows with good title matches and falls with poor ones and with a vacancy. Descriptive only: no draw bonus until one is measured (D138). */
+  readonly prestige: number;
+  /** Every reign, oldest first; while the title is held, the last is the current one (no `ended`). */
+  readonly lineage: readonly TitleReign[];
+}
+
+/** One reign in a championship's lineage (D138). */
+export interface TitleReign {
+  readonly holder: string;
+  /** The absolute week, night and town he won it. */
+  readonly won: number;
+  readonly day: Weekday;
+  readonly townId: string;
+  /** The champion he beat, or null when he won the vacant title. */
+  readonly from: string | null;
+  readonly finish: 'clean' | 'dirty';
+  /** The official (raw) star rating of the match he won it in. */
+  readonly starsRaw: number | null;
+  /** Title matches he came out of still champion. */
+  readonly defenses: number;
+  /** The absolute week the reign ended, and how; absent while it lasts. */
+  readonly ended?: number;
+  readonly endedBy?: 'lost' | 'retired' | 'departed' | 'released';
 }
 
 /** The opening allowance (D135): a fixed charge by tier against what's left, for each signing while it lasts. */
@@ -211,6 +246,8 @@ export interface MatchBooking {
   readonly minutes: number;
   /** The planned blowoff of this pair's program (spec §3.2). Only on big-show and tentpole cards. */
   readonly blowoff?: boolean;
+  /** The promotion's championship is on the line (D138). Only on big-show and tentpole cards, at most one a card, with the champion in it unless the title is vacant. */
+  readonly title?: true;
 }
 
 /** One match's share of the show's three finite resources (spec §4.7). Each sums to 1 across the card. */

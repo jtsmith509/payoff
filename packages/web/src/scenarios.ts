@@ -11,7 +11,7 @@ import {
 } from '@payoff/engine';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
-export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true }
+export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true }
 
 export interface ScenarioDef {
   readonly id: string;
@@ -77,9 +77,9 @@ const SANDBOX_HORIZON = 5200;
  */
 export const SANDBOX: ScenarioDef = {
   id: 'sandbox-year', title: 'A year from scratch', badge: 'Sandbox', era: 'The 1950s', span: 'January onward, year after year',
-  description: 'Open a new territory in January with a roster your booker drafts. No feuds are running: start them, lay them out and pay them off. Each December closes the year with a review against the one before.',
+  description: 'Open a new territory in January with a roster your booker drafts. No feuds are running, and the championship is vacant: start the feuds, pay them off, crown a champion at a big show and build his title. Each December closes the year with a review against the one before.',
   victory: [
-    'No win or loss: each year ends with a review of its best match, its biggest crowd, the Classic, your plans, the cash and Prestige, against the year before.',
+    'No win or loss: each year ends with a review of its best match, its biggest crowd, the Classic, the championship, your plans, the cash and Prestige, against the year before.',
     'Folding ends the run.',
   ],
   goals: 'scorecard',
@@ -94,10 +94,12 @@ export const SANDBOX: ScenarioDef = {
     // A draft saved by an older pool version is checked by that version's fingerprint (Codex R9: version 2 covers the whole recipe).
     if (d && draftFingerprint(pool, d.poolVersion) !== d.fingerprint) throw new Error('this version drafts from a different pool of wrestlers, so the run can\'t be rebuilt');
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
-    const world = createDraftWorld(pool, picks, c);
+    // A new run opens with a vacant championship (D138); a rebuild follows its own record.
+    const title = d ? d.title === true : true;
+    const world = createDraftWorld(pool, picks, c, { title });
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
-      drafted: { picks, poolVersion: DRAFT_POOL_VERSION, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}) },
+      drafted: { picks, poolVersion: DRAFT_POOL_VERSION, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}) },
     };
   },
   horizon: (_scenario, now) => yearEnd(now),

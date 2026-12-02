@@ -2538,3 +2538,30 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - new check 51: a keep plan replaces a script; Main menu with a failing save; Road's Replay stays Road;
     - new check 52: the draft's difficulty and columns, picks kept on a failed start, the player credited, plan snapshots replayed, a draftless rebuild refused;
     - new check 53: week 52's Feuds and a fold that week.
+
+**I159. D138 build 1, part 1: Codex's playthrough fixes (R10a).** The simulation is unchanged.
+- *An unavailable wrestler is explained where it's first known.* A plan or a laid-out feud whose wrestler can't work says why at the Office ("has left the promotion", "is suspended", "isn't fit to work this week"…) and that the pair can't be booked, rather than surfacing later as a card that left them out (`unavailableConflict`). A single-wrestler plan conflicts only when he has left or is leaving.
+- *One commitment, one warning.* A plan whose script already warns is not warned about again (`withScriptConflicts`), and a script with an unavailable wrestler is skipped by the script check.
+- *Ratings are labelled where the measure switches:* the year's facts and the review say "official".
+- *The review keeps its own week:* the masthead shows week 52 while the year's review is due.
+- *The refusal recap says both halves:* what the owner did and whether it settled it, then how the night went ("In the end he did the job", or "He went into business for himself and broke the finish").
+- *Play ahead stops for December's budget,* in the week it's committed, rather than let the office decide it.
+- *Tests:* web 55 (a wrestler who can't work); browser check 54; the browser helper `playAheadTo` carries on past the budget stop as a player would.
+
+**I160. D138 build 1, part 2: the local championship (R10b).** Engine 0.19.0. Promotions without a title are unchanged: Road to December and stock worlds, and their events, hash the same as 0.18.0's over a year on six and two seeds, so 0.18.0 saves are declared compatible.
+- *The model:* `Promotion.title?: Championship` (name, holder or null, Prestige 0–100, a dated lineage of `TitleReign`s: who, the week, night and town he won it, whom he beat, clean or dirty, the official rating, his defenses, and when and how it ended). `MatchBooking.title?: true` marks the title match. The rules live in `sim/title.ts`, not the constants, so constants hashes don't move.
+- *Booking:* a title match is on a big-show or tentpole card, at most one a card, with the champion in it (any two wrestlers while it's vacant); the tick rejects any other (`titleProblems`).
+- *Resolution:* after each title match's result. A clean or dirty win by the challenger changes hands (or crowns, while vacant), closing the old reign as lost; a DQ or a no contest leaves it with the champion and counts as a defense; while vacant, no decisive winner leaves it vacant. A cancelled show or a dropped match runs no match, so nothing changes. If a substitution took the champion out of the match, nothing was on the line.
+- *Vacancy:* before the booker builds the week, a champion who has retired, departed or been released (by the owner or a firing) leaves the title vacant, dated, with the reason; Prestige falls 10.
+- *Prestige* moves a fifth of the way toward each title match's worth (its official rating × 20: 2.5★ is worth 50, 5★ 100), starting at 25. In AI runs it settles between about 45 and 80 by year 2. It is descriptive: no draw bonus, as D138 says, until one is measured.
+- *Stakes:* the refusal check passes `title` for a title match (+0.5 stakes, the registry's existing rule).
+- *Events and facts:* `title_change`, `title_defense` and `title_vacated`, each disclosed publicly (the crowd sees a change or a defense; a vacancy is announced). The booker's view carries the holder.
+- *The AI booker:* on a big card, the champion's bout is the title match; while it's vacant, the main event is, with a DQ finish made dirty so someone wins it.
+- *The sandbox* opens with a vacant "Heavyweight Championship" (`createDraftWorld(…, { title })`, default on). The run's draft records it (`Drafted.title`), so a run drafted on 0.18.0 rebuilds without one and keeps playing as it was.
+- *The page:*
+  - **Cards:** a new big card's title match is set the booker's way; the lineup has a Title tick beside Blowoff (any bout while vacant, the champion's once held), a badge on the title bout, and a note when there's none or the champion isn't booked. A swap that takes the champion out moves the title to his bout or takes it off (`keepTitleLegal`); nothing puts one back that the owner took off.
+  - **Results:** the week's review, the results strip and Play ahead's recap each give a line per title event ("X won the vacant Heavyweight Championship, beating Y clean in Harbor City: a new champion"; "Y won by disqualification, but a title doesn't change hands on a DQ").
+  - **Files:** a Champion badge on the Roster; the Books' lineage table (each reign, newest first, with how it began and ended); "Year N so far" names the champion, since when and with how many defenses, and the title's Prestige.
+  - **The year's review** has a Championship row (the champion at the year's end, the new champions that year, Prestige), against the year before; it's kept with the review (`YearReview.title`).
+- *The draft harness* still passes every gate for Booker's picks on its 200 held-out seeds (no folds; median closing cash $138,261; 10th-percentile low $73,589; median Prestige 108% of the paired stock run).
+- *Tests:* engine 18 (clean and dirty changes, DQ and no contest retain, a vacant title crowned or left vacant, a substitution, Prestige, vacating by departure and by release, illegal bookings, determinism over two years with one lineage entry per change, no title in Road to December or a pre-title sandbox); web 8; browser check 55 (vacant title on week 4's main event, off and on again, a clean win crowns, results, Roster, Books, the year so far and a reload) and a Road to December check with no Title tick.

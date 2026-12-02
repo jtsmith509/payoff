@@ -31,7 +31,8 @@ export type FactClaim =
   | 'show' | 'segment' | 'match_result' | 'finish_deviation' | 'injured_in_match' | 'injury_report'
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
-  | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed';
+  | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
+  | 'title_change' | 'title_defense' | 'title_vacated';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -80,6 +81,7 @@ const OFFICE_ROLES: Partial<Readonly<Record<FactClaim, readonly Role[]>>> = {
 /** How each public claim reaches people: seen at the show, or announced by the promotion. */
 const PUBLIC_BASIS: Partial<Readonly<Record<FactClaim, Basis>>> = {
   match_result: 'observed', segment: 'observed', injured_in_match: 'observed',
+  title_change: 'observed', title_defense: 'observed',
   show: 'announced', retirement: 'announced', show_cancelled: 'announced', price_change: 'announced', substitution: 'announced', match_dropped: 'announced', fold: 'reported',
 };
 type Policy = (e: SimEvent, p: Readonly<Record<string, unknown>>) => readonly Spec[];
@@ -148,6 +150,10 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   // The office hears the dressing room thinks a firing was a raw deal (what the boys believe, O96); the loyalty it cost is hidden.
   locker_room_reaction: (e, p) => [{ claim: 'locker_room_reaction', audience: 'office', inCharacter: false, subjects: e.participants, basis: 'reported', content: pick(p, ['incident', 'wrestlerId']) }],
   // A case closed without a decision: the promotion folded with it open [override O97].
+  // The championship (D138): the crowd sees it change hands or stay; the promotion announces a vacancy. Prestige is a game measure.
+  title_change: (e, p) => [{ claim: 'title_change', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'title', 'from', 'to', 'finish']) }],
+  title_defense: (e, p) => [{ claim: 'title_defense', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'title', 'holder', 'challenger', 'finish']) }],
+  title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['title', 'holder', 'reason']) }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 

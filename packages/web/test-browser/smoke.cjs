@@ -3247,6 +3247,69 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 55. D138: the championship. A sandbox run opens with it vacant; at week 4's big show the booker puts it on the main
+  // event; the owner can take it off (the card says so) and put it back; a clean win crowns the champion, said in the
+  // week's results; the Roster marks him, the Books keep the lineage, and a reload keeps it all. The year so far names
+  // him. Road to December has no title: no Title toggle on its big card.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    const vacantSoFar = await page.textContent('#year-so-far');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    const main = '#big-card .bout.main';
+    const booked = await page.$eval(`${main} input[id$="-title"]`, (x) => x.checked);
+    const badge = await page.textContent(`${main} .title-badge`);
+    await page.click(`${main} input[id$="-title"]`);
+    const offNote = await page.textContent('#big-title-note');
+    const offBadge = await page.$(`#big-card .title-badge`);
+    await page.click(`${main} input[id$="-title"]`);
+    await page.selectOption(`${main} select[id$="-finish"]`, 'clean');
+    const backOn = await page.$eval(`${main} input[id$="-title"]`, (x) => x.checked) && !(await page.$('#big-title-note'));
+    await runCards(page);
+    await page.waitForSelector('#week-review', { timeout: 120000 });
+    const lines = await page.textContent('#title-lines');
+    const crowned = /won the vacant Heavyweight Championship/.test(lines);
+    const champ = (lines.match(/^\s*(.+?) won the vacant/) ?? [])[1];
+    const roster = await viewText(page, 'roster');
+    const badgeOnRoster = !!(await page.$('[id^="champion-"]'));
+    const books = await viewText(page, 'books');
+    const lineage = await page.textContent('#lineage-table');
+    await toWeek(page);
+    const soFar = await page.textContent('#year-so-far');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-books');
+    const kept = await page.textContent('#lineage-table');
+    check(/Heavyweight Championship/.test(vacantSoFar) && /Vacant/.test(vacantSoFar) && booked && /For the vacant Heavyweight Championship/.test(badge)
+      && /No title match on this card/.test(offNote) && !offBadge && backOn && crowned && badgeOnRoster && /Champion/.test(roster)
+      && /Heavyweight Championship/.test(books) && /reigning/.test(lineage) && /vacant/.test(lineage) && soFar.includes(champ ?? '§') && /Prestige \d+/.test(soFar)
+      && kept === lineage && errors.length === 0,
+      `the sandbox's vacant title goes on week 4's main event, comes off and back, and a clean win crowns ${champ}: results, Roster, Books and the year so far say so, and a reload keeps it (${lines.trim().slice(0, 120)})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    const hasBig = !!(await page.$('#card-tab-big'));
+    if (hasBig) await page.click('#card-tab-big');
+    const toggle = await page.$('input[id$="-title"]');
+    check(!toggle && !(await page.$('.title-badge')) && errors.length === 0, `Road to December has no championship: no Title toggle or badge${hasBig ? ' on its big card' : ''}`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

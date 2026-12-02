@@ -62,7 +62,7 @@ export interface SaveIdentity { readonly engine: string; readonly compatible: re
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
  * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2)
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -86,6 +86,7 @@ function checkReport(r: unknown, k: number): void {
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body)) throw bad('an inbox item');
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
   for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || (f.how !== 'blowoff' && f.how !== 'apart')) throw bad('an ended feud');
+  if (r.title !== undefined && !(isArr(r.title) && r.title.every(isStr))) throw bad('the championship\'s lines');
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
 }
 
@@ -186,7 +187,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
 }
 
 /** A sandbox draft's shape (D135 S2). Whether its pool still matches is checked when the run is rebuilt. */
-const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) && x.picks.every(isStr) && isInt(x.poolVersion) && isStr(x.fingerprint);
+const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) && x.picks.every(isStr) && isInt(x.poolVersion) && isStr(x.fingerprint) && (x.title === undefined || x.title === true);
 const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers));
 /**
  * A log that can rebuild the run (Codex, I141): one entry for each played week, in order, from the scenario's first week

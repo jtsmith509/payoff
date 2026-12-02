@@ -5,7 +5,7 @@
  * has seen it (`lastReviewedYear`). Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type World } from '@payoff/engine';
-import type { MatchLine, WeekReport } from './report';
+import { nameIn, type MatchLine, type WeekReport } from './report';
 
 /** A match worth remembering: who, the result and its official rating. */
 export interface FactMatch { week: number; a: string; b: string; winner: string | null; finish: string; official: number; blowoff: boolean }
@@ -32,7 +32,9 @@ export interface YearFacts {
   folded: boolean;
 }
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
-export interface YearReview extends YearFacts { profit: number | null; prestige: number | null }
+/** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
+export interface YearTitle { name: string; holder: string | null; since: number | null; changes: number; prestige: number }
+export interface YearReview extends YearFacts { profit: number | null; prestige: number | null; title?: YearTitle }
 
 const fact = (week: number, m: MatchLine): FactMatch | null =>
   m.official === null ? null : { week, a: m.a, b: m.b, winner: m.winner, finish: m.finish, official: m.official, blowoff: m.blowoff };
@@ -73,7 +75,13 @@ export const closesYear = (week: number): boolean => calendarWeek(week).weekOfYe
 /** Close the year: its facts, and the engine's profit (cents, as all cash here) and Prestige for it, if the world has them. */
 export function closeYear(facts: YearFacts, world: World): YearReview {
   const rec = world.years.find((y) => y.year === facts.year);
-  return { ...structuredClone(facts), profit: rec ? rec.profit : null, prestige: rec ? rec.prestige : null };
+  const t = world.promotion?.title;
+  const reign = t?.holder ? t.lineage.at(-1) : undefined;
+  const title: YearTitle | undefined = t ? {
+    name: t.name, holder: t.holder ? nameIn(world, t.holder) : null, since: reign?.won ?? null,
+    changes: t.lineage.filter((r) => r.won >= facts.first && r.won <= facts.last).length, prestige: t.prestige,
+  } : undefined;
+  return { ...structuredClone(facts), profit: rec ? rec.profit : null, prestige: rec ? rec.prestige : null, ...(title ? { title } : {}) };
 }
 
 /** The review still to show: the latest closed year, if the player hasn't seen it. */
@@ -96,10 +104,11 @@ export function validFacts(x: unknown): x is YearFacts {
   if (!(k === null || (isObj(k) && isNum(k.week) && isStr(k.town) && isNum(k.attendance) && isNum(k.capacity) && matchOk(k.main)))) return false;
   return Array.isArray(x.plans) && x.plans.every((p) => isObj(p) && isNum(p.week) && isStr(p.text) && typeof p.met === 'boolean');
 }
+const titleOk = (t: unknown) => t === undefined || (isObj(t) && isStr(t.name) && (t.holder === null || isStr(t.holder)) && (t.since === null || isNum(t.since)) && isNum(t.changes) && isNum(t.prestige));
 /** A save's closed years, kept only if whole and in order. */
 export function validReviews(x: unknown): x is YearReview[] {
   return Array.isArray(x) && x.every((r, i) => validFacts(r) && ((r as YearReview).profit === null || isNum((r as YearReview).profit)) && ((r as YearReview).prestige === null || isNum((r as YearReview).prestige))
-    && (i === 0 || r.year > (x[i - 1] as YearReview).year));
+    && titleOk((r as YearReview).title) && (i === 0 || r.year > (x[i - 1] as YearReview).year));
 }
 
 /** How many recent weeks a run of many years keeps in full (D135 S3). */
@@ -133,7 +142,7 @@ export function compactReports(reports: readonly WeekReport[]): WeekReport[] {
 export interface PackedWeek {
   packed: 1;
   week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean; budget: WeekReport['budget'];
-  cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions'];
+  cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title'];
   names: string[];
   /** [day, town, kind, attendance, capacity, gate, bouts]; each bout [slot, a, b, winner (a name's index or -1), finish, minutes, blowoff, broken, critic, official]. */
   nights: Array<[string, string, string, number, number, number, Array<[string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null]>]>;
@@ -145,14 +154,14 @@ export function packWeek(r: WeekReport): PackedWeek {
     n.matches.map((m) => [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official])]);
   return {
     packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
-    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), names, nights,
+    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), names, nights,
   };
 }
 export function unpackWeek(p: PackedWeek): ArchivedWeek {
   const nm = (k: number) => { const n = p.names[k]; if (n === undefined) throw new Error('a packed week names someone it doesn\'t list'); return n; };
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
-    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), archived: true,
+    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), archived: true,
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts]) => ({
       day, town, kind, attendance, capacity, gate,
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official]) => ({ slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official })),

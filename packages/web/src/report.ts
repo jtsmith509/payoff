@@ -4,6 +4,7 @@
  */
 import { calendarWeek, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
+import { titleLine } from './title';
 
 export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
 export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
@@ -22,6 +23,8 @@ export interface WeekReport {
   decisions?: Array<{ text: string; go?: 'books' | 'inbox' }>;
   /** An older week, kept without its inbox and forecasts (D135 S3). */
   archived?: true;
+  /** What happened to the championship this week (D138), a line each. */
+  title?: string[];
 }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
@@ -95,7 +98,9 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   const items = after.inbox.filter((it) => it.deliveredWeek === r.summary.calendar.week && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
   const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
     .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
+  const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);
   return {
+    ...(title.length ? { title } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,
   };
