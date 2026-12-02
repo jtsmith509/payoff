@@ -945,10 +945,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.fill(`#loop-${main}-minutes`, String(Number(await page.inputValue(`#loop-${main}-minutes`)) + spare));
     const flagged = await page.textContent(`#loop-${main}-fc`);
     await runCards(page);
-    await page.waitForSelector('#desk-title');
+    // The results screen (D140) carries the week in review and the night-by-night report.
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
     await page.waitForSelector('.ran-long', { timeout: 60000 }).catch(() => null);
     const ranLong = await page.$$eval('.ran-long', (els) => els.map((e) => e.textContent));
-    // The week in review (D125 E5) at the next Office step: crowds against the forecast the player saw, the bout with its
+    // The week in review (D125 E5), on the results screen: crowds against the forecast the player saw, the bout with its
     // main reason, and a takeaway that points at this week's decisions.
     await page.waitForSelector('#week-review', { timeout: 60000 });
     const review = (await page.textContent('#week-review')).replace(/\s+/g, ' ');
@@ -1527,7 +1528,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', { index: 1 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    const folded = !!(await page.$('#week-review #recap')) && (await page.$$('.recap')).length === 0;
+    // After Play ahead (D140) its recap stands above the desk's one line about last week.
+    const folded = !!(await page.$('#recap.recap')) && !!(await page.$('#last-week-line')) && !(await page.$('#results-screen'));
     await page.click('#confirm-owner');
     await runCards(page);
     let refusal = null;
@@ -1540,7 +1542,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const h44 = await page.textContent('#week-headline');
     check(/(sold out|came through the loop|under a third full)/.test(h41) && /estimate/.test(h41) && closed && !/No forecast saved/.test(review) && folded
       && /^Saturday in Harbor City: .* in the main event/.test(h44) && (refusal === null || /(loop card|big show|Lamplight Classic)/i.test(refusal) && /refused/.test(refusal)) && errors.length === 0,
-      `ordinary weeks read as one headline (${h41.trim()}); the recap folds in; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
+      `ordinary weeks read as one headline (${h41.trim()}); the recap stands above last week's line; a big Saturday leads with the ring (${h44.slice(0, 90)}); a refusal names its card (${refusal ? refusal.replace(/\s+/g, ' ').slice(0, 60) : 'no refusal this run'})`);
     await ctx.close();
   }
 
@@ -2006,7 +2008,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const other = await ctx.newPage();
+    const other = shimResults(await ctx.newPage());
     await other.goto(PAGE);
     await continueRun(other);
     await other.waitForSelector('#delegate-run', { timeout: 60000 });
