@@ -442,6 +442,27 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D138. The next three builds: a local championship, women wrestlers, a manager** (the designer, 2026-12-02, after Codex's playthrough-and-roadmap review of `da332cd`). Codex played the sandbox to year 2's first big show, plus a Hard run to week 12. It found no P1 bugs, and recommended one focused expansion: a consequence that survives the blowoff.
+- *Build 1 (the next review cycle), in this order:*
+  1. **Codex's playthrough fixes:**
+     - an unavailable wrestler is explained at the Office and Cards as soon as it's known, not as a card omission;
+     - one broken commitment shows as one warning;
+     - star ratings are labelled where they switch measure;
+     - the review's date stays in view until Continue;
+     - the refusal recap says both outcomes;
+     - Play ahead stops for the December budget.
+  2. **A local championship:**
+     - **Crowning:** the title starts vacant, and the first champion is crowned in one match at a big show; the player picks the two challengers and books the winner.
+     - **Changing hands:** only on a decisive win (a clean or dirty fall). A DQ, a no contest or a cancelled show leaves it with the champion. A champion who leaves vacates it.
+     - **History:** a stable title, its holder, its prestige (scaled by title-match quality, design §14) and a dated lineage, carried across years.
+     - **Draw:** no extra drawing power for the belt until paired seeds have measured occupancy, Star Power concentration, refusal rates and tentpole quality (the elite 5★ tentpole rate is 19.4%, against a target of 10–25%).
+     - **Parity:** existing runs without a title stay byte for byte as they were.
+  3. **D137's potential grade and progress rating.**
+- *Build 2: women wrestlers as a singles division on mixed bills.* They use the same match, draw, heat and finish models, and a woman can headline. A women's title comes once the division can sustain repeat defenses.
+- *Build 3: one on-air manager,* a mouthpiece for one client, who uses the promo slot.
+- *After those:* tag teams (a true 2v2 needs sides, legal participants and team outcomes) and one outside booking offer (a visiting date through an existing office contact). Deferred: full alliances, rival promotions, recursive affiliations, belts as objects, weight classes, broad staff customization and a tournament builder.
+- *D136 stands:* testers are asked what they want to do next before any explicit ambitions are offered.
+
 **D137. Potential: a headline grade and a progress rating** (the designer, 2026-12-02). To be built after Codex's playthrough-and-roadmap reply, in the first milestone that follows. Every wrestler shows two estimates, never the hidden truth:
 - *Potential:* a letter grade for how good he can become. It's his estimated peak on the draft's card-rank scale (Ring, Talk, Look and his better side), the same scale as the grade beside it.
 - *Progress:* 0–100, how close he is to that potential. It's his current headline score as a share of his estimated peak; 100 means at his peak. The two read as a pair:
