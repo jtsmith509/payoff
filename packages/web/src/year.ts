@@ -30,11 +30,15 @@ export interface YearFacts {
   plans: Array<{ week: number; text: string; met: boolean }>;
   /** The promotion folded this year. */
   folded: boolean;
+  /** Each roster wrestler's progress (D137) after the year's first week, by ID: the review's biggest climber starts here. */
+  climb?: Record<string, number>;
 }
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
 /** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
 export interface YearTitle { name: string; holder: string | null; since: number | null; changes: number; prestige: number }
-export interface YearReview extends YearFacts { profit: number | null; prestige: number | null; title?: YearTitle }
+/** The year's biggest climber (D137): the wrestler whose progress rose most, by name, from and to. */
+export interface YearClimber { name: string; from: number; to: number }
+export interface YearReview extends YearFacts { profit: number | null; prestige: number | null; title?: YearTitle; climber?: YearClimber }
 
 const fact = (week: number, m: MatchLine): FactMatch | null =>
   m.official === null ? null : { week, a: m.a, b: m.b, winner: m.winner, finish: m.finish, official: m.official, blowoff: m.blowoff };
@@ -102,13 +106,15 @@ export function validFacts(x: unknown): x is YearFacts {
   const c = x.crowd, k = x.classic;
   if (!(c === null || (isObj(c) && isNum(c.week) && isStr(c.town) && isNum(c.attendance) && isNum(c.capacity)))) return false;
   if (!(k === null || (isObj(k) && isNum(k.week) && isStr(k.town) && isNum(k.attendance) && isNum(k.capacity) && matchOk(k.main)))) return false;
+  if (x.climb !== undefined && !(isObj(x.climb) && Object.values(x.climb).every(isNum))) return false;
   return Array.isArray(x.plans) && x.plans.every((p) => isObj(p) && isNum(p.week) && isStr(p.text) && typeof p.met === 'boolean');
 }
+const climberOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to));
 const titleOk = (t: unknown) => t === undefined || (isObj(t) && isStr(t.name) && (t.holder === null || isStr(t.holder)) && (t.since === null || isNum(t.since)) && isNum(t.changes) && isNum(t.prestige));
 /** A save's closed years, kept only if whole and in order. */
 export function validReviews(x: unknown): x is YearReview[] {
   return Array.isArray(x) && x.every((r, i) => validFacts(r) && ((r as YearReview).profit === null || isNum((r as YearReview).profit)) && ((r as YearReview).prestige === null || isNum((r as YearReview).prestige))
-    && titleOk((r as YearReview).title) && (i === 0 || r.year > (x[i - 1] as YearReview).year));
+    && titleOk((r as YearReview).title) && climberOk((r as YearReview).climber) && (i === 0 || r.year > (x[i - 1] as YearReview).year));
 }
 
 /** How many recent weeks a run of many years keeps in full (D135 S3). */

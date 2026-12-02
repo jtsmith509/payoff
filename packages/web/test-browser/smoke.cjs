@@ -2843,7 +2843,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const review = await page.textContent('#year-review');
     const blown = Number((review.match(/Feuds blown off(\d+)/) ?? [])[1] ?? 0);
     check(gated && /starts looking for .+ in October/.test(december) && asked && /Week 4 · Jan · big show/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /Year 1 in review/.test(review) && /Your first year/.test(review)
-      && /Best match.+★/.test(review) && blown >= 1 && /Continue to year 2/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
+      && /Best match.+★/.test(review) && blown >= 1 && /Continue to year 2/.test(review) && /Championship/.test(review) && /Biggest climber/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
       `December's shortlist waits until asked; Play ahead stops at week 4's big show, then plays through the year's end to its review (${blown} blown off; ${review.replace(/\s+/g, ' ').slice(60, 200)})`);
     // the review survives a reload; Save As, export and import carry it
     await page.reload();
@@ -3307,6 +3307,41 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (hasBig) await page.click('#card-tab-big');
     const toggle = await page.$('input[id$="-title"]');
     check(!toggle && !(await page.$('.title-badge')) && errors.length === 0, `Road to December has no championship: no Title toggle or badge${hasBig ? ' on its big card' : ''}`);
+    await ctx.close();
+  }
+
+  // 56. D137: potential and progress. The draft shows each veteran's potential and progress and sorts by it; the Roster
+  // has Potential and Progress columns; a wrestler's file gives both with his pace; Hard shows progress in words.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const draftPots = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.textContent));
+    await page.click('#draft-sort-pot');
+    const sorted = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.querySelector('b').textContent));
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    const roster = await viewText(page, 'roster');
+    const name = await page.$eval('#view-roster button.name', (b) => b.textContent);
+    await page.click('#view-roster button.name');
+    const file = await page.textContent('#file-potential');
+    check(draftPots.length === 28 && draftPots.every((t) => /^[A-F][+-]?( to [A-F][+-]?)? · (\d+(–\d+)?|past his peak)$/.test(t)) && sorted.length === 28
+      && /Potential/.test(roster) && /Progress/.test(roster) && /^Potential [A-F][+-]?( to [A-F][+-]?)? · (progress \d+(–\d+)?|past his peak) · (develops quickly|develops steadily|slow learner)$/.test(file.trim()) && errors.length === 0,
+      `the draft, the Roster and ${name}'s file show potential and progress (${draftPots[0]}; ${file.trim()})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#difficulty-hard');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const draftPots = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.textContent));
+    check(draftPots.every((t) => /^[A-F][+-]? · (raw|developing|nearly there|at his peak|past his peak)$/.test(t)) && errors.length === 0, `Hard shows the potential's letter and progress in words (${draftPots.slice(0, 3).join('; ')})`);
     await ctx.close();
   }
 
