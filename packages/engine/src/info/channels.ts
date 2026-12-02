@@ -92,10 +92,13 @@ const DAYS: readonly Weekday[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const incidentOf = (f: Pick<Fact, 'matchOccurrence' | 'content'>): string | null =>
   typeof f.content.incident === 'string' ? f.content.incident : f.matchOccurrence;
 
-/** Whether a channel carries a fact. The sports page covers only broken finishes in the prototype (general results coverage comes later). */
+/**
+ * Whether a channel carries a fact. Of match results, the sports page covers only broken finishes in the prototype
+ * (general results coverage comes later); it carries every championship story (D138; Codex R12).
+ */
 function carries(ch: Channel, f: Fact, incidents: ReadonlySet<string>): boolean {
   if (ch.audience !== f.audience || !ch.claims.includes(f.claim)) return false;
-  if (ch.id === 'sports_page') return f.matchOccurrence !== null && incidents.has(f.matchOccurrence);
+  if (ch.id === 'sports_page' && f.claim === 'match_result') return f.matchOccurrence !== null && incidents.has(f.matchOccurrence);
   return true;
 }
 
@@ -132,7 +135,8 @@ export function routeFacts(facts: readonly Fact[], to: Recipient): InboxItem[] {
         if (k < 0 || k === DAYS.length - 1) { deliveredWeek = f.week + 1; deliveredDay = null; deliveredPhase = 'start_of_week'; } else { deliveredDay = DAYS[k + 1]!; deliveredPhase = 'night'; }
       }
       const publishedWeek = deliveredWeek, publishedDay = deliveredDay;
-      const sender = ch.sender === 'press' ? `press:${f.townId}` : ch.sender === 'booker' ? to.bookerId : (f.source ?? 'unknown');
+      // A story with no host town (a vacancy, announced between shows) comes over the wire.
+      const sender = ch.sender === 'press' ? `press:${f.townId ?? 'wire'}` : ch.sender === 'booker' ? to.bookerId : (f.source ?? 'unknown');
       const names: Record<string, string> = {};
       for (const id of [...mentioned(f), sender].sort()) { const n = to.nameOf(id); if (n !== undefined) names[id] = n; }
       out.push({

@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D141. Build 2's shape: women's singles on mixed bills** (the designer, 2026-12-02, after Codex's review of `d79fb05`, which scoped the smallest build 2). Each decision below took Codex's recommendation.
+- *Where they debut:* one sandbox setup. A year from scratch drafts from a versioned pool that includes women: enough across roles, tiers and ability for at least four signable and two alternates, so two can sustain a program and another can step in. Old draft recipes and IDs replay as they were. Road to December is unchanged.
+- *Which bouts are legal:* division singles on mixed bills. Women wrestle women and men wrestle men, on the same cards, and a women's bout can be the main event. One pair rule serves the owner's picker, the AI booker, scripts, edits and nightly substitutions. Codex's note stands: substitutions happen after the card is validated, so a replacement must pass the pair rule, and title eligibility is rechecked on the effective pairing.
+- *How they draw:* the existing attraction model. The same match quality, heat, pay and draw formulas apply; the program, the slot and the town explain the gate.
+- *The women's title:* not in build 2. It arrives once the harness shows the division can sustain repeat defenses. Build 2 keeps the one men's belt (D139), and its vacant belt goes to the highest eligible bout or stays vacant when none is.
+- *Build 2's gates:*
+  - **Booking:** a women's main event while the vacant men's belt goes to an eligible undercard bout, and a card where it stays vacant;
+  - **Thin rosters:** odd and thin rosters, injury replacements and a legal four-bout fallback;
+  - **Other paths:** scripted and delegated booking, and deterministic save and replay;
+  - **The harness:** the paired draft harness for cash, folds and card shortages, plus whether women get meaningful slots under delegation.
+
 **D140. The week's results screen** (the designer, 2026-12-02). After the loop, the week's results need a screen of their own before the next week's desk, with the results, the newspaper and the rest.
 - **When:** after every week the player runs by hand (Run, Delegate and run). Play ahead skips it and keeps its recap table, and any week reopens from the Books.
 - **What leads:** the morning paper's front page. The banner is a new champion, else the big show's main event, else who carried the loop. Under it come the week in a paragraph, the title news, each night's main event, and the papers that came in. Below the front page: the money, the office's review, and the night-by-night report.

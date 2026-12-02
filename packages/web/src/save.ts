@@ -91,6 +91,8 @@ function checkReport(r: unknown, k: number): void {
   for (const c of r.cancelled as unknown[]) if (!isStr(c)) throw bad('a cancelled show');
   for (const f of (r.feudsEnded ?? []) as unknown[]) if (!isObj(f) || !isStr(f.a) || !isStr(f.b) || (f.how !== 'blowoff' && f.how !== 'apart')) throw bad('an ended feud');
   if (r.title !== undefined && !(isArr(r.title) && r.title.every(isStr))) throw bad('the championship\'s lines');
+  const c = r.champ;
+  if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
 }
 

@@ -37,6 +37,12 @@ export interface YearFacts {
    */
   growth?: Record<string, [number, number]>;
   climb?: Record<string, number>;
+  /**
+   * The year's growth as measured from 0.19.2 (Codex R12): each roster wrestler's headline as it truly stands (better
+   * side) and his bouts seen, in his first week on the roster that year. `growth` (estimates, whose error narrows) is
+   * kept in older saves and not used.
+   */
+  growthTrue?: Record<string, [number, number]>;
 }
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
 /** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
@@ -114,7 +120,8 @@ export function validFacts(x: unknown): x is YearFacts {
   if (!(c === null || (isObj(c) && isNum(c.week) && isStr(c.town) && isNum(c.attendance) && isNum(c.capacity)))) return false;
   if (!(k === null || (isObj(k) && isNum(k.week) && isStr(k.town) && isNum(k.attendance) && isNum(k.capacity) && matchOk(k.main)))) return false;
   if (x.climb !== undefined && !(isObj(x.climb) && Object.values(x.climb).every(isNum))) return false;
-  if (x.growth !== undefined && !(isObj(x.growth) && Object.values(x.growth).every((v) => Array.isArray(v) && v.length === 2 && v.every(isNum)))) return false;
+  const pairs = (v: unknown) => v === undefined || (isObj(v) && Object.values(v).every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
+  if (!pairs(x.growth) || !pairs(x.growthTrue)) return false;
   return Array.isArray(x.plans) && x.plans.every((p) => isObj(p) && isNum(p.week) && isStr(p.text) && typeof p.met === 'boolean');
 }
 const climberOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to));
@@ -157,7 +164,7 @@ export function compactReports(reports: readonly WeekReport[]): WeekReport[] {
 export interface PackedWeek {
   packed: 1;
   week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean; budget: WeekReport['budget'];
-  cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title'];
+  cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title']; champ?: WeekReport['champ'];
   names: string[];
   /** [day, town, kind, attendance, capacity, gate, bouts]; each bout [slot, a, b, winner (a name's index or -1), finish, minutes, blowoff, broken, critic, official]. */
   nights: Array<[string, string, string, number, number, number, Array<[string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null]>]>;
@@ -169,14 +176,14 @@ export function packWeek(r: WeekReport): PackedWeek {
     n.matches.map((m) => [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official])]);
   return {
     packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
-    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), names, nights,
+    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), names, nights,
   };
 }
 export function unpackWeek(p: PackedWeek): ArchivedWeek {
   const nm = (k: number) => { const n = p.names[k]; if (n === undefined) throw new Error('a packed week names someone it doesn\'t list'); return n; };
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
-    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), archived: true,
+    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), archived: true,
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts]) => ({
       day, town, kind, attendance, capacity, gate,
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official]) => ({ slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official })),
