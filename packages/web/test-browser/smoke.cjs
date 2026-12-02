@@ -45,7 +45,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 const RESULTS_IDS = /#(week-review|week-headline|decision-lines|plan-results|title-lines|results-|front-page|fp-|see-results|recap)|\.verdict|#year-review/;
 function shimResults(page) {
   const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
-  const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await page.$('#results-continue')) && !(await page.$(sel));
+  const $ = page.$.bind(page);
+  const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await $('#results-continue')) && !(await $(sel));
   page.waitForSelector = async (sel, opts = {}) => {
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await wfs(`${sel}, #results-continue`, opts);
@@ -53,6 +54,11 @@ function shimResults(page) {
     return wfs(sel, opts);
   };
   page.click = async (sel, opts) => { if (sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return click(sel, opts); };
+  // Reads of one element past the screen, presence checks included, continue first too.
+  for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
+    const orig = page[m].bind(page);
+    page[m] = async (sel, ...rest) => { if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return orig(sel, ...rest); };
+  }
   return page;
 }
 async function fresh(browser, init, opts = {}) {
