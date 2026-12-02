@@ -151,9 +151,9 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   locker_room_reaction: (e, p) => [{ claim: 'locker_room_reaction', audience: 'office', inCharacter: false, subjects: e.participants, basis: 'reported', content: pick(p, ['incident', 'wrestlerId']) }],
   // A case closed without a decision: the promotion folded with it open [override O97].
   // The championship (D138): the crowd sees it change hands or stay; the promotion announces a vacancy. Prestige is a game measure.
-  title_change: (e, p) => [{ claim: 'title_change', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'title', 'from', 'to', 'finish']) }],
-  title_defense: (e, p) => [{ claim: 'title_defense', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'title', 'holder', 'challenger', 'finish']) }],
-  title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['title', 'holder', 'reason']) }],
+  title_change: (e, p) => [{ claim: 'title_change', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'from', 'to', 'winnerId', 'finish']) }],
+  title_defense: (e, p) => [{ claim: 'title_defense', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'holder', 'challenger', 'winnerId', 'finish']) }],
+  title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['titleId', 'title', 'holder', 'reason']) }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 

@@ -38,7 +38,7 @@ export interface Channel {
 }
 
 export const CHANNELS: Readonly<Record<ChannelId, Channel>> = {
-  sports_page: { id: 'sports_page', label: 'Sports page', eras: ['1950s'], sender: 'press', audience: 'public', claims: ['match_result'], delay: 'next_morning', reliability: 'exact', bias: 'none', inCharacter: true },
+  sports_page: { id: 'sports_page', label: 'Sports page', eras: ['1950s'], sender: 'press', audience: 'public', claims: ['match_result', 'title_change', 'title_vacated'], delay: 'next_morning', reliability: 'exact', bias: 'none', inCharacter: true },
   office_memo: { id: 'office_memo', label: 'Office memo', eras: ['1950s'], sender: 'booker', audience: 'office', claims: ['finish_deviation', 'booker_finding', 'recovery_deferred', 'locker_room_reaction', 'case_closed'], delay: 'immediate', reliability: 'exact', bias: 'none', inCharacter: false },
   phone_call: { id: 'phone_call', label: 'Phone message', eras: ['1950s'], sender: 'outside_office', audience: 'involved', claims: ['outside_account'], delay: 'immediate', reliability: 'by_source', bias: 'source_stake', inCharacter: false },
 };
@@ -108,7 +108,7 @@ const seqOf = (factId: string): number => {
 function mentioned(f: Fact): string[] {
   const ids = new Set<string>(f.subjects);
   const add = (v: unknown) => { if (typeof v === 'string') ids.add(v); else if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === 'object') Object.values(v).forEach(add); };
-  for (const k of ['about', 'wrestlerId', 'winnerId', 'victim', 'offenders', 'booked', 'actual', 'contactId', 'out', 'in']) add(f.content[k]);
+  for (const k of ['about', 'wrestlerId', 'winnerId', 'victim', 'offenders', 'booked', 'actual', 'contactId', 'out', 'in', 'from', 'to', 'holder']) add(f.content[k]);
   if (f.source) ids.add(f.source);
   return [...ids].sort();
 }

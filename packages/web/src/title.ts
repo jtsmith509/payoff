@@ -2,47 +2,62 @@
  * The championship on the page (D138): which bout of a big card is for the title, and how its results read. Pure: no
  * DOM or storage. The engine's rules decide what counts; this only keeps the owner's cards legal and words the results.
  */
-import type { Card, Championship, MatchBooking, SimEvent, World } from '@payoff/engine';
+import { isTitleBout, titleIdOf, type BookerView, type Card, type Championship, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
 import { nameIn, townIn } from './report';
 
 /** The promotion's title, if it has one. */
 export const titleOf = (w: World | null | undefined): Championship | undefined => w?.promotion?.title;
 
-/** Whether this bout could be the title match: on a big card, with the champion in it, or any bout while it's vacant. */
-export const canBeTitleBout = (t: Championship | undefined, kind: Card['kind'], m: Pick<MatchBooking, 'wrestlers'>): boolean =>
-  !!t && kind !== 'loop' && (t.holder === null || m.wrestlers.includes(t.holder));
+/** The belt as this week's booking sees it, with who may compete. */
+export type BookingBelt = Championship & { eligible?: readonly string[] };
+/**
+ * The title as the week's cards are booked: the world's belt with the holder from the booking-stage view (Codex R11). By
+ * then the week has already vacated a champion released or fired at the Office, so the world before the week is stale.
+ */
+export function bookingBelt(t: Championship | undefined, view: Pick<BookerView, 'title'> | null | undefined): BookingBelt | undefined {
+  if (!t) return undefined;
+  if (!view?.title) return t;
+  return { ...t, holder: view.title.holder, ...(view.title.eligible ? { eligible: view.title.eligible } : {}) };
+}
+
+/** Whether this bout could be the title match: on a big card, both wrestlers eligible, with the champion in it (any bout while vacant). */
+export const canBeTitleBout = (t: BookingBelt | undefined, kind: Card['kind'], m: Pick<MatchBooking, 'wrestlers'>): boolean =>
+  !!t && kind !== 'loop' && (!t.eligible || m.wrestlers.every((x) => t.eligible!.includes(x))) && (t.holder === null || m.wrestlers.includes(t.holder));
 
 /**
  * Keeps a card's title match legal after an edit: none on the loop or without a title; at most one; and if the champion
  * was swapped out of it, it moves to his bout on the card (or comes off). It never puts one on a card that had none.
  */
-export function keepTitleLegal(kind: Card['kind'], matches: readonly MatchBooking[], t: Championship | undefined): MatchBooking[] {
+export function keepTitleLegal(kind: Card['kind'], matches: readonly MatchBooking[], t: BookingBelt | undefined): MatchBooking[] {
   const off = (m: MatchBooking): MatchBooking => { const { title: _t, ...rest } = m; return rest; };
   const flagged = matches.findIndex((m) => m.title);
   if (flagged < 0) return [...matches];
   if (!t || kind === 'loop') return matches.map(off);
-  const keep = canBeTitleBout(t, kind, matches[flagged]!) ? flagged : matches.findIndex((m) => t.holder !== null && m.wrestlers.includes(t.holder));
-  return matches.map((m, k) => (k === keep ? { ...m, title: true as const } : off(m)));
+  const keep = canBeTitleBout(t, kind, matches[flagged]!) ? flagged : matches.findIndex((m) => t.holder !== null && m.wrestlers.includes(t.holder) && canBeTitleBout(t, kind, m));
+  return matches.map((m, k) => (k === keep ? { ...m, title: titleIdOf(t) } : off(m)));
 }
 
-/** A new big card's title match, the booker's way: the champion's bout, or the main event while it's vacant. */
-export function withTitleMatch(card: Card, t: Championship | undefined): Card {
+/** A new big card's title match, the booker's way: the champion's bout, or the highest eligible bout while it's vacant. */
+export function withTitleMatch(card: Card, t: BookingBelt | undefined): Card {
   if (!t || card.kind === 'loop' || card.matches.some((m) => m.title) || !card.matches.length) return card;
-  const k = t.holder === null ? card.matches.length - 1 : card.matches.findIndex((m) => m.wrestlers.includes(t.holder!));
-  if (k < 0) return card;
-  return { ...card, matches: card.matches.map((m, i) => (i === k ? { ...m, title: true as const } : m)) };
+  const fits = card.matches.map((m, i) => (canBeTitleBout(t, card.kind, m) ? i : -1)).filter((i) => i >= 0);
+  const k = fits.at(-1);
+  if (k === undefined) return card;
+  return { ...card, matches: card.matches.map((m, i) => (i === k ? { ...m, title: titleIdOf(t) } : m)) };
 }
 
-/** Sets or clears the title on one bout; setting it clears any other. */
-export const setTitleBout = (matches: readonly MatchBooking[], id: string, on: boolean): MatchBooking[] =>
-  matches.map((m) => { const { title: _t, ...rest } = m; return m.id === id && on ? { ...rest, title: true as const } : rest; });
+/** Sets or clears `t` on one bout; setting it clears any other. */
+export const setTitleBout = (matches: readonly MatchBooking[], id: string, on: boolean, t: Championship): MatchBooking[] =>
+  matches.map((m) => { const { title: _t, ...rest } = m; return m.id === id && on ? { ...rest, title: titleIdOf(t) } : rest; });
+/** Whether `m` carries `t` (its ID, or 0.19.0's `true`). */
+export const carriesTitle = (m: Pick<MatchBooking, 'title'>, t: Championship | undefined): boolean => !!t && !!m.title && isTitleBout(m, t);
 
 const HOW: Record<string, string> = { clean: 'clean', dirty: 'with a dirty finish', dq: 'by disqualification', no_contest: 'in a no contest' };
 const LEFT: Record<string, string> = { retired: 'retired', departed: 'left the promotion', released: 'was released' };
 
 /** One line for a title event, as the week's results tell it. */
 export function titleLine(w: World, e: SimEvent): string | null {
-  const p = e.payload as { title?: string; from?: string | null; to?: string; holder?: string | null; challenger?: string | null; finish?: string; reason?: string; townId?: string };
+  const p = e.payload as { title?: string; from?: string | null; to?: string; holder?: string | null; challenger?: string | null; winnerId?: string | null; finish?: string; reason?: string; townId?: string };
   const name = (id: string | null | undefined) => nameIn(w, id);
   const belt = `the ${p.title ?? 'championship'}`;
   const where = p.townId ? ` in ${townIn(w, p.townId)}` : '';
@@ -54,7 +69,13 @@ export function titleLine(w: World, e: SimEvent): string | null {
         : `${name(p.to)} beat ${name(p.from)} ${HOW[p.finish ?? ''] ?? ''}${where} and won ${belt}: a new champion.`.replace(/ {2,}/g, ' ');
     case 'title_defense':
       if (p.holder == null) return `${Cap(belt)} is still vacant: the match ended ${HOW[p.finish ?? ''] ?? p.finish}, and a title is only won on a clean or a dirty win.`;
-      if (p.finish === 'dq') return `${name(p.challenger)} won by disqualification${where}, but a title doesn't change hands on a DQ: ${name(p.holder)} is still champion.`;
+      // The night's winner is in the event from 0.19.1 (Codex R11); before that, don't guess who won the DQ.
+      if (p.finish === 'dq') {
+        if (p.winnerId === undefined) return `${name(p.holder)} vs ${name(p.challenger)}${where} ended in a disqualification, and a title doesn't change hands on a DQ: ${name(p.holder)} is still champion.`;
+        return p.winnerId === p.holder
+          ? `${name(p.holder)} kept ${belt}, beating ${name(p.challenger)} by disqualification${where}.`
+          : `${name(p.challenger)} won by disqualification${where}, but a title doesn't change hands on a DQ: ${name(p.holder)} is still champion.`;
+      }
       if (p.finish === 'no_contest') return `${name(p.holder)} vs ${name(p.challenger)}${where} ended in a no contest: ${name(p.holder)} is still champion.`;
       return `${name(p.holder)} kept ${belt}, beating ${name(p.challenger)} ${HOW[p.finish ?? ''] ?? ''}${where}.`.replace(/ {2,}/g, ' ');
     case 'title_vacated':

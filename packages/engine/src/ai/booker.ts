@@ -138,12 +138,13 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
           return { id: `${id}-S${k + 1}`, wrestlerId: talker.id, targetId: target.id };
         })
       : [];
-    // The championship (D138): on a big card, the champion's match is the title match; while it's vacant, the main
-    // event is, with a decisive finish so someone wins it.
+    // The championship (D138): on a big card, the champion's bout is the title match; while it's vacant, the highest
+    // bout whose two wrestlers may compete for it is, with a decisive finish so someone wins it.
     if (kind !== 'loop' && view.title && matches.length) {
-      const holder = view.title.holder;
-      const k = holder === null ? matches.length - 1 : matches.findIndex((m) => m.wrestlers.includes(holder));
-      if (k >= 0) matches[k] = { ...matches[k]!, title: true, ...(holder === null ? { finish: crowningFinish(matches[k]!.finish) } : {}) };
+      const { id: titleId, holder, eligible } = view.title;
+      const ok = (m: MatchBooking) => !eligible || m.wrestlers.every((x) => eligible.includes(x));
+      const k = holder === null ? (matches.map((m, j) => (ok(m) ? j : -1)).filter((j) => j >= 0).at(-1) ?? -1) : matches.findIndex((m) => m.wrestlers.includes(holder) && ok(m));
+      if (k >= 0) matches[k] = { ...matches[k]!, title: titleId, ...(holder === null ? { finish: crowningFinish(matches[k]!.finish) } : {}) };
     }
     const card: Card = { id, kind, matches, ...(segments.length ? { segments } : {}) };
     return kind === 'tentpole' ? { ...card, ...concentrate(order, n) } : card;

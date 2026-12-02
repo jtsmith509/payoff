@@ -61,16 +61,19 @@ async function viewText(page, v) { await page.click(`#tab-${v}`); return page.te
 async function toWeek(page) { if (await page.$('#tab-week[aria-pressed="false"]')) await page.click('#tab-week'); }
 /**
  * Play ahead to a week picked by its label's start ('' = the last option: through the year's end), carrying on past the
- * stop for December's budget (Codex R10) as a player would. Returns when `until` shows, or a recap that isn't that stop.
+ * stops for December's budget (Codex R10) and for a new champion or a vacancy (Codex R11), as a player would. Returns when `until` shows, or a recap that isn't that stop.
  */
 async function playAheadTo(page, label = '', until = '#year-review') {
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 24; k++) {
     if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
-    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os, l) => (l ? os.find((o) => o.textContent.startsWith(l)) : os.at(-1)).value, label));
+    // The target week is no longer offered once the run has reached it (a pause can land on it).
+    const target = await page.$$eval('#play-target option', (os, l) => (l ? os.find((o) => o.textContent.startsWith(l)) : os.at(-1))?.value ?? null, label);
+    if (target === null) return;
+    await page.selectOption('#play-target', target);
     await page.click('#play-go');
     await page.waitForSelector(`${until}, #recap`, { timeout: 120000 });
     if (await page.$(until) && until !== '#recap') return;
-    if (!/December's budget is committed/.test(await page.textContent('#recap'))) return;
+    if (!/December's budget is committed|is the new champion|is vacant/.test(await page.textContent('#recap'))) return;
   }
 }
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Advanced setup. */
@@ -2843,7 +2846,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const review = await page.textContent('#year-review');
     const blown = Number((review.match(/Feuds blown off(\d+)/) ?? [])[1] ?? 0);
     check(gated && /starts looking for .+ in October/.test(december) && asked && /Week 4 · Jan · big show/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /Year 1 in review/.test(review) && /Your first year/.test(review)
-      && /Best match.+★/.test(review) && blown >= 1 && /Continue to year 2/.test(review) && /Championship/.test(review) && /Biggest climber/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
+      && /Best match.+★/.test(review) && blown >= 1 && /Continue to year 2/.test(review) && /Championship/.test(review) && /Most improved/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
       `December's shortlist waits until asked; Play ahead stops at week 4's big show, then plays through the year's end to its review (${blown} blown off; ${review.replace(/\s+/g, ' ').slice(60, 200)})`);
     // the review survives a reload; Save As, export and import carry it
     await page.reload();
@@ -3200,11 +3203,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    await page.click('#play-ahead summary');
-    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
-    await page.click('#play-go');
-    await page.waitForSelector('#recap', { timeout: 120000 });
-    const stop = await page.textContent('#recap');
+    // Play ahead from January: it pauses for a new champion (Codex R11), then stops for December's budget.
+    let stop = '';
+    for (let k = 0; k < 12; k++) {
+      if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      stop = await page.textContent('#recap');
+      if (!/is the new champion|is vacant/.test(stop)) break;
+    }
     const at40 = await page.textContent('.ticker');
     await playAheadTo(page);
     await page.waitForSelector('#year-review', { timeout: 120000 });
@@ -3328,8 +3336,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const name = await page.$eval('#view-roster button.name', (b) => b.textContent);
     await page.click('#view-roster button.name');
     const file = await page.textContent('#file-potential');
-    check(draftPots.length === 28 && draftPots.every((t) => /^[A-F][+-]?( to [A-F][+-]?)? · (\d+(–\d+)?|past his peak)$/.test(t)) && sorted.length === 28
-      && /Potential/.test(roster) && /Progress/.test(roster) && /^Potential [A-F][+-]?( to [A-F][+-]?)? · (progress \d+(–\d+)?|past his peak) · (develops quickly|develops steadily|slow learner)$/.test(file.trim()) && errors.length === 0,
+    check(draftPots.length === 28 && draftPots.every((t) => /^[A-F][+-]?( to [A-F][+-]?)? · (\d+(–\d+)?|near his peak|past his peak)$/.test(t)) && sorted.length === 28
+      && /Potential/.test(roster) && /Progress/.test(roster) && /^Potential [A-F][+-]?( to [A-F][+-]?)? · (progress \d+(–\d+)?|near his peak|past his peak) · (should improve quickly|should improve steadily|little development ahead)$/.test(file.trim()) && errors.length === 0,
       `the draft, the Roster and ${name}'s file show potential and progress (${draftPots[0]}; ${file.trim()})`);
     await ctx.close();
   }
@@ -3341,7 +3349,52 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     const draftPots = await page.$$eval('[id^="draft-pot-"]', (els) => els.map((e) => e.textContent));
-    check(draftPots.every((t) => /^[A-F][+-]? · (raw|developing|nearly there|at his peak|past his peak)$/.test(t)) && errors.length === 0, `Hard shows the potential's letter and progress in words (${draftPots.slice(0, 3).join('; ')})`);
+    check(draftPots.every((t) => /^[A-F][+-]? · (raw|developing|nearly there|at his peak|near his peak|past his peak)$/.test(t)) && errors.length === 0, `Hard shows the potential's letter and progress in words (${draftPots.slice(0, 3).join('; ')})`);
+    await ctx.close();
+  }
+
+  // 57. Codex R11: releasing the champion at the Office leaves Saturday's belt vacant on Cards: no stale "defends", the
+  // Title ticks open for eligible bouts, an edit keeps the mark, and a DQ on the title bout says it leaves the title
+  // vacant. The save counts what the office has seen by wrestler ID.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#week-review', { timeout: 120000 });
+    const seen = (await saved(page)).seen ?? {};
+    if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 8')).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#tab-roster');
+    const champ = (await page.$eval('[id^="champion-"]', (b) => b.id)).replace('champion-', '');
+    const champName = await page.$eval(`[id="champion-${champ}"]`, (b) => b.closest('tr').querySelector('button.name').textContent);
+    await page.click(`#release-${champ}`);
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    const bigText = await page.textContent('#big-card');
+    const enabled = await page.$$eval('#big-card input[id$="-title"]', (xs) => xs.filter((x) => !x.disabled).length);
+    const titled = await page.$('#big-card input[id$="-title"]:checked');
+    const bout = await titled.evaluate((x) => x.closest('.bout').querySelector('select[id$="-finish"]').id);
+    await page.selectOption(`#${bout}`, 'dq');
+    const stillTitled = !!(await page.$('#big-card input[id$="-title"]:checked'));
+    const dqNote = await page.textContent('#big-card [id$="-title-dq"]');
+    check(Object.keys(seen).length >= 8 && Object.keys(seen).every((k) => /^C\d+$/.test(k)) && !bigText.includes(`${champName} defends`) && /For the vacant Heavyweight Championship/.test(bigText)
+      && enabled > 1 && stillTitled && /A DQ leaves the title vacant/.test(dqNote) && errors.length === 0,
+      `released champion ${champName} leaves Saturday's belt vacant on Cards: ${enabled} Title ticks open, an edit keeps the mark, and a DQ says it leaves the title vacant`);
     await ctx.close();
   }
 

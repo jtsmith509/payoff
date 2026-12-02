@@ -11,7 +11,7 @@
  * Its numbers live here, not in the constants, so runs without a title keep their constants hash.
  */
 import { clamp } from '../core/numeric';
-import type { Card, Championship, FinishType, MatchOutcome, TitleReign, Weekday } from '../model/types';
+import type { Card, Championship, Character, FinishType, MatchBooking, MatchOutcome, TitleDivision, TitleReign, Weekday } from '../model/types';
 
 /** A new title's Prestige. */
 export const TITLE_PRESTIGE_START = 25;
@@ -22,10 +22,30 @@ export const TITLE_PRESTIGE_PER_STAR = 20;
 export const TITLE_VACATED_COST = 10;
 
 export const DEFAULT_TITLE_NAME = 'Heavyweight Championship';
+export const DEFAULT_TITLE_ID = 'heavyweight';
 
-/** A vacant title, as a promotion starts with one. */
-export function newTitle(name: string = DEFAULT_TITLE_NAME): Championship {
-  return Object.freeze({ name, holder: null, prestige: TITLE_PRESTIGE_START, lineage: Object.freeze([]) });
+/** A vacant title, as a promotion starts with one: the men's Heavyweight Championship. */
+export function newTitle(name: string = DEFAULT_TITLE_NAME, id: string = DEFAULT_TITLE_ID, division: TitleDivision = 'men'): Championship {
+  return Object.freeze({ id, name, division, holder: null, prestige: TITLE_PRESTIGE_START, lineage: Object.freeze([]) });
+}
+
+/** A belt's stable ID; a 0.19.0 belt, made before IDs, is the default one. */
+export const titleIdOf = (t: Pick<Championship, 'id'>): string => t.id ?? DEFAULT_TITLE_ID;
+/** A belt's division; a 0.19.0 belt is the men's title. */
+export const titleDivisionOf = (t: Pick<Championship, 'division'>): TitleDivision => t.division ?? 'men';
+/** Whether this booking puts `t` on the line: its ID, or `true` as 0.19.0 booked the one belt. */
+export const isTitleBout = (m: Pick<MatchBooking, 'title'>, t: Pick<Championship, 'id'>): boolean => m.title === true || m.title === titleIdOf(t);
+
+/**
+ * Whether a wrestler may compete for `t` (D138): the one rule the tick, the booker and the page share. The men's title
+ * is for men; characters carry no gender until women join the bills (build 2), so today every wrestler is eligible, and
+ * build 2 adds the check here.
+ */
+export function titleEligible(t: Pick<Championship, 'division'>, _ch: Pick<Character, 'id'> | undefined): boolean {
+  switch (titleDivisionOf(t)) {
+    case 'open': return true;
+    case 'men': return true; // build 2: the character's division
+  }
 }
 
 /** Prestige after a title match rated `starsRaw` (unrated: unchanged). */
@@ -88,14 +108,18 @@ export function vacateTitle(title: Championship, week: number, why: 'retired' | 
 }
 
 /** What's wrong with a card's title matches, given the title as it stands (empty: nothing). */
-export function titleProblems(card: Card, title: Championship | undefined): string[] {
+export function titleProblems(card: Card, title: Championship | undefined, eligible: (id: string) => boolean = () => true): string[] {
   const flagged = card.matches.filter((m) => m.title);
   if (!flagged.length) return [];
   if (!title) return [`${flagged[0]!.id}: this promotion has no championship to put on the line`];
+  const other = flagged.find((m) => !isTitleBout(m, title));
+  if (other) return [`${other.id}: this promotion has no championship "${String(other.title)}"`];
   if (card.kind === 'loop') return [`${flagged[0]!.id}: the championship is defended at a big show, not on the loop`];
   if (flagged.length > 1) return [`card ${card.id} puts the championship on the line ${flagged.length} times; one title match a card`];
   const m = flagged[0]!;
   if (title.holder !== null && !m.wrestlers.includes(title.holder)) return [`${m.id}: the champion isn't in this match, so the championship can't be on the line`];
+  const out = m.wrestlers.find((id) => !eligible(id));
+  if (out) return [`${m.id}: ${out} can't compete for the ${title.name}`];
   return [];
 }
 

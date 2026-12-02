@@ -30,15 +30,22 @@ export interface YearFacts {
   plans: Array<{ week: number; text: string; met: boolean }>;
   /** The promotion folded this year. */
   folded: boolean;
-  /** Each roster wrestler's progress (D137) after the year's first week, by ID: the review's biggest climber starts here. */
+  /**
+   * The year's growth (Codex R11): for each roster wrestler, the booker's estimate of his current headline (better side)
+   * and his bouts seen so far, in his first week on the roster that year. The review's most improved starts here. 0.19.0
+   * saves kept `climb` (progress, which a sharper read can move without growth); it's ignored.
+   */
+  growth?: Record<string, [number, number]>;
   climb?: Record<string, number>;
 }
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
 /** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
 export interface YearTitle { name: string; holder: string | null; since: number | null; changes: number; prestige: number }
-/** The year's biggest climber (D137): the wrestler whose progress rose most, by name, from and to. */
+/** The year's most improved (Codex R11): the wrestler whose estimated current headline rose most, by name, from and to, over how many bouts. */
+export interface YearImproved { name: string; from: number; to: number; bouts: number }
+/** 0.19.0's biggest climber, by progress: kept in old reviews, no longer shown. */
 export interface YearClimber { name: string; from: number; to: number }
-export interface YearReview extends YearFacts { profit: number | null; prestige: number | null; title?: YearTitle; climber?: YearClimber }
+export interface YearReview extends YearFacts { profit: number | null; prestige: number | null; title?: YearTitle; improved?: YearImproved; climber?: YearClimber }
 
 const fact = (week: number, m: MatchLine): FactMatch | null =>
   m.official === null ? null : { week, a: m.a, b: m.b, winner: m.winner, finish: m.finish, official: m.official, blowoff: m.blowoff };
@@ -107,14 +114,16 @@ export function validFacts(x: unknown): x is YearFacts {
   if (!(c === null || (isObj(c) && isNum(c.week) && isStr(c.town) && isNum(c.attendance) && isNum(c.capacity)))) return false;
   if (!(k === null || (isObj(k) && isNum(k.week) && isStr(k.town) && isNum(k.attendance) && isNum(k.capacity) && matchOk(k.main)))) return false;
   if (x.climb !== undefined && !(isObj(x.climb) && Object.values(x.climb).every(isNum))) return false;
+  if (x.growth !== undefined && !(isObj(x.growth) && Object.values(x.growth).every((v) => Array.isArray(v) && v.length === 2 && v.every(isNum)))) return false;
   return Array.isArray(x.plans) && x.plans.every((p) => isObj(p) && isNum(p.week) && isStr(p.text) && typeof p.met === 'boolean');
 }
 const climberOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to));
+const improvedOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to) && isNum(c.bouts));
 const titleOk = (t: unknown) => t === undefined || (isObj(t) && isStr(t.name) && (t.holder === null || isStr(t.holder)) && (t.since === null || isNum(t.since)) && isNum(t.changes) && isNum(t.prestige));
 /** A save's closed years, kept only if whole and in order. */
 export function validReviews(x: unknown): x is YearReview[] {
   return Array.isArray(x) && x.every((r, i) => validFacts(r) && ((r as YearReview).profit === null || isNum((r as YearReview).profit)) && ((r as YearReview).prestige === null || isNum((r as YearReview).prestige))
-    && titleOk((r as YearReview).title) && climberOk((r as YearReview).climber) && (i === 0 || r.year > (x[i - 1] as YearReview).year));
+    && titleOk((r as YearReview).title) && climberOk((r as YearReview).climber) && improvedOk((r as YearReview).improved) && (i === 0 || r.year > (x[i - 1] as YearReview).year));
 }
 
 /** How many recent weeks a run of many years keeps in full (D135 S3). */

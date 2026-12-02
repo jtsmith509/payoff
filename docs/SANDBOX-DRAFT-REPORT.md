@@ -1,6 +1,6 @@
 # Sandbox draft harness (D135 S2)
 
-Engine 0.19.0; 200 seeds (1001–1200); each drafted four ways by the office and played 52 weeks by the AI office, beside the paired stock world on the same seed. The allowance is $35,000; charges $5,000 a star, $2,500 a regular, $1,000 a prospect; signings draw on what's left through week 8.
+Engine 0.19.1; 200 seeds (1001–1200); each drafted four ways by the office and played 52 weeks by the AI office, beside the paired stock world on the same seed. The allowance is $35,000; charges $5,000 a star, $2,500 a regular, $1,000 a prospect; signings draw on what's left through week 8.
 
 ## The gates for Booker's picks
 

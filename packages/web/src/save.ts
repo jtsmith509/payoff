@@ -37,7 +37,9 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   /** The latest year whose review the player has seen. */
   lastReviewedYear?: number;
   /** A sandbox run's draft (D135 S2): the picks, and the pool they were drawn from. */
-  drafted?: Drafted }
+  drafted?: Drafted;
+  /** Each wrestler's bouts on this run's cards, by ID, counted as weeks commit (D137; Codex R11): what the office has seen of him. */
+  seen?: Record<string, number> }
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
@@ -62,7 +64,7 @@ export interface SaveIdentity { readonly engine: string; readonly compatible: re
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
  * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138)
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -175,6 +177,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(isObj(raw.rebuilt) && isStr(raw.rebuilt.from) && isNum(raw.rebuilt.fallbacks) ? { rebuilt: { from: raw.rebuilt.from, fallbacks: raw.rebuilt.fallbacks, ...(raw.rebuilt.seen === true ? { seen: true } : {}) } } : {}),
       ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
+      ...(isObj(raw.seen) && Object.values(raw.seen).every(isNum) ? { seen: raw.seen as Record<string, number> } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
       // Only a year the save has closed can have been read (Codex R9).
       ...(isInt(raw.lastReviewedYear) && validReviews(raw.reviews) && (raw.reviews as YearReview[]).some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),

@@ -2,18 +2,21 @@
  * Potential and progress (D137): how good a wrestler can become, as the office estimates it, and how close he is.
  * Pure: no DOM or storage, and it draws nothing from the simulation's streams, so runs are unchanged.
  *
- * His true peak is his card-rank score (O30: Ring, Talk, Look and his active side) taken at each grade's hidden
- * ceiling; his current headline is the same score at today's values. The office never sees the peak: it sees the peak
- * plus an error that is persistent for him (a hash of the run's seed and his ID, as the critic's error is) and shrinks
- * as more of his work is seen and with the booker's Talent Evaluation. So the read moves only when it sharpens (more
- * matches) or when the truth changes (age lowers his Ring ceiling from 32), never because a guess proved right.
+ * His true peak is his headline score (O30's mean of Ring, Talk and Look, with his better side, as D137 says) taken at
+ * each grade's hidden ceiling. The office never sees it: it sees the peak plus an error that is persistent for him (a hash
+ * of the run's seed and his ID, as the critic's error is) and shrinks as more of his work is seen and with the booker's
+ * Talent Evaluation. Progress sets that read against his current headline as the office shows it (the same estimates as
+ * the Ring, Talk, Look and side columns beside it; Codex R11), never his true current score. So the read moves only when
+ * it sharpens or when the truth changes (age lowers his Ring ceiling from 32), never because a guess proved right.
  */
-import { cardRankScore, letterBand, type WrestlerState } from '@payoff/engine';
+import { letterBand, type WrestlerState } from '@payoff/engine';
 
 export interface PotentialInput {
   seed: number;
   id: string;
-  truth: Pick<WrestlerState, 'grades' | 'alignment' | 'careerMatches'>;
+  truth: Pick<WrestlerState, 'grades' | 'careerMatches'>;
+  /** His current headline as the office shows it (`estimatedHeadline`), on the same 0–100 scale. */
+  current: number;
   /** His matches on this promotion's cards so far (the run's own results). */
   own: number;
   /** Work Ethic (0–100), age in years, and the booker's Talent Evaluation (0–100). */
@@ -22,8 +25,10 @@ export interface PotentialInput {
   skill: number;
 }
 
-export type Pace = 'develops quickly' | 'develops steadily' | 'slow learner';
-export type ProgressWord = 'raw' | 'developing' | 'nearly there' | 'at his peak' | 'past his peak';
+/** Expected development from here (spec §6.1's drivers), not a verdict on the man (Codex R11). */
+export type Pace = 'should improve quickly' | 'should improve steadily' | 'little development ahead';
+/** Progress in words. From 32, "near his peak" when the read and his current headline overlap; "past his peak" only when he's clearly above it. */
+export type ProgressWord = 'raw' | 'developing' | 'nearly there' | 'at his peak' | 'near his peak' | 'past his peak';
 
 export interface Potential {
   /** The likeliest estimated peak, and an 80% range around it, on the 0–100 card-rank scale. */
@@ -34,17 +39,25 @@ export interface Potential {
   progress: number;
   progressLow: number;
   progressHigh: number;
-  /** He's 32 or older and at or above the peak the office reads for him: his ceiling is falling. */
+  /** He's 32 or older and above even the top of the office's range for his peak: clearly past it. */
   past: boolean;
+  /** He's 32 or older and within the office's range for his peak: it thinks he's near it, as his Ring ceiling falls. */
+  near: boolean;
   word: ProgressWord;
   pace: Pace;
 }
 
-/** The true peak: the card-rank score at each grade's ceiling. */
-export const truePeak = (w: Pick<WrestlerState, 'grades' | 'alignment'>): number => {
-  const g = w.grades, side = w.alignment === 'face' ? g.face : g.heel;
-  return (g.physicality.ceiling + g.persona.ceiling + g.storytelling.ceiling + side.ceiling) / 4;
+/** The true peak: the headline at each grade's ceiling, with his better side (D137). */
+export const truePeak = (w: Pick<WrestlerState, 'grades'>): number => {
+  const g = w.grades;
+  return (g.physicality.ceiling + g.persona.ceiling + g.storytelling.ceiling + Math.max(g.face.ceiling, g.heel.ceiling)) / 4;
 };
+
+/** A headline from grade estimates as the office shows them: Ring, Talk and Look, with the better side when it has a read of either. */
+export function estimatedHeadline(est: { physicality: number; storytelling: number; persona: number }, sides?: { face?: number; heel?: number } | null): number {
+  const side = Math.max(sides?.face ?? -1, sides?.heel ?? -1);
+  return side >= 0 ? (est.physicality + est.storytelling + est.persona + side) / 4 : (est.physicality + est.storytelling + est.persona) / 3;
+}
 
 /** A standard normal for (seed, key), the same every time (the critic's recipe, report.ts). */
 function persistentNormal(seed: number, key: string): number {
@@ -73,7 +86,7 @@ export function paceOf(workEthic: number, age: number, careerMatches: number): P
   const youth = age < 26 ? 1.2 : age < 30 ? 1 : age < 32 ? 0.8 : 0.5;
   const fresh = careerMatches < 300 ? 1.2 : careerMatches < 1000 ? 1 : 0.8;
   const score = (Math.min(100, Math.max(0, workEthic)) / 100) * youth * fresh;
-  return score >= 0.45 ? 'develops quickly' : score >= 0.22 ? 'develops steadily' : 'slow learner';
+  return score >= 0.45 ? 'should improve quickly' : score >= 0.22 ? 'should improve steadily' : 'little development ahead';
 }
 
 const Z80 = 1.2816;
@@ -81,38 +94,41 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 const pct = (current: number, peak: number) => clamp((100 * current) / Math.max(1e-9, peak), 0, 100);
 
 /** Progress in words, as Hard shows it. */
-export const progressWord = (progress: number): Exclude<ProgressWord, 'past his peak'> =>
+export const progressWord = (progress: number): Exclude<ProgressWord, 'past his peak' | 'near his peak'> =>
   progress >= 97 ? 'at his peak' : progress >= 85 ? 'nearly there' : progress >= 65 ? 'developing' : 'raw';
 
 export function potentialOf(p: PotentialInput): Potential {
-  const current = cardRankScore(p.truth);
+  const current = clamp(p.current, 0, 100);
   const sigma = potentialSigma(matchesSeen(p.own, p.truth.careerMatches), p.skill);
   const e = persistentNormal(p.seed, `potential/${p.id}`);
-  // The office never reads a peak below what it sees him do now, unless age has him declining.
+  // The office never reads a peak below the headline it shows for him now, unless age has him declining.
   const floor = p.age >= 32 ? 0 : current;
   const peak = clamp(Math.max(floor, truePeak(p.truth) + e * sigma), 0, 100);
   const low = clamp(Math.max(floor, peak - Z80 * sigma), 0, 100), high = clamp(peak + Z80 * sigma, 0, 100);
   const progress = pct(current, peak);
-  const past = p.age >= 32 && current >= peak - 0.5;
-  const word: ProgressWord = past ? 'past his peak' : progressWord(progress);
-  return { peak, low, high, progress, progressLow: pct(current, high), progressHigh: pct(current, low), past, word, pace: paceOf(p.workEthic, p.age, p.truth.careerMatches) };
+  // From 32 the Ring ceiling falls, which doesn't make the whole man past it (Codex R11): "past" needs him above the
+  // top of the range; inside the range the office only thinks he's near his peak.
+  const past = p.age >= 32 && current > high;
+  const near = p.age >= 32 && !past && current >= low;
+  const word: ProgressWord = past ? 'past his peak' : near ? 'near his peak' : progressWord(progress);
+  return { peak, low, high, progress, progressLow: pct(current, high), progressHigh: pct(current, low), past, near, word, pace: paceOf(p.workEthic, p.age, p.truth.careerMatches) };
 }
 
 export type Level = 'easy' | 'standard' | 'hard';
 
 /** What the page shows for potential and progress at a difficulty (D137). */
 export function potentialText(x: Potential, level: Level): { grade: string; progress: string } {
-  if (level === 'easy') return { grade: letterBand(x.peak), progress: x.past ? 'past his peak' : String(Math.round(x.progress)) };
+  if (level === 'easy') return { grade: letterBand(x.peak), progress: x.past || x.near ? x.word : String(Math.round(x.progress)) };
   if (level === 'hard') return { grade: letterBand(x.peak), progress: x.word };
   const lo = letterBand(x.low), hi = letterBand(x.high);
   const a = Math.round(x.progressLow), b = Math.round(x.progressHigh);
-  return { grade: lo === hi ? lo : `${lo} to ${hi}`, progress: x.past ? 'past his peak' : a === b ? String(a) : `${a}–${b}` };
+  return { grade: lo === hi ? lo : `${lo} to ${hi}`, progress: x.past || x.near ? x.word : a === b ? String(a) : `${a}–${b}` };
 }
 
 /** A sort key that follows what's shown: Hard sorts by the letter band only, so a tie inside a band leaks nothing. */
 export function potentialSortKey(x: Potential, level: Level, which: 'grade' | 'progress'): number {
   if (which === 'grade') return level === 'hard' ? bandRank(letterBand(x.peak)) : x.peak;
-  if (level === 'hard') return ['raw', 'developing', 'nearly there', 'at his peak', 'past his peak'].indexOf(x.word);
+  if (level === 'hard') return ['raw', 'developing', 'nearly there', 'at his peak', 'near his peak', 'past his peak'].indexOf(x.word);
   return x.progress;
 }
 const bandRank = (l: string) => 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' || l[1] === '−' ? -1 : 0);

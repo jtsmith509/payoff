@@ -1,23 +1,30 @@
 /**
- * D137: potential and progress. The read is the true peak plus a persistent error that narrows as more of his work is
- * seen and with the booker's skill; it never reads below what he is now unless age has him declining; progress caps at
- * 100, and a veteran at or past his falling peak is "past his peak". Each difficulty shows it its own way.
+ * D137, with Codex's R11 changes: potential and progress. The read is the true peak (better side) plus a persistent
+ * error that narrows as more of his work is seen and with the booker's skill. Progress sets it against the headline the
+ * office shows, never his true current score. It never reads below that headline while he's young, and caps at 100.
+ * From 32 he's "near his peak" when the read overlaps his headline, and "past his peak" only above its top. Each
+ * difficulty shows it its own way, and pace says what development to expect from here.
  */
 import { describe, expect, it } from 'vitest';
-import { cardRankScore, letterBand, type WrestlerState } from '@payoff/engine';
-import { matchesSeen, paceOf, potentialOf, potentialSigma, potentialSortKey, potentialText, progressWord, truePeak } from '../src/potential';
+import { letterBand, type WrestlerState } from '@payoff/engine';
+import { estimatedHeadline, matchesSeen, paceOf, potentialOf, potentialSigma, potentialSortKey, potentialText, progressWord, truePeak } from '../src/potential';
 
 const g = (value: number, ceiling: number) => ({ value, floor: 0, ceiling });
-const man = (value: number, ceiling: number, careerMatches = 200): Pick<WrestlerState, 'grades' | 'alignment' | 'careerMatches'> => ({
-  alignment: 'face', careerMatches,
-  grades: { physicality: g(value, ceiling), persona: g(value, ceiling), storytelling: g(value, ceiling), face: g(value, ceiling), heel: g(10, 20) },
+const man = (ceiling: number, careerMatches = 200, sides: [number, number] = [ceiling, 20]): Pick<WrestlerState, 'grades' | 'careerMatches'> => ({
+  careerMatches,
+  grades: { physicality: g(0, ceiling), persona: g(0, ceiling), storytelling: g(0, ceiling), face: g(0, sides[0]), heel: g(0, sides[1]) },
 });
-const read = (over: Partial<Parameters<typeof potentialOf>[0]> = {}) => potentialOf({ seed: 7, id: 'C0001', truth: man(50, 70), own: 0, workEthic: 60, age: 25, skill: 50, ...over });
+const read = (over: Partial<Parameters<typeof potentialOf>[0]> = {}) => potentialOf({ seed: 7, id: 'C0001', truth: man(70), current: 50, own: 0, workEthic: 60, age: 25, skill: 50, ...over });
 
 describe('the read', () => {
-  it('is the card-rank score at the ceilings, with the active side', () => {
-    expect(truePeak(man(50, 70))).toBe(70);
-    expect(truePeak({ ...man(50, 70), alignment: 'heel' })).toBe((70 * 3 + 20) / 4);
+  it('is the headline at the ceilings, with his better side', () => {
+    expect(truePeak(man(70))).toBe(70);
+    expect(truePeak(man(70, 200, [20, 80]))).toBe((70 * 3 + 80) / 4);
+  });
+  it('sets progress against the headline the office shows, with the better side it reads', () => {
+    expect(estimatedHeadline({ physicality: 40, storytelling: 50, persona: 60 }, { face: 30, heel: 70 })).toBe(55);
+    expect(estimatedHeadline({ physicality: 40, storytelling: 50, persona: 60 }, null)).toBe(50);
+    expect(read({ current: 60 }).progress).toBeGreaterThan(read({ current: 50 }).progress);
   });
   it('is the same every time for the same run and man, and differs between men', () => {
     expect(read()).toEqual(read());
@@ -28,21 +35,27 @@ describe('the read', () => {
     expect(narrow.high - narrow.low).toBeLessThan(wide.high - wide.low);
     expect(sharp.high - sharp.low).toBeLessThan(wide.high - wide.low);
     expect(Math.abs(narrow.peak - 70)).toBeLessThanOrEqual(Math.abs(wide.peak - 70) + 1e-9);
-    // what's heard of a long career elsewhere counts for at most 50 of his own
-    expect(matchesSeen(0, 5000)).toBe(50);
+    expect(matchesSeen(0, 5000)).toBe(50); // what's heard of a long career elsewhere counts for at most 50 of his own
     expect(potentialSigma(0, 50)).toBeGreaterThan(potentialSigma(100, 50));
   });
-  it('never reads a peak below what he is now while he\'s young; progress caps at 100', () => {
-    const done = read({ truth: man(70, 70) });
-    expect(done.peak).toBeGreaterThanOrEqual(cardRankScore(man(70, 70)));
+  it('never reads a peak below the headline shown while he\'s young; progress caps at 100', () => {
+    const done = read({ truth: man(50), current: 70 });
+    expect(done.peak).toBeGreaterThanOrEqual(70);
     expect(done.progress).toBeLessThanOrEqual(100);
-    expect(done.past).toBe(false);
+    expect(done.past || done.near).toBe(false);
   });
-  it('a veteran above his falling ceiling is past his peak, at 100', () => {
-    const old = read({ truth: man(70, 60, 3000), age: 36, own: 400 });
-    expect(old.past).toBe(true);
-    expect(old.progress).toBe(100);
-    expect(old.word).toBe('past his peak');
+});
+
+describe('a veteran from 32', () => {
+  it('above the top of the range is past his peak, at 100', () => {
+    const old = read({ truth: man(55, 3000), current: 75, age: 36, own: 400 });
+    expect(old).toMatchObject({ past: true, near: false, word: 'past his peak', progress: 100 });
+  });
+  it('inside the range is only near his peak, as the office reads it', () => {
+    const p = read({ truth: man(60, 3000), age: 34, own: 0 });
+    const inside = read({ truth: man(60, 3000), age: 34, own: 0, current: (p.low + p.high) / 2 });
+    expect(inside).toMatchObject({ past: false, near: true, word: 'near his peak' });
+    expect(potentialText(inside, 'standard').progress).toBe('near his peak');
   });
 });
 
@@ -62,9 +75,9 @@ describe('how it shows', () => {
     const q = read({ id: 'C0009', own: 40 });
     if (letterBand(p.peak) === letterBand(q.peak)) expect(potentialSortKey(p, 'hard', 'grade')).toBe(potentialSortKey(q, 'hard', 'grade'));
   });
-  it('pace comes from Work Ethic, youth and experience still ahead', () => {
-    expect(paceOf(90, 22, 50)).toBe('develops quickly');
-    expect(paceOf(40, 29, 600)).toBe('develops steadily');
-    expect(paceOf(15, 35, 3000)).toBe('slow learner');
+  it('pace is the development to expect from here', () => {
+    expect(paceOf(90, 22, 50)).toBe('should improve quickly');
+    expect(paceOf(40, 29, 600)).toBe('should improve steadily');
+    expect(paceOf(15, 35, 3000)).toBe('little development ahead');
   });
 });
