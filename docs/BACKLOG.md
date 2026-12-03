@@ -285,3 +285,6 @@ When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dir
 - One recurring outside contact (a venue manager offering a better Saturday date for a particular draw) that creates a real decision against the plan; builds on the venue and outside-booking contacts (item 8 and the owner prototype's outside offices).
 - A bell when the card runs, a crowd swell for a full house, a distinct cue for the Winter Classic; a mute control and a way to skip the presentation.
 
+
+## 34. Gendered copy for the women's division (raised 2026-12-03, build 2 cycle 1)
+The page says "he", "his" and "each man's" throughout: potential ("near his peak"), the talent and feud views, the paper's stories and the booker's advice. A mixed run (D143) needs the right pronoun from the wrestler's division wherever a wrestler is described. Cycle 1's draft note says "wrestler" in a mixed pool; the rest belongs with cycle 2, before the mixed setup opens to ordinary play.

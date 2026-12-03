@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -15,6 +15,7 @@ import {
   DEFAULT_HOOKS, recoveryKey, refusalKey, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
+import { coverLine } from './scenarios';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkBuild, checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -26,6 +27,14 @@ import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotI
 import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
+/**
+ * The mixed setup (D143, draft recipe 3) is for development and review in build 2's first cycle: a sandbox draft uses
+ * it only when the page is opened with `?mixed` or the browser holds `payoff-dev = mixed`. It opens to ordinary play
+ * once cycle 2 enforces legal pairings and substitutions.
+ */
+const MIXED_DEV = (() => {
+  try { return new URLSearchParams(location.search).has('mixed') || localStorage.getItem('payoff-dev') === 'mixed'; } catch { return false; }
+})();
 const CONSTANTS_HASH = constantsHash(C);
 /** The copyright holder, as in LICENSE (I146). */
 const COPYRIGHT = 'Joshua Smith';
@@ -1526,7 +1535,7 @@ function openDraft(seed: number): void {
   render();
   setTimeout(() => {
     try {
-      const pool = generateDraftPool(runIdentity(seed, C), C);
+      const pool = generateDraftPool(runIdentity(seed, C), C, { recipe: MIXED_DEV ? 3 : DRAFT_POOL_VERSION });
       drafting = { seed, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false };
       screen = 'draft';
       focusAfter = 'draft-title';
@@ -1552,11 +1561,22 @@ function draftWarnings(pool: DraftPool, picks: readonly string[]): string[] {
   if (n >= DRAFT.MIN && n < 12) out.push(`Thin cover: with ${n}, only ${n - card} can be hurt, suspended or refuse before a ${C.MIN_CARD_MATCHES}-bout card (${card} wrestlers) can't be filled.`);
   const faces = picks.filter((id) => pool.wrestlers[id]!.alignment === 'face').length, heels = n - faces;
   if (n >= 4 && Math.min(faces, heels) < n / 3) out.push(`One-sided: ${faces} face${faces === 1 ? '' : 's'} and ${heels} heel${heels === 1 ? '' : 's'}. Few face-against-heel bouts, the ones crowds come for; a turn can even it later.`);
+  // A mixed pool recommends four women and warns below that (D142, D143): shown, not enforced.
+  if (isMixed(pool)) {
+    const women = picks.filter((id) => draftDivision(pool, id) === 'women').length;
+    if (women < 4) out.push(women < 2
+      ? `${women === 0 ? 'No women' : 'One woman'}: the women's division can't book a bout. Four are recommended, so one can be out and a women's bout still goes on.`
+      : `Only ${women} women: one out and the women's division can't book a bout. Four are recommended.`);
+  }
   return out;
 }
+/** A mixed pool (recipe 3) names each candidate's division (D143). */
+const isMixed = (pool: DraftPool): boolean => pool.candidates.some((x) => x.division === 'women');
+const draftDivision = (pool: DraftPool, id: string) => divisionOf(pool.characters.find((ch) => ch.id === id));
 
 function draftScreen(): HTMLElement[] {
   const d = drafting!, pool = d.pool, picks = [...d.picks].sort();
+  const mixed = isMixed(pool);
   const { spent, left } = draftSpend(pool, picks);
   const problem = draftProblem(pool, picks);
   const warnings = draftWarnings(pool, picks);
@@ -1587,7 +1607,8 @@ function draftScreen(): HTMLElement[] {
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `A year from scratch · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
-    h('p', { class: 'lead' }, `${pool.candidates.length} veterans are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
+    mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
+    h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
         h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
@@ -1598,6 +1619,7 @@ function draftScreen(): HTMLElement[] {
         h('b', { class: 'num', id: 'draft-cost' }, `about ${dollars(retainers * 100)} a week`),
         h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
     setupError ? h('p', { class: 'msg bad', id: 'draft-error', role: 'alert', tabindex: -1 }, setupError) : null,
+    mixed ? h('p', { class: 'note', id: 'draft-cover' }, coverLine(picks.map((id) => draftDivision(pool, id)), C.MAX_CARD_MATCHES)) : null,
     problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
       problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
@@ -1610,19 +1632,19 @@ function draftScreen(): HTMLElement[] {
         const w = pool.wrestlers[id]!, c = pool.candidates.find((x) => x.id === id)!, on = d.picks.has(id);
         return h('tr', { class: on ? 'picked' : '' },
           h('td', {}, h('input', { type: 'checkbox', id: `draft-pick-${id}`, checked: on, 'aria-label': `Draft ${w.ringName ?? w.name}`, onchange: () => toggle(id) })),
-          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
+          h('td', {}, h('label', { for: `draft-pick-${id}` }, h('b', {}, w.ringName ?? w.name)), mixed && c.division === 'women' ? h('span', { class: 'badge div-women', id: `draft-div-${id}` }, 'Women') : null, h('span', { class: 'note narrow-only' }, ` · ${w.alignment}`)),
           h('td', {}, h('span', { class: `badge tier-${c.tier}` }, TIER_WORDS[c.tier]), h('span', { class: 'note num' }, ` ${dollars(c.charge)}`)),
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
           h('td', { class: 'r num' }, String(Math.round(w.starPower))),
           h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.storytelling.value)),
           h('td', { class: 'r num wide-only' }, draftGrade(w.grades.persona.value)), h('td', { class: 'r num', id: `draft-pot-${id}` }, potCell(draftPotential(id), setup.difficulty)), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
       }))),
-    h('p', { class: 'note' }, 'Ring, Talk and Look are what the territory knows of each man\'s work; your booker\'s own read starts once they\'re signed. Star power is drawing power: the crowds a name brings. Potential is your booker\'s guess at how good each can become, and progress how close he is now (100: at his peak); the guess sharpens as he works for you.'),
+    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close he is now (100: at his peak); the guess sharpens as he works for you.`),
     h('div', { class: 'row draft-foot' },
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
-        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: DRAFT_POOL_VERSION, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }); } }, 'Start the year', ic('forward'))))];
+        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
 /** The booker's read of a draft candidate's potential: nothing seen on your cards yet. */

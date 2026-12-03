@@ -3,8 +3,9 @@ import { chargeFor, openAllowance } from '../econ/allowance';
 import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
-import { openStreams, snapshotStreams } from '../core/rng';
+import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
+import { divisionOf } from '../model/types';
 import type { AllocationShare, Card, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
@@ -28,7 +29,8 @@ import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
 import { scoreboard } from '../score/method-b';
 import { departureProbability, drawArrivals, generateProspect } from './talent';
-import { drawName } from '../gen/names';
+import { drawName, drawWomanName } from '../gen/names';
+import { billedWomanName } from '../gen/women-ring';
 import { assignDebutAlignments } from '../ai/announcer';
 import { clampGrade } from '../core/grades';
 import { changeFinish, FIRING, makeItRightCost, payoffCost, PAYOFF_RESOLVES, PRECEDENT_WEEKLY_DECAY, rollDoubleCross, suspensionEffects, threatComplyProbability } from './refusal';
@@ -247,6 +249,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   // Talent arrivals (§9): school graduates, then "other" recruits, into the pool [overrides O71, O72].
   let talentPool: PoolEntry[] = [...world.talentPool];
+  /**
+   * Every name billed on the territory's record (D118): the live working copy, the world's records (a departed or
+   * retired man's included) and, in a mixed world (D143), archived unsigned prospects' too.
+   */
+  const billedNames = (): Set<string> => new Set([
+    ...[...Object.values(world.wrestlers), ...Object.values(wrestlers)].map((x) => x.ringName ?? x.name),
+    ...(world.divisions ? world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name) : []),
+  ]);
   const arrivals = drawArrivals(c, rng.talent);
   if (arrivals.school + arrivals.other > 0) {
     const taken = new Set([...Object.values(characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
@@ -256,7 +266,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const name = drawName(rng.talent, taken);
       taken.add(name);
       const p = generateProspect({ id, name, source, week: cal.week }, rng.talent, { p: c.OTHER_BOOM_P, mean: c.OTHER_BOOM_MEAN });
-      editCharacters()[id] = deepFreeze(p.character);
+      // A mixed world names every wrestler's division (D143).
+      editCharacters()[id] = deepFreeze(world.divisions ? { ...p.character, division: 'men' as const } : p.character);
       fresh.push(p.wrestler);
     }
     // Debut alignments by the announcer (§7.3), against the current roster's balance.
@@ -269,7 +280,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     })), faces, roster.length);
     // Every name on the territory's record is taken, a departed or retired man's included (D118): the working copy holds
     // only the live wrestlers, so read the world's records too.
-    const billed = new Set([...Object.values(world.wrestlers), ...Object.values(wrestlers)].map((x) => x.ringName ?? x.name));
+    const billed = billedNames();
     for (const x of fresh) {
       const ringName = billedName(rng.naming, world.identity.seed, x.name, align[x.id]!, billed).display; // D118
       billed.add(ringName);
@@ -278,6 +289,28 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (characters[x.id]!.source === 'other' && rng.info.nextFloat() < c.CONTACT_TIE_P_OTHER) contacts = tieWrestler(contacts, x.id, c, rng.info);
       emit('arrival', null, [x.id], { wrestlerId: x.id, name: wrestlers[x.id]!.ringName ?? x.name, source: characters[x.id]!.source, alignment: align[x.id]!, age: ageAt(characters[x.id]!, cal.week) });
     }
+  }
+  // A mixed world's women's prospect (D143): one in week `from`, then every `every` weeks, through ordinary free agency.
+  // Who she is comes from her own stream, fixed by the seed and the absolute week, so a reload or a delegated week
+  // never rerolls her; her side is the announcer's read on that stream, balancing the women on the roster.
+  const stream = world.divisions?.prospects;
+  if (stream && cal.week >= stream.from && (cal.week - stream.from) % stream.every === 0) {
+    const r = new RngStream(seedIndexedStream(world.identity.seed, 'women_prospect', cal.week));
+    const taken = new Set([...Object.values(characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
+    const id = characterId(nextCharacterSeq++);
+    const name = drawWomanName(r, taken);
+    const p = generateProspect({ id, name, source: 'school', week: cal.week }, r, { p: c.OTHER_BOOM_P, mean: c.OTHER_BOOM_MEAN });
+    editCharacters()[id] = deepFreeze({ ...p.character, division: 'women' as const });
+    const annId = promo0.staff.announcer.id, framing = promo0.staff.announcer.grades.framing / 100;
+    const read = new EstimateBook([], r);
+    const women = roster.filter((x) => divisionOf(characters[x]) === 'women');
+    const alignment = assignDebutAlignments([{
+      id, estFace: read.estimate(annId, id, 'face', p.wrestler.grades.face.value, framing), estHeel: read.estimate(annId, id, 'heel', p.wrestler.grades.heel.value, framing),
+    }], women.filter((x) => w(x).alignment === 'face').length, women.length)[id]!;
+    const ringName = billedWomanName(r, name, alignment, billedNames()).display;
+    wrestlers[id] = { ...p.wrestler, alignment, ringName };
+    talentPool.push({ id, arrivedWeek: cal.week });
+    emit('arrival', null, [id], { wrestlerId: id, name: ringName, source: 'school', alignment, age: ageAt(characters[id]!, cal.week) });
   }
   // Unsigned expiries: a prospect stays UNSIGNED_WEEKS weeks.
   for (const e of talentPool) {

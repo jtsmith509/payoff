@@ -135,6 +135,20 @@ export function seedStream(seed: number, name: string): RngStreamState {
   return [words[0]!, words[1]!, words[2]!, words[3]!];
 }
 
+/**
+ * A stream for one numbered draw of a named sequence (D143: the women's draft candidates, a week's women's prospect),
+ * so each is fixed by the seed, the name and the number alone: "<seeding version>|seed=<seed>|stream=<name>|n=<n>".
+ */
+export function seedIndexedStream(seed: number, name: string, n: number): RngStreamState {
+  assertSeed(seed);
+  if (!/^[a-z_]+$/.test(name)) throw new Error(`RNG stream name must match [a-z_]+, got ${JSON.stringify(name)}`);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error(`RNG stream index must be a non-negative integer, got ${n}`);
+  const hex = sha256Hex(`${RNG_SEEDING_VERSION}|seed=${seed}|stream=${name}|n=${n}`);
+  const words = [0, 1, 2, 3].map((i) => parseInt(hex.slice(i * 8, i * 8 + 8), 16) >>> 0);
+  if ((words[0]! | words[1]! | words[2]! | words[3]!) === 0) words[0] = 1;
+  return [words[0]!, words[1]!, words[2]!, words[3]!];
+}
+
 /** Initial states for every named stream of a world. */
 export function seedStreams(seed: number): RngStates {
   const out = {} as Record<StreamName, RngStreamState>;

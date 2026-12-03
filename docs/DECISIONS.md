@@ -2734,3 +2734,71 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - **Browser, new check 61:**
     - an upgrade on an approved card with the owner's edited winner, a stale refusal answer and a damaged build: it rebuilds, drops the two, keeps the owner's bout, and the result says "Your loop main event";
     - a report missing its Saturday clipping, as an older one would: the clipping is on its paper and once in the Inbox, before and after the next week runs.
+
+**I167. Build 2's first cycle: a versioned draft and a division that lasts (D143), built.** Engine 0.20.0. The mixed setup is gated to development: the sandbox drafts it only when the page is opened with `?mixed`, or when the browser holds `payoff-dev = mixed`. Recipe 2, Road to December and the stock run are unchanged. Worlds and events hash as on `main` (6 Road to December seeds over a year, 2 stock worlds over 60 weeks, and 3 recipe 2 sandbox years with their pool fingerprints), and 0.19.2's saves load as they are (`COMPATIBLE_ENGINES`).
+- *The data:*
+  - **The division:** `Character.division` (`'men' | 'women'`) is set on every wrestler of a mixed world, and only there. A character without one is in the men's division (`divisionOf`), so older records resolve without rewriting saved data. Eligibility reads the field, never a name. A mixed world also carries `World.divisions`: the setup version and the prospect stream's version, start and interval. Every other world leaves it out, so its hashes don't move.
+  - **Women's names:** a separate first-name list of the era, with the same surnames, so men's draws never change (`drawWomanName`). A draw that matches a real person on the naming blocklist is drawn again.
+  - **Billed names:** an authored, original set (`billedWomanName`): the plain legal name, a quoted nickname ("Wildcat" Wanda Pike), a title (Lady Vera Crane) or a moniker (Wicked Marge Slade). The words are chosen by side. Each name is checked against the blocklist and for form, and keeps the territory's rule that no two billed names share a gimmick word. In a mixed world, an arrival's billed name is also reserved against archived unsigned prospects' names, which today's check misses.
+  - **The recipe:** `generateDraftPool(identity, c, { recipe })`. Recipe 2 is the default; 3 is the mixed pool. On a rebuild, `SANDBOX.start` generates the recipe the save names before checking it. `createDraftWorld` accepts 2 and 3, and the draft button saves the pool's actual version.
+  - **Version 3's fingerprint:** the whole starting recipe in canonical form (`canonical`):
+    - every character (stable ids, division) and every candidate's state (billed names, grades, Star Power);
+    - the tiers and charges, the staff, the allowance, the warm-up's gain and its reference roster;
+    - the streams, the estimates and the next character number;
+    - the division setup, with the warm-up's and the prospect stream's recipe versions.
+
+    Keys are sorted, and numbers are rounded to millionths, so a last-digit difference between JavaScript engines can't move the hash. Seed 1's print is pinned in the engine tests and checked in Chromium by the browser suite. Version 1 and 2 hashes are as recorded.
+- *The cohort:* 22 men are drawn as recipe 2 draws its veterans. The six women fill curated slots: one star anchor, three regulars and two prospects, three faces and three heels.
+  - **Draws:** each woman comes from her own numbered stream (`seedIndexedStream(seed, 'draft_women', k)`), so who fills a slot depends on the territory alone.
+  - **Bands:** a draw goes to the slot her card-rank score falls in, judged against the men's ranks so the pool keeps 6 stars, 12 regulars and 10 prospects:
+    - star: above the 6th man;
+    - regular: at or below the 6th man and above the 15th;
+    - prospect: at or below the 15th.
+  - **Sides:** her side is the announcer's read, unless that side's three are taken.
+  - **Fallback:** after 400 draws, the closest misses fill any open slot. All 200 sampled pools filled their slots (1/3/2, three of each side).
+  - **Tiers:** tier cuts and charges are the same for everyone. The men's alignments run through the announcer's allocator, as before.
+- *The Booker's mixed picks:*
+  - **Women (4):** 1 star, 2 regulars and 1 prospect, two of each side; the best-ranked set that balances.
+  - **Men (10):** 2 stars, 3 regulars and 5 prospects, each pick taking the side the roster has fewer of.
+  - **Cost:** $33,500 of the $35,000.
+- *The draft screen (development only):*
+  - a development notice;
+  - the pool's men and women;
+  - a Women badge;
+  - the injury cover by division (`coverLine`), for example "10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book one women's bout.";
+  - a warning below four women.
+
+  It's shown and recommended, not enforced.
+- *The warm-up for both divisions:*
+  - **Reference roster:** 10 men and 4 women, balanced by side within each division, chosen from the pool before any pick.
+  - **Booking:** each division's legal pairs are built as before and ranked together by the pair's mean card rank.
+  - **Substitutes:** filtered by the absent wrestler's division.
+  - **Star Power:** the opening figure keeps the common formula.
+  - **Unchanged:** a world without divisions books exactly as before.
+- *The women's prospect stream:*
+  - **Rhythm:** one arrives in week 5 and every six weeks after (eight in year one), through ordinary free agency: the school prospect's models, the allowance's charges, hiring and expiry.
+  - **Determinism:** who she is comes from her own stream (`'women_prospect'`, the absolute week), so a reload or a different office brings the same woman.
+  - **Side:** the announcer's read on that stream, balancing the women on the roster.
+  - **Regular arrivals:** in a mixed world they're marked as men.
+- *The draft harness:* a mixed section, and draft-mixed.csv. It covers:
+  - the pool's tiers and sides by division;
+  - the Booker's picks, their cost and the allowance left;
+  - legal pairs and the cover with one out;
+  - the warm-up's bouts (none across divisions) and gain;
+  - opening Star Power by division;
+  - the stream's arrivals, weeks, tiers on arrival and signings;
+  - the correctness checks: replay, identity and billed-name collisions, illegal warm-up bouts, arrivals that differ between two offices, the default draft's legality, and the women's slots.
+
+  Over seeds 1001–1200 (docs/SANDBOX-DRAFT-REPORT.md), every correctness check passes in every pool.
+  - **The draft:** the Booker's picks are 10 men and 4 women at $33,500 in all 200, leaving $1,500, with 7 legal pairs and one women's bout with a woman out.
+  - **The warm-up:** a third of its bouts are women's, and none crosses divisions.
+  - **Star Power:** the opening median is 334 for men and 320 for women; the top is 659 and 606.
+  - **The stream:** eight arrivals a year in weeks 5 to 47. All arrive in the prospect tier, and the AI office signed none: the stream gives the player something to sign, not the AI.
+
+  The recipe 2 section is unchanged apart from the engine version. Mixed-season cash, folds, emergency cards, title eligibility and delegated main events wait for cycles 2 and 3, as D143 says.
+- *Not yet:* the live booker, emergency cards, promos and the title don't know divisions. That is cycle 2's pair rule, and why the mixed setup is gated. The page's copy is written for men (backlog 34).
+- *Tests:*
+  - **Engine, test/mixed-draft.test.ts:** the pool, its slots across 12 seeds, replay and the pinned print, what the print covers, canonical numbers, recipe 2 untouched, the names, the Booker's picks across 12 seeds, the cover numbers, the reference, legal warm-up bouts, the stream's weeks, the same women under another office, and billed names against the whole record.
+  - **Page:** a mixed run rebuilds from recipe 3 (and a new run stays recipe 2); the cover line's wording.
+  - **Browser, new check 62:** with the flag, the draft shows 22 men and 6 women, the notice, the cover line and Booker's 4 women, and saves recipe 3 with Node's pinned fingerprint (cross-runtime); an upgrade rebuilds it from recipe 3 with the same roster; without the flag the draft is recipe 2.
+  - **Naming test:** "a single heritage can supply 2,000 unique names" gets a 20-second limit. It draws 10,000 names and was timing out at vitest's 5-second default on a slower machine.

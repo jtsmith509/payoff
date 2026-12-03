@@ -46,7 +46,7 @@ describe('the draft pool', () => {
     expect(draftFingerprint(staff, 2)).not.toBe(pool2.fingerprint);
     expect(draftFingerprint(staff, 1)).toBe(v1);
     expect(draftFingerprint({ ...pool2, allowance: { ...pool2.allowance, left: 1 as never } }, 2)).not.toBe(pool2.fingerprint);
-    expect(draftFingerprint(pool2, 3)).toBeNull();
+    expect(draftFingerprint(pool2, 4)).toBeNull();
   });
   it('refuses a fingerprint that doesn\'t match its people', () => {
     const tampered: DraftPool = { ...pool2, wrestlers: { ...pool2.wrestlers, [pool2.candidates[0]!.id]: { ...pool2.wrestlers[pool2.candidates[0]!.id]!, name: 'Someone Else' } } };
