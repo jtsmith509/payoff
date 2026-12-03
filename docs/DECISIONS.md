@@ -2907,3 +2907,15 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *The Matchups list, on a phone:* each card is one height. It holds the faces and the two-line name slot over the sides, with Book at the right, then one line of stars, heat and feud. Only the feud cell is clipped.
 - *The Office:* each row has three columns: the label, then the control, then the note. Every control fills the control column at one height (36 px), including Open Talent, which moved there from the note column; the talent summary took its place as the note. Committed shows its total in a read-only field of the same size, with its full text as a tooltip. Notes are clamped to three lines, and on a desktop every row is one height. On a phone the rows stack, with every control at full width.
 - *Check 67* measures both screens at a desktop and a phone width.
+
+**I173. Codex's review of the visual pass (D146).** Codex passed D146 on the intended desktop and phone paths, with no P1s. It raised two P2s and a P3 about the bar, and asked for the checks to cover them. The page changed only: no rule, booking or save change.
+- *P2, one rule for the week's bar, both ways:* the bar used to remove the booker's Run button after an inline edit and never restore it, and it never revisited the booking button's style, so a Saturday edit left two rust buttons. Now one rule (`weekBarRule`) picks the bar's buttons from the draft, both at render and after every inline edit (`syncWeekBar`). With the booker's cards untouched, his run is offered: it's the primary on a loop week, and on a big night booking the main event is. Once the cards differ, Approve and run is the only primary. Restoring the cards restores the booker's bar.
+- *P2, the bar no longer covers a focused field:* the scroll padding was fixed (150 px in the builder), but on a phone the bar can be over 200 px tall. The bar's real height is now kept in `--bar-h`, measured at render and by a ResizeObserver, and the padding is that height plus 16 px. Separately, a field marked invalid that takes focus brings its visible error into view too.
+- *P3, the receipt after Edit:* Edit on a locked bout now says "Reopened the main event: it's unlocked until you lock it again." It no longer keeps "Locked …". Commit receipts are announced from one persistent live region (`#announcer`), which sits outside the re-rendered screen. The rebuilt bar's status is no longer a live region.
+- *Rust marks the commit:* a quick pick's "Book this pairing" is now a raised secondary.
+- *Check 68* covers these cases:
+  - the quick-pick screen has no rust pick;
+  - after Edit, the receipt and the announcement are right;
+  - on a phone, Tab and Shift+Tab into an invalid length leave the field and its error clear of the bar. The field starts just behind the bar, the case that failed; it was confirmed to fail without the fix;
+  - on a Saturday, a one-minute edit leaves Approve and run the only primary, and restoring the length brings back the booker's bar.
+- *Codex's next steps* (phone running-order summary, a Lock & next shortcut) are left for the designer.

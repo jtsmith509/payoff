@@ -4008,6 +4008,88 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
     await ctx.close();
   }
+  // 68. The bar after review (Codex on D146). Rust marks only the action that commits the decision: the quick picks are
+  // secondaries. Edit reopens a locked bout and the receipt says so, from a live region that outlives the render. On a
+  // phone, an invalid length reached by Tab or Shift+Tab stays clear of the bar with its error readable. On a Saturday,
+  // editing a length leaves Approve and run the one primary, and restoring it brings the booker's bar back.
+  const primariesIn = (page, sel) => page.$$eval(`${sel} button.primary`, (bs) => bs.filter((b) => !b.hidden && b.offsetParent !== null).map((b) => b.id));
+  for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize(vp);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.click('#book-main');
+    await page.waitForSelector('#loop-card button[id^="quick-book-"]');
+    const picks = await primariesIn(page, 'body');
+    await page.click('#loop-card button[id^="quick-book-"]');
+    for (const st of ['winner', 'finish', 'minutes']) {
+      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+      await (await page.$(`#step-${st} .step-opt`)).click();
+    }
+    await page.click('#lock-bout');
+    await page.click('#slot-0-edit');
+    await page.waitForTimeout(150);
+    const reopened = await page.evaluate(() => ({ commit: document.getElementById('ab-commit')?.textContent ?? '', said: document.getElementById('announcer')?.textContent ?? '', outside: !!document.getElementById('announcer') && !document.getElementById('app').contains(document.getElementById('announcer')) }));
+    let keys = { ok: true };
+    if (tag === 'phone') {
+      await page.fill('#bout-minutes', '0');
+      /** The focused field and its error against the bar's top. */
+      const clear = () => page.evaluate(() => {
+        const f = document.activeElement, bar = document.getElementById('action-bar').getBoundingClientRect();
+        const err = document.getElementById('bout-minutes-error'), e = err.getBoundingClientRect();
+        const r = f.getBoundingClientRect();
+        return { id: f.id, field: r.top >= 0 && r.bottom <= bar.top + 1, error: !err.hidden && e.top >= 0 && e.bottom <= bar.top + 1, bar: Math.round(bar.height) };
+      });
+      const behindBar = () => page.evaluate(() => { const f = document.getElementById('bout-minutes').getBoundingClientRect(), bar = document.getElementById('action-bar').getBoundingClientRect(); window.scrollBy(0, f.top - (bar.top + 8)); });
+      await page.focus('#step-minutes .step-opt >> nth=-1');
+      await behindBar();
+      await page.keyboard.press('Tab');
+      await page.waitForTimeout(100);
+      const tab = await clear();
+      await page.keyboard.press('Tab');
+      await behindBar();
+      await page.keyboard.press('Shift+Tab');
+      await page.waitForTimeout(100);
+      const back = await clear();
+      keys = { ok: tab.id === 'bout-minutes' && tab.field && tab.error && back.id === 'bout-minutes' && back.field && back.error, tab, back };
+    }
+    check(picks.length <= 1 && !picks.some((id) => id.startsWith('quick-book-')) && /Reopened the main event/.test(reopened.commit) && !/Locked/.test(reopened.commit)
+      && /Reopened the main event/.test(reopened.said) && reopened.outside && keys.ok && errors.length === 0,
+      `${tag}: the quick picks are secondaries; Edit's receipt says the main event was reopened, in a lasting live region${tag === 'phone' ? '; an invalid length stays clear of the bar with its error by Tab and Shift+Tab' : ''} (${JSON.stringify({ picks, reopened, keys })})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    let w = 0;
+    for (let k = 0; k < 8 && !(await page.$('#big-card')); k++) {
+      if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      await page.waitForSelector('#book-main', { timeout: 60000 });
+      if (await page.$('#big-card')) break;
+      w++;
+      await page.click('#run-booker');
+      await page.waitForSelector('#results-screen', { timeout: 60000 });
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    }
+    const bar = () => page.evaluate(() => ({ run: !!document.getElementById('run-booker'), approve: !document.getElementById('approve-run').hidden, book: document.getElementById('book-main').className, reset: document.getElementById('reset-cards').disabled,
+      primaries: [...document.querySelectorAll('#action-bar button.primary')].filter((b) => !b.hidden && b.offsetParent !== null).map((b) => b.id) }));
+    const before = await bar();
+    const field = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
+    const was = await page.inputValue('#' + field);
+    await page.fill('#' + field, String(Number(was) - 1));
+    const edited = await bar();
+    await page.fill('#' + field, was);
+    const restored = await bar();
+    check(before.run && !before.approve && before.primaries.join() === 'book-main'
+      && !edited.run && edited.approve && edited.primaries.join() === 'approve-run' && !/primary/.test(edited.book)
+      && restored.reset && restored.run && !restored.approve && restored.primaries.join() === 'book-main' && errors.length === 0,
+      `a Saturday edit leaves Approve and run the one primary, and restoring the length restores the booker's bar (week +${w}: ${JSON.stringify({ before, edited, restored })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
