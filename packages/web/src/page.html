@@ -1009,7 +1009,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .running-order .slot-pair { overflow-wrap: normal; }
 .running-order .slot-row .ghost { min-height: 22px; padding: 1px 8px; font-size: 12px; }
 @media (max-width: 640px) {
-  /* On a phone: Winner keeps its two columns with three lines of detail, Finish takes a row each, Time two per row. The running order is two lines a row: the slot, then what's booked in it. */
+  /* On a phone: Winner keeps its two columns with four lines of detail, Finish takes a row each, Time two per row. The running order keeps its three lines, as on a desktop. */
   #step-minutes .step-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #step-finish .step-options { grid-template-columns: minmax(0, 1fr); }
   #step-winner .step-opt .so-detail { -webkit-line-clamp: 4; min-height: 5.2em; }
@@ -1019,10 +1019,6 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
   .versus.face-off .fo-side:last-child { flex-direction: column-reverse; justify-content: flex-end; }
   .versus.face-off .fo-side .name { white-space: normal; }
   .versus.face-off > em { align-self: center; }
-  .running-order .slot-row, .running-order .slot-row.open, .running-order .slot-row.active { height: 50px; }
-  .running-order .slot-row > .slot-what { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .running-order .slot-what > * { display: inline; }
-  .running-order .slot-what > .slot-detail::before { content: " · "; }
 }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

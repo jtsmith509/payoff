@@ -3965,8 +3965,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const slotHeights = new Set([...document.querySelectorAll('.running-order .slot-row')].map((e) => Math.round(r(e).height)));
       return { steps, slotHeights: [...slotHeights], width: document.documentElement.scrollWidth };
     });
-    check(m.steps.every((s) => s.ok && s.spill === 0) && m.slotHeights.length === 1 && m.width <= vp.width && errors.length === 0,
-      `${tag}: each row of options shares one width and height with titles and details aligned, nothing spills, and the running order's rows are one height (${JSON.stringify(m)})`);
+    // A locked slot shows its winner, finish and length in full on its own line, at either width.
+    await page.click('#suggest-bout');
+    await page.click('#lock-bout');
+    const shown = await page.$eval('#slot-0 .slot-detail', (e) => (e.getBoundingClientRect().height > 0 && e.scrollWidth <= e.clientWidth + 1 ? e.textContent : ''));
+    check(m.steps.every((s) => s.ok && s.spill === 0) && m.slotHeights.length === 1 && m.width <= vp.width && / wins · .+ · \d+ min/.test(shown) && errors.length === 0,
+      `${tag}: each row of options shares one width and height with titles and details aligned, nothing spills, the running order's rows are one height, and a locked slot shows its details in full (${shown} | ${JSON.stringify(m)})`);
     await ctx.close();
   }
   await browser.close();
