@@ -24,7 +24,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { classicPosterSvg, clippingPhotoSvg, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueSvg, type PortraitOptions } from './art';
+import { classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -2126,16 +2126,89 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
   return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
     date: `Saturday, ${end.monthName} · week ${end.weekOfYear}`, hall: `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
 }
-/** The Lamplight Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's type bill. */
-function showArt(kind: Card['kind'], main: readonly [string, string] | null): HTMLElement | null {
+/** Each picture that reveals itself (D152) does it once: the first time it's drawn, not on every redraw. */
+const revealed = new Set<string>();
+function firstReveal(key: string): boolean { if (revealed.has(key)) return false; revealed.add(key); return true; }
+/** The Saturday bill's main event as last drawn (D152): when it changes, the bill is stamped afresh, once. */
+let billKey: string | null = null, billFresh: string | null = null;
+function billChanged(key: string): boolean {
+  if (billKey !== null && billKey !== key) { billFresh = key; queueMicrotask(() => { billFresh = null; }); }
+  billKey = key;
+  return billFresh === key;
+}
+/** The marquee's two lines: who presents, and the main event. */
+const marqueeLines = (a?: string, b?: string) => ({ top: `${profile().shortName} WRESTLING`, bill: a && b ? `${marqueeName(a)} VS ${marqueeName(b)}` : 'MAIN EVENT TBA' });
+/** The home arena before the show (D152): the lights on, the bill on the marquee, the window about to open. */
+function venueBefore(week: number, town: string, names?: readonly [string, string]): HTMLElement {
+  const key = `before:${week}`;
+  const svg = harborVenueSvg({ key: `w${week}`, state: 'before', fill: 0, ...marqueeLines(names?.[0], names?.[1]), label: `The ${town} arena before the show, the marquee billing ${names ? `${names[0]} against ${names[1]}` : 'a main event to be announced'}` });
+  return raw(svg, `venue-pic${firstReveal(key) ? ' pv-anim' : ''}`);
+}
+/** The Lamplight Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's bill with the home arena beside it. */
+function showArt(kind: Card['kind'], main: readonly [string, string] | null, where: 'card' | 'builder' | 'week' = 'card'): HTMLElement | null {
   if (kind === 'loop') return null;
   const names = main ? [nameOf(main[0]), nameOf(main[1])] as const : undefined;
   if (kind === 'tentpole') return raw(classicPosterSvg(posterInfo(names), 'wide'), 'event-poster');
   const c = calendarWeek(game!.world.week + 1), town = game!.world.towns[weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0];
-  return h('div', { class: 'show-bill', id: 'show-bill' },
+  const atHome = !!town && town.id === profile().homeTownId;
+  const face = (id: string) => raw(inkPortraitSvg(id, 64, portraitOpts(id), '#1f3a5f', '#efe6d2'), 'sb-face');
+  const fresh = billChanged(`${game!.world.week + 1}:${main ? main.join('|') : ''}`);
+  const bill = h('div', { class: `show-bill${fresh ? ' sb-fresh' : ''}`, id: 'show-bill' },
     h('span', { class: 'sb-top' }, `${profile().shortName} presents · Saturday night in ${town?.name ?? homeTown()}`),
-    h('span', { class: 'sb-main' }, names ? [names[0], h('em', {}, ' vs '), names[1]] : 'Main event to be announced'),
+    h('div', { class: 'sb-match' }, main ? face(main[0]) : null,
+      h('span', { class: 'sb-main' }, names ? [names[0], h('em', {}, ' vs '), names[1]] : 'Main event to be announced'),
+      main ? face(main[1]) : null),
     h('span', { class: 'sb-foot' }, `${c.monthName} · week ${c.weekOfYear}${town ? ` · ${town.capacity.toLocaleString('en-US')} seats` : ''}`));
+  if (!atHome) return bill;
+  return h('div', { class: `show-stage in-${where}` }, venueBefore(c.week, town.name, names), bill);
+}
+/**
+ * The big night at the home arena, after it (D152): the crowd it drew against its own seats, from a light crowd to a
+ * sellout, with the numbers beside the picture. Only the actual sellout hangs the SOLD OUT card.
+ */
+function nightScene(r: WeekReport): HTMLElement | null {
+  const big = r.nights.find((n) => n.kind !== 'loop');
+  if (!big || big.town !== homeTown() || big.capacity <= 0) return null;
+  const state = venueState(big.attendance, big.capacity), main = big.matches.at(-1);
+  const pct = Math.round((100 * big.attendance) / big.capacity);
+  const what = state === 'sellout' ? 'Sold out' : state === 'strong' ? 'A strong house' : 'Seats to spare';
+  const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
+  const svg = harborVenueSvg({ key: `w${r.week}`, state, fill: big.attendance / big.capacity, ...marqueeLines(main?.a, main?.b),
+    label: `The ${big.town} arena on the night: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
+  return h('figure', { class: `night-scene ns-${state}`, id: 'night-scene', 'data-state': state },
+    raw(svg, `venue-pic${firstReveal(`night:${r.week}`) ? ' pv-anim' : ''}`),
+    h('figcaption', { class: 'ns-stats' },
+      h('span', { class: 'label' }, title),
+      h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),
+      h('span', { class: `ns-what${state === 'sellout' ? ' good' : ''}` }, state === 'sellout' ? [ic('check', 14), ' ', what] : `${what} · ${pct}% full`),
+      h('span', { class: 'note' }, `Gate ${dollars(big.gate)}`)));
+}
+/**
+ * The bout the paper photographs (D152): the main event, unless another match on the big card beat it by half a star
+ * or more in the critic's eyes. Then the undercard gets the picture.
+ */
+function featuredBout(big: Night): { m: Night['matches'][number]; stole: boolean } | null {
+  const main = big.matches.at(-1);
+  if (!main) return null;
+  const score = (m: Night['matches'][number]) => m.critic ?? m.official ?? -1;
+  const best = big.matches.reduce((x, m) => (score(m) > score(x) ? m : x), main);
+  return best !== main && score(best) >= score(main) + 0.5 ? { m: best, stole: true } : { m: main, stole: false };
+}
+/** The Courier's photograph of the big night's featured bout, with a dated caption. */
+function courierPhoto(r: WeekReport): HTMLElement | null {
+  const big = r.nights.find((n) => n.kind !== 'loop');
+  const f = big ? featuredBout(big) : null;
+  if (!big || !f) return null;
+  const ids = f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)];
+  if (!ids[0] || !ids[1]) return null;
+  const cal = calendarWeek(r.week);
+  const day = big.day === 'Sat' ? 'Saturday' : big.day;
+  const caption = f.stole
+    ? `${f.m.a} and ${f.m.b} stole the show on the undercard${f.m.critic !== null ? `, ${starText(f.m.critic)} by our critic` : ''}. ${day} in ${big.town}, ${cal.monthName} · week ${cal.weekOfYear}.`
+    : `${f.m.a} and ${f.m.b}${big.kind === 'tentpole' ? `, ${classicShort()}'s main event` : ', the main event'}. ${day} in ${big.town}, ${cal.monthName} · week ${cal.weekOfYear}.`;
+  return h('figure', { class: `fp-photo${f.stole ? ' stole' : ''}${firstReveal(`photo:${r.week}`) ? ' settle' : ''}`, id: 'fp-photo' },
+    raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f.m.a} and ${f.m.b}`), 'fp-photo-pic'),
+    h('figcaption', {}, caption));
 }
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
@@ -4481,7 +4554,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const flash = justLocked?.which === which ? justLocked.k : -1;
     justLocked = null;
     return h('div', { class: 'stack builder', id: `${which}-card` },
-      showArt(baseCardOf(d, which).kind, b.slots[0]?.wrestlers ?? null),
+      showArt(baseCardOf(d, which).kind, b.slots[0]?.wrestlers ?? null, 'builder'),
       h('div', { class: 'build-grid' },
       // The running order (D146), main event first, beside the bout: each locked slot says what was booked in it.
       h('aside', { class: `running-order${orderOpen ? ' open' : ''}`, id: `${which}-order`, 'aria-label': 'Running order' },
@@ -4625,7 +4698,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     if (builds.loop || builds.big) return null;
     const big = latest().big;
     return h('section', { class: 'week-choice', id: 'week-choice', 'aria-label': 'This week\'s cards' },
-      big ? showArt(big.kind, big.matches.at(-1)!.wrestlers) : null,
+      big ? showArt(big.kind, big.matches.at(-1)!.wrestlers, 'week') : null,
       plannedEnds());
   };
   // The card on screen, built first: a card being built sets the builder's bar.
@@ -5048,7 +5121,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
     h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${cal.monthName}, year ${cal.year}, week ${cal.weekOfYear} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
-    h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))),
+    ((photo) => h('div', { class: `fp-lede${photo ? ' with-photo' : ''}` }, h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))), photo))(big ? courierPhoto(r) : null),
     // The money and the way on sit with the headline, so an ordinary week is read at a glance (Codex R12).
     h('div', { class: 'row fp-money' },
       h('p', { class: 'num results-money', id: 'results-money' }, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`), ` this week · cash ${dollars(r.cashAfter)} · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))}`),
@@ -5088,6 +5161,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
   const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
   // One way on (D146): Continue in the bar, with the Books and the Inbox beside it; the paper keeps its own look.
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
+    nightScene(r),
     frontPage(r, null),
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false),

@@ -143,7 +143,7 @@ export const FULL_WEEKS = 8;
  * A week older than the last FULL_WEEKS, as a scorecard run keeps it (D135 S3): every night's crowd, house and gate,
  * every bout's result line (so the year's best match can be a January undercard, and a wrestler's or a pair's history
  * still reads back), the money, the feuds it ended, the decisions and the plans. Its inbox and forecasts go, and the
- * bouts lose their card IDs and fatigue notes. Still a week report, so everything that reads reports reads it.
+ * bouts lose their card IDs, wrestler IDs and fatigue notes. Still a week report, so everything that reads reports reads it.
  */
 export type ArchivedWeek = WeekReport & { archived: true };
 /** A full week's report, archived. */
@@ -151,7 +151,7 @@ export function archiveWeek(rep: WeekReport): ArchivedWeek {
   const { items: _items, forecast: _forecast, ...rest } = rep;
   return {
     ...rest, items: [], archived: true,
-    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id: _id, tiredAfter: _t, ...m }) => m) })),
+    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id: _id, tiredAfter: _t, ids: _ids, ...m }) => m) })),
   };
 }
 /** The reports with all but the last FULL_WEEKS archived. */
