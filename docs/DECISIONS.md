@@ -3169,3 +3169,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - checks that Victory conditions stays open through a redraw;
     - checks, on the phone, that the territory field and its error stay clear of the bar after an invalid number.
 
+**I182. The Books' charts at their drawn size.** The trend charts (D125 E5) are drawn 300 wide and were stretched to the full width of the Books. On a wide window that made them about 6.5× their drawn size: the labels, which are about 10 px as drawn, came out over 60 px, and the columns were over 150 px wide (reported from a 2,000 px screen).
+- *The fix:* the charts sit side by side in columns 300 to 380 px wide (`.trends`, `auto-fill`), so they're drawn at no more than about 1.27× (1.19× on a phone). A wide screen fits more charts across instead of making them bigger.
+- *Test:* the Books check widens the window to 2,000 px and requires every chart to be drawn at no more than 1.3× its size.
+
