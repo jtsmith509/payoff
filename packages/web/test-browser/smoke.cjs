@@ -3948,6 +3948,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#loop-card.builder');
     await page.click('#loop-card button[id^="quick-book-"]');
     await page.waitForSelector('#step-minutes .step-opt');
+    if (await page.isVisible('#order-toggle')) await page.click('#order-toggle');
     const m = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
       const rows = (els) => { const by = new Map(); for (const e of els) { const k = Math.round(r(e).top); by.set(k, [...(by.get(k) ?? []), e]); } return [...by.values()]; };
@@ -4028,6 +4029,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await (await page.$(`#step-${st} .step-opt`)).click();
     }
     await page.click('#lock-bout');
+    if (await page.isVisible('#order-toggle')) await page.click('#order-toggle');
     await page.click('#slot-0-edit');
     await page.waitForTimeout(150);
     const reopened = await page.evaluate(() => ({ commit: document.getElementById('ab-commit')?.textContent ?? '', said: document.getElementById('announcer')?.textContent ?? '', outside: !!document.getElementById('announcer') && !document.getElementById('app').contains(document.getElementById('announcer')) }));
@@ -4088,6 +4090,43 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !edited.run && edited.approve && edited.primaries.join() === 'approve-run' && !/primary/.test(edited.book)
       && restored.reset && restored.run && !restored.approve && restored.primaries.join() === 'book-main' && errors.length === 0,
       `a Saturday edit leaves Approve and run the one primary, and restoring the length restores the booker's bar (week +${w}: ${JSON.stringify({ before, edited, restored })})`);
+    await ctx.close();
+  }
+  // 69. The phone's running order (after D146): in the builder it folds to one line, how far the card has come ("Main
+  // event locked · 1 of 6"), with a button that opens the whole card in place and closes it again; the summary follows
+  // each lock. On a desktop the running order stays open beside the bout and the summary is hidden.
+  for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize(vp);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.click('#book-main');
+    await page.waitForSelector('#loop-card.builder');
+    const look = () => page.evaluate(() => {
+      const t = document.getElementById('order-toggle'), vis = (e) => !!e && e.getBoundingClientRect().height > 0;
+      return { toggle: vis(t), text: t.querySelector('.ot-text').textContent, expanded: t.getAttribute('aria-expanded'), slots: vis(document.getElementById('slot-0')), act: t.querySelector('.ot-act').textContent, width: document.documentElement.scrollWidth };
+    });
+    const start = await look();
+    await page.click('#loop-card button[id^="quick-book-"]');
+    for (const st of ['winner', 'finish', 'minutes']) {
+      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+      await (await page.$(`#step-${st} .step-opt`)).click();
+    }
+    await page.click('#lock-bout');
+    const locked = await look();
+    let opened = null, closed = null;
+    if (tag === 'phone') {
+      await page.click('#order-toggle');
+      opened = await look();
+      await page.click('#order-toggle');
+      closed = await look();
+    }
+    const ok = tag === 'desktop'
+      ? !start.toggle && start.slots && !locked.toggle && locked.slots
+      : start.toggle && !start.slots && /^Nothing locked yet · 0 of \d$/.test(start.text) && locked.toggle && !locked.slots && /^Main event locked · 1 of \d$/.test(locked.text)
+        && opened.slots && opened.expanded === 'true' && opened.act === 'Hide card' && !closed.slots && closed.expanded === 'false' && closed.act === 'Show card' && locked.width <= vp.width;
+    check(ok && errors.length === 0, `${tag}: ${tag === 'phone' ? 'the running order folds to one line that follows each lock, and opens and closes in place' : 'the running order stays open beside the bout, with no summary'} (${JSON.stringify({ start, locked, opened, closed })})`);
     await ctx.close();
   }
   await browser.close();

@@ -442,6 +442,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D148. On a phone, the running order folds to one line** (the designer, 2026-12-03, after Codex's review of D146). Codex suggested it, and the designer agreed. On a phone the builder's running order folds to a single summary line, such as "Main event locked · 1 of 6", with a button that opens the whole card. On a desktop the running order stays beside the editor. The play style worth polishing first: book the main event, see it on the card, and hand off the rest.
+
 **D147. Standard sizes for options and rows** (the designer, 2026-12-03, after D146). The boxes came out in random sizes: some long, some short, with text deciding each box's size. Professional games standardize this with layouts, and deal with places where text commonly spills over. The rules:
 - **A row of options splits its width evenly:** two winners in halves, three finishes in thirds, the lengths in equal columns. Every box in a row is the same width and height, whatever its text.
 - **Every option has the same slots:** a title line, the booker's tag in a fixed place, and a detail area of fixed height. A tag never adds height to one box, so titles and numbers line up across the row.
@@ -2919,3 +2921,9 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - on a phone, Tab and Shift+Tab into an invalid length leave the field and its error clear of the bar. The field starts just behind the bar, the case that failed; it was confirmed to fail without the fix;
   - on a Saturday, a one-minute edit leaves Approve and run the only primary, and restoring the length brings back the booker's bar.
 - *Codex's next steps* (phone running-order summary, a Lock & next shortcut) are left for the designer.
+
+**I174. The phone's running order, folded (D148).** As before, only the page changed, with no rule, booking or save change.
+- *The summary:* the running order's first child is a button. It reads "Nothing locked yet · 0 of 6" at first, then "Main event locked · 1 of 6", or "Main event and 2 more locked · 3 of 6", on the top locked slot. A Show card / Hide card label sits at its right end. The button carries `aria-expanded` and controls the running order, and it lights up briefly on a lock, as the locked slot's row does.
+- *Folded:* at 640 px and under, the rest of the running order is hidden until the button is pressed. That's the card's heading, its slots and its settings. Pressing it opens them in place without a re-render, and pressing again folds them. The choice holds for the session and is not saved. Above 640 px the button is hidden and the running order is always open.
+- *Checks:* check 69 covers the summary, its changes and the toggle on a phone, and confirms the desktop is unchanged. Checks 66 and 68 open the running order on a phone before they reach into it.
+
