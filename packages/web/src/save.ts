@@ -90,6 +90,7 @@ function checkReport(r: unknown, k: number): void {
       if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
       if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');
       if (!(m.critic === null || isNum(m.critic)) || !(m.official === null || isNum(m.official))) throw bad('a match\'s ratings');
+      if (m.ids !== undefined && !(isArr(m.ids) && m.ids.length === 2 && m.ids.every(isStr))) throw bad('a match\'s wrestlers');
     }
   }
   for (const it of r.items) if (!isObj(it) || !isStr(it.masthead) || !isStr(it.headline) || !isStr(it.body)) throw bad('an inbox item');

@@ -37,6 +37,8 @@ describe('the ringside critic', () => {
     expect(m.critic).toBeNull();
     expect(m.official).toBeNull();
     expect(m.broken).toBe(true);
+    // the wrestlers' IDs ride along for their portraits (D152)
+    expect(m.ids).toEqual(['A', 'B']);
   });
 });
 

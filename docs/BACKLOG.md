@@ -294,3 +294,12 @@ The page says "he", "his" and "each man's" throughout: potential ("near his peak
 
 ## 35. A small promotion record book (raised 2026-12-03, D145)
 Built alongside D145's feature cycles, as a first slice of items 9 and 32. The owner names the promotion. The record keeps title lineage, the major shows, and who came in, who left and why. Year 2 should remind the player which decisions made their territory distinctive.
+
+## 36. Art from three places in the business (raised 2026-12-03, D152)
+The promotion's posters, the audience's arenas and the local paper's photographs, from the same halls, ring and faces.
+- *Step 1, one complete Harbor City Saturday:* done (I178): the arena in pixels with its before, light, strong and sold-out states against its own seats; the bill with both faces in the promotion's ink; the *Courier*'s photograph of the bout that delivered.
+- *Next:* a second recognisable venue (a squat loop hall with a low awning and one bright window), the first title-change clipping, and the clipping kept in the wrestler's file as career history.
+- *Later:* a ringside shot for an exceptional night (a title change, the Classic's main event), its pose tied to the result; the territory map in pixels with a route dot lighting as each show is recorded.
+
+## 37. Create a Promotion, a second scenario, a small editor (raised 2026-12-03, D153)
+In that order. Create a Promotion: two tested starts (standard and lean), name, initials and a look, the booker's picks or your own draft, difficulty separate. Then a hand-built scenario (a vacant title, a slipping gate, eight weeks to make a headliner), tracking the settings it needed. Then an editor built from them, with checks for an unplayable opening and test play. Every start writes the same versioned record of how the save began, kept in the save.

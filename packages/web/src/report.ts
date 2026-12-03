@@ -6,7 +6,7 @@ import { calendarWeek, deliveredByStartOf, divisionOf, type InboxItem, type SimE
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 import { titleLine } from './title';
 
-export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
+export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
 export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
@@ -81,6 +81,7 @@ export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
     id: String(p.matchId), slot: String(p.position), a: nameIn(w, a), b: nameIn(w, b), winner: p.winnerId ? nameIn(w, p.winnerId as string) : null, finish: String(p.finish), minutes: Number(p.minutes),
     blowoff: booked.blowoff === true, critic: raw === null ? null : criticStars(seed, `${e.week}/${e.day ?? ''}/${String(p.matchId)}`, raw),
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
+    ...(a && b ? { ids: [a, b] as [string, string] } : {}),
     ...ranLong(w, a, b, Number(p.minutes)),
   };
 }

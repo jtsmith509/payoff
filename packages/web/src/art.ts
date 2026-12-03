@@ -407,3 +407,211 @@ export function classicPosterSvg(p: PosterInfo, variant: 'wide' | 'tall' | 'tile
   }
   return `${s}</svg>`;
 }
+
+// ---- Harbor City on a Saturday night (D152): the world in pixels --------------------------------------------------
+
+/**
+ * A 3×5 pixel font for signs in the pixel world (D152): capitals, digits and a little punctuation. Each glyph is five
+ * rows of three bits, top row first.
+ */
+const GLYPHS: Record<string, string> = {
+  A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
+  F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010',
+  K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010',
+  P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010',
+  U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010',
+  Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
+  4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111',
+  9: '111101111001110', '-': '000000111000000', '.': '000000000000010', "'": '010010000000000', '!': '010010010000010',
+  '&': '010101010101011', ' ': '000000000000000',
+};
+/** Width in pixels of `text` in the pixel font (3 a glyph, 1 between). */
+export const pixelWidth = (text: string): number => Math.max(0, text.length * 4 - 1);
+/** `text` in the pixel font, its top-left at (x, y), as runs of 1-pixel-high rects (unknown characters are blanks). */
+export function pixelText(text: string, x: number, y: number, fill: string): string {
+  let out = '';
+  [...text.toUpperCase()].forEach((ch, k) => {
+    const g = GLYPHS[ch] ?? GLYPHS[' ']!;
+    for (let row = 0; row < 5; row++) {
+      let col = 0;
+      while (col < 3) {
+        if (g[row * 3 + col] !== '1') { col++; continue; }
+        let run = 1;
+        while (col + run < 3 && g[row * 3 + col + run] === '1') run++;
+        out += `<rect x="${x + k * 4 + col}" y="${y + row}" width="${run}" height="1"/>`;
+        col += run;
+      }
+    }
+  });
+  return `<g fill="${fill}">${out}</g>`;
+}
+/** A marquee's name for a wrestler: the last word of the ring name, without its quotes, in capitals ("STEADY" SAM CALDER → CALDER). */
+export const marqueeName = (name: string): string => (name.replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? name).toUpperCase();
+
+/** How a Saturday night at the Harbor City arena looks: the promise before it, or the crowd it drew against the hall. */
+export type VenueState = 'before' | 'light' | 'strong' | 'sellout';
+/**
+ * The crowd's state from the hall's own capacity (D152): a sellout only on the actual result, a strong crowd from two
+ * thirds full, a light one below. A packed small hall and a packed big one look the same.
+ */
+export const STRONG_HOUSE = 2 / 3;
+export function venueState(attendance: number, capacity: number): Exclude<VenueState, 'before'> {
+  if (capacity > 0 && attendance >= capacity) return 'sellout';
+  return capacity > 0 && attendance / capacity >= STRONG_HOUSE ? 'strong' : 'light';
+}
+/** How many people stand outside, by the state and the share of the hall filled: more as the night goes better. */
+export function venueCrowd(state: VenueState, fill: number): number {
+  const f = Math.max(0, Math.min(1, fill));
+  switch (state) {
+    case 'before': return 3;
+    case 'light': return 3 + Math.round(f * 10);
+    case 'strong': return 14 + Math.round((f - STRONG_HOUSE) * 36);
+    case 'sellout': return 44;
+  }
+}
+
+/** The night's palette: the pixel world keeps its own colours in both themes, as the newsprint does. */
+const PV = {
+  sky: ['#141a29', '#19203a', '#1f2742'], star: '#c9d3e6', far: '#10151f', street: '#24262d', walk: '#3d3e46', curb: '#585a63',
+  brick: '#7a3a2e', mortar: '#5b2a22', trim: '#c69a5c', cornice: '#9c4b3c', sign: '#2a1d18', signLit: '#ffd27a',
+  marquee: '#1d1915', panel: '#efe4cb', panelInk: '#2a1d18', bulb: '#ffcf6b', door: '#3a2318', glass: '#c79a55', lobby: '#ffd99c',
+  booth: '#2f4a5c', boothTrim: '#c69a5c', boothWin: '#ffe3a3', placard: '#b8322a', placardInk: '#fff4e0', lamp: '#ffe9b0', pole: '#3b3d45',
+  coats: ['#16161d', '#2a2838', '#3a2626', '#1f2b33', '#33302a'], hat: '#0d0d12', skin: '#b98a6b', hair: '#3a2418',
+};
+
+/** A pixel person, 3 wide and 7 tall, standing on (x, base): a hat and coat, or hair and a coat. */
+function pixelPerson(x: number, base: number, r: () => number, cls = ''): string {
+  const coat = PV.coats[Math.floor(r() * PV.coats.length)]!;
+  const hat = r() < 0.7;
+  const top = base - 7;
+  const head = hat
+    ? `<rect x="${x + 1}" y="${top}" width="1" height="1" fill="${PV.hat}"/><rect x="${x}" y="${top + 1}" width="3" height="1" fill="${PV.hat}"/>`
+    : `<rect x="${x}" y="${top + 1}" width="3" height="1" fill="${PV.hair}"/>`;
+  return `<g${cls ? ` class="${cls}"` : ''}>${head}<rect x="${x + 1}" y="${top + 2}" width="1" height="1" fill="${PV.skin}"/>`
+    + `<rect x="${x}" y="${top + 3}" width="3" height="3" fill="${coat}"/><rect x="${x}" y="${top + 6}" width="1" height="1" fill="${coat}"/><rect x="${x + 2}" y="${top + 6}" width="1" height="1" fill="${coat}"/></g>`;
+}
+
+export interface VenueSceneInfo {
+  /** Seeds where the people stand, so the same night always looks the same. */
+  key: string;
+  state: VenueState;
+  /** Attendance over capacity, 0 to 1 (ignored before the show). */
+  fill: number;
+  /** The marquee's two lines: who's presenting, and the main event (or "MAIN EVENT TBA"). */
+  top: string;
+  bill: string;
+  /** What a screen reader hears. */
+  label: string;
+}
+
+/**
+ * The Harbor City arena on a Saturday night (D152), in pixels (viewBox 160×90, drawn at whole pixels): a narrow brick
+ * front, a tall vertical sign, the marquee with the bill, and a ticket booth set off to the left. Always the same angle, so
+ * it's recognisable at thumbnail size. The state changes the street: before the show the lights are on and the window's
+ * ready; a light crowd leaves stretches of empty sidewalk; a strong one queues at the booth and the doors open on a warm
+ * lobby; a sellout hangs SOLD OUT on the booth with a line down the block. The marquee's bulbs and two walkers carry the
+ * `pv-bulbs` and `pv-walk` classes for a half-second reveal (the page animates them; the last frame is the still).
+ */
+export function harborVenueSvg(v: VenueSceneInfo): string {
+  const r = seeded(`venue:${v.key}`);
+  const open = v.state === 'strong' || v.state === 'sellout';
+  let s = `<svg class="venue-scene vs-${v.state}" viewBox="0 0 160 90" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  // sky in bands, a few stars, the city behind
+  s += `<rect width="160" height="90" fill="${PV.sky[0]}"/><rect y="22" width="160" height="20" fill="${PV.sky[1]}"/><rect y="42" width="160" height="30" fill="${PV.sky[2]}"/>`;
+  for (let k = 0; k < 14; k++) s += `<rect x="${Math.floor(r() * 160)}" y="${Math.floor(r() * 30)}" width="1" height="1" fill="${PV.star}" opacity="${(0.4 + r() * 0.6).toFixed(2)}"/>`;
+  let fx = 0;
+  while (fx < 160) { const w = 6 + Math.floor(r() * 10), hgt = 10 + Math.floor(r() * 22); if (fx + w < 40 || fx > 124) s += `<rect x="${fx}" y="${72 - hgt}" width="${w}" height="${hgt}" fill="${PV.far}"/>`; fx += w + 1; }
+  // street and sidewalk
+  s += `<rect y="72" width="160" height="10" fill="${PV.walk}"/><rect y="81" width="160" height="1" fill="${PV.curb}"/><rect y="82" width="160" height="8" fill="${PV.street}"/>`;
+  for (let x = 4; x < 160; x += 16) s += `<rect x="${x}" y="85" width="7" height="1" fill="${PV.curb}" opacity=".5"/>`;
+  // the brick front: narrow and tall, with a cornice and two upper windows
+  s += `<rect x="54" y="14" width="52" height="58" fill="${PV.brick}"/>`;
+  for (let y = 17; y < 72; y += 3) {
+    s += `<rect x="54" y="${y}" width="52" height="1" fill="${PV.mortar}"/>`;
+    for (let x = 54 + ((y / 3) % 2 ? 2 : 5); x < 106; x += 7) s += `<rect x="${x}" y="${y - 2}" width="1" height="2" fill="${PV.mortar}"/>`;
+  }
+  s += `<rect x="52" y="11" width="56" height="3" fill="${PV.cornice}"/><rect x="52" y="10" width="56" height="1" fill="${PV.trim}"/><rect x="62" y="8" width="36" height="2" fill="${PV.cornice}"/>`;
+  s += `<rect x="62" y="20" width="10" height="12" fill="${PV.door}"/><rect x="63" y="21" width="8" height="10" fill="${PV.glass}" opacity=".55"/><rect x="88" y="20" width="10" height="12" fill="${PV.door}"/><rect x="89" y="21" width="8" height="10" fill="${PV.glass}" opacity=".55"/>`;
+  // the tall vertical sign at the front's right edge: ARENA, lit
+  s += `<rect x="104" y="4" width="11" height="40" fill="${PV.sign}"/><rect x="104" y="4" width="11" height="1" fill="${PV.trim}"/><rect x="104" y="43" width="11" height="1" fill="${PV.trim}"/>`;
+  [...'ARENA'].forEach((ch, k) => { s += pixelText(ch, 108, 9 + k * 7, PV.signLit); });
+  // the doors under the marquee: closed and lit before and on a light night, open on the lobby when the crowd's in
+  if (open) {
+    s += `<rect x="70" y="59" width="20" height="13" fill="${PV.lobby}"/><rect x="68" y="59" width="2" height="13" fill="${PV.door}"/><rect x="90" y="59" width="2" height="13" fill="${PV.door}"/>`;
+    s += `<path d="M66 72h28l10 9H56z" fill="${PV.lobby}" opacity=".18" shape-rendering="auto"/>`;
+  } else {
+    s += `<rect x="68" y="59" width="24" height="13" fill="${PV.door}"/><rect x="79" y="59" width="2" height="13" fill="${PV.mortar}"/>`;
+    s += `<rect x="70" y="61" width="8" height="5" fill="${PV.glass}"/><rect x="82" y="61" width="8" height="5" fill="${PV.glass}"/>`;
+  }
+  // the marquee: a cream panel with the bill in two lines, bulbs along both edges
+  s += `<rect x="46" y="42" width="70" height="17" fill="${PV.marquee}"/><rect x="48" y="44" width="66" height="13" fill="${PV.panel}"/>`;
+  const line = (t: string, y: number) => { const tt = pixelWidth(t) <= 64 ? t : t.slice(0, 16); return pixelText(tt, 48 + Math.floor((66 - pixelWidth(tt)) / 2), y, PV.panelInk); };
+  s += line(v.top, 45) + line(v.bill, 51);
+  let bulbs = '';
+  for (let x = 47; x < 116; x += 3) bulbs += `<rect x="${x}" y="42" width="1" height="1"/><rect x="${x}" y="58" width="1" height="1"/>`;
+  s += `<g class="pv-bulbs" fill="${PV.bulb}">${bulbs}</g>`;
+  // the ticket booth, set off to the left of the doors: a kiosk with BOX on its front and a lit window
+  s += `<rect x="28" y="50" width="16" height="22" fill="${PV.booth}"/><rect x="27" y="48" width="18" height="2" fill="${PV.boothTrim}"/>`;
+  s += pixelText('BOX', 30, 52, PV.signLit) + `<rect x="31" y="59" width="10" height="6" fill="${PV.boothWin}"/><rect x="29" y="66" width="14" height="1" fill="${PV.boothTrim}"/>`;
+  if (v.state === 'sellout') s += `<rect x="20" y="60" width="35" height="9" fill="${PV.placard}"/><rect x="20" y="60" width="35" height="1" fill="${PV.placardInk}" opacity=".5"/>` + pixelText('SOLD OUT', 22, 62, PV.placardInk);
+  // a street lamp on the right
+  s += `<rect x="138" y="44" width="1" height="28" fill="${PV.pole}"/><rect x="136" y="42" width="5" height="2" fill="${PV.pole}"/><rect x="137" y="44" width="3" height="1" fill="${PV.lamp}"/>`;
+  s += `<path d="M131 72h15l4 9h-23z" fill="${PV.lamp}" opacity=".10" shape-rendering="auto"/>`;
+  // the people
+  const n = venueCrowd(v.state, v.fill);
+  const spots: number[] = [];
+  if (v.state === 'light' || v.state === 'before') {
+    // small groups with sidewalk between them
+    const groups = [[36, 40], [96, 100, 104], [10, 14], [124, 128], [60], [146, 150], [22], [112, 116], [2], [154], [80], [132], [70]];
+    for (const g of groups) for (const x of g) spots.push(x);
+  } else {
+    // a queue at the booth running left, then the doors, then the block to the right
+    for (let x = 26; x >= 0; x -= 4) spots.push(x);
+    for (const x of [72, 76, 82, 86]) spots.push(x);
+    for (let x = 96; x < 160; x += 4) spots.push(x);
+    for (let x = 28; x >= 2; x -= 4) spots.push(x + 1);
+    for (let x = 98; x < 158; x += 4) spots.push(x);
+  }
+  let people = '';
+  spots.slice(0, n).forEach((x, k) => {
+    const row = v.state === 'sellout' && k >= 27 ? 1 : 0;
+    const walker = v.state === 'before' && k < 2;
+    people += pixelPerson(x + (row ? 2 : 0), 79 - row * 3, r, walker ? 'pv-walk' : '');
+  });
+  s += `<g class="pv-people">${people}</g>`;
+  return `${s}</svg>`;
+}
+
+/**
+ * A portrait in two inks (D152): a tighter crop on the face, its tones mapped from `dark` to `light`, for the show
+ * bill (the promotion's ink on cream) and the paper. `size` is the drawn width and height.
+ */
+export function inkPortraitSvg(id: string, size: number, o: PortraitOptions, dark: string, light: string): string {
+  const fid = `ink${++clipCount}`;
+  const rgb = (hex: string) => [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3));
+  const [d, l] = [rgb(dark), rgb(light)];
+  const inner = portraitSvg(id, 64, o).replace(/^<svg[^>]*>|<\/svg>$/g, '');
+  return `<svg class="ink-portrait" viewBox="12 8 40 40" width="${size}" height="${size}" aria-hidden="true" focusable="false"><defs><filter id="${fid}" color-interpolation-filters="sRGB">`
+    + '<feColorMatrix type="saturate" values="0"/>'
+    + `<feComponentTransfer><feFuncR type="table" tableValues="${d[0]} ${l[0]}"/><feFuncG type="table" tableValues="${d[1]} ${l[1]}"/><feFuncB type="table" tableValues="${d[2]} ${l[2]}"/></feComponentTransfer></filter></defs>`
+    + `<g filter="url(#${fid})">${inner}</g></svg>`;
+}
+
+/**
+ * The Courier's photograph of a bout (D152): the two wrestlers face to face under the ring lights, in the paper's dark
+ * ink on newsprint with a halftone screen (viewBox 240×140). The second faces the first.
+ */
+export function courierPhotoSvg(subjects: ReadonlyArray<{ id: string } & PortraitOptions>, label: string): string {
+  const pat = `cp${++clipCount}`;
+  const INK = '#24211d', PAPER = '#d8c9ab';
+  const [a, b] = subjects;
+  const face = (s: { id: string } & PortraitOptions, x: number, flip: boolean) => {
+    const svg = inkPortraitSvg(s.id, 104, s, INK, PAPER).replace('<svg class="ink-portrait"', `<svg x="${flip ? 0 : x}" y="20"`);
+    return flip ? `<g transform="translate(${x + 104} 0) scale(-1 1)">${svg}</g>` : svg;
+  };
+  return `<svg class="courier-photo" viewBox="0 0 240 140" role="img" aria-label="${esc(label)}"><defs><pattern id="${pat}" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".7" fill="${INK}"/></pattern></defs>`
+    + `<rect width="240" height="140" fill="${INK}"/><path d="M70 0h30l40 140H40zM150 0h20l50 140h-60z" fill="${PAPER}" opacity=".16"/>`
+    + `<path d="M0 108h240M0 116h240M0 124h240" stroke="${PAPER}" stroke-width="2" opacity=".55"/>`
+    + (a ? face(a, 10, false) : '') + (b ? face(b, 126, true) : '')
+    + `<rect width="240" height="140" fill="url(#${pat})" opacity=".18"/><rect x=".5" y=".5" width="239" height="139" fill="none" stroke="${INK}"/></svg>`;
+}

@@ -4213,6 +4213,32 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${scheme}: navy header band, slate choices with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
     await b.ctx.close();
   }
+
+  // 72. Harbor City on a Saturday night (D152): before the show the home arena stands beside the bill, with both faces
+  // on the bill once the main event is set; after it, the arena shows the crowd against its own seats (a sellout at the
+  // cheapest ticket hangs SOLD OUT), the paper photographs the featured bout with a dated caption, and reduced motion
+  // gets the still.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 43);
+    await page.selectOption('#price', await page.$$eval('#price option', (os) => os[0].value));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#show-bill');
+    const before = { scene: !!(await page.$('.show-stage .venue-pic svg.vs-before')), faces: await page.$$eval('#show-bill .sb-face svg', (s) => s.length) };
+    await page.click('#delegate-run');
+    await page.waitForSelector('#night-scene', { timeout: 120000 });
+    const night = await page.$eval('#night-scene', (e) => ({ state: e.dataset.state, text: e.textContent, label: e.querySelector('svg').getAttribute('aria-label'), anim: e.querySelector('.venue-pic').classList.contains('pv-anim'),
+      bulbs: window.getComputedStyle(e.querySelector('.pv-bulbs')).animationName }));
+    const photo = await page.$eval('#fp-photo figcaption', (e) => e.textContent).catch(() => '');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await page.$eval('#night-scene .pv-bulbs', (e) => window.getComputedStyle(e).animationName);
+    check(before.scene && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /4,000 of 4,000/.test(night.label)
+      && night.anim && night.bulbs === 'pv-bulbs' && still === 'none' && /week 43\./.test(photo) && errors.length === 0,
+      `a Harbor City Saturday: the arena before the show beside a bill with both faces, a sold-out night against the hall's seats, a dated photo, and a still for reduced motion (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

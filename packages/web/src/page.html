@@ -1144,6 +1144,46 @@ button:disabled .kbd-hint { opacity: .5; }
 /* The scenarios' art: Road to December a warm marquee on burgundy brick, the sandbox the territory map's steel blue. */
 .scenario-art.sc-marquee { --sc-sky: #221722; --sc-ground: #e8e1d6; --sc-building: #5a2630; --sc-marquee: #1d1418; --sc-bulb: #ffd66b; --sc-sign: #ffe9b0; --sc-window: #f2c75c; --sc-door: #2e1a1d; }
 .scenario-art.sc-steel { --sc-sky: #1c2f42; --sc-ground: #d9e2ea; --sc-building: #3c5872; --sc-marquee: #14202c; --sc-bulb: #cfe3f2; --sc-sign: #e3eef7; --sc-window: #9cc0dc; --sc-door: #1a2735; }
+
+/* ---- Harbor City on a Saturday night (D152) ----
+   The pixel world (the arena, its crowd) keeps its own night colours in both themes; the print objects (the bill, the
+   Courier's photograph) keep their paper. A reveal runs once, about half a second, and reduced motion gets the still. */
+.venue-pic { display: block; line-height: 0; }
+.venue-pic .venue-scene { width: 100%; height: auto; display: block; border-radius: 6px; image-rendering: pixelated; }
+.show-stage { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.show-stage .show-bill { align-content: center; }
+@media (max-width: 640px) {
+  .show-stage { grid-template-columns: 1fr; }
+  .show-stage.in-builder .venue-pic { display: none; }
+}
+.show-bill .sb-match { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.show-bill .sb-face { line-height: 0; flex: none; }
+.show-bill .sb-face svg { display: block; width: 64px; height: 64px; border: 2px solid #1f3a5f; }
+@media (max-width: 480px) { .show-bill .sb-face svg { width: 44px; height: 44px; } }
+.night-scene { margin: 0; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 18px; align-items: center; padding: 12px; border-radius: 8px; background: #141a29; color: #e8edf3; }
+.night-scene .ns-stats { display: grid; gap: 4px; align-content: center; }
+.night-scene .ns-stats .label { color: #a3b2c4; }
+.night-scene .ns-house { font-size: 28px; color: #fff; }
+.night-scene .ns-what { font-weight: 600; color: #ffd99c; }
+.night-scene .ns-what.good { color: #8fd6a2; }
+.night-scene .note { color: #a3b2c4; }
+@media (max-width: 640px) { .night-scene { grid-template-columns: 1fr; gap: 10px; } }
+.front-page .fp-lede.with-photo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 18px; align-items: start; }
+.front-page .fp-photo { margin: 2px 0 0; }
+.front-page .fp-photo-pic svg { display: block; width: 100%; height: auto; }
+.front-page .fp-photo figcaption { font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 13px; line-height: 1.35; margin-top: 5px; color: var(--muted); }
+.front-page .fp-photo.stole figcaption::before { content: "Stole the show · "; font-style: normal; font-weight: 700; color: var(--ink); }
+@media (max-width: 560px) { .front-page .fp-lede.with-photo { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-anim .pv-bulbs { animation: pv-bulbs .5s steps(4, end) both; }
+  .pv-anim .pv-walk { animation: pv-walk .5s steps(5, end) both; }
+  .show-bill.sb-fresh { animation: sb-stamp .45s ease-out; }
+  .fp-photo.settle { animation: settle .4s ease-out; }
+}
+@keyframes pv-bulbs { from { opacity: .15; } to { opacity: 1; } }
+@keyframes pv-walk { from { transform: translateX(-10px); } to { transform: none; } }
+@keyframes sb-stamp { from { transform: scale(1.035); opacity: .55; } to { transform: none; opacity: 1; } }
+@keyframes settle { from { transform: translateY(-6px) rotate(-1deg); opacity: 0; } to { transform: none; opacity: 1; } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

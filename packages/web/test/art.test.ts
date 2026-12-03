@@ -1,0 +1,72 @@
+/**
+ * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
+ */
+import { describe, expect, it } from 'vitest';
+import { courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { archiveWeek } from '../src/year';
+import type { WeekReport } from '../src/report';
+
+const scene = (state: VenueState, fill: number, key = 'w43') => harborVenueSvg({ key, state, fill, top: 'HCW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena' });
+const people = (svg: string) => (svg.match(/<g class="pv-people">(.*?)<\/g><\/svg>$/s)?.[1]?.match(/fill="#b98a6b"/g) ?? []).length;
+
+describe('the arena\'s crowd (D152)', () => {
+  it('judges the crowd against the hall\'s own seats: a sellout only when it sold out', () => {
+    expect(venueState(4000, 4000)).toBe('sellout');
+    expect(venueState(600, 600)).toBe('sellout');
+    expect(venueState(3999, 4000)).toBe('strong');
+    expect(venueState(Math.ceil(4000 * STRONG_HOUSE), 4000)).toBe('strong');
+    expect(venueState(2489, 4000)).toBe('light');
+    expect(venueState(0, 0)).toBe('light');
+  });
+
+  it('puts more people outside as the night goes better, and a full house more than any other', () => {
+    const counts = [venueCrowd('light', 0.1), venueCrowd('light', 0.6), venueCrowd('strong', STRONG_HOUSE), venueCrowd('strong', 0.99), venueCrowd('sellout', 1)];
+    for (let k = 1; k < counts.length; k++) expect(counts[k]).toBeGreaterThan(counts[k - 1]!);
+    expect(people(scene('light', 0.3))).toBe(venueCrowd('light', 0.3));
+    expect(people(scene('sellout', 1))).toBe(venueCrowd('sellout', 1));
+  });
+
+  it('draws the same night the same way, and hangs SOLD OUT only on a sellout', () => {
+    expect(scene('strong', 0.8)).toBe(scene('strong', 0.8));
+    expect(scene('strong', 0.8, 'w47')).not.toBe(scene('strong', 0.8));
+    const placard = '#b8322a';
+    expect(scene('sellout', 1)).toContain(placard);
+    for (const s of ['before', 'light', 'strong'] as const) expect(scene(s, 0.9)).not.toContain(placard);
+    // the doors stand open on the lobby only when the crowd is in
+    expect(scene('strong', 0.8)).toContain('#ffd99c');
+    expect(scene('light', 0.4)).not.toContain('fill="#ffd99c"');
+    // the reveal's hooks are there for the page to animate
+    expect(scene('before', 0)).toContain('class="pv-bulbs"');
+    expect(scene('before', 0)).toContain('class="pv-walk"');
+    expect(scene('sellout', 1)).toContain('role="img" aria-label="the arena"');
+  });
+});
+
+describe('the pixel signs', () => {
+  it('sets text in 3×5 glyphs, a pixel between letters', () => {
+    expect(pixelWidth('ARENA')).toBe(19);
+    expect(pixelText('I', 0, 0, '#fff')).toBe('<g fill="#fff"><rect x="0" y="0" width="3" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="1" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="0" y="4" width="3" height="1"/></g>');
+  });
+  it('bills a wrestler by the last word of the ring name, without quotes', () => {
+    expect(marqueeName('"Steady" Sam Calder')).toBe('CALDER');
+    expect(marqueeName('The Weasel')).toBe('WEASEL');
+  });
+});
+
+describe('the print objects', () => {
+  it('maps a portrait onto two inks, and the paper photographs both wrestlers', () => {
+    const p = inkPortraitSvg('w1', 64, { alignment: 'heel' }, '#1f3a5f', '#efe6d2');
+    expect(p).toContain('feColorMatrix type="saturate" values="0"');
+    expect(p).toContain('tableValues="0.122 0.937"');
+    const photo = courierPhotoSvg([{ id: 'w1' }, { id: 'w2' }], 'Photograph: A and B');
+    expect(photo.match(/<filter /g)).toHaveLength(2);
+    expect(photo).toContain('aria-label="Photograph: A and B"');
+  });
+});
+
+describe('an archived week', () => {
+  it('drops the wrestlers\' IDs with the other per-bout details', () => {
+    const rep = { week: 1, label: 'w', nights: [{ day: 'Sat', town: 'T', kind: 'big', attendance: 1, capacity: 2, gate: 3, matches: [{ id: 'M1', slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 10, blowoff: false, critic: 3, official: 3, broken: false, ids: ['a', 'b'] }] }], cancelled: [], cashBefore: 0, cashAfter: 0, budget: null, folded: false, items: [], feudsEnded: [] } as unknown as WeekReport;
+    expect(archiveWeek(rep).nights[0]!.matches[0]).not.toHaveProperty('ids');
+  });
+});
