@@ -184,6 +184,8 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
 }
 /** A build the owner asked to discard, waiting for his confirmation (Codex, I138). */
 let confirmDiscard: 'loop' | 'big' | null = null;
+/** On a phone the builder's running order folds to one summary line until opened (Codex, after D146). Not saved. */
+let orderOpen = false;
 /** An element inside the open dialog to focus after it's redrawn (Codex, I138). */
 let dialogFocus: string | null = null;
 /** A forecast star value as results show stars: the nearest quarter. */
@@ -4396,6 +4398,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       return parts.length ? parts.join(' · ') : `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`;
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
+    /** The phone's one-line running order: the top locked slot and how many of the card are locked ("Main event locked · 1 of 6"). */
+    const orderSummary = ((ks: number[]) => (ks.length ? `${slotTitle(ks[0]!, size)}${ks.length > 1 ? ` and ${ks.length - 1} more` : ''} locked · ${ks.length} of ${size}` : `Nothing locked yet · 0 of ${size}`))(b.slots.flatMap((x, k) => (x?.locked ? [k] : [])));
     const lock = () => {
       if (whyNot()) return;
       guideTo('details', 'finish');
@@ -4475,7 +4479,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       showArt(baseCardOf(d, which).kind, b.slots[0]?.wrestlers ?? null),
       h('div', { class: 'build-grid' },
       // The running order (D146), main event first, beside the bout: each locked slot says what was booked in it.
-      h('aside', { class: 'running-order', 'aria-label': 'Running order' },
+      h('aside', { class: `running-order${orderOpen ? ' open' : ''}`, id: `${which}-order`, 'aria-label': 'Running order' },
+      // On a phone, one line says how far the card has come; the button opens the whole running order in place.
+      h('button', { class: `order-toggle${flash >= 0 ? ' just-locked' : ''}`, id: 'order-toggle', 'aria-expanded': String(orderOpen), 'aria-controls': `${which}-order`, onclick: (e: Event) => {
+        orderOpen = !orderOpen;
+        const btn = e.currentTarget as HTMLElement;
+        btn.closest('.running-order')?.classList.toggle('open', orderOpen);
+        btn.setAttribute('aria-expanded', String(orderOpen));
+        const act = btn.querySelector('.ot-act'); if (act) act.textContent = orderOpen ? 'Hide card' : 'Show card';
+      } },
+        ic('list', 14), h('span', { class: 'ot-text' }, orderSummary), h('span', { class: 'ot-act', 'aria-hidden': 'true' }, orderOpen ? 'Hide card' : 'Show card')),
       h('div', { class: 'card-head' },
         h('div', {}, baseCardOf(d, which).kind === 'loop' ? h('h3', {}, `Loop card · ${loopDays(game!.world.week + 1)}`) : h('h3', { class: 'bill' }, baseCardOf(d, which).kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
           h('p', { class: 'card-note' }, `Running order, main event first · ${lockedCount} of ${size} locked`))),

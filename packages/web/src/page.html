@@ -1061,6 +1061,17 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
   #matchups .sim-table td { width: auto; }
   #matchups td.mu-act { overflow: visible; }
 }
+/* ---- the phone's running order (Codex, after D146): one summary line, "Main event locked · 1 of 6", and a button that
+   opens the whole card in place; on a desktop the running order stays beside the bout and the summary is hidden ---- */
+.order-toggle { display: none; }
+@media (max-width: 640px) {
+  .order-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 10px; text-align: left; background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; font-size: 13.5px; }
+  .order-toggle .ot-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .order-toggle .ot-act { flex: none; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
+  @media (prefers-reduced-motion: no-preference) { .order-toggle.just-locked { animation: just-locked 1.2s ease-out; } }
+  .running-order:not(.open) { padding: 0; border: 0; background: none; }
+  .running-order:not(.open) > :not(.order-toggle) { display: none; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
