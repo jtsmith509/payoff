@@ -2,6 +2,7 @@ import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import type { RngSource } from '../core/rng';
 import type { MatchBooking } from '../model/types';
+import { STIPULATION_RULES, withoutStip } from './stipulation';
 
 /**
  * Backstage refusals, owner responses, the called bluff (spec §4.12) and
@@ -75,10 +76,12 @@ export const PAYOFF_RESOLVES = 0.9;
 
 /**
  * "Change the finish" [override O65]: the refuser doesn't take the clean loss. A clean or dirty loss
- * becomes a DQ loss; an existing DQ loss becomes a DQ win for him. A planned blowoff is called off.
+ * becomes a DQ loss; an existing DQ loss becomes a DQ win for him. A planned blowoff is called off, and so is a
+ * stipulation that can't end in a DQ: no DQ, the cage, loser leaves town (D150).
  */
 export function changeFinish(m: MatchBooking, refuser: string): MatchBooking {
-  const { blowoff: _drop, ...rest } = m;
+  const { blowoff: _drop, ...kept } = m;
+  const rest = m.stip && !STIPULATION_RULES[m.stip].finishes.includes('dq') ? withoutStip(kept) : kept;
   if (m.finish === 'dq') return { ...rest, plannedWinner: refuser, finish: 'dq' };
   return { ...rest, finish: 'dq' };
 }

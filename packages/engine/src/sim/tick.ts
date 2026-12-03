@@ -6,7 +6,7 @@ import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { divisionOf } from '../model/types';
-import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
+import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
@@ -41,6 +41,7 @@ import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, truly
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
+import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -233,6 +234,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (x.status !== 'suspended') continue;
     if (x.suspendedWeeksLeft > 0) x.suspendedWeeksLeft -= 1;
     else { x.status = 'active'; emit('suspension_end', null, [id], {}); }
+  }
+  // Away after a loser-leaves-town loss (D150): he misses `awayWeeksLeft` more full weeks, then comes back to a lift.
+  for (const id of roster) {
+    const x = w(id);
+    if (x.status !== 'away') continue;
+    if ((x.awayWeeksLeft ?? 0) > 0) x.awayWeeksLeft = (x.awayWeeksLeft ?? 0) - 1;
+    else { x.status = 'active'; delete x.awayWeeksLeft; x.returnedWeek = cal.week; emit('returned', null, [id], {}); }
   }
   let rosterPrecedent = promo0.rosterPrecedent;
   /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
@@ -643,9 +651,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const resolveRefusals = (card: Card): Card => {
     let matches = [...card.matches];
     for (const { match, setting } of significantMatches(card.kind, card.matches)) {
+      if (match.finish === 'draw') continue; // a time-limit draw has no loser to refuse (D150)
       const loser = match.wrestlers[0] === match.plannedWinner ? match.wrestlers[1] : match.wrestlers[0];
       const winner = match.plannedWinner;
-      const stakes = refusalStakes(setting, match.finish, !!title && isTitleBout(match, title));
+      const stakes = stipStakes(refusalStakes(setting, match.finish, !!title && isTitleBout(match, title)), match);
       const x = w(loser);
       const r = hooks.refusalCheck({
         constants: c, wrestlerId: loser, opponentId: winner, match, card, stakes, rng: rng.refusal,
@@ -709,6 +718,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       return [id, {
         alignment: x.alignment, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), starPower: x.starPower, grades: x.grades, ego: traitValue(ch, 'ego'), charisma: traitValue(ch, 'charisma'),
         promoterLoyalty: x.promoterLoyalty, doBusiness: x.doBusiness, constitution: traitValue(ch, 'constitution'), nightsLast4: x.recentNights.reduce((a, b) => a + b, 0),
+        ...(returnFade(x.returnedWeek, cal.week) > 0 ? { returnFade: returnFade(x.returnedWeek, cal.week) } : {}),
       }];
     })),
     staff: promo0.staff,
@@ -723,6 +733,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory })] as const;
       }),
     ),
+    ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
   });
 
   // The announcer's estimates of grades (§1.6), for his call/sell decisions.
@@ -767,6 +778,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
+  /** Matches that ran under a stipulation this week, for its freshness and loser leaves town (D150). */
+  const stipsRun: Array<{ match: MatchBooking; outcome: MatchOutcome }> = [];
   const showsInTown = new Map<string, number>();
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
@@ -870,11 +883,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       tally.finishes.push(outcome.finish);
       if (outcome.booth) { boothPhases += outcome.booth.length; sells += matchSells; }
       emit('match_result', night.day, m.wrestlers, {
-        matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes,
+        matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes, ...(m.stip ? { stip: m.stip } : {}),
         starsRaw: outcome.starsRaw, starsDisplay: outcome.starsDisplay ?? null, mOut: outcome.mOut ?? null, sells: matchSells,
         perf: outcome.perf ?? null, offenders: outcome.offenders ?? [],
         cardId: locked.id, cardKind: locked.kind, index: i, matchCount: card.length,
-        booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true },
+        booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}) },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null,
       });
       // A title bout counts only with both wrestlers eligible as they stand tonight (D144); a substitute from the
@@ -899,7 +912,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
-      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id });
+      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, ...(m.stip ? { stip: m.stip } : {}) });
+      if (m.stip) stipsRun.push({ match: m, outcome });
       if (outcome.choices) {
         const [i, j] = m.wrestlers;
         const ci = outcome.choices[i], cj = outcome.choices[j];
@@ -991,7 +1005,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const r = rels[idx]!;
     if (!r.heat) continue;
     const k = r.key;
-    const record: PairWeek | null = pairWeeks.get(k) ?? null;
+    const worked = pairWeeks.get(k) ?? null;
+    // A wrestler back from being away gets a head start in his feuds while the return lasts (D150).
+    const back = Math.max(frozen.wrestlers[r.a]?.returnFade ?? 0, frozen.wrestlers[r.b]?.returnFade ?? 0);
+    const record: PairWeek | null = worked && back > 0 ? { ...worked, returnBoost: RETURN_HEAT * back } : worked;
     const h = heatWeek(r, cal.week, record, staffForHeat, c);
     const pair = [r.a, r.b];
     if (h.programStarted) emit('program_start', null, pair, { key: k });
@@ -999,6 +1016,18 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
     rels[idx] = { ...r, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek };
+  }
+  // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
+  let stipLastRun = promo0.stipLastRun;
+  for (const { match: m, outcome } of stipsRun) {
+    stipLastRun = Object.freeze({ ...stipLastRun, [m.stip!]: cal.week });
+    if (m.stip !== 'llt' || outcome.winnerId === null || (outcome.finish !== 'clean' && outcome.finish !== 'dirty')) continue;
+    const loser = m.wrestlers[0] === outcome.winnerId ? m.wrestlers[1] : m.wrestlers[0];
+    const x = w(loser);
+    if (x.status !== 'active') continue;
+    x.status = 'away';
+    x.awayWeeksLeft = LLT_AWAY_WEEKS;
+    emit('left_town', null, [loser, outcome.winnerId], { matchId: m.id, wrestlerId: loser, winnerId: outcome.winnerId, weeks: LLT_AWAY_WEEKS, returnWeek: cal.week + LLT_AWAY_WEEKS + 1 });
   }
   // Star Power (spec §6.5): per-match gains and transfers from start-of-week values, applied now (O6).
   const ann = promo0.staff.announcer.grades;
@@ -1124,7 +1153,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     towns.reduce((a, t) => a + t.buzz, 0) / Math.max(1, towns.length),
   );
   const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
-  for (const id of roster) if (w(id).status !== 'suspended') post('retainer', cents(-retainerC), null, null, id);
+  for (const id of roster) if (!sidelined(w(id).status)) post('retainer', cents(-retainerC), null, null, id);
   const staff = staffSalaries(c);
   post('staff_booker', cents(-staff.booker), null, null, promo0.staff.booker.id);
   post('staff_announcer', cents(-staff.announcer), null, null, promo0.staff.announcer.id);
@@ -1184,15 +1213,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
         loyalty: traitValue(characters[id]!, 'loyalty'),
         payRank: payRank[id]!,
         cardPosition: mine.length ? mine.reduce((a, wm) => a + wm.position, 0) / mine.length : null,
-        unbooked: !bookedThisWeek.has(id) && x.status !== 'suspended',
+        unbooked: !bookedThisWeek.has(id) && !sidelined(x.status),
         ownerLockerRoomLeadership: promo0.staff.owner.grades.lockerRoomLeadership,
       }, rng.development.normal());
     }
     // Off-map departures (§9): the unbooked streak, then one `talent` float per roster wrestler [overrides O71, O73].
     for (const id of roster) {
       const x = w(id);
-      if (x.status !== 'suspended') x.weeksUnbooked = bookedThisWeek.has(id) ? 0 : x.weeksUnbooked + 1;
+      if (!sidelined(x.status)) x.weeksUnbooked = bookedThisWeek.has(id) ? 0 : x.weeksUnbooked + 1;
       if (x.pendingRetirement) continue; // a retiring wrestler takes no departure draw [override O71] (Codex review #7)
+      if (x.status === 'away') continue; // working another territory, he comes back when his time is up (D150)
       const u = rng.talent.nextFloat();
       const p = departureProbability({ promoterLoyalty: x.promoterLoyalty, bottomQuartilePay: payRank[id]! <= 0.25, longUnbooked: x.weeksUnbooked >= 3 }, c);
       if (u < p) x.pendingDeparture = true;
@@ -1213,7 +1243,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const { allowance: _spent, title: _title, ...promoRest } = promo0;
   // The allowance carries into next week only while its weeks last (D135); outside the sandbox there is none.
   const allowanceNext = openAllowance(allowance, cal.week + 1);
-  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}) };
+  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
@@ -1372,12 +1402,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
         const sameAlignment = w(ws[0]).alignment === w(ws[1]).alignment;
         emit('substitution', night.day, [p.orig, p.sub], { matchId: m.id, out: p.orig, in: p.sub, continuing: p.continuing, sameAlignment });
       }
-      // A substitute can't inherit the feud's payoff: with someone swapped in, the blowoff is called off (D114).
-      out.push({ match: ws[0] === m.wrestlers[0] && ws[1] === m.wrestlers[1] ? m : withoutBlowoff({ ...m, wrestlers: ws, plannedWinner: winner }), index: indexOf.get(m.id)! });
+      // A substitute can't inherit the feud's payoff: with someone swapped in, the blowoff is called off (D114), and so is
+      // the stipulation (D150).
+      out.push({ match: ws[0] === m.wrestlers[0] && ws[1] === m.wrestlers[1] ? m : withoutStip(withoutBlowoff({ ...m, wrestlers: ws, plannedWinner: winner })), index: indexOf.get(m.id)! });
     }
     return out;
   }
 }
+
+/** Out of the ring for a while but still under contract: suspended (§4.13) or away (D150). No retainer, no unbooked streak. */
+const sidelined = (s: WrestlerStatus): boolean => s === 'suspended' || s === 'away';
 
 function withoutBlowoff(m: MatchBooking): MatchBooking {
   const { blowoff: _b, ...rest } = m;
@@ -1424,6 +1458,9 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     }
     for (const m of card.matches) {
       if (m.blowoff && card.kind === 'loop') throw cardRejected(`tick: ${m.id}: a planned blowoff belongs on a big-show card, not the loop`);
+      // Stipulations and time-limit draws (D150).
+      const stipped = stipulationProblems(m, card.kind, title?.holder ?? null);
+      if (stipped.length) throw cardRejected(`tick: ${stipped.join('; ')}`);
       // Only a running feud built at least BLOWOFF_MIN_WEEKS can be blown off (D114).
       if (m.blowoff) {
         const prog = programOf(m.wrestlers[0], m.wrestlers[1]);
@@ -1457,7 +1494,8 @@ function rankPercentile(xs: ReadonlyArray<{ id: string; v: number }>): Record<st
 
 function validateOutcome(m: MatchBooking, o: MatchOutcome): void {
   if (o.winnerId !== null && !m.wrestlers.includes(o.winnerId)) throw new Error(`tick: winner ${o.winnerId} was not in ${m.id}`);
-  if ((o.winnerId === null) !== (o.finish === 'no_contest')) throw new Error(`tick: ${m.id}: a no contest has no winner, and only a no contest`);
+  if ((o.winnerId === null) !== (o.finish === 'no_contest' || o.finish === 'draw')) throw new Error(`tick: ${m.id}: a no contest or a draw has no winner, and only those`);
+  if (o.finish === 'draw' && m.finish !== 'draw') throw new Error(`tick: ${m.id}: a draw happens only when it's booked`);
   if (!(o.minutes > 0)) throw new Error(`tick: ${m.id}: minutes must be positive`);
   if (o.starsRaw !== null && !(o.starsRaw >= 0 && o.starsRaw <= 5)) throw new Error(`tick: ${m.id}: stars ${o.starsRaw} outside [0, 5]`);
   if (o.offenders && o.offenders.length > 0 && o.finish !== 'no_contest') throw new Error(`tick: ${m.id}: a competed finish must be a no contest`);

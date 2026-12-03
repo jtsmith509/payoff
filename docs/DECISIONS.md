@@ -2976,3 +2976,42 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - from inside the minutes field, it locks the semi-main at the length just typed;
   - the cap is shown on a desktop and not on a phone.
 
+
+**I176. Stipulations and time-limit draws: the engine (D150 step 1, engine 0.22.0).** The rules and their effects are in. Nothing books them yet: the AI booker (step 2) and the page (step 3) come next. Cards without a stipulation or a draw resolve exactly as before, and every existing test, golden and hash is unchanged. The numbers live in `sim/stipulation.ts`, not in the constants, so the constants hash is unchanged too (as with the title, D138). They are D150's starting numbers, to be set with the season harness in step 2.
+- *Types:*
+  - `FinishType` gains `'draw'`.
+  - `MatchBooking` gains `stip?: 'falls' | 'nodq' | 'cage' | 'llt'`.
+  - `WrestlerStatus` gains `'away'`, with `awayWeeksLeft?` and `returnedWeek?` on the wrestler.
+  - The promotion gains `stipLastRun?`, the week each stipulation last ran.
+  - All are optional, so 0.21 worlds load as they are.
+- *Booking rules* (`stipulationProblems`, checked by the week's card validation after the card's shape):
+  - A draw needs 20 minutes or more and can't be a blowoff.
+  - A stipulation belongs on a big show or the tentpole, and must use one of the finishes it allows:
+    - falls: any finish, 20 minutes or more;
+    - no DQ and the cage: clean, dirty or a draw;
+    - loser leaves town: clean or dirty, and only as the feud's blowoff (which already needs a running feud of `BLOWOFF_MIN_WEEKS`).
+  - A champion in a loser-leaves-town match needs the title on the line. The card's shape rejects an unknown stipulation.
+- *A draw:* the resolver gives no winner (`winnerId` null, finish `draw`), so no Star Power changes hands and there's no win bonus.
+  - The outcome check allows a null winner for a draw as well as a no contest, but only when the draw was booked.
+  - In a running feud, a draw builds ×1.25 (`DRAW_HEAT_BUILD`, above a DQ's ×1.10). Its loop spend factor is 0, as for a no contest.
+  - It costs buzz as a dirty finish does. Its refusal stakes are 0, so no refusal check is rolled.
+  - In a title match the champion keeps the belt (a defense), and a vacant title stays vacant. `crowningFinish` turns a draw into a dirty win, as it does a DQ.
+- *The lifts:*
+  - The match quality M is multiplied by the stipulation's stars (falls 1.04, no DQ 1.06, cage 1.08, loser leaves town 1).
+  - The match's appeal is multiplied by 1 + its lift (+10%, +12%, +25%, +30%). The lift follows through to the draw and to the card's promise (O103), since both come from `cardAppeals`.
+  - Both lifts scale with freshness: 0 the week after it ran, rising linearly to 1 over 8 weeks for falls, 12 for no DQ, 16 for loser leaves town and 20 for the cage.
+  - Freshness is frozen with the week (`FrozenWeek.stipFresh`, present once any stipulation has run). It isn't faded for the injury chance (×1.5 for both wrestlers in a cage or no DQ, capped at 1) or the blowoff spend.
+- *The blowoff spend* is multiplied by the stipulation's reset and capped at 1: no DQ ×1.15, the cage ×1.3, and loser leaves town spends all of it. A no contest still spends nothing.
+- *Loser leaves town:*
+  - The loser's refusal stakes are ×1.5.
+  - At the end of the week a clean or dirty loser who is still active goes `away` for 12 weeks (`LLT_AWAY_WEEKS`). A no contest sends no one.
+  - While away he's off every card and the booker's view. He draws no retainer, his weeks away neither count toward his unbooked streak nor count against his loyalty as unbooked weeks, and he takes no departure draw.
+  - He comes back at the start of week (left + 13) as active, with `returnedWeek` set.
+  - For 6 weeks (`RETURN_WEEKS`) a fading share of his return lifts his matches' appeal by up to +25% and his pairs' heat buildup by up to +50%. That share is frozen as `FrozenWrestler.returnFade`.
+- *Dropping a stipulation:* a substitute drops it, as he drops the blowoff (D114). So does a refusal's "change the finish" when the stipulation can't end in a DQ (no DQ, the cage, loser leaves town, the last of which also loses its blowoff). Falls keep it.
+- *Events:*
+  - `match_result` (and its booked finish) names the stipulation when there is one.
+  - Two new events, `left_town` (with the week he's due back) and `returned`, are public facts. The sports page will carry them once the media has headlines for them (step 3).
+  - The stand-in resolver used by tests gives a booked draw no winner too.
+- *Tests:* `stipulation.test.ts` (21) covers the rules, freshness, the lifts and resets, draws, refusals and title defenses. It also runs a 52-week sandbox season on hooks that put loser leaves town on every legal blowoff, a cage on every big main event and a draw on long loop main events. In that run the loser is away for 12 weeks, never booked meanwhile, and back on time, and the run is deterministic. The same big show with and without a cage on top gives exactly ×1.08 the match quality and a higher appeal. A run without stipulations carries none of the new fields.
+- *Reports:* the 30-year calibration rerun on 0.22.0 is unchanged but for its version line, since the AI books none of them yet.

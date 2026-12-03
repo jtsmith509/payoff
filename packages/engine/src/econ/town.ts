@@ -9,11 +9,12 @@ import type { FinishType } from '../model/types';
  * week, even without a show (buzz still decays).
  */
 
-/** Crowd (buzz) cost of a finish (spec §4.8): clean 0 · dirty −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100). */
+/** Crowd (buzz) cost of a finish (spec §4.8): clean 0 · dirty or a time-limit draw (D150) −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100). */
 export function finishCrowdCost(finish: FinishType | 'no_contest', damageControl: number, c: Constants): number {
   switch (finish) {
     case 'clean': return 0;
-    case 'dirty': return -c.FINISH_COST_DIRTY;
+    case 'dirty':
+    case 'draw': return -c.FINISH_COST_DIRTY;
     case 'dq': return -c.FINISH_COST_DQ;
     case 'no_contest': return -c.FINISH_COST_NO_CONTEST * (1 - 0.4 * (clamp(damageControl, 0, 100) / 100));
   }

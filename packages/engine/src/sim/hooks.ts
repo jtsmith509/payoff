@@ -2,7 +2,7 @@ import type { RngSource } from '../core/rng';
 import type { Cents } from '../core/money';
 import type { InboxItem } from '../info/channels';
 import type { Constants } from '@payoff/constants';
-import type { Alignment, AllocationShare, Card, CardKind, Dials, EventBudget, MatchBooking, MatchOutcome, PairValues, StaffSet, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
+import type { Alignment, AllocationShare, Card, CardKind, Dials, EventBudget, MatchBooking, MatchOutcome, PairValues, StaffSet, StipulationKind, Town, WeekCards, WrestlerGrades, WrestlerState } from '../model/types';
 import type { PositionLabel } from './card';
 import type { CalendarWeek, NightPlan } from './calendar';
 import type { SubCandidate } from './card';
@@ -15,6 +15,7 @@ import { ownerPolicy, type OwnerDecisions } from '../ai/owner';
 import { pairKey } from '../rel/relationships';
 import { rollRefusal, type RecoveryPlan, type RefusalInput, type RefusalResponse } from './refusal';
 import { recoveryPolicy, refusalPolicy, type Incident, type RefusalSituation } from '../ai/backstage';
+import { stipInjuryMult } from './stipulation';
 
 /**
  * Pluggable parts of the weekly tick. Step 2 builds the timing contract (brief
@@ -55,6 +56,8 @@ export interface FrozenWrestler {
   readonly constitution: number;
   /** Nights worked in the previous four completed weeks (spec §6.4 injury chance). */
   readonly nightsLast4: number;
+  /** What's left of his return's lift after being away (D150), 0–1; absent when none. */
+  readonly returnFade?: number;
 }
 
 /** Values frozen at the start of the week and read by every night (brief §3a). */
@@ -72,6 +75,8 @@ export interface FrozenWeek {
   readonly eventBudget: EventBudget | null;
   /** Pairs of current employees by pair key: Heat (wrestler pairs), Affinity and cooperation memory per direction (`.a` = lower ID's). */
   readonly relationships: ReadonlyMap<string, FrozenRelationship>;
+  /** Each stipulation's freshness this week (D150), 0–1; absent: all fresh. */
+  readonly stipFresh?: Readonly<Partial<Record<StipulationKind, number>>>;
 }
 
 export interface FrozenRelationship {
@@ -165,7 +170,8 @@ export function rollInjuriesModel(ctx: InjuryContext): Array<{ wrestlerId: strin
     if (!fw) throw new Error(`rollInjuriesModel: no frozen state for ${id}`);
     const u = ctx.rng.nextFloat();
     const v = ctx.rng.nextFloat();
-    if (u < injuryChance(fw.nightsLast4, fw.constitution, ctx.constants)) out.push({ wrestlerId: id, drop: injuryDrop(v) });
+    // A cage or no-DQ match raises the chance for both (D150).
+    if (u < Math.min(1, injuryChance(fw.nightsLast4, fw.constitution, ctx.constants) * stipInjuryMult(ctx.match))) out.push({ wrestlerId: id, drop: injuryDrop(v) });
   }
   return out;
 }
@@ -212,7 +218,7 @@ export interface SimHooks {
 }
 
 /** A stand-in resolver for tests: the booked result, no stars, no choices. */
-export const STUB_RESOLVE_MATCH: SimHooks['resolveMatch'] = ({ match }) => ({ winnerId: match.plannedWinner, finish: match.finish, minutes: match.minutes, starsRaw: null });
+export const STUB_RESOLVE_MATCH: SimHooks['resolveMatch'] = ({ match }) => ({ winnerId: match.finish === 'draw' ? null : match.plannedWinner, finish: match.finish, minutes: match.minutes, starsRaw: null });
 
 /**
  * The substitute the booker rates best against the remaining opponent, by his estimated match value

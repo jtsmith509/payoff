@@ -4,6 +4,7 @@ import type { RngSource } from '../core/rng';
 import { assertFinite, clamp } from '../core/numeric';
 import type { Character, FinishType, PairValues, PhaseChoices, Relationship, TraitName, WrestlerState } from '../model/types';
 import { PHASE_WEIGHTS } from '../sim/phases';
+import { DRAW_HEAT_BUILD, stipReset, type StipulationKind } from '../sim/stipulation';
 
 /**
  * Relationships (spec §3): creation, heat, Affinity and private cooperation
@@ -207,7 +208,7 @@ export type ActualFinish = FinishType | 'no_contest';
  * leaves it unresolved and builds more. Multiplies the week's buildup (a blown finish, a no contest, counts as 1).
  */
 export function finishBuild(f: ActualFinish, c: Constants): number {
-  return f === 'clean' ? c.FINISH_BUILD_CLEAN : f === 'dirty' ? c.FINISH_BUILD_DIRTY : f === 'dq' ? c.FINISH_BUILD_DQ : 1;
+  return f === 'clean' ? c.FINISH_BUILD_CLEAN : f === 'dirty' ? c.FINISH_BUILD_DIRTY : f === 'dq' ? c.FINISH_BUILD_DQ : f === 'draw' ? DRAW_HEAT_BUILD : 1;
 }
 
 export const finishBuildEntry = defineEntry<{ finishes: ActualFinish[] }, number>({
@@ -215,7 +216,7 @@ export const finishBuildEntry = defineEntry<{ finishes: ActualFinish[] }, number
   specSection: '3.2',
   description: 'In an ongoing feud the finish shapes the week\'s buildup: clean settles a little of the score, dirty or a DQ leaves it unresolved and builds more.',
   formulaText: [
-    'finish_build = mean over the week\'s non-blowoff matches of: clean FINISH_BUILD_CLEAN · dirty FINISH_BUILD_DIRTY · DQ FINISH_BUILD_DQ · no contest 1',
+    'finish_build = mean over the week\'s non-blowoff matches of: clean FINISH_BUILD_CLEAN · dirty FINISH_BUILD_DIRTY · DQ FINISH_BUILD_DQ · time-limit draw DRAW_HEAT_BUILD (1.25; D150) · no contest 1',
     'E += HEAT_G × (0.8 + 0.4 × LTP/100) × (1 − E/E_MAX) × chapter × finish_build × story_mult  [override O106]',
   ].join('\n'),
   constants: ['FINISH_BUILD_CLEAN', 'FINISH_BUILD_DIRTY', 'FINISH_BUILD_DQ'],
@@ -225,17 +226,21 @@ export const finishBuildEntry = defineEntry<{ finishes: ActualFinish[] }, number
     { input: { finishes: ['dirty', 'dirty'] }, expected: 1.05, note: 'dirty finishes keep it unresolved: × 1.05' },
     { input: { finishes: ['dq'] }, expected: 1.1, note: 'a DQ leaves it most unresolved: × 1.10' },
     { input: { finishes: [] }, expected: 1, note: 'no matches (a segment only): no finish effect' },
+    { input: { finishes: ['draw'] }, expected: 1.25, note: 'a time-limit draw builds most: the crowd wants the rematch (D150)' },
   ],
 });
 
-/** Finish factor (spec §4.8): clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest 0. */
+/** Finish factor (spec §4.8): clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest or time-limit draw 0. */
 export function finishFactor(f: ActualFinish): number {
   return f === 'clean' ? 1 : f === 'dirty' ? 0.6 : f === 'dq' ? 0.3 : 0;
 }
 
-/** Planned blowoff: reset = max(R_MIN, clamp((stars − 2)/3, 0, 1)) × finish_factor. */
-export function blowoffReset(stars: number, finish: ActualFinish, c: Constants): number {
-  return Math.max(c.HEAT_R_MIN, clamp((stars - 2) / 3, 0, 1)) * finishFactor(finish);
+/**
+ * Planned blowoff: reset = max(R_MIN, clamp((stars − 2)/3, 0, 1)) × finish_factor, then × the stipulation's reset, capped
+ * at 1 (D150): a cage cashes in more of the feud, and loser leaves town settles it.
+ */
+export function blowoffReset(stars: number, finish: ActualFinish, c: Constants, stip?: StipulationKind): number {
+  return stipReset(Math.max(c.HEAT_R_MIN, clamp((stars - 2) / 3, 0, 1)) * finishFactor(finish), stip);
 }
 
 /** Loop matches: reset = 0.5 × clamp((avg_stars − 3)/2, 0, 1) × finish_factor. */
@@ -250,7 +255,8 @@ export const spendEntry = defineEntry<{ kind: 'blowoff' | 'loop'; stars: number;
   formulaText: [
     'planned blowoff: reset = max(HEAT_R_MIN, clamp((stars − 2)/3, 0, 1)) × finish_factor',
     'loop matches: reset = 0.5 × clamp((avg_stars_week − 3)/2, 0, 1) × finish_factor',
-    'E ← E × (1 − reset);  finish factor: clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest 0',
+    'E ← E × (1 − reset);  finish factor: clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest or draw 0',
+    'a blowoff\'s stipulation multiplies its reset, capped at 1: no DQ × 1.15 · cage × 1.3 · loser leaves town all of it (D150)',
   ].join('\n'),
   constants: ['HEAT_R_MIN'],
   compute: ({ kind, stars, finish }: { kind: 'blowoff' | 'loop'; stars: number; finish: ActualFinish }, c: Constants) =>
@@ -305,11 +311,15 @@ export interface PairWeekMatch {
   readonly finish: ActualFinish;
   readonly blowoff: boolean;
   readonly townId: string;
+  /** The stipulation it ran under (D150). */
+  readonly stip?: StipulationKind;
 }
 
 export interface PairWeek {
   readonly matches: readonly PairWeekMatch[];
   readonly segment: boolean;
+  /** A returning wrestler's head start (D150): the week's buildup × (1 + this); absent: none. */
+  readonly returnBoost?: number;
 }
 
 export interface HeatWeekResult {
@@ -369,8 +379,8 @@ export function heatWeek(
     // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
     const ongoing = blow ? [] : record.matches;
     const fb = ongoing.length ? ongoing.reduce((x, m) => x + finishBuild(m.finish, c), 0) / ongoing.length : 1;
-    e = buildup({ exponent: e, chapter: chapter * fb, longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
-    if (blow) reset = blowoffReset(blow.stars!, blow.finish, c);
+    e = buildup({ exponent: e, chapter: chapter * fb * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    if (blow) reset = blowoffReset(blow.stars!, blow.finish, c, blow.stip);
     else {
       const ms = record.matches.filter((m) => !m.blowoff);
       if (ms.length) {
