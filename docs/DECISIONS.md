@@ -3118,3 +3118,13 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - the small hall for the sandbox;
     - snow that stops under reduced motion.
 
+**I180. Pixel scenes at whole-pixel scales (D152, D154).** The 3×5 marquee letters rendered unevenly at some widths. "LAMPLIGHT" read close to "LANPLIGKT" on New Game at 1440 px wide, because the scenes were stretched to fit their frames: about 3.1× there, 1.9× beside the Saturday bill and 2.6× on the results. Under `shape-rendering: crispEdges` some one-pixel columns became three screen pixels and others four, or none.
+- *The fix:* every pixel scene is now drawn at a whole number of screen pixels per scene pixel. Each scene is drawn wider than its frame and the frame crops it on the right; the buildings sit on the left, so nothing that matters is lost.
+- *New Game:* the scene is 400 wide and the scale comes from a container query on the feature: 2× under 750 px, 3× under 1,000, 4× beyond. At the desktop width the frame shows about 261 scene pixels at 3×, 270 px tall. The title still starts past the arena's street lamp at every width.
+- *The Saturday arena* (beside the bill and on the results) is drawn 200 wide (`VENUE_W`) and sized by a container query on `.venue-pic`: 2× (180 px tall), or 3× from 480 px wide.
+  - The bill's picture column is 320 px, so it shows the 160-pixel scene whole at 2×.
+  - The results' column is 480 px, so it shows the scene at 3×.
+  - On a phone, both are 2×.
+- *Still uneven:* at a fractional device pixel ratio (a display scaled to 125% or 150%), 3 CSS pixels aren't a whole number of device pixels.
+- *Tests:* browser checks 72 and 73 now require a whole-number scale on all three scenes. Check 73 also requires the New Game scene's height to be exactly 90 scene pixels at that scale.
+
