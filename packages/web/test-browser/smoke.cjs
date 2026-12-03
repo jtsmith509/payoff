@@ -3753,6 +3753,51 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 63. Codex R15. A mixed save is development-only (D144): on the plain page it can't be continued, loaded or imported,
+  // each with the reason; it stays exportable; and with the development flag it continues as before.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '1');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const text = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    // The plain page: no flag.
+    await page.evaluate(() => localStorage.removeItem('payoff-dev'));
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    const cont = !!(await page.$('#continue'));
+    const why = (await page.textContent('[role="alert"]')) ?? '';
+    const discard = !!(await page.$('#discard-save'));
+    await page.click('#load-game');
+    const row = (await page.textContent('#slot-auto')).replace(/\s+/g, ' ');
+    const loadable = !!(await page.$('#load-auto'));
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-auto')]);
+    const exported = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
+    check(!cont && discard && /development save of the mixed divisions/.test(why) && /open the page with \?mixed/.test(why) && !loadable
+      && /A development save of the mixed divisions: it plays only in the development setup/.test(row) && exported.drafted?.poolVersion === 3 && errors.length === 0,
+      `on the plain page a mixed save offers no Continue or Load, says why, and still exports (${why.trim().slice(0, 90)})`);
+    const file = require('path').join(require('os').tmpdir(), `payoff-mixed-${process.pid}.json`);
+    require('fs').writeFileSync(file, text);
+    await page.setInputFiles('#import-file', file);
+    await page.waitForSelector('#load-notice');
+    const notice = await page.textContent('#load-notice');
+    const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('payoff-save-slot')).length);
+    check(/can't be imported: it's a development save of the mixed divisions/.test(notice) && stored === 0 && errors.length === 0, `importing a mixed save on the plain page is refused with the reason (${notice.trim().slice(0, 90)})`);
+    // With the flag, the same save continues.
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    check(errors.length === 0, 'with the development flag the mixed save continues');
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

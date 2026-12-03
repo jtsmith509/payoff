@@ -7,10 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, MIXED, RULESET_VERSION, STANDARD_SCENARIO, billedWomanName, canonical, createDraftWorld, divisionOf, draftCover,
-  draftFingerprint, draftProblem, draftSpend, drawWomanName, generateDraftPool, measureTypicalWeeklyGain, officeDraft,
-  RngStream, seedIndexedStream, tick, worldHash, type SimHooks, type World,
+  draftFingerprint, draftProblem, draftSpend, drawWomanName, generateDraftPool, officeDraft,
+  RngStream, WOMEN_MONIKERS, WOMEN_NICKNAMES, WOMEN_TITLES, decorate, seedIndexedStream, tick, womanNameUsable, worldHash, type SimHooks, type World,
 } from '../src/index';
-import { isBlockedPersonName, isBlockedRingName } from '../src/gen/naming/blocklist';
+import { BLOCKED_NICKNAMES, isBlockedPersonName, isBlockedRingName } from '../src/gen/naming/blocklist';
 
 const c = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
@@ -41,6 +41,26 @@ describe('the mixed pool (recipe 3)', () => {
       // Who fills the slots varies by territory.
       if (seed > 1001) expect(w.map((x) => p.wrestlers[x.id]!.name)).not.toEqual(women.map((x) => pool.wrestlers[x.id]!.name));
     }
+  });
+  it('counts the closest-miss fallback, which replays and stays legal but can fill a slot off its tier (Codex R15)', () => {
+    expect(pool.womenFallbacks).toBe(0);
+    // A forced cap: six draws, so the bands can't all fill and the closest misses take the rest.
+    let offTier = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const p = generateDraftPool(id(seed), c, { recipe: 3, typicalWeeklyGain: 3, drawCap: 6 });
+      const again = generateDraftPool(id(seed), c, { recipe: 3, typicalWeeklyGain: 3, drawCap: 6 });
+      const w = p.candidates.filter((x) => x.division === 'women');
+      expect(p.womenFallbacks, `seed ${seed}`).toBeGreaterThan(0);
+      expect(again.fingerprint).toBe(p.fingerprint);
+      expect(worldHash(createDraftWorld(again, officeDraft(again, 'booker'), c))).toBe(worldHash(createDraftWorld(p, officeDraft(p, 'booker'), c)));
+      expect(draftProblem(p, officeDraft(p, 'booker'))).toBeNull();
+      expect(w).toHaveLength(6);
+      expect(w.filter((x) => p.wrestlers[x.id]!.alignment === 'face')).toHaveLength(3);
+      // The pool's tiers are cut across everyone, so they hold; the women's split is what can move.
+      expect(['star', 'regular', 'prospect'].map((t) => count(p.candidates as typeof w, t))).toEqual([6, 12, 10]);
+      if (['star', 'regular', 'prospect'].map((t) => count(w, t)).join('/') !== '1/3/2') offTier++;
+    }
+    expect(offTier).toBeGreaterThan(0);
   });
   it('replays: the same seed makes the same pool and fingerprint, and the fingerprint checks itself', () => {
     const again = generateDraftPool(id(1), c, { recipe: 3 });
@@ -101,6 +121,47 @@ describe('the women\'s names', () => {
   });
 });
 
+describe('the women\'s billed-name words (Codex R15)', () => {
+  const legal = (() => {
+    const r = new RngStream(seedIndexedStream(11, 'test_names', 0));
+    const taken = new Set<string>();
+    for (let k = 0; k < 200; k++) taken.add(drawWomanName(r, taken));
+    return [...taken];
+  })();
+  const lists = { nickname: WOMEN_NICKNAMES, title: WOMEN_TITLES, moniker: WOMEN_MONIKERS } as const;
+  it('every authored word bills with any legal name, and none is a famous wrestler\'s nickname', () => {
+    const blocked = new Set(BLOCKED_NICKNAMES.map((x) => x.toLowerCase()));
+    for (const [kind, words] of Object.entries(lists) as Array<[keyof typeof lists, (typeof lists)[keyof typeof lists]]>) {
+      for (const w of words) {
+        expect(blocked.has(w.text.toLowerCase()), w.text).toBe(false);
+        // A word that repeats her own name fails the form check by design, and the draw is made again.
+        for (const n of legal.filter((x) => !x.toLowerCase().split(' ').includes(w.text.toLowerCase()))) {
+          expect(womanNameUsable(decorate(n, kind, w.text)), `${kind} ${w.text}: ${decorate(n, kind, w.text)}`).toBe(true);
+        }
+      }
+    }
+  });
+  it('gives each side at least one word of every style', () => {
+    for (const words of Object.values(lists)) for (const side of ['face', 'heel'] as const) expect(words.some((w) => w.align === side || w.align === 'any')).toBe(true);
+  });
+  it('settles for an unbilled name when every draw shares a gimmick word, then for her legal name when every draw is billed', () => {
+    const n = legal[0]!;
+    const all = Object.values(lists).flatMap((ws) => ws.map((w) => w.text));
+    // Her legal name is billed, and every word is in use: no draw is distinct, so the first unbilled one is taken.
+    const shares = new Set([n, ...all.map((w) => `${w} Someone`)]);
+    for (const side of ['face', 'heel'] as const) {
+      const x = billedWomanName(new RngStream(seedIndexedStream(3, 'test_names', 1)), n, side, shares);
+      expect(x.display).not.toBe(n);
+      expect(shares.has(x.display)).toBe(false);
+      expect(womanNameUsable(x.display)).toBe(true);
+    }
+    // Every name she could draw is billed: the last resort is her legal name.
+    const every = new Set([n, ...(Object.entries(lists) as Array<[keyof typeof lists, readonly { text: string }[]]>).flatMap(([k, ws]) => ws.map((w) => decorate(n, k, w.text)))]);
+    const x = billedWomanName(new RngStream(seedIndexedStream(3, 'test_names', 2)), n, 'heel', every);
+    expect(x).toMatchObject({ display: n, style: 'real', usesLegalName: true });
+  });
+});
+
 describe('the Booker\'s mixed picks', () => {
   it('take 4 women (1 / 2 / 1, two of each side) and 10 men (2 / 3 / 5), $33,500 of the $35,000, in every sampled pool', () => {
     for (let seed = 1001; seed <= 1012; seed++) {
@@ -134,13 +195,18 @@ describe('the mixed warm-up', () => {
       expect(xs.filter((x) => pool.wrestlers[x]!.alignment === 'face')).toHaveLength(xs.length / 2);
     }
   });
-  it('books only legal pairs, both divisions on the card', () => {
-    const world = createDraftWorld(pool, officeDraft(pool, 'booker'), c);
+  it('books only legal pairs, both divisions on the card: watched inside the pool\'s own generation (Codex R15)', () => {
     const seen: Array<readonly string[]> = [];
-    measureTypicalWeeklyGain(world, c, (r) => { for (const e of r.events) if (e.type === 'match_result') seen.push(e.participants); });
+    let chars: World['characters'] = {};
+    const watched = generateDraftPool(id(1), c, { recipe: 3, observeWarmup: (r) => { chars = r.world.characters; for (const e of r.events) if (e.type === 'match_result') seen.push(e.participants); } });
+    // Watching changes nothing.
+    expect(watched.fingerprint).toBe(pool.fingerprint);
     expect(seen.length).toBeGreaterThan(0);
-    for (const s of seen) expect(new Set(s.map((x) => divisionOf(world.characters[x]))).size).toBe(1);
-    expect(seen.some((s) => divisionOf(world.characters[s[0]!]) === 'women')).toBe(true);
+    for (const s of seen) expect(new Set(s.map((x) => divisionOf(chars[x]))).size).toBe(1);
+    expect(seen.some((s) => divisionOf(chars[s[0]!]) === 'women')).toBe(true);
+    // The warm-up's roster is the reference, not anyone's picks.
+    expect(new Set(seen.flat()).size).toBeLessThanOrEqual(pool.reference!.length);
+    for (const x of seen.flat()) expect(pool.reference).toContain(x);
   });
 });
 
@@ -153,7 +219,10 @@ describe('the women\'s prospect stream', () => {
       for (const e of r.events) {
         if (e.type !== 'arrival') continue;
         const ch = r.world.characters[e.participants[0]!]!;
-        if (ch.division === 'women') arrivals.push(`${r.world.week} ${ch.name} ${ch.birthWeek}`);
+        // What the stream alone decides: week, legal name, birth week, traits and drawn grade ranges. Her ID, side,
+        // billed name and grades' values (a week's development on the roster's shared stream) can follow the decisions.
+        const ranges = Object.values(r.world.wrestlers[ch.id]!.grades).map((g) => `${g.floor}/${g.ceiling}`).join(',');
+        if (ch.division === 'women') arrivals.push(`${r.world.week} ${ch.name} ${ch.birthWeek} ${JSON.stringify(ch.traits)} ${ranges}`);
         else expect(ch.division).toBe('men');
       }
       w = r.world;

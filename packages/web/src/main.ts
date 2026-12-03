@@ -15,9 +15,9 @@ import {
   DEFAULT_HOOKS, recoveryKey, refusalKey, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
-import { coverLine } from './scenarios';
+import { coverLine, womenWarning } from './scenarios';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkBuild, checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -601,7 +601,7 @@ function discardAuto(): void {
 let discardStuck: string | null = null;
 /** The permanent delete asked to be confirmed. */
 let confirmPurge = false;
-const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w));
 /** A save's week in words (D135 S1): "Week 40" in a run's first year, "Year 2 · Week 3" after. */
 const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `${i.year !== null && i.year > 1 ? `Year ${i.year} · ` : ''}Week ${i.week}`);
@@ -609,9 +609,12 @@ const whenText = (i: { year: number | null; week: number | null }): string | nul
 const whenFile = (i: { year: number | null; week: number | null }): string => `${i.year !== null && i.year > 1 ? `year-${i.year}-` : ''}week-${i.week ?? 0}`;
 /** A parsed save, ready to resume: as it is, or rebuilt by replaying its log if an older version made it (D132 K1). */
 function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
+  // A mixed save outside the development setup isn't loaded by any path (D144).
+  const status = infoOf(parsed);
+  if (status.status === 'dev') return status.reason!;
   const s = checkSave(parsed, SAVE_ID);
   if (typeof s !== 'string') return s;
-  return infoOf(parsed).status === 'rebuild' ? rebuildSave(parsed as Record<string, unknown>) : s;
+  return status.status === 'rebuild' ? rebuildSave(parsed as Record<string, unknown>) : s;
 }
 /**
  * The plans and scripts in force for the week about to commit, for its log entry, each only when it differs from the
@@ -713,7 +716,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     }
     const kept = answerKeys(answers).length;
     // The unsaved edit and the card being built, checked as a load checks them (Codex R14); both wait if anything before them must be made again.
-    const draft = !reentry.length && raw.draft && typeof raw.draft === 'object' && typeof (raw.draft as { key?: unknown }).key === 'string' && (raw.draft as { week?: unknown }).week === thisWeek ? { draft: raw.draft as Draft } : {};
+    const rawDraft = raw.draft as { key?: unknown; week?: unknown; value?: unknown } | null | undefined;
+    const draftHere = !reentry.length && !!rawDraft && typeof rawDraft === 'object' && rawDraft.week === thisWeek;
+    // An edit whose contents don't fit its decision is dropped on its own, with a notice (Codex R15).
+    const editOk = draftHere && typeof rawDraft.key === 'string' && draftValueOk(rawDraft.key, rawDraft.value);
+    const draft = editOk ? { draft: rawDraft as Draft } : {};
+    const editDamaged = draftHere && !editOk;
     const built = reentry.length ? { damaged: false } : checkBuild(raw.build, thisWeek);
     const build = built.build ? { build: built.build } : {};
     // The owner's own bouts on an approved card that came through (Codex R14), so the week's result still credits them.
@@ -721,7 +729,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const onCard = new Set([...(answers.cards?.loop.matches ?? []), ...(answers.cards?.big?.matches ?? [])].map((m) => m.id));
     const mineIds = rawMine?.week === thisWeek && Array.isArray(rawMine.ids) ? rawMine.ids.filter((x): x is string => typeof x === 'string' && onCard.has(x)) : [];
     const mine = mineIds.length ? { mine: { week: thisWeek, ids: mineIds } } : {};
-    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...(built.damaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, build: true } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
+    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -1289,7 +1297,7 @@ function autosaveProblem(): string | null {
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return 'it could not be read'; }
   const i = infoOf(parsed);
-  return i.status === 'damaged' ? i.reason ?? 'it is damaged' : null;
+  return i.status === 'damaged' || i.status === 'dev' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
@@ -1438,7 +1446,7 @@ function loadScreen(): HTMLElement[] {
       let parsed: unknown = null;
       try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ }
       const i = infoOf(parsed);
-      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued.` : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued.` : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
       const what = `${r.label}, ${infoLine(i)}`;
       return h('li', { class: `slot-row ${i.status}`, id: `slot-${r.id}` },
         h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
@@ -1563,10 +1571,8 @@ function draftWarnings(pool: DraftPool, picks: readonly string[]): string[] {
   if (n >= 4 && Math.min(faces, heels) < n / 3) out.push(`One-sided: ${faces} face${faces === 1 ? '' : 's'} and ${heels} heel${heels === 1 ? '' : 's'}. Few face-against-heel bouts, the ones crowds come for; a turn can even it later.`);
   // A mixed pool recommends four women and warns below that (D142, D143): shown, not enforced.
   if (isMixed(pool)) {
-    const women = picks.filter((id) => draftDivision(pool, id) === 'women').length;
-    if (women < 4) out.push(women < 2
-      ? `${women === 0 ? 'No women' : 'One woman'}: the women's division can't book a bout. Four are recommended, so one can be out and a women's bout still goes on.`
-      : `Only ${women} women: one out and the women's division can't book a bout. Four are recommended.`);
+    const w = womenWarning(picks.map((id) => draftDivision(pool, id)), C.MAX_CARD_MATCHES);
+    if (w) out.push(w);
   }
   return out;
 }

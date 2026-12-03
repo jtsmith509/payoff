@@ -10,6 +10,8 @@ const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
 const { world, scenario } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: id.constantsHash }, C);
 const report = { week: 40, label: 'Year 1 · Oct, week 1', nights: [{ day: 'Mon', town: 'Harbor City', kind: 'loop', attendance: 3000, capacity: 4000, gate: 450_000, matches: [{ slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 20, blowoff: false, critic: 3, official: 3, broken: false }] }], cancelled: [], cashBefore: 1, cashAfter: 2, budget: null, folded: false, items: [], feudsEnded: [] };
+/** A whole unsaved edit of the cards. */
+const cardsVal = { loop: { id: 'c1', kind: 'loop', matches: [{ id: 'm1', wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: null }] } };
 const whole = () => JSON.parse(JSON.stringify({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: [report], verdict: null, draft: null }));
 
 describe('checking a save', () => {
@@ -17,13 +19,33 @@ describe('checking a save', () => {
     const s = checkSave(whole(), id);
     expect(typeof s).toBe('object');
   });
-  it('turns away a damaged report, verdict or draft with a reason', () => {
+  it('turns away a damaged report or verdict with a reason', () => {
     const r = whole(); r.reports = [{}];
     expect(checkSave(r, id)).toMatch(/week report 1 is damaged/);
     const v = whole(); v.verdict = { won: true };
     expect(checkSave(v, id)).toMatch(/verdict is damaged/);
-    const d = whole(); d.draft = { value: 1 };
-    expect(checkSave(d, id)).toMatch(/unsaved edit is damaged/);
+  });
+  it('drops a damaged unsaved edit on its own, with a notice, and loads the rest (Codex R15)', () => {
+    const wk = world.week + 1;
+    const damaged: unknown[] = [{ value: 1 }, 'x', { key: 'cards', week: wk, value: null }, { key: 'cards', week: wk, value: { loop: { id: 'c', kind: 'loop', matches: [{ id: 'm', wrestlers: ['a'] }] } } },
+      { key: 'owner', week: wk, value: { price: '2', hire: null, release: null, production: 0, promotion: 0 } }, { key: 'recovery:x:heat', week: wk, value: { fire: 'yes' } }, { key: 'nothing', week: wk, value: cardsVal }];
+    for (const draft of damaged) {
+      const d = whole(); d.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; d.draft = draft;
+      const r = checkSave(d, id) as Exclude<ReturnType<typeof checkSave>, string>;
+      expect(typeof r, JSON.stringify(draft)).toBe('object');
+      expect(r.draft).toBeNull();
+      expect(r.answers.owner).toBeDefined();
+      expect(r.dropped).toEqual({ answers: false, draft: false, keptAnswers: true, edit: true });
+      expect(droppedNotice(r.dropped!)).toBe('An unsaved edit in the save was damaged, so that decision starts again from the office\'s proposal.');
+    }
+    const kinds: unknown[] = [{ key: 'cards', week: wk, value: cardsVal }, { key: 'owner', week: wk, value: { price: 200, hire: 'w1', release: null, production: 0, promotion: 0, turns: ['w2'] } },
+      { key: 'recovery:x:heat', week: wk, value: { storyAngle: true, suspendWeeks: 0, makeItRight: false, fire: false } }];
+    for (const draft of kinds) {
+      const d = whole(); d.draft = draft;
+      const r = checkSave(d, id) as Exclude<ReturnType<typeof checkSave>, string>;
+      expect(r.draft).toEqual(draft);
+      expect(r.dropped).toBeUndefined();
+    }
   });
   it('turns away saves from another build, other rules, or missing parts', () => {
     const e = whole(); e.engine = '0.1.0';
@@ -40,18 +62,18 @@ describe('checking a save', () => {
     expect(checkSave(m, id)).toMatch(/ratings/);
   });
   it('keeps answers and a draft only for the week they were made in (I114)', () => {
-    const same = whole(); same.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; same.draft = { key: 'cards', week: world.week + 1, value: {} };
+    const same = whole(); same.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; same.draft = { key: 'cards', week: world.week + 1, value: cardsVal };
     const ok = checkSave(same, id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(ok.answers.owner).toBeDefined();
     expect(ok.draft?.key).toBe('cards');
-    const old = whole(); old.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; old.answersWeek = world.week; old.draft = { key: 'cards', week: world.week, value: {} };
+    const old = whole(); old.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; old.answersWeek = world.week; old.draft = { key: 'cards', week: world.week, value: cardsVal };
     const dropped = checkSave(old, id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(dropped.answers).toEqual({});
     expect(dropped.draft).toBeNull();
     expect(droppedNotice(dropped.dropped!)).toMatch(/decisions and an unsaved edit in the save belonged to another week/);
   });
   it('says so when only a stale draft is dropped, and that this week\'s answers are kept (I116)', () => {
-    const s = whole(); s.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; s.draft = { key: 'cards', week: world.week, value: {} };
+    const s = whole(); s.answers = { owner: { ticketPrice: 200, hire: null, release: null } }; s.draft = { key: 'cards', week: world.week, value: cardsVal };
     const r = checkSave(s, id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(r.answers.owner).toBeDefined();
     expect(r.draft).toBeNull();
