@@ -974,6 +974,56 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .modes > button, .modes > button:hover:not(:disabled), .modes > button:active:not(:disabled) { min-height: 0; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; transform: none; color: var(--muted); }
 .modes > button:hover:not(:disabled) { color: var(--ink); border-bottom-color: var(--line-2); }
 .modes > button[aria-pressed="true"][id] { background: none; color: var(--ink); border-bottom-color: var(--ink); box-shadow: none; }
+/* ---- standard sizes (D147): a row of options splits its width evenly, every option has the same slots, and text is
+   clipped to its slot instead of growing the box; running-order rows are all one height ---- */
+.step-options { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 6px; }
+.step-opt, #step-winner .step-opt { flex: none; max-width: none; min-width: 0; display: grid; grid-template-rows: auto auto; align-content: start; justify-items: stretch; gap: 3px; }
+.so-top { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 20px; }
+.so-top b { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.so-top .booker-call { flex: none; margin-left: auto; }
+/* A box too narrow for its title and the booker's tag side by side gives the tag its own line, reserved in every box of
+   that width, so the titles and details still line up across the row. */
+.step-opt { container-type: inline-size; }
+@container (max-width: 210px) {
+  .so-top { display: grid; grid-template-rows: auto 16px; justify-items: start; gap: 1px; }
+  .so-top b { max-width: 100%; }
+  .so-top .booker-call { margin-left: 0; }
+}
+.step-opt .so-detail { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.6em; font-variant-numeric: tabular-nums; }
+.step-other { display: grid; align-content: start; gap: 3px; min-width: 0; }
+.step-other input { width: 100%; }
+#step-minutes .step-opt .so-detail { -webkit-line-clamp: 1; min-height: 1.3em; }
+/* The face-off: one wrestler left, one right, "vs" between, each name clipped to its half. */
+.versus.face-off { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; max-width: 480px; }
+.versus.face-off .fo-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.versus.face-off .fo-side:last-child { justify-content: flex-end; text-align: right; }
+.versus.face-off .fo-side .name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.versus.face-off .fo-side > :not(.name) { flex: none; }
+.running-order .slot-row, .running-order .slot-row.open, .running-order .slot-row.active { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name act" "what what"; align-content: start; gap: 2px 8px; height: 68px; padding: 6px 8px; box-sizing: border-box; }
+.running-order .slot-row.active { padding-left: 11px; }
+.running-order .slot-row.open > .slot-what { grid-area: what; }
+.running-order .slot-row > .slot-name { min-height: 20px; white-space: nowrap; }
+.running-order .slot-name .badge, .running-order .slot-name .now-tag { margin-left: 6px; }
+.running-order .slot-row > .slot-what { display: grid; grid-template-rows: 17px 16px; gap: 0; }
+.running-order .slot-what > * { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.running-order .slot-pair { overflow-wrap: normal; }
+.running-order .slot-row .ghost { min-height: 22px; padding: 1px 8px; font-size: 12px; }
+@media (max-width: 640px) {
+  /* On a phone: Winner keeps its two columns with three lines of detail, Finish takes a row each, Time two per row. The running order is two lines a row: the slot, then what's booked in it. */
+  #step-minutes .step-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #step-finish .step-options { grid-template-columns: minmax(0, 1fr); }
+  #step-winner .step-opt .so-detail { -webkit-line-clamp: 4; min-height: 5.2em; }
+  /* The face-off stacks each face over its name, and a long name takes a second line rather than being clipped. */
+  .versus.face-off { align-items: start; }
+  .versus.face-off .fo-side, .versus.face-off .fo-side:last-child { flex-direction: column; align-items: center; justify-content: start; gap: 4px; text-align: center; }
+  .versus.face-off .fo-side:last-child { flex-direction: column-reverse; justify-content: flex-end; }
+  .versus.face-off .fo-side .name { white-space: normal; }
+  .versus.face-off > em { align-self: center; }
+  .running-order .slot-row, .running-order .slot-row.open, .running-order .slot-row.active { height: 50px; }
+  .running-order .slot-row > .slot-what { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .running-order .slot-what > * { display: inline; }
+  .running-order .slot-what > .slot-detail::before { content: " · "; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

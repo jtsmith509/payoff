@@ -3935,6 +3935,40 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${tag}: a finished card, the results and the next week's Office each show one primary in the bar and what was just committed (${complete.commit.trim().slice(0, 50)} | ${next.commit.trim().slice(0, 50)}${errors.length ? ` | ${errors.join('; ').slice(0, 80)}` : ''})`);
     await ctx.close();
   }
+  // 66. Standard sizes (D147). In each step the options of a row share one width and one height, every title starts at the
+  // same height, the booker's tag adds no height to its box, nothing spills out of its box, and the running order's rows
+  // are all one height; at a desktop and a phone width.
+  for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize(vp);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.click('#book-main');
+    await page.waitForSelector('#loop-card.builder');
+    await page.click('#loop-card button[id^="quick-book-"]');
+    await page.waitForSelector('#step-minutes .step-opt');
+    const m = await page.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const rows = (els) => { const by = new Map(); for (const e of els) { const k = Math.round(r(e).top); by.set(k, [...(by.get(k) ?? []), e]); } return [...by.values()]; };
+      const steps = ['winner', 'finish', 'minutes'].map((st) => {
+        const opts = [...document.querySelectorAll(`#step-${st} .step-opt`)];
+        const rs = rows(opts).map((row) => ({
+          widths: new Set(row.map((e) => Math.round(r(e).width))).size,
+          heights: new Set(row.map((e) => Math.round(r(e).height))).size,
+          titles: new Set(row.map((e) => Math.round(r(e.querySelector('b')).top))).size,
+          details: new Set(row.map((e) => Math.round(r(e.querySelector('.so-detail')).top))).size,
+        }));
+        const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 0 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
+        return { st, ok: rs.every((x) => x.widths === 1 && x.heights === 1 && x.titles === 1 && x.details === 1), spill, rows: rs.length };
+      });
+      const slotHeights = new Set([...document.querySelectorAll('.running-order .slot-row')].map((e) => Math.round(r(e).height)));
+      return { steps, slotHeights: [...slotHeights], width: document.documentElement.scrollWidth };
+    });
+    check(m.steps.every((s) => s.ok && s.spill === 0) && m.slotHeights.length === 1 && m.width <= vp.width && errors.length === 0,
+      `${tag}: each row of options shares one width and height with titles and details aligned, nothing spills, and the running order's rows are one height (${JSON.stringify(m)})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
