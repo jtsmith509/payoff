@@ -4239,6 +4239,37 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a Harbor City Saturday: the arena before the show beside a bill with both faces, a sold-out night against the hall's seats, a dated photo, and a still for reduced motion (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still })})`);
     await ctx.close();
   }
+  // 73. New Game (D154): each scenario shows its picture once, as one scene with its title over it; the challenge is up
+  // front; Start says where it goes; the difficulty is one row with the chosen level explained under it; the scene's
+  // snow moves, and stands still for reduced motion; at a desktop and a phone width.
+  for (const [tag, vp] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize(vp);
+    await page.click('#new-game');
+    const look = async () => page.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const art = document.querySelector('.detail .feature-art svg'), title = document.getElementById('scenario-title'), start = document.getElementById('start-scenario');
+      return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('.scenario-list svg').length,
+        title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
+        overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: r(start).bottom <= window.innerHeight * 2,
+        pitches: [...document.querySelectorAll('.scenario-item .pitch')].map((e) => e.textContent), note: document.getElementById('difficulty-note').textContent,
+        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName,
+        width: document.documentElement.scrollWidth };
+    });
+    const road = await look();
+    await page.click('#difficulty-hard');
+    const hard = await page.textContent('#difficulty-note');
+    await page.click('#scenario-sandbox-year');
+    const sandbox = { ...(await look()), focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && x.snow === 'pv-snow' && x.width <= vp.width && x.pitches.length === 2;
+    check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
+      && (tag === 'phone' || road.overlap) && /^Normal/.test(road.note) && /^Hard/.test(hard) && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall
+      && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0]) && still === 'none' && errors.length === 0,
+      `${tag}: New Game shows one scene per scenario with its title over it, the challenge up front, Start named for where it goes, one row of levels explained underneath, and snow that stops for reduced motion (${JSON.stringify({ road, hard, sandbox, still })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

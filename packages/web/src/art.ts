@@ -4,7 +4,8 @@
  * - `icon`: one family, 24-unit grid, 1.8 stroke, round joins. Each icon sits beside its words, never instead of them.
  * - `portraitSvg`: a procedural flat head-and-shoulders portrait, fixed by the wrestler's ID (face shape, skin, hair,
  *   facial hair, brows by side), greying with age, and a mask for a masked identity. Side shows in the singlet colour.
- * - `bannerSvg`, `mapSvg`, `titleArtSvg`, `scenarioArtSvg`, `venueSvg`, `clippingPhotoSvg`: the larger illustrations.
+ * - `harborVenueSvg`, `smallHallSvg`: the pixel world's venues (D152, D154).
+ * - `bannerSvg`, `mapSvg`, `titleArtSvg`, `venueSvg`, `clippingPhotoSvg`: the larger illustrations.
  *
  * Colours come from CSS variables (see page.html), so the light and dark themes restyle everything. Pure: strings in,
  * strings out; no DOM, so it can be tested directly.
@@ -254,26 +255,6 @@ export function titleArtSvg(): string {
     + '</svg>';
 }
 
-/**
- * A scenario's card art (viewBox 280×120): an arena's marquee on a snowy night. Each scenario has its own colours (D151):
- * Road to December a lit marquee on burgundy brick, the sandbox the territory map's steel blue.
- */
-export function scenarioArtSvg(id: string): string {
-  const r = seeded(`scenario:${id}`);
-  const snow = Array.from({ length: 40 }, () => `<circle cx="${(r() * 280).toFixed(1)}" cy="${(r() * 120).toFixed(1)}" r="${(0.8 + r() * 1.6).toFixed(1)}"/>`).join('');
-  const bulbs = Array.from({ length: 18 }, (_, k) => `<circle cx="${74 + k * 7.6}" cy="40" r="1.7"/><circle cx="${74 + k * 7.6}" cy="70" r="1.7"/>`).join('');
-  const windows = [0, 1, 2, 3].map((k) => `<rect x="${44 + k * 54}" y="86" width="22" height="20" rx="2"/>`).join('');
-  return `<svg class="scenario-art ${id.includes('sandbox') ? 'sc-steel' : 'sc-marquee'}" viewBox="0 0 280 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">`
-    + '<rect width="280" height="120" fill="var(--sc-sky)"/><rect y="104" width="280" height="16" fill="var(--sc-ground)"/>'
-    + '<path d="M30 120V58l110-26 110 26v62z" fill="var(--sc-building)"/>'
-    + '<rect x="66" y="34" width="148" height="40" rx="3" fill="var(--sc-marquee)"/>'
-    + `<g fill="var(--sc-bulb)">${bulbs}</g>`
-    + '<text x="140" y="52" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800" font-size="13" fill="var(--sc-sign)">WRESTLING</text>'
-    + `<text x="140" y="66" text-anchor="middle" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="700" font-size="10" fill="var(--sc-sign)">SATURDAY · ${id.includes('sandbox') ? 'JAN' : 'DEC'}</text>`
-    + `<g fill="var(--sc-window)">${windows}</g><rect x="126" y="88" width="28" height="32" fill="var(--sc-door)"/>`
-    + `<g fill="#fff" opacity=".8">${snow}</g></svg>`;
-}
-
 /** A town's venue by its size (viewBox 40×28): an arena, a hall, an auditorium, or a fairground tent. */
 export function venueSvg(capacity: number, label?: string): string {
   const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true" focusable="false"';
@@ -502,6 +483,17 @@ export interface VenueSceneInfo {
   bill: string;
   /** What a screen reader hears. */
   label: string;
+  /** The scene's width in pixels (default 160): a wider frame runs the sky and the street on to the right, for a title to sit over (D154). */
+  width?: number;
+  /** Snow falling, and lying on the ledges (D154: December). */
+  snow?: boolean;
+}
+
+/** Falling snow over a `w`×`h` frame: two copies of the same flakes a frame apart, so drifting down one frame loops. */
+function pixelSnow(r: () => number, w: number, h: number, n: number): string {
+  const flakes = Array.from({ length: n }, () => [Math.floor(r() * w), Math.floor(r() * h), r() < 0.08 ? 2 : 1] as const);
+  const set = (dy: number) => flakes.map(([x, y, z]) => `<rect x="${x}" y="${y + dy}" width="${z}" height="${z}"/>`).join('');
+  return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#eef2f8" opacity=".85">${set(0)}${set(-h)}</g></g>`;
 }
 
 /**
@@ -515,15 +507,16 @@ export interface VenueSceneInfo {
 export function harborVenueSvg(v: VenueSceneInfo): string {
   const r = seeded(`venue:${v.key}`);
   const open = v.state === 'strong' || v.state === 'sellout';
-  let s = `<svg class="venue-scene vs-${v.state}" viewBox="0 0 160 90" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  const W = v.width ?? 160;
+  let s = `<svg class="venue-scene vs-${v.state}" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
   // sky in bands, a few stars, the city behind
-  s += `<rect width="160" height="90" fill="${PV.sky[0]}"/><rect y="22" width="160" height="20" fill="${PV.sky[1]}"/><rect y="42" width="160" height="30" fill="${PV.sky[2]}"/>`;
-  for (let k = 0; k < 14; k++) s += `<rect x="${Math.floor(r() * 160)}" y="${Math.floor(r() * 30)}" width="1" height="1" fill="${PV.star}" opacity="${(0.4 + r() * 0.6).toFixed(2)}"/>`;
+  s += `<rect width="${W}" height="90" fill="${PV.sky[0]}"/><rect y="22" width="${W}" height="20" fill="${PV.sky[1]}"/><rect y="42" width="${W}" height="30" fill="${PV.sky[2]}"/>`;
+  for (let k = 0; k < Math.round((14 * W) / 160); k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 30)}" width="1" height="1" fill="${PV.star}" opacity="${(0.4 + r() * 0.6).toFixed(2)}"/>`;
   let fx = 0;
-  while (fx < 160) { const w = 6 + Math.floor(r() * 10), hgt = 10 + Math.floor(r() * 22); if (fx + w < 40 || fx > 124) s += `<rect x="${fx}" y="${72 - hgt}" width="${w}" height="${hgt}" fill="${PV.far}"/>`; fx += w + 1; }
+  while (fx < W) { const w = 6 + Math.floor(r() * 10), hgt = 10 + Math.floor(r() * 22); if (fx + w < 40 || fx > 124) s += `<rect x="${fx}" y="${72 - hgt}" width="${w}" height="${hgt}" fill="${PV.far}"/>`; fx += w + 1; }
   // street and sidewalk
-  s += `<rect y="72" width="160" height="10" fill="${PV.walk}"/><rect y="81" width="160" height="1" fill="${PV.curb}"/><rect y="82" width="160" height="8" fill="${PV.street}"/>`;
-  for (let x = 4; x < 160; x += 16) s += `<rect x="${x}" y="85" width="7" height="1" fill="${PV.curb}" opacity=".5"/>`;
+  s += `<rect y="72" width="${W}" height="10" fill="${PV.walk}"/><rect y="81" width="${W}" height="1" fill="${PV.curb}"/><rect y="82" width="${W}" height="8" fill="${PV.street}"/>`;
+  for (let x = 4; x < W; x += 16) s += `<rect x="${x}" y="85" width="7" height="1" fill="${PV.curb}" opacity=".5"/>`;
   // the brick front: narrow and tall, with a cornice and two upper windows
   s += `<rect x="54" y="14" width="52" height="58" fill="${PV.brick}"/>`;
   for (let y = 17; y < 72; y += 3) {
@@ -579,6 +572,65 @@ export function harborVenueSvg(v: VenueSceneInfo): string {
     people += pixelPerson(x + (row ? 2 : 0), 79 - row * 3, r, walker ? 'pv-walk' : '');
   });
   s += `<g class="pv-people">${people}</g>`;
+  if (v.snow) {
+    // snow lying on the cornice, the marquee, the booth's roof and along the curb, then falling over it all
+    s += `<g fill="#eef2f8"><rect x="52" y="9" width="56" height="1"/><rect x="62" y="7" width="36" height="1"/><rect x="46" y="41" width="70" height="1"/><rect x="27" y="47" width="18" height="1"/><rect x="104" y="3" width="11" height="1"/>`
+      + `<rect y="80" width="${W}" height="1" opacity=".6"/></g>` + pixelSnow(r, W, 90, Math.round(W * 0.28));
+  }
+  return `${s}</svg>`;
+}
+
+/** The small hall's palette (D154): a cold dusk in steel and slate, one window lit. */
+const SH = {
+  sky: ['#26344a', '#2f3f57', '#3b4d66'], star: '#c9d3e6', far: '#1d2735', ground: '#4b5563', road: '#323944', curb: '#6b7480',
+  block: '#8a939e', mortar: '#717a86', roof: '#545e6b', trim: '#b9c3ce', board: '#e3e8ee', boardInk: '#26303c',
+  stripeA: '#d3dae2', stripeB: '#4d6884', door: '#27313d', dark: '#36424f', lit: '#ffe3a3', pole: '#2a313b', snow: '#eef2f8',
+};
+
+/**
+ * An empty small-town hall at dusk (D154), for the sandbox: a squat cinder-block hall with a striped awning, CIVIC HALL
+ * over the door, one window lit and a letter board out front saying OPENING NIGHT. Nobody's there yet. Cooler and plainer
+ * than the Harbor City arena, and drawn in the same pixels, so it can be a second venue later.
+ */
+export function smallHallSvg(v: { key: string; label: string; width?: number; snow?: boolean }): string {
+  const r = seeded(`hall:${v.key}`);
+  const W = v.width ?? 160;
+  let s = `<svg class="venue-scene hall-scene" viewBox="0 0 ${W} 90" preserveAspectRatio="xMinYMax slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  s += `<rect width="${W}" height="90" fill="${SH.sky[0]}"/><rect y="26" width="${W}" height="20" fill="${SH.sky[1]}"/><rect y="46" width="${W}" height="26" fill="${SH.sky[2]}"/>`;
+  for (let k = 0; k < Math.round((8 * W) / 160); k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 24)}" width="1" height="1" fill="${SH.star}" opacity="${(0.3 + r() * 0.4).toFixed(2)}"/>`;
+  // low hills and a stand of firs behind the town
+  let fx = 0;
+  while (fx < W) { const w = 10 + Math.floor(r() * 18), hgt = 4 + Math.floor(r() * 8); s += `<rect x="${fx}" y="${72 - hgt}" width="${w}" height="${hgt}" fill="${SH.far}"/>`; fx += w; }
+  for (const x of [8, 14, 22, 128, 134]) { const t = 10 + Math.floor(r() * 8); for (let k = 0; k < t; k += 2) s += `<rect x="${x + 3 - Math.floor(k / 3)}" y="${72 - t + k}" width="${1 + 2 * Math.floor(k / 3)}" height="2" fill="${SH.far}"/>`; }
+  // the lot and the road
+  s += `<rect y="72" width="${W}" height="10" fill="${SH.ground}"/><rect y="81" width="${W}" height="1" fill="${SH.curb}"/><rect y="82" width="${W}" height="8" fill="${SH.road}"/>`;
+  // the hall: cinder block, a flat roof with a lip
+  s += `<rect x="40" y="34" width="78" height="38" fill="${SH.block}"/>`;
+  for (let y = 37; y < 72; y += 3) {
+    s += `<rect x="40" y="${y}" width="78" height="1" fill="${SH.mortar}"/>`;
+    for (let x = 40 + ((y / 3) % 2 ? 3 : 7); x < 118; x += 8) s += `<rect x="${x}" y="${y - 2}" width="1" height="2" fill="${SH.mortar}"/>`;
+  }
+  s += `<rect x="38" y="31" width="82" height="3" fill="${SH.roof}"/><rect x="38" y="31" width="82" height="1" fill="${SH.trim}"/>`;
+  // the sign over the door
+  s += `<rect x="58" y="37" width="44" height="9" fill="${SH.board}"/><rect x="58" y="45" width="44" height="1" fill="${SH.mortar}"/>` + pixelText('CIVIC HALL', 60, 39, SH.boardInk);
+  // the striped awning, the door under it
+  for (let x = 64; x < 96; x += 4) s += `<rect x="${x}" y="48" width="2" height="4" fill="${SH.stripeA}"/><rect x="${x + 2}" y="48" width="2" height="4" fill="${SH.stripeB}"/>`;
+  s += `<rect x="63" y="52" width="34" height="1" fill="${SH.pole}" opacity=".5"/>`;
+  s += `<rect x="73" y="55" width="14" height="17" fill="${SH.door}"/><rect x="79" y="55" width="1" height="17" fill="${SH.mortar}"/><rect x="75" y="58" width="3" height="4" fill="${SH.dark}"/><rect x="81" y="58" width="3" height="4" fill="${SH.dark}"/>`;
+  // two windows: one dark, one lit (someone's in the office)
+  s += `<rect x="45" y="52" width="13" height="10" fill="${SH.dark}"/><rect x="51" y="52" width="1" height="10" fill="${SH.mortar}"/><rect x="44" y="62" width="15" height="1" fill="${SH.trim}"/>`;
+  s += `<rect x="101" y="52" width="13" height="10" fill="${SH.lit}"/><rect x="107" y="52" width="1" height="10" fill="${SH.mortar}"/><rect x="100" y="62" width="15" height="1" fill="${SH.trim}"/>`;
+  s += `<path d="M100 72h15l6 9H96z" fill="${SH.lit}" opacity=".12" shape-rendering="auto"/>`;
+  // the letter board out front
+  s += `<rect x="124" y="56" width="31" height="13" fill="${SH.board}"/><rect x="124" y="56" width="31" height="1" fill="${SH.trim}"/>`
+    + pixelText('OPENING', 126, 57, SH.boardInk) + pixelText('NIGHT', 130, 63, SH.boardInk)
+    + `<rect x="127" y="69" width="1" height="4" fill="${SH.pole}"/><rect x="151" y="69" width="1" height="4" fill="${SH.pole}"/>`;
+  // a utility pole and its wire
+  s += `<rect x="28" y="20" width="2" height="52" fill="${SH.pole}"/><rect x="24" y="22" width="10" height="1" fill="${SH.pole}"/><path d="M33 22.5Q90 30 ${W} 21" stroke="${SH.pole}" stroke-width=".6" fill="none" shape-rendering="auto"/>`;
+  if (v.snow) {
+    s += `<g fill="${SH.snow}"><rect x="38" y="30" width="82" height="1"/><rect x="42" y="29" width="74" height="1"/><rect x="58" y="36" width="44" height="1"/><rect x="63" y="47" width="34" height="1"/><rect x="124" y="55" width="31" height="1"/>`
+      + `<rect x="44" y="51" width="15" height="1"/><rect x="100" y="51" width="15" height="1"/><rect y="72" width="${W}" height="1"/><rect y="80" width="${W}" height="1" opacity=".6"/></g>` + pixelSnow(r, W, 90, Math.round(W * 0.24));
+  }
   return `${s}</svg>`;
 }
 
