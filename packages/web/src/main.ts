@@ -184,6 +184,10 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
 }
 /** A build the owner asked to discard, waiting for his confirmation (Codex, I138). */
 let confirmDiscard: 'loop' | 'big' | null = null;
+/** The builder's one shortcut (D149): Ctrl+Enter, or ⌘+Enter on a Mac, presses Lock & next when it's enabled. */
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const LOCK_KEY = IS_MAC ? '⌘↵' : 'Ctrl+↵';
+const LOCK_KEY_LONG = IS_MAC ? '⌘+Return' : 'Ctrl+Enter';
 /** On a phone the builder's running order folds to one summary line until opened (Codex, after D146). Not saved. */
 let orderOpen = false;
 /** An element inside the open dialog to focus after it's redrawn (Codex, I138). */
@@ -4470,7 +4474,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       actions: [
         h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', onclick: () => { const sg = suggestBout(assist, b.slots, b.active, C); if (sg) { b.listOpen = false; b.choose = false; focusAfter = nextDecision(sg) ?? 'bout-details'; set(sg); } } }, ic('wand', 14), 'Suggest this bout'),
         h('button', { class: choosing ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), 'Booker finishes card'),
-        h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, onclick: lock }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
+        h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, onclick: lock, 'aria-keyshortcuts': 'Control+Enter Meta+Enter', title: `${lastOpen ? 'Lock & finish card' : 'Lock & next'} (${LOCK_KEY_LONG})` },
+          ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next', h('kbd', { class: 'kbd-hint', 'aria-hidden': 'true' }, LOCK_KEY)),
       ],
     };
     const flash = justLocked?.which === which ? justLocked.k : -1;
@@ -5260,6 +5265,20 @@ function exportFinale(btn: HTMLButtonElement): void {
   const i = infoOf(JSON.parse(saveText(game!)));
   runExport(btn, saveText(game!), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
 }
+
+/**
+ * Lock & next from the keyboard (D149): Ctrl+Enter (⌘+Return on a Mac) presses it from anywhere in the builder, the
+ * minutes field included, but only when it's shown and enabled and no dialog is open; otherwise the key does nothing.
+ */
+try {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.repeat) return;
+    const b = document.getElementById('lock-bout') as HTMLButtonElement | null;
+    if (!b || b.hidden || b.disabled || !b.offsetParent || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    b.click();
+  });
+} catch { /* no document */ }
 
 /**
  * A field that's wrong keeps its error in view when it takes focus (Codex review of D146): the browser scrolls the field

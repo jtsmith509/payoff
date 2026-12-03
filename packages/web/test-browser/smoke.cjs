@@ -4129,6 +4129,48 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(ok && errors.length === 0, `${tag}: ${tag === 'phone' ? 'the running order folds to one line that follows each lock, and opens and closes in place' : 'the running order stays open beside the bout, with no summary'} (${JSON.stringify({ start, locked, opened, closed })})`);
     await ctx.close();
   }
+  // 70. The builder's shortcut (D149): Ctrl+Enter presses Lock & next when it's enabled, from a choice or from inside the
+  // minutes field, and does nothing while it's disabled; the button names the key for screen readers and shows it on a
+  // desktop, not on a phone.
+  for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize(vp);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await page.click('#book-main');
+    await page.waitForSelector('#loop-card.builder');
+    await page.click('#loop-card button[id^="quick-book-"]');
+    await page.waitForSelector('#lock-bout:not([hidden])');
+    const keyed = await page.$eval('#lock-bout', (b) => ({ keys: b.getAttribute('aria-keyshortcuts'), hint: b.querySelector('.kbd-hint')?.getBoundingClientRect().width > 0 }));
+    // Disabled: the winner isn't chosen yet, so the key leaves the main event unlocked.
+    const before = await page.$eval('#lock-bout', (b) => b.disabled);
+    await page.focus('#step-finish .step-opt');
+    await page.keyboard.press('Control+Enter');
+    const stillOpen = await page.$eval('#slot-0', (e) => !e.classList.contains('locked'));
+    for (const st of ['winner', 'finish', 'minutes']) {
+      if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+      await (await page.$(`#step-${st} .step-opt`)).click();
+    }
+    // From a focused choice: the key locks, and doesn't also press the choice.
+    const finishWas = await page.$eval('#step-finish .step-opt[aria-pressed="true"] b', (b) => b.textContent.trim().toLowerCase());
+    await page.focus('#step-finish .step-opt:not([aria-pressed="true"])');
+    await page.keyboard.press('Control+Enter');
+    await page.waitForFunction(() => document.getElementById('slot-0')?.classList.contains('locked'));
+    const first = { commit: await page.textContent('#ab-commit'), finish: await page.$eval('#slot-0 .slot-detail', (e) => e.textContent.toLowerCase()) };
+    // From inside the minutes field: book the semi-main, type a length, and lock without leaving the field.
+    await page.click('#suggest-bout');
+    await page.waitForSelector('#bout-minutes');
+    await page.fill('#bout-minutes', '9');
+    await page.focus('#bout-minutes');
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+    await page.waitForFunction(() => document.getElementById('slot-1')?.classList.contains('locked'), null, { timeout: 5000 }).catch(() => {});
+    const second = await page.$eval('#slot-1', (e) => ({ locked: e.classList.contains('locked'), text: e.textContent }));
+    check(/Control\+Enter/.test(keyed.keys ?? '') && keyed.hint === (tag === 'desktop') && before && stillOpen
+      && /Locked the main event/.test(first.commit) && first.finish.includes(finishWas) && second.locked && /9 min/.test(second.text) && errors.length === 0,
+      `${tag}: Ctrl+Enter locks the bout from a choice or the minutes field, and does nothing while Lock is disabled; the key is named${tag === 'desktop' ? ' and shown' : ', not shown,'} on the button (${JSON.stringify({ keyed, before, stillOpen, finishWas, first: first.commit.trim().slice(0, 70), second: second.text.trim().slice(0, 70) })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
