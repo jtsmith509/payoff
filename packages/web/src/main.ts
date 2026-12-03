@@ -350,10 +350,36 @@ let justLocked: { which: 'loop' | 'big'; k: number } | null = null;
 function actionBar(spec: BarSpec, id = 'action-bar'): HTMLElement {
   const c = committed && committed.where === spec.where ? committed : null;
   const note = c ? h('p', { class: `ab-commit${c.fresh ? ' fresh-commit' : ''}`, id: 'ab-commit' }, ic('check', 14), h('span', {}, c.text)) : null;
+  if (c?.fresh) announce(c.text);
   if (c) c.fresh = false;
   return h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
-    h('div', { class: 'ab-status', role: 'status', 'aria-live': 'polite' }, note, spec.status),
+    h('div', { class: 'ab-status' }, note, spec.status),
     h('div', { class: 'ab-actions' }, spec.actions));
+}
+/**
+ * Says a commit once, from a live region that lives outside #app and so survives every render (Codex review of D146):
+ * a region rebuilt with the screen may not be announced at all. Cleared first, so the same words twice are said twice.
+ */
+function announce(text: string): void {
+  let el = document.getElementById('announcer');
+  if (!el) { el = h('div', { id: 'announcer', class: 'visually-hidden', role: 'status', 'aria-live': 'polite' }); document.body.append(el); }
+  const region = el;
+  region.textContent = '';
+  window.setTimeout(() => { region.textContent = text; }, 60);
+}
+/**
+ * The sticky bar's real height, kept in --bar-h, so the scroll padding that keeps a focused field clear of it matches
+ * the bar as it stands (Codex review of D146: on a phone the bar can be taller than any fixed allowance).
+ */
+const barObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver((es) => {
+  for (const e of es) document.documentElement.style.setProperty('--bar-h', `${Math.ceil((e.target as HTMLElement).getBoundingClientRect().height)}px`);
+});
+function watchBar(): void {
+  const bar = document.querySelector<HTMLElement>('.action-bar');
+  barObserver?.disconnect();
+  if (!bar) { document.documentElement.style.removeProperty('--bar-h'); return; }
+  document.documentElement.style.setProperty('--bar-h', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+  barObserver?.observe(bar);
 }
 /** The Ready screen's receipt, cached for the answers it was built from. */
 let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
@@ -1278,6 +1304,7 @@ function render(): void {
     return;
   }
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
+  watchBar();
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
   { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
@@ -3816,6 +3843,24 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const crowd = which === 'loop' ? document.getElementById('loop-crowd') : null;
     if (crowd) crowd.textContent = cardCrowdLine(d, cardOf('loop'));
   };
+  /**
+   * The week's bar before any build (D146, Codex review): with the booker's cards untouched, his run is offered (the
+   * primary on a loop week; on a big night booking the main event is); once they differ, Approve and run is the one
+   * primary. The same rule at render and after every inline edit, both ways, so restoring the cards restores the bar.
+   */
+  const weekBarRule = (same: boolean, bigNight: boolean): { book: string; runBooker: string | null; approve: string | null } =>
+    same ? { book: bigNight ? 'primary' : 'secondary', runBooker: bigNight ? 'secondary' : 'primary', approve: null } : { book: 'secondary', runBooker: null, approve: 'primary' };
+  const runBookerButton = (bigNight: boolean, cls: string) => h('button', { class: cls, id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card');
+  const syncWeekBar = (same: boolean) => {
+    const bigNight = !!latest().big, rule = weekBarRule(same, bigNight);
+    const bm = document.getElementById('book-main'), ar = document.getElementById('approve-run') as HTMLButtonElement | null;
+    if (bm) bm.className = rule.book;
+    const rb = document.getElementById('run-booker');
+    if (rule.runBooker === null) rb?.remove();
+    else if (rb) rb.className = rule.runBooker;
+    else if (ar) ar.before(runBookerButton(bigNight, rule.runBooker));
+    if (ar) { ar.hidden = rule.approve === null; ar.className = rule.approve ?? ''; }
+  };
   const refreshTime = (which: 'loop' | 'big') => {
     const t = timeOf(cardOf(which)), el = document.getElementById(`${which}-time`);
     if (el) { el.textContent = t.text; el.className = `runtime num ${t.over ? 'error' : 'note'}`; }
@@ -3826,10 +3871,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const ar = document.getElementById('approve-run') as HTMLButtonElement | null;
     const same = !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal);
     // The booker's own run gives way once the cards differ, leaving one primary (D146); Approve and run takes its place.
-    const rb = document.getElementById('run-booker');
-    if (rb && !same) rb.remove();
     // In the builder the bar's own Lock & next is the primary; Approve and run stays out of it (D146).
-    if (ar) ar.hidden = !!document.querySelector('.builder') || (!builds.loop && !builds.big && same && !!document.getElementById('run-booker'));
+    if (document.querySelector('.builder')) { if (ar) ar.hidden = true; }
+    else if (!builds.loop && !builds.big) syncWeekBar(same);
+    else if (ar) ar.hidden = false;
     // The bar's reset follows the draft too.
     const rc = document.getElementById('reset-cards') as HTMLButtonElement | null;
     if (rc) rc.disabled = same;
@@ -4245,7 +4290,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('span', { class: 'label' }, c.label),
             h('div', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(c.a, c.b, 24), h('b', {}, `${name(c.a)} vs ${name(c.b)}`)),
             h('p', { class: 'note num' }, prog ? `A feud, ${prog.weeks} wk built · heat ${prog.grade}${prog.canBlowoff ? ' · can end tonight' : ''}` : 'A new pairing', f && !blind() ? ` · ${starRange(f)} at ${f0!.recommended} min` : ''),
-            h('button', { class: cards[0] === c ? 'primary' : '', id: `quick-book-${c.a}-${c.b}`, onclick: () => pickPair(c.a, c.b) }, 'Book this pairing'));
+            h('button', { class: 'secondary', id: `quick-book-${c.a}-${c.b}`, onclick: () => pickPair(c.a, c.b) }, 'Book this pairing'));
         }),
         h('button', { class: 'link', id: 'choose-another', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Choose another matchup'));
     };
@@ -4441,7 +4486,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('span', { class: 'slot-name' }, state === 'locked' ? ic('lock', 12) : null, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
           titled(state === 'active' ? h('span', { class: 'now slot-what' }, s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : h('span', { class: 'note' }, 'Pick a matchup')) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open'))),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
-            h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; save(); render(); } }, ic('edit', 13), 'Edit'),
+            h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; commitNote(`Reopened the ${slotTitle(k, size).toLowerCase()}: it's unlocked until you lock it again.`, 'cards'); save(); render(); } }, ic('edit', 13), 'Edit'),
             state === 'draft' ? h('button', { class: 'ghost', id: `slot-${k}-clear`, 'aria-label': `Clear the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = null; if (b.typed?.slot === k) delete b.typed; focusAfter = `slot-${k}`; save(); render(); } }, 'Clear') : null) : h('span', {}));
       })),
   h('div', { class: 'row card-settings' },
@@ -4582,12 +4627,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const big = latest().big, bigNight = !!big;
     const focusCard: 'loop' | 'big' = bigNight ? 'big' : 'loop';
     const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book the main event';
+    const rule = weekBarRule(unchanged, bigNight);
     deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next' }, cardsNotice) : null], actions: [
       resetCards(),
       h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Approve and review'),
-      h('button', { class: bigNight && unchanged ? 'primary' : '', id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
-      unchanged ? h('button', { class: bigNight ? '' : 'primary', id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card') : null,
-      approveRun(true, unchanged)] };
+      h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
+      rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null,
+      approveRun(true, rule.approve === null)] };
   }
   return h('div', { class: 'stack' },
     weekChoice(),
@@ -5201,6 +5247,19 @@ function exportFinale(btn: HTMLButtonElement): void {
   const i = infoOf(JSON.parse(saveText(game!)));
   runExport(btn, saveText(game!), safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}-final`), (m) => { const el = document.getElementById('finale-export-status'); if (el) el.textContent = m; });
 }
+
+/**
+ * A field that's wrong keeps its error in view when it takes focus (Codex review of D146): the browser scrolls the field
+ * itself clear of the bar, then this brings the visible error it names into view too, nearest first.
+ */
+try {
+  document.addEventListener('focusin', (e) => {
+    const t = e.target as HTMLElement | null;
+    if (!t || t.getAttribute('aria-invalid') !== 'true') return;
+    const err = (t.getAttribute('aria-describedby') ?? '').split(/\s+/).map((id) => document.getElementById(id)).find((x) => x && !x.hidden && x.offsetParent);
+    if (err) window.requestAnimationFrame(() => err.scrollIntoView({ block: 'nearest' }));
+  });
+} catch { /* no document */ }
 
 /** Escape on another view goes back to This week (D134 M1), unless a dialog is open or a field has focus. */
 try {
