@@ -1072,6 +1072,10 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
   .running-order:not(.open) { padding: 0; border: 0; background: none; }
   .running-order:not(.open) > :not(.order-toggle) { display: none; }
 }
+/* ---- the builder's shortcut (D149): the key sits on Lock & next itself, quiet; hidden on a phone ---- */
+.kbd-hint { margin-left: 4px; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: 11px; font-weight: 600; line-height: 16px; opacity: .75; }
+button:disabled .kbd-hint { opacity: .5; }
+@media (max-width: 640px), (pointer: coarse) { .kbd-hint { display: none; } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
