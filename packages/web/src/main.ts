@@ -1799,11 +1799,17 @@ function setupScreen(): HTMLElement[] {
             h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward')))))))];
 }
 
+/**
+ * The pixel scenes are drawn wider than their frames and cropped from the left (D154): the page sizes them at a whole
+ * number of screen pixels per scene pixel (page.html), so every letter on the marquee comes out the same.
+ */
+const VENUE_W = 200;
+
 /** A scenario's scene on New Game (D154): the Harbor City arena with the Classic on its marquee, or an empty small hall. Snow on both. */
 function scenarioScene(sc: ScenarioDef): string {
   return sc.drafts
-    ? smallHallSvg({ key: sc.id, width: 250, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
-    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'THE LAMPLIGHT', bill: 'CLASSIC', width: 250, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
+    ? smallHallSvg({ key: sc.id, width: 400, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
+    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'THE LAMPLIGHT', bill: 'CLASSIC', width: 400, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
 }
 
 /** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
@@ -2155,7 +2161,7 @@ const marqueeLines = (a?: string, b?: string) => ({ top: `${profile().shortName}
 /** The home arena before the show (D152): the lights on, the bill on the marquee, the window about to open. */
 function venueBefore(week: number, town: string, names?: readonly [string, string]): HTMLElement {
   const key = `before:${week}`;
-  const svg = harborVenueSvg({ key: `w${week}`, state: 'before', fill: 0, ...marqueeLines(names?.[0], names?.[1]), label: `The ${town} arena before the show, the marquee billing ${names ? `${names[0]} against ${names[1]}` : 'a main event to be announced'}` });
+  const svg = harborVenueSvg({ key: `w${week}`, state: 'before', fill: 0, width: VENUE_W, ...marqueeLines(names?.[0], names?.[1]), label: `The ${town} arena before the show, the marquee billing ${names ? `${names[0]} against ${names[1]}` : 'a main event to be announced'}` });
   return raw(svg, `venue-pic${firstReveal(key) ? ' pv-anim' : ''}`);
 }
 /** The Lamplight Classic's poster at a size (wide on the booking screen, tall on the result), or a Saturday's bill with the home arena beside it. */
@@ -2187,7 +2193,7 @@ function nightScene(r: WeekReport): HTMLElement | null {
   const pct = Math.round((100 * big.attendance) / big.capacity);
   const what = state === 'sellout' ? 'Sold out' : state === 'strong' ? 'A strong house' : 'Seats to spare';
   const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
-  const svg = harborVenueSvg({ key: `w${r.week}`, state, fill: big.attendance / big.capacity, ...marqueeLines(main?.a, main?.b),
+  const svg = harborVenueSvg({ key: `w${r.week}`, state, fill: big.attendance / big.capacity, width: VENUE_W, ...marqueeLines(main?.a, main?.b),
     label: `The ${big.town} arena on the night: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
   return h('figure', { class: `night-scene ns-${state}`, id: 'night-scene', 'data-state': state },
     raw(svg, `venue-pic${firstReveal(`night:${r.week}`) ? ' pv-anim' : ''}`),

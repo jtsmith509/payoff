@@ -4226,22 +4226,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#price', await page.$$eval('#price option', (os) => os[0].value));
     await page.click('#confirm-owner');
     await page.waitForSelector('#show-bill');
-    const before = { scene: !!(await page.$('.show-stage .venue-pic svg.vs-before')), faces: await page.$$eval('#show-bill .sb-face svg', (s) => s.length) };
+    const before = { scene: !!(await page.$('.show-stage .venue-pic svg.vs-before')), scale: await page.$eval('.show-stage .venue-pic svg', (v) => v.getBoundingClientRect().width / v.viewBox.baseVal.width), faces: await page.$$eval('#show-bill .sb-face svg', (s) => s.length) };
     await page.click('#delegate-run');
     await page.waitForSelector('#night-scene', { timeout: 120000 });
     const night = await page.$eval('#night-scene', (e) => ({ state: e.dataset.state, text: e.textContent, label: e.querySelector('svg').getAttribute('aria-label'), anim: e.querySelector('.venue-pic').classList.contains('pv-anim'),
-      bulbs: window.getComputedStyle(e.querySelector('.pv-bulbs')).animationName }));
+      bulbs: window.getComputedStyle(e.querySelector('.pv-bulbs')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
     const photo = await page.$eval('#fp-photo figcaption', (e) => e.textContent).catch(() => '');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const still = await page.$eval('#night-scene .pv-bulbs', (e) => window.getComputedStyle(e).animationName);
-    check(before.scene && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /4,000 of 4,000/.test(night.label)
-      && night.anim && night.bulbs === 'pv-bulbs' && still === 'none' && /week 43\./.test(photo) && errors.length === 0,
+    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /4,000 of 4,000/.test(night.label)
+      && night.anim && night.bulbs === 'pv-bulbs' && Number.isInteger(night.scale) && still === 'none' && /week 43\./.test(photo) && errors.length === 0,
       `a Harbor City Saturday: the arena before the show beside a bill with both faces, a sold-out night against the hall's seats, a dated photo, and a still for reduced motion (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still })})`);
     await ctx.close();
   }
   // 73. New Game (D154): each scenario shows its picture once, as one scene with its title over it; the challenge is up
   // front; Start says where it goes; the difficulty is one row with the chosen level explained under it; the scene's
-  // snow moves, and stands still for reduced motion; at a desktop and a phone width.
+  // snow moves, and stands still for reduced motion; the scene is drawn at a whole number of screen pixels per scene
+  // pixel, so the marquee's letters come out alike; at a desktop and a phone width.
   for (const [tag, vp] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize(vp);
@@ -4253,7 +4254,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
         overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: r(start).bottom <= window.innerHeight * 2,
         pitches: [...document.querySelectorAll('.scenario-item .pitch')].map((e) => e.textContent), note: document.getElementById('difficulty-note').textContent,
-        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName,
+        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height, snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName,
         width: document.documentElement.scrollWidth };
     });
     const road = await look();
@@ -4263,7 +4264,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const sandbox = { ...(await look()), focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && x.snow === 'pv-snow' && x.width <= vp.width && x.pitches.length === 2;
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.snow === 'pv-snow' && x.width <= vp.width && x.pitches.length === 2;
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
       && (tag === 'phone' || road.overlap) && /^Normal/.test(road.note) && /^Hard/.test(hard) && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall
       && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0]) && still === 'none' && errors.length === 0,

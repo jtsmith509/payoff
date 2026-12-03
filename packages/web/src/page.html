@@ -1118,9 +1118,11 @@ button:disabled .kbd-hint { opacity: .5; }
 /* ---- Harbor City on a Saturday night (D152) ----
    The pixel world (the arena, its crowd) keeps its own night colours in both themes; the print objects (the bill, the
    Courier's photograph) keep their paper. A reveal runs once, about half a second, and reduced motion gets the still. */
-.venue-pic { display: block; line-height: 0; }
-.venue-pic .venue-scene { width: 100%; height: auto; display: block; border-radius: 6px; image-rendering: pixelated; }
-.show-stage { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+.venue-pic { display: block; line-height: 0; container-type: inline-size; overflow: hidden; border-radius: 6px; align-self: start; background: #141a29; }
+/* Whole screen pixels per scene pixel (D154): 2× in a small frame, 3× from 480 wide; the scene (200 wide) is cropped on the right. */
+.venue-pic .venue-scene { width: 400px; height: 180px; max-width: none; display: block; }
+@container (min-width: 480px) { .venue-pic .venue-scene { width: 600px; height: 270px; } }
+.show-stage { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 .show-stage .show-bill { align-content: center; }
 @media (max-width: 640px) {
   .show-stage { grid-template-columns: 1fr; }
@@ -1130,7 +1132,7 @@ button:disabled .kbd-hint { opacity: .5; }
 .show-bill .sb-face { line-height: 0; flex: none; }
 .show-bill .sb-face svg { display: block; width: 64px; height: 64px; border: 2px solid #1f3a5f; }
 @media (max-width: 480px) { .show-bill .sb-face svg { width: 44px; height: 44px; } }
-.night-scene { margin: 0; display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 18px; align-items: center; padding: 12px; border-radius: 8px; background: #141a29; color: #e8edf3; }
+.night-scene { margin: 0; display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 18px; align-items: center; padding: 12px; border-radius: 8px; background: #141a29; color: #e8edf3; }
 .night-scene .ns-stats { display: grid; gap: 4px; align-content: center; }
 .night-scene .ns-stats .label { color: #a3b2c4; }
 .night-scene .ns-house { font-size: 28px; color: #fff; }
@@ -1174,8 +1176,12 @@ button:disabled .kbd-hint { opacity: .5; }
 .detail.feature { container-type: inline-size; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 0; display: grid; gap: 0; min-width: 0; overflow: hidden; }
 .feature-stage { position: relative; background: #141a29; }
 .ft-hall .feature-stage { background: #26344a; }
-.feature-art { display: block; line-height: 0; }
-.feature-art svg { display: block; width: 100%; height: auto; }
+.feature-art { display: block; line-height: 0; overflow: hidden; }
+/* Whole screen pixels per scene pixel, so the marquee's letters all come out alike: the scene is 400 wide and cropped on
+   the right; 2× under 750 px, 3× under 1000, 4× beyond. */
+.feature-art svg { display: block; width: 800px; height: 180px; max-width: none; }
+@container (min-width: 750px) { .feature-art svg { width: 1200px; height: 270px; } }
+@container (min-width: 1000px) { .feature-art svg { width: 1600px; height: 360px; } }
 .feature-copy { display: grid; gap: 6px; align-content: center; padding: 6px 18px 18px; color: #f3ead8; }
 .feature-copy .label { color: #d8b878; margin: 0; }
 .feature-copy .event-title { color: #fff4de; font-size: clamp(32px, 4.4vw, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
@@ -1188,7 +1194,6 @@ button:disabled .kbd-hint { opacity: .5; }
   .ft-hall .feature-copy { background: linear-gradient(to right, rgba(29,39,53,0), rgba(29,39,53,.78) 34%, rgba(29,39,53,.9)); }
 }
 @container (max-width: 599px) {
-  .feature-art svg { height: 190px; }
   .feature-copy { margin-top: -20px; position: relative; background: linear-gradient(to bottom, rgba(16,21,31,0), #141a29 20px); padding-top: 22px; }
   .ft-hall .feature-copy { background: linear-gradient(to bottom, rgba(38,52,74,0), #26344a 20px); }
 }
