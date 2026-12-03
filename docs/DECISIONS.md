@@ -442,6 +442,44 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D150. Stipulations, falls and time-limit draws** (the designer, 2026-12-03, after D149). The game's pull is building a feud for three weeks and cashing it in at the month's big show, so the next feature enriches that payoff. The designer chose stipulations, falls and draws ahead of promos, managers, tag teams and the 1960s. Promos are the planned follow-up, for the build between big shows. This is BACKLOG items 6 (an advertised stipulation) and 14 (falls and draws before tag teams). The designer chose:
+- **The first set is five:** time-limit draws, two out of three falls, no disqualification / Texas death match, the steel cage, and loser leaves town. Mask vs. mask and hair matches follow once a mask is part of the wrestler, not just a ring-name style (`isMaskedRingName`).
+- **Big shows only:** a stipulation can be booked on the monthly big show and the December Classic, never on a loop night. A time-limit draw is a finish, not a stipulation, so any card can have one.
+- **Loser leaves town means away for a while:** the loser is unavailable for about three months. He then comes back with a return the crowd wants to see: a lift to his draw and to his first feud's heat for a few weeks.
+- **Overuse fades the lift:** each stipulation's lift to the draw and the stars fades if it ran recently in the territory, and recovers with time. The player can always book one; overdoing it just stops paying. There are no hard limits.
+
+*The plan.* Every number below is a starting point, to be set with the season harness before release.
+- **A time-limit draw** is a new finish, `draw`, booked at 20 minutes or more:
+  - nobody wins: the outcome's winner is null, with no Star Power transfer and no win bonus;
+  - it can't be a blowoff, and in a running feud it builds heat faster than any other finish (about ×1.25), because the crowd wants the rematch;
+  - in a title match the champion keeps the belt;
+  - it costs a little buzz, about as much as a dirty finish.
+- **Two out of three falls:** at least 20 minutes, stars about ×1.04, and a small lift to the match's draw (about +10%). It may end 1–1 on time, as a draw.
+- **No disqualification / Texas death match:** DQ isn't allowed as the finish. Stars about ×1.06 and draw about +12%. The injury chance for both wrestlers is ×1.5. As a blowoff it cashes in more of the feud's heat (the reset ×1.15).
+- **The steel cage:** no DQ. It has the biggest lifts: stars about ×1.08 and draw about +25%. The injury chance is ×1.5, and it's the strongest feud-ender (the reset ×1.3).
+- **Loser leaves town:**
+  - The loser must lose clean or dirty; DQ and draw aren't allowed. Draw about +30%, and the feud is fully settled.
+  - The loser is unavailable for about 12 weeks. His refusal stakes are ×1.5, so a proud wrestler may refuse to go.
+  - A champion can only be booked into one with the title on the line, and the winner takes the belt.
+  - The return: on coming back he has a draw lift and a heat head start in his first feud, both fading over a few weeks.
+- **What all five share:**
+  - **Promises:** an advertised stipulation raises what the card promises (O103), so a flat cage match hurts the town's reputation more than a flat ordinary match.
+  - **Substitutes:** a substitute drops the stipulation, as a substitute already drops the blowoff (D114). The promise is credited by the appeal ratio, as today.
+  - **Freshness:** each stipulation records when it last ran. Its lifts scale with that freshness, which recovers over a set number of weeks for each kind: the cage slowest, falls fastest.
+- **The booker:** the AI booker uses them sparingly. It books a stipulation only on a feud's blowoff at a big show, and prefers whichever is fresh, so handing a card to the booker isn't weaker than booking it yourself.
+- **Booking warnings:** two new ones, for a stale stipulation and for a loser-leaves-town match that would take away the player's planned December headliner.
+- **On the page:**
+  - In the builder, a big-show bout gets a Stipulation step (default None), whose options say what each costs and pays. The Finish options follow its rules; for example, DQ is disabled in a cage.
+  - The running order, the bar's receipt and the *Courier* bill the stipulation ("LOSER LEAVES TOWN").
+  - A wrestler who is away shows when he'll return.
+- **Compatibility:** the change is engine 0.22.0. A card without a stipulation or a draw resolves exactly as before. But the AI booker now uses stipulations, so the AI's runs change, and the calibration report and season harness are rerun. Old saves load: the new fields are optional, and a save from 0.21 is rebuilt by replaying its log.
+
+*The build*, in four steps:
+1. **The engine:** types, validation, outcomes, heat, the draw, the promise, injuries, the time away and the return, freshness, constants and tests.
+2. **The booker and the warnings:** with the harness calibrated on how often stipulations run and what they earn.
+3. **The page:** the builder step, the finish rules, the receipts, the *Courier*, the away list and the browser checks.
+4. **A Codex review packet.**
+
 **D149. A keyboard shortcut for Lock & next** (the designer, 2026-12-03, after Codex's review of D146). The card builder gets one discoverable shortcut, Ctrl+Enter (⌘+Return on a Mac), which presses Lock & next. The designer chose it over a single L key because it's the usual "submit this" chord, it works even while typing in the minutes field, and it can't be pressed by accident. The key is shown on the button itself. Drag reordering and one-key winner or finish choices stay deferred, as Codex advised.
 
 **D148. On a phone, the running order folds to one line** (the designer, 2026-12-03, after Codex's review of D146). Codex suggested it, and the designer agreed. On a phone the builder's running order folds to a single summary line, such as "Main event locked · 1 of 6", with a button that opens the whole card. On a desktop the running order stays beside the editor. The play style worth polishing first: book the main event, see it on the card, and hand off the rest.
