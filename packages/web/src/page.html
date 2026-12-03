@@ -1020,6 +1020,48 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
   .versus.face-off .fo-side .name { white-space: normal; }
   .versus.face-off > em { align-self: center; }
 }
+/* ---- standard sizes (D147), the lists and forms: the Matchups table keeps fixed columns and one row height, a
+   matchup's names take a two-line slot over its sides; in the Office every control fills the control column at one
+   height, every note sits in the note column, clamped, and every row is one height ---- */
+#matchups .sim-table { table-layout: fixed; width: 100%; }
+#matchups .sim-table td:first-child { min-width: 0; }
+#matchups .sim-table th, #matchups .sim-table td { padding-left: 6px; padding-right: 6px; }
+#matchups .mu-act { width: 78px; }
+#matchups .mu-stars { width: 96px; }
+#matchups .mu-heat { width: 96px; }
+#matchups .mu-feud { width: 100px; }
+#matchups .mu-fresh { width: 88px; }
+#matchups .mu-mins { width: 34px; }
+#matchups .sim-table tbody tr { height: 68px; }
+#matchups .sim-table td { white-space: nowrap; overflow: hidden; }
+#matchups .mu-who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#matchups .mu-who > :first-child { flex: none; }
+#matchups .mu-names { display: grid; grid-template-rows: 36px 17px; align-content: center; min-width: 0; line-height: 18px; }
+#matchups .mu-names > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; align-self: end; }
+#matchups .mu-names > .note { line-height: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#matchups .mu-feudline { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sim-tools input[type="search"] { height: 30px; min-height: 30px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.form-row { grid-template-columns: 170px 250px minmax(0, 1fr); min-height: 76px; box-sizing: border-box; }
+.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value { width: 100%; height: 36px; min-height: 36px; box-sizing: border-box; }
+.form-row > button, #talent-row #open-talent { justify-self: stretch; justify-content: center; }
+.form-value { display: block; min-width: 0; padding: 0 10px; line-height: 34px; border: 1px dashed var(--line-2); border-radius: 4px; background: var(--sunken); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.form-row > .help { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.4; }
+#talent-row #talent-summary { color: var(--ink-2); }
+@media (max-width: 640px) {
+  .form-row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+}
+@media (max-width: 600px) {
+  /* A phone's matchup card: faces and a two-line name slot over its sides, Book at the right, then one line of stars,
+     heat and feud; every card one height */
+  #matchups .sim-table tbody tr { height: 92px; grid-template-rows: 56px 18px; align-content: start; padding: 6px 0; box-sizing: border-box; }
+  #matchups td.mu-pair, #matchups td.mu-pair * { white-space: nowrap; }
+  #matchups td.mu-pair .mu-names > b { white-space: normal; overflow-wrap: normal; }
+  #matchups td.mu-stars, #matchups td.mu-heat { align-self: center; white-space: nowrap; overflow: visible; }
+  #matchups td.mu-feud { align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #matchups .sim-table tbody tr { column-gap: 10px; }
+  #matchups .sim-table td { width: auto; }
+  #matchups td.mu-act { overflow: visible; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
