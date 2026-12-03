@@ -144,6 +144,7 @@ Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures 
 ## 14. Falls and time-limit draws (D104, G3)
 
 Best-of-three falls and time-limit draws come before tag teams: simple multipliers on quality and draw that also absorb card time (with item 2, show time).
+- *Planned (D150, 2026-12-03):* time-limit draws, two out of three falls, no DQ / Texas death, the steel cage and loser leaves town, at big shows only (draws on any card), with a fading lift for overuse. Mask and hair matches follow once a mask is part of the wrestler.
 
 ## 15. Learn from organizational sims (D106, I3)
 
