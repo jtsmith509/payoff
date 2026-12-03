@@ -442,6 +442,25 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D143. Build 2's first cycle: a versioned draft and a division that lasts** (the designer, 2026-12-03, after Codex's review of `ed1a09c`, which made D142's step 1 ready to build). Each answer took Codex's recommendation.
+- *The six women in the pool:* curated slots with seeded variation. Each pool has a star-tier anchor and regular and prospect choices, with three faces and three heels, on the same tier cuts and charges as everyone. Who fills each slot varies by territory. A random-only draw left 36 of 200 pools without two of each alignment in Codex's control; a fixed cohort would be the same in every territory.
+- *New women prospects:* a fixed rhythm, one in week 5 and then one every six weeks (eight in year 1), through ordinary free agency: the school prospect's age and grade models, the allowance's charges, hiring and expiry. Who arrives is derived from the seed, the recipe and the absolute week, so a reload or delegation never rerolls it.
+- *Injury cover:* shown and recommended, not enforced. The draft shows the legal pairs by division and what one absence leaves (for example, "10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book one women's bout."). Alignment balance is a separate consideration. Any legal roster can start.
+- *Codex's cycle 1, in order:*
+  1. **A recipe that replays:**
+     - a booking division on the persistent character for the new recipe; older records resolve to the men's division without rewriting saved data, and eligibility never reads names;
+     - original billed names for the women, reserved against the territory's billed-name history, including archived unsigned prospects' ring names (today's arrival check misses those);
+     - recipe v3: on rebuild, `SANDBOX.start` selects the saved recipe before generating the pool; `createDraftWorld` and the draft button keep the actual version, not the latest;
+     - v3's canonical fingerprint takes stable IDs, division, billed identities, the starting configuration, and the warm-up and prospect recipe versions, with a defined numeric precision and a fixture pinned across Node and Chromium (Codex saw v2 fingerprints differ between them for one old seed). v1 and v2 hashes stay as recorded.
+  2. **The cohort and the default draft:** 22 men and 6 women in the 28. The alignment allocator runs by division. The mixed Booker's picks weigh division, alignment and cost; for example 4 women (1 star, 2 regulars, 1 prospect, $11,000) and 10 men (2 stars, 3 regulars, 5 prospects, $22,500), $33,500 of the $35,000.
+  3. **A warm-up for both divisions:** a fixed reference roster of 10 men and 4 women, balanced by alignment within each division and chosen before the player drafts. Legal pairs are ranked by the existing model, opening Star Power uses the common formula, and the warm-up's substitutes are filtered by division in this cycle.
+  4. **Replenishment:** the prospect stream above.
+- *The mixed setup is gated:* available for development and review in cycle 1, and opened to ordinary play once cycle 2 enforces legal pairings and substitutions.
+- *Cycle 1's sign-off:*
+  - **Correctness:** zero legacy replay and fingerprint mismatches, zero identity or billed-name collisions, legal warm-up results, deterministic arrivals, and an affordable default in every sampled pool.
+  - **Draft harness columns:** tier and alignment by division, viable draft cost, allowance remaining, legal pairs and injury cover, warm-up results, opening Star Power by division, and prospect availability. The legacy economy regression keeps running.
+  - **Waiting for cycles 2 and 3:** mixed-season cash, folds, emergency cards, title eligibility, and delegated main-event and blowoff rates. Today's live booker and replacement paths can't establish them yet.
+
 **D142. Build 2's plan, and its three open questions** (the designer, 2026-12-02, after Codex's review of `e2bc0b8`, which turned D141 into a plan of three review cycles). Each answer took Codex's recommendation.
 - *The draft steers toward four women:* any legal roster is allowed, but the draft recommends four women and warns below that. It shows how many legal bouts the roster can make, and its injury cover.
 - *Replacements:* in the mixed setup, a small deterministic stream of women prospects arrives through ordinary free agency, so the division recovers by normal hiring when undrafted talent leaves or injuries thin it.
@@ -2700,3 +2719,18 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Tests:*
   - **Unit:** the save list's `paperDue` (finished and the last paper only); a title change's clipping in its own week's report and in no other, with no item shown twice across the year; the legacy DQ line for a loop-night meeting.
   - **Browser, new check 60:** an upgrade keeps the confirmed Office and says so; a finished run with its final paper unread is offered on the title, opens on the paper, and has no Ticket price link; a Saturday crowning's clipping is in that week's paper and once in the next morning's Inbox.
+
+**I166. Codex's review of the R13 fixes (on `ed1a09c`), fixed.** Codex's verdict: ready for testers after one Inbox fix. It found no P1. It confirmed that R13's upgrade, final paper, clipping, DQ line, Most improved and Ticket price fixes hold, and that 728 tick hashes match `e2bc0b8`. The simulation is unchanged (engine 0.19.2).
+- *P2. The new report window could drop mail.* R13's window took a week's mail as what arrived during it and the next morning, leaving anything dated to the week's own start to the week before. That held for a Saturday's clipping, already on the desk, but not for a booker's finding the week itself creates and dates to its start: no report took it. A report now also owns mail dated to its week's start that wasn't on the desk before the week ran (`ownsMail`, with the inbox before the tick).
+  - **Older reports:** one made before 0.19.2's window change left a Saturday's clipping for the next week, whose report doesn't take it, so it showed once and then vanished. The paper and the Inbox now show, with the week it belongs to, any item the world still holds that no report kept (`mailOf`). Each item shows once.
+- *P3. An upgrade lost credit for the owner's edits.* The owner's own bouts on an approved card that comes through a rebuild stay his (`Save.mine`, for bout IDs still on the card), so the result still says "Your loop main event".
+- *P3. Stale answers and damaged builds on an upgrade:*
+  - **Stale answers:** an answer is kept only if the week reaches its decision with the answers in hand. An answer to a refusal that never comes up is dropped, so the receipt no longer shows it. One made after an answer that's turned away depends on it, so it's dropped too and named for the player to make again.
+  - **Damaged builds:** the card build and the unsaved edit are checked as a load checks them (`checkBuild`). A damaged build is dropped with the usual notice; it no longer fails the whole rebuild. Neither is kept when an earlier decision must be made again.
+- *From the play notes:* a run that ends in the first week while the guide is on now shows its last paper before the finale, and the guide ends with it.
+- *D143:* the designer's three answers for build 2's first cycle, with Codex's plan and sign-off.
+- *Tests:*
+  - **Unit:** `ownsMail`, covering a weeknight's mail, a Saturday's next-morning clipping, mail on the desk before the week, a finding dated to the week's start, and an older report without the before-set.
+  - **Browser, new check 61:**
+    - an upgrade on an approved card with the owner's edited winner, a stale refusal answer and a damaged build: it rebuilds, drops the two, keeps the owner's bout, and the result says "Your loop main event";
+    - a report missing its Saturday clipping, as an older one would: the clipping is on its paper and once in the Inbox, before and after the next week runs.

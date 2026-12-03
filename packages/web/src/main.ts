@@ -12,10 +12,11 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
+  DEFAULT_HOOKS, recoveryKey, refusalKey, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
-import { directory, nameIn, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Draft, type SavedBuild, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
+import { checkBuild, checkSave, COMPATIBLE_ENGINES, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -617,6 +618,8 @@ function pinsChanged(g: Save): Pick<WeekLog, 'plans' | 'scripts'> {
   };
 }
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
+/** The decisions this week's answers cover, by key: the Office, the cards, and each refusal and broken-finish answer. */
+const answerKeys = (a: WeekAnswers): string[] => [...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
 function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
   if (key === 'owner') { const { owner: _o, ...rest } = a; return rest; }
   if (key === 'cards') { const { cards: _c, ...rest } = a; return rest; }
@@ -629,7 +632,7 @@ function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
  * then each logged week replayed with the decisions the player made. A decision this version refuses (a wrestler gone, a
  * card that no longer validates) falls back to the office's or the booker's choice; the count goes into `rebuilt`.
  */
-function rebuildSave(raw: Record<string, unknown>): Save | string {
+function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped }) | string {
   const w = raw.world as { identity: { seed: number } };
   const log = raw.log as WeekLog[];
   const was = game;
@@ -675,18 +678,41 @@ function rebuildSave(raw: Record<string, unknown>): Save | string {
     let answers: WeekAnswers = {};
     if (!game.verdict && raw.answersWeek === thisWeek && raw.answers && typeof raw.answers === 'object') {
       answers = structuredClone(raw.answers) as WeekAnswers;
+      // Which decisions the week reaches with these answers (Codex R14): an answer to a refusal or a broken finish that
+      // never comes up is stale, and one made after an answer that's turned away depends on it, so neither is kept.
+      const reached = new Set<string>();
+      const tracking: SimHooks = {
+        ...DEFAULT_HOOKS,
+        ownerDecisions: (i) => { reached.add('owner'); return DEFAULT_HOOKS.ownerDecisions(i); },
+        bookCards: (i) => { reached.add('cards'); return DEFAULT_HOOKS.bookCards(i); },
+        refusalResponse: (i) => { reached.add(refusalKey(i.situation)); return DEFAULT_HOOKS.refusalResponse(i); },
+        recoveryDecision: (i) => { reached.add(recoveryKey(i.incident)); return DEFAULT_HOOKS.recoveryDecision(i); },
+      };
       for (let k = 0; k < 12; k++) {
-        const st = stepWeek(game.world, C, answers);
+        reached.clear();
+        const st = stepWeek(game.world, C, answers, tracking);
         if (st.kind === 'invalid') { reentry.push(st.key); answers = dropAnswer(answers, st.key); continue; }
-        if (st.kind === 'error') { reentry.push(...Object.keys(answers)); answers = {}; }
+        if (st.kind === 'error') { reentry.push(...answerKeys(answers)); answers = {}; reached.clear(); }
         break;
       }
+      for (const key of answerKeys(answers)) {
+        if (reached.has(key)) continue;
+        answers = dropAnswer(answers, key);
+        // Owed again because an earlier answer changed, not because it never came up.
+        if (reentry.length) reentry.push(key);
+      }
     }
-    // What came through: the Office and cards answers, and each refusal or broken-finish answer (not an emptied map).
-    const kept = Number(!!answers.owner) + Number(!!answers.cards) + Object.keys(answers.refusals ?? {}).length + Object.keys(answers.recoveries ?? {}).length;
-    const draft = raw.draft && typeof raw.draft === 'object' && (raw.draft as { week?: unknown }).week === thisWeek ? { draft: raw.draft as Draft } : {};
-    const build = raw.build && typeof raw.build === 'object' && (raw.build as { week?: unknown }).week === thisWeek ? { build: raw.build as SavedBuild } : {};
-    const out: Save = { ...game, ...seen, ...due, answers, answersWeek: thisWeek, ...draft, ...build, rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry } : {}) } };
+    const kept = answerKeys(answers).length;
+    // The unsaved edit and the card being built, checked as a load checks them (Codex R14); both wait if anything before them must be made again.
+    const draft = !reentry.length && raw.draft && typeof raw.draft === 'object' && typeof (raw.draft as { key?: unknown }).key === 'string' && (raw.draft as { week?: unknown }).week === thisWeek ? { draft: raw.draft as Draft } : {};
+    const built = reentry.length ? { damaged: false } : checkBuild(raw.build, thisWeek);
+    const build = built.build ? { build: built.build } : {};
+    // The owner's own bouts on an approved card that came through (Codex R14), so the week's result still credits them.
+    const rawMine = raw.mine as { week?: unknown; ids?: unknown } | undefined;
+    const onCard = new Set([...(answers.cards?.loop.matches ?? []), ...(answers.cards?.big?.matches ?? [])].map((m) => m.id));
+    const mineIds = rawMine?.week === thisWeek && Array.isArray(rawMine.ids) ? rawMine.ids.filter((x): x is string => typeof x === 'string' && onCard.has(x)) : [];
+    const mine = mineIds.length ? { mine: { week: thisWeek, ids: mineIds } } : {};
+    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...(built.damaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, build: true } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -1159,7 +1185,9 @@ function commitWeek(result: TickResult): void {
   if (planStops(result)) { afterChange(); focusAfter = 'plan-ask'; save(); render(); return; }
   planAck = null;
   applyWeek(result);
-  // The week's results come first, the morning after (D140); the first-week guide shows its own result instead.
+  // The week's results come first, the morning after (D140); the first-week guide shows its own result instead, unless
+  // the run ended that week: then the guide is over and the last paper leads to the finale (Codex R14).
+  if (game.verdict && game.guide) { delete game.guide; setFlag(GUIDE_KEY); }
   if (!game.guide) game.resultsDue = game.reports.at(-1)!.week;
   resultsOpen = false;
   if (game.resultsDue !== undefined) focusAfter = 'results-title';
@@ -2563,13 +2591,22 @@ const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office
 /** A clipping's photo of its subjects, for a sports-page item (D124). */
 const clipPhoto = (it: { id?: string; channel?: string; subjects?: readonly string[] }) => it.channel === 'sports_page' && it.subjects && it.subjects.length >= 2
   ? raw(clippingPhotoSvg(it.id ?? it.subjects.join('|'), it.subjects.slice(0, 2).map((s) => ({ id: s, ...portraitOpts(s) }))), 'clip-photo-wrap') : null;
+/**
+ * A week's mail as the page shows it: its report's items, and any item the world still holds that this week owns but
+ * no report kept (Codex R14). A report made before 0.19.2's window change left a Saturday's clipping for the next week,
+ * whose report, made after it, doesn't take it; the world still has it, so it's shown with the week it belongs to.
+ */
+function mailOf(r: WeekReport): WeekReport['items'] {
+  const g = game!;
+  const inReports = new Set(g.reports.flatMap((x) => x.items.map((it) => it.id)).filter((x): x is string => !!x));
+  const extra = g.world.inbox.filter((it) => !inReports.has(it.id) && ownsMail(it, r.week) && RENDERED_CLAIMS.includes(it.claim))
+    .map((it) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(g.world)) }));
+  return extra.length ? [...r.items, ...extra] : r.items;
+}
 function inboxFile(): HTMLElement {
-  const shown = game!.reports.slice(-3).reverse().flatMap((r) => r.items);
-  // This morning's mail that a report from an older version left for next week (Codex R13), then the reports', each once.
-  const morning = game!.world.inbox.filter((it) => it.deliveredWeek === game!.world.week + 1 && it.deliveredPhase === 'start_of_week' && RENDERED_CLAIMS.includes(it.claim))
-    .map((it) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(game!.world)) }));
+  // The last three weeks' mail, newest first, each item once.
   const seenIds = new Set<string>();
-  const items = [...morning, ...shown].filter((it) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
+  const items = game!.reports.slice(-3).reverse().flatMap((r) => mailOf(r)).filter((it) => !it.id || (!seenIds.has(it.id) && !!seenIds.add(it.id)));
   return items.length ? h('div', { class: 'list' }, items.map((it) => h('div', { class: `item clip ${it.channel ?? ''}`, id: it.id ? `inbox-${it.id}` : undefined, tabindex: -1 }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel ?? ''] ?? 'memo', 13), it.masthead), clipPhoto(it), h('b', {}, it.headline), h('p', { class: 'note' }, it.body))))
     : h('p', { class: 'note' }, game!.reports.length ? 'Nothing new in the last three weeks. Papers, memos and calls arrive here as the weeks run.' : 'Nothing on your desk yet. Papers, memos and calls arrive here as the weeks run.');
 }
@@ -4811,7 +4848,7 @@ function frontPage(r: WeekReport, next: HTMLElement): HTMLElement {
   const home = game!.world.towns[0]?.name ?? 'Harbor City';
   const cal = calendarWeek(r.week);
   const big = r.nights.find((n) => n.kind !== 'loop');
-  const papers = r.items.filter((it) => it.channel === 'sports_page');
+  const papers = mailOf(r).filter((it) => it.channel === 'sports_page');
   const net = r.cashAfter - r.cashBefore;
   return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
     h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${cal.monthName}, year ${cal.year}, week ${cal.weekOfYear} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
@@ -4851,7 +4888,7 @@ function continueFromResults(): void {
 }
 /** The week's results screen (D140): the front page, then the office's review, the night-by-night report and the money. */
 function resultsScreen(r: WeekReport): HTMLElement {
-  const memos = r.items.filter((it) => it.channel !== 'sports_page').length;
+  const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
   const go = (id: string) => h('button', { class: 'primary', id, onclick: continueFromResults }, continueLabel(r), ic('forward'));
   const foot = (id: string) => h('div', { class: 'row results-foot' }, go(id),
     h('button', { class: 'link', onclick: () => openFile('books') }, 'Open the Books'),

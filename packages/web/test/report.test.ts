@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { criticStars, matchLine, nameIn, weekReport } from '../src/report';
+import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { criticStars, matchLine, nameIn, ownsMail, weekReport } from '../src/report';
 
 const C = loadPinnedConstants();
 const { world: start } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
@@ -48,6 +48,22 @@ describe('the week\'s report', () => {
     const r = play(start, DEFAULT_HOOKS, (p) => ({ ...p, hire: id, release: null }));
     expect(nameIn(r.world, id)).not.toBe(id);
     expect(weekReport(start, r).nights.length).toBeGreaterThan(0);
+  });
+
+  it('owns the mail of its week: during it, the next morning, and what it dated to its own start (Codex R13, R14)', () => {
+    const at = (id: string, deliveredWeek: number, deliveredPhase: InboxItem['deliveredPhase']) => ({ id, deliveredWeek, deliveredPhase, deliveredDay: deliveredPhase === 'night' ? 'Tue' : null }) as unknown as InboxItem;
+    const had = new Set(['old-morning']);
+    // a Tuesday clipping, and a Saturday's on the next morning's desk
+    expect(ownsMail(at('tue', 8, 'night'), 8, had)).toBe(true);
+    expect(ownsMail(at('sat', 9, 'start_of_week'), 8, had)).toBe(true);
+    // on the desk before the week ran: the week before's
+    expect(ownsMail(at('old-morning', 8, 'start_of_week'), 8, had)).toBe(false);
+    // a booker's finding the week itself dated to its start: this week's
+    expect(ownsMail(at('finding', 8, 'start_of_week'), 8, had)).toBe(true);
+    // without the before-set (an older report), a start-of-week item counts as the week before's
+    expect(ownsMail(at('finding', 8, 'start_of_week'), 8)).toBe(false);
+    expect(ownsMail(at('finding', 8, 'start_of_week'), 7)).toBe(true);
+    expect(ownsMail(at('later', 9, 'night'), 8, had)).toBe(false);
   });
 
   it('lists shows cancelled for want of wrestlers', () => {

@@ -119,7 +119,7 @@ function slotOk(s: unknown): boolean {
  * A saved build for `week` (I120, I121): whole cards are kept, a damaged one is dropped and reported. JSON turns an
  * invalid typed length (NaN) into null; it comes back as NaN, with the text that was typed.
  */
-function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: boolean } {
+export function checkBuild(b: unknown, week: number): { build?: SavedBuild; damaged: boolean } {
   if (!isObj(b) || b.week !== week) return { damaged: false };
   let damaged = false;
   const card = (c: unknown): SavedBuildCard | undefined => {
