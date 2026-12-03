@@ -288,3 +288,7 @@ When a territory's kayfabe drops low enough, a new kind of outlet emerges: a dir
 
 ## 34. Gendered copy for the women's division (raised 2026-12-03, build 2 cycle 1)
 The page says "he", "his" and "each man's" throughout: potential ("near his peak"), the talent and feud views, the paper's stories and the booker's advice. A mixed run (D143) needs the right pronoun from the wrestler's division wherever a wrestler is described. Cycle 1's draft note says "wrestler" in a mixed pool; the rest belongs with cycle 2, before the mixed setup opens to ordinary play.
+- *Status:* done (I169): one pronoun helper in the engine, by division; the men's text is unchanged.
+
+## 35. A small promotion record book (raised 2026-12-03, D145)
+Built alongside D145's feature cycles, as a first slice of items 9 and 32. The owner names the promotion. The record keeps title lineage, the major shows, and who came in, who left and why. Year 2 should remind the player which decisions made their territory distinctive.

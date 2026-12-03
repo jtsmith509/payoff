@@ -1,6 +1,7 @@
 import type { Constants } from '@payoff/constants';
 import { reliabilityBelief, type Incident, type RefusalSituation } from './backstage';
 import type { RecoveryPlan, RefusalResponse } from '../sim/refusal';
+import { pronouns, type Division } from '../model/types';
 
 /**
  * The booker's advice to a player owner (D114, I111, I114): an attributed opinion with a reason, built only from what the
@@ -23,23 +24,24 @@ const CHEAP_PAYOFF_SHARE = 0.1;
 /** Below this belief that he's reliable, the booker would sit him down; above `TRUST`, he'd let it go. */
 const DOUBT = 0.4, TRUST = 0.6;
 
-export function bookerRefusalAdvice(s: RefusalSituation, _c: Constants): RefusalAdvice {
+export function bookerRefusalAdvice(s: RefusalSituation, _c: Constants, division?: Division): RefusalAdvice {
   const band = s.reliability;
-  if (s.payoffCost <= CHEAP_PAYOFF_SHARE * s.expectedGate) return { suggests: 'pay', reason: 'Pay him. It\'s small money next to what this card draws, and it almost always settles it.' };
-  if (s.cardKind === 'tentpole' && band !== 'reliable') return { suggests: 'change_finish', reason: 'Not at the tentpole. Change the finish; we can\'t risk him crossing us in front of a full house.' };
-  if (band === 'trouble') return { suggests: 'change_finish', reason: 'His record says he may well mean it. I\'d change the finish rather than find out in the ring.' };
-  if (band === 'reliable') return { suggests: 'call_bluff', reason: 'He\'s always done business before. I\'d call his bluff.' };
-  return { suggests: 'threaten', reason: 'He\'s had his moments. Lean on him; he\'ll likely fold if you push.' };
+  const p = pronouns(division); // the refuser's words (backlog 34): the men's read as they always have
+  if (s.payoffCost <= CHEAP_PAYOFF_SHARE * s.expectedGate) return { suggests: 'pay', reason: `Pay ${p.him}. It's small money next to what this card draws, and it almost always settles it.` };
+  if (s.cardKind === 'tentpole' && band !== 'reliable') return { suggests: 'change_finish', reason: `Not at the tentpole. Change the finish; we can't risk ${p.him} crossing us in front of a full house.` };
+  if (band === 'trouble') return { suggests: 'change_finish', reason: `${p.His} record says ${p.he} may well mean it. I'd change the finish rather than find out in the ring.` };
+  if (band === 'reliable') return { suggests: 'call_bluff', reason: `${p.He}'s always done business before. I'd call ${p.his} bluff.` };
+  return { suggests: 'threaten', reason: `${p.He}'s had ${p.his} moments. Lean on ${p.him}; ${p.he}'ll likely fold if you push.` };
 }
 
 /** What each source says about one offender: for him (reliable) or against him. */
-function sources(i: Incident, o: string): { forHim: string[]; against: string[] } {
+function sources(i: Incident, o: string, his: string): { forHim: string[]; against: string[] } {
   const forHim: string[] = [], against: string[] = [];
   const add = (side: 'reliable' | 'unreliable' | 'trouble' | 'doubts' | undefined, label: string) => {
     if (side === 'reliable') forHim.push(label);
     else if (side === 'unreliable' || side === 'trouble') against.push(label);
   };
-  add(i.reliability[o], 'his record');
+  add(i.reliability[o], `${his} record`);
   add(i.accounts[o], 'the other office');
   add(i.findings[o], 'what I found');
   return { forHim, against };
@@ -62,15 +64,16 @@ function actionFor(beliefs: readonly number[], i: Incident): Action {
  * trouble for all of them. In a mixed case he recommends the town remedy and says whose evidence differs. He suggests
  * looking into it only when a finding could change what he'd recommend.
  */
-export function bookerRecoveryAdvice(i: Incident, c: Constants, nameOf: (id: string) => string = (id) => id): RecoveryAdvice {
+export function bookerRecoveryAdvice(i: Incident, c: Constants, nameOf: (id: string) => string = (id) => id, divisionOf: (id: string) => Division | undefined = () => undefined): RecoveryAdvice {
   const none: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
   const bigTown = i.townPopulation >= i.loopMedianPopulation;
   if (i.offenders.length === 0) return { plan: { ...none, makeItRight: true }, reason: 'There\'s nobody left to answer for it. Square things with the town so they come back.' };
   const many = i.offenders.length > 1;
   // Per offender: the owner's belief that he's reliable, from his record and each report weighed by its source (O95).
-  const per = i.offenders.map((o) => ({ o, belief: reliabilityBelief(o, i, c), ...sources(i, o) }));
+  const per = i.offenders.map((o) => ({ o, belief: reliabilityBelief(o, i, c), ...sources(i, o, pronouns(divisionOf(o)).his) }));
+  const one = pronouns(divisionOf(i.offenders[0]!)); // the lone offender's words, when there is one (backlog 34)
   const conflicted = per.filter((x) => x.forHim.length > 0 && x.against.length > 0);
-  const on = (o: string) => (many ? `On ${nameOf(o)}` : 'On him');
+  const on = (o: string) => (many ? `On ${nameOf(o)}` : `On ${one.him}`);
   const split = conflicted.map((x) => `${on(x.o)}, ${listed(x.against)} ${verb(x.against)} to it being deliberate; ${listed(x.forHim)} ${verb(x.forHim)} the other way. `).join('');
   const action = actionFor(per.map((x) => x.belief), i);
   // Wait for a finding only when one could change the recommendation: for some offender with no finding yet, a
@@ -83,8 +86,8 @@ export function bookerRecoveryAdvice(i: Incident, c: Constants, nameOf: (id: str
   if (action === 'suspend') {
     const sure = per.every((x) => x.belief < 0.2);
     const weeks = Math.min(i.legal.suspendWeeks![1], Math.max(i.legal.suspendWeeks![0], sure ? 6 : 4));
-    const who = many ? 'them all' : 'him';
-    return { plan: { ...none, suspendWeeks: weeks, makeItRight: bigTown }, reason: `${split}${sure ? `Everything we have makes it likely ${many ? 'they' : 'he'} did it on purpose. ` : 'On balance, it looks deliberate. '}Sit ${who} down for ${weeks} weeks${bigTown ? ', and make it right with the town; it\'s too big to lose' : ''}.` };
+    const who = many ? 'them all' : one.him;
+    return { plan: { ...none, suspendWeeks: weeks, makeItRight: bigTown }, reason: `${split}${sure ? `Everything we have makes it likely ${many ? 'they' : one.he} did it on purpose. ` : 'On balance, it looks deliberate. '}Sit ${who} down for ${weeks} weeks${bigTown ? ', and make it right with the town; it\'s too big to lose' : ''}.` };
   }
   if (action === 'story') return { plan: { ...none, storyAngle: true }, reason: `${split}It most likely was a one-off. We can sell it as part of the feud and make money on it.` };
   // Mixed: some look deliberate and some don't; a suspension would sit them all down (I116).

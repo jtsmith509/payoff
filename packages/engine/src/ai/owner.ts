@@ -1,6 +1,7 @@
 import type { Constants } from '@payoff/constants';
 import { toCents, type Cents } from '../core/money';
-import type { OwnerArchetype, ShowRecord, WeekRecord } from '../model/types';
+import type { Division, OwnerArchetype, ShowRecord, WeekRecord } from '../model/types';
+import { DIVISION_DEPTH, legalPairCount } from '../sim/card';
 import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
 import { calendarWeek, type CalendarWeek } from '../sim/calendar';
@@ -189,7 +190,15 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
   const forecast = view.cash + 4 * mean(recent.map(recurringNet));
   const active = view.roster.filter((r) => r.status === 'active');
   const losing = mean(recent.map(recurringNet)) < 0;
-  const bestProspect = () => [...view.pool].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0]!;
+  const best = (xs: readonly OwnerRosterEntry[]) => [...xs].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0];
+  // In a mixed world (D144): a division below DIVISION_DEPTH on the roster is short, thinnest first. When he hires, a
+  // short division's best prospect comes first; and he may hire one to restore cover when he can afford it.
+  const mixed = view.roster.some((r) => r.division !== undefined);
+  const div = (r: OwnerRosterEntry): Division => r.division ?? 'men';
+  const depth = (d: Division) => view.roster.filter((r) => div(r) === d).length;
+  const short = mixed ? (['men', 'women'] as const).filter((d) => depth(d) < DIVISION_DEPTH).sort((x, y) => depth(x) - depth(y)) : [];
+  const shortHire = short.map((d) => best(view.pool.filter((p) => div(p) === d))).find((p) => p !== undefined);
+  const bestProspect = () => (shortHire ?? best(view.pool)!);
   // The floor [overrides O101, O104, D112]: below the hard floor he always hires, whatever it costs him; up to the soft
   // floor he hires only if he isn't losing money or has the runway.
   const runway = view.cash >= c.FLOOR_RUNWAY_WEEKS * mean(recent.map(recurringOutflow));
@@ -197,12 +206,19 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
     return { ticketPrice, release: null, hire: bestProspect().id };
   }
   if (view.cash < buffer && losing && active.length > Math.max(2 * c.MIN_CARD_MATCHES, c.ROSTER_FLOOR)) {
-    const worst = valuePerCost(view).sort((x, y) => x.vpc - y.vpc || (x.id < y.id ? -1 : 1))[0];
+    // In a mixed world he never releases from a division at or below its depth, nor below a full card of legal pairs.
+    const keeps = (id: string) => {
+      if (!mixed) return true;
+      const r = view.roster.find((x) => x.id === id)!;
+      if (depth(div(r)) <= DIVISION_DEPTH) return false;
+      return legalPairCount(active.filter((x) => x.id !== id).map(div)) >= c.MIN_CARD_MATCHES;
+    };
+    const worst = valuePerCost(view).filter((x) => keeps(x.id)).sort((x, y) => x.vpc - y.vpc || (x.id < y.id ? -1 : 1))[0];
     return { ticketPrice, release: worst?.id ?? null, hire: null };
   }
+  if (shortHire && forecast > buffer) return { ticketPrice, release: null, hire: shortHire.id };
   if (active.length < rosterTarget(view.archetype, c) && forecast > buffer && view.pool.length > 0) {
-    const best = [...view.pool].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0]!;
-    return { ticketPrice, release: null, hire: best.id };
+    return { ticketPrice, release: null, hire: bestProspect().id };
   }
   return { ticketPrice, release: null, hire: null };
 }

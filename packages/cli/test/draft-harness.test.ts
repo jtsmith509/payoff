@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { gates, renderDraftReport, runSeed, type DraftRun } from '../src/draft-harness';
+import { gates, renderDraftReport, renderMixedSeason, runMixedSeed, runSeed, type DraftRun } from '../src/draft-harness';
 
 const C = loadPinnedConstants();
 
@@ -23,5 +23,16 @@ describe('the draft harness', () => {
     const bad = gates([run('booker', { folded: true }), run('booker', { closingCash: 50_000, lowestCash: 10_000, prestige: 500 }), run('stock', { prestige: 700 })]);
     expect(bad.map((g) => g.pass)).toEqual([false, false, false, false]);
     expect(renderDraftReport(ok, [1])).toMatch(/\| Folds \| at most 2% \| 0\.0% \| pass \|/);
+  });
+  it('plays a mixed season legally and reports it (D144)', () => {
+    const r = runMixedSeed(1001, C);
+    expect(runMixedSeed(1001, C)).toEqual(r);
+    expect([r.illegalCommitted, r.illegalRun, r.titleIneligible]).toEqual([0, 0, 0]);
+    expect(r.womenLow).toBeGreaterThanOrEqual(2);
+    expect(r.womenWeeks).toBeGreaterThan(0);
+    const md = renderMixedSeason([r], new Map([[1001, r.prestige]]));
+    expect(md).toMatch(/\| Bouts run across divisions \(after substitutions\) \| none \| 0 \| pass \|/);
+    expect(md).toMatch(/Median Prestige against the paired stock run \| at least 90% \| 100% \| pass/);
+    expect(md).toMatch(/D145's test/);
   });
 });

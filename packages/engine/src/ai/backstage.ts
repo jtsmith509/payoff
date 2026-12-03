@@ -85,6 +85,8 @@ export interface Incident {
   readonly activeOffenders: number;
   /** What he may do in this request (Codex 0.7.0 review): checked by `checkRecoveryPlan` before the week runs. */
   readonly legal: RecoveryLegal;
+  /** The wronged opponent is in another division from an offender (D144): no story angle between them. */
+  readonly divided?: true;
 }
 
 /** The actions open to the owner on one request. Making it right (or declining) is always open. */
@@ -96,9 +98,9 @@ export interface RecoveryLegal {
   readonly verify: boolean;
 }
 
-export function recoveryLegal(i: Pick<Incident, 'offenders' | 'victim' | 'canVerify'>, c: Constants): RecoveryLegal {
+export function recoveryLegal(i: Pick<Incident, 'offenders' | 'victim' | 'canVerify'> & { readonly divided?: boolean }, c: Constants): RecoveryLegal {
   const personnel = i.offenders.length > 0;
-  return { fire: personnel, suspendWeeks: personnel ? [c.SUSPENSION_WEEKS_MIN, c.SUSPENSION_WEEKS_MAX] : null, storyAngle: personnel && i.victim !== null, verify: i.canVerify };
+  return { fire: personnel, suspendWeeks: personnel ? [c.SUSPENSION_WEEKS_MIN, c.SUSPENSION_WEEKS_MAX] : null, storyAngle: personnel && i.victim !== null && !i.divided, verify: i.canVerify };
 }
 
 /** Why a plan isn't allowed on this request, or null if it is (Codex 0.7.0 review: reject before rerunning the week). */
@@ -169,7 +171,7 @@ function findingDecides(i: Incident, c: Constants): boolean {
 export function recoveryPolicy(archetype: OwnerArchetype, i: Incident, c: Constants): RecoveryPlan {
   const sideline = i.available - i.activeOffenders >= 2 * c.MIN_CARD_MATCHES;
   const weeks = (n: number) => Math.min(c.SUSPENSION_WEEKS_MAX, Math.max(c.SUSPENSION_WEEKS_MIN, n));
-  const angle = i.victim !== null && i.offenders.length > 0;
+  const angle = i.victim !== null && i.offenders.length > 0 && !i.divided;
   const none: RecoveryPlan = { storyAngle: false, suspendWeeks: 0, makeItRight: false, fire: false };
   const personnel = i.offenders.length > 0;
   switch (archetype) {

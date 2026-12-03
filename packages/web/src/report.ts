@@ -2,7 +2,7 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { calendarWeek, deliveredByStartOf, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { calendarWeek, deliveredByStartOf, divisionOf, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 import { titleLine } from './title';
 
@@ -45,7 +45,8 @@ export const weekLabel = (week: number): string => {
   const cal = calendarWeek(week);
   return `Year ${cal.year} · ${cal.monthName}, week ${cal.weekOfMonth}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
 };
-export const directory = (w: World): Directory => ({ townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office });
+/** What the inbox's prose needs from the world; a mixed world gives each wrestler's division for the pronouns (backlog 34). */
+export const directory = (w: World): Directory => ({ townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office, ...(w.divisions ? { divisionOf: (id: string) => divisionOf(w.characters[id]) } : {}) });
 
 /**
  * The ringside critic's estimate (D99 B4): the official rating plus his error, to the quarter star, clamped to 0–5. The

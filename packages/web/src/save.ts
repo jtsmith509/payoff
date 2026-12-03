@@ -71,7 +71,7 @@ export interface SaveIdentity {
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
  * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2', '0.20.0']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143); 0.20.1 bills mixed pools' women differently and changes nothing else, and a mixed save is development-only either way (I168)
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2', '0.20.0', '0.20.1']; // 0.21.0 keeps bouts within a division and changes no one-division run, so 0.20.1's saves load as they are; a mixed save from before it is restarted from its draft instead (D144); 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143); 0.20.1 bills mixed pools' women differently and changes nothing else, and a mixed save is development-only either way (I168)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -263,14 +263,20 @@ export interface SaveInfo {
   /**
    * Loads as it is (same version and rules); can be rebuilt by replaying its complete log; made by an older version
    * without a complete log; made by a newer version; damaged (including a file that isn't a Payoff save at all); or a
-   * development save of the mixed divisions on a page without that setup (D144).
+   * development save of the mixed divisions on a page without that setup (D144); or a mixed save played under the first
+   * mixed rules, which restarts from its draft (D144).
    */
-  status: 'ok' | 'rebuild' | 'old' | 'newer' | 'damaged' | 'dev';
+  status: 'ok' | 'rebuild' | 'old' | 'newer' | 'damaged' | 'dev' | 'redraft';
   reason?: string;
 }
 /** A save of the mixed divisions (D143): drafted from recipe 3, or a world with divisions. */
 export const isMixedSave = (r: Record<string, unknown>): boolean => (isObj(r.drafted) && r.drafted.poolVersion === 3) || (isObj(r.world) && r.world.divisions !== undefined);
-export const MIXED_DEV_REASON = 'it\'s a development save of the mixed divisions, which plays only in the development setup (open the page with ?mixed) until bouts keep within a division. You can still export it';
+export const MIXED_DEV_REASON = 'it\'s a development save of the mixed divisions, which plays only in the development setup (open the page with ?mixed). You can still export it';
+/** The first engine whose mixed runs keep bouts within a division (D144). A mixed save from before it restarts from its draft. */
+export const MIXED_RULES_ENGINE = '0.21.0';
+export const MIXED_REDRAFT_REASON = 'it was played under the first mixed rules, when bouts could cross divisions. Restart from the same draft to play it under the current rules. You can still export it';
+/** The draft a save was started from, when it has a valid one (for a restart from the same draft). */
+export const draftedOf = (raw: unknown): Drafted | null => (isObj(raw) && validDrafted(raw.drafted) ? raw.drafted : null);
 export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number) => { year: number; weekOfYear: number }): SaveInfo {
   const r = isObj(raw) ? raw : {};
   const w = isObj(r.world) ? r.world : {};
@@ -300,6 +306,9 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   // A mixed save (draft recipe 3, or a world with divisions) is development-only until cycle 2 enforces divisions (D144):
   // every load path refuses it on a page without the development setup, and it stays exportable.
   if (isMixedSave(r) && !id.mixed) return { ...base, status: 'dev', reason: MIXED_DEV_REASON };
+  // A mixed save played before bouts kept within a division (D144): its weeks can't be replayed under today's rules, nor
+  // continued as they are. It restarts from the same draft, when it has one, and stays exportable.
+  if (isMixedSave(r) && (compareVersions(r.engine as string, MIXED_RULES_ENGINE) ?? -1) < 0) return { ...base, status: 'redraft', reason: MIXED_REDRAFT_REASON };
   const checked = checkSave(raw, id);
   if (typeof checked !== 'string') return { ...base, status: 'ok' };
   const sameRules = sameEngine(r.engine, id) && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;

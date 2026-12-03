@@ -5,7 +5,7 @@ import type { Alignment, AllocationShare, Card, CardKind, FinishType, MatchBooki
 import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
 import { pairKey } from '../rel/relationships';
-import { positionLabel } from '../sim/card';
+import { positionLabel, sameDivision } from '../sim/card';
 import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair, tOpt } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
@@ -14,6 +14,8 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
  * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
  *
  * Each week [overrides O59–O63]:
+ * Every pairing stays within a division (D144): `sameDivision`, the rule the tick validates.
+ *
  *  1. Programs: keep the running programs among available wrestlers (best estimated heat first, at most
  *     PROGRAMS_MAX, nobody in two); drop any that reached MAX_RUN unless it blows off this week; start new ones until
  *     PROGRAMS_MIN, choosing disjoint opposite-alignment pairs by estimated heat Base × estimated match value.
@@ -70,6 +72,8 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       const x = roster[i]!, y = roster[j]!;
       if (used.has(x.id) || used.has(y.id)) continue;
       if (opposite !== (x.alignment !== y.alignment)) continue;
+      // Only within a division (D144). Every pair's value is still drawn above, so one-division worlds draw as before.
+      if (!sameDivision(x.division, y.division)) continue;
       out.push([x.id, y.id, val(x.id, y.id)]);
     }
     return out;
@@ -171,10 +175,11 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
  */
 export function runningPrograms(view: BookerView, c: Constants): Array<{ a: string; b: string; weeks: number; blowoff: boolean }> {
   const cal = view.calendar;
-  const byId = new Set(view.roster.map((r) => r.id));
+  const division = new Map(view.roster.map((r) => [r.id, r.division] as const));
   const used = new Set<string>();
+  // A feud across divisions (one restored from a cycle 1 save) can't be booked, so it isn't running (D144).
   const running = [...view.pairs.values()]
-    .filter((p) => p.program && byId.has(p.a) && byId.has(p.b))
+    .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
     .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
     .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
   const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean }> = [];

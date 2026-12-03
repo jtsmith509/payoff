@@ -1,6 +1,6 @@
 # Sandbox draft harness (D135 S2)
 
-Engine 0.20.1; 200 seeds (1001–1200); each drafted four ways by the office and played 52 weeks by the AI office, beside the paired stock world on the same seed. The allowance is $35,000; charges $5,000 a star, $2,500 a regular, $1,000 a prospect; signings draw on what's left through week 8.
+Engine 0.21.0; 200 seeds (1001–1200); each drafted four ways by the office and played 52 weeks by the AI office, beside the paired stock world on the same seed. The allowance is $35,000; charges $5,000 a star, $2,500 a regular, $1,000 a prospect; signings draw on what's left through week 8.
 
 ## The gates for Booker's picks
 
@@ -23,7 +23,7 @@ Engine 0.20.1; 200 seeds (1001–1200); each drafted four ways by the office and
 
 ## The mixed setup (D143, recipe 3): build 2's first cycle
 
-200 pools of 22 men and 6 women, each drafted by the Booker's mixed picks; a year of the women's prospect stream (week 5, then every 6), played twice with different offices. Mixed-season cash, folds, emergency cards, title eligibility and delegated main events wait for cycles 2 and 3.
+200 pools of 22 men and 6 women, each drafted by the Booker's mixed picks; a year of the women's prospect stream (week 5, then every 6), played twice with different offices. The first of those years is the mixed season below (D144).
 
 ### Correctness
 
@@ -65,4 +65,50 @@ The warm-up is watched inside the pool's own generation, on its reference roster
 | Arrivals | 8 (200) |
 | Weeks | 5 11 17 23 29 35 41 47 (200) |
 | Tier on arrival (star/regular/prospect) | 0/0/8 (200) |
-| Signed by the AI office | 0 (115), 1 (62), 2 (17), 3 (4), 4 (2) |
+| Signed by the AI office | 0 (86), 1 (67), 2 (35), 3 (11), 4 (1) |
+
+### The mixed season (D144): build 2's second cycle
+
+Each pool's Booker's mixed picks, played 52 weeks by the AI office: the live booker pairs within a division, substitutes come from the division, and the AI owner keeps both divisions booked. Prestige is compared with the paired stock run (the same seed's `generateWorld`).
+
+| Check | Gate | Runs missing | |
+|---|---|---|---|
+| Cross-division bouts or targeted promos on the cards as they locked | none | 0 | pass |
+| Bouts run across divisions (after substitutions) | none | 0 | pass |
+| A woman in a men's title bout | none | 0 | pass |
+
+| Gate (D142, provisional) | Target | Result | |
+|---|---|---|---|
+| Folds | at most 2% | 0 of 200 (0%) | pass |
+| Median closing cash | at least $100,000 | $137,708 | pass |
+| 10th-percentile lowest cash | at least $25,000 | $71,433 | pass |
+| Median Prestige against the paired stock run | at least 90% | 101% | pass |
+
+| Emergency cards and cancellations, by cause | Runs with any | Total |
+|---|---|---|
+| Card booked short (fewer legal pairs than the minimum) | 5 | 66 |
+| Show run short after bouts dropped at the bell | 6 | 15 |
+| Bouts dropped with no substitute from the division | 87 | 158 |
+| Shows cancelled | 0 | 0 |
+
+| The roster | Median (10th–90th) |
+|---|---|
+| Hires · of them women | 2 (0–5) · 1 (0–2) |
+| Releases · of them women | 2 · 0 (runs releasing a woman: 9) |
+| Women on the roster: fewest in the year · at the end | 4 (3–4) · 4 (4–5) |
+
+**The women's visibility (D142, provisional tuning measures).** Among runs with at least two women available for at least 40 weeks (200 of 200; the other 0 don't meet the condition):
+
+| Measure | Target | Result |
+|---|---|---|
+| A women's Saturday main event or semi-main | 90% of runs | 191 of 200 (96%) |
+| A completed women's blowoff in year 1 | 75% of runs | 200 of 200 (100%) |
+| Women's Saturday main events per run | — | median 4 (10th–90th 0–10) |
+
+**D145's test: a Saturday headliner with a credible next opponent.** A woman headlines when she wins a women's Saturday main event; a challenger is credible when her Star Power is at least 60% of the headliner's; a next opponent is a new feud with another woman within 8 weeks of the headliner's feud ending.
+
+| Measure | Result |
+|---|---|
+| Runs where a woman headlined a Saturday | 161 of 200 (81%); first headline, median week 8 |
+| …with at least one credible challenger on the roster that week | 129 of 161 (80%) |
+| …and a next opponent booked in time | 28 of 161 (17%) |

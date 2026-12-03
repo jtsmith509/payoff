@@ -11,7 +11,7 @@
  * Its numbers live here, not in the constants, so runs without a title keep their constants hash.
  */
 import { clamp } from '../core/numeric';
-import type { Card, Championship, Character, FinishType, MatchBooking, MatchOutcome, TitleDivision, TitleReign, Weekday } from '../model/types';
+import { divisionOf, type Card, type Championship, type Character, type FinishType, type MatchBooking, type MatchOutcome, type TitleDivision, type TitleReign, type Weekday } from '../model/types';
 
 /** A new title's Prestige. */
 export const TITLE_PRESTIGE_START = 25;
@@ -38,13 +38,13 @@ export const isTitleBout = (m: Pick<MatchBooking, 'title'>, t: Pick<Championship
 
 /**
  * Whether a wrestler may compete for `t` (D138): the one rule the tick, the booker and the page share. The men's title
- * is for men; characters carry no gender until women join the bills (build 2), so today every wrestler is eligible, and
- * build 2 adds the check here.
+ * is for the men's division (D144): a character without a division is in it, so every world before the mixed setup is
+ * unchanged.
  */
-export function titleEligible(t: Pick<Championship, 'division'>, _ch: Pick<Character, 'id'> | undefined): boolean {
+export function titleEligible(t: Pick<Championship, 'division'>, ch: Pick<Character, 'id' | 'division'> | undefined): boolean {
   switch (titleDivisionOf(t)) {
     case 'open': return true;
-    case 'men': return true; // build 2: the character's division
+    case 'men': return divisionOf(ch) === 'men';
   }
 }
 

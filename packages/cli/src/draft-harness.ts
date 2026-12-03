@@ -10,14 +10,19 @@
  * The mixed setup (D143, recipe 3, build 2's first cycle) gets its own columns in draft-mixed.csv and its own section:
  * the pool's tiers and sides by division, the Booker's mixed picks (cost, allowance left, legal pairs, injury cover),
  * the warm-up (legal bouts, gain), opening Star Power by division, and the women's prospect stream through a year,
- * with the correctness checks (replay, identities, billed names, deterministic arrivals). Mixed-season cash, folds and
- * the like wait for cycles 2 and 3, whose pairing rule and live booker they need.
+ * with the correctness checks (replay, identities, billed names, deterministic arrivals).
+ *
+ * Cycle 2 (D144) adds the mixed season: the Booker's mixed picks played 52 weeks by the AI office, with zero-tolerance
+ * checks (cross-division bouts committed or run, cross-division targeted promos, a woman in a men's title bout), D142's
+ * economic gates against the paired stock run, emergency cards by cause, and the women's visibility measures: D142's
+ * provisional Saturday main/semi and blowoff rates among runs with enough depth, and D145's headliner test (a woman
+ * headlines a Saturday, and then has a next opponent).
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, MIXED, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, divisionOf, draftCover, draftFingerprint, draftProblem, draftSpend,
+  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, MIXED, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, divisionOf, divisionProblems, draftCover, draftFingerprint, draftProblem, draftSpend,
   cardRankScore, generateDraftPool, generateWorld, officeDraft, tick, tierOf, worldHash, type Allowance, type DraftStrategy, type SimHooks, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
@@ -131,7 +136,32 @@ export interface MixedRow {
   replayMismatch: number; identityCollisions: number; billedCollisions: number; arrivalsDiffer: boolean;
   /** Women placed by the closest-miss fallback rather than their band. */
   womenFallbacks: number;
+  // The mixed season (D144): the Booker's mixed picks through 52 weeks with the AI office.
+  /** Cross-division bouts and targeted promos on the cards as they locked; bouts run across divisions; women in title bouts. */
+  illegalCommitted: number; illegalRun: number; titleIneligible: number;
+  folded: boolean; foldWeek: number | null; closingCash: number; lowestCash: number; prestige: number;
+  /** Emergency cards by cause: booked short (too few legal pairs at booking), short after drops at the bell; cancelled shows. */
+  shortBooked: number; shortDropped: number; cancelled: number; dropped: number;
+  hires: number; womenHired: number; releases: number; womenReleased: number; womenEnd: number; womenLow: number;
+  /** Weeks with at least two women available, and the women's Saturday main or semi events and blowoffs. */
+  womenWeeks: number; womenMainSemi: number; womenMains: number; womenBlowoffs: number;
+  /** D145: the first woman to headline a Saturday, the week, her credible challengers then, and a next opponent after. */
+  headliner: string; headlineWeek: number | null; challengers: number; nextOpponentWeek: number | null;
 }
+
+/** What a mixed season measures, collected as the year runs (D144). */
+interface MixedSeason {
+  illegalCommitted: number; illegalRun: number; titleIneligible: number;
+  folded: boolean; foldWeek: number | null; closingCash: number; lowestCash: number; prestige: number;
+  shortBooked: number; shortDropped: number; cancelled: number; dropped: number;
+  hires: number; womenHired: number; releases: number; womenReleased: number; womenEnd: number; womenLow: number;
+  womenWeeks: number; womenMainSemi: number; womenMains: number; womenBlowoffs: number;
+  headliner: string; headlineWeek: number | null; challengers: number; nextOpponentWeek: number | null;
+}
+/** A challenger is credible at D145's test when her Star Power is at least this share of the headliner's. */
+export const CREDIBLE_SHARE = 0.6;
+/** D145's next opponent: a new feud with another woman within this many weeks of the headliner's feud ending. */
+export const NEXT_OPPONENT_WEEKS = 8;
 
 /** One of the women's arrivals: who she is, as the stream drew her, and her tier on the day she arrived. */
 interface MixedArrival { week: number; id: string; tier: string; key: string }
@@ -142,11 +172,67 @@ interface MixedArrival { week: number; id: string; tier: string; key: string }
  * can follow the week's decisions (the next character number, and the women already on the roster), and so can her
  * grades' values (her first week's development draws on the roster's shared stream), so they're left out.
  */
-function mixedYear(start: World, c: Constants, hooks: SimHooks, cuts: Allowance['cuts']): { w: World; arrivals: MixedArrival[]; signed: Set<string> } {
+function mixedYear(start: World, c: Constants, hooks: SimHooks, cuts: Allowance['cuts']): { w: World; arrivals: MixedArrival[]; signed: Set<string>; season: MixedSeason } {
   let w = start;
   const arrivals: MixedArrival[] = [], signed = new Set<string>();
+  const season: MixedSeason = {
+    illegalCommitted: 0, illegalRun: 0, titleIneligible: 0, folded: false, foldWeek: null, closingCash: 0, lowestCash: start.promotion!.cash, prestige: 0,
+    shortBooked: 0, shortDropped: 0, cancelled: 0, dropped: 0, hires: 0, womenHired: 0, releases: 0, womenReleased: 0, womenEnd: 0, womenLow: Infinity,
+    womenWeeks: 0, womenMainSemi: 0, womenMains: 0, womenBlowoffs: 0, headliner: '', headlineWeek: null, challengers: 0, nextOpponentWeek: null,
+  };
+  // D145: the headliner's feud partner when she headlined, and the week that feud ended.
+  let headlinePartner: string | null = null, headlineFeudEnded: number | null = null;
   while (w.week < 52 && w.status === 'running') {
+    const isWoman = (x: string, wd: World = w) => divisionOf(wd.characters[x]) === 'women';
+    const womenOn = (wd: World) => wd.promotion!.roster.filter((x) => isWoman(x, wd));
+    const availableWomen = womenOn(w).filter((x) => w.wrestlers[x]!.status === 'active');
+    if (availableWomen.length >= 2) season.womenWeeks++;
+    season.womenLow = Math.min(season.womenLow, womenOn(w).length);
     const r = tick(w, { constants: c, hooks });
+    const div = (x: string) => r.world.characters[x]?.division ?? w.characters[x]?.division;
+    const woman = (x: string) => (div(x) ?? 'men') === 'women';
+    for (const card of [r.summary.cards.loop, ...(r.summary.cards.big ? [r.summary.cards.big] : [])]) {
+      season.illegalCommitted += divisionProblems(card, div).length;
+      if (card.matches.length < c.MIN_CARD_MATCHES) season.shortBooked++;
+    }
+    const bookedShort = new Set([r.summary.cards.loop, ...(r.summary.cards.big ? [r.summary.cards.big] : [])].filter((cd) => cd.matches.length < c.MIN_CARD_MATCHES).map((cd) => cd.id));
+    for (const e of r.events) {
+      if (e.type === 'match_result') {
+        const [a, b] = e.participants;
+        if (a && b && woman(a) !== woman(b)) season.illegalRun++;
+        if (a && b && woman(a) && woman(b) && e.payload.cardKind !== 'loop') {
+          if (e.payload.position === 'main' || e.payload.position === 'semi') season.womenMainSemi++;
+          if (e.payload.position === 'main') {
+            season.womenMains++;
+            if (season.headlineWeek === null) {
+              // D145: the first woman to headline a Saturday (the winner), and her credible challengers that week.
+              const star = (x: string) => r.world.wrestlers[x]?.starPower ?? 0;
+              const top = typeof e.payload.winnerId === 'string' ? e.payload.winnerId : a;
+              const partner = top === a ? b : a;
+              season.headliner = top; season.headlineWeek = r.world.week; headlinePartner = partner;
+              season.challengers = womenOn(r.world).filter((x) => x !== top && x !== partner && r.world.wrestlers[x]!.status !== 'released' && star(x) >= CREDIBLE_SHARE * star(top)).length;
+            }
+          }
+          const booked = e.payload.booked as { blowoff?: boolean } | undefined;
+          if (booked?.blowoff === true) season.womenBlowoffs++;
+        }
+      }
+      if ((e.type === 'title_change' || e.type === 'title_defense') && e.participants.some((x) => woman(x))) season.titleIneligible++;
+      if (e.type === 'show' && e.payload.emergency === true && !bookedShort.has(e.payload.cardId as string)) season.shortDropped++;
+      if (e.type === 'show_cancelled') season.cancelled++;
+      if (e.type === 'match_dropped') season.dropped++;
+      if (e.type === 'hire' && typeof e.payload.wrestlerId === 'string') { season.hires++; if (woman(e.payload.wrestlerId)) season.womenHired++; }
+      if (e.type === 'release' && typeof e.payload.wrestlerId === 'string') { season.releases++; if (woman(e.payload.wrestlerId)) season.womenReleased++; }
+      // D145: the headliner's feud ends (blowoff or apart), then a new feud with another woman is her next opponent.
+      if (season.headlineWeek !== null && season.nextOpponentWeek === null) {
+        const her = season.headliner;
+        if (e.type === 'program_end' && e.participants.includes(her) && headlineFeudEnded === null) headlineFeudEnded = r.world.week;
+        if (e.type === 'program_start' && e.participants.includes(her)) {
+          const other = e.participants.find((x) => x !== her);
+          if (other && other !== headlinePartner && woman(other)) season.nextOpponentWeek = r.world.week;
+        }
+      }
+    }
     for (const e of r.events) {
       if (e.type === 'arrival') {
         const id = e.participants[0], ch = id ? r.world.characters[id] : undefined, s = id ? r.world.wrestlers[id] : undefined;
@@ -160,8 +246,17 @@ function mixedYear(start: World, c: Constants, hooks: SimHooks, cuts: Allowance[
       if (e.type === 'hire' && typeof e.payload.wrestlerId === 'string') signed.add(e.payload.wrestlerId);
     }
     w = r.world;
+    if (w.status !== 'running' || !w.promotion) { season.folded = true; season.foldWeek = w.week; break; }
+    season.lowestCash = Math.min(season.lowestCash, w.promotion.cash);
   }
-  return { w, arrivals, signed };
+  // A next opponent counts only within NEXT_OPPONENT_WEEKS of the headliner's feud ending (or of headlining, if it never ended).
+  if (season.nextOpponentWeek !== null && season.headlineWeek !== null && season.nextOpponentWeek - (headlineFeudEnded ?? season.headlineWeek) > NEXT_OPPONENT_WEEKS) season.nextOpponentWeek = null;
+  season.closingCash = Math.round((w.promotion?.cash ?? 0) / 100);
+  season.lowestCash = Math.round(Math.min(season.lowestCash, w.promotion?.cash ?? 0) / 100);
+  season.prestige = Math.round(w.promotion?.prestige ?? 0);
+  season.womenEnd = w.promotion ? w.promotion.roster.filter((x) => divisionOf(w.characters[x]) === 'women').length : 0;
+  if (season.womenLow === Infinity) season.womenLow = 0;
+  return { w, arrivals, signed, season };
 }
 
 export function runMixedSeed(seed: number, c: Constants): MixedRow {
@@ -211,11 +306,12 @@ export function runMixedSeed(seed: number, c: Constants): MixedRow {
     arrivalsSigned: a.arrivals.filter((x) => a.signed.has(x.id)).length,
     replayMismatch, identityCollisions: everyone.length - new Set(everyone.map((x) => x.id)).size + (everyone.length - new Set(everyone.map((x) => x.name)).size),
     billedCollisions: billed.length - new Set(billed).size, arrivalsDiffer: who(a) !== who(b), womenFallbacks: pool.womenFallbacks ?? 0,
+    ...a.season,
   };
 }
 
-/** The mixed setup's section of the report (D143's cycle 1 sign-off, the measures it can check before cycle 2). */
-export function renderMixedSection(rows: readonly MixedRow[]): string {
+/** The mixed setup's section of the report: D143's cycle 1 sign-off, and D144's mixed season against the paired stock run. */
+export function renderMixedSection(rows: readonly MixedRow[], stockPrestige: ReadonlyMap<number, number> = new Map()): string {
   const n = rows.length;
   const count = (f: (r: MixedRow) => boolean) => rows.filter(f).length;
   const q = (f: (r: MixedRow) => number, p: number) => quantile(rows.map(f), p);
@@ -228,7 +324,7 @@ export function renderMixedSection(rows: readonly MixedRow[]): string {
   return [
     '## The mixed setup (D143, recipe 3): build 2\'s first cycle',
     '',
-    `${n} pools of ${MIXED.MEN} men and ${DRAFT.POOL_SIZE - MIXED.MEN} women, each drafted by the Booker's mixed picks; a year of the women's prospect stream (week ${MIXED.DIVISIONS.prospects.from}, then every ${MIXED.DIVISIONS.prospects.every}), played twice with different offices. Mixed-season cash, folds, emergency cards, title eligibility and delegated main events wait for cycles 2 and 3.`,
+    `${n} pools of ${MIXED.MEN} men and ${DRAFT.POOL_SIZE - MIXED.MEN} women, each drafted by the Booker's mixed picks; a year of the women's prospect stream (week ${MIXED.DIVISIONS.prospects.from}, then every ${MIXED.DIVISIONS.prospects.every}), played twice with different offices. The first of those years is the mixed season below (D144).`,
     '',
     '### Correctness',
     '',
@@ -272,6 +368,71 @@ export function renderMixedSection(rows: readonly MixedRow[]): string {
     `| Tier on arrival (star/regular/prospect) | ${dist((r) => r.arrivalTiers)} |`,
     `| Signed by the AI office | ${dist((r) => String(r.arrivalsSigned))} |`,
     '',
+    renderMixedSeason(rows, stockPrestige),
+  ].join('\n');
+}
+
+/** The mixed season (D144): legality, D142's economic gates, emergency cards by cause, and the women's visibility. */
+export function renderMixedSeason(rows: readonly MixedRow[], stockPrestige: ReadonlyMap<number, number>): string {
+  const n = rows.length;
+  const count = (f: (r: MixedRow) => boolean) => rows.filter(f).length;
+  const sum = (f: (r: MixedRow) => number) => rows.reduce((t, r) => t + f(r), 0);
+  const q = (f: (r: MixedRow) => number, p: number) => Math.round(quantile(rows.map(f), p) * 10) / 10;
+  const pct = (k: number, of: number) => (of === 0 ? '—' : `${Math.round((100 * k) / of)}%`);
+  const check = (label: string, bad: number) => `| ${label} | none | ${bad} | ${bad === 0 ? 'pass' : '**miss**'} |`;
+  const ratios = rows.filter((r) => stockPrestige.has(r.seed) && stockPrestige.get(r.seed)! > 0).map((r) => r.prestige / stockPrestige.get(r.seed)!);
+  const prestigeRatio = ratios.length ? quantile(ratios, 0.5) : NaN;
+  const gate = (measure: string, target: string, value: string, pass: boolean) => `| ${measure} | ${target} | ${value} | ${pass ? 'pass' : '**miss**'} |`;
+  const folds = count((r) => r.folded);
+  const deep = rows.filter((r) => r.womenWeeks >= 40);
+  const headlined = rows.filter((r) => r.headlineWeek !== null);
+  return [
+    '### The mixed season (D144): build 2\'s second cycle',
+    '',
+    `Each pool's Booker's mixed picks, played 52 weeks by the AI office: the live booker pairs within a division, substitutes come from the division, and the AI owner keeps both divisions booked. Prestige is compared with the paired stock run (the same seed's \`generateWorld\`).`,
+    '',
+    '| Check | Gate | Runs missing | |',
+    '|---|---|---|---|',
+    check('Cross-division bouts or targeted promos on the cards as they locked', count((r) => r.illegalCommitted > 0)),
+    check('Bouts run across divisions (after substitutions)', count((r) => r.illegalRun > 0)),
+    check('A woman in a men\'s title bout', count((r) => r.titleIneligible > 0)),
+    '',
+    '| Gate (D142, provisional) | Target | Result | |',
+    '|---|---|---|---|',
+    gate('Folds', 'at most 2%', `${folds} of ${n} (${pct(folds, n)})`, folds <= 0.02 * n),
+    gate('Median closing cash', 'at least $100,000', money(q((r) => r.closingCash, 0.5)), q((r) => r.closingCash, 0.5) >= 100_000),
+    gate('10th-percentile lowest cash', 'at least $25,000', money(q((r) => r.lowestCash, 0.1)), q((r) => r.lowestCash, 0.1) >= 25_000),
+    gate('Median Prestige against the paired stock run', 'at least 90%', Number.isNaN(prestigeRatio) ? '—' : `${Math.round(100 * prestigeRatio)}%`, !Number.isNaN(prestigeRatio) && prestigeRatio >= 0.9),
+    '',
+    '| Emergency cards and cancellations, by cause | Runs with any | Total |',
+    '|---|---|---|',
+    `| Card booked short (fewer legal pairs than the minimum) | ${count((r) => r.shortBooked > 0)} | ${sum((r) => r.shortBooked)} |`,
+    `| Show run short after bouts dropped at the bell | ${count((r) => r.shortDropped > 0)} | ${sum((r) => r.shortDropped)} |`,
+    `| Bouts dropped with no substitute from the division | ${count((r) => r.dropped > 0)} | ${sum((r) => r.dropped)} |`,
+    `| Shows cancelled | ${count((r) => r.cancelled > 0)} | ${sum((r) => r.cancelled)} |`,
+    '',
+    '| The roster | Median (10th–90th) |',
+    '|---|---|',
+    `| Hires · of them women | ${q((r) => r.hires, 0.5)} (${q((r) => r.hires, 0.1)}–${q((r) => r.hires, 0.9)}) · ${q((r) => r.womenHired, 0.5)} (${q((r) => r.womenHired, 0.1)}–${q((r) => r.womenHired, 0.9)}) |`,
+    `| Releases · of them women | ${q((r) => r.releases, 0.5)} · ${q((r) => r.womenReleased, 0.5)} (runs releasing a woman: ${count((r) => r.womenReleased > 0)}) |`,
+    `| Women on the roster: fewest in the year · at the end | ${q((r) => r.womenLow, 0.5)} (${q((r) => r.womenLow, 0.1)}–${q((r) => r.womenLow, 0.9)}) · ${q((r) => r.womenEnd, 0.5)} (${q((r) => r.womenEnd, 0.1)}–${q((r) => r.womenEnd, 0.9)}) |`,
+    '',
+    `**The women's visibility (D142, provisional tuning measures).** Among runs with at least two women available for at least 40 weeks (${deep.length} of ${n}; the other ${n - deep.length} don't meet the condition):`,
+    '',
+    '| Measure | Target | Result |',
+    '|---|---|---|',
+    `| A women's Saturday main event or semi-main | 90% of runs | ${count((r) => r.womenWeeks >= 40 && r.womenMainSemi > 0)} of ${deep.length} (${pct(count((r) => r.womenWeeks >= 40 && r.womenMainSemi > 0), deep.length)}) |`,
+    `| A completed women's blowoff in year 1 | 75% of runs | ${count((r) => r.womenWeeks >= 40 && r.womenBlowoffs > 0)} of ${deep.length} (${pct(count((r) => r.womenWeeks >= 40 && r.womenBlowoffs > 0), deep.length)}) |`,
+    `| Women's Saturday main events per run | — | median ${q((r) => r.womenMains, 0.5)} (10th–90th ${q((r) => r.womenMains, 0.1)}–${q((r) => r.womenMains, 0.9)}) |`,
+    '',
+    `**D145's test: a Saturday headliner with a credible next opponent.** A woman headlines when she wins a women's Saturday main event; a challenger is credible when her Star Power is at least ${Math.round(CREDIBLE_SHARE * 100)}% of the headliner's; a next opponent is a new feud with another woman within ${NEXT_OPPONENT_WEEKS} weeks of the headliner's feud ending.`,
+    '',
+    '| Measure | Result |',
+    '|---|---|',
+    `| Runs where a woman headlined a Saturday | ${headlined.length} of ${n} (${pct(headlined.length, n)}); first headline, median week ${headlined.length ? q((r) => r.headlineWeek ?? 0, 0.5) : '—'} |`,
+    `| …with at least one credible challenger on the roster that week | ${count((r) => r.headlineWeek !== null && r.challengers > 0)} of ${headlined.length} (${pct(count((r) => r.headlineWeek !== null && r.challengers > 0), headlined.length)}) |`,
+    `| …and a next opponent booked in time | ${count((r) => r.nextOpponentWeek !== null)} of ${headlined.length} (${pct(count((r) => r.nextOpponentWeek !== null), headlined.length)}) |`,
+    '',
   ].join('\n');
 }
 
@@ -285,12 +446,15 @@ export function runDraftHarness(seeds: readonly number[], out: string): { runs: 
   csv.close();
   const mixedCols = ['seed', 'menTiers', 'womenTiers', 'menSides', 'womenSides', 'pickedMen', 'pickedWomen', 'pickedWomenTiers', 'spent', 'allowanceLeft', 'legal', 'pairs', 'womenBoutsOneOut', 'menBoutsOneOut',
     'warmupBouts', 'warmupIllegal', 'warmupWomenBouts', 'gain', 'spMenMedian', 'spWomenMedian', 'spMenTop', 'spWomenTop', 'arrivals', 'arrivalWeeks', 'arrivalTiers', 'arrivalsSigned',
-    'replayMismatch', 'identityCollisions', 'billedCollisions', 'arrivalsDiffer', 'womenFallbacks'] as const;
+    'replayMismatch', 'identityCollisions', 'billedCollisions', 'arrivalsDiffer', 'womenFallbacks',
+    'illegalCommitted', 'illegalRun', 'titleIneligible', 'folded', 'foldWeek', 'closingCash', 'lowestCash', 'prestige', 'shortBooked', 'shortDropped', 'cancelled', 'dropped',
+    'hires', 'womenHired', 'releases', 'womenReleased', 'womenEnd', 'womenLow', 'womenWeeks', 'womenMainSemi', 'womenMains', 'womenBlowoffs', 'headliner', 'headlineWeek', 'challengers', 'nextOpponentWeek'] as const;
   const mcsv = new CsvWriter(dir, 'draft-mixed.csv', [...mixedCols], `draft harness, the mixed setup (D143): one row per pool; engine ${ENGINE_VERSION}`);
   const mixed: MixedRow[] = [];
   for (const seed of seeds) { const r = runMixedSeed(seed, c); mixed.push(r); mcsv.row(r as unknown as Record<string, unknown>); }
   mcsv.close();
-  const report = `${renderDraftReport(runs, seeds)}\n${renderMixedSection(mixed)}`;
+  const stockPrestige = new Map(runs.filter((r) => r.draft === 'stock').map((r) => [r.seed, r.prestige] as const));
+  const report = `${renderDraftReport(runs, seeds)}\n${renderMixedSection(mixed, stockPrestige)}`;
   writeFileSync(join(dir, 'draft-report.md'), report);
   return { runs, report };
 }

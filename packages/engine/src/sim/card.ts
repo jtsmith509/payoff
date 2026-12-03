@@ -1,6 +1,6 @@
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
-import type { Alignment, Card, CardKind, FinishType, MatchBooking } from '../model/types';
+import type { Alignment, Card, CardKind, Division, FinishType, MatchBooking } from '../model/types';
 
 /**
  * Card positions, legality, refusal stakes and the legal-card fallback for
@@ -57,6 +57,35 @@ export const cardPositionEntry = defineEntry<{ indexFromOpener: number; matchCou
     { input: { indexFromOpener: 0, matchCount: 1 }, expected: { label: 'main', wPos: 1 }, note: 'a single match is the main event' },
   ],
 });
+
+// ---- divisions (build 2, D142, D144) -------------------------------------------
+
+/**
+ * The pair rule: two wrestlers can meet, feud or be the target of each other's promo only within one division. A
+ * wrestler without a division is in the men's, so every world before the mixed setup is one division and nothing in it
+ * changes. The one rule the tick, the booker, the booking assistant and the page share.
+ */
+export const sameDivision = (a: Division | undefined, b: Division | undefined): boolean => (a ?? 'men') === (b ?? 'men');
+
+/** How many bouts a roster can make at once: Σ ⌊wrestlers ÷ 2⌋ by division (5 men and 3 women make 3; 6 and 2 make 4). */
+export function legalPairCount(divisions: readonly (Division | undefined)[]): number {
+  const n = new Map<Division, number>();
+  for (const d of divisions) n.set(d ?? 'men', (n.get(d ?? 'men') ?? 0) + 1);
+  let pairs = 0;
+  for (const k of n.values()) pairs += Math.floor(k / 2);
+  return pairs;
+}
+
+/** A division's recommended depth (D142, D143): four, so one can be out and the division still has a bout to spare. */
+export const DIVISION_DEPTH = 4;
+
+/** Bouts and targeted promos on a card that cross divisions, in words. */
+export function divisionProblems(card: Pick<Card, 'matches' | 'segments'>, divisionOf: (id: string) => Division | undefined): string[] {
+  const p: string[] = [];
+  for (const m of card.matches) if (!sameDivision(divisionOf(m.wrestlers[0]), divisionOf(m.wrestlers[1]))) p.push(`${m.id}: ${m.wrestlers[0]} and ${m.wrestlers[1]} are in different divisions`);
+  for (const sg of card.segments ?? []) if (sg.targetId !== undefined && !sameDivision(divisionOf(sg.wrestlerId), divisionOf(sg.targetId))) p.push(`promo ${sg.id}: ${sg.wrestlerId} can't target ${sg.targetId}, who is in another division`);
+  return p;
+}
 
 export interface CardLegality { readonly legal: boolean; readonly emergency: boolean; readonly problems: string[] }
 

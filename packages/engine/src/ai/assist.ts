@@ -3,7 +3,7 @@ import { letterBand, type LetterBand } from '../core/grades';
 import { tOpt } from '../match/quality';
 import type { CardKind, FinishType, MatchBooking, SegmentBooking } from '../model/types';
 import { pairKey } from '../rel/relationships';
-import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, positionLabel, showMinutes } from '../sim/card';
+import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
 import type { BookerRosterEntry, BookerView } from './view';
 
@@ -71,9 +71,10 @@ export function feudGrade(estHeat: number): LetterBand {
 }
 
 export function feudOptions(card: AssistCard, c: Constants): FeudOption[] {
-  const onRoster = new Set(card.view.roster.map((r) => r.id));
+  const division = new Map(card.view.roster.map((r) => [r.id, r.division] as const));
+  // A feud across divisions (restored from a cycle 1 save) can't be booked, so it isn't offered (D144).
   return [...card.view.pairs.values()]
-    .filter((p) => p.program && onRoster.has(p.a) && onRoster.has(p.b))
+    .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
     .map((p) => ({ a: p.a, b: p.b, weeks: p.program!.weeks, estHeat: p.estHeat, grade: feudGrade(p.estHeat), canBlowoff: card.kind !== 'loop' && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS }))
     .sort((x, y) => y.estHeat - x.estHeat || (x.a < y.a ? -1 : 1));
 }
@@ -109,6 +110,7 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
       const x = roster[i]!, y = roster[j]!;
       if (anchor && x.id !== anchor && y.id !== anchor) continue;
       if (opposite !== (x.alignment !== y.alignment)) continue;
+      if (!sameDivision(x.division, y.division)) continue;
       const v = matchValue(x, y, heat(x.id, y.id), c);
       if (!best || v > best[2]) best = [x.id, y.id, v];
     }
@@ -221,10 +223,17 @@ export interface Completion {
   readonly fixes: readonly CardFix[];
 }
 
-/** Card sizes the builder may use (I121): from MIN_CARD_MATCHES (one in a roster shortage) to what the roster can fill. */
+/** How many bouts this card's roster can make: its legal pairs (D144), Σ ⌊n ÷ 2⌋ by division. */
+export const cardCapacity = (card: AssistCard): number => legalPairCount(card.view.roster.map((r) => r.division));
+
+/**
+ * Card sizes the builder may use (I121): from MIN_CARD_MATCHES (one in a roster shortage) to what the roster can fill,
+ * counted in legal pairs (D144): 5 men and 3 women make 3 bouts, 6 and 2 make 4.
+ */
 export function cardSizes(card: AssistCard, c: Constants): number[] {
-  const lo = card.view.roster.length < 2 * c.MIN_CARD_MATCHES ? 1 : c.MIN_CARD_MATCHES;
-  const hi = Math.max(lo, Math.min(c.MAX_CARD_MATCHES, Math.floor(card.view.roster.length / 2)));
+  const pairs = cardCapacity(card);
+  const lo = pairs < c.MIN_CARD_MATCHES ? 1 : c.MIN_CARD_MATCHES;
+  const hi = Math.max(lo, Math.min(c.MAX_CARD_MATCHES, pairs));
   return Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
 }
 
@@ -237,6 +246,7 @@ const FINISHES: readonly FinishType[] = ['clean', 'dirty', 'dq'];
 export function buildProblem(card: AssistCard, slots: readonly (BoutPlan | null)[], c: Constants): string | null {
   if (slots.length < 1 || slots.length > c.MAX_CARD_MATCHES) return `A card can't have ${slots.length} bouts.`;
   const roster = new Set(card.view.roster.map((r) => r.id));
+  const division = new Map(card.view.roster.map((r) => [r.id, r.division] as const));
   const seen = new Set<string>();
   for (const [k, s] of slots.entries()) {
     if (s === null) continue;
@@ -251,6 +261,7 @@ export function buildProblem(card: AssistCard, slots: readonly (BoutPlan | null)
       seen.add(w);
     }
     if (s.plannedWinner !== undefined && !((s.wrestlers ?? []) as readonly string[]).includes(s.plannedWinner)) return `${at} has a winner who isn't in the match.`;
+    if (s.wrestlers && !sameDivision(division.get(s.wrestlers[0]), division.get(s.wrestlers[1]))) return `${at} pairs wrestlers from different divisions.`;
     if (s.finish !== undefined && !(FINISHES as readonly string[]).includes(s.finish)) return `${at} has an unknown finish.`;
   }
   return null;
@@ -324,7 +335,7 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
   }
   const { filled, n, out, room, total } = best;
   const fixes: CardFix[] = [];
-  const shortage = card.view.roster.length < 2 * c.MIN_CARD_MATCHES;
+  const shortage = cardCapacity(card) < c.MIN_CARD_MATCHES;
   const floor = cardSizes(card, c)[0]!;
   /** A size that would drop an owner's bout or move one to another position (its label) is never offered. */
   const lockedBelow = (m: number) => slots.some((s, k) => (s?.locked || s?.wrestlers || s?.one) && (k >= m || labelAt(k, m) !== labelAt(k, size)));
@@ -342,8 +353,11 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
   }
   if (!problems.length) {
     // The card checks the engine will run: a legal card, within its running time.
-    const check = checkCard(boutsToMatches('check', out), c);
+    const matches = boutsToMatches('check', out);
+    const check = checkCard(matches, c);
     if (check.problems.length) problems.push(...check.problems);
+    const division = new Map(card.view.roster.map((r) => [r.id, r.division] as const));
+    problems.push(...divisionProblems({ matches, segments: keptSegments(card.segments, out) }, (id) => division.get(id)));
     if (check.emergency && !shortage) problems.push(`A card needs at least ${c.MIN_CARD_MATCHES} bouts.`);
   }
   // Each fix is completed once more; of the sizes that work, only the largest is offered (I121).
