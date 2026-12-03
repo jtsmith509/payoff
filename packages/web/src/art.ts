@@ -426,6 +426,39 @@ export function pixelText(text: string, x: number, y: number, fill: string): str
   });
   return `<g fill="${fill}">${out}</g>`;
 }
+/**
+ * The Classic's sign lettering (D154): taller 5×7 capitals, hand-drawn for the two words New Game's marquee carries,
+ * set two pixels apart. Each glyph is seven rows of five bits, top row first. Only these letters are drawn.
+ */
+const SIGN_GLYPHS: Record<string, string> = {
+  A: '01110100011000111111100011000110001', C: '01110100011000010000100001000101110', G: '01110100011000010111100011000101110',
+  H: '10001100011000111111100011000110001', I: '01110001000010000100001000010001110', L: '10000100001000010000100001000011111',
+  M: '10001110111010110101100011000110001', P: '11110100011000111110100001000010000', S: '01110100011000001110000011000101110',
+  T: '11111001000010000100001000010000100',
+};
+/** Width in pixels of `text` in the sign lettering (5 a glyph, 2 between). */
+export const signWidth = (text: string): number => Math.max(0, text.length * 7 - 2);
+/** Whether every letter of `text` has a sign glyph. */
+export const signLetters = (text: string): boolean => [...text.toUpperCase()].every((ch) => ch in SIGN_GLYPHS);
+/** `text` in the sign lettering, its top-left at (x, y), as runs of 1-pixel-high rects. */
+function signText(text: string, x: number, y: number, fill: string): string {
+  let out = '';
+  [...text.toUpperCase()].forEach((ch, k) => {
+    const g = SIGN_GLYPHS[ch];
+    if (!g) return;
+    for (let row = 0; row < 7; row++) {
+      let col = 0;
+      while (col < 5) {
+        if (g[row * 5 + col] !== '1') { col++; continue; }
+        let run = 1;
+        while (col + run < 5 && g[row * 5 + col + run] === '1') run++;
+        out += `<rect x="${x + k * 7 + col}" y="${y + row}" width="${run}" height="1"/>`;
+        col += run;
+      }
+    }
+  });
+  return `<g fill="${fill}">${out}</g>`;
+}
 /** A marquee's name for a wrestler: the last word of the ring name, without its quotes, in capitals ("STEADY" SAM CALDER → CALDER). */
 export const marqueeName = (name: string): string => (name.replace(/["“”]/g, '').trim().split(/\s+/).at(-1) ?? name).toUpperCase();
 
@@ -487,13 +520,21 @@ export interface VenueSceneInfo {
   width?: number;
   /** Snow falling, and lying on the ledges (D154: December). */
   snow?: boolean;
+  /**
+   * A taller marquee with the two lines in the sign lettering (D154: LAMPLIGHT / CLASSIC on New Game), for lines of
+   * nine letters or fewer that it can draw; the ARENA sign shortens to make room. Otherwise the 3×5 font as usual.
+   */
+  sign?: boolean;
 }
 
-/** Falling snow over a `w`×`h` frame: two copies of the same flakes a frame apart, so drifting down one frame loops. */
+/**
+ * Snow over a `w`×`h` frame, with a second copy of the same flakes a frame below it: the page drops the flakes into
+ * place from a little above (D154), and the copy fills the bottom of the frame while they fall.
+ */
 function pixelSnow(r: () => number, w: number, h: number, n: number): string {
   const flakes = Array.from({ length: n }, () => [Math.floor(r() * w), Math.floor(r() * h), r() < 0.08 ? 2 : 1] as const);
   const set = (dy: number) => flakes.map(([x, y, z]) => `<rect x="${x}" y="${y + dy}" width="${z}" height="${z}"/>`).join('');
-  return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#eef2f8" opacity=".85">${set(0)}${set(-h)}</g></g>`;
+  return `<g class="pv-snow-wrap"><g class="pv-snow" fill="#eef2f8" opacity=".85">${set(0)}${set(h)}</g></g>`;
 }
 
 /**
@@ -526,8 +567,11 @@ export function harborVenueSvg(v: VenueSceneInfo): string {
   s += `<rect x="52" y="11" width="56" height="3" fill="${PV.cornice}"/><rect x="52" y="10" width="56" height="1" fill="${PV.trim}"/><rect x="62" y="8" width="36" height="2" fill="${PV.cornice}"/>`;
   s += `<rect x="62" y="20" width="10" height="12" fill="${PV.door}"/><rect x="63" y="21" width="8" height="10" fill="${PV.glass}" opacity=".55"/><rect x="88" y="20" width="10" height="12" fill="${PV.door}"/><rect x="89" y="21" width="8" height="10" fill="${PV.glass}" opacity=".55"/>`;
   // the tall vertical sign at the front's right edge: ARENA, lit
-  s += `<rect x="104" y="4" width="11" height="40" fill="${PV.sign}"/><rect x="104" y="4" width="11" height="1" fill="${PV.trim}"/><rect x="104" y="43" width="11" height="1" fill="${PV.trim}"/>`;
-  [...'ARENA'].forEach((ch, k) => { s += pixelText(ch, 108, 9 + k * 7, PV.signLit); });
+  // A taller marquee in the sign lettering (D154) when both lines can be drawn in it; the vertical sign shortens above it.
+  const big = v.sign === true && [v.top, v.bill].every((t) => signLetters(t) && signWidth(t) <= 62);
+  const signH = big ? 31 : 40;
+  s += `<rect x="104" y="4" width="11" height="${signH}" fill="${PV.sign}"/><rect x="104" y="4" width="11" height="1" fill="${PV.trim}"/><rect x="104" y="${3 + signH}" width="11" height="1" fill="${PV.trim}"/>`;
+  [...'ARENA'].forEach((ch, k) => { s += pixelText(ch, 108, big ? 5 + k * 6 : 9 + k * 7, PV.signLit); });
   // the doors under the marquee: closed and lit before and on a light night, open on the lobby when the crowd's in
   if (open) {
     s += `<rect x="70" y="59" width="20" height="13" fill="${PV.lobby}"/><rect x="68" y="59" width="2" height="13" fill="${PV.door}"/><rect x="90" y="59" width="2" height="13" fill="${PV.door}"/>`;
@@ -537,11 +581,17 @@ export function harborVenueSvg(v: VenueSceneInfo): string {
     s += `<rect x="70" y="61" width="8" height="5" fill="${PV.glass}"/><rect x="82" y="61" width="8" height="5" fill="${PV.glass}"/>`;
   }
   // the marquee: a cream panel with the bill in two lines, bulbs along both edges
-  s += `<rect x="46" y="42" width="70" height="17" fill="${PV.marquee}"/><rect x="48" y="44" width="66" height="13" fill="${PV.panel}"/>`;
-  const line = (t: string, y: number) => { const tt = pixelWidth(t) <= 64 ? t : t.slice(0, 16); return pixelText(tt, 48 + Math.floor((66 - pixelWidth(tt)) / 2), y, PV.panelInk); };
-  s += line(v.top, 45) + line(v.bill, 51);
+  const mqTop = big ? 35 : 42;
+  s += `<rect x="46" y="${mqTop}" width="70" height="${59 - mqTop}" fill="${PV.marquee}"/><rect x="48" y="${mqTop + 2}" width="66" height="${57 - mqTop - 2}" fill="${PV.panel}"/>`;
+  if (big) {
+    const sign = (t: string, y: number) => signText(t, 48 + Math.floor((66 - signWidth(t)) / 2), y, PV.panelInk);
+    s += sign(v.top, 39) + sign(v.bill, 48);
+  } else {
+    const line = (t: string, y: number) => { const tt = pixelWidth(t) <= 64 ? t : t.slice(0, 16); return pixelText(tt, 48 + Math.floor((66 - pixelWidth(tt)) / 2), y, PV.panelInk); };
+    s += line(v.top, 45) + line(v.bill, 51);
+  }
   let bulbs = '';
-  for (let x = 47; x < 116; x += 3) bulbs += `<rect x="${x}" y="42" width="1" height="1"/><rect x="${x}" y="58" width="1" height="1"/>`;
+  for (let x = 47; x < 116; x += 3) bulbs += `<rect x="${x}" y="${mqTop}" width="1" height="1"/><rect x="${x}" y="58" width="1" height="1"/>`;
   s += `<g class="pv-bulbs" fill="${PV.bulb}">${bulbs}</g>`;
   // the ticket booth, set off to the left of the doors: a kiosk with BOX on its front and a lit window
   s += `<rect x="28" y="50" width="16" height="22" fill="${PV.booth}"/><rect x="27" y="48" width="18" height="2" fill="${PV.boothTrim}"/>`;
@@ -574,7 +624,7 @@ export function harborVenueSvg(v: VenueSceneInfo): string {
   s += `<g class="pv-people">${people}</g>`;
   if (v.snow) {
     // snow lying on the cornice, the marquee, the booth's roof and along the curb, then falling over it all
-    s += `<g fill="#eef2f8"><rect x="52" y="9" width="56" height="1"/><rect x="62" y="7" width="36" height="1"/><rect x="46" y="41" width="70" height="1"/><rect x="27" y="47" width="18" height="1"/><rect x="104" y="3" width="11" height="1"/>`
+    s += `<g fill="#eef2f8"><rect x="52" y="9" width="56" height="1"/><rect x="62" y="7" width="36" height="1"/><rect x="46" y="${mqTop - 1}" width="70" height="1"/><rect x="27" y="47" width="18" height="1"/><rect x="104" y="3" width="11" height="1"/>`
       + `<rect y="80" width="${W}" height="1" opacity=".6"/></g>` + pixelSnow(r, W, 90, Math.round(W * 0.28));
   }
   return `${s}</svg>`;

@@ -1173,8 +1173,12 @@ button:disabled .kbd-hint { opacity: .5; }
 .scenario-item:hover { border-color: var(--line-2); }
 .scenario-item.selected { background: var(--surface); border-color: var(--line-2); box-shadow: inset 4px 0 0 var(--ink), var(--shadow); }
 .scenario-item:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.detail.feature { container-type: inline-size; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 0; display: grid; gap: 0; min-width: 0; overflow: hidden; }
-.feature-stage { position: relative; background: #141a29; }
+.detail.feature { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 0; display: grid; gap: 0; min-width: 0; overflow: hidden; }
+/* The art and the title share one cell, so the scene grows to fit a long title: the art sits at the foot and the extra
+   height above it is the scene's own sky. */
+.feature-stage { position: relative; display: grid; background: #141a29; container-type: inline-size; }
+.feature-stage > * { grid-area: 1 / 1; min-width: 0; }
+.feature-art { align-self: end; }
 .ft-hall .feature-stage { background: #26344a; }
 .feature-art { display: block; line-height: 0; overflow: hidden; }
 /* Whole screen pixels per scene pixel, so the marquee's letters all come out alike: the scene is 400 wide and cropped on
@@ -1184,17 +1188,19 @@ button:disabled .kbd-hint { opacity: .5; }
 @container (min-width: 1000px) { .feature-art svg { width: 1600px; height: 360px; } }
 .feature-copy { display: grid; gap: 6px; align-content: center; padding: 6px 18px 18px; color: #f3ead8; }
 .feature-copy .label { color: #d8b878; margin: 0; }
-.feature-copy .event-title { color: #fff4de; font-size: clamp(32px, 4.4vw, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.feature-copy .event-title { color: #fff4de; font-size: clamp(30px, 5.6cqi, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
 .feature-copy .challenge { margin: 4px 0 0; font-weight: 650; font-size: 16px; line-height: 1.35; color: #ffd27a; }
 .ft-hall .feature-copy .label { color: #a9c0d9; }
 .ft-hall .feature-copy .event-title { color: #f1f5fa; }
 .ft-hall .feature-copy .challenge { color: #e3eef7; }
 @container (min-width: 600px) {
-  .feature-copy { position: absolute; top: 0; right: 0; bottom: 0; width: 42%; padding: 20px 24px 22px 40px; background: linear-gradient(to right, rgba(16,21,31,0), rgba(16,21,31,.78) 34%, rgba(16,21,31,.9)); }
-  .ft-hall .feature-copy { background: linear-gradient(to right, rgba(29,39,53,0), rgba(29,39,53,.78) 34%, rgba(29,39,53,.9)); }
+  /* The backing is at full strength where the text starts (D154): it feathers into the art over the copy's left padding
+     only, so no bright pixel sits behind a letter. */
+  .feature-copy { justify-self: end; width: 42%; padding: 20px 24px 22px 48px; background: linear-gradient(to right, rgba(16,21,31,0), rgba(16,21,31,.93) 44px); }
+  .ft-hall .feature-copy { background: linear-gradient(to right, rgba(29,39,53,0), rgba(29,39,53,.93) 44px); }
 }
 @container (max-width: 599px) {
-  .feature-copy { margin-top: -20px; position: relative; background: linear-gradient(to bottom, rgba(16,21,31,0), #141a29 20px); padding-top: 22px; }
+  .feature-copy { grid-area: 2 / 1; margin-top: -20px; position: relative; background: linear-gradient(to bottom, rgba(16,21,31,0), #141a29 20px); padding-top: 22px; }
   .ft-hall .feature-copy { background: linear-gradient(to bottom, rgba(38,52,74,0), #26344a 20px); }
 }
 .feature-body { display: grid; gap: 10px; padding: 16px 20px 0; }
@@ -1218,18 +1224,27 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .setup-strip .territory > p { margin: 0; }
 .setup-actions { display: flex; }
 .setup-actions .primary { min-width: 14rem; padding: 11px 20px; font-size: 15px; font-weight: 700; justify-content: center; }
-@container (max-width: 599px) {
+@media (max-width: 640px) {
   .setup-strip { grid-template-columns: minmax(0, 1fr); }
   .setup-strip > .setup-actions { grid-column: 1; grid-row: auto; }
   .setup-actions .primary { width: 100%; }
+  /* Start in a low bar along the foot of the screen (D154), with the page padded so the bar never covers a control. */
+  .setup-strip > .setup-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; margin: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-top: 2px solid var(--ink); box-shadow: 0 -10px 20px -16px rgba(0, 0, 0, .5); }
+  .setup-actions .primary { padding: 10px 16px; }
+  .setup { padding-bottom: 76px; }
+  html:has(.setup-actions) { scroll-padding-bottom: 92px; }
+  .scenario-list { gap: 6px; }
+  .scenario-item { padding: 9px 12px; gap: 2px 10px; }
+  .scenario-item .t { font-size: 18px; }
+  .scenario-item .pitch { font-size: 13.5px; }
+  .scenario-item > .note { display: none; }
     .segmented { display: flex; width: auto; } .segmented .seg { flex: 1; text-align: center; padding: 8px 6px; }
 }
+/* Once, the first time a scene is drawn (D154): the bulbs come up (the D152 reveal) and the snow settles in five seconds. */
 @media (prefers-reduced-motion: no-preference) {
-  .feature .pv-snow { animation: pv-snow 16s linear infinite; }
-  .feature .pv-bulbs { animation: pv-chase 1.6s steps(1, end) infinite; }
+  .feature-art.pv-anim .pv-snow { animation: pv-settle 5s cubic-bezier(.2, .6, .35, 1) both; }
 }
-@keyframes pv-snow { from { transform: translateY(0); } to { transform: translateY(90px); } }
-@keyframes pv-chase { 0% { opacity: 1; } 50% { opacity: .72; } }
+@keyframes pv-settle { from { transform: translateY(-36px); } to { transform: none; } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

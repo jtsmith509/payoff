@@ -4240,9 +4240,32 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   // 73. New Game (D154): each scenario shows its picture once, as one scene with its title over it; the challenge is up
-  // front; Start says where it goes; the difficulty is one row with the chosen level explained under it; the scene's
-  // snow moves, and stands still for reduced motion; the scene is drawn at a whole number of screen pixels per scene
-  // pixel, so the marquee's letters come out alike; at a desktop and a phone width.
+  // front; Start says where it goes; the difficulty is one row with the chosen level explained under it, and each level
+  // carries its own description; the scene is drawn at a whole number of screen pixels per scene pixel; the text over the
+  // art keeps at least 4.5:1 against every pixel behind it; the bulbs come up and the snow settles once, and a redraw
+  // doesn't replay them; an opened section stays open through a redraw. On a phone, Start is in view on entry, in a bar
+  // that covers neither the territory field nor its error. At a desktop and a phone width.
+  /** The worst contrast between an element's text colour and any pixel behind it (the text hidden for the shot). */
+  async function worstContrast(page, sel) {
+    const box = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top + window.scrollY, width: r.width, height: r.height, color: window.getComputedStyle(e).color }; });
+    const tag = await page.addStyleTag({ content: `${sel}, ${sel} * { color: transparent !important; text-shadow: none !important; }` });
+    const png = await page.screenshot({ clip: box, fullPage: true });
+    await tag.evaluate((t) => t.remove());
+    return page.evaluate(async ({ b64, color }) => {
+      const bin = window.atob(b64), bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const img = await window.createImageBitmap(new window.Blob([bytes], { type: 'image/png' }));
+      const c = new window.OffscreenCanvas(img.width, img.height), x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, img.width, img.height).data;
+      const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+      const L = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const [tr, tg, tb] = color.match(/\d+/g).map(Number), lt = L(tr, tg, tb);
+      let worst = 99;
+      for (let i = 0; i < d.length; i += 4) { const lb = L(d[i], d[i + 1], d[i + 2]); worst = Math.min(worst, (Math.max(lt, lb) + 0.05) / (Math.min(lt, lb) + 0.05)); }
+      return Math.round(worst * 100) / 100;
+    }, { b64: png.toString('base64'), color: box.color });
+  }
   for (const [tag, vp] of [['desktop', { width: 1280, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize(vp);
@@ -4250,25 +4273,45 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const look = async () => page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
       const art = document.querySelector('.detail .feature-art svg'), title = document.getElementById('scenario-title'), start = document.getElementById('start-scenario');
+      const sr = r(start), hit = document.elementFromPoint(sr.left + sr.width / 2, sr.top + sr.height / 2);
       return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('.scenario-list svg').length,
         title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
-        overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: r(start).bottom <= window.innerHeight * 2,
+        overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: sr.top >= 0 && sr.bottom <= window.innerHeight && !!hit && start.contains(hit),
         pitches: [...document.querySelectorAll('.scenario-item .pitch')].map((e) => e.textContent), note: document.getElementById('difficulty-note').textContent,
-        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height, snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName,
-        width: document.documentElement.scrollWidth };
+        described: [...document.querySelectorAll('#difficulty input')].map((i) => document.getElementById(i.getAttribute('aria-describedby'))?.textContent ?? ''),
+        segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height,
+        snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName, snowRuns: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationIterationCount,
+        snowSecs: parseFloat(window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationDuration), width: document.documentElement.scrollWidth };
     });
-    const road = await look();
+    const contrast = async () => ({ title: await worstContrast(page, '#scenario-title'), challenge: await worstContrast(page, '.feature-copy .challenge'), badge: await worstContrast(page, '#scenario-badge') });
+    const road = { ...(await look()), contrast: await contrast(), bulbs: await page.$eval('.feature .pv-bulbs', (e) => window.getComputedStyle(e).animationName) };
+    await page.click('.victory summary');
     await page.click('#difficulty-hard');
-    const hard = await page.textContent('#difficulty-note');
+    const redraw = { hard: await page.textContent('#difficulty-note'), victoryOpen: await page.$eval('.victory', (d) => d.open), snow: await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName) };
     await page.click('#scenario-sandbox-year');
-    const sandbox = { ...(await look()), focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
+    const sandbox = { ...(await look()), contrast: await contrast(), focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
+    // On a phone: the territory field and its error stay clear of the bar.
+    let field = { ok: true };
+    if (tag === 'phone') {
+      await page.click('#advanced summary');
+      await page.fill('#seed', '0');
+      await page.click('#start-scenario');
+      field = await page.evaluate(() => {
+        const bar = document.querySelector('.setup-actions').getBoundingClientRect(), seed = document.getElementById('seed').getBoundingClientRect(), err = document.getElementById('seed-error');
+        return { focus: document.activeElement?.id, shown: !err.hidden, seedClear: seed.bottom <= bar.top, errorClear: err.getBoundingClientRect().bottom <= bar.top };
+      });
+      field.ok = field.focus === 'seed' && field.shown && field.seedClear && field.errorClear;
+    }
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.snow === 'pv-snow' && x.width <= vp.width && x.pitches.length === 2;
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 2
+      && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
+      && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
-      && (tag === 'phone' || road.overlap) && /^Normal/.test(road.note) && /^Hard/.test(hard) && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall
-      && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0]) && still === 'none' && errors.length === 0,
-      `${tag}: New Game shows one scene per scenario with its title over it, the challenge up front, Start named for where it goes, one row of levels explained underneath, and snow that stops for reduced motion (${JSON.stringify({ road, hard, sandbox, still })})`);
+      && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && /^Normal/.test(road.note) && /^Hard/.test(redraw.hard) && redraw.victoryOpen && redraw.snow === 'none'
+      && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0])
+      && field.ok && still === 'none' && errors.length === 0,
+      `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, described levels in one row, motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
   }
   await browser.close();

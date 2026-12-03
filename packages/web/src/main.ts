@@ -78,7 +78,7 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
-const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean } = { scenarioId: ROAD.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY) };
+const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string> } = { scenarioId: ROAD.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set() };
 /** This run's difficulty (D128 H3). */
 const level = (): Difficulty => game?.difficulty ?? 'standard';
 /** Hard: no projected numbers anywhere. */
@@ -1750,6 +1750,7 @@ function setupScreen(): HTMLElement[] {
     if (line) line.textContent = territoryLine();
   };
   const useSeed = (v: string) => () => { setup.seedText = v; setupError = ''; focusAfter = 'seed'; render(); };
+  const keepOpen = (k: string) => (e: Event) => { if ((e.target as HTMLDetailsElement).open) setup.open.add(k); else setup.open.delete(k); };
   const lvl = DIFFICULTIES.find((x) => x.id === setup.difficulty) ?? DIFFICULTIES[1]!;
   return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
     h('div', { class: 'setup-head' },
@@ -1766,7 +1767,8 @@ function setupScreen(): HTMLElement[] {
       h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, 'aria-labelledby': 'scenario-title' },
         // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
         h('div', { class: 'feature-stage' },
-          raw(scenarioScene(sc), 'feature-art'),
+          // The bulbs come up and a short snowfall settles, the first time each scene is drawn this session (D154).
+          raw(scenarioScene(sc), `feature-art${firstReveal(`newgame:${sc.id}`) ? ' pv-anim' : ''}`),
           h('div', { class: 'feature-copy' },
             h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era}`),
             h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title),
@@ -1774,19 +1776,20 @@ function setupScreen(): HTMLElement[] {
         h('div', { class: 'feature-body' },
           h('p', { class: 'lead' }, sc.description),
           h('p', { class: 'note span' }, Cap(sc.span)),
-          h('details', { class: 'victory' }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
+          h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
         // The setup beside Start (D154): the level in one row with what it means under it, the guide, the territory.
         h('div', { class: 'setup-strip' },
           h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
             h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
-              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
+              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
               h('span', {}, x.title.split(' · ')[0]!)))),
-            h('p', { class: 'note', id: 'difficulty-note' }, h('b', {}, lvl.title), ` · ${lvl.description} Fixed for the run; the game underneath is the same.`)),
+            h('p', { class: 'note', id: 'difficulty-note' }, h('b', {}, lvl.title), ` · ${lvl.description} Fixed for the run; the game underneath is the same.`),
+            DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
           h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
             h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
           h('div', { class: 'territory' },
             h('p', { id: 'territory-choice', class: 'note' }, territoryLine()),
-            h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' },
+            h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' || setup.open.has('advanced'), ontoggle: keepOpen('advanced') },
               h('summary', {}, 'Advanced setup'),
               h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
                 h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
@@ -1809,7 +1812,7 @@ const VENUE_W = 200;
 function scenarioScene(sc: ScenarioDef): string {
   return sc.drafts
     ? smallHallSvg({ key: sc.id, width: 400, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
-    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'THE LAMPLIGHT', bill: 'CLASSIC', width: 400, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
+    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
 }
 
 /** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
