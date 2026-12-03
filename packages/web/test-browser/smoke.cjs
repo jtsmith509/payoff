@@ -2444,6 +2444,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const moved = await page.textContent('#loop-crowd');
     await page.click('#tab-books');
     await page.waitForSelector('#trends');
+    // On a wide screen the charts stay close to their drawn size, so their type and columns don't grow with the window.
+    const vp0 = page.viewportSize();
+    await page.setViewportSize({ width: 2000, height: 1000 });
+    const chartScale = await page.$$eval('#trends .tc-svg svg', (ss) => Math.max(...ss.map((x) => x.getBoundingClientRect().width / x.viewBox.baseVal.width)));
+    await page.setViewportSize(vp0);
     const figs = await page.$$eval('#trends figure', (els) => els.map((e) => e.id));
     const gateTop = await page.$eval('#trend-gate .tc-tick', (e) => e.textContent);
     const cells = (await page.$$('#trend-occupancy .tc-cell')).length;
@@ -2456,8 +2461,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(booksHead === 'Week,Crowd,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
       `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
     check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. Ranges are based on recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
-      && figs.join() === 'trend-gate,trend-crowd,trend-net,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && errors.length === 0,
-      `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells)`);
+      && figs.join() === 'trend-gate,trend-crowd,trend-net,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
+      `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells), at most ${chartScale.toFixed(2)}× their drawn size on a wide screen`);
     await ctx.close();
     // Hard: the office says it in words.
     const t = await fresh(browser);
