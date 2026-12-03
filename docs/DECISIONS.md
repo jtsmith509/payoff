@@ -442,6 +442,32 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D157. Salaries after Codex's review** (the designer, 2026-12-03; the revised plan is `docs/SALARY-PLAN.md`).
+
+**Codex's verdict:** build with changes. Personal deals fit, and the nightly split stays central. Codex reproduced the audit exactly, and asked for three things to be settled first: underpay, a failed renewal's week, and the economy on replay.
+
+**The designer chose:**
+- *Underpay is being short on guaranteed money, and it weighs on loyalty only.*
+  - The guarantee materially below his worth, past a grace period, shown beside what the split actually pays him.
+  - A bounded pull on Promoter Loyalty.
+  - No direct departure multiplier in the first version.
+  - A departure reads "jumped for money" only when the pay effect changed that draw's outcome.
+- *A failed renewal works the advertised week.*
+  - Renewals resolve before booking. He works the week on his old deal and leaves at the next week boundary; the belt is dropped or vacated there.
+  - Renewals run in a stable order.
+  - The AI keeps a legal card and division depth in view.
+- *A renewal can be lower.* At expiry, the ask follows his current worth; the owner can offer less, and he can refuse. No ratchet.
+- *Road to December has one authored renewal,* a recognizable wrestler mid-run, away from the Classic's week. The other inherited deals end after the scenario.
+
+**Taken as Codex recommended:**
+- *The market signal:* the main one is a smoothed gate per show, compared like for like, without tentpoles, with a reference and a floor. Prestige adds only a capped premium. Profit never sets the ask; affordability uses cash flow and runway.
+- *Saves:* the economy version travels with every start path (rebuild, the takeover's AI weeks, the draft, Replay), and a missing version means legacy. Replay repeats the save's economy. Draws use `seedIndexedStream`, keyed by wrestler and by deal; no global stream is added. Three save tests.
+- *What each level shows:* the terms on every level, and the read on him by level. Hard gets the booker's word, never the odds.
+- *The harness:* one cohort, a controlled Star Power test, operating revenue only, refusal payoffs apart, and the sandbox with its championship. The opening gate also covers the first 8–12 weeks. Growth is gated only where gates grew. Exits are split by kind. The share of revenue and the top-to-median ratio are diagnostics, and the 30-year cash band is unset.
+- *The build order:* deals behind a harness option; one complete renewal path; calibration and the screens; review. Early re-signing waits.
+
+**Recorded in the design doc:** D156 brings a limited form of negotiated deals into the 1950s, on purpose (§17).
+
 **D156. Salaries: personal deals, yearly renewals and the market** (the designer, 2026-12-03, after a salary audit; the plan is `docs/SALARY-PLAN.md`).
 
 **The audit**, three seeds over five years, stock and sandbox:
