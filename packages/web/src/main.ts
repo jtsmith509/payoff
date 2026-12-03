@@ -333,6 +333,28 @@ interface Recap { rows: Array<{ label: string; gate: number; net: number; notes:
 let recap: Recap | null = null;
 /** The player reopened last week's results screen from the desk (D140); not saved. */
 let resultsOpen = false;
+/**
+ * What the last click committed (D146), said once on the screen it leads to: the bar's first line, so the player can
+ * tell what just happened before deciding the next thing. Not saved.
+ */
+type BarWhere = 'owner' | 'cards' | 'results' | 'run';
+let committed: { text: string; where: BarWhere; fresh: boolean } | null = null;
+function commitNote(text: string, where: BarWhere): void { committed = { text, where, fresh: true }; }
+/** The bar's contents (D146): a status line, then the screen's secondaries and its one primary, always in the same place. */
+interface BarSpec { where: BarWhere; status: Child; actions: Child[] }
+/** The desk's bar for the decision on screen: set by the decision's panel, placed at the foot of the desk. */
+let deskBar: BarSpec | null = null;
+/** The slot just locked, lit once in the running order (D146). */
+let justLocked: { which: 'loop' | 'big'; k: number } | null = null;
+/** The shared bottom action bar (D146): what was just committed and what comes next on the left, the actions on the right. */
+function actionBar(spec: BarSpec, id = 'action-bar'): HTMLElement {
+  const c = committed && committed.where === spec.where ? committed : null;
+  const note = c ? h('p', { class: `ab-commit${c.fresh ? ' fresh-commit' : ''}`, id: 'ab-commit' }, ic('check', 14), h('span', {}, c.text)) : null;
+  if (c) c.fresh = false;
+  return h('div', { class: 'action-bar', id, role: 'region', 'aria-label': 'Actions' },
+    h('div', { class: 'ab-status', role: 'status', 'aria-live': 'polite' }, note, spec.status),
+    h('div', { class: 'ab-actions' }, spec.actions));
+}
 /** The Ready screen's receipt, cached for the answers it was built from. */
 let receiptCache: { key: string; rows: ReceiptRow[] } | null = null;
 
@@ -2815,12 +2837,15 @@ function desk(): HTMLElement {
   const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert' } as const)[s.decision.kind];
   const head = h('div', { class: 'desk-head' }, weekSteps(), h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
+  deskBar = null;
   if (s.kind === 'done') body = runWeekPanel(s.result);
   else if (s.kind === 'invalid') body = invalidPanel(s.key, s.message);
   else if (s.kind === 'error') body = errorPanel(s.message);
   else body = decisionPanel(s.decision);
-  // Built after the body, which creates this decision's draft.
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, guideCoach(), plansStrip(), decemberNudge(), body, s.kind === 'decision' ? delegationBox() : playAheadBox());
+  // Built after the body, which creates this decision's draft and sets the desk's bar (D146).
+  const bar = deskBar as BarSpec | null;
+  deskBar = null;
+  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, guideCoach(), plansStrip(), decemberNudge(), body, s.kind === 'decision' ? delegationBox() : playAheadBox(), bar ? actionBar(bar) : null);
 }
 
 /** The show a plan runs to, in words. */
@@ -3291,7 +3316,8 @@ function guideTarget(): string | null {
   if (!st || step?.kind !== 'decision' && st !== 'finish') return null;
   if (st === 'price') return 'price';
   if (st === 'book') return 'guide-book';
-  if (st === 'details') return document.querySelector('#step-winner:not(.done)') ? 'step-winner' : document.querySelector('#step-finish:not(.done)') ? 'step-finish' : 'lock-bout';
+  // The first of the bout's direct controls (D146) still without a choice, then Lock.
+  if (st === 'details') return !document.querySelector('#step-winner [aria-pressed="true"]') ? 'step-winner' : !document.querySelector('#step-finish [aria-pressed="true"]') ? 'step-finish' : 'lock-bout';
   if (st === 'finish') return document.getElementById('complete-rest') ? 'complete-rest' : document.getElementById('complete-card') ? 'complete-card' : document.getElementById('run-booker') && !document.getElementById('approve-run')?.offsetParent ? 'run-booker' : 'approve-run';
   return 'week-headline';
 }
@@ -3335,11 +3361,11 @@ function guideCoach(): HTMLElement | null {
     action = h('button', { class: 'primary', id: 'guide-book', onclick: guideBookMain }, 'Choose its winner and finish');
   } else if (g.step === 'details' && at === 'cards') {
     title = 'Step 2 of 4 · Winner and finish';
-    text = 'Pick a winner, then a finish. A win moves star power to the winner, most of all a clean one; a dirty finish or a DQ protects the loser. Keep the booker\'s length, then lock the bout.';
+    text = 'Pick a winner, then a finish. A win moves star power to the winner, most of all a clean one; a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock & next in the bar below.';
     why = 'The booker\'s calls are marked. He usually puts the bigger draw over, and a dirty finish keeps a young feud\'s heat building toward a blowoff later.';
   } else if (g.step === 'finish' && at === 'cards') {
     title = 'Step 3 of 4 · Let the booker do the rest';
-    text = 'That\'s your main event. Let the booker finish the card around it, then run the week.';
+    text = 'That\'s your main event. Press Booker finishes card in the bar below, and he fills the card around it; then run the week.';
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
@@ -3570,13 +3596,14 @@ const REFUSAL_WORDS = (x: Pronouns): Record<string, string> => ({ pay: `pay ${x.
 
 function runWeekPanel(r: TickResult): HTMLElement {
   const rows = receipt();
+  deskBar = { where: 'run', status: h('p', { class: 'ab-next' }, 'Nothing runs until you press ', h('b', {}, 'Run the week'), '.'), actions: [
+      h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over'),
+      h('button', { class: 'primary', id: 'run-week', onclick: () => commitWeek(r) }, ic('play', 15), 'Run the week')] };
   return h('div', { class: 'stack' },
     h('p', {}, `Everything for ${weekLabel(r.summary.calendar.week).replace(/^Year \d+ · /, '')} is decided. The shows run ${loopDays(r.summary.calendar.week)}${r.summary.calendar.isBigShowWeek ? ', with the big show on Saturday' : ''}.`),
     rows.length ? h('ul', { class: 'receipt', id: 'receipt' }, rows.map((x) => h('li', {},
       h('b', {}, x.what), h('span', { class: 'note' }, x.detail), h('span', { class: `whose${x.mine ? ' mine' : ''}` }, x.mine ? 'yours' : 'office'),
-      x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => changeAnswer(x.key) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null,
-    h('div', { class: 'row' }, h('button', { class: 'primary', id: 'run-week', onclick: () => commitWeek(r) }, 'Run the week'),
-      h('button', { class: 'ghost', id: 'restart-week', onclick: () => answer(() => ({})) }, 'Start the week\'s decisions over')));
+      x.key === 'owner' || x.key === 'cards' ? h('button', { class: 'link', id: `revise-${x.key}`, onclick: () => changeAnswer(x.key) }, x.key === 'owner' ? 'Change the office decisions' : 'Change the cards') : null))) : null);
 }
 
 function decisionPanel(d: Decision): Child {
@@ -3634,13 +3661,30 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     if (lift) lift.textContent = liftText(o.production);
     if (sum) { sum.textContent = totalLine(); sum.className = `form-total num ${over() ? 'error' : ''}`; }
     if (btn) btn.disabled = over();
+    const ro = document.getElementById('reset-owner') as HTMLButtonElement | null;
+    if (ro) ro.disabled = !pendingEdit();
+    const line = document.getElementById('owner-commit-line');
+    if (line) line.replaceWith(commitLine());
     refreshDelegation();
   };
+  /** What Confirm will commit (D146), in the bar: the price against today's, the signing and release, the turns and the budget. */
+  const commitText = () => [
+    `tickets ${price(o.price)}${o.price !== v.ticketPrice ? ` (now ${price(v.ticketPrice)})` : ', unchanged'}`,
+    o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null,
+    o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
+    budgetWeek ? `December budget ${dollars(ownerTotal(o) * 100)}` : (o.prodChange ?? 0) || (o.promoChange ?? 0) ? 'a change to the December budget' : null,
+  ].filter(Boolean).join(' · ');
+  const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, over()
+    ? h('span', { class: 'error' }, `The budget is more than the ${dollars(v.cash)} you have.`)
+    : [h('b', {}, 'Confirm commits: '), commitText(), '.']);
   const lastGate = v.history.slice(-4);
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
   const numberField = (id: string, label: string, key: 'production' | 'promotion') => h('input', { type: 'number', id, min: 0, step: 500, value: Math.round(o[key]), 'aria-label': label,
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } });
   const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
+  deskBar = { where: 'owner', status: commitLine(), actions: [
+      h('button', { class: 'ghost', id: 'reset-owner', disabled: !pendingEdit(), onclick: () => { game!.draft = null; commitNote('Back to the office\'s suggestions.', 'owner'); save(); render(); } }, 'Reset to the suggestions'),
+      h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); commitNote(`Office confirmed: ${commitText().replace("(now ", "(was ")}.`, 'cards'); answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Confirm and review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     h('p', { class: 'note' }, v.history.length ? `Lately about ${dollars(gate4)} a week at the gate.` : 'No shows yet, so no gate to go on.'),
     h('div', { class: 'form' },
@@ -3659,9 +3703,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'promo' }, 'Promotion'), numberField('promo', 'Promotion budget in dollars', 'promotion'),
           h('span', { class: 'help' }, 'Sells the night, up to a full house. A big promise sets a big expectation.')),
         h('div', { class: 'form-row' }, h('span', { class: 'label' }, 'Committed'), h('span', { class: `form-total num ${over() ? 'error' : ''}`, id: 'budget-total', 'aria-live': 'polite' }, totalLine()), h('span', { class: 'help num' }, `Cash on hand ${dollars(v.cash)}`)),
-      ] : eventAdjustRates(v.calendar, C).raise > 0 ? budgetAdjustSection(v, o, set, refreshBudget) : null),
-    h('div', { class: 'row form-actions' }, h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Confirm and review cards'),
-      h('button', { class: 'ghost', id: 'reset-owner', onclick: () => { game!.draft = null; save(); render(); } }, 'Reset to the suggestions')));
+      ] : eventAdjustRates(v.calendar, C).raise > 0 ? budgetAdjustSection(v, o, set, refreshBudget) : null));
 }
 
 /**
@@ -3782,7 +3824,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     for (const bid of ['approve-cards', 'approve-run']) { const b = document.getElementById(bid) as HTMLButtonElement | null; if (b) b.disabled = approvalBlocked(); }
     // The week's own Run button and the bar's Approve and run follow the draft too: label, state and whether shown (Codex, I141).
     const ar = document.getElementById('approve-run') as HTMLButtonElement | null;
-    if (ar) ar.hidden = !builds.loop && !builds.big && !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal);
+    const same = !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal);
+    // The booker's own run gives way once the cards differ, leaving one primary (D146); Approve and run takes its place.
+    const rb = document.getElementById('run-booker');
+    if (rb && !same) rb.remove();
+    // In the builder the bar's own Lock & next is the primary; Approve and run stays out of it (D146).
+    if (ar) ar.hidden = !!document.querySelector('.builder') || (!builds.loop && !builds.big && same && !!document.getElementById('run-booker'));
+    // The bar's reset follows the draft too.
+    const rc = document.getElementById('reset-cards') as HTMLButtonElement | null;
+    if (rc) rc.disabled = same;
     const wc = document.getElementById('week-choice'), fresh = weekChoice();
     if (wc && fresh) wc.replaceWith(fresh);
     document.getElementById('card-status')?.replaceWith(cardStatus());
@@ -3928,16 +3978,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const startBuild = (which: 'loop' | 'big') => {
     builds[which] = { slots: new Array<BoutPlan | null>(baseCardOf(d, which).matches.length).fill(null), active: 0, pick: 'feuds', problems: [], fixes: [] };
     clearBadMinutes(which);
+    committed = null; // the Office's receipt has done its job once booking starts; the bar is the bout's now (D146)
     cardTab = which; focusAfter = 'bout-title'; save(); render();
   };
   const finishBuild = (which: 'loop' | 'big', slots: readonly BoutPlan[]) => {
+    const mine = builds[which]?.slots.filter((x) => x?.locked).length ?? 0;
     delete builds[which];
     clearBadMinutes(which);
     const all = latest();
     setDraft('cards', which === 'loop' ? { ...all, loop: builtCardOf(d, 'loop', slots) } : { ...all, big: builtCardOf(d, 'big', slots) }, false);
-    cardsNotice = `${cardName(which)} card complete: review it, then approve.`;
+    commitNote(`${cardName(which)} card complete: ${mine ? `your ${mine} locked bout${mine === 1 ? '' : 's'} and the booker's ${slots.length - mine}` : `the booker's ${slots.length} bouts`}. Review it, then approve.`, 'cards');
     focusAfter = `${which}-card-title`; save(); render();
   };
+  /** The builder's bar (D146), set while the card on screen is being built. */
+  let builderBar: Pick<BarSpec, 'status' | 'actions'> | null = null;
   const builderView = (which: 'loop' | 'big') => {
     const b = builds[which]!;
     const assist = assistOf(d, which);
@@ -4213,10 +4267,6 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
           open ? h('div', { class: 'step-options' }, body) : h('p', { class: 'note' }, waiting),
           open && blind() && why ? h('p', { class: 'note booker-why' }, why) : null);
-      /** A chosen step folds to one editable line (D131 J2), keeping the chosen option's outcome. */
-      const doneLine = (n: number, id: string, title: string, value: string, detail: string | null, step0: 'winner' | 'finish', focusId: string) =>
-        h('div', { class: 'bout-step done', id }, h('span', { class: 'step-n' }, String(n)), h('span', { class: 'label' }, title), h('b', {}, value), detail ? h('span', { class: 'note' }, detail) : null,
-          h('button', { class: 'link', id: `change-${step0}`, onclick: () => { b.stepOpen = step0; focusAfter = focusId; render(); } }, 'Change'));
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
@@ -4224,9 +4274,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
-        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { b.stepOpen = undefined; focusAfter = s.finish ? 'change-winner' : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); });
+        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); });
       });
-      const winnerDetail = (w: string) => { const t = s.finish ? swing(w, s.finish) : swing(w, 'clean'); return blind() ? null : t >= 0.05 ? `takes about ${spText(t)} star power from ${name(pair[0] === w ? pair[1] : pair[0])}` : 'moves little star power'; };
       const winWhy = call?.plannedWinner ? `He'd put ${name(call.plannedWinner)} over${(sp.get(call.plannedWinner) ?? 0) >= (sp.get(pair[0] === call.plannedWinner ? pair[1] : pair[0]) ?? 0) ? ': the bigger draw' : `: it builds ${pro(call.plannedWinner).him}`}.` : null;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the heat it leaves, the share of the swing, and the crowd's view.
@@ -4236,9 +4285,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const crowd = f === 'dirty' ? 'the crowd minds a little' : f === 'dq' ? 'the crowd minds more' : null;
         const heat = blind() || !hf ? null : hf.ends ? 'ends the feud' : `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)}`;
         const detail = blind() ? [f === 'clean' ? 'settles it' : 'leaves it unresolved', crowd].filter(Boolean).join('; ') : [heat, s.plannedWinner ? `${spText(swing(s.plannedWinner, f))} star power` : share, crowd].filter(Boolean).join(' · ');
-        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { b.stepOpen = undefined; focusAfter = Number.isInteger(s.minutes) ? 'change-finish' : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); });
+        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); });
       });
-      const finishDetail = (f: FinishType) => { const hf = pairHeat(s.blowoff === true, f); return blind() || !hf ? (f === 'clean' ? 'settles it' : 'leaves it unresolved') : hf.ends ? 'ends the feud' : `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)}`; };
       const finWhy = call?.finish ? (call.finish === 'clean' ? 'He\'d go clean: it settles who\'s better.' : 'He\'d keep it unresolved, so the feud has somewhere to go.') : null;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size));
@@ -4252,11 +4300,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       });
       const minWhy = `He'd book ${rec} minutes; this pair tires after about ${stamina}.`;
       return [
-        s.plannedWinner && b.stepOpen !== 'winner' ? doneLine(1, 'step-winner', 'Winner', name(s.plannedWinner), winnerDetail(s.plannedWinner), 'winner', `winner-${s.plannedWinner}`)
-          : step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
-        s.plannedWinner && s.finish && b.stepOpen !== 'finish' ? doneLine(2, 'step-finish', 'Finish', FINISH_WORDS[s.finish]!, finishDetail(s.finish), 'finish', `finish-${s.finish}`)
-          : step(2, 'step-finish', 'Finish', !!s.plannedWinner, 'Choose the winner first.', finishOpts, finWhy),
-        step(3, 'step-minutes', 'Minutes', !!s.plannedWinner && !!s.finish, 'Choose the finish first.', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
+        // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
+        step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
+        step(2, 'step-finish', 'Finish', true, '', finishOpts, finWhy),
+        step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
       ];
     };
     const forecastNodes = (): Array<HTMLElement | null> => {
@@ -4303,12 +4350,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       return parts.length ? parts.join(' · ') : `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`;
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
-    const completeFirst = lockedCount > 0;
     const lock = () => {
       if (whyNot()) return;
       guideTo('details', 'finish');
       b.slots[b.active] = { ...b.slots[b.active]!, locked: true };
       b.problems = []; b.fixes = [];
+      justLocked = { which, k: b.active };
+      commitNote(`Locked the ${slotTitle(b.active, size).toLowerCase()}: ${((sl) => `${name(sl.wrestlers![0])} vs ${name(sl.wrestlers![1])}, ${name(sl.plannedWinner!)} wins, ${FINISH_WORDS[sl.finish!]}, ${sl.minutes} min`)(b.slots[b.active]!)}.`, 'cards');
       const next = b.slots.findIndex((s) => !s?.locked);
       if (next < 0) { const res = completeCard(assist, b.slots, C); if (res.problems.length) { b.problems = [...res.problems]; b.fixes = [...res.fixes]; focusAfter = 'build-problems'; save(); render(); return; } finishBuild(which, keepGoing(res.slots)); return; }
       b.active = next; b.listOpen = undefined; b.choose = !b.slots[next]; focusAfter = 'bout-title'; save(); render();
@@ -4351,32 +4399,66 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const first = k ? chosenAt(0) : v, second = k ? v : chosenAt(1);
       if (first && second) pickPair(first, second); else set(first || second ? { one: (first || second)! } : null);
     } }, h('option', { value: '', selected: !chosenAt(k) }, 'Choose…'), [...roster].sort((x, y) => x.name.localeCompare(y.name)).map((r) => option(r.id, k)));
+    /** A slot in the running order (D146): the pairing, then what was booked in it, on its own line. */
     const slotLine = (s: BoutPlan) => s.wrestlers
-      ? [h('b', {}, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'note' }, ` · ${name(s.plannedWinner ?? s.wrestlers[0])} wins, ${FINISH_WORDS[s.finish ?? 'clean']} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`), s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null]
-      : s.one ? [h('b', {}, name(s.one)), h('span', { class: 'note' }, ' · opponent open')] : [h('span', { class: 'note' }, 'Open')];
+      ? [h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'slot-detail note' }, `${s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner open'} · ${s.finish ? FINISH_WORDS[s.finish] : 'finish open'} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`, s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null)]
+      : s.one ? [h('b', { class: 'slot-pair' }, name(s.one)), h('span', { class: 'slot-detail note' }, 'opponent open')] : [h('span', { class: 'note' }, 'Open')];
+    const choosing = !!b.choose && !cur.wrestlers && !cur.one;
+    const lastOpen = !b.slots.some((s, k) => k !== b.active && !s?.locked);
+    // The bar (D146): Suggest this bout, Booker finishes card, and Lock & next, always in that order and place.
+    builderBar = {
+      status: h('p', { class: 'tray-line num' },
+        cur.wrestlers ? [h('span', { id: 'bout-summary' }, summaryText()), ' · '] : null,
+        h('span', { class: `runtime-short ${over ? 'error' : 'note'}`, id: `${which}-time-short`, 'aria-hidden': 'true' }, `${otherMin + minNow()}/${room} min`),
+        h('span', { id: `${which}-time`, class: `runtime sr ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
+        // What's missing is shown by the controls themselves; a reason they don't show (time, the feud call) stays visible.
+        h('span', { id: 'lock-why', class: `${why ? 'note' : 'note good'}${why && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(why) ? ' sr' : ''}` }, ` · ${choosing ? `Book the ${slotTitle(b.active, size).toLowerCase()}, or let the booker finish the card` : why ?? readyLine()}`),
+        // While Lock is blocked, a link straight to what's missing (D133 L2), in the bar's line so it adds no row.
+        choosing ? null : h('span', { id: 'goto-next-wrap' }, nextLink(why))),
+      actions: [
+        h('button', { class: 'ghost', id: 'suggest-bout', title: cur.wrestlers ? 'The booker fills in what you haven\'t chosen' : cur.one ? 'The booker finds an opponent' : 'The booker picks a pairing and its details', onclick: () => { const sg = suggestBout(assist, b.slots, b.active, C); if (sg) { b.listOpen = false; b.choose = false; focusAfter = nextDecision(sg) ?? 'bout-details'; set(sg); } } }, ic('wand', 14), 'Suggest this bout'),
+        h('button', { class: choosing ? 'primary' : '', id: 'complete-card', onclick: complete }, ic('list', 14), 'Booker finishes card'),
+        h('button', { class: 'primary', id: 'lock-bout', hidden: choosing, disabled: choosing || why !== null, onclick: lock }, ic('lock', 14), lastOpen ? 'Lock & finish card' : 'Lock & next'),
+      ],
+    };
+    const flash = justLocked?.which === which ? justLocked.k : -1;
+    justLocked = null;
     return h('div', { class: 'stack builder', id: `${which}-card` },
       showArt(baseCardOf(d, which).kind, b.slots[0]?.wrestlers ?? null),
+      h('div', { class: 'build-grid' },
+      // The running order (D146), main event first, beside the bout: each locked slot says what was booked in it.
+      h('aside', { class: 'running-order', 'aria-label': 'Running order' },
       h('div', { class: 'card-head' },
         h('div', {}, baseCardOf(d, which).kind === 'loop' ? h('h3', {}, `Loop card · ${loopDays(game!.world.week + 1)}`) : h('h3', { class: 'bill' }, baseCardOf(d, which).kind === 'tentpole' ? `${classic()} · Saturday` : 'Big show · Saturday'),
-          h('p', { class: 'card-note' }, `Building from the top · ${lockedCount} of ${size} bouts locked`))),
+          h('p', { class: 'card-note' }, `Running order, main event first · ${lockedCount} of ${size} locked`))),
       // The compact lineup: locked, draft (unlocked but holding wrestlers and time), open, and the one being booked now.
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
         const state = k === b.active ? 'active' : s?.locked ? 'locked' : s && (s.wrestlers || s.one) ? 'draft' : 'open';
-        return h('li', { class: `slot-row ${state}`, id: `slot-${k}`, tabindex: -1 },
-          h('span', { class: 'slot-name' }, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn', style: 'margin-left: 6px' }, 'Draft') : null),
-          state === 'active' ? h('span', { class: 'now' }, s?.wrestlers ? `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])} · booking now` : s?.one ? `${name(s.one)} vs … · booking now` : 'Booking now') : h('span', {}, s ? slotLine(s) : h('span', { class: 'note' }, 'Open')),
+        return h('li', { class: `slot-row ${state}${k === flash ? ' just-locked' : ''}`, id: `slot-${k}`, tabindex: -1, 'aria-current': state === 'active' ? 'step' : undefined },
+          h('span', { class: 'slot-name' }, state === 'locked' ? ic('lock', 12) : null, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn', style: 'margin-left: 6px' }, 'Draft') : null),
+          state === 'active' ? h('span', { class: 'now slot-what' }, h('span', { class: 'now-tag' }, 'Booking now'), s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : null) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open')),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
             h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; save(); render(); } }, ic('edit', 13), 'Edit'),
             state === 'draft' ? h('button', { class: 'ghost', id: `slot-${k}-clear`, 'aria-label': `Clear the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = null; if (b.typed?.slot === k) delete b.typed; focusAfter = `slot-${k}`; save(); render(); } }, 'Clear') : null) : h('span', {}));
       })),
+  h('div', { class: 'row card-settings' },
+        h('div', { class: 'stack', style: 'gap: 2px' },
+          h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', ...(blocked.length ? { 'aria-describedby': 'bout-count-why' } : {}), onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
+            sizes.map((n) => h('option', { value: n, selected: n === size, disabled: blocked.includes(n) }, n)))),
+          blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or edit ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first.`) : null),
+        confirmDiscard === which
+          ? h('span', { class: 'row discard-confirm', id: 'discard-confirm', role: 'group', 'aria-label': 'Discard this build?' },
+            h('span', { class: 'note' }, `Discard ${((n) => (n ? `${n} locked bout${n === 1 ? '' : 's'} and ` : ''))(b.slots.filter((x) => x?.locked).length)}your build for the booker's card?`),
+            h('button', { class: 'ghost', id: 'discard-yes', onclick: () => { confirmDiscard = null; delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Discard'),
+            h('button', { id: 'discard-no', onclick: () => { confirmDiscard = null; focusAfter = 'use-proposal'; render(); } }, 'Keep building'))
+          : h('button', { class: 'link', id: 'use-proposal', onclick: () => { if (touched(b)) { confirmDiscard = which; focusAfter = 'discard-no'; render(); return; } delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Use the booker\'s proposal instead'))),
       // The active bout.
       h('section', { class: 'bout-editor', 'aria-labelledby': 'bout-title' },
         h('h3', { id: 'bout-title', tabindex: -1 }, `${slotTitle(b.active, size)}`),
         b.choose && !cur.wrestlers && !cur.one ? h('div', { class: 'next-step', id: 'next-step' },
-          h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or hand the rest to the booker.`),
+          h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or let the booker finish the card from the bar below.`),
           h('div', { class: 'row' },
-            h('button', { class: 'primary', id: 'complete-rest', onclick: complete }, ic('list', 14), 'Let the booker finish the card'),
-            h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
+            h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, ic('edit', 14), `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
         b.choose && !cur.wrestlers && !cur.one ? null : h('div', { class: 'modes' },
           h('button', { id: 'pick-feuds', 'aria-pressed': String(b.pick === 'feuds'), onclick: () => { b.pick = 'feuds'; save(); render(); } }, 'Matchups'),
           h('button', { id: 'pick-wrestlers', 'aria-pressed': String(b.pick === 'wrestlers'), onclick: () => { b.pick = 'wrestlers'; save(); render(); } }, 'Pick wrestlers')),
@@ -4425,32 +4507,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
         b.problems.length ? h('div', { class: 'msg bad', id: 'build-problems', tabindex: -1, role: 'alert' }, b.problems.map((p) => h('p', {}, p)),
           b.fixes.length ? h('div', { class: 'row', style: 'margin-top: 6px' }, b.fixes.map((f, k) => h('button', { id: `fix-${k}`, onclick: () => doFix(f) },
-            f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null,
-        h('div', { class: 'builder-bar' },
-          h('p', { class: 'tray-line num' },
-            cur.wrestlers ? [h('span', { id: 'bout-summary' }, summaryText()), ' · '] : null,
-            h('span', { class: `runtime-short ${over ? 'error' : 'note'}`, id: `${which}-time-short`, 'aria-hidden': 'true' }, `${otherMin + minNow()}/${room} min`),
-            h('span', { id: `${which}-time`, class: `runtime sr ${over ? 'error' : 'note'}`, 'aria-live': 'polite' }, timeLine()),
-            // What's missing is shown by the steps themselves; a reason the steps don't show (time, the feud call) stays visible.
-            h('span', { id: 'lock-why', class: `${why ? 'note' : 'note good'}${why && /^(Choose the (winner|finish|length)|Pick a matchup)/.test(why) ? ' sr' : ''}` }, ` · ${why ?? readyLine()}`),
-            // While Lock is blocked, a link straight to what's missing (D133 L2), in the tray's line so it adds no row.
-            h('span', { id: 'goto-next-wrap' }, nextLink(why))),
-          h('div', { class: 'row builder-actions' },
-            // One primary action: Lock while a bout is in hand; otherwise let the booker finish once a bout is locked.
-            h('button', { class: cur.wrestlers || !completeFirst ? 'primary' : '', id: 'lock-bout', disabled: why !== null, onclick: lock }, b.slots.filter((s, k) => k !== b.active && !s?.locked).length ? 'Lock bout and continue' : 'Lock bout and finish the card', ic('lock', 14)),
-            h('button', { class: !cur.wrestlers && completeFirst ? 'primary' : 'link', id: 'complete-card', onclick: complete }, 'Let the booker finish the card'),
-            h('button', { class: 'link', id: 'suggest-bout', onclick: () => { const s = suggestBout(assist, b.slots, b.active, C); if (s) { b.listOpen = false; focusAfter = nextDecision(s) ?? 'bout-details'; set(s); } } }, cur.wrestlers ? 'Booker fills in the details' : cur.one ? 'Booker finds an opponent' : 'Booker suggests this bout')))),
-      h('div', { class: 'row card-settings' },
-        h('div', { class: 'stack', style: 'gap: 2px' },
-          h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', ...(blocked.length ? { 'aria-describedby': 'bout-count-why' } : {}), onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
-            sizes.map((n) => h('option', { value: n, selected: n === size, disabled: blocked.includes(n) }, n)))),
-          blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or edit ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first.`) : null),
-        confirmDiscard === which
-          ? h('span', { class: 'row discard-confirm', id: 'discard-confirm', role: 'group', 'aria-label': 'Discard this build?' },
-            h('span', { class: 'note' }, `Discard ${((n) => (n ? `${n} locked bout${n === 1 ? '' : 's'} and ` : ''))(b.slots.filter((x) => x?.locked).length)}your build for the booker's card?`),
-            h('button', { class: 'ghost', id: 'discard-yes', onclick: () => { confirmDiscard = null; delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Discard'),
-            h('button', { id: 'discard-no', onclick: () => { confirmDiscard = null; focusAfter = 'use-proposal'; render(); } }, 'Keep building'))
-          : h('button', { class: 'link', id: 'use-proposal', onclick: () => { if (touched(b)) { confirmDiscard = which; focusAfter = 'discard-no'; render(); return; } delete builds[which]; clearBadMinutes(which); save(); render(); } }, 'Use the booker\'s proposal instead')));
+            f.kind === 'shorten' ? `Shorten the ${slotTitle(f.index, size).toLowerCase()} to ${f.to} min` : `Book ${f.size} bouts instead`))) : null) : null)),
+  );
   };
   const building = () => (['loop', 'big'] as const).filter((x) => touched(builds[x]) && (x === 'loop' || latest().big));
   /** One approval rule (Codex, I126): no card over its time or with a flagged length, and no card still being built. Used at render, after inline edits, and again inside both handlers. */
@@ -4496,33 +4554,45 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       kept.length ? h('p', { class: 'note' }, `Kept going at your word: ${kept.map((k) => k.split('|').map((id) => nameOf(id)).join(' vs ')).join(', ')}.`) : null);
   };
   /** The week's two choices (D131 J1): run the booker's card, or book the main event; the primary depends on the night. */
+  /** The week's art and the feuds the booker plans to end (D131 J1); its two choices are the bar's (D146). */
   const weekChoice = (): HTMLElement | null => {
     if (builds.loop || builds.big) return null;
-    const big = latest().big, bigNight = !!big;
-    const focusCard: 'loop' | 'big' = bigNight ? 'big' : 'loop';
-    const runLabel = JSON.stringify(latest()) === JSON.stringify(d.proposal) && !badMinutes.size ? (bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card') : 'Approve and run';
-    const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book the main event';
+    const big = latest().big;
     return h('section', { class: 'week-choice', id: 'week-choice', 'aria-label': 'This week\'s cards' },
       big ? showArt(big.kind, big.matches.at(-1)!.wrestlers) : null,
-      h('div', { class: 'row wc-actions' },
-        h('button', { class: bigNight ? '' : 'primary', id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), runLabel),
-        h('button', { class: bigNight ? 'primary' : '', id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel)),
       plannedEnds());
   };
+  // The card on screen, built first: a card being built sets the builder's bar.
+  const shown = builds[active] ? builderView(active) : cardEditor(active);
+  const unchanged = JSON.stringify(latest()) === JSON.stringify(d.proposal) && !badMinutes.size;
+  const anyBuild = building().length > 0;
+  const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, 'Back to the booker\'s version');
+  const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Approve and run');
+  if (builderBar) {
+    const bb = builderBar as Pick<BarSpec, 'status' | 'actions'>;
+    deskBar = { where: 'cards', status: bb.status, actions: [...bb.actions, approveRun(false, true)] };
+  } else if (anyBuild) {
+    deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`), actions: [
+      resetCards(), h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Approve and review'), approveRun(true, false)] };
+  } else {
+    // The week's choices (D131 J1, D146): run the cards, or book the main event; on a big night booking it is the primary.
+    const big = latest().big, bigNight = !!big;
+    const focusCard: 'loop' | 'big' = bigNight ? 'big' : 'loop';
+    const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book the main event';
+    deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next' }, cardsNotice) : null], actions: [
+      resetCards(),
+      h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Approve and review'),
+      h('button', { class: bigNight && unchanged ? 'primary' : '', id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
+      unchanged ? h('button', { class: bigNight ? '' : 'primary', id: 'run-booker', disabled: approvalBlocked(), onclick: approve(true) }, ic('play', 15), bigNight ? 'Run the booker\'s cards' : 'Run the booker\'s card') : null,
+      approveRun(true, unchanged)] };
+  }
   return h('div', { class: 'stack' },
     weekChoice(),
     h('p', { class: 'note' }, builds.loop || builds.big ? 'Build from the main event down, or let the booker finish the card.' : `${bookerName()}'s running order, main event first. Edit a row to swap or move a bout.`),
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
-    builds[active] ? builderView(active) : cardEditor(active),
-    cardsNotice ? h('p', { class: 'note', role: 'status' }, cardsNotice) : null,
-    builds.loop || builds.big ? plannedEnds() : null,
-    h('div', { class: `actionbar${building().length || builds[active] ? ' static' : ''}`, id: 'card-actions' },
-      building().length ? h('div', { class: 'row', id: 'card-status' }, h('span', { class: 'note' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`)) : cardStatus(),
-      h('div', { class: 'row' },
-        h('button', { class: 'link', id: 'reset-cards', onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; save(); render(); } }, 'Back to the booker\'s version'),
-        h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Approve and review'),
-        h('button', { class: building().length ? '' : 'primary', id: 'approve-run', disabled: approvalBlocked(), hidden: !builds.loop && !builds.big && !badMinutes.size && JSON.stringify(latest()) === JSON.stringify(d.proposal), onclick: approve(true) }, ic('play', 15), 'Approve and run'))));
+    shown,
+    builds.loop || builds.big ? plannedEnds() : null);
 }
 
 /** A wrestler's name that opens his file (D119 item 11). */
@@ -4902,7 +4972,7 @@ function nightLines(r: WeekReport): string[] {
   });
 }
 /** The morning-after front page (D140): the banner, the week in a paragraph, the money and the way on, the title news, the nights, and the papers that came in. */
-function frontPage(r: WeekReport, next: HTMLElement): HTMLElement {
+function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   const home = game!.world.towns[0]?.name ?? 'Harbor City';
   const cal = calendarWeek(r.week);
   const big = r.nights.find((n) => n.kind !== 'loop');
@@ -4937,8 +5007,10 @@ function continueLabel(r: WeekReport): string {
 /** Leave the results for the week ahead. */
 function continueFromResults(): void {
   if (!game) return;
+  const wasOpen = resultsOpen && game.resultsDue === undefined;
   delete game.resultsDue;
   resultsOpen = false;
+  if (!wasOpen) commitNote(`Results filed. ${weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '')} opens on the office.`, 'owner');
   focusDesk = true;
   save();
   render();
@@ -4947,15 +5019,15 @@ function continueFromResults(): void {
 /** The week's results screen (D140): the front page, then the office's review, the night-by-night report and the money. */
 function resultsScreen(r: WeekReport): HTMLElement {
   const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
-  const go = (id: string) => h('button', { class: 'primary', id, onclick: continueFromResults }, continueLabel(r), ic('forward'));
-  const foot = (id: string) => h('div', { class: 'row results-foot' }, go(id),
-    h('button', { class: 'link', onclick: () => openFile('books') }, 'Open the Books'),
-    memos ? h('button', { class: 'link', onclick: () => openFile('inbox') }, `${memos} item${memos === 1 ? '' : 's'} in the Inbox`) : null);
+  // One way on (D146): Continue in the bar, with the Books and the Inbox beside it; the paper keeps its own look.
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
-    frontPage(r, go('results-continue')),
+    frontPage(r, null),
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false),
-    foot('results-continue-end'));
+    actionBar({ where: 'results', status: h('p', { class: 'ab-next' }, 'Open a town below for its card. ', h('b', {}, continueLabel(r)), ' when you\'re done.'), actions: [
+      h('button', { class: 'ghost', id: 'results-books', onclick: () => openFile('books') }, ic('books', 14), 'Open the Books'),
+      memos ? h('button', { class: 'ghost', id: 'results-inbox', onclick: () => openFile('inbox') }, ic('memo', 14), `Inbox (${memos})`) : null,
+      h('button', { class: 'primary', id: 'results-continue', onclick: continueFromResults }, continueLabel(r), ic('forward'))] }, 'results-bar'));
 }
 /** The one line's money and crowds (Codex R12): the week's net, and a sold-out or thin town that bears on this week's price. */
 function deskNote(r: WeekReport): HTMLElement {
