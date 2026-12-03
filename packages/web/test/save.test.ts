@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, droppedNotice, saveInfo } from '../src/save';
+import { checkSave, draftedOf, droppedNotice, saveInfo } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -131,6 +131,22 @@ describe('save info for Load Game (D132 K1)', () => {
     const i = saveInfo(r, id, woy);
     expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
     expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
+  });
+  it('restarts a mixed save from before 0.21.0 from its draft: never loaded, rebuilt or continued (D144)', () => {
+    const drafted = { picks: ['C0001', 'C0002'], poolVersion: 3, fingerprint: 'abc', title: true };
+    const old = whole(); old.engine = '0.20.1'; old.drafted = drafted; old.log = [{ week: 40, answers: {} }];
+    const dev = { ...id, mixed: true };
+    expect(saveInfo(old, dev, woy)).toMatchObject({ status: 'redraft' });
+    expect(saveInfo(old, dev, woy).reason).toMatch(/first mixed rules/);
+    expect(draftedOf(old)).toEqual(drafted);
+    // without the development setup it's a development save, as before
+    expect(saveInfo(old, id, woy).status).toBe('dev');
+    // one made under today's rules loads; a one-division save from 0.20.1 isn't affected
+    const now = whole(); now.drafted = drafted;
+    expect(saveInfo(now, dev, woy).status).not.toBe('redraft');
+    const plain = whole(); plain.engine = '0.20.1'; plain.world.week = 40; plain.log = [{ week: 40, answers: {} }];
+    expect(saveInfo(plain, dev, woy).status).not.toBe('redraft');
+    expect(draftedOf({ drafted: { picks: 'x' } })).toBeNull();
   });
   it('marks an older version\'s save with a complete decision log as rebuildable, and one without as old', () => {
     const r = whole(); r.engine = '0.16.0'; r.world.week = 40; r.log = [{ week: 40, answers: {} }];

@@ -3723,20 +3723,25 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && cover === '10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book one women\'s bout.'
       && s.drafted.poolVersion === 3 && s.drafted.fingerprint === '5795dbcf3c43d8ba' && women === 4 && s.world.divisions?.prospects?.every === 6 && errors.length === 0,
       `with the development flag the sandbox drafts 22 men and 6 women, shows the cover line, and saves recipe 3 with Node's fingerprint (${s.drafted.poolVersion} ${s.drafted.fingerprint}; ${cover.slice(0, 60)})`);
-    // an upgrade rebuilds the mixed run from its own recipe
+    // A mixed run played under cycle 1's rules (before 0.21.0) can't be continued or rebuilt: it restarts from the same
+    // draft (D144), with the same roster, under today's rules.
     await page.evaluate(() => {
       const x = JSON.parse(localStorage.getItem('payoff-road-to-december'));
-      x.engine = '0.16.0'; x.world.identity.constantsHash = 'older';
+      x.engine = '0.20.1';
       localStorage.setItem('payoff-road-to-december', JSON.stringify(x));
     });
     await page.reload();
-    await continueRun(page);
-    await page.waitForSelector('#run-week, #confirm-owner', { timeout: 60000 });
-    const app = await page.textContent('#app');
+    await page.waitForSelector('#new-game');
+    const cont = !!(await page.$('#continue'));
+    await page.click('#load-game');
+    const row = (await page.textContent('#slot-auto')).replace(/\s+/g, ' ');
+    const loadable = !!(await page.$('#load-auto'));
+    await page.click('#redraft-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const r = await saved(page);
-    check(/rebuilt on this version/.test(app) && r.drafted.poolVersion === 3 && r.drafted.fingerprint === s.drafted.fingerprint
-      && JSON.stringify(r.world.promotion.roster) === JSON.stringify(s.world.promotion.roster) && errors.length === 0,
-      `an upgrade rebuilds a mixed run from recipe 3, the same roster (${r.drafted.poolVersion})`);
+    check(!cont && !loadable && /Played under the first mixed rules/.test(row) && r.engine !== '0.20.1' && r.drafted.poolVersion === 3 && r.drafted.fingerprint === s.drafted.fingerprint
+      && JSON.stringify(r.world.promotion.roster) === JSON.stringify(s.world.promotion.roster) && r.log.length === 0 && errors.length === 0,
+      `a cycle 1 mixed save restarts from the same draft, the same roster, on this version (${r.engine}; ${row.slice(0, 80)})`);
     await ctx.close();
   }
   {
@@ -3796,6 +3801,61 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     check(errors.length === 0, 'with the development flag the mixed save continues');
+    await ctx.close();
+  }
+  // 64. Build 2, cycle 2 (D144): in a mixed run every page path keeps bouts within a division. The Roster names each
+  // division; the bout picker greys out the other division with the reason; the matchups table offers no cross-division
+  // pair; the card the builder completes is legal; the feud planner greys out the other division; the week runs.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '1');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s = await saved(page);
+    const div = (id) => s.world.characters[id]?.division ?? 'men';
+    const woman = s.world.promotion.roster.filter((x) => div(x) === 'women').sort()[0];
+    await page.click('#tab-roster');
+    const heads = await page.$$eval('#roster-board th', (xs) => xs.map((x) => x.textContent.trim()));
+    const womenBadges = (await page.$$('#roster-board .badge.div-women')).length;
+    check(heads.includes('Division') && womenBadges === 4, `the Roster names each wrestler's division (${womenBadges} women)`);
+    await page.click('#tab-week');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    // The matchups table: every pairing within a division.
+    const pairs = await page.$$eval('#matchups button[id^="match-"]', (els) => els.map((e) => e.id.split('-').slice(1)));
+    const crossed = pairs.filter(([a, b]) => div(a) !== div(b));
+    check(pairs.length > 0 && crossed.length === 0 && pairs.some(([a]) => div(a) === 'women'), `the matchups table offers only pairs within a division (${pairs.length} pairs, ${crossed.length} crossed)`);
+    // The bout picker: a woman chosen, the men are greyed out and say why.
+    await page.click('#pick-wrestlers');
+    await page.selectOption('#bout-a', woman);
+    const opts = await page.$$eval('#bout-b option', (os) => os.filter((o) => o.value).map((o) => ({ v: o.value, d: o.disabled, t: o.textContent })));
+    const menOpts = opts.filter((o) => div(o.v) === 'men'), womenOpts = opts.filter((o) => div(o.v) === 'women' && o.v !== woman);
+    const note = await page.textContent('#bout-division');
+    check(menOpts.length > 0 && menOpts.every((o) => o.d && /men's division/.test(o.t)) && womenOpts.some((o) => !o.d) && /Bouts stay within a division/.test(note),
+      `the bout picker greys out the other division with the reason (${note.trim().slice(0, 70)})`);
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card .bout');
+    const draft = (await saved(page)).draft.value.loop.matches;
+    check(draft.every((m) => div(m.wrestlers[0]) === div(m.wrestlers[1])) && draft.some((m) => m.wrestlers.includes(woman)), 'the booker completes the card within divisions around the chosen woman');
+    // The feud planner: a woman chosen, the men are greyed out.
+    await page.click('#tab-feuds');
+    await page.click('#planner-new');
+    await page.selectOption('#planner-a', woman);
+    const pb = await page.$$eval('#planner-b option', (os) => os.filter((o) => o.value).map((o) => ({ v: o.value, d: o.disabled })));
+    check(pb.filter((o) => div(o.v) === 'men').every((o) => o.d) && pb.some((o) => div(o.v) === 'women' && !o.d && o.v !== woman), 'the feud planner offers only the chosen wrestler\'s division');
+    await page.click('#planner-cancel');
+    await page.click('#tab-week');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-title, #paper', { timeout: 60000 });
+    const after = await saved(page);
+    check(after.world.week === s.world.week + 1 && errors.length === 0, `the mixed week runs (${errors.join('; ').slice(0, 120)})`);
     await ctx.close();
   }
   await browser.close();

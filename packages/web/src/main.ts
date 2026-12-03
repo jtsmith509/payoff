@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -17,7 +17,7 @@ import {
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, womenWarning } from './scenarios';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
-import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -417,6 +417,15 @@ function attendanceLine(v: OwnerView, chosen: number): string {
   return `Expected attendance: about ${countRange(f.crowd.low, f.crowd.high)} on the loop${v.calendar.isBigShowWeek ? ', Saturday aside' : ''}${lastLine}.`;
 }
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
+/** A wrestler's booking division in the game in play (D143): absent is the men's. */
+const divOfId = (id: string): Division => divisionOf(game?.world.characters[id]);
+/** Whether two wrestlers may meet (D144): the engine's one rule, within a division. */
+const canMeet = (a: string, b: string): boolean => divOfId(a) === divOfId(b);
+/** The game in play has more than one division (D143). */
+const mixedGame = (): boolean => game?.world.divisions !== undefined;
+const DIVISION_WORDS: Record<Division, string> = { men: 'men\'s division', women: 'women\'s division' };
+/** Why `id` is left out as an opponent for `other`, or null when they may meet (D144). */
+const notOpponent = (id: string, other: string | undefined): string | null => (other && !canMeet(id, other) ? DIVISION_WORDS[divOfId(id)] : null);
 const grade = (v: number) => letterBand(v);
 
 // ---- potential and progress (D137) ----
@@ -611,7 +620,7 @@ const whenFile = (i: { year: number | null; week: number | null }): string => `$
 function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   // A mixed save outside the development setup isn't loaded by any path (D144).
   const status = infoOf(parsed);
-  if (status.status === 'dev') return status.reason!;
+  if (status.status === 'dev' || status.status === 'redraft') return status.reason!;
   const s = checkSave(parsed, SAVE_ID);
   if (typeof s !== 'string') return s;
   return status.status === 'rebuild' ? rebuildSave(parsed as Record<string, unknown>) : s;
@@ -1297,7 +1306,7 @@ function autosaveProblem(): string | null {
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { return 'it could not be read'; }
   const i = infoOf(parsed);
-  return i.status === 'damaged' || i.status === 'dev' ? i.reason ?? 'it is damaged' : null;
+  return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
 function goTitle(focus: string): void { screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
@@ -1446,13 +1455,14 @@ function loadScreen(): HTMLElement[] {
       let parsed: unknown = null;
       try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ }
       const i = infoOf(parsed);
-      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued.` : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued.` : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
       const what = `${r.label}, ${infoLine(i)}`;
       return h('li', { class: `slot-row ${i.status}`, id: `slot-${r.id}` },
         h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
         h('div', { class: 'row slot-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
           i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; begin(i.territory!); } }, scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Draft this territory again' : 'Start again with these settings') : null,
+          i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!); } }, 'Restart from the same draft') : null,
           h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
@@ -1929,12 +1939,12 @@ function feudPlanner(): HTMLElement {
     const f = plannerForm, ends = f.a && f.b && f.a !== f.b ? endOptions(f.a, f.b) : [];
     const end = f.end !== null && ends.includes(f.end) ? f.end : ends[0] ?? null;
     const clash = f.a && f.b && end !== null ? scriptClash([f.a, f.b], now, end) : undefined;
-    const why = !f.a || !f.b ? 'Pick two wrestlers.' : f.a === f.b ? 'Pick two different wrestlers.' : !ends.length ? 'There\'s no big show left that this feud would be ready for.' : clash ? `${nameOf(clash.who.find((x) => x === f.a || x === f.b)!)} is already in your ${nameOf(clash.who[0])} vs ${nameOf(clash.who[1])} plan those weeks.` : null;
-    const pick = (id: string, val: string, set: (v: string) => void) => h('select', { id, onchange: (e: Event) => { set((e.target as HTMLSelectElement).value); render(); } },
-      h('option', { value: '' }, 'Choose…'), here.map((r) => h('option', { value: r.id, selected: r.id === val }, nameOf(r.id))));
+    const why = !f.a || !f.b ? 'Pick two wrestlers.' : f.a === f.b ? 'Pick two different wrestlers.' : !canMeet(f.a, f.b) ? `Feuds stay within a division: ${nameOf(f.a)} and ${nameOf(f.b)} are in different divisions.` : !ends.length ? 'There\'s no big show left that this feud would be ready for.' : clash ? `${nameOf(clash.who.find((x) => x === f.a || x === f.b)!)} is already in your ${nameOf(clash.who[0])} vs ${nameOf(clash.who[1])} plan those weeks.` : null;
+    const pick = (id: string, val: string, other: string, set: (v: string) => void) => h('select', { id, onchange: (e: Event) => { set((e.target as HTMLSelectElement).value); render(); } },
+      h('option', { value: '' }, 'Choose…'), here.map((r) => { const apart = r.id === val ? null : notOpponent(r.id, other); return h('option', { value: r.id, selected: r.id === val, disabled: apart !== null }, apart ? `${nameOf(r.id)} (${apart})` : nameOf(r.id)); }));
     form = h('div', { class: 'planner-form', id: 'planner-form' },
-      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pick('planner-a', f.a, (v) => { f.a = v; f.end = null; })),
-      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Against'), pick('planner-b', f.b, (v) => { f.b = v; f.end = null; })),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pick('planner-a', f.a, f.b, (v) => { f.a = v; f.end = null; })),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Against'), pick('planner-b', f.b, f.a, (v) => { f.b = v; f.end = null; })),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'planner-end', disabled: !ends.length, onchange: (e: Event) => { f.end = Number((e.target as HTMLSelectElement).value); render(); } },
         ends.map((wk) => h('option', { value: wk, selected: wk === end }, `${Cap(showWords(wk))} (week ${wkNo(wk)})`)))),
       h('div', { class: 'row' },
@@ -2546,11 +2556,15 @@ function talentScreen(): HTMLElement {
     return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? 'He\'s being turned this week: take the turn back to release him instead.' : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
+  // A mixed run's tables name each wrestler's division, and filter by it (D144).
+  const divCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => (mixedGame() ? [{ key: 'division', label: 'Division', sort: (x: T, y: T) => (divOfId(x.r.id) < divOfId(y.r.id) ? -1 : divOfId(x.r.id) > divOfId(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []);
+  const divFilters = <T extends { r: OwnerRosterEntry }>() => (mixedGame() ? (['men', 'women'] as const).map((dv) => ({ key: dv, label: dv === 'women' ? 'Women' : 'Men', group: 'division', test: (x: T) => divOfId(x.r.id) === dv })) : []);
   let body: HTMLElement;
   if (talentTab === 'roster') {
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
+      ...divCols<RosterRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<RosterRow>(),
       { key: 'face', label: 'Face', title: 'His work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
@@ -2568,6 +2582,7 @@ function talentScreen(): HTMLElement {
         { key: 'feud', label: 'In a feud', test: (x) => x.feud !== null },
         { key: 'booked', label: 'On the card', test: (x) => x.slot !== null },
         { key: 'out', label: 'Unavailable', test: (x) => x.out },
+        ...divFilters<RosterRow>(),
       ],
     });
   } else if (talentTab === 'free') {
@@ -2576,11 +2591,12 @@ function talentScreen(): HTMLElement {
     body = simTable<FreeRow>('free-agents', free, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
       { key: 'side', label: 'Side', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, 'to be decided') },
+      ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What signing him draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: al ? `Free agents · through week ${wkNo(game!.world.promotion?.allowance?.until ?? 8)} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}` });
+    ], { sort: 'ring', caption: al ? `Free agents · through week ${wkNo(game!.world.promotion?.allowance?.until ?? 8)} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
@@ -3053,7 +3069,7 @@ function headlinerCandidates(): Headliner[] {
   const sp = new Map(pv.roster.filter((r) => !desk || desk.available.has(r.id)).map((r) => [r.id, r.starPower]));
   const evals: Headliner[] = [];
   for (const pair of pv.pairs.values()) {
-    if (!sp.has(pair.a) || !sp.has(pair.b)) continue;
+    if (!sp.has(pair.a) || !sp.has(pair.b) || !canMeet(pair.a, pair.b)) continue;
     const running = !!pair.program;
     const tc = toClassic(pv, pair.a, pair.b, now, end);
     if (!tc) continue;
@@ -3886,12 +3902,15 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }, warnNodes(warns.get(i))),
             h('div', { class: 'extra', id: id('extra'), hidden: !open },
               h('div', { class: 'swaps' }, ([0, 1] as const).map((k) => {
-                const opts = roster.filter((r) => r.id !== m.wrestlers[1 - k]);
+                // Only the replaced wrestler's division can come in, from the bench or by trade (D144): a trade then
+                // keeps both bouts within their divisions.
+                const opts = roster.filter((r) => r.id !== m.wrestlers[1 - k] && canMeet(r.id, m.wrestlers[k]));
                 const free = opts.filter((r) => !boutOf.has(r.id) || r.id === m.wrestlers[k]), trade = opts.filter((r) => boutOf.has(r.id) && r.id !== m.wrestlers[k]);
                 return h('label', { class: 'field' }, h('span', { class: 'label' }, `Replace ${nameOf(m.wrestlers[k])}`),
                   h('select', { id: id(`swap${k}`), 'aria-label': `${label}: replace ${nameOf(m.wrestlers[k])}`, onchange: (e: Event) => swapIn(which, m.id, k, (e.target as HTMLSelectElement).value) },
                     h('optgroup', { label: 'Available' }, free.map((r) => option(r, k))),
-                    trade.length ? h('optgroup', { label: 'Trade with another bout' }, trade.map((r) => option(r, k))) : null));
+                    trade.length ? h('optgroup', { label: 'Trade with another bout' }, trade.map((r) => option(r, k))) : null),
+                  mixedGame() ? h('span', { class: 'note', id: id(`swap${k}-division`) }, `From the ${DIVISION_WORDS[divOfId(m.wrestlers[k])]} only`) : null);
               })),
               h('div', { class: 'row' },
                 h('button', { id: id('up'), disabled: i === ms.length - 1, 'aria-label': `${label}: move up the card`, onclick: () => edit(which, (list) => swap(list, i, i + 1)) }, '↑ Move up'),
@@ -4084,6 +4103,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const all: MatchupRow[] = [];
       for (let x = 0; x < free.length; x++) for (let y = x + 1; y < free.length; y++) {
         const pair = [free[x]!, free[y]!] as const;
+        if (!canMeet(pair[0], pair[1])) continue; // within a division only (D144)
         const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, shares);
         const f = f0 && forecastBout(d, base.kind, pair, b.active, size, f0.recommended, shares);
         if (!f || !f0) continue;
@@ -4144,7 +4164,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const free = new Set(roster.map((r) => r.id).filter((id) => !reservedBy.has(id)));
       const shares = builtShares(base, b.active, size);
       const cards: Array<{ a: string; b: string; label: string }> = [];
-      const add = (x: string, y: string, label: string) => { if (free.has(x) && free.has(y) && !cards.some((c) => pairKeyOf(c.a, c.b) === pairKeyOf(x, y))) cards.push({ a: x, b: y, label }); };
+      const add = (x: string, y: string, label: string) => { if (free.has(x) && free.has(y) && canMeet(x, y) && !cards.some((c) => pairKeyOf(c.a, c.b) === pairKeyOf(x, y))) cards.push({ a: x, b: y, label }); };
       const plans = activePlans(game!.plans ?? [], wk).filter((p) => p.kind === 'end' || p.kind === 'keep').sort((p, q) => Number(!!q.headliner) - Number(!!p.headliner));
       for (const p of plans) {
         const [x, y] = p.who as [string, string];
@@ -4316,7 +4336,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const option = (id: string, k: 0 | 1) => {
       const at = reservedBy.get(id);
       const other = chosenAt(k === 0 ? 1 : 0);
-      return h('option', { value: id, selected: chosenAt(k) === id, disabled: at !== undefined || id === other }, at !== undefined ? `${name(id)} (in the ${slotTitle(at, size).toLowerCase()})` : name(id));
+      // Bouts stay within a division (D144): someone from the other division is shown, greyed, with the reason.
+      const apart = notOpponent(id, other);
+      return h('option', { value: id, selected: chosenAt(k) === id, disabled: at !== undefined || id === other || apart !== null }, at !== undefined ? `${name(id)} (in the ${slotTitle(at, size).toLowerCase()})` : apart ? `${name(id)} (${apart})` : name(id));
     };
     const pickSelect = (k: 0 | 1) => h('select', { id: `bout-${k ? 'b' : 'a'}`, 'aria-label': k ? 'Opponent' : 'Wrestler', onchange: (e: Event) => {
       const v = (e.target as HTMLSelectElement).value;
@@ -4360,7 +4382,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           ? quickPicks()
           : b.pick === 'feuds'
           ? matchupsTable()
-          : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1))),
+          : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1)),
+            mixedGame() && (chosenAt(0) ?? chosenAt(1)) ? h('p', { class: 'note', id: 'bout-division' }, `Bouts stay within a division: ${name((chosenAt(0) ?? chosenAt(1))!)} can face only the ${DIVISION_WORDS[divOfId((chosenAt(0) ?? chosenAt(1))!)]}.`) : null),
         cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · estimated heat ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(cur.wrestlers[0], 44), who(cur.wrestlers[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(cur.wrestlers[1]), face(cur.wrestlers[1], 44))),
