@@ -66,7 +66,7 @@ export interface SaveIdentity { readonly engine: string; readonly compatible: re
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
  * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162)
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);

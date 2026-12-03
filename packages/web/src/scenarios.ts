@@ -6,7 +6,7 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
   type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 
@@ -87,8 +87,11 @@ export const SANDBOX: ScenarioDef = {
   guide: true,
   drafts: true,
   start(seed, c, saved) {
-    const pool = generateDraftPool(runIdentity(seed, c), c);
     const d = saved?.drafted;
+    // The saved recipe is generated, not the latest (D143): a mixed run (3) rebuilds its own pool; versions 1 and 2
+    // both draft from recipe 2's pool, a version 1 draft checked by its candidates-only print.
+    const recipe = d && isDraftRecipe(d.poolVersion) ? d.poolVersion : DRAFT_POOL_VERSION;
+    const pool = generateDraftPool(runIdentity(seed, c), c, { recipe });
     // A rebuild must start from the run's own draft: without it, the roster can't be known, and Booker's picks would be a guess (Codex R9).
     if (saved && !d) throw new Error('its draft isn\'t recorded, so the roster it started with can\'t be rebuilt');
     // A draft saved by an older pool version is checked by that version's fingerprint (Codex R9: version 2 covers the whole recipe).
@@ -99,7 +102,7 @@ export const SANDBOX: ScenarioDef = {
     const world = createDraftWorld(pool, picks, c, { title });
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
-      drafted: { picks, poolVersion: DRAFT_POOL_VERSION, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}) },
+      drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}) },
     };
   },
   horizon: (_scenario, now) => yearEnd(now),
@@ -127,3 +130,20 @@ export function yearEnd(week: number): number {
 }
 /** The year (1, 2, …) absolute week `week` falls in. */
 export const yearOf = (week: number): number => calendarWeek(Math.max(1, week)).year;
+
+/**
+ * The draft's injury cover by division (D143): legal pairs, the show's most bouts, and what one absence leaves, as
+ * "10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book
+ * one women's bout."
+ */
+export function coverLine(divisions: readonly ('men' | 'women')[], maxBouts: number): string {
+  const x = draftCover(divisions, maxBouts);
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const word = (k: number, one: string, many: string) => `${numberWord(k)} ${k === 1 ? one : many}`;
+  const out = [`${n(x.men, 'man', 'men')} and ${n(x.women, 'woman', 'women')} can form ${n(x.pairs, 'legal pair', 'legal pairs')}. This show uses up to ${x.showBouts}.`];
+  if (x.women > 0) out.push(x.womenBoutsOneOut > 0
+    ? `With one woman unavailable, you can still book ${word(x.womenBoutsOneOut, 'women\'s bout', 'women\'s bouts')}.`
+    : 'With one woman unavailable, the women can\'t book a bout.');
+  return out.join(' ');
+}
+const numberWord = (k: number): string => (k >= 0 && k <= 10 ? ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][k]! : String(k));

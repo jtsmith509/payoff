@@ -23,17 +23,18 @@ import { sha256Hex, type Constants } from '@payoff/constants';
 import { HARBOR_CITY_PROFILE } from './identity';
 import { EstimateBook } from '../core/belief';
 import { cents, toCents, type Cents } from '../core/money';
-import { openStreams, seedStreams, snapshotStreams, type RngStates } from '../core/rng';
+import { RngStream, openStreams, seedIndexedStream, seedStreams, snapshotStreams, type RngSource, type RngStates } from '../core/rng';
 import { assignDebutAlignments } from '../ai/announcer';
 import { estimateGrades, estimateHeatBase } from '../ai/view';
 import { chargeFor, tierOf, type DraftTier } from '../econ/allowance';
-import type { Allowance, Character, PoolEntry, Promotion, WrestlerState } from '../model/types';
+import { divisionOf, type Alignment, type Allowance, type Character, type Division, type PoolEntry, type Promotion, type WrestlerState } from '../model/types';
 import type { EstimateEntry } from '../core/belief';
 import type { RunIdentity } from '../model/run-identity';
-import { createWorld, type World } from '../model/world';
+import { createWorld, type Divisions, type World } from '../model/world';
 import { ageAt, characterId, generateCharacter, uniform } from './character';
 import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './derive';
-import { drawName } from './names';
+import { drawName, drawWomanName } from './names';
+import { billedWomanName } from './women-ring';
 import { STANDARD_LOOP } from './towns';
 import { fastForwardVeteran } from './veteran';
 import { generateContacts, tieWrestler } from '../info/contacts';
@@ -45,6 +46,14 @@ import { newTitle } from '../sim/title';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
 export const DRAFT_POOL_VERSION = 2; // 2: the fingerprint covers the whole starting recipe (Codex R9); 1: the candidates only
+/**
+ * The recipes this engine can generate (D143). 2 is every ordinary sandbox run's; 3 is the mixed setup (22 men and
+ * 6 women), gated to development in build 2's first cycle. A saved draft names its recipe, and a rebuild generates
+ * that one, never the latest.
+ */
+export const DRAFT_RECIPES: readonly number[] = [2, 3];
+export type DraftRecipe = 2 | 3;
+export const isDraftRecipe = (v: unknown): v is DraftRecipe => v === 2 || v === 3;
 
 /**
  * The draft's numbers (D135). Kept here, not in the pinned constants, so adding the sandbox leaves Road to December's
@@ -69,6 +78,29 @@ export const DRAFT = Object.freeze({
   LEAVE_TO: 16,
 });
 
+/**
+ * The mixed setup's numbers (D143, recipe 3). The six women fill curated slots with seeded variation: one star-tier
+ * anchor, three regulars and two prospects, three faces and three heels, on the same tier cuts and charges as the
+ * men, so the pool keeps DRAFT's 6 stars, 12 regulars and 10 prospects. The warm-up's reference roster is 10 men and
+ * 4 women; a woman prospect arrives in week PROSPECTS.from and every PROSPECTS.every weeks after.
+ */
+export const MIXED = Object.freeze({
+  MEN: 22,
+  WOMEN: Object.freeze({ star: 1, regular: 3, prospect: 2 }),
+  FACES: 3,
+  HEELS: 3,
+  /** Women's candidates drawn at most, before the closest misses fill what's left. */
+  DRAW_CAP: 400,
+  REFERENCE_MEN: 10,
+  REFERENCE_WOMEN: 4,
+  /** The warm-up's and the prospect stream's recipe versions, in the fingerprint. */
+  WARMUP_VERSION: 1,
+  DIVISIONS: Object.freeze({ version: 1, prospects: Object.freeze({ version: 1, from: 5, every: 6 }) }) as Divisions,
+  /** The Booker's mixed picks: women and men by tier. */
+  BOOKER_WOMEN: Object.freeze({ star: 1, regular: 2, prospect: 1 }),
+  BOOKER_MEN: Object.freeze({ star: 2, regular: 3, prospect: 5 }),
+});
+
 /** One candidate, as the draft shows him: frozen before any pick. */
 export interface DraftCandidate {
   readonly id: string;
@@ -76,6 +108,8 @@ export interface DraftCandidate {
   readonly charge: Cents;
   /** Card-rank score (O30), the tiers' measure. */
   readonly score: number;
+  /** Set in a mixed pool (recipe 3) only. */
+  readonly division?: Division;
 }
 
 /** The frozen pool: everything a draft world is built from, besides the picks. */
@@ -99,12 +133,18 @@ export interface DraftPool {
   readonly allowance: Allowance;
   /** The warm-up's typical weekly gain on the reference roster (O9). */
   readonly typicalWeeklyGain: number;
+  /** A mixed pool's division setup (recipe 3), carried to its world. */
+  readonly divisions?: Divisions;
+  /** A mixed pool's warm-up reference roster (recipe 3), for the record. */
+  readonly reference?: readonly string[];
 }
 
 export interface DraftOptions {
   readonly size?: number;
   /** Skip the warm-up (tests): typical_weekly_gain as given. */
   readonly typicalWeeklyGain?: number;
+  /** The recipe to generate (D143): DRAFT_POOL_VERSION unless given. */
+  readonly recipe?: DraftRecipe;
 }
 
 /** Version 1's fingerprint: the candidates' ids, names, alignments, grades and Star Power, hashed. */
@@ -119,14 +159,52 @@ export function poolFingerprint(wrestlers: Readonly<Record<string, WrestlerState
 export function draftFingerprint(pool: Omit<DraftPool, 'fingerprint' | 'version'>, version: number): string | null {
   const v1 = poolFingerprint(pool.wrestlers, pool.candidates.map((x) => x.id));
   if (version === 1) return v1;
+  if (version === 3) return mixedFingerprint(pool);
   if (version !== 2) return null;
   const recipe = { v1, staff: pool.staff, allowance: pool.allowance, gain: Math.round(pool.typicalWeeklyGain * 1e6), rng: pool.rng, estimates: pool.estimates, seq: pool.nextCharacterSeq, characters: pool.characters.map((c) => c.id) };
   return sha256Hex(`2\n${JSON.stringify(recipe)}`).slice(0, 16);
 }
 
+/**
+ * A canonical form for hashing (D143): keys sorted, undefined dropped, and every number rounded to millionths (a
+ * whole number as itself, any other as a string of millionths), so a last-digit difference between JavaScript engines can't change the hash.
+ */
+export function canonical(x: unknown): unknown {
+  if (typeof x === 'number') {
+    const u = Math.round(x * 1e6);
+    return u % 1e6 === 0 ? u / 1e6 : `~${u}`;
+  }
+  if (Array.isArray(x)) return x.map(canonical);
+  if (x && typeof x === 'object') {
+    const o = x as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => [k, canonical(o[k])]));
+  }
+  return x;
+}
+/**
+ * Version 3's fingerprint (D143): the whole starting recipe in canonical form: every character (stable ids, division),
+ * every candidate's state (billed names, grades, Star Power), the tiers and charges, the staff, the allowance, the
+ * warm-up's gain and reference, the streams, the estimates, the next character number, and the division setup with the
+ * warm-up's and the prospect stream's recipe versions.
+ */
+function mixedFingerprint(pool: Omit<DraftPool, 'fingerprint' | 'version'>): string {
+  const recipe = {
+    recipe: 3, warmup: MIXED.WARMUP_VERSION, divisions: pool.divisions ?? null, reference: pool.reference ?? [],
+    characters: [...pool.characters].sort((a, b) => (a.id < b.id ? -1 : 1)),
+    wrestlers: Object.keys(pool.wrestlers).sort().map((id) => pool.wrestlers[id]),
+    candidates: pool.candidates, staff: pool.staff, allowance: pool.allowance, gain: pool.typicalWeeklyGain,
+    rng: pool.rng, estimates: pool.estimates, seq: pool.nextCharacterSeq,
+  };
+  return sha256Hex(`3\n${JSON.stringify(canonical(recipe))}`).slice(0, 16);
+}
+
 export function generateDraftPool(identity: RunIdentity, c: Constants, opts: DraftOptions = {}): DraftPool {
   const week = 0;
-  const size = opts.size ?? DRAFT.POOL_SIZE;
+  const recipe: DraftRecipe = opts.recipe ?? DRAFT_POOL_VERSION;
+  if (!isDraftRecipe(recipe)) throw new Error(`generateDraftPool: this engine has no recipe ${String(recipe)}`);
+  const mixed = recipe === 3;
+  const size = mixed ? MIXED.MEN : opts.size ?? DRAFT.POOL_SIZE;
+  if (mixed && opts.size !== undefined && opts.size !== DRAFT.POOL_SIZE) throw new Error(`generateDraftPool: the mixed pool is ${DRAFT.POOL_SIZE}`);
   if (size < DRAFT.REFERENCE) throw new Error(`generateDraftPool: a pool of ${size} is smaller than the reference roster (${DRAFT.REFERENCE})`);
   const rng = openStreams(seedStreams(identity.seed));
   const names = new Set<string>();
@@ -155,7 +233,9 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
 
   // 2. candidates, drawn as generateWorld's veterans
   const vets = Array.from({ length: size }, () => {
-    const ch = newCharacter('veteran');
+    const ch0 = newCharacter('veteran');
+    // A mixed pool names every wrestler's division (D143).
+    const ch = mixed ? Object.assign(ch0, { division: 'men' as const }) : ch0;
     const age = ageAt(ch, week);
     const entryAge = Math.min(age, uniform(rng.talent, 18, 24));
     const derived = deriveWrestler(ch, age, true, rng.talent);
@@ -173,23 +253,26 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
 
   // 4. fast-forward, then ring names
   const billed = new Set<string>();
-  const list: WrestlerState[] = vets.map(({ ch, age, entryAge, derived }) => {
-    const weeks = Math.round((age - entryAge) * 52);
-    const ff = fastForwardVeteran(
-      { grades: derived.grades, alignment: alignment[ch.id]!, charisma: ch.traits.charisma.start, workEthic: ch.traits.workEthic.start, entryAgeYears: entryAge, weeks },
-      c, rng.development,
-    );
-    return {
-      id: ch.id, name: ch.name, alignment: alignment[ch.id]!, grades: ff.grades, starPower: 0,
-      longevity: derived.longevity, longevityStart: derived.longevity, promoterLoyalty: derived.promoterLoyalty, doBusiness: derived.doBusiness,
-      refusalPrecedent: 0, status: 'prospect' as const, suspendedWeeksLeft: 0, pendingRetirement: false, pendingDeparture: false, weeksUnbooked: 0,
-      careerMatches: ff.careerMatches, lifetimeAppearances: ff.careerMatches, recentNights: [5, 5, 5, 5],
-    };
-  }).map((x) => {
+  const men: WrestlerState[] = vets.map((v) => veteranState(v, alignment[v.ch.id]!, c, rng.development)).map((x) => {
     const ring = billedName(rng.naming, identity.seed, x.name, x.alignment, billed).display;
     billed.add(ring);
     return { ...x, ringName: ring };
   });
+
+  // 4b. a mixed pool's women: curated slots, drawn from their own numbered streams, then billed (D143)
+  let estimates0 = book.snapshot();
+  let list = men;
+  if (mixed) {
+    const women = drawWomen(identity.seed, c, men, seq, names, announcerCh.id, framing);
+    seq += women.length;
+    for (const x of women) { characters.push(x.ch); names.add(x.ch.name); }
+    estimates0 = [...estimates0, ...women.flatMap((x) => x.estimates)].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    list = [...men, ...women.map((x) => {
+      const ring = billedWomanName(rng.naming, x.w.name, x.w.alignment, billed).display;
+      billed.add(ring);
+      return { ...x.w, ringName: ring };
+    })];
+  }
 
   // 6. tiers by card rank across the pool (best first)
   const ranked = [...list].sort((a, b) => cardRankScore(b) - cardRankScore(a) || (a.id < b.id ? -1 : 1));
@@ -199,31 +282,120 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
   const charges = { star: cents(DRAFT.CHARGES.star), regular: cents(DRAFT.CHARGES.regular), prospect: cents(DRAFT.CHARGES.prospect) };
   const allowance: Allowance = Object.freeze({ left: cents(DRAFT.ALLOWANCE), until: DRAFT.EARLY_WEEKS, cuts: Object.freeze(cuts), charges: Object.freeze(charges) });
 
-  // 5. Star Power from a fixed, balanced reference roster's warm-up: every other candidate by card rank
-  const reference = ranked.filter((_, k) => k % 2 === 0).slice(0, DRAFT.REFERENCE).map((x) => x.id);
+  // 5. Star Power from a fixed, balanced reference roster's warm-up: every other candidate by card rank (a mixed pool:
+  // 10 men and 4 women, balanced by alignment within each division)
+  const div = (id: string) => divisionOf(characters.find((ch) => ch.id === id));
+  const reference = mixed
+    ? [...balancedReference(ranked.filter((x) => div(x.id) === 'men'), MIXED.REFERENCE_MEN), ...balancedReference(ranked.filter((x) => div(x.id) === 'women'), MIXED.REFERENCE_WOMEN)]
+    : ranked.filter((_, k) => k % 2 === 0).slice(0, DRAFT.REFERENCE).map((x) => x.id);
   const snapshot = snapshotStreams(rng);
   const wrestlers0 = Object.fromEntries(list.map((x) => [x.id, x]));
   const g = opts.typicalWeeklyGain ?? measureTypicalWeeklyGain(assemble(identity, c, {
-    staff, characters, wrestlers: wrestlers0, estimates: book.snapshot(), rng: snapshot, nextCharacterSeq: seq, allowance,
+    staff, characters, wrestlers: wrestlers0, estimates: mixed ? estimates0 : book.snapshot(), rng: snapshot, nextCharacterSeq: seq, allowance,
   }, reference, false), c);
   if (!Number.isFinite(g) || g < 0) throw new Error(`generateDraftPool: typicalWeeklyGain must be ≥ 0, got ${g}`);
   const pct = rankPercentiles(list.map((w) => ({ id: w.id, score: cardRankScore(w) })));
   const wrestlers = Object.freeze(Object.fromEntries(list.map((w) => [w.id, Object.freeze({ ...w, starPower: 200 * g * (pct[w.id] ?? 0) })])));
 
-  const candidates = ranked.map((x) => Object.freeze({ id: x.id, tier: tierOf(cardRankScore(x), cuts), charge: chargeFor(x, allowance), score: cardRankScore(x) }));
+  const candidates = ranked.map((x) => Object.freeze({ id: x.id, tier: tierOf(cardRankScore(x), cuts), charge: chargeFor(x, allowance), score: cardRankScore(x), ...(mixed ? { division: div(x.id) } : {}) }));
   const parts = {
     identity: Object.freeze({ ...identity }),
     candidates: Object.freeze(candidates),
     characters: Object.freeze(characters.map((ch) => Object.freeze(ch))),
     wrestlers,
     staff: Object.freeze(staff),
-    estimates: Object.freeze(book.snapshot()),
+    estimates: Object.freeze(mixed ? estimates0 : book.snapshot()),
     rng: snapshot,
     nextCharacterSeq: seq,
     allowance,
     typicalWeeklyGain: g,
+    ...(mixed ? { divisions: MIXED.DIVISIONS, reference: Object.freeze(reference) } : {}),
   };
-  return Object.freeze({ ...parts, version: DRAFT_POOL_VERSION, fingerprint: draftFingerprint(parts, DRAFT_POOL_VERSION)! });
+  return Object.freeze({ ...parts, version: recipe, fingerprint: draftFingerprint(parts, recipe)! });
+}
+
+/** A veteran candidate's state from his draw: fast-forwarded through his years worked on `alignment`. */
+function veteranState(v: { ch: Character; age: number; entryAge: number; derived: ReturnType<typeof deriveWrestler> }, alignment: Alignment, c: Constants, rng: RngSource): WrestlerState {
+  const { ch, age, entryAge, derived } = v;
+  const weeks = Math.round((age - entryAge) * 52);
+  const ff = fastForwardVeteran(
+    { grades: derived.grades, alignment, charisma: ch.traits.charisma.start, workEthic: ch.traits.workEthic.start, entryAgeYears: entryAge, weeks },
+    c, rng,
+  );
+  return {
+    id: ch.id, name: ch.name, alignment, grades: ff.grades, starPower: 0,
+    longevity: derived.longevity, longevityStart: derived.longevity, promoterLoyalty: derived.promoterLoyalty, doBusiness: derived.doBusiness,
+    refusalPrecedent: 0, status: 'prospect' as const, suspendedWeeksLeft: 0, pendingRetirement: false, pendingDeparture: false, weeksUnbooked: 0,
+    careerMatches: ff.careerMatches, lifetimeAppearances: ff.careerMatches, recentNights: [5, 5, 5, 5],
+  };
+}
+
+/** Every other candidate by card rank within each side, faces and heels alternating, `n` in all (D143's reference). */
+function balancedReference(ranked: readonly WrestlerState[], n: number): string[] {
+  const side = (a: Alignment) => ranked.filter((x) => x.alignment === a);
+  const pickN = (xs: readonly WrestlerState[], k: number) => [...xs.filter((_, i) => i % 2 === 0), ...xs.filter((_, i) => i % 2 === 1)].slice(0, k);
+  const f = pickN(side('face'), Math.ceil(n / 2)), h = pickN(side('heel'), Math.floor(n / 2));
+  const out = [...f, ...h];
+  // A side too short to give its half: the rest by rank.
+  for (const x of ranked) { if (out.length >= n) break; if (!out.includes(x)) out.push(x); }
+  return out.map((x) => x.id);
+}
+
+type WomanSlot = keyof typeof MIXED.WOMEN;
+/**
+ * The mixed pool's six women (D143): curated slots with seeded variation. Draw k comes from its own stream
+ * ("draft_women", k), so who fills each slot is fixed by the seed alone. A draw goes to the slot whose band her
+ * card-rank score falls in, judged against the men's ranks so the pool keeps its tier sizes: a star above the 6th
+ * man; a regular at or below the 6th and above the 15th; a prospect at or below the 15th. Her side is the announcer's
+ * read unless that side's three are taken. Once the bands are full, or after DRAW_CAP draws, any open slot takes the
+ * closest miss. Each keeps the next character number in turn.
+ */
+function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], seq0: number, taken: ReadonlySet<string>, announcerId: string, framing: number) {
+  const week = 0;
+  const m = [...men].map(cardRankScore).sort((a, b) => b - a);
+  const sixth = m[DRAFT.STARS - 1]!, fifteenth = m[DRAFT.STARS - 1 + 9]!;
+  const bandOf = (s: number): WomanSlot => (s > sixth ? 'star' : s > fifteenth ? 'regular' : 'prospect');
+  const distance = (s: number, slot: WomanSlot) => (slot === 'star' ? Math.max(0, sixth - s + 1e-9) : slot === 'regular' ? (s > sixth ? s - sixth : s <= fifteenth ? fifteenth - s + 1e-9 : 0) : Math.max(0, s - fifteenth));
+  const open: Record<WomanSlot, number> = { ...MIXED.WOMEN };
+  const sides = { face: 0, heel: 0 };
+  const names = new Set(taken);
+  type Drawn = { ch: Character; w: WrestlerState; estimates: ReturnType<EstimateBook['snapshot']>; slot: WomanSlot; k: number };
+  const out: Drawn[] = [];
+  const misses: Array<{ draw: (id: string) => Drawn; score: number; k: number }> = [];
+  const total = () => open.star + open.regular + open.prospect;
+  const draw = (k: number, id: string, sideCounts: { face: number; heel: number }) => {
+    const r = new RngStream(seedIndexedStream(seed, 'draft_women', k));
+    const name = drawWomanName(r, names);
+    const ch: Character = { ...generateCharacter({ id, name, source: 'veteran', week }, r), division: 'women' };
+    const age = ageAt(ch, week);
+    const entryAge = Math.min(age, uniform(r, 18, 24));
+    const derived = deriveWrestler(ch, age, true, r);
+    const book = new EstimateBook([], r);
+    const estFace = book.estimate(announcerId, id, 'face', derived.grades.face.value, framing);
+    const estHeel = book.estimate(announcerId, id, 'heel', derived.grades.heel.value, framing);
+    let side: Alignment = estFace > estHeel ? 'face' : estHeel > estFace ? 'heel' : sideCounts.face <= sideCounts.heel ? 'face' : 'heel';
+    if (side === 'face' && sideCounts.face >= MIXED.FACES) side = 'heel';
+    else if (side === 'heel' && sideCounts.heel >= MIXED.HEELS) side = 'face';
+    const w = veteranState({ ch, age, entryAge, derived }, side, c, r);
+    return { ch, w, estimates: book.snapshot(), slot: bandOf(cardRankScore(w)), k };
+  };
+  for (let k = 0; k < MIXED.DRAW_CAP && total() > 0; k++) {
+    const id = characterId(seq0 + out.length);
+    const x = draw(k, id, sides);
+    if (open[x.slot] > 0) {
+      open[x.slot]--; sides[x.w.alignment]++; names.add(x.ch.name); out.push(x);
+    } else misses.push({ draw: (id2) => draw(k, id2, sides), score: cardRankScore(x.w), k });
+  }
+  // The closest misses fill what the bands didn't (a draw is redrawn under its new id, so it's the same woman).
+  for (const slot of ['star', 'regular', 'prospect'] as const) {
+    while (open[slot] > 0) {
+      const best = misses.filter((x) => !out.some((o) => o.k === x.k)).sort((a, b) => distance(a.score, slot) - distance(b.score, slot) || a.k - b.k)[0];
+      if (!best) throw new Error('generateDraftPool: no woman candidate left for an open slot');
+      const x = best.draw(characterId(seq0 + out.length));
+      open[slot]--; sides[x.w.alignment]++; names.add(x.ch.name); out.push({ ...x, slot });
+    }
+  }
+  return out;
 }
 
 /** Why a draft can't be used, or null if it can: picks in the pool, no repeats, MIN–MAX of them, within the allowance. */
@@ -254,7 +426,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
 export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
-  if (pool.version !== DRAFT_POOL_VERSION) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_POOL_VERSION}`);
+  if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
   return assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true);
 }
@@ -263,7 +435,7 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
  * A draft world from the pool's parts and a roster. `real` adds the undrafted to the talent pool on their schedule,
  * the allowance left after the picks, and the booker's estimates; the warm-up's reference world needs none of them.
  */
-function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff' | 'characters' | 'wrestlers' | 'estimates' | 'rng' | 'nextCharacterSeq' | 'allowance'> & { candidates?: readonly DraftCandidate[] }, roster: readonly string[], real: boolean, title = false): World {
+function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff' | 'characters' | 'wrestlers' | 'estimates' | 'rng' | 'nextCharacterSeq' | 'allowance'> & { candidates?: readonly DraftCandidate[]; divisions?: Divisions }, roster: readonly string[], real: boolean, title = false): World {
   const week = 0;
   const rng = openStreams(p.rng);
   const picked = new Set(roster);
@@ -308,6 +480,7 @@ function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff
     characters: p.characters.filter((ch) => ch.source === 'staff' || inWorld.has(ch.id)),
     wrestlers: wrestlers.filter((w) => inWorld.has(w.id)),
     promotion, talentPool, estimates: book.snapshot(), relationships, rng: snapshotStreams(rng), nextCharacterSeq: p.nextCharacterSeq,
+    ...(real && p.divisions ? { divisions: p.divisions } : {}),
   });
 }
 
@@ -334,6 +507,7 @@ export function officeDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | '
     }
   };
   const cheapest = DRAFT.CHARGES.prospect;
+  if (strategy === 'booker' && pool.candidates.some((x) => x.division === 'women')) return mixedBookerDraft(pool);
   switch (strategy) {
     case 'booker': {
       // Balance sides: alternate faces and heels within each tier.
@@ -366,4 +540,94 @@ export function officeDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | '
       break;
   }
   return out.map((x) => x.id).sort();
+}
+
+/**
+ * The Booker's picks in a mixed pool (D143): 4 women (1 star, 2 regulars, 1 prospect, two faces and two heels: the
+ * best-ranked set that balances) and 10 men (2 stars, 3 regulars, 5 prospects, each pick taking the side the men have
+ * fewer of), $33,500 of the $35,000. A tier short of women is filled from the next one down, then up. Should the set
+ * run over the allowance, the dearest man is swapped for the best cheaper one until it fits.
+ */
+function mixedBookerDraft(pool: Pick<DraftPool, 'candidates' | 'allowance' | 'wrestlers'>): string[] {
+  const side = (x: DraftCandidate) => pool.wrestlers[x.id]!.alignment;
+  const tiers = ['star', 'regular', 'prospect'] as const;
+  const women = pool.candidates.filter((x) => x.division === 'women');
+  const men = pool.candidates.filter((x) => x.division !== 'women');
+  // Women: every way to take the tier counts (short tiers borrowing from the next), best ranks first; the first that
+  // balances wins, else the closest to balance.
+  const want = { ...MIXED.BOOKER_WOMEN };
+  const n = want.star + want.regular + want.prospect;
+  const rank = new Map(pool.candidates.map((x, k) => [x.id, k]));
+  const byTier = (t: DraftTier) => women.filter((x) => x.tier === t);
+  const combos: DraftCandidate[][] = [];
+  const choose = (xs: readonly DraftCandidate[], k: number, from = 0, acc: DraftCandidate[] = []): DraftCandidate[][] => {
+    if (acc.length === k) return [acc];
+    const out: DraftCandidate[][] = [];
+    for (let i = from; i < xs.length; i++) out.push(...choose(xs, k, i + 1, [...acc, xs[i]!]));
+    return out;
+  };
+  {
+    // Counts per tier, borrowing from the next tier down (then up) when a tier is short.
+    const have = { star: byTier('star').length, regular: byTier('regular').length, prospect: byTier('prospect').length };
+    const take = { star: Math.min(want.star, have.star), regular: Math.min(want.regular, have.regular), prospect: Math.min(want.prospect, have.prospect) };
+    let short = n - take.star - take.regular - take.prospect;
+    for (const t of ['regular', 'prospect', 'star'] as const) { const more = Math.min(short, have[t] - take[t]); take[t] += more; short -= more; }
+    const parts = tiers.map((t) => choose(byTier(t), take[t]));
+    for (const a of parts[0]!) for (const b of parts[1]!) for (const cc of parts[2]!) combos.push([...a, ...b, ...cc]);
+  }
+  const imbalance = (xs: readonly DraftCandidate[]) => Math.abs(xs.filter((x) => side(x) === 'face').length * 2 - xs.length);
+  const key = (xs: readonly DraftCandidate[]) => xs.map((x) => rank.get(x.id)!).sort((a, b) => a - b);
+  const better = (a: readonly DraftCandidate[], b: readonly DraftCandidate[]) => {
+    const d = imbalance(a) - imbalance(b);
+    if (d !== 0) return d < 0;
+    const ka = key(a), kb = key(b);
+    for (let i = 0; i < ka.length; i++) if (ka[i] !== kb[i]) return ka[i]! < kb[i]!;
+    return false;
+  };
+  let w: DraftCandidate[] = [];
+  for (const x of combos) if (w.length === 0 || better(x, w)) w = x;
+  // Men: by tier, best rank first, each pick taking the side the whole roster has fewer of when both are open.
+  const out = [...w];
+  for (const t of tiers) {
+    const xs = men.filter((x) => x.tier === t && !out.includes(x));
+    for (let k = 0; k < MIXED.BOOKER_MEN[t]; k++) {
+      const faces = out.filter((x) => side(x) === 'face').length, heels = out.length - faces;
+      const prefer = faces <= heels ? 'face' : 'heel';
+      const x = xs.find((y) => side(y) === prefer && !out.includes(y)) ?? xs.find((y) => !out.includes(y));
+      if (x) out.push(x);
+    }
+  }
+  // Fit the allowance: swap the dearest man for the best cheaper one not taken.
+  const spent = () => out.reduce((s2, x) => s2 + x.charge, 0);
+  for (let guard = 0; spent() > pool.allowance.left && guard < 20; guard++) {
+    const dear = out.filter((x) => x.division !== 'women').sort((a, b) => b.charge - a.charge || rank.get(b.id)! - rank.get(a.id)!)[0];
+    const cheaper = dear && men.find((y) => !out.includes(y) && y.charge < dear.charge);
+    if (!dear || !cheaper) break;
+    out[out.indexOf(dear)] = cheaper;
+  }
+  return out.map((x) => x.id).sort();
+}
+
+/**
+ * What a mixed roster can book (D143's injury cover, shown and recommended, not enforced): legal pairs by division,
+ * the most bouts a show can use, and what one absence in each division leaves. A roster without divisions counts as
+ * all men.
+ */
+export interface DraftCover {
+  readonly men: number;
+  readonly women: number;
+  /** floor(men / 2) + floor(women / 2). */
+  readonly pairs: number;
+  /** The most bouts a show uses (MAX_CARD_MATCHES). */
+  readonly showBouts: number;
+  /** Bouts each division can still form with one of its own unavailable. */
+  readonly menBoutsOneOut: number;
+  readonly womenBoutsOneOut: number;
+}
+export function draftCover(divisions: readonly Division[], maxCardMatches: number): DraftCover {
+  const men = divisions.filter((d) => d !== 'women').length, women = divisions.length - men;
+  return {
+    men, women, pairs: Math.floor(men / 2) + Math.floor(women / 2), showBouts: maxCardMatches,
+    menBoutsOneOut: Math.floor(Math.max(0, men - 1) / 2), womenBoutsOneOut: Math.floor(Math.max(0, women - 1) / 2),
+  };
 }

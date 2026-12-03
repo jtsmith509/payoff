@@ -3696,6 +3696,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 62. Build 2's first cycle (D143). With the development flag, the sandbox drafts the mixed pool (recipe 3): 22 men and
+  // 6 women, a notice that it's a development build, the injury cover by division, and Booker's picks of 4 women. The
+  // run saves recipe 3 with the same fingerprint Node pins (cross-runtime), and an upgrade rebuilds it from recipe 3.
+  // Without the flag the draft is recipe 2, unchanged.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.evaluate(() => localStorage.setItem('payoff-dev', 'mixed'));
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '1');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const notice = !!(await page.$('#draft-mixed'));
+    const cover = (await page.textContent('#draft-cover')).trim();
+    const badges = (await page.$$('.badge.div-women')).length;
+    const pickedWomen = await page.$$eval('tr.picked .badge.div-women', (xs) => xs.length);
+    const lead = await page.textContent('.draft .lead');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s = await saved(page);
+    const women = s.world.promotion.roster.filter((x) => s.world.characters[x].division === 'women').length;
+    check(notice && badges === 6 && pickedWomen === 4 && /22 men and 6 women/.test(lead)
+      && cover === '10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book one women\'s bout.'
+      && s.drafted.poolVersion === 3 && s.drafted.fingerprint === '5795dbcf3c43d8ba' && women === 4 && s.world.divisions?.prospects?.every === 6 && errors.length === 0,
+      `with the development flag the sandbox drafts 22 men and 6 women, shows the cover line, and saves recipe 3 with Node's fingerprint (${s.drafted.poolVersion} ${s.drafted.fingerprint}; ${cover.slice(0, 60)})`);
+    // an upgrade rebuilds the mixed run from its own recipe
+    await page.evaluate(() => {
+      const x = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      x.engine = '0.16.0'; x.world.identity.constantsHash = 'older';
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(x));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#run-week, #confirm-owner', { timeout: 60000 });
+    const app = await page.textContent('#app');
+    const r = await saved(page);
+    check(/rebuilt on this version/.test(app) && r.drafted.poolVersion === 3 && r.drafted.fingerprint === s.drafted.fingerprint
+      && JSON.stringify(r.world.promotion.roster) === JSON.stringify(s.world.promotion.roster) && errors.length === 0,
+      `an upgrade rebuilds a mixed run from recipe 3, the same roster (${r.drafted.poolVersion})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const mixed = !!(await page.$('#draft-mixed, #draft-cover, .badge.div-women'));
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s = await saved(page);
+    check(!mixed && s.drafted.poolVersion === 2 && s.world.divisions === undefined && errors.length === 0, `without the flag the sandbox drafts recipe 2, as before (${s.drafted.poolVersion})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { ROAD, SANDBOX, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { ROAD, SANDBOX, coverLine, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -42,6 +42,28 @@ describe('the scenario registry and the calendar dates', () => {
     const v1 = { ...a.drafted!, poolVersion: 1, fingerprint: draftFingerprint(generateDraftPool(runIdentity(2, C), C), 1)! };
     expect(SANDBOX.start(2, C, { drafted: v1 }).world).toEqual(a.world);
     expect(() => SANDBOX.start(2, C, {})).toThrow(/draft isn't recorded/);
+  });
+  it('rebuilds a mixed run (recipe 3) from its own recipe, not the latest, and keeps its divisions (D143)', () => {
+    const pool = generateDraftPool(runIdentity(2, C), C, { recipe: 3 });
+    const picks = SANDBOX.start(2, C).drafted!.picks; // recipe 2's picks: not this pool's people, so a new mixed draft from its own
+    expect(picks).toHaveLength(14);
+    const drafted = { picks: [...pool.candidates.filter((x) => x.division === 'women').slice(0, 4), ...pool.candidates.filter((x) => x.division === 'men').slice(-10)].map((x) => x.id).sort(), poolVersion: 3, fingerprint: pool.fingerprint, title: true as const };
+    const a = SANDBOX.start(2, C, { drafted });
+    expect(a.drafted).toMatchObject({ poolVersion: 3, fingerprint: pool.fingerprint });
+    expect(a.world.divisions).toEqual(pool.divisions);
+    expect(a.world.promotion!.roster.filter((x) => a.world.characters[x]!.division === 'women')).toHaveLength(4);
+    expect(SANDBOX.start(2, C, { drafted: a.drafted }).world).toEqual(a.world);
+    // a mixed draft checked against recipe 2's pool would be turned away; the recipe it names is what's generated
+    expect(() => SANDBOX.start(2, C, { drafted: { ...drafted, fingerprint: SANDBOX.start(2, C).drafted!.fingerprint } })).toThrow(/different pool/);
+    // a new run is still recipe 2, with no divisions
+    expect(SANDBOX.start(2, C).world.divisions).toBeUndefined();
+  });
+  it('words the draft\'s injury cover by division (D143)', () => {
+    const roster = (m: number, w: number) => [...Array<'men'>(m).fill('men'), ...Array<'women'>(w).fill('women')];
+    expect(coverLine(roster(10, 4), 6)).toBe('10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book one women\'s bout.');
+    expect(coverLine(roster(9, 5), 6)).toBe('9 men and 5 women can form 6 legal pairs. This show uses up to 6. With one woman unavailable, you can still book two women\'s bouts.');
+    expect(coverLine(roster(12, 2), 6)).toBe('12 men and 2 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, the women can\'t book a bout.');
+    expect(coverLine(roster(14, 0), 6)).toBe('14 men and 0 women can form 7 legal pairs. This show uses up to 6.');
   });
   it('finds the next Classic and the year\'s end from the calendar', () => {
     expect([nextTentpole(1), nextTentpole(40), nextTentpole(51), nextTentpole(52), nextTentpole(53)]).toEqual([51, 51, 51, 103, 103]);

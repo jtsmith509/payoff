@@ -64,6 +64,18 @@ export interface World {
   readonly inbox: readonly InboxItem[];
   /** Broken finishes awaiting the owner's recovery decision (start of the next week; a week later if he asked the booker to look into it) [override O94]. */
   readonly pendingRecoveries: readonly PendingRecovery[];
+  /**
+   * A mixed world's divisions (D143, draft recipe 3): absent in every other world, which keeps its hashes. Its
+   * presence marks the world as mixed (the women's prospect stream runs, and billed names are also reserved against
+   * archived prospects').
+   */
+  readonly divisions?: Divisions;
+}
+
+/** A mixed world's division setup (D143). `prospects`: a women's prospect arrives at absolute week `from`, then every `every` weeks. */
+export interface Divisions {
+  readonly version: 1;
+  readonly prospects: { readonly version: 1; readonly from: number; readonly every: number };
 }
 
 /** A broken finish the owner hasn't yet answered [override O94]. */
@@ -102,6 +114,7 @@ export interface Territory {
   readonly rng?: World['rng'];
   readonly nextCharacterSeq?: number;
   readonly contacts?: readonly OutsideContact[];
+  readonly divisions?: Divisions;
 }
 
 /** Builds week 0. The identity is copied and frozen, so later edits to the caller's object can't change the world. */
@@ -173,6 +186,7 @@ export function createWorld(identity: RunIdentity, territory: Territory): World 
     nextCharacterSeq: territory.nextCharacterSeq ?? shell.nextCharacterSeq,
     contacts: deepFreezeCopy([...(territory.contacts ?? [])]),
     promotion: Object.freeze({ prestige: 0, rosterPrecedent: 0, eventBudget: null, lastTentpole: null, ...territory.promotion, roster: Object.freeze([...territory.promotion.roster].sort()) }),
+    ...(territory.divisions ? { divisions: deepFreezeCopy(territory.divisions) } : {}),
   });
 }
 

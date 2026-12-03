@@ -56,7 +56,17 @@ export interface Character {
   /** Hidden alignment leans, U(0, 1) (spec §2.2). */
   readonly faceLean: number;
   readonly heelLean: number;
+  /**
+   * The booking division (D143): set on every wrestler of a mixed world (draft recipe 3). Absent means the men's
+   * division, so older records resolve without rewriting saved data. Eligibility reads this, never a name.
+   */
+  readonly division?: Division;
 }
+
+/** A booking division (D143). */
+export type Division = 'men' | 'women';
+/** A character's booking division: absent is the men's (D143). */
+export const divisionOf = (ch: Pick<Character, 'division'> | undefined): Division => ch?.division ?? 'men';
 
 /** A grade with its hidden floor and ceiling (spec §1.4). Floor ≤ ceiling always (overrides O7, O8). */
 export interface BoundedGrade {

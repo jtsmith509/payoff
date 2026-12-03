@@ -6,13 +6,19 @@
  *   pnpm sim draft --seeds 1-50 [--out out/draft]
  *
  * Writes draft.csv (a row per run) and draft-report.md (each draft's distribution, and the gates for Booker's picks).
+ *
+ * The mixed setup (D143, recipe 3, build 2's first cycle) gets its own columns in draft-mixed.csv and its own section:
+ * the pool's tiers and sides by division, the Booker's mixed picks (cost, allowance left, legal pairs, injury cover),
+ * the warm-up (legal bouts, gain), opening Star Power by division, and the women's prospect stream through a year,
+ * with the correctness checks (replay, identities, billed names, deterministic arrivals). Mixed-season cash, folds and
+ * the like wait for cycles 2 and 3, whose pairing rule and live booker they need.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, draftSpend, generateDraftPool, generateWorld, officeDraft, tick,
-  type DraftStrategy, type World,
+  DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, MIXED, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, divisionOf, draftCover, draftFingerprint, draftProblem, draftSpend,
+  generateDraftPool, generateWorld, measureTypicalWeeklyGain, officeDraft, tick, tierOf, worldHash, type DraftStrategy, type SimHooks, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 
@@ -112,6 +118,142 @@ export function renderDraftReport(runs: readonly DraftRun[], seeds: readonly num
   ].join('\n');
 }
 
+/** One mixed pool (recipe 3) and its Booker's picks: D143's cycle 1 columns. Money in dollars. */
+export interface MixedRow {
+  seed: number;
+  /** Tiers star/regular/prospect, and faces/heels, by division. */
+  menTiers: string; womenTiers: string; menSides: string; womenSides: string;
+  pickedMen: number; pickedWomen: number; pickedWomenTiers: string; spent: number; allowanceLeft: number; legal: boolean;
+  pairs: number; womenBoutsOneOut: number; menBoutsOneOut: number;
+  warmupBouts: number; warmupIllegal: number; warmupWomenBouts: number; gain: number;
+  spMenMedian: number; spWomenMedian: number; spWomenTop: number; spMenTop: number;
+  arrivals: number; arrivalWeeks: string; arrivalTiers: string; arrivalsSigned: number;
+  replayMismatch: number; identityCollisions: number; billedCollisions: number; arrivalsDiffer: boolean;
+}
+
+/** A year of a mixed world, with the women's arrivals and the territory's names at its end. */
+function mixedYear(start: World, c: Constants, hooks: SimHooks): { w: World; arrivals: Array<{ week: number; id: string }>; signed: Set<string> } {
+  let w = start;
+  const arrivals: Array<{ week: number; id: string }> = [], signed = new Set<string>();
+  while (w.week < 52 && w.status === 'running') {
+    const r = tick(w, { constants: c, hooks });
+    for (const e of r.events) {
+      const id = e.participants[0];
+      if (e.type === 'arrival' && id && r.world.characters[id]?.division === 'women') arrivals.push({ week: r.world.week, id });
+      if (e.type === 'hire' && id) signed.add(id);
+    }
+    w = r.world;
+  }
+  return { w, arrivals, signed };
+}
+
+export function runMixedSeed(seed: number, c: Constants): MixedRow {
+  const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
+  const pool = generateDraftPool(id, c, { recipe: 3 });
+  const div = (x: string) => divisionOf(pool.characters.find((ch) => ch.id === x));
+  const cand = new Map(pool.candidates.map((x) => [x.id, x]));
+  const tiers = (xs: readonly string[]) => (['star', 'regular', 'prospect'] as const).map((t) => xs.filter((x) => cand.get(x)?.tier === t).length).join('/');
+  const sides = (xs: readonly string[]) => `${xs.filter((x) => pool.wrestlers[x]!.alignment === 'face').length}/${xs.filter((x) => pool.wrestlers[x]!.alignment === 'heel').length}`;
+  const ids = pool.candidates.map((x) => x.id), men = ids.filter((x) => div(x) === 'men'), women = ids.filter((x) => div(x) === 'women');
+  const picks = officeDraft(pool, 'booker');
+  const pickedWomen = picks.filter((x) => div(x) === 'women');
+  const cover = draftCover(picks.map(div), c.MAX_CARD_MATCHES);
+  const { spent, left } = draftSpend(pool, picks);
+  const world = createDraftWorld(pool, picks, c);
+  // The warm-up again, watched: every bout within one division.
+  let bouts = 0, illegal = 0, womenBouts = 0;
+  measureTypicalWeeklyGain(createDraftWorld(pool, picks, c), c, (r) => {
+    for (const e of r.events) {
+      if (e.type !== 'match_result') continue;
+      bouts++;
+      const ds = new Set(e.participants.map((x) => divisionOf(r.world.characters[x])));
+      if (ds.size > 1) illegal++; else if (ds.has('women')) womenBouts++;
+    }
+  });
+  const sp = (xs: readonly string[]) => xs.map((x) => pool.wrestlers[x]!.starPower);
+  // Replay: the pool and the world rebuild to the same prints.
+  const again = generateDraftPool(id, c, { recipe: 3 });
+  const replayMismatch = (again.fingerprint !== pool.fingerprint ? 1 : 0) + (draftFingerprint(again, 3) !== pool.fingerprint ? 1 : 0)
+    + (worldHash(createDraftWorld(again, picks, c)) !== worldHash(world) ? 1 : 0);
+  // A year with the AI office, and again with another office (no refusals): the same women arrive either way.
+  const a = mixedYear(world, c, DEFAULT_HOOKS);
+  const b = mixedYear(world, c, { ...DEFAULT_HOOKS, refusalCheck: () => ({ refused: false }) });
+  const who = (y: typeof a) => y.arrivals.map((x) => `${x.week}:${y.w.characters[x.id]?.name ?? y.w.pastProspects.find((p) => p.character.id === x.id)?.character.name}`).join(',');
+  const everyone = [...Object.values(a.w.characters), ...a.w.pastProspects.map((p) => p.character)];
+  const billed = [...Object.values(a.w.wrestlers), ...a.w.pastProspects.map((p) => p.wrestler)].map((x) => (x.ringName ?? x.name).toLowerCase());
+  const stateOf = (x: string) => a.w.wrestlers[x] ?? a.w.pastProspects.find((p) => p.character.id === x)?.wrestler;
+  return {
+    seed, menTiers: tiers(men), womenTiers: tiers(women), menSides: sides(men), womenSides: sides(women),
+    pickedMen: picks.length - pickedWomen.length, pickedWomen: pickedWomen.length, pickedWomenTiers: tiers(pickedWomen), spent: spent / 100, allowanceLeft: left / 100,
+    legal: draftProblem(pool, picks) === null, pairs: cover.pairs, womenBoutsOneOut: cover.womenBoutsOneOut, menBoutsOneOut: cover.menBoutsOneOut,
+    warmupBouts: bouts, warmupIllegal: illegal, warmupWomenBouts: womenBouts, gain: Math.round(pool.typicalWeeklyGain * 1000) / 1000,
+    spMenMedian: Math.round(quantile(sp(men), 0.5)), spWomenMedian: Math.round(quantile(sp(women), 0.5)), spMenTop: Math.round(Math.max(...sp(men))), spWomenTop: Math.round(Math.max(...sp(women))),
+    arrivals: a.arrivals.length, arrivalWeeks: a.arrivals.map((x) => x.week).join(' '),
+    arrivalTiers: (['star', 'regular', 'prospect'] as const).map((t) => a.arrivals.filter((x) => { const s = stateOf(x.id); return s && tierOf((s.grades.physicality.value + s.grades.persona.value + s.grades.storytelling.value + (s.alignment === 'face' ? s.grades.face.value : s.grades.heel.value)) / 4, pool.allowance.cuts) === t; }).length).join('/'),
+    arrivalsSigned: a.arrivals.filter((x) => a.signed.has(x.id)).length,
+    replayMismatch, identityCollisions: everyone.length - new Set(everyone.map((x) => x.id)).size + (everyone.length - new Set(everyone.map((x) => x.name)).size),
+    billedCollisions: billed.length - new Set(billed).size, arrivalsDiffer: who(a) !== who(b),
+  };
+}
+
+/** The mixed setup's section of the report (D143's cycle 1 sign-off, the measures it can check before cycle 2). */
+export function renderMixedSection(rows: readonly MixedRow[]): string {
+  const n = rows.length;
+  const count = (f: (r: MixedRow) => boolean) => rows.filter(f).length;
+  const q = (f: (r: MixedRow) => number, p: number) => quantile(rows.map(f), p);
+  const dist = (f: (r: MixedRow) => string) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(f(r), (m.get(f(r)) ?? 0) + 1);
+    return [...m].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} (${v})`).join(', ');
+  };
+  const check = (label: string, gate: string, bad: number) => `| ${label} | ${gate} | ${bad} | ${bad === 0 ? 'pass' : '**miss**'} |`;
+  return [
+    '## The mixed setup (D143, recipe 3): build 2\'s first cycle',
+    '',
+    `${n} pools of ${MIXED.MEN} men and ${DRAFT.POOL_SIZE - MIXED.MEN} women, each drafted by the Booker's mixed picks; a year of the women's prospect stream (week ${MIXED.DIVISIONS.prospects.from}, then every ${MIXED.DIVISIONS.prospects.every}), played twice with different offices. Mixed-season cash, folds, emergency cards, title eligibility and delegated main events wait for cycles 2 and 3.`,
+    '',
+    '### Correctness',
+    '',
+    '| Check | Gate | Pools missing | |',
+    '|---|---|---|---|',
+    check('Pool and world replay (fingerprint twice, world hash)', 'none', count((r) => r.replayMismatch > 0)),
+    check('Identity collisions (ids, legal names) after a year', 'none', count((r) => r.identityCollisions > 0)),
+    check('Billed-name collisions after a year, archived prospects included', 'none', count((r) => r.billedCollisions > 0)),
+    check('Warm-up bouts across divisions', 'none', count((r) => r.warmupIllegal > 0)),
+    check('Women\'s arrivals differ between offices', 'none', count((r) => r.arrivalsDiffer)),
+    check('Booker\'s mixed picks over the allowance or illegal', 'none', count((r) => !r.legal)),
+    check('Women\'s slots unfilled (1/3/2, 3 faces and 3 heels)', 'none', count((r) => r.womenTiers !== '1/3/2' || r.womenSides !== '3/3')),
+    '',
+    '### The pool and the default draft',
+    '',
+    '| Measure | Distribution or median |',
+    '|---|---|',
+    `| Men's tiers (star/regular/prospect) | ${dist((r) => r.menTiers)} |`,
+    `| Women's tiers | ${dist((r) => r.womenTiers)} |`,
+    `| Men's sides (faces/heels) | ${dist((r) => r.menSides)} |`,
+    `| Booker's picks, men + women | ${dist((r) => `${r.pickedMen} + ${r.pickedWomen}`)} |`,
+    `| Booker's women by tier | ${dist((r) => r.pickedWomenTiers)} |`,
+    `| Draft cost | ${dist((r) => money(r.spent))} |`,
+    `| Allowance left | ${dist((r) => money(r.allowanceLeft))} |`,
+    `| Legal pairs (show uses up to 6) | ${dist((r) => String(r.pairs))} |`,
+    `| Women's bouts with one woman out | ${dist((r) => String(r.womenBoutsOneOut))} |`,
+    `| Warm-up: women's bouts of all bouts (median) | ${Math.round(q((r) => r.warmupWomenBouts, 0.5))} of ${Math.round(q((r) => r.warmupBouts, 0.5))} |`,
+    `| Typical weekly gain (median, 10th–90th) | ${q((r) => r.gain, 0.5).toFixed(2)} (${q((r) => r.gain, 0.1).toFixed(2)}–${q((r) => r.gain, 0.9).toFixed(2)}) |`,
+    `| Opening Star Power, median: men · women | ${Math.round(q((r) => r.spMenMedian, 0.5))} · ${Math.round(q((r) => r.spWomenMedian, 0.5))} |`,
+    `| Opening Star Power, top: men · women | ${Math.round(q((r) => r.spMenTop, 0.5))} · ${Math.round(q((r) => r.spWomenTop, 0.5))} |`,
+    '',
+    '### The women\'s prospect stream, year one',
+    '',
+    '| Measure | Distribution |',
+    '|---|---|',
+    `| Arrivals | ${dist((r) => String(r.arrivals))} |`,
+    `| Weeks | ${dist((r) => r.arrivalWeeks)} |`,
+    `| Tier on arrival (star/regular/prospect) | ${dist((r) => r.arrivalTiers)} |`,
+    `| Signed by the AI office | ${dist((r) => String(r.arrivalsSigned))} |`,
+    '',
+  ].join('\n');
+}
+
 export function runDraftHarness(seeds: readonly number[], out: string): { runs: DraftRun[]; report: string } {
   const c = loadPinnedConstants();
   const dir = ensureDir(out);
@@ -120,7 +262,14 @@ export function runDraftHarness(seeds: readonly number[], out: string): { runs: 
   const runs: DraftRun[] = [];
   for (const seed of seeds) for (const r of runSeed(seed, c)) { runs.push(r); csv.row(r as unknown as Record<string, unknown>); }
   csv.close();
-  const report = renderDraftReport(runs, seeds);
+  const mixedCols = ['seed', 'menTiers', 'womenTiers', 'menSides', 'womenSides', 'pickedMen', 'pickedWomen', 'pickedWomenTiers', 'spent', 'allowanceLeft', 'legal', 'pairs', 'womenBoutsOneOut', 'menBoutsOneOut',
+    'warmupBouts', 'warmupIllegal', 'warmupWomenBouts', 'gain', 'spMenMedian', 'spWomenMedian', 'spMenTop', 'spWomenTop', 'arrivals', 'arrivalWeeks', 'arrivalTiers', 'arrivalsSigned',
+    'replayMismatch', 'identityCollisions', 'billedCollisions', 'arrivalsDiffer'] as const;
+  const mcsv = new CsvWriter(dir, 'draft-mixed.csv', [...mixedCols], `draft harness, the mixed setup (D143): one row per pool; engine ${ENGINE_VERSION}`);
+  const mixed: MixedRow[] = [];
+  for (const seed of seeds) { const r = runMixedSeed(seed, c); mixed.push(r); mcsv.row(r as unknown as Record<string, unknown>); }
+  mcsv.close();
+  const report = `${renderDraftReport(runs, seeds)}\n${renderMixedSection(mixed)}`;
   writeFileSync(join(dir, 'draft-report.md'), report);
   return { runs, report };
 }

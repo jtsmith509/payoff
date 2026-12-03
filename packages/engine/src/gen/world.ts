@@ -5,7 +5,7 @@ import { EstimateBook } from '../core/belief';
 import { cents, toCents } from '../core/money';
 import { STREAM_NAMES, openStreams, seedStream, seedStreams, snapshotStreams, type RngStates, type RngStreamState, type StreamName } from '../core/rng';
 import { assignDebutAlignments } from '../ai/announcer';
-import type { Character, OwnerArchetype, Promotion, WrestlerState } from '../model/types';
+import { divisionOf, type Character, type OwnerArchetype, type Promotion, type WrestlerState } from '../model/types';
 import type { RunIdentity } from '../model/run-identity';
 import { createWorld, type World } from '../model/world';
 import { ageAt, characterId, generateCharacter, uniform } from './character';
@@ -212,18 +212,31 @@ function warmupStreams(seed: number): RngStates {
  * best pair in the main event, clean finishes, optimal lengths). Returns the main
  * event pair's average weekly Star Power gain from performances (transfers excluded).
  */
-export function measureTypicalWeeklyGain(world: World, c: Constants): number {
+export function measureTypicalWeeklyGain(world: World, c: Constants, observe?: (r: ReturnType<typeof tick>) => void): number {
   const mains: Array<readonly [string, string] | null> = [];
+  // A mixed world (D143) books each division apart: a pair is legal only within one.
+  const mixed = Object.values(world.characters).some((ch) => ch.division !== undefined);
+  const division = (id: string) => divisionOf(world.characters[id]);
   const bookCards: SimHooks['bookCards'] = ({ calendar, view }) => {
     const byRank = (ids: string[]) => ids.sort((a, b) => cardRankScore(world.wrestlers[b]!) - cardRankScore(world.wrestlers[a]!) || (a < b ? -1 : 1));
-    const faces = byRank(view.roster.filter((r) => r.alignment === 'face').map((r) => r.id));
-    const heels = byRank(view.roster.filter((r) => r.alignment === 'heel').map((r) => r.id));
     // Faces against heels by rank first; then, if the card is still short, same-alignment pairs from those left
     // (the legal-card fallback, spec §7.2), so a lopsided roster still books a legal card (Codex review #5).
-    const opposite = Math.min(c.MAX_CARD_MATCHES, faces.length, heels.length);
-    const ranked: Array<readonly [string, string]> = Array.from({ length: opposite }, (_, k) => [faces[k]!, heels[k]!] as const);
-    const rest = byRank([...faces.slice(opposite), ...heels.slice(opposite)]);
-    for (let k = 0; ranked.length < c.MAX_CARD_MATCHES && k + 1 < rest.length; k += 2) ranked.push([rest[k]!, rest[k + 1]!] as const);
+    const pairsOf = (roster: typeof view.roster): Array<readonly [string, string]> => {
+      const faces = byRank(roster.filter((r) => r.alignment === 'face').map((r) => r.id));
+      const heels = byRank(roster.filter((r) => r.alignment === 'heel').map((r) => r.id));
+      const opposite = Math.min(c.MAX_CARD_MATCHES, faces.length, heels.length);
+      const out: Array<readonly [string, string]> = Array.from({ length: opposite }, (_, k) => [faces[k]!, heels[k]!] as const);
+      const rest = byRank([...faces.slice(opposite), ...heels.slice(opposite)]);
+      for (let k = 0; out.length < c.MAX_CARD_MATCHES && k + 1 < rest.length; k += 2) out.push([rest[k]!, rest[k + 1]!] as const);
+      return out;
+    };
+    // Mixed: each division's legal pairs, ranked together by the pair's mean card rank (best first), the card's
+    // worth kept. Otherwise exactly as before.
+    const pairScore = ([a, b]: readonly [string, string]) => (cardRankScore(world.wrestlers[a]!) + cardRankScore(world.wrestlers[b]!)) / 2;
+    const ranked = mixed
+      ? (['men', 'women'] as const).flatMap((d) => pairsOf(view.roster.filter((r) => division(r.id) === d)))
+        .sort((x, y) => pairScore(y) - pairScore(x) || (x[0] < y[0] ? -1 : 1)).slice(0, c.MAX_CARD_MATCHES)
+      : pairsOf(view.roster);
     const n = ranked.length;
     const pairs = ranked.reverse(); // running order: weakest pair opens
     const mk = (id: string, kind: Card['kind']): Card => ({
@@ -234,11 +247,14 @@ export function measureTypicalWeeklyGain(world: World, c: Constants): number {
     const loop = mk(`WU${calendar.week}-L`, 'loop');
     return calendar.isBigShowWeek ? { loop, big: mk(`WU${calendar.week}-B`, calendar.isTentpole ? 'tentpole' : 'big') } : { loop };
   };
+  // A mixed warm-up's substitute comes from the absent wrestler's own division (D143).
+  const chooseSubstitute: SimHooks['chooseSubstitute'] = (input) => DEFAULT_HOOKS.chooseSubstitute({ ...input, candidates: input.candidates.filter((x) => division(x.id) === division(input.outId)) });
   let w: World = { ...world, rng: warmupStreams(world.identity.seed) };
   const gains: number[] = [];
   for (let k = 0; k < c.VETERAN_WARMUP_WEEKS && w.status === 'running'; k++) {
     // No refusals in the warm-up: it measures an ordinary week's gain, so no broken finish (and none of its handling) can reach the starting world.
-    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, bookCards, refusalCheck: () => ({ refused: false }) } });
+    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: FIXED_OWNER, bookCards, refusalCheck: () => ({ refused: false }), ...(mixed ? { chooseSubstitute } : {}) } });
+    observe?.(r);
     const main = mains[mains.length - 1];
     if (main) gains.push(((r.summary.starPower[main[0]]?.gain ?? 0) + (r.summary.starPower[main[1]]?.gain ?? 0)) / 2); // no card, no main event
     w = r.world;

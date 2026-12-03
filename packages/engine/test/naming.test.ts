@@ -356,7 +356,7 @@ describe('non-repetition', () => {
       for (let i = 0; i < 2000; i++) taken.add(generateUniquePersonName(rng, ctxOf('midAtlantic'), taken, { culture }).full);
       expect(taken.size).toBe(2000);
     }
-  });
+  }, 20_000); // 10,000 names: over vitest's 5 s default on a slower machine
 
   it('venues and ring names can be made unique too', () => {
     const rng = stream(6);
