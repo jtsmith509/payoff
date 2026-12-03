@@ -2,7 +2,7 @@
  * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { describe, expect, it } from 'vitest';
-import { courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { courierPhotoSvg, harborVenueSvg, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
 import type { WeekReport } from '../src/report';
 
@@ -68,5 +68,27 @@ describe('an archived week', () => {
   it('drops the wrestlers\' IDs with the other per-bout details', () => {
     const rep = { week: 1, label: 'w', nights: [{ day: 'Sat', town: 'T', kind: 'big', attendance: 1, capacity: 2, gate: 3, matches: [{ id: 'M1', slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 10, blowoff: false, critic: 3, official: 3, broken: false, ids: ['a', 'b'] }] }], cancelled: [], cashBefore: 0, cashAfter: 0, budget: null, folded: false, items: [], feudsEnded: [] } as unknown as WeekReport;
     expect(archiveWeek(rep).nights[0]!.matches[0]).not.toHaveProperty('ids');
+  });
+});
+
+describe('New Game\'s scenes (D154)', () => {
+  it('widens the arena to the right for a title, and adds snow only when asked, leaving the night itself unchanged', () => {
+    const plain = scene('before', 0, 'road');
+    const wide = harborVenueSvg({ key: 'road', state: 'before', fill: 0, top: 'THE LAMPLIGHT', bill: 'CLASSIC', label: 'x', width: 250, snow: true });
+    expect(wide).toContain('viewBox="0 0 250 90"');
+    expect(wide).toContain('class="pv-snow"');
+    expect(plain).not.toContain('pv-snow');
+    // the people stand where they did: the snow draws from the generator after them
+    expect(harborVenueSvg({ key: 'road', state: 'before', fill: 0, top: 'HCW WRESTLING', bill: 'WEASEL VS CALDER', label: 'the arena', snow: true }).startsWith(plain.replace(/<\/svg>$/, ''))).toBe(true);
+  });
+
+  it('draws the sandbox\'s small hall the same way every time, empty, with one window lit', () => {
+    const hall = smallHallSvg({ key: 'sandbox-year', label: 'the hall', width: 250, snow: true });
+    expect(hall).toBe(smallHallSvg({ key: 'sandbox-year', label: 'the hall', width: 250, snow: true }));
+    expect(hall).toContain('viewBox="0 0 250 90"');
+    expect(hall).toContain('aria-label="the hall"');
+    expect(hall).not.toContain('pv-people');
+    expect((hall.match(/fill="#ffe3a3"/g) ?? []).length).toBe(2); // the lit window and its spill on the lot
+    expect(smallHallSvg({ key: 'sandbox-year', label: 'the hall' })).not.toContain('pv-snow');
   });
 });

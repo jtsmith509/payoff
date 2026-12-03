@@ -20,7 +20,13 @@ export interface ScenarioDef {
   readonly era: string;
   readonly span: string;
   readonly description: string;
-  /** What the New Game screen lists under "Victory conditions" (a scorecard's scenario lists what it scores). */
+  /** One line under the scenario's name in New Game's list: what you're taking on (D154). */
+  readonly pitch: string;
+  /** The challenge in one line, up front on the feature; the exact terms stay under "Victory conditions" (D154). */
+  readonly challenge: string;
+  /** What the start button says (D154): "Start Road to December", or "Go to the draft" when the run opens with one. */
+  readonly startLabel: string;
+  /** What New Game screen lists under "Victory conditions" (a scorecard's scenario lists what it scores). */
   readonly victory: readonly string[];
   /** How a run is judged: a verdict when it's over, or a year-end scorecard (D135). */
   readonly goals: 'verdict' | 'scorecard';
@@ -49,6 +55,9 @@ export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: 
 export const ROAD: ScenarioDef = {
   id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
   description: 'Take over a territory in October. Build toward December\'s biggest show and finish the year ahead.',
+  pitch: 'Take over an established territory with December closing in.',
+  challenge: 'Fill the hall. Deliver a 4★ feud payoff. Finish ahead.',
+  startLabel: `Start ${ROAD_TO_DECEMBER.title}`,
   victory: [
     'Blow off a feud at the December tentpole (week 51) in a match rated 4★ or better. The official rating counts, not the critic\'s.',
     'Draw 90% of the house at the tentpole.',
@@ -78,6 +87,9 @@ const SANDBOX_HORIZON = 5200;
 export const SANDBOX: ScenarioDef = {
   id: 'sandbox-year', title: 'A year from scratch', badge: 'Sandbox', era: 'The 1950s', span: 'January onward, year after year',
   description: 'Open a new territory in January with a roster your booker drafts. No feuds are running, and the championship is vacant: start the feuds, pay them off, crown a champion at a big show and build the reign. Each December closes the year with a review against the one before.',
+  pitch: 'Draft a roster and build a promotion from opening night.',
+  challenge: 'Draft a roster. Crown a first champion. Beat last year.',
+  startLabel: 'Go to the draft',
   victory: [
     'No win or loss: each year ends with a review of its best match, its biggest crowd, the Classic, the championship, your plans, the cash and Prestige, against the year before.',
     'Folding ends the run.',

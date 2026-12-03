@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D154. New Game as one featured scenario** (the designer, 2026-12-03, after Codex's review of the New Game screen). The screen read as three separate pieces of a web template: the same marquee as a thumbnail and again as a cropped banner, the scenarios as radio buttons, the challenge hidden under Victory conditions, and every setting given an equal row. Codex's first revision, kept narrow, is taken as written:
+- *One picture per scenario.* The list loses its thumbnails and becomes full-width, text-led rows: the name, one line on what you're taking on, and the era. The selected row has its own surface and an edge in ink; the radios stay, with keyboard focus.
+- *The feature is one scene.* *Road to December* is the Harbor City arena on a snowy night with THE LAMPLIGHT CLASSIC on its marquee; the sandbox is a cooler, plainer scene, an empty small-town hall at dusk with OPENING NIGHT on a board out front. The title sits over the scene's open sky, so the art carries part of the title area.
+- *The challenge up front,* in one line under the title ("Fill the hall. Deliver a 4★ feud payoff. Finish ahead."); the exact terms stay under Victory conditions.
+- *The setup beside Start:* the three levels in one row with the chosen one explained under it, the first-week guide as one checkbox, the territory on one line with Advanced setup.
+- *Start says where it goes:* "Start Road to December", or "Go to the draft" for the sandbox. Copper is for that button alone.
+- *The header* is the PAYOFF wordmark with a quiet Back.
+- *Motion:* snow falls slowly and the marquee's bulbs flicker; reduced motion gets the still.
+
+The test is the one Codex set: from across the room, you can see the venue, the scenario's name and a way in.
+
 **D153. Create a Promotion, then a second scenario, then a small editor** (the designer, 2026-12-03, after Codex's review of the sandbox). The New Game screen keeps two ways in: **Play a Scenario** (take over a particular promotion at a particular moment, with a deadline; *Road to December* first, and prominent for a first-time player) and **Create a Promotion** (pick the business, give it an identity, decide how to build the roster, and start an open-ended career; *A Year from Scratch* is its foundation). The order is the designer's, as Codex proposed:
 1. **Create a Promotion:**
    - *Two tested starts:* the existing sandbox opening as the standard one, and a smaller, leaner promotion: less money, a cheaper roster, more modest halls. Each is pitched in a line about life in that save, and shows the facts that matter before it starts: the cash, where it works, and the first obligation or opportunity. The test is that the two starts lead to a different first booking or business decision; if they don't, the lean one needs more character or a sharper constraint.
@@ -3077,3 +3088,33 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The report test checks the IDs.
   - Browser check 72 plays to the week-43 Saturday at the cheapest ticket. Before the show, the arena stands beside a bill with two faces. After it: a sold-out night with 4,000 / 4,000, a photograph dated week 43, the bulbs' reveal running, and a still under reduced motion.
 - *Played:* the week-43 Saturday at the top ticket price (2,489 of 4,000, 62%: a light crowd, small groups, closed doors) and at the bottom one (4,000 of 4,000: the SOLD OUT card, a line down the block, the lobby open), desktop and phone. Which night went better is clear from the picture before the numbers.
+
+**I179. New Game as one featured scenario (D154).** The New Game screen rebuilt around one scene per scenario.
+- *Scenes* (`art.ts`):
+  - `harborVenueSvg` takes a `width`, to run the sky, the city and the street on to the right for the title, and `snow`: snow on the ledges and the curb, and flakes falling. The flakes come from the generator after the people, so a night's crowd stands where it did.
+  - `smallHallSvg` is new: a squat cinder-block hall with a striped awning, CIVIC HALL over the door, one window lit, a letter board saying OPENING NIGHT, a utility pole and firs, in steel and slate at dusk. Nobody's there yet. It's drawn in the same pixels as the arena, so it can be the second venue later.
+  - Both scenes crop from the left (`xMinYMax slice`), so a phone shows the building.
+  - `scenarioArtSvg`, the old shared marquee, and its colours are gone.
+- *Scenarios* (`scenarios.ts`) gain a `pitch`, a `challenge` and a `startLabel`.
+- *The screen* (`setupScreen`):
+  - The header is the wordmark, "New game" and a quiet Back.
+  - The scenarios are text rows.
+  - The feature is the scene with the badge, the title and the challenge over its right side, then the description, the span and Victory conditions (or How it's scored).
+  - The setup strip has the level as a segmented control with the chosen level's description under it, the guide's checkbox, the territory line with Advanced setup, and Start beside them.
+  - Choosing a scenario or a level keeps focus on that choice.
+- *Layout:*
+  - Two columns from 980px wide; below that the scenario rows sit side by side over the feature.
+  - The title goes over the scene when the feature is at least 600px wide (a container query). Narrower, it sits on the scene's night just under it.
+  - On a phone, Start is full-width at the foot.
+- *Motion:* the snow falls one frame in 16 seconds on a loop and the bulbs flicker. Both are off under reduced motion.
+- *Tests:*
+  - `art.test.ts` gains two tests: the wide and snowy arena keeps the night's crowd, and the small hall is the same every time, empty, with one window lit.
+  - Browser check 73, at a desktop and a phone width, checks:
+    - one picture per scenario, with none in the list;
+    - the title over the scene on the desktop, and the challenge line;
+    - "Start Road to December" and "Go to the draft";
+    - the levels in one row, with Hard explained once chosen;
+    - focus kept on the scenario after choosing it;
+    - the small hall for the sandbox;
+    - snow that stops under reduced motion.
+

@@ -21,7 +21,6 @@
   --bn-bg: #1f2633; --bn-light: #fff6d8; --bn-crowd: #2d3647; --bn-rope: #c9483b; --bn-post: #b9bfc9; --bn-apron: #9a4a31; --bn-vs: #f3efe6;
   --map-land: #e7e2d6; --map-water: #b7cddb; --map-route: #9a9387; --map-town: #3f4450;
   --ta-light: #fff1c4; --ta-crowd: #d8d2c3; --ta-mat: #e6dfcf; --ta-apron: #9a4a31; --ta-rope: #b3402f; --ta-post: #8d939c;
-  --sc-sky: #29344f; --sc-ground: #e8e4dc; --sc-building: #6d4a3c; --sc-marquee: #1d2230; --sc-bulb: #ffd66b; --sc-sign: #ffe9b0; --sc-window: #f2c75c; --sc-door: #3a2a22;
   --vn-main: #aaa395; --vn-trim: #6e675b; --vn-door: #3f4450;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -505,13 +504,6 @@ legend { padding: 0 0 6px; }
 .map-day { font: 9px var(--body); fill: var(--muted); }
 .venue { display: inline-block; line-height: 0; vertical-align: middle; margin-right: 8px; }
 .with-venue { white-space: nowrap; }
-.scenario-item > input { grid-row: 1 / span 3; align-self: center; }
-.scenario-item > .t, .scenario-item > .note { grid-column: 2; }
-.scenario-thumb { display: block; line-height: 0; grid-column: 2; width: 100%; max-width: 220px; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
-@media (max-width: 759px) { .scenario-thumb { display: none; } }
-.scenario-thumb svg { display: block; width: 100%; height: 56px; }
-.scenario-hero { display: block; line-height: 0; margin: -18px -20px 4px; border-radius: 6px 6px 0 0; overflow: hidden; }
-.scenario-hero svg { display: block; width: 100%; height: 150px; }
 .title-screen { position: relative; overflow: hidden; }
 .title-art-wrap { order: 9; display: block; width: min(100%, 620px); line-height: 0; pointer-events: none; opacity: .75; margin-top: 4px; }
 .title-art-wrap svg { width: 100%; height: auto; }
@@ -711,10 +703,8 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .title-foot details { max-width: 34rem; }
 .title-foot summary { cursor: pointer; }
 
-/* ---- New Game: a scenario list, then the detail and setup pane ---- */
+/* ---- New Game (D154): scenarios as text on the left, one featured scene with its setup and Start on the right ---- */
 .setup { display: grid; gap: 16px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
-.setup-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
-.setup-head .kicker { letter-spacing: .2em; }
 .setup-grid { display: grid; gap: 16px; }
 /* The draft (D135 S4): meters, the pool's table, picked rows; on a phone, fewer columns and the meters stacked. */
 .draft { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin: 0 auto; padding-top: 18px; }
@@ -745,30 +735,13 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
   .year-review .review-table th[scope="row"] { width: 34%; }
   .year-review .review-table td, .year-review .review-table th { font-size: 13px; padding-left: 4px; padding-right: 4px; }
 }
-@media (min-width: 760px) { .setup-grid { grid-template-columns: 280px minmax(0, 1fr); align-items: start; } }
+@media (min-width: 980px) { .setup-grid { grid-template-columns: 280px minmax(0, 1fr); align-items: start; } }
+@media (min-width: 600px) and (max-width: 979px) { .scenario-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .scenarios { min-width: 0; }
-.scenario-list { display: grid; border-top: 1px solid var(--line-2); }
-.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 2px 10px; padding: 10px; border-bottom: 1px solid var(--line); align-items: baseline; }
-.scenario-item.selected { background: var(--surface); box-shadow: inset 3px 0 0 var(--accent); }
-.scenario-item .t { font-weight: 650; }
-.scenario-item .note { grid-column: 2; }
-.scenario-item:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
-.detail { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
-.detail .event-title { font-size: clamp(30px, 6vw, 40px); }
 .detail .victory > summary { font-weight: 600; }
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
-.setup-rows { display: grid; border-top: 1px solid var(--line); }
-.setup-rows > .setting { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
-fieldset.setting { border: 0; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); }
-fieldset.setting > legend { float: left; width: 120px; padding: 0; margin-right: 14px; }
-.difficulty-list { display: grid; gap: 6px; overflow: hidden; }
-.difficulty-item { display: flex; gap: 8px; align-items: baseline; }
-@media (max-width: 640px) { .setup-rows > .setting { grid-template-columns: minmax(0, 1fr); } fieldset.setting > legend { float: none; width: auto; margin-bottom: 6px; } }
 .advanced > summary { font-weight: 600; font-size: 13px; color: var(--ink-2); }
 .advanced > .field { margin-top: 8px; max-width: 22rem; }
-.setup-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding-top: 4px; }
-.setup-actions .primary { min-width: 12rem; }
-@media (max-width: 640px) { .setup-actions { flex-direction: column-reverse; align-items: stretch; } }
 
 .loading-screen { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; padding: 40px 0; }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .2s ease-out; } @keyframes rise { from { opacity: .6; } to { opacity: 1; } } }
@@ -1141,9 +1114,6 @@ button:disabled .kbd-hint { opacity: .5; }
 .ftl-wk.classic { background: var(--lamp-ox); color: var(--lamp-cream); box-shadow: inset 0 0 0 1px var(--lamp-gold); }
 .ftl-wk.classic .ftl-bar i { background: var(--lamp-gold); }
 .ftl-wk.classic .ftl-mark, .ftl-wk.classic .ftl-num { color: var(--lamp-cream); }
-/* The scenarios' art: Road to December a warm marquee on burgundy brick, the sandbox the territory map's steel blue. */
-.scenario-art.sc-marquee { --sc-sky: #221722; --sc-ground: #e8e1d6; --sc-building: #5a2630; --sc-marquee: #1d1418; --sc-bulb: #ffd66b; --sc-sign: #ffe9b0; --sc-window: #f2c75c; --sc-door: #2e1a1d; }
-.scenario-art.sc-steel { --sc-sky: #1c2f42; --sc-ground: #d9e2ea; --sc-building: #3c5872; --sc-marquee: #14202c; --sc-bulb: #cfe3f2; --sc-sign: #e3eef7; --sc-window: #9cc0dc; --sc-door: #1a2735; }
 
 /* ---- Harbor City on a Saturday night (D152) ----
    The pixel world (the arena, its crowd) keeps its own night colours in both themes; the print objects (the bill, the
@@ -1184,6 +1154,77 @@ button:disabled .kbd-hint { opacity: .5; }
 @keyframes pv-walk { from { transform: translateX(-10px); } to { transform: none; } }
 @keyframes sb-stamp { from { transform: scale(1.035); opacity: .55; } to { transform: none; opacity: 1; } }
 @keyframes settle { from { transform: translateY(-6px) rotate(-1deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---- New Game (D154): text-led scenario rows; the feature is one scene with the title over its open sky, the
+   challenge up front, and the setup in a strip beside Start. Copper stays on Start alone. ---- */
+.setup-head { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--line-2); padding-bottom: 10px; }
+.setup-head .wordmark { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; line-height: 1; letter-spacing: .01em; }
+.setup-head h2 { font-size: 18px; color: var(--ink-2); font-weight: 600; }
+.setup-head .quiet { margin-left: auto; color: var(--muted); text-decoration: none; display: inline-flex; gap: 4px; align-items: center; font-size: 13.5px; }
+.setup-head .quiet:hover { color: var(--ink); }
+.scenario-list { display: grid; gap: 8px; }
+.scenario-item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 3px 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; align-items: baseline; cursor: pointer; }
+.scenario-item > input { grid-row: 1 / span 3; align-self: start; margin-top: 3px; accent-color: var(--ink); }
+.scenario-item > .t, .scenario-item > .pitch, .scenario-item > .note { grid-column: 2; }
+.scenario-item .t { font-family: var(--display); font-weight: 750; font-size: 20px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
+.scenario-item .pitch { color: var(--ink-2); font-size: 14px; line-height: 1.35; }
+.scenario-item:hover { border-color: var(--line-2); }
+.scenario-item.selected { background: var(--surface); border-color: var(--line-2); box-shadow: inset 4px 0 0 var(--ink), var(--shadow); }
+.scenario-item:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.detail.feature { container-type: inline-size; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 0; display: grid; gap: 0; min-width: 0; overflow: hidden; }
+.feature-stage { position: relative; background: #141a29; }
+.ft-hall .feature-stage { background: #26344a; }
+.feature-art { display: block; line-height: 0; }
+.feature-art svg { display: block; width: 100%; height: auto; }
+.feature-copy { display: grid; gap: 6px; align-content: center; padding: 6px 18px 18px; color: #f3ead8; }
+.feature-copy .label { color: #d8b878; margin: 0; }
+.feature-copy .event-title { color: #fff4de; font-size: clamp(32px, 4.4vw, 46px); line-height: .98; margin: 0; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.feature-copy .challenge { margin: 4px 0 0; font-weight: 650; font-size: 16px; line-height: 1.35; color: #ffd27a; }
+.ft-hall .feature-copy .label { color: #a9c0d9; }
+.ft-hall .feature-copy .event-title { color: #f1f5fa; }
+.ft-hall .feature-copy .challenge { color: #e3eef7; }
+@container (min-width: 600px) {
+  .feature-copy { position: absolute; top: 0; right: 0; bottom: 0; width: 42%; padding: 20px 24px 22px 40px; background: linear-gradient(to right, rgba(16,21,31,0), rgba(16,21,31,.78) 34%, rgba(16,21,31,.9)); }
+  .ft-hall .feature-copy { background: linear-gradient(to right, rgba(29,39,53,0), rgba(29,39,53,.78) 34%, rgba(29,39,53,.9)); }
+}
+@container (max-width: 599px) {
+  .feature-art svg { height: 190px; }
+  .feature-copy { margin-top: -20px; position: relative; background: linear-gradient(to bottom, rgba(16,21,31,0), #141a29 20px); padding-top: 22px; }
+  .ft-hall .feature-copy { background: linear-gradient(to bottom, rgba(38,52,74,0), #26344a 20px); }
+}
+.feature-body { display: grid; gap: 10px; padding: 16px 20px 0; }
+.feature-body .lead { margin: 0; }
+.feature-body .span { margin: -4px 0 0; }
+.detail .victory > summary { font-weight: 600; }
+.setup-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; align-items: end; margin-top: 14px; padding: 14px 20px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+.setup-strip > :not(.setup-actions) { grid-column: 1; }
+.setup-strip > .setup-actions { grid-column: 2; grid-row: 1 / span 3; align-self: end; }
+fieldset.setting { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
+.segmented { display: inline-flex; width: max-content; max-width: 100%; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.segmented .seg { position: relative; padding: 6px 16px; font-weight: 600; font-size: 14px; cursor: pointer; color: var(--ink-2); }
+.segmented .seg + .seg { border-left: 1px solid var(--line-2); }
+.segmented .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segmented .seg.selected { background: var(--ink); color: var(--bg); }
+.segmented .seg:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+#difficulty-note { margin: 6px 0 0; max-width: 40rem; }
+.setup-strip input[type="checkbox"] { accent-color: var(--ink); }
+.setup-strip .territory { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.setup-strip .territory > p { margin: 0; }
+.setup-actions { display: flex; }
+.setup-actions .primary { min-width: 14rem; padding: 11px 20px; font-size: 15px; font-weight: 700; justify-content: center; }
+@container (max-width: 599px) {
+  .setup-strip { grid-template-columns: minmax(0, 1fr); }
+  .setup-strip > .setup-actions { grid-column: 1; grid-row: auto; }
+  .setup-actions .primary { width: 100%; }
+    .segmented { display: flex; width: auto; } .segmented .seg { flex: 1; text-align: center; padding: 8px 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feature .pv-snow { animation: pv-snow 16s linear infinite; }
+  .feature .pv-bulbs { animation: pv-chase 1.6s steps(1, end) infinite; }
+}
+@keyframes pv-snow { from { transform: translateY(0); } to { transform: translateY(90px); } }
+@keyframes pv-chase { 0% { opacity: 1; } 50% { opacity: .72; } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

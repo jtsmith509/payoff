@@ -24,7 +24,7 @@ import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, scenarioArtSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -1750,46 +1750,60 @@ function setupScreen(): HTMLElement[] {
     if (line) line.textContent = territoryLine();
   };
   const useSeed = (v: string) => () => { setup.seedText = v; setupError = ''; focusAfter = 'seed'; render(); };
+  const lvl = DIFFICULTIES.find((x) => x.id === setup.difficulty) ?? DIFFICULTIES[1]!;
   return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
-    h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game')),
+    h('div', { class: 'setup-head' },
+      h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
+      h('button', { class: 'link quiet', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back')),
     h('div', { class: 'setup-grid' },
+      // The scenarios as text (D154): the name, what you're taking on, and when; the picture is the feature's alone.
       h('fieldset', { class: 'scenarios' }, h('legend', { class: 'label' }, 'Scenarios'),
         h('div', { class: 'scenario-list' }, SCENARIOS.map((x) => h('label', { class: `scenario-item${x.id === setup.scenarioId ? ' selected' : ''}`, for: `scenario-${x.id}` },
-          h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; render(); } }),
-          raw(scenarioArtSvg(x.id), 'scenario-thumb'),
+          h('input', { type: 'radio', name: 'scenario', id: `scenario-${x.id}`, value: x.id, checked: x.id === setup.scenarioId, onchange: () => { setup.scenarioId = x.id; focusAfter = `scenario-${x.id}`; render(); } }),
           h('span', { class: 't' }, x.title),
+          h('span', { class: 'pitch' }, x.pitch),
           h('span', { class: 'note' }, `${x.era} · ${x.badge}`))))),
-      h('div', { class: 'detail', 'aria-labelledby': 'scenario-title' },
-        raw(scenarioArtSvg(sc.id), 'scenario-hero'),
-        h('div', { class: 'stack', style: 'gap: 4px' },
-          h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era} · ${sc.span}`),
-          h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title)),
-        h('p', { class: 'lead' }, sc.description),
-        h('details', { class: 'victory' }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v)))),
-        h('div', { class: 'setup-rows' },
-          h('div', { class: 'setting' }, h('span', { class: 'label' }, 'Territory'),
-            h('div', { class: 'stack', style: 'gap: 6px' },
-              h('p', { id: 'territory-choice' }, territoryLine()),
-              h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' },
-                h('summary', {}, 'Advanced setup'),
-                h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
-                  h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
-                  h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
-                  h('p', { class: 'note', id: 'seed-help' }, 'The same number always sets up the same territory, so a run can be reproduced. Leave it empty for the guided challenge.'),
-                  custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
-                    custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
-                    last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null)))),
-          h('fieldset', { class: 'setting' }, h('legend', { class: 'label' }, 'Difficulty'),
-            h('div', { class: 'difficulty-list', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `difficulty-item${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}` },
-              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; render(); } }),
-              h('span', {}, h('b', {}, x.title), h('span', { class: 'note' }, ` · ${x.description}`)))),
-              h('p', { class: 'note' }, 'Fixed for the run. Only what you\'re shown changes; the game underneath is the same.'))),
-          h('fieldset', { class: 'setting' }, h('legend', { class: 'label' }, 'First week'),
-            h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
-              h('span', {}, h('b', {}, 'Show me around my first week'), h('span', { class: 'note' }, ' · four short steps through your first week; skip any time.'))))),
-        h('div', { class: 'setup-actions' },
-          h('button', { class: 'ghost', id: 'back-to-title', onclick: () => goTitle('new-game') }, ic('back'), 'Back'),
-          h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, 'Start scenario', ic('forward'))))))];
+      h('div', { class: `detail feature ${sc.drafts ? 'ft-hall' : 'ft-arena'}`, 'aria-labelledby': 'scenario-title' },
+        // One scene with the title over its open sky (D154): the arena on the Classic's night, or an empty hall.
+        h('div', { class: 'feature-stage' },
+          raw(scenarioScene(sc), 'feature-art'),
+          h('div', { class: 'feature-copy' },
+            h('p', { class: 'label', id: 'scenario-badge' }, `${sc.badge} · ${sc.era}`),
+            h('h3', { class: 'event-title', id: 'scenario-title' }, sc.title),
+            h('p', { class: 'challenge' }, sc.challenge))),
+        h('div', { class: 'feature-body' },
+          h('p', { class: 'lead' }, sc.description),
+          h('p', { class: 'note span' }, Cap(sc.span)),
+          h('details', { class: 'victory' }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
+        // The setup beside Start (D154): the level in one row with what it means under it, the guide, the territory.
+        h('div', { class: 'setup-strip' },
+          h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
+            h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
+              h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
+              h('span', {}, x.title.split(' · ')[0]!)))),
+            h('p', { class: 'note', id: 'difficulty-note' }, h('b', {}, lvl.title), ` · ${lvl.description} Fixed for the run; the game underneath is the same.`)),
+          h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
+            h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
+          h('div', { class: 'territory' },
+            h('p', { id: 'territory-choice', class: 'note' }, territoryLine()),
+            h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' },
+              h('summary', {}, 'Advanced setup'),
+              h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
+                h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
+                h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
+                h('p', { class: 'note', id: 'seed-help' }, 'The same number always sets up the same territory, so a run can be reproduced. Leave it empty for the guided challenge.'),
+                custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
+                  custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
+                  last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null))),
+          h('div', { class: 'setup-actions' },
+            h('button', { class: 'primary', id: 'start-scenario', onclick: startScenario }, sc.startLabel, ic('forward')))))))];
+}
+
+/** A scenario's scene on New Game (D154): the Harbor City arena with the Classic on its marquee, or an empty small hall. Snow on both. */
+function scenarioScene(sc: ScenarioDef): string {
+  return sc.drafts
+    ? smallHallSvg({ key: sc.id, width: 250, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
+    : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'THE LAMPLIGHT', bill: 'CLASSIC', width: 250, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
 }
 
 /** The header (D121): territory, week, next big show and cash on one line; the week's number is the first figure. */
