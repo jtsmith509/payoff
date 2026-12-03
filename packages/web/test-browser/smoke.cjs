@@ -3973,6 +3973,41 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${tag}: each row of options shares one width and height with titles and details aligned, nothing spills, the running order's rows are one height, and a locked slot shows its details in full (${shown} | ${JSON.stringify(m)})`);
     await ctx.close();
   }
+  // 67. Standard sizes in the lists and forms (D147). In the Office every control is one width and one height in one
+  // column, every note starts in one column, and on a desktop every row is one height; in the Matchups table every row
+  // is one height, every cell stays inside its row, and each matchup's sides line sits at the same height; at a desktop
+  // and a phone width.
+  for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize(vp);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const office = await page.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const set = (els, f) => [...new Set(els.map((e) => Math.round(f(r(e)))))];
+      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value')];
+      const help = [...document.querySelectorAll('.form-row > .help')];
+      return { controls: ctl.length, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
+        rows: set([...document.querySelectorAll('.form-row')], (b) => b.height), width: document.documentElement.scrollWidth };
+    });
+    await page.click('#confirm-owner');
+    await page.click('#book-main');
+    await page.waitForSelector('#loop-card.builder');
+    if (await page.$('#choose-another')) await page.click('#choose-another');
+    await page.waitForSelector('#matchups tbody tr');
+    const mu = await page.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const rows = [...document.querySelectorAll('#matchups tbody tr')];
+      const outside = rows.filter((tr) => [...tr.children].some((td) => { const a = r(td), b = r(tr); return a.width > 0 && (a.right > b.right + 1 || a.left < b.left - 1 || a.bottom > b.bottom + 1); })).length;
+      return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
+        sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
+    });
+    const officeOk = office.controls >= 4 && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1)) && office.width <= vp.width;
+    const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
+    check(officeOk && muOk && errors.length === 0,
+      `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
