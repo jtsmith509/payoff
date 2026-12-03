@@ -84,6 +84,14 @@ export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
   };
 }
 
+/**
+ * Whether week `wk`'s report carries an inbox item: delivered by the next morning, and not already on the desk when the
+ * week began (`had`, the items before it ran). Without `had` (an item seen only in the world, for an older report), what
+ * was dated to the week's own start counts as the week before's.
+ */
+export const ownsMail = (it: InboxItem, wk: number, had?: ReadonlySet<string>): boolean =>
+  deliveredByStartOf(it, wk + 1) && (!deliveredByStartOf(it, wk) || (had !== undefined && !had.has(it.id) && it.deliveredWeek === wk));
+
 /** The report of a played week. `before` is the world the week started from (its seed); names come from the world after. */
 export function weekReport(before: World, r: TickResult): WeekReport {
   const after = r.world, seed = before.identity.seed;
@@ -97,9 +105,11 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   });
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);
   const budget = r.events.find((e) => e.type === 'event_budget');
-  // The week's mail: what arrived during it, and what's on the desk the next morning (a Saturday's clipping, Codex R13).
-  const wk = r.summary.calendar.week;
-  const items = after.inbox.filter((it) => deliveredByStartOf(it, wk + 1) && !deliveredByStartOf(it, wk) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
+  // The week's mail: what arrived during it, what's on the desk the next morning (a Saturday's clipping, Codex R13), and
+  // what the week itself dated to its own start (a booker's finding, Codex R14). Mail on the desk before it ran was the
+  // last week's.
+  const wk = r.summary.calendar.week, had = new Set(before.inbox.map((it) => it.id));
+  const items = after.inbox.filter((it) => ownsMail(it, wk, had) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
   const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
     .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
   const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);

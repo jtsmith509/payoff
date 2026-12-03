@@ -3614,6 +3614,88 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 61. Codex R14. An upgrade keeps the owner's own bouts on an approved card (the result still says "Your loop main
+  // event"), drops an answer to a refusal that never comes up, and drops a damaged card build with a notice, not the
+  // save. A report made before the window change, missing a Saturday's clipping, shows it on that week's paper and in
+  // the Inbox, once, and still after the next week runs.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
+    await page.selectOption('#' + win, other);
+    await page.click('#approve-cards');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      s.engine = '0.16.0'; s.world.identity.constantsHash = 'older';
+      s.answers.refusals = { 'refusal:NOPE:NOBODY': 'pay' };
+      s.build = { week: s.answersWeek, loop: { slots: null, active: 0, pick: 'feuds' } };
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#run-week, #confirm-owner', { timeout: 60000 });
+    const ready = !!(await page.$('#run-week'));
+    const app = await page.textContent('#app');
+    const kept = await saved(page);
+    await page.click('#run-week');
+    await page.waitForSelector('#decision-lines', { timeout: 60000 });
+    const lines = await page.textContent('#decision-lines');
+    check(ready && /rebuilt on this version/.test(app) && !/Refusal by/.test(app) && /couldn't be restored/.test(app) && !kept.answers.refusals?.['refusal:NOPE:NOBODY'] && (kept.mine?.ids ?? []).length > 0
+      && /Your loop main event: /.test(lines) && errors.length === 0,
+      `an upgrade keeps the owner's edited bout as his, drops a stale refusal answer and a damaged build, and runs (${JSON.stringify({ ready, mine: kept.mine?.ids?.length ?? 0 })}; ${lines.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    // as a report made before the window change: the Saturday clipping isn't in it
+    const removed = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const r = s.reports.at(-1), n = r.items.length;
+      r.items = r.items.filter((it) => !/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/.test(it.headline));
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return n - r.items.length;
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const front = await page.textContent('#front-page');
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const count = async () => ((await viewText(page, 'inbox')).match(/NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/g) ?? []).length;
+    const first = await count();
+    await toWeek(page);
+    await page.click('#delegate-run');
+    await page.waitForSelector('#results-screen', { timeout: 120000 });
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const after = await count();
+    check(removed === 1 && /NEW HEAVYWEIGHT CHAMPIONSHIP HOLDER/.test(front) && first === 1 && after === 1 && errors.length === 0,
+      `an older report's missing Saturday clipping is on its paper and in the Inbox once, and stays after the next week (${first} then ${after})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
