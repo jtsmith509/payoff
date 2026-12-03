@@ -4171,6 +4171,48 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${tag}: Ctrl+Enter locks the bout from a choice or the minutes field, and does nothing while Lock is disabled; the key is named${tag === 'desktop' ? ' and shown' : ', not shown,'} on the button (${JSON.stringify({ keyed, before, stillOpen, finishWas, first: first.commit.trim().slice(0, 70), second: second.text.trim().slice(0, 70) })})`);
     await ctx.close();
   }
+  // 71. Materials (D151), in both themes: the header band is the promotion's navy, a chosen option is slate with copper
+  // kept for Lock & next, the running order sits on its own slate surface, and the Courier is a sheet of newsprint.
+  for (const scheme of ['dark', 'light']) {
+    const open = async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+      const page = shimResults(await ctx.newPage());
+      const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+      await page.goto(PAGE);
+      await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); } catch { /* no storage */ } });
+      await page.reload();
+      await newRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      return { ctx, page, errors };
+    };
+    const bg = (page, sel) => page.$eval(sel, (e) => window.getComputedStyle(e).backgroundColor);
+    const a = await open();
+    const mast = await bg(a.page, '.masthead');
+    await a.page.click('#confirm-owner');
+    await a.page.click('#book-main');
+    await a.page.waitForSelector('#loop-card.builder');
+    await a.page.click('#loop-card button[id^="quick-book-"]');
+    await a.page.waitForSelector('#lock-bout:not([hidden])');
+    for (const st of ['winner', 'finish', 'minutes']) {
+      if (await a.page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+      await (await a.page.$(`#step-${st} .step-opt`)).click();
+    }
+    const built = { chosen: await bg(a.page, '#step-finish .step-opt[aria-pressed="true"]'), lock: await bg(a.page, '#lock-bout'), order: await bg(a.page, '.running-order'),
+      check: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"] b', (b) => window.getComputedStyle(b, '::before').content) };
+    await a.ctx.close();
+    const b = await open();
+    await b.page.click('#confirm-owner');
+    await runCards(b.page);
+    await b.page.waitForSelector('#front-page', { timeout: 60000 });
+    const paper = await bg(b.page, '#front-page');
+    const want = scheme === 'dark'
+      ? { chosen: 'rgb(40, 59, 81)', lock: 'rgb(196, 118, 87)', order: 'rgb(33, 44, 58)' }
+      : { chosen: 'rgb(221, 231, 240)', lock: 'rgb(154, 74, 49)', order: 'rgb(228, 235, 241)' };
+    check(mast === 'rgb(35, 52, 74)' && built.chosen === want.chosen && built.lock === want.lock && built.order === want.order && /✓/.test(built.check) && paper === 'rgb(231, 217, 190)'
+      && a.errors.length === 0 && b.errors.length === 0,
+      `${scheme}: navy header band, slate choices with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
+    await b.ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

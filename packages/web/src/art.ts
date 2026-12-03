@@ -254,13 +254,16 @@ export function titleArtSvg(): string {
     + '</svg>';
 }
 
-/** A scenario's card art (viewBox 280×120). Road to December: an arena's marquee on a snowy December night. */
+/**
+ * A scenario's card art (viewBox 280×120): an arena's marquee on a snowy night. Each scenario has its own colours (D151):
+ * Road to December a lit marquee on burgundy brick, the sandbox the territory map's steel blue.
+ */
 export function scenarioArtSvg(id: string): string {
   const r = seeded(`scenario:${id}`);
   const snow = Array.from({ length: 40 }, () => `<circle cx="${(r() * 280).toFixed(1)}" cy="${(r() * 120).toFixed(1)}" r="${(0.8 + r() * 1.6).toFixed(1)}"/>`).join('');
   const bulbs = Array.from({ length: 18 }, (_, k) => `<circle cx="${74 + k * 7.6}" cy="40" r="1.7"/><circle cx="${74 + k * 7.6}" cy="70" r="1.7"/>`).join('');
   const windows = [0, 1, 2, 3].map((k) => `<rect x="${44 + k * 54}" y="86" width="22" height="20" rx="2"/>`).join('');
-  return '<svg class="scenario-art" viewBox="0 0 280 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
+  return `<svg class="scenario-art ${id.includes('sandbox') ? 'sc-steel' : 'sc-marquee'}" viewBox="0 0 280 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">`
     + '<rect width="280" height="120" fill="var(--sc-sky)"/><rect y="104" width="280" height="16" fill="var(--sc-ground)"/>'
     + '<path d="M30 120V58l110-26 110 26v62z" fill="var(--sc-building)"/>'
     + '<rect x="66" y="34" width="148" height="40" rx="3" fill="var(--sc-marquee)"/>'
@@ -313,7 +316,8 @@ export interface PosterInfo {
   result?: { line: string; stars: string };
 }
 
-const P_INK = '#1f3a5f', P_RED = '#7a2430', P_PAPER = '#efe6d2';
+/** The Lamplight Classic's colours (D151): cream type and the skyline, aged gold for the bands and rules, on oxblood. */
+const P_INK = '#f1e6cf', P_RED = '#c6a15b', P_PAPER = '#582a33';
 
 /** Harbor City's skyline and harbour, flat, in two colours, across `w` at baseline `y`. */
 function skyline(w: number, y: number, scale: number): string {
@@ -339,7 +343,7 @@ const halftone = (id: string) => `<defs><pattern id="${id}" width="7" height="7"
 const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800"';
 
 /**
- * The Lamplight Classic's poster (D131 J5): a two-colour letterpress fight poster in navy and oxblood on newsprint, the
+ * The Lamplight Classic's poster (D131 J5, D151): a two-colour letterpress fight poster in cream and aged gold on oxblood, the
  * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
  * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.
  */
