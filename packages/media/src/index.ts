@@ -9,7 +9,7 @@
  * Voices (1950s): the town paper reports the work as sport (in character); the booker writes the owner a plain memo
  * in the business's own terms; a phone message slip records what an outside promoter said, attributed to him.
  */
-import { calendarWeek, type FactClaim, type InboxItem } from '@payoff/engine';
+import { calendarWeek, pronouns, type Division, type FactClaim, type InboxItem } from '@payoff/engine';
 
 export interface Rendered {
   /** e.g. "The Millbrook Courier · Thursday, year 3, week 1 (Jan)" */
@@ -22,6 +22,11 @@ export interface Rendered {
 export interface Directory {
   readonly townName: (townId: string) => string;
   readonly officeOf: (contactId: string) => string | undefined;
+  /**
+   * A wrestler's division in a mixed world (D143, backlog 34), so prose about her reads she/her. Undefined (or no
+   * function) is an undivided world: every word reads as it always has.
+   */
+  readonly divisionOf?: (id: string) => Division | undefined;
 }
 
 const DAY_NAMES: Readonly<Record<string, string>> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
@@ -54,6 +59,7 @@ export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_cha
 
 export function renderItem(it: InboxItem, dir: Directory): Rendered {
   const name = (id: unknown): string => (typeof id === 'string' ? it.names[id] ?? 'someone' : 'nobody');
+  const pro = (id: unknown) => pronouns(typeof id === 'string' ? dir.divisionOf?.(id) : undefined);
   const memo = (headline: string, body: string): Rendered => ({ masthead: `Office memo · from ${name(it.sender)} · ${deliveredWhen(it)}`, headline, body });
   const c = it.content;
   switch (it.claim) {
@@ -82,7 +88,7 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
     case 'title_vacated': {
       const belt = String(c.title ?? 'championship');
       const why = c.reason === 'retired' ? 'has retired' : c.reason === 'released' ? 'is no longer with the promotion' : 'has left the territory';
-      return { masthead: `Sports wire · ${deliveredWhen(it)}`, headline: `${belt.toUpperCase()} VACANT`, body: `${name(c.holder)} ${why}, and the ${belt} he held is vacant until it's won at a big show.` };
+      return { masthead: `Sports wire · ${deliveredWhen(it)}`, headline: `${belt.toUpperCase()} VACANT`, body: `${name(c.holder)} ${why}, and the ${belt} ${pro(c.holder).he} held is vacant until it's won at a big show.` };
     }
     case 'finish_deviation': {
       const booked = c.booked as { winner: string | null; finish: string };
@@ -96,15 +102,16 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
       return {
         masthead: `While you were out · ${deliveredWhen(it)}`,
         headline: `${caller} called re: ${who}`,
-        body: `Heard about the trouble in your town. ${c.account === 'unreliable' ? `Says ${who} is trouble and you shouldn't trust him with a finish.` : `Says ${who} is a reliable hand.`} Wants you to call him back.`,
+        body: `Heard about the trouble in your town. ${c.account === 'unreliable' ? `Says ${who} is trouble and you shouldn't trust ${pro(c.about).him} with a finish.` : `Says ${who} is a reliable hand.`} Wants you to call him back.`,
       };
     }
     case 'recovery_deferred':
-      return memo('Re: looking into it', `I'll ask around about ${(c.offenders as string[]).map(name).join(' and ')} and have something for you next week. He keeps working in the meantime.`);
+      return memo('Re: looking into it', `I'll ask around about ${(c.offenders as string[]).map(name).join(' and ')} and have something for you next week. ${pro((c.offenders as string[])[0]).He} keeps working in the meantime.`);
     case 'booker_finding':
-      return memo(`Re: ${name(c.about)}`, c.account === 'unreliable' ? `I asked around. My read: he's trouble.` : `I asked around. My read: he's reliable. Whatever happened ${incidentNight(c.incident)} isn't his habit.`);
+      return memo(`Re: ${name(c.about)}`, c.account === 'unreliable' ? `I asked around. My read: ${pro(c.about).he}'s trouble.` : `I asked around. My read: ${pro(c.about).he}'s reliable. Whatever happened ${incidentNight(c.incident)} isn't ${pro(c.about).his} habit.`);
     case 'locker_room_reaction':
-      return memo('Re: the dressing room', `A lot of the boys think ${name(c.wrestlerId)} got a raw deal.`);
+      // A mixed dressing room isn't "the boys" (backlog 34); an undivided one reads as it always has.
+      return memo('Re: the dressing room', `${typeof c.wrestlerId === 'string' && dir.divisionOf?.(c.wrestlerId) !== undefined ? 'Plenty in the dressing room think' : 'A lot of the boys think'} ${name(c.wrestlerId)} got a raw deal.`);
     case 'case_closed':
       return memo(`Re: ${incidentNight(c.incident)}`, c.reason === 'fold' ? 'With the doors closing, that matter goes no further.' : 'That matter is closed.');
     default:

@@ -9,7 +9,7 @@
  * the Ring, Talk, Look and side columns beside it; Codex R11), never his true current score. So the read moves only when
  * it sharpens or when the truth changes (age lowers his Ring ceiling from 32), never because a guess proved right.
  */
-import { letterBand, type WrestlerState } from '@payoff/engine';
+import { letterBand, pronouns, type Division, type WrestlerState } from '@payoff/engine';
 
 export interface PotentialInput {
   seed: number;
@@ -116,13 +116,17 @@ export function potentialOf(p: PotentialInput): Potential {
 
 export type Level = 'easy' | 'standard' | 'hard';
 
-/** What the page shows for potential and progress at a difficulty (D137). */
-export function potentialText(x: Potential, level: Level): { grade: string; progress: string } {
-  if (level === 'easy') return { grade: letterBand(x.peak), progress: x.past || x.near ? x.word : String(Math.round(x.progress)) };
-  if (level === 'hard') return { grade: letterBand(x.peak), progress: x.word };
+/**
+ * What the page shows for potential and progress at a difficulty (D137). The words read "her peak" for a wrestler of the
+ * women's division (backlog 34); `word` itself stays the key the sort reads.
+ */
+export function potentialText(x: Potential, level: Level, division?: Division): { grade: string; progress: string } {
+  const word = x.word.replace(' his ', ` ${pronouns(division).his} `);
+  if (level === 'easy') return { grade: letterBand(x.peak), progress: x.past || x.near ? word : String(Math.round(x.progress)) };
+  if (level === 'hard') return { grade: letterBand(x.peak), progress: word };
   const lo = letterBand(x.low), hi = letterBand(x.high);
   const a = Math.round(x.progressLow), b = Math.round(x.progressHigh);
-  return { grade: lo === hi ? lo : `${lo} to ${hi}`, progress: x.past || x.near ? x.word : a === b ? String(a) : `${a}–${b}` };
+  return { grade: lo === hi ? lo : `${lo} to ${hi}`, progress: x.past || x.near ? word : a === b ? String(a) : `${a}–${b}` };
 }
 
 /** A sort key that follows what's shown: Hard sorts by the letter band only, so a tie inside a band leaks nothing. */

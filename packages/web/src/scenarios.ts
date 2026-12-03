@@ -77,7 +77,7 @@ const SANDBOX_HORIZON = 5200;
  */
 export const SANDBOX: ScenarioDef = {
   id: 'sandbox-year', title: 'A year from scratch', badge: 'Sandbox', era: 'The 1950s', span: 'January onward, year after year',
-  description: 'Open a new territory in January with a roster your booker drafts. No feuds are running, and the championship is vacant: start the feuds, pay them off, crown a champion at a big show and build his title. Each December closes the year with a review against the one before.',
+  description: 'Open a new territory in January with a roster your booker drafts. No feuds are running, and the championship is vacant: start the feuds, pay them off, crown a champion at a big show and build the reign. Each December closes the year with a review against the one before.',
   victory: [
     'No win or loss: each year ends with a review of its best match, its biggest crowd, the Classic, the championship, your plans, the cash and Prestige, against the year before.',
     'Folding ends the run.',

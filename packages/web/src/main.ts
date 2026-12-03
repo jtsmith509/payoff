@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, pronouns, type Division, type Pronouns, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -419,6 +419,8 @@ function attendanceLine(v: OwnerView, chosen: number): string {
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
 /** A wrestler's booking division in the game in play (D143): absent is the men's. */
 const divOfId = (id: string): Division => divisionOf(game?.world.characters[id]);
+/** A wrestler's words in prose (backlog 34): she/her in the women's division; the men's read as they always have. */
+const pro = (id: string): Pronouns => pronouns(divOfId(id));
 /** Whether two wrestlers may meet (D144): the engine's one rule, within a division. */
 const canMeet = (a: string, b: string): boolean => divOfId(a) === divOfId(b);
 /** The game in play has more than one division (D143). */
@@ -512,9 +514,9 @@ function improvedOf(g: Save, world: World): YearImproved | undefined {
   return best && best.gain >= 1 ? { name: nameIn(world, best.id), to: best.to, bouts: best.bouts } : undefined;
 }
 /** Potential as a table shows it: the grade, and progress after it ("B− · 72", "C+ to B · 60–80", "B− · developing"). */
-const potCell = (p: Potential | null, d: Difficulty = level()) => {
+const potCell = (p: Potential | null, d: Difficulty = level(), division?: Division) => {
   if (!p) return '—';
-  const t = potentialText(p, potLevel(d));
+  const t = potentialText(p, potLevel(d), division);
   return h('span', { class: 'pot', title: `Potential ${t.grade}; progress ${t.progress}${/^\d/.test(t.progress) ? ' of 100' : ''}. ${Cap(p.pace)}.` }, h('b', {}, t.grade), h('span', { class: 'note' }, ` · ${t.progress}`));
 };
 /** Star power as the level shows it: tenths on Easy, whole points otherwise. */
@@ -1077,17 +1079,19 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   // The main events: the bouts the owner books himself (the booker fills the rest when he finishes a card).
   const mains = [used.cards?.big?.matches.at(-1), used.cards?.loop.matches.at(-1)].filter((m): m is MatchBooking => !!m);
   const told = new Set<string>();
-  const RESPONSE: Record<string, string> = { pay: 'you paid him', change_finish: 'you changed the finish', threaten: 'you leaned on him', call_bluff: 'you called his bluff' };
-  const OUTCOME: Record<string, string> = { finish_changed: '', paid_off: ', and he agreed to do the job', complied: ', and he gave in' };
+  // The refuser's words come from the division (backlog 34), from the world as the week left it.
+  const RESPONSE = (x: Pronouns): Record<string, string> => ({ pay: `you paid ${x.him}`, change_finish: 'you changed the finish', threaten: `you leaned on ${x.him}`, call_bluff: `you called ${x.his} bluff` });
+  const OUTCOME = (x: Pronouns): Record<string, string> => ({ finish_changed: '', paid_off: `, and ${x.he} agreed to do the job`, complied: `, and ${x.he} gave in` });
   // A refusal still standing is settled on one night (Codex R10): say that, then how it ended, so the two never read as one.
-  const STANDING: Record<string, string> = { pay: ', but the money didn\'t settle it: it came down to one night', threaten: ', but he didn\'t back down: it came down to one night', call_bluff: ': it came down to one night' };
+  const STANDING = (x: Pronouns): Record<string, string> => ({ pay: ', but the money didn\'t settle it: it came down to one night', threaten: `, but ${x.he} didn't back down: it came down to one night`, call_bluff: ': it came down to one night' });
   for (const e of result.events.filter((x) => x.type === 'refusal')) {
     const p = e.payload as { matchId: string; wrestlerId: string; response: string; outcome: string; cost?: number };
     const res = boutOutcome(rep, p.matchId);
     const cost = p.response === 'pay' && p.cost ? ` ${dollars(p.cost)}` : '';
     const broke = rep.nights.some((n) => n.matches.some((m) => m.id === p.matchId && m.broken));
-    const ended = p.outcome !== 'bluff_called' ? '' : broke ? ' He went into business for himself and broke the finish.' : ' In the end he did the job.';
-    out.push({ text: `${name(p.wrestlerId)} refused his loss: ${RESPONSE[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING[p.response] ?? '' : OUTCOME[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
+    const x = pronouns(divisionOf(result.world.characters[p.wrestlerId]));
+    const ended = p.outcome !== 'bluff_called' ? '' : broke ? ` ${x.He} went into business for ${x.himself} and broke the finish.` : ` In the end ${x.he} did the job.`;
+    out.push({ text: `${name(p.wrestlerId)} refused ${x.his} loss: ${RESPONSE(x)[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING(x)[p.response] ?? '' : OUTCOME(x)[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
     // the same wrestler elsewhere on the week's cards, as booked
     const elsewhere = rep.nights.flatMap((n) => n.matches.filter((m) => m.id !== p.matchId && (m.a === name(p.wrestlerId) || m.b === name(p.wrestlerId))).map((m) => ({ n, m })));
     told.add(p.matchId);
@@ -1175,7 +1179,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     const mainBlowoffs = new Set(result.events.filter((e) => e.type === 'match_result' && e.payload.cardKind !== 'loop' && e.payload.index === Number(e.payload.matchCount) - 1 && (e.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true).map((e) => pairKeyOf(e.participants[0]!, e.participants[1]!)));
     const ended = result.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart')).map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const, ...(e.type === 'blowoff' && mainBlowoffs.has(pairKeyOf(e.participants[0]!, e.participants[1]!)) ? { main: true } : {}) }));
     const roster = new Set(result.world.promotion?.roster ?? []);
-    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
+    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), pronouns: (id) => pronouns(divisionOf(result.world.characters[id])) });
     g.plans = out.plans;
     if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
@@ -1653,9 +1657,9 @@ function draftScreen(): HTMLElement[] {
           h('td', { class: 'wide-only' }, w.alignment === 'face' ? 'Face' : 'Heel'),
           h('td', { class: 'r num' }, String(Math.round(w.starPower))),
           h('td', { class: 'r num' }, draftGrade(w.grades.physicality.value)), h('td', { class: 'r num' }, draftGrade(w.grades.storytelling.value)),
-          h('td', { class: 'r num wide-only' }, draftGrade(w.grades.persona.value)), h('td', { class: 'r num', id: `draft-pot-${id}` }, potCell(draftPotential(id), setup.difficulty)), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
+          h('td', { class: 'r num wide-only' }, draftGrade(w.grades.persona.value)), h('td', { class: 'r num', id: `draft-pot-${id}` }, potCell(draftPotential(id), setup.difficulty, draftDivision(pool, id))), h('td', { class: 'r num wide-only' }, String(ageOf(id))));
       }))),
-    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close he is now (100: at his peak); the guess sharpens as he works for you.`),
+    h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
@@ -2542,8 +2546,8 @@ function talentScreen(): HTMLElement {
     { key: 'ring', label: ic('ring', 14), title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: ic('mic', 14), title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
     { key: 'look', label: ic('eye', 14), title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
-    { key: 'pot', label: 'Potential', title: 'Potential: how good he can become, as your booker reads it, then progress: how close he is (100: at his peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note' }, 'Not yet scouted'); } },
-    { key: 'prog', label: 'Progress', title: 'Progress toward his potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level()).progress : '—'; } },
+    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note' }, 'Not yet scouted'); } },
+    { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
     { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
   ];
@@ -2552,8 +2556,8 @@ function talentScreen(): HTMLElement {
   const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
-    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, title: `He'd charge ${dollars(al!.charges[id] ?? 0)}, more than the ${dollars(al!.left)} left of the allowance.` }, 'Sign');
-    return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? 'He\'s being turned this week: take the turn back to release him instead.' : undefined, onclick: () => talentPick(kind, on ? null : id) },
+    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, title: `${pro(id).He}'d charge ${dollars(al!.charges[id] ?? 0)}, more than the ${dollars(al!.left)} left of the allowance.` }, 'Sign');
+    return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? `${pro(id).He}'s being turned this week: take the turn back to release ${pro(id).him} instead.` : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
   // A mixed run's tables name each wrestler's division, and filter by it (D144).
@@ -2567,8 +2571,8 @@ function talentScreen(): HTMLElement {
       ...divCols<RosterRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<RosterRow>(),
-      { key: 'face', label: 'Face', title: 'His work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
-      { key: 'heel', label: 'Heel', title: 'His work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
+      { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
+      { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
@@ -2594,7 +2598,7 @@ function talentScreen(): HTMLElement {
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
-      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What signing him draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
+      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
     ], { sort: 'ring', caption: al ? `Free agents · through week ${wkNo(game!.world.promotion?.allowance?.until ?? 8)} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
   } else {
@@ -2606,7 +2610,7 @@ function talentScreen(): HTMLElement {
     d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o)}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office. A turn counts on this week\'s cards. A wrestler can\'t be turned and released in the same week.'))
       : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
     body,
-    talentTab !== 'other' ? h('p', { class: 'note' }, `Ring work, talk and look are your office's estimates, not the truth; Face and Heel are the booker's read of each side, with his current side in bold. A turned wrestler starts his new side at ${Math.round(100 * C.TURN_START_SHARE)}% of it and comes round over ${C.TURN_RAMP_WEEKS} weeks; he can't turn again for ${C.TURN_COOLDOWN_WEEKS} weeks. The record is a wrestler's reputation for doing business as booked.`) : null);
+    talentTab !== 'other' ? h('p', { class: 'note' }, `Ring work, talk and look are your office's estimates, not the truth; Face and Heel are the booker's read of each side, with the side each works now in bold. A turned wrestler starts the new side at ${Math.round(100 * C.TURN_START_SHARE)}% of it and comes round over ${C.TURN_RAMP_WEEKS} weeks, and can't turn again for ${C.TURN_COOLDOWN_WEEKS} weeks. The record is a wrestler's reputation for doing business as booked.`) : null);
 }
 
 /** His side, with a turn this week or one still coming round (D128 H4). */
@@ -2618,16 +2622,17 @@ function sideCell(r: OwnerRosterEntry, o: OwnerDraft | null): HTMLElement | stri
 /** The booker's grade for one side; the side he works now in bold. */
 function sideGrade(r: OwnerRosterEntry, side: 'face' | 'heel'): HTMLElement | string {
   const v = r.sides?.[side];
-  if (v === undefined) return h('span', { class: 'note', title: 'The booker has no read on him yet' }, '?');
+  if (v === undefined) return h('span', { class: 'note', title: `The booker has no read on ${pro(r.id).him} yet` }, '?');
   return r.alignment === side ? h('b', {}, grade(v)) : grade(v);
 }
 /** Turn him, or take it back; held while a recent turn cools down. */
 function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLElement {
   const on = o.turns?.includes(r.id) === true;
   const ok = canTurn(r.turnedWeek, week, C), releasing = o.release === r.id;
-  const away = r.status !== 'active' ? ` He's ${r.status} this week: the turn and its ${C.TURN_RAMP_WEEKS} weeks of coming round start now, while he's out.` : '';
+  const x = pro(r.id);
+  const away = r.status !== 'active' ? ` ${x.He}'s ${r.status} this week: the turn and its ${C.TURN_RAMP_WEEKS} weeks of coming round start now, while ${x.he}'s out.` : '';
   return h('button', { class: on ? 'chip on' : 'chip', id: `turn-${r.id}`, 'aria-pressed': String(on), disabled: (!ok || releasing) && !on,
-    title: releasing ? 'He\'s being released this week: take the release back to turn him instead.' : ok ? `Push him as a ${otherSide(r.alignment)} from this week.${away}` : `Turned in week ${wkNo(r.turnedWeek!)}; he can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
+    title: releasing ? `${x.He}'s being released this week: take the release back to turn ${x.him} instead.` : ok ? `Push ${x.him} as a ${otherSide(r.alignment)} from this week.${away}` : `Turned in week ${wkNo(r.turnedWeek!)}; ${x.he} can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
     onclick: () => talentTurn(r.id) }, on ? 'Turning ✓' : `Turn ${otherSide(r.alignment)}`);
 }
 
@@ -2828,6 +2833,7 @@ function planCtx(): PlanContext {
   const roster = step?.kind === 'decision' && step.decision.kind === 'cards' ? new Set(step.decision.view.roster.map((r) => r.id)) : new Set(w.promotion?.roster ?? []);
   return {
     name: nameOf,
+    pronouns: pro,
     canBlowoff: (a, b, cd) => cd.kind !== 'loop' && (w.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? -1) >= C.BLOWOFF_MIN_WEEKS,
     available: (id) => roster.has(id),
     unavailable: (id) => unavailableWhy(id, roster),
@@ -3214,7 +3220,7 @@ let planForm: { kind: PlanKind; until: number } | null = null;
 function planDialog(who: string[]): HTMLElement {
   const g = game!, now = g.world.week + 1, ctx = planCtx();
   const feud = who.length === 2;
-  const kinds: Array<[PlanKind, string]> = feud ? [['keep', 'Keep it going until'], ['end', 'End it at']] : [['protect', 'He doesn\'t lose through'], ['clean-win', 'Give him a clean win by']];
+  const kinds: Array<[PlanKind, string]> = feud ? [['keep', 'Keep it going until'], ['end', 'End it at']] : [['protect', `${pro(who[0]!).He} doesn't lose through`], ['clean-win', `Give ${pro(who[0]!).him} a clean win by`]];
   const weeks = feud ? (g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(who[0]!, who[1]!))?.program?.weeks ?? 0) : 0;
   const shows = planShows();
   const canEndAt = (wk: number) => weeks + (wk - now) >= C.BLOWOFF_MIN_WEEKS;
@@ -3555,12 +3561,12 @@ function receipt(): ReceiptRow[] {
     rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
   }
   if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
-  for (const [key, r] of Object.entries(a.refusals ?? {})) rows.push({ what: `Refusal by ${nameOf(key.split(':')[2])}`, key, mine: mine(key, r), detail: REFUSAL_WORDS[r] ?? r });
+  for (const [key, r] of Object.entries(a.refusals ?? {})) rows.push({ what: `Refusal by ${nameOf(key.split(':')[2])}`, key, mine: mine(key, r), detail: REFUSAL_WORDS(pro(key.split(':')[2] ?? ''))[r] ?? r });
   for (const [key, p] of Object.entries(a.recoveries ?? {})) rows.push({ what: 'Broken finish', key, mine: mine(key, p), detail: p.verify ? 'look into it first' : [p.storyAngle && 'story angle', p.suspendWeeks > 0 && `suspend ${p.suspendWeeks} weeks`, p.makeItRight && 'make it right with the town', p.fire && 'fire'].filter(Boolean).join(', ') || 'nothing' });
   receiptCache = { key: ck, rows };
   return rows;
 }
-const REFUSAL_WORDS: Record<string, string> = { pay: 'pay him', change_finish: 'change the finish', threaten: 'lean on him', call_bluff: 'call his bluff' };
+const REFUSAL_WORDS = (x: Pronouns): Record<string, string> => ({ pay: `pay ${x.him}`, change_finish: 'change the finish', threaten: `lean on ${x.him}`, call_bluff: `call ${x.his} bluff` });
 
 function runWeekPanel(r: TickResult): HTMLElement {
   const rows = receipt();
@@ -3915,7 +3921,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               h('div', { class: 'row' },
                 h('button', { id: id('up'), disabled: i === ms.length - 1, 'aria-label': `${label}: move up the card`, onclick: () => edit(which, (list) => swap(list, i, i + 1)) }, '↑ Move up'),
                 h('button', { id: id('down'), disabled: i === 0, 'aria-label': `${label}: move down the card`, onclick: () => edit(which, (list) => swap(list, i, i - 1)) }, '↓ Move down'),
-                h('span', { class: 'note' }, 'A trade swaps the two men between bouts; a swap calls off any blowoff in both.'))));
+                h('span', { class: 'note' }, 'A trade swaps the two wrestlers between bouts; a swap calls off any blowoff in both.'))));
         }).reverse()));
   };
   // ---- building a card bout by bout (D122, I120) ----
@@ -4221,7 +4227,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { b.stepOpen = undefined; focusAfter = s.finish ? 'change-winner' : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); });
       });
       const winnerDetail = (w: string) => { const t = s.finish ? swing(w, s.finish) : swing(w, 'clean'); return blind() ? null : t >= 0.05 ? `takes about ${spText(t)} star power from ${name(pair[0] === w ? pair[1] : pair[0])}` : 'moves little star power'; };
-      const winWhy = call?.plannedWinner ? `He'd put ${name(call.plannedWinner)} over${(sp.get(call.plannedWinner) ?? 0) >= (sp.get(pair[0] === call.plannedWinner ? pair[1] : pair[0]) ?? 0) ? ': the bigger draw' : ': it builds him'}.` : null;
+      const winWhy = call?.plannedWinner ? `He'd put ${name(call.plannedWinner)} over${(sp.get(call.plannedWinner) ?? 0) >= (sp.get(pair[0] === call.plannedWinner ? pair[1] : pair[0]) ?? 0) ? ': the bigger draw' : `: it builds ${pro(call.plannedWinner).him}`}.` : null;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the heat it leaves, the share of the swing, and the crowd's view.
       const finishOpts = (['clean', 'dirty', 'dq'] as const).map((f) => {
@@ -4544,9 +4550,9 @@ function wrestlerFile(id: string): HTMLElement {
     h('div', { class: 'file-head' }, face(id, 88), h('h3', { id: 'dialog-title' }, name)),
     r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
     r ? h('p', { class: 'note' }, [r.alignment ?? 'unsigned', r.status !== 'active' ? r.status : null].filter(Boolean).join(' · ')) : null,
-    r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, 'He isn\'t on your books.'),
-    ((p) => (p ? h('p', { id: 'file-potential' }, ((t) => [h('b', {}, `Potential ${t.grade}`), ` · ${/^\d/.test(t.progress) ? `progress ${t.progress}` : t.progress} · ${p.pace}`])(potentialText(p, level()))) : null))(potentialFor(id)),
-    g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon() ? h('button', { class: 'link pin', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), 'Pin a plan for him') : null,
+    r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, `${pro(id).He} isn't on your books.`),
+    ((p) => (p ? h('p', { id: 'file-potential' }, ((t) => [h('b', {}, `Potential ${t.grade}`), ` · ${/^\d/.test(t.progress) ? `progress ${t.progress}` : t.progress} · ${p.pace}`])(potentialText(p, level(), divOfId(id)))) : null))(potentialFor(id)),
+    g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon() ? h('button', { class: 'link pin', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), `Pin a plan for ${pro(id).him}`) : null,
     feud ? h('p', {}, `Feud with ${nameOf(feud.a === id ? feud.b : feud.a)}: ${feud.program!.weeks} completed week${feud.program!.weeks === 1 ? '' : 's'}.`) : null,
     h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Recent results'),
       results.length ? h('ul', { class: 'plain' }, results.map(({ rep, n, m }) => {
@@ -4575,7 +4581,7 @@ function swap<T>(list: T[], i: number, j: number): T[] {
 
 // ---- trouble ---------------------------------------------------------------------
 
-const RECORD_WORDS: Record<string, string> = { reliable: 'he has always done business', doubts: 'a mixed record', trouble: 'a record of trouble' };
+const RECORD_WORDS = (x: Pronouns): Record<string, string> => ({ reliable: `${x.he} has always done business`, doubts: 'a mixed record', trouble: 'a record of trouble' });
 
 /** The owner's own file on a wrestler: his office's grade estimates, Star Power, and his public record (never the truth). */
 function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null {
@@ -4583,13 +4589,13 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
   if (!r) return null;
   return h('p', { class: 'file' }, h('b', {}, who(id), ': '),
     `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}`,
-    (band ?? r.record) ? ` · ${RECORD_WORDS[band ?? r.record!] ?? band ?? r.record}` : '');
+    (band ?? r.record) ? ` · ${RECORD_WORDS(pro(id))[band ?? r.record!] ?? band ?? r.record}` : '');
 }
 
 /** A refusal (D119 item 7): what he won't do, on which card, then four short answers, each with its consequence. */
 function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const s = d.situation;
-  const advice = bookerRefusalAdvice(s, C); // reads the public band (s.reliability), not the number
+  const advice = bookerRefusalAdvice(s, C, divOfId(s.wrestlerId)); // reads the public band (s.reliability), not the number
   const card = s.cardKind === 'loop' ? game!.answers.cards?.loop : game!.answers.cards?.big;
   const at = card?.matches.findIndex((m) => m.id === s.matchId) ?? -1;
   const blowoff = at >= 0 && card!.matches[at]!.blowoff === true;
@@ -4603,11 +4609,12 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
       h('span', { class: 'note' }, `${slotTitle(k, n)} · `), `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`, m.id === s.matchId ? h('span', { class: 'badge warn' }, 'refused') : null)))) : null;
   const where = `${s.cardKind === 'loop' ? 'Loop card' : s.cardKind === 'tentpole' ? classic() : 'Saturday big show'}${at >= 0 ? ` · ${slotTitle(n - 1 - at, n).toLowerCase()}` : ''} · planned ${s.finish === 'clean' ? 'clean' : FINISH_WORDS[s.finish]} loss for ${nameOf(s.wrestlerId)}`;
   const share = s.expectedGate > 0 ? Math.round((100 * s.payoffCost) / s.expectedGate) : null;
+  const x = pro(s.wrestlerId);
   const options: Array<[RefusalResponse, string, string]> = [
-    ['pay', `Pay him ${dollars(s.payoffCost)}`, `He does the job as booked.${share !== null && !blind() ? ` That's ${share}% of the ${dollars(s.expectedGate)} the card should draw.` : ''}`],
-    ['change_finish', 'Change the finish', `He won't take this loss; the result changes.${blowoff ? ' This calls off the blowoff, and the feud goes on.' : ''}`],
-    ['threaten', 'Lean on him', 'Whether he folds depends on your standing in the dressing room and his pride.'],
-    ['call_bluff', 'Call his bluff', 'Keep the finish. He may double-cross you in the ring.'],
+    ['pay', `Pay ${x.him} ${dollars(s.payoffCost)}`, `${x.He} does the job as booked.${share !== null && !blind() ? ` That's ${share}% of the ${dollars(s.expectedGate)} the card should draw.` : ''}`],
+    ['change_finish', 'Change the finish', `${x.He} won't take this loss; the result changes.${blowoff ? ' This calls off the blowoff, and the feud goes on.' : ''}`],
+    ['threaten', `Lean on ${x.him}`, `Whether ${x.he} folds depends on your standing in the dressing room and ${x.his} pride.`],
+    ['call_bluff', `Call ${x.his} bluff`, `Keep the finish. ${x.He} may double-cross you in the ring.`],
   ];
   return h('div', { class: 'stack' },
     h('div', {}, h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(s.wrestlerId, 48), who(s.wrestlerId)), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(s.opponentId), face(s.opponentId, 48))), h('p', { class: 'note', id: 'refusal-where' }, where)),
@@ -4616,7 +4623,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice.reason}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices' }, options.map(([r, label, consequence]) => h('button', { id: `refusal-${r}`, class: `choice${advice.suggests === r ? ' suggested' : ''}`, onclick: () => answer((a) => ({ ...a, refusals: { ...a.refusals, [d.key]: r } })) },
       h('b', {}, label), advice.suggests === r ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, consequence)))),
-    h('details', { class: 'files' }, h('summary', {}, 'Your files on both men'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
+    h('details', { class: 'files' }, h('summary', {}, 'Your files on both wrestlers'), fileOn(d.view, s.wrestlerId, s.reliability), fileOn(d.view, s.opponentId)));
 }
 
 /**
@@ -4625,7 +4632,7 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
  */
 function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement {
   const inc = d.incident;
-  const advice = bookerRecoveryAdvice(inc, C, nameOf);
+  const advice = bookerRecoveryAdvice(inc, C, nameOf, divOfId);
   const plan = draftFor<RecoveryPlan>(d.key, () => ({ ...NO_PLAN }));
   const set = (patch: Partial<RecoveryPlan>) => setDraft(d.key, { ...plan, ...patch });
   const legal = inc.legal;
@@ -4645,7 +4652,7 @@ function recoveryPanel(d: Extract<Decision, { kind: 'recovery' }>): HTMLElement 
       : `The finish ${day ? `on ${day} ` : ''}in ${townIn(w, inc.townId)} went wrong, and everyone involved has left. Only the town is left to answer to.`),
     h('div', { class: 'stack evidence-list', style: 'gap: 4px' }, h('span', { class: 'label' }, 'The evidence'),
       inc.offenders.map((id) => row([h('b', {}, 'Record'), ` · ${nameOf(id)}: ${record(id)}`], fileOn(d.view, id, inc.reliability[id]))),
-      Object.entries(inc.accounts).map(([id, v]) => row([h('b', {}, 'Outside office'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, 'What another promotion\'s office said about him when asked.'))),
+      Object.entries(inc.accounts).map(([id, v]) => row([h('b', {}, 'Outside office'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `What another promotion's office said about ${pro(id).him} when asked.`))),
       Object.entries(inc.findings).map(([id, v]) => row([h('b', {}, 'Your booker found'), ` · ${nameOf(id)} is ${v}`], h('p', { class: 'note' }, `As for his judgment, ${bookerTrustLabel(inc.bookerAccuracy)}.`))),
       items.map((it) => row([h('b', {}, it.masthead), ` · ${it.headline}`], h('div', { class: `item clip ${it.channel}` }, h('div', { class: 'mast' }, ic(CHANNEL_ICONS[it.channel] ?? 'memo', 13), it.masthead), clipPhoto({ ...it, subjects: [...it.subjects] }), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)), h('button', { class: 'link', onclick: () => showInboxItem(it.id) }, 'In your inbox'))),
       inc.victim ? row([h('b', {}, 'Who it cost'), ` · ${nameOf(inc.victim)}`], fileOn(d.view, inc.victim)) : null),

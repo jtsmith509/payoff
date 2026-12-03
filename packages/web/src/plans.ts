@@ -8,7 +8,7 @@
  *  - protect:   a wrestler doesn't lose, through that show;
  *  - clean-win: a wrestler wins clean at least once, by that show.
  */
-import type { Card, MatchBooking, WeekCards } from '@payoff/engine';
+import { pronouns, type Card, type MatchBooking, type Pronouns, type WeekCards } from '@payoff/engine';
 
 export type PlanKind = 'keep' | 'end' | 'protect' | 'clean-win';
 export const PLAN_KINDS: readonly PlanKind[] = ['keep', 'end', 'protect', 'clean-win'];
@@ -31,6 +31,8 @@ export interface Plan {
 /** What a plan needs from the page: names, whether a pair's feud may be blown off on a card, and who can be booked. */
 export interface PlanContext {
   name: (id: string) => string;
+  /** A wrestler's words in prose (backlog 34): from the division. Default: the men's, as plans always read. */
+  pronouns?: (id: string) => Pronouns;
   /** The pair has a running feud that may be blown off on this card (a big show or the tentpole, built long enough). */
   canBlowoff: (a: string, b: string, card: Card) => boolean;
   /** On the roster this week, as it stands after the Office (a released wrestler can't be booked). Default: everyone. */
@@ -92,8 +94,8 @@ export function planText(p: Plan, ctx: Pick<PlanContext, 'name'>, show: (week: n
 }
 
 /**
- * A plan a wrestler can't work for this week (Codex R10): a feud plan can't be kept, and a man who has left can't be
- * protected or given his win. Known at the Office as well as the Cards.
+ * A plan a wrestler can't work for this week (Codex R10): a feud plan can't be kept, and a wrestler who has left can't be
+ * protected or given a win. Known at the Office as well as the Cards.
  */
 export function unavailableConflict(p: Plan, ctx: Pick<PlanContext, 'name' | 'unavailable'>): PlanConflict | null {
   const out1 = p.who.map((id) => [id, ctx.unavailable?.(id) ?? null] as const).find(([, why]) => why !== null);
@@ -184,7 +186,7 @@ export function planConflicts(plans: readonly Plan[], cards: WeekCards, week: nu
     const best = (onBig.length ? onBig : mine).at(-1);
     const costs = best && protectedHere.has(oppOf(best.m)) ? ` (${ctx.name(oppOf(best.m))}, protected too, then loses)` : '';
     out.push({
-      plan: p, text: mine.length ? `This is the last show for ${x}'s clean win, and he isn't booked to win clean.` : `This is the last show for ${x}'s clean win, and he isn't booked.`,
+      plan: p, text: `This is the last show for ${x}'s clean win, and ${(ctx.pronouns?.(me) ?? pronouns(undefined)).he} isn't booked${mine.length ? ' to win clean' : ''}.`,
       ...(best ? { fix: { label: `Give ${x} the clean win${costs}`, edits: [{ id: best.m.id, set: { plannedWinner: me, finish: 'clean' } }] } } : {}),
     });
   }
@@ -199,7 +201,7 @@ export interface PlayedMatch { a: string; b: string; winner: string | null; fini
  * `onRoster` who is still on the roster. Returns the plans with results set, and those settled this week.
  */
 export interface EndedFeud { a: string; b: string; how: 'blowoff' | 'apart'; /** A blowoff booked as a big show's main event (its last bout). */ main?: boolean }
-export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name'>): { plans: Plan[]; settled: Plan[] } {
+export function settlePlans(plans: readonly Plan[], week: number, played: readonly PlayedMatch[], ended: readonly EndedFeud[], onRoster: (id: string) => boolean, ctx: Pick<PlanContext, 'name' | 'pronouns'>): { plans: Plan[]; settled: Plan[] } {
   const settled: Plan[] = [];
   const next = plans.map((p) => {
     if (p.result || week > p.until || week < p.made) return p;
@@ -234,7 +236,7 @@ export function settlePlans(plans: readonly Plan[], week: number, played: readon
     }
     if (mine.some((m) => m.winner === me && m.finish === 'clean')) return done(true, `${x} won clean.`);
     if (gone) return done(false, `${x} left the roster.`);
-    if (week === p.until) return done(false, `${x} didn't get his clean win.`);
+    if (week === p.until) return done(false, `${x} didn't get ${(ctx.pronouns?.(me) ?? pronouns(undefined)).his} clean win.`);
     return p;
   });
   return { plans: next, settled };

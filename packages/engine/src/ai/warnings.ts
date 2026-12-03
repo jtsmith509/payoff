@@ -4,7 +4,7 @@
  * read only what the booker knows (public records, sides, his estimates) and change nothing.
  */
 import type { Constants } from '@payoff/constants';
-import type { CardKind, FinishType } from '../model/types';
+import { pronouns, type CardKind, type FinishType } from '../model/types';
 import { tOpt } from '../match/quality';
 import { positionLabel } from '../sim/card';
 import { finishFactor } from '../rel/relationships';
@@ -47,7 +47,8 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
     // The player sees the public record as a band (D86, O89), never the number.
     if (loser && bigMatch && reliabilityBand(loser.doBusiness, c) === 'trouble') {
       const dq = (b.finish ?? 'clean') === 'dq';
-      out.push({ index: k, kind: 'refusal-risk', text: `${loser.name}'s record says trouble about doing business. Booked to lose ${kind === 'loop' ? 'the main event' : 'on a big show'}, he may refuse${dq ? ' even on a DQ, though it lowers the stakes' : '; a DQ lowers the stakes, or have him win'}.` });
+      const p = pronouns(loser.division); // the loser's words (backlog 34)
+      out.push({ index: k, kind: 'refusal-risk', text: `${loser.name}'s record says trouble about doing business. Booked to lose ${kind === 'loop' ? 'the main event' : 'on a big show'}, ${p.he} may refuse${dq ? ' even on a DQ, though it lowers the stakes' : `; a DQ lowers the stakes, or have ${p.him} win`}.` });
     }
     if (b.blowoff && (b.finish ?? 'clean') !== 'clean') {
       out.push({ index: k, kind: 'soft-blowoff', text: `Ending the feud on a ${b.finish === 'dq' ? 'DQ' : 'dirty finish'} pays off only ${Math.round(100 * finishFactor(b.finish!))}% of what a clean one would: the feud still ends.` });

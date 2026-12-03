@@ -68,6 +68,23 @@ export type Division = 'men' | 'women';
 /** A character's booking division: absent is the men's (D143). */
 export const divisionOf = (ch: Pick<Character, 'division'> | undefined): Division => ch?.division ?? 'men';
 
+/** The words that stand for one wrestler in prose (backlog 34): set by the division, never by a name. */
+export interface Pronouns {
+  readonly he: string;
+  readonly him: string;
+  readonly his: string;
+  readonly himself: string;
+  readonly He: string;
+  readonly His: string;
+}
+const HE: Pronouns = Object.freeze({ he: 'he', him: 'him', his: 'his', himself: 'himself', He: 'He', His: 'His' });
+const SHE: Pronouns = Object.freeze({ he: 'she', him: 'her', his: 'her', himself: 'herself', He: 'She', His: 'Her' });
+/**
+ * The one place a wrestler's pronouns come from (backlog 34): the women's division reads she/her, the men's (and an
+ * undivided world, where the division is absent) keeps exactly the words it always had. Office staff are not wrestlers.
+ */
+export const pronouns = (division: Division | undefined): Pronouns => (division === 'women' ? SHE : HE);
+
 /** A grade with its hidden floor and ceiling (spec §1.4). Floor ≤ ceiling always (overrides O7, O8). */
 export interface BoundedGrade {
   readonly value: number;
