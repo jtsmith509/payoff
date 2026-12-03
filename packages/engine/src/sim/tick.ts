@@ -397,15 +397,18 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (it.claim === 'outside_account') accounts[about] = account;
       if (it.claim === 'booker_finding') findings[about] = account;
     }
+    const victim0 = p.victim !== null && roster.includes(p.victim) ? p.victim : null;
+    // A story angle sets the offender against the wronged opponent: only within a division (D144).
+    const divided = victim0 !== null && offenders.some((o) => divisionOf(characters[o]) !== divisionOf(characters[victim0]));
     const incident: Incident = {
-      id: p.incident, phase: p.verifying ? 'after_finding' : 'first', week: cal.week,
-      matchId: p.matchId, offenders, victim: p.victim !== null && roster.includes(p.victim) ? p.victim : null, townId: town.id, townPopulation: town.population, loopMedianPopulation: medianPop,
+      id: p.incident, phase: p.verifying ? 'after_finding' : 'first', week: cal.week, ...(divided ? { divided: true as const } : {}),
+      matchId: p.matchId, offenders, victim: victim0, townId: town.id, townPopulation: town.population, loopMedianPopulation: medianPop,
       reliability: Object.fromEntries(offenders.map((o) => [o, reliabilityBand(p.record[o]!, c)])), accounts, findings,
       bookerAccuracy: 0.5 + 0.5 * promo0.staff.booker.grades.lockerRoomMgmt / 100,
       canVerify: !p.verifying && Object.keys(accounts).length > 0,
       available: roster.filter((id) => w(id).status === 'active').length,
       activeOffenders: offenders.filter((o) => w(o).status === 'active').length,
-      legal: recoveryLegal({ offenders, victim: p.victim !== null && roster.includes(p.victim) ? p.victim : null, canVerify: !p.verifying && Object.keys(accounts).length > 0 }, c),
+      legal: recoveryLegal({ offenders, victim: victim0, divided, canVerify: !p.verifying && Object.keys(accounts).length > 0 }, c),
     };
     const plan = hooks.recoveryDecision({ constants: c, view, incident, items });
     const illegal = checkRecoveryPlan(incident.legal, plan);
@@ -874,7 +877,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null,
       });
-      if (title && m.title && isTitleBout(m, title)) {
+      // A title bout counts only with both wrestlers eligible as they stand tonight (D144); a substitute from the
+      // division keeps it, and a missing champion makes it non-title (resolveTitleMatch).
+      if (title && m.title && isTitleBout(m, title) && m.wrestlers.every((x) => titleEligible(title!, characters[x]))) {
         const t = resolveTitleMatch(title, { wrestlers: m.wrestlers, winnerId: outcome.winnerId, finish: outcome.finish, starsRaw: outcome.starsRaw, week: cal.week, day: night.day, townId: town.id });
         title = t.title;
         const r = t.result;
@@ -1322,13 +1327,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
       for (const k of [0, 1] as const) {
         const orig = m.wrestlers[k];
         if (available(orig)) continue;
+        // A substitute comes from the original wrestler's division, new or carried from an earlier night (D144).
+        const division = divisionOf(characters[orig]);
+        const fits = (id: string) => divisionOf(characters[id]) === division;
         const kept = subs.get(m.id)?.get(orig);
-        let sub: string | null = kept !== undefined && available(kept) && !tonight.has(kept) && !taken.has(kept) ? kept : null;
+        let sub: string | null = kept !== undefined && available(kept) && !tonight.has(kept) && !taken.has(kept) && fits(kept) ? kept : null;
         const continuing = sub !== null;
         if (sub === null) {
           const other = ws[1 - k]!;
           const opponentAlignment = available(other) || tonight.has(other) || taken.has(other) ? w(other).alignment : null;
-          const candidates: SubCandidate[] = roster.filter((id) => available(id) && !tonight.has(id) && !taken.has(id)).map((id) => ({ id, alignment: w(id).alignment }));
+          const candidates: SubCandidate[] = roster.filter((id) => available(id) && !tonight.has(id) && !taken.has(id) && fits(id)).map((id) => ({ id, alignment: w(id).alignment }));
           const tiers = substitutionTiers(opponentAlignment, candidates);
           for (const tier of ['opposite', 'any'] as const) {
             const offer = tiers[tier];

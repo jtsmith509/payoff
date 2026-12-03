@@ -71,9 +71,10 @@ export function feudGrade(estHeat: number): LetterBand {
 }
 
 export function feudOptions(card: AssistCard, c: Constants): FeudOption[] {
-  const onRoster = new Set(card.view.roster.map((r) => r.id));
+  const division = new Map(card.view.roster.map((r) => [r.id, r.division] as const));
+  // A feud across divisions (restored from a cycle 1 save) can't be booked, so it isn't offered (D144).
   return [...card.view.pairs.values()]
-    .filter((p) => p.program && onRoster.has(p.a) && onRoster.has(p.b))
+    .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
     .map((p) => ({ a: p.a, b: p.b, weeks: p.program!.weeks, estHeat: p.estHeat, grade: feudGrade(p.estHeat), canBlowoff: card.kind !== 'loop' && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS }))
     .sort((x, y) => y.estHeat - x.estHeat || (x.a < y.a ? -1 : 1));
 }

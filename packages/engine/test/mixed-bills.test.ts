@@ -6,10 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, DIVISION_DEPTH, ENGINE_VERSION, RULESET_VERSION, RngStream, STANDARD_SCENARIO, seedStream, buildProblem, calendarWeek, cardSizes, completeCard,
+  DEFAULT_HOOKS, DIVISION_DEPTH, calendarWeek as cal, feudOptions, recoveryLegal, recoveryPolicy, runningPrograms, bookerViewOf, ENGINE_VERSION, RULESET_VERSION, RngStream, STANDARD_SCENARIO, seedStream, buildProblem, calendarWeek, cardSizes, completeCard,
   createDraftWorld, divisionOf, divisionProblems, generateDraftPool, greedyBooker, legalPairCount, newTitle, officeDraft, ownerPolicy, sameDivision,
   syntheticBookerView, syntheticWeek, tick, titleEligible,
-  type AssistCard, type BookerView, type Cents, type Division, type OwnerRosterEntry, type OwnerView, type SimHooks, type WeekCards, type World,
+  type AssistCard, type BookerView, type Card, type Incident, type MatchBooking, type SimEvent, type Cents, type Division, type OwnerRosterEntry, type OwnerView, type SimHooks, type WeekCards, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -201,5 +201,150 @@ describe('the AI owner keeps both divisions booked (D144)', () => {
     const one = (v: OwnerView): OwnerView => ({ ...v, roster: v.roster.map(({ division: _d, ...r }) => r), pool: v.pool.map(({ division: _d, ...r }) => r) });
     expect(ownerPolicy(one(view({ men: 10, women: 2, pool, cash: 6_000_000, net: 10_000 })), c).hire).toBeNull();
     expect(ownerPolicy(one(view({ men: 7, women: 2, pool, cash: 3_000_000, net: 10_000 })), c).hire).toBe('PM1');
+  });
+});
+
+describe('bell time: substitutes come from the division (D144)', () => {
+  const pool = generateDraftPool(id(1), c, { recipe: 3 });
+  const base = createDraftWorld(pool, officeDraft(pool, 'booker'), c);
+  const signed = (w: World, d: Division) => [...w.promotion!.roster].filter((x) => w.wrestlers[x]!.status === 'active' && divisionOf(w.characters[x]) === d).sort();
+  const men = signed(base, 'men'), women = signed(base, 'women');
+  /** A loop card from pairs, in order (the last is the main event), with the proposal's id. */
+  const loopOf = (proposal: Card, pairs: ReadonlyArray<readonly [string, string]>): Card => ({
+    id: proposal.id, kind: 'loop',
+    matches: pairs.map(([a, b], k): MatchBooking => ({ id: `${proposal.id}-${k + 1}`, wrestlers: [a, b], plannedWinner: a, finish: 'clean', minutes: 10 })),
+  });
+  /** One week with our loop card, and the wrestlers in `hurt` injured on its first night badly enough to miss the week. */
+  const week = (w: World, pairs: (wc: WeekCards) => ReadonlyArray<readonly [string, string]>, hurt: ReadonlySet<string>) => {
+    let first: string | null = null;
+    const hooks: SimHooks = {
+      ...DEFAULT_HOOKS,
+      bookCards: (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: loopOf(wc.loop, pairs(wc)) }; },
+      rollInjuries: ({ match, night }) => ((first ??= night.day) === night.day ? match.wrestlers.filter((x) => hurt.has(x)).map((wrestlerId) => ({ wrestlerId, drop: 12 })) : []),
+    };
+    const r = tick(w, { constants: c, hooks });
+    const of = (t: SimEvent['type']) => r.events.filter((e) => e.type === t);
+    return { r, of };
+  };
+  const div = (x: string) => divisionOf(base.characters[x]);
+  const menPairs = [[men[0]!, men[1]!], [men[2]!, men[3]!], [men[4]!, men[5]!]] as const;
+
+  it("drops a women's bout with no woman to spare, though men sit idle", () => {
+    const [a, b, x, y] = women;
+    const { of } = week(base, () => [...menPairs, [a!, b!], [x!, y!]], new Set([a!]));
+    expect(of('match_dropped').map((e) => e.participants)).toEqual([[a, b]]);
+    expect(of('substitution')).toHaveLength(0);
+  });
+  it("fills a women's bout with a spare woman", () => {
+    const [a, b] = women;
+    const { of } = week(base, () => [...menPairs, [men[6]!, men[7]!], [a!, b!]], new Set([a!]));
+    const subs = of('substitution');
+    expect(subs.length).toBeGreaterThan(0);
+    for (const e of subs) expect(div(e.payload.in as string)).toBe('women');
+    expect(of('match_dropped')).toHaveLength(0);
+  });
+  it('carries the substitute to later nights, still from the division', () => {
+    const [a, b] = women;
+    const { of } = week(base, () => [...menPairs, [men[6]!, men[7]!], [a!, b!]], new Set([a!]));
+    const subs = of('substitution').filter((e) => e.payload.out === a);
+    expect(subs.map((e) => e.day)).toEqual(['Tue', 'Wed', 'Thu', 'Fri']);
+    expect(new Set(subs.map((e) => e.payload.in)).size).toBe(1);
+    expect(subs.slice(1).every((e) => e.payload.continuing === true)).toBe(true);
+  });
+  it('fills two absences from the division, and drops the bout when only one woman is spare', () => {
+    const [a, b, x] = women;
+    // Both women out, two women spare: both slots filled by women.
+    const two = week(base, () => [...menPairs, [men[6]!, men[7]!], [a!, b!]], new Set([a!, b!]));
+    const subs = two.of('substitution');
+    expect(new Set(subs.map((e) => e.payload.out))).toEqual(new Set([a, b]));
+    for (const e of subs) expect(div(e.payload.in as string)).toBe('women');
+    // Both women out of one bout, with only one woman spare: the bout goes, and the spare isn't spent.
+    const one = week(base, () => [...menPairs, [x!, women[3]!], [a!, b!]], new Set([a!, b!, x!]));
+    expect(one.of('match_dropped').map((e) => e.participants)).toContainEqual([a, b]);
+    for (const e of one.of('substitution')) expect(div(e.payload.in as string)).toBe('women');
+  });
+
+  // The first big show, with the champion's bout also on the loop card so Monday can hurt him.
+  const bigWeek = Array.from({ length: 20 }, (_, k) => k + 1).find((k) => cal(k).isBigShowWeek && !cal(k).isTentpole)!;
+  const before = (() => { let w = base; while (w.week < bigWeek - 1) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world; return w; })();
+  const titleBout = (wc: WeekCards) => wc.big!.matches.find((m) => m.title)!;
+  const around = (w: World, wc: WeekCards): Array<readonly [string, string]> => {
+    const t = titleBout(wc).wrestlers;
+    const rest = signed(w, 'men').filter((x) => !t.includes(x));
+    return [[rest[0]!, rest[1]!], [rest[2]!, rest[3]!], [signed(w, 'women')[0]!, signed(w, 'women')[1]!], [t[0], t[1]]];
+  };
+  it('a vacant title with a challenger out: a man substitutes, and the title is still on the line among men', () => {
+    expect(before.promotion!.title?.holder ?? null).toBeNull();
+    // Who's in the title bout: run the week once to see, then hurt one of them.
+    const probe = week(before, (wc) => around(before, wc), new Set());
+    const pair = titleBout(probe.r.summary.cards).wrestlers;
+    const { r, of } = week(before, (wc) => around(before, wc), new Set([pair[0]]));
+    const sat = of('substitution').filter((e) => e.payload.out === pair[0] && e.payload.matchId === titleBout(r.summary.cards).id);
+    expect(sat).toHaveLength(1);
+    expect(div(sat[0]!.payload.in as string)).toBe('men');
+    const titled = [...of('title_change'), ...of('title_defense')];
+    expect(titled).toHaveLength(1);
+    for (const x of titled[0]!.participants) expect(divisionOf(r.world.characters[x])).toBe('men');
+    expect(titled[0]!.participants).toContain(sat[0]!.payload.in);
+  });
+  it('a champion out: the bout goes on without the title', () => {
+    // The champion: whoever the booker puts in the title bout this week.
+    const champ = titleBout(week(before, (wc) => around(before, wc), new Set()).r.summary.cards).wrestlers[0];
+    const held: World = { ...before, promotion: { ...before.promotion!, title: { ...before.promotion!.title!, holder: champ, lineage: [{ holder: champ, won: 1, day: 'Sat', townId: before.towns[0]!.id, from: null, finish: 'clean', starsRaw: null, defenses: 0 }] } } };
+    const probe = week(held, (wc) => around(held, wc), new Set());
+    expect(titleBout(probe.r.summary.cards).wrestlers).toContain(champ);
+    const { r, of } = week(held, (wc) => around(held, wc), new Set([champ]));
+    expect(of('substitution').some((e) => e.payload.out === champ && div(e.payload.in as string) === 'men')).toBe(true);
+    expect([...of('title_change'), ...of('title_defense')]).toHaveLength(0);
+    expect(r.world.promotion!.title!.holder).toBe(champ);
+  });
+
+  it('leaves a cross-division feud restored from an older save unbooked', () => {
+    const [m, f] = [men[0]!, women[0]!];
+    const key = m < f ? `${m}|${f}` : `${f}|${m}`;
+    const rel = base.relationships.find((r) => (r.a === m && r.b === f) || (r.a === f && r.b === m));
+    const feud = { ...(rel ?? { key, a: m < f ? m : f, b: m < f ? f : m, createdWeek: 0, heat: { base: 1.2, exponent: 0 }, affinity: { a: 0, b: 0 }, coopMemory: { a: 0, b: 0 }, storyAngleWeeksLeft: 0, lastWorkedWeek: null }), heat: { base: 2, exponent: 3 }, program: { startWeek: 0, weeks: 3 } };
+    const relationships = [...base.relationships.filter((r) => r !== rel), feud].sort((x, y) => (x.key < y.key ? -1 : 1));
+    const w: World = { ...base, relationships };
+    const view = bookerViewOf(w, c)!;
+    expect(runningPrograms(view, c).some((p) => [p.a, p.b].includes(m) && [p.a, p.b].includes(f))).toBe(false);
+    expect(feudOptions({ view, kind: 'loop' }, c).some((p) => [p.a, p.b].includes(m) && [p.a, p.b].includes(f))).toBe(false);
+    const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
+    for (const card of allCards(r.summary.cards)) expect(divisionProblems(card, (x) => r.world.characters[x]?.division)).toEqual([]);
+  });
+
+  it('runs no story angle across divisions', () => {
+    expect(recoveryLegal({ offenders: [men[0]!], victim: women[0]!, canVerify: false, divided: true }, c).storyAngle).toBe(false);
+    expect(recoveryLegal({ offenders: [men[0]!], victim: men[1]!, canVerify: false }, c).storyAngle).toBe(true);
+    const incident = (divided: boolean): Incident => ({
+      id: 'I1', phase: 'first', week: 3, matchId: 'M', offenders: [men[0]!], victim: divided ? women[0]! : men[1]!, townId: 'T', townPopulation: 100_000, loopMedianPopulation: 100_000,
+      reliability: { [men[0]!]: 'reliable' }, accounts: {}, findings: {}, bookerAccuracy: 0.75, canVerify: false, available: 14, activeOffenders: 1,
+      legal: recoveryLegal({ offenders: [men[0]!], victim: divided ? women[0]! : men[1]!, canVerify: false, divided }, c), ...(divided ? { divided: true as const } : {}),
+    });
+    expect(recoveryPolicy('showman', incident(false), c).storyAngle).toBe(true);
+    expect(recoveryPolicy('showman', incident(true), c).storyAngle).toBe(false);
+  });
+});
+
+describe('the men\'s title beneath a women\'s main event (D144)', () => {
+  // Women rated well above the men, so a women's bout headlines the big show.
+  const v0 = mixedView(6, 4, 4);
+  const top = (r: BookerView['roster'][number]) => (r.division === 'women' ? { ...r, starPower: r.starPower + 100, est: { ...r.est, physicality: 95, storytelling: 95, persona: 95, face: 95, heel: 95 } } : r);
+  const menIds = v0.roster.filter((r) => r.division === 'men').map((r) => r.id);
+  const book = (holder: string | null) => greedyBooker({ ...v0, roster: v0.roster.map(top), title: { id: 'heavyweight', holder, eligible: menIds } }, c, rng(5)).big!;
+  const d = divisionIn(v0);
+  it('vacant: the title goes to the highest men\'s bout, not the main event', () => {
+    const big = book(null);
+    const main = big.matches.at(-1)!;
+    expect(d(main.wrestlers[0])).toBe('women');
+    const titled = big.matches.filter((m) => m.title);
+    expect(titled).toHaveLength(1);
+    expect(titled[0]!.wrestlers.every((x) => d(x) === 'men')).toBe(true);
+    const highestMen = [...big.matches].reverse().find((m) => d(m.wrestlers[0]) === 'men')!;
+    expect(titled[0]!.id).toBe(highestMen.id);
+  });
+  it('vacant with no men on the card: it stays vacant (no title bout)', () => {
+    const womenOnly = greedyBooker({ ...v0, roster: v0.roster.filter((r) => r.division === 'women'), title: { id: 'heavyweight', holder: null, eligible: [] } }, c, rng(5));
+    expect(womenOnly.big!.matches.some((m) => m.title)).toBe(false);
   });
 });
