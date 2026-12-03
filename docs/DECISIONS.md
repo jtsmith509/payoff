@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D155. New Game after Codex's review** (the designer, 2026-12-03). Codex kept the redesign. On a desktop it passes the across-the-room test; on a phone the way in was a scroll away. Codex found no P1s. The designer chose:
+- *The marquee: both fixes.* Keep the whole-pixel scaling (I180), and also give LAMPLIGHT / CLASSIC a larger hand-lettered sign with more space between the letters.
+- *Motion: once, then still.* The bulbs come up and a short snowfall settles within five seconds, the first time each scene is drawn. Nothing loops. Reduced motion is still from the start.
+- *The phone: Start in a bar.* One Start button sits in a low bar at the foot of the screen, with room kept so it never covers the difficulty, the guide or the territory's error. The scenario rows get shorter.
+
+The other two findings are fixed as Codex proposed:
+- the text over the art has a backing that's dark by the point the letters start, for at least 4.5:1 against any pixel behind it;
+- each level has its own description for assistive technology, and an opened section stays open through a redraw.
+
+Next, as Codex suggests: this layout carries Create a Promotion, with the Civic Hall as its invitation. The second official scenario gets its own scene inside the arena: the vacant belt on the timekeeper's table under a pool of light, with empty seats beyond the ropes.
+
 **D154. New Game as one featured scenario** (the designer, 2026-12-03, after Codex's review of the New Game screen). The screen read as three separate pieces of a web template: the same marquee as a thumbnail and again as a cropped banner, the scenarios as radio buttons, the challenge hidden under Victory conditions, and every setting given an equal row. Codex's first revision, kept narrow, is taken as written:
 - *One picture per scenario.* The list loses its thumbnails and becomes full-width, text-led rows: the name, one line on what you're taking on, and the era. The selected row has its own surface and an edge in ink; the radios stay, with keyboard focus.
 - *The feature is one scene.* *Road to December* is the Harbor City arena on a snowy night with THE LAMPLIGHT CLASSIC on its marquee; the sandbox is a cooler, plainer scene, an empty small-town hall at dusk with OPENING NIGHT on a board out front. The title sits over the scene's open sky, so the art carries part of the title area.
@@ -3127,4 +3138,34 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - On a phone, both are 2×.
 - *Still uneven:* at a fractional device pixel ratio (a display scaled to 125% or 150%), 3 CSS pixels aren't a whole number of device pixels.
 - *Tests:* browser checks 72 and 73 now require a whole-number scale on all three scenes. Check 73 also requires the New Game scene's height to be exactly 90 scene pixels at that scale.
+
+**I181. New Game after Codex's review (D155).**
+- *Contrast:*
+  - Over the art, the title, the challenge and the badge sit on a backing at 93% strength from the point the text starts. It feathers into the scene over the copy's left padding only.
+  - The art and the copy now share one grid cell, so a long title makes the scene taller instead of spilling out of it. Before this, the sandbox's three-line title ran off the scene onto the light panel at about 980 px wide. The extra height is the scene's own sky, above the art.
+  - The title's size follows the scene's width (`cqi`), not the window's.
+  - Measured against every pixel behind the letters at 13 widths from 1440 to 390, the worst case is 6.7:1, on the sandbox's badge. Codex measured 3.8:1 and 1.9:1 before.
+- *The sign:*
+  - `harborVenueSvg` takes `sign`. When both lines can be drawn in the 5×7 sign lettering (`SIGN_GLYPHS`: the ten letters of LAMPLIGHT and CLASSIC, set two pixels apart), the marquee grows from 17 to 24 pixels tall, and the ARENA sign shortens above it.
+  - Any other bill falls back to the 3×5 font, so the Saturday nights are drawn exactly as before.
+- *Motion:*
+  - The first time each scene is drawn in a session, it gets the D152 reveal (`pv-anim`). The bulbs come up in half a second, and the snow drops 36 scene pixels into place over five seconds, easing out, once.
+  - The snow's second copy now sits a frame below, so the bottom of the frame is never empty while the flakes fall.
+  - A redraw, such as changing the level, doesn't replay either.
+- *The phone (640 px and narrower):*
+  - Start sits in a fixed bar at the foot of the screen. The page keeps 76 px clear below it, and the scroll padding is 92 px, so a focused control scrolls clear of the bar.
+  - The scenario rows are shorter, and their era line is gone (the badge carries it).
+  - The feature is no longer a size container (the scene is), so the bar's fixed position isn't trapped inside it.
+- *Accessibility:*
+  - Each level's radio is described by its own hidden description (`difficulty-desc-*`).
+  - Victory conditions and Advanced setup remember being opened (`setup.open`) through a redraw.
+- *Tests:*
+  - `art.test.ts` gains two tests. The sign lettering covers both words and fits the panel. The tall marquee appears only when asked for and when it can be drawn; otherwise the night is drawn as before.
+  - Browser check 73 now:
+    - measures the worst contrast of the title, the challenge and the badge against the pixels behind them (at least 4.5:1);
+    - requires Start to be fully in the first screen at both widths, and on top;
+    - checks each level's description;
+    - checks motion that runs once, settles within five seconds and doesn't replay on a redraw;
+    - checks that Victory conditions stays open through a redraw;
+    - checks, on the phone, that the territory field and its error stay clear of the bar after an invalid number.
 

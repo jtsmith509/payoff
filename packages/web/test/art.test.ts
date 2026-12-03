@@ -2,7 +2,7 @@
  * Harbor City on a Saturday night (D152): the arena's crowd states, its pixel signs and the two-ink portraits.
  */
 import { describe, expect, it } from 'vitest';
-import { courierPhotoSvg, harborVenueSvg, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
+import { courierPhotoSvg, harborVenueSvg, signLetters, signWidth, smallHallSvg, inkPortraitSvg, marqueeName, pixelText, pixelWidth, STRONG_HOUSE, venueCrowd, venueState, type VenueState } from '../src/art';
 import { archiveWeek } from '../src/year';
 import type { WeekReport } from '../src/report';
 
@@ -92,3 +92,23 @@ describe('New Game\'s scenes (D154)', () => {
     expect(smallHallSvg({ key: 'sandbox-year', label: 'the hall' })).not.toContain('pv-snow');
   });
 });
+
+describe('the Classic\'s sign lettering (D154)', () => {
+  const night = (top: string, bill: string, sign?: boolean) => harborVenueSvg({ key: 'road', state: 'before', fill: 0, top, bill, label: 'x', ...(sign ? { sign } : {}) });
+
+  it('can draw both of the marquee\'s words, and fits them on the panel', () => {
+    for (const w of ['LAMPLIGHT', 'CLASSIC']) expect(signLetters(w)).toBe(true);
+    expect(signWidth('LAMPLIGHT')).toBe(61);
+    expect(signWidth('LAMPLIGHT')).toBeLessThanOrEqual(62);
+  });
+
+  it('draws the taller marquee only when asked and when it can, and leaves every other night as it was', () => {
+    const big = night('LAMPLIGHT', 'CLASSIC', true);
+    expect(big).not.toBe(night('LAMPLIGHT', 'CLASSIC'));
+    expect(big).toContain('<rect x="46" y="35" width="70" height="24"');
+    // a bill the lettering can't draw falls back to the 3×5 font, exactly as without the option
+    expect(night('HCW WRESTLING', 'WEASEL VS CALDER', true)).toBe(night('HCW WRESTLING', 'WEASEL VS CALDER'));
+    expect(night('HCW WRESTLING', 'WEASEL VS CALDER')).toContain('<rect x="46" y="42" width="70" height="17"');
+  });
+});
+
