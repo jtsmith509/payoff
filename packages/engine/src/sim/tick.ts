@@ -6,7 +6,7 @@ import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { divisionOf } from '../model/types';
-import type { AllocationShare, Card, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
+import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
@@ -23,7 +23,7 @@ import { dynamicUpdate } from '../core/dynamic-update';
 import { ageAt, characterId } from '../gen/character';
 import type { World } from '../model/world';
 import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
-import { cardMinutes, cardShapeProblems, checkCard, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
+import { cardMinutes, cardShapeProblems, checkCard, divisionProblems, legalPairCount, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
 import { DecisionRejected } from './errors';
@@ -158,6 +158,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   if (!promo0) throw new Error('tick: world has no promotion');
   const c = ctx.constants;
   const hooks = ctx.hooks;
+  // A mixed world (D143): its wrestlers carry divisions, and the views name them. Every other world is one division.
+  const mixed = world.divisions !== undefined;
   if (!isValidPrice(promo0.ticketPrice, c)) throw new Error(`tick: illegal ticket price ${promo0.ticketPrice}¢`);
 
   const cal = calendarWeek(world.week + 1);
@@ -332,6 +334,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const g = x.grades;
     return Object.freeze({
       id, name: x.ringName ?? x.name, ...(x.ringName && x.ringName !== x.name ? { legalName: x.name } : {}), starPower: x.starPower, status: x.status,
+      ...(mixed ? { division: divisionOf(characters[id]) } : {}),
       ...(x.alignment ? { alignment: x.alignment } : {}),
       ...(characters[id] ? { age: Math.floor(ageAt(characters[id]!, cal.week)) } : {}),
       record: reliabilityBand(x.doBusiness, c),
@@ -605,18 +608,19 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}) });
     })),
     pairs,
     booker: bookerGrades,
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))) }) } : {}),
   });
-  // Roster shortage (§9, O4): with fewer than 2 × MIN_CARD_MATCHES available, a smaller card is legal and logged [override O74].
-  const shortage = activeRoster.length < 2 * c.MIN_CARD_MATCHES;
+  // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
+  // and logged [override O74]. Bouts are made within a division (D144): Σ ⌊n ÷ 2⌋, which for one division is n < 2 × MIN.
+  const shortage = legalPairCount(activeRoster.map((id) => divisionOf(characters[id]))) < c.MIN_CARD_MATCHES;
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]));
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]), (id) => characters[id]?.division);
   };
   const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai, check: checkCards });
   checkCards(proposed);
@@ -690,7 +694,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const loopCard = resolveRefusals(proposed.loop);
   const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
   const cards: WeekCards = bigCard ? { loop: loopCard, big: bigCard } : { loop: loopCard };
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]));
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]), (id) => characters[id]?.division);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1376,7 +1380,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -1391,6 +1395,9 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
   for (const card of [loop, big].filter((x): x is Card => x !== undefined)) {
     const check = checkCard(card.matches, c);
     if (check.problems.length) throw cardRejected(`tick: illegal card ${card.id}: ${check.problems.join('; ')}`);
+    // Bouts and targeted promos stay within a division (D144).
+    const crossed = divisionProblems(card, division);
+    if (crossed.length) throw cardRejected(`tick: illegal card ${card.id}: ${crossed.join('; ')}`);
     const titled = titleProblems(card, title, eligible);
     if (titled.length) throw cardRejected(`tick: ${titled.join('; ')}`);
     if (check.emergency && !shortage) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);

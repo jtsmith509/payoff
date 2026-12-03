@@ -4,7 +4,7 @@ import { calendarWeek } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
 import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
-import type { Alignment, BookerGrades, OwnerArchetype, OwnerGrades, Relationship, WeekRecord, WrestlerState } from '../model/types';
+import { divisionOf, type Alignment, type BookerGrades, type Division, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
 
@@ -35,6 +35,8 @@ export interface BookerRosterEntry {
   readonly est: GradeEstimates;
   /** The share of his skill for his side he works at this week: below 1 just after a turn [override O108]; 1 if absent. */
   readonly turnShare?: number;
+  /** The wrestler's division, in a mixed world only (D143); absent is the men's (`sameDivision`). */
+  readonly division?: Division;
 }
 
 export interface BookerPair {
@@ -85,6 +87,8 @@ export interface OwnerRosterEntry {
   /** The week the owner last turned him, and the share of his new side's skill he works at this week [override O108]. */
   readonly turnedWeek?: number;
   readonly turnShare?: number;
+  /** The wrestler's division, in a mixed world only (D143); absent is the men's. */
+  readonly division?: Division;
 }
 
 /** What the owner may see when making the week's decisions. */
@@ -140,7 +144,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}) });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();
