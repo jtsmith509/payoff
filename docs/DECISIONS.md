@@ -442,6 +442,29 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D156. Salaries: personal deals, yearly renewals and the market** (the designer, 2026-12-03, after a salary audit; the plan is `docs/SALARY-PLAN.md`).
+
+**The audit**, three seeds over five years, stock and sandbox:
+- Pay barely tracks the wrestler. Card position moves the split 6.7×, Star Power only 1.6×, so the top earner makes 2.0–2.6× the median.
+- Nothing grows. Talent's share of revenue stays at 41–52% every year while Prestige triples.
+- Cash piles up: $100,000 becomes up to $1.08M in five years, and $1.40M is the 30-year median.
+
+**The designer chose:**
+- *A personal deal per wrestler.* A weekly guarantee in place of the flat $75 retainer, and points that weight his cut of the nightly payoff. The payoff pool itself stays as it is.
+- *Yearly renewals.* Deals run 52 weeks from signing, staggered through the year. At renewal he asks for a raise; the owner accepts, counters or lets him go. The AI owner decides when delegated.
+- *Success raises the market.* His ask scales with his Star Power, his temperament (Ego, Business Sense and Loyalty), and the promotion's Prestige and recent gate per show. Division is never an input.
+- *An underpaid wrestler may jump.* Pay below his worth lowers Promoter Loyalty and raises his chance of leaving. This replaces the bottom-quartile flag. The inbox says he jumped to another territory for money.
+
+**How it's built:**
+- It's a new economy version that only new starts write. Existing saves and the legacy regression keep their hashes.
+- The numbers live in a versioned engine table, not the pinned constants.
+- A paired `sim pay` harness gates it:
+  - year one costs within ±5% of today;
+  - the top earner makes ≥ 3× the median;
+  - guarantees grow ≥ 1.5× where Prestige doubles;
+  - folds and departures stay in their bands.
+- It's built in four steps: deals and worth; renewals and jumps; the page; then Codex's review.
+
 **D155. New Game after Codex's review** (the designer, 2026-12-03). Codex kept the redesign. On a desktop it passes the across-the-room test; on a phone the way in was a scroll away. Codex found no P1s. The designer chose:
 - *The marquee: both fixes.* Keep the whole-pixel scaling (I180), and also give LAMPLIGHT / CLASSIC a larger hand-lettered sign with more space between the letters.
 - *Motion: once, then still.* The bulbs come up and a short snowfall settles within five seconds, the first time each scene is drawn. Nothing loops. Reduced motion is still from the start.
