@@ -4261,11 +4261,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);
       const spText = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
       const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true) =>
-        h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick },
-          h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, detail ? h('span', { class: 'note' }, detail) : null);
+        h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
+          h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null),
+          h('span', { class: 'note so-detail' }, detail ?? ''));
       const step = (n: number, id: string, title: string, open: boolean, waiting: string, body: Array<HTMLElement | null>, why: string | null) =>
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
-          open ? h('div', { class: 'step-options' }, body) : h('p', { class: 'note' }, waiting),
+          open ? h('div', { class: 'step-options', style: `--cols: ${body.filter(Boolean).length}` }, body) : h('p', { class: 'note' }, waiting),
           open && blind() && why ? h('p', { class: 'note booker-why' }, why) : null);
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
@@ -4403,6 +4404,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const slotLine = (s: BoutPlan) => s.wrestlers
       ? [h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'slot-detail note' }, `${s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner open'} · ${s.finish ? FINISH_WORDS[s.finish] : 'finish open'} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`, s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null)]
       : s.one ? [h('b', { class: 'slot-pair' }, name(s.one)), h('span', { class: 'slot-detail note' }, 'opponent open')] : [h('span', { class: 'note' }, 'Open')];
+    /** A running-order line is clipped to its row (D147); its full text is the tooltip. */
+    const titled = (el: HTMLElement): HTMLElement => { const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim(); if (t) el.title = t; return el; };
     const choosing = !!b.choose && !cur.wrestlers && !cur.one;
     const lastOpen = !b.slots.some((s, k) => k !== b.active && !s?.locked);
     // The bar (D146): Suggest this bout, Booker finishes card, and Lock & next, always in that order and place.
@@ -4435,8 +4438,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       h('ol', { class: 'slots', 'aria-label': 'The card so far' }, b.slots.map((s, k) => {
         const state = k === b.active ? 'active' : s?.locked ? 'locked' : s && (s.wrestlers || s.one) ? 'draft' : 'open';
         return h('li', { class: `slot-row ${state}${k === flash ? ' just-locked' : ''}`, id: `slot-${k}`, tabindex: -1, 'aria-current': state === 'active' ? 'step' : undefined },
-          h('span', { class: 'slot-name' }, state === 'locked' ? ic('lock', 12) : null, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn', style: 'margin-left: 6px' }, 'Draft') : null),
-          state === 'active' ? h('span', { class: 'now slot-what' }, h('span', { class: 'now-tag' }, 'Booking now'), s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : null) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open')),
+          h('span', { class: 'slot-name' }, state === 'locked' ? ic('lock', 12) : null, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
+          titled(state === 'active' ? h('span', { class: 'now slot-what' }, s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : h('span', { class: 'note' }, 'Pick a matchup')) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open'))),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
             h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; save(); render(); } }, ic('edit', 13), 'Edit'),
             state === 'draft' ? h('button', { class: 'ghost', id: `slot-${k}-clear`, 'aria-label': `Clear the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = null; if (b.typed?.slot === k) delete b.typed; focusAfter = `slot-${k}`; save(); render(); } }, 'Clear') : null) : h('span', {}));
