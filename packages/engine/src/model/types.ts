@@ -100,8 +100,11 @@ export interface WrestlerGrades {
   readonly heel: BoundedGrade;
 }
 
-/** 'prospect': in the talent pool, unsigned; 'unsigned': left after the signing window (spec §9). */
-export type WrestlerStatus = 'prospect' | 'active' | 'suspended' | 'retired' | 'released' | 'departed' | 'unsigned';
+/**
+ * 'prospect': in the talent pool, unsigned; 'unsigned': left after the signing window (spec §9); 'away': lost a
+ * loser-leaves-town match and is out of the territory for a while, still under contract (D150).
+ */
+export type WrestlerStatus = 'prospect' | 'active' | 'suspended' | 'away' | 'retired' | 'released' | 'departed' | 'unsigned';
 
 export interface WrestlerState {
   /** The character's ID. */
@@ -127,6 +130,10 @@ export interface WrestlerState {
   readonly status: WrestlerStatus;
   /** Full weeks of suspension still to serve after this one (spec §4.13); 0 when not suspended. */
   readonly suspendedWeeksLeft: number;
+  /** Full weeks still away after a loser-leaves-town loss (D150); absent when he isn't away. */
+  readonly awayWeeksLeft?: number;
+  /** The week he came back from being away (D150), for the return's fading lift; absent if he never left. */
+  readonly returnedWeek?: number;
   /** Set when Longevity falls below the retirement threshold; takes effect at the start of next week (spec §0). */
   readonly pendingRetirement: boolean;
   /** Set by the weekly off-map departure roll (spec §9); takes effect at the start of next week. */
@@ -205,6 +212,8 @@ export interface Promotion {
   readonly allowance?: Allowance;
   /** The promotion's local championship (D138). Absent in promotions without one (Road to December, the stock run). */
   readonly title?: Championship;
+  /** The week each stipulation last ran (D150), for its freshness; absent until one has. */
+  readonly stipLastRun?: Readonly<Partial<Record<StipulationKind, number>>>;
 }
 
 /**
@@ -268,7 +277,10 @@ export interface EventBudget {
   readonly promotion: Cents;
 }
 
-export type FinishType = 'clean' | 'dirty' | 'dq';
+/** 'draw': a time-limit draw (D150), with no winner. */
+export type FinishType = 'clean' | 'dirty' | 'dq' | 'draw';
+/** A stipulation (D150): two out of three falls, no disqualification, the steel cage, loser leaves town. */
+export type StipulationKind = 'falls' | 'nodq' | 'cage' | 'llt';
 export type CardKind = 'loop' | 'big' | 'tentpole';
 
 /** A booked match. Card matches are listed in running order: index 0 is the opener, the last is the main event. */
@@ -286,6 +298,8 @@ export interface MatchBooking {
    * it, means the promotion's one belt.
    */
   readonly title?: string | true;
+  /** The stipulation (D150). Only on big-show and tentpole cards; a substitute drops it. */
+  readonly stip?: StipulationKind;
 }
 
 /** One match's share of the show's three finite resources (spec §4.7). Each sums to 1 across the card. */
@@ -328,7 +342,7 @@ export type PhaseChoices = readonly [boolean, boolean, boolean, boolean];
 export type BoothChoice = 'call' | 'sell';
 
 /**
- * What actually happened in a match. `winnerId` is null for a no contest.
+ * What actually happened in a match. `winnerId` is null for a no contest and a time-limit draw.
  * Test resolvers may leave out the optional parts; the real match model (§4) fills them all.
  */
 export interface MatchOutcome {

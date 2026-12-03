@@ -5,10 +5,11 @@ import type { NightPlan } from '../sim/calendar';
 import { ADVERTISED_MATCHES, attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
 import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
+import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
 
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'>;
 
-/** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype. */
+/** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype, and any stipulation or return (D150). */
 export function cardAppeals(ctx: CardInputs): number[] {
   const c = ctx.constants;
   const { frozen, card } = ctx;
@@ -20,7 +21,9 @@ export function cardAppeals(ctx: CardInputs): number[] {
     const rel = frozen.relationships.get(pairKey(i, j));
     const same = wi.alignment === wj.alignment;
     const face = wi.alignment === 'face' ? wi : wj, heel = wi.alignment === 'heel' ? wi : wj;
-    return matchAppeal({
+    // A stipulation (faded by how recently it ran) and a wrestler's return from being away lift the match's draw (D150).
+    const lift = stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0)));
+    return lift * matchAppeal({
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,
       starPowerI: wi.starPower,

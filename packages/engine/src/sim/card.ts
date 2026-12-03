@@ -1,6 +1,7 @@
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import type { Alignment, Card, CardKind, Division, FinishType, MatchBooking } from '../model/types';
+import { isStipulation } from './stipulation';
 
 /**
  * Card positions, legality, refusal stakes and the legal-card fallback for
@@ -93,8 +94,8 @@ export interface CardLegality { readonly legal: boolean; readonly emergency: boo
 export const MATCH_MINUTES_MIN = 1;
 export const MATCH_MINUTES_MAX = 60;
 
-/** The finishes a booking can call for (§4.8); a no contest only happens in the ring. */
-export const FINISHES: readonly string[] = ['clean', 'dirty', 'dq'];
+/** The finishes a booking can call for (§4.8), and a time-limit draw (D150); a no contest only happens in the ring. */
+export const FINISHES: readonly string[] = ['clean', 'dirty', 'dq', 'draw'];
 
 /**
  * The shape of a card, before any booking rule (I114): an ID, matches with nonempty string IDs and exactly two wrestler
@@ -115,6 +116,7 @@ export function cardShapeProblems(card: unknown): string[] {
     if (!isStr(x.plannedWinner)) p.push(`bout ${k + 1} has no planned winner`);
     if (x.blowoff !== undefined && typeof x.blowoff !== 'boolean') p.push(`bout ${k + 1}'s blowoff mark must be yes or no`);
     if (x.title !== undefined && x.title !== true && !isStr(x.title)) p.push(`bout ${k + 1}'s title mark must name a championship or be left off`);
+    if (x.stip !== undefined && !isStipulation(x.stip)) p.push(`bout ${k + 1} has an unknown stipulation ${JSON.stringify(x.stip)}`);
   });
   if (cd.segments !== undefined) {
     if (!Array.isArray(cd.segments)) p.push('the promos are not a list');
@@ -145,7 +147,7 @@ export function checkCard(matches: readonly MatchBooking[], c: Constants): CardL
     if (m.wrestlers[0] === m.wrestlers[1]) problems.push(`${m.id}: a wrestler can't face himself`);
     if (!m.wrestlers.includes(m.plannedWinner)) problems.push(`${m.id}: planned winner ${m.plannedWinner} is not in the match`);
     if (!(Number.isInteger(m.minutes) && m.minutes >= MATCH_MINUTES_MIN && m.minutes <= MATCH_MINUTES_MAX)) problems.push(`${m.id}: a bout is booked in whole minutes from ${MATCH_MINUTES_MIN} to ${MATCH_MINUTES_MAX}, not ${JSON.stringify(m.minutes)}`);
-    if (!FINISHES.includes(m.finish)) problems.push(`${m.id}: unknown finish ${JSON.stringify(m.finish)} (clean, dirty or DQ)`);
+    if (!FINISHES.includes(m.finish)) problems.push(`${m.id}: unknown finish ${JSON.stringify(m.finish)} (clean, dirty, DQ or draw)`);
     for (const w of m.wrestlers) {
       if (seen.has(w)) problems.push(`${w} is booked twice on one card`);
       seen.add(w);
@@ -207,7 +209,8 @@ export type StakesSetting = 'loop_main' | 'big' | 'tentpole';
 
 export function refusalStakes(setting: StakesSetting, finish: FinishType, titleOnTheLine = false): number {
   const base = (setting === 'loop_main' ? 0.3 : setting === 'big' ? 1.0 : 1.5) + (titleOnTheLine ? 0.5 : 0);
-  const finishMult = finish === 'clean' ? 1.0 : finish === 'dirty' ? 0.6 : 0.3;
+  // A time-limit draw has no loser, so nothing to refuse (D150).
+  const finishMult = finish === 'clean' ? 1.0 : finish === 'dirty' ? 0.6 : finish === 'dq' ? 0.3 : 0;
   return base * finishMult;
 }
 
@@ -227,13 +230,15 @@ export const refusalStakesEntry = defineEntry<{ setting: StakesSetting; finish: 
   formulaText: [
     'stakes = base × finish_mult',
     'base: loop main event 0.3 · big show 1.0 · tentpole 1.5 · title on the line +0.5',
-    'finish_mult: clean loss 1.0 · dirty loss 0.6 · DQ/count-out loss 0.3',
+    'finish_mult: clean loss 1.0 · dirty loss 0.6 · DQ/count-out loss 0.3 · time-limit draw 0 (no loser; D150)',
+    'loser leaves town: stakes × LLT_STAKES_MULT (1.5; D150, applied by the tick)',
   ].join('\n'),
   constants: [],
   compute: ({ setting, finish, title }: { setting: StakesSetting; finish: FinishType; title?: boolean }, _c: Constants) => refusalStakes(setting, finish, title ?? false),
   boundaryCases: [
     { input: { setting: 'loop_main', finish: 'dq' }, expected: 0.09, note: 'worked week: Sabre loses the loop main by DQ → 0.3 × 0.3' },
     { input: { setting: 'loop_main', finish: 'clean' }, expected: 0.3, note: 'clean loss in the loop main event' },
+    { input: { setting: 'big', finish: 'draw' }, expected: 0, note: 'a time-limit draw has no loser (D150)' },
     { input: { setting: 'big', finish: 'dirty' }, expected: 0.6, note: 'dirty loss at a big show' },
     { input: { setting: 'big', finish: 'clean' }, expected: 1.0, note: 'clean loss at a big show' },
     { input: { setting: 'tentpole', finish: 'clean' }, expected: 1.5, note: 'clean loss at the tentpole' },

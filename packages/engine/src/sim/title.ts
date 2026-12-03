@@ -3,7 +3,8 @@
  *  - a title match is booked on a big-show or tentpole card, at most one a card, with the champion in it (or any two
  *    wrestlers while the title is vacant);
  *  - it changes hands, or is won while vacant, only on a decisive finish (clean or dirty) with a winner; a
- *    disqualification or a no contest leaves it where it is, and so does a cancelled show (no match is run);
+ *    disqualification, a time-limit draw (D150) or a no contest leaves it where it is, and so does a cancelled show (no
+ *    match is run); a draw or a DQ is a defense;
  *  - the champion's leaving (retired, departed or released) vacates it;
  *  - Prestige moves a fifth of the way toward each title match's worth (its official rating × 20), and falls when the
  *    title is vacated. It is descriptive:
@@ -63,7 +64,7 @@ export const decisive = (finish: MatchOutcome['finish'], winnerId: string | null
 export type TitleResult =
   | { readonly kind: 'crowned' | 'changed'; readonly from: string | null; readonly to: string }
   | { readonly kind: 'defended'; readonly holder: string }
-  /** No winner while vacant (a DQ or a no contest): still vacant. */
+  /** No winner while vacant (a DQ, a draw or a no contest): still vacant. */
   | { readonly kind: 'still_vacant' }
   /** The champion wasn't in the match after all (a substitution): nothing was on the line. */
   | { readonly kind: 'off' };
@@ -123,5 +124,5 @@ export function titleProblems(card: Card, title: Championship | undefined, eligi
   return [];
 }
 
-/** The finish a booker gives a vacant title's match: a crowning needs a decisive finish, so a DQ becomes a dirty win. */
-export const crowningFinish = (finish: FinishType): FinishType => (finish === 'dq' ? 'dirty' : finish);
+/** The finish a booker gives a vacant title's match: a crowning needs a decisive finish, so a DQ or a draw becomes a dirty win. */
+export const crowningFinish = (finish: FinishType): FinishType => (finish === 'dq' || finish === 'draw' ? 'dirty' : finish);

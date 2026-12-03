@@ -358,7 +358,7 @@ Boundary cases: 3
 **Spec §3.2.** In an ongoing feud the finish shapes the week's buildup: clean settles a little of the score, dirty or a DQ leaves it unresolved and builds more.
 
 ```
-finish_build = mean over the week's non-blowoff matches of: clean FINISH_BUILD_CLEAN · dirty FINISH_BUILD_DIRTY · DQ FINISH_BUILD_DQ · no contest 1
+finish_build = mean over the week's non-blowoff matches of: clean FINISH_BUILD_CLEAN · dirty FINISH_BUILD_DIRTY · DQ FINISH_BUILD_DQ · time-limit draw DRAW_HEAT_BUILD (1.25; D150) · no contest 1
 E += HEAT_G × (0.8 + 0.4 × LTP/100) × (1 − E/E_MAX) × chapter × finish_build × story_mult  [override O106]
 ```
 
@@ -368,12 +368,13 @@ E += HEAT_G × (0.8 + 0.4 × LTP/100) × (1 − E/E_MAX) × chapter × finish_bu
 | `FINISH_BUILD_DIRTY` | 1.05 |
 | `FINISH_BUILD_DQ` | 1.1 |
 
-Boundary cases: 4
+Boundary cases: 5
 
 - a clean week settles a little: buildup × 0.90
 - dirty finishes keep it unresolved: × 1.05
 - a DQ leaves it most unresolved: × 1.10
 - no matches (a segment only): no finish effect
+- a time-limit draw builds most: the crowd wants the rematch (D150)
 
 ## rel.heat.spend
 
@@ -382,7 +383,8 @@ Boundary cases: 4
 ```
 planned blowoff: reset = max(HEAT_R_MIN, clamp((stars − 2)/3, 0, 1)) × finish_factor
 loop matches: reset = 0.5 × clamp((avg_stars_week − 3)/2, 0, 1) × finish_factor
-E ← E × (1 − reset);  finish factor: clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest 0
+E ← E × (1 − reset);  finish factor: clean 1.0 · dirty 0.6 · DQ/count-out 0.3 · no contest or draw 0
+a blowoff's stipulation multiplies its reset, capped at 1: no DQ × 1.15 · cage × 1.3 · loser leaves town all of it (D150)
 ```
 
 | Constant | Current value |
@@ -774,15 +776,17 @@ Boundary cases: 4
 ```
 stakes = base × finish_mult
 base: loop main event 0.3 · big show 1.0 · tentpole 1.5 · title on the line +0.5
-finish_mult: clean loss 1.0 · dirty loss 0.6 · DQ/count-out loss 0.3
+finish_mult: clean loss 1.0 · dirty loss 0.6 · DQ/count-out loss 0.3 · time-limit draw 0 (no loser; D150)
+loser leaves town: stakes × LLT_STAKES_MULT (1.5; D150, applied by the tick)
 ```
 
 Constants: none.
 
-Boundary cases: 6
+Boundary cases: 7
 
 - worked week: Sabre loses the loop main by DQ → 0.3 × 0.3
 - clean loss in the loop main event
+- a time-limit draw has no loser (D150)
 - dirty loss at a big show
 - clean loss at a big show
 - clean loss at the tentpole

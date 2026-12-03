@@ -49,7 +49,11 @@ export type EventType =
   | 'case_closed'
   | 'title_change'
   | 'title_defense'
-  | 'title_vacated';
+  | 'title_vacated'
+  /** A loser-leaves-town loser leaves the territory (D150). */
+  | 'left_town'
+  /** He comes back from being away (D150). */
+  | 'returned';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */

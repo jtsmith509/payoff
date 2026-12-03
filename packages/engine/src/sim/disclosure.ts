@@ -32,7 +32,7 @@ export type FactClaim =
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
   | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
-  | 'title_change' | 'title_defense' | 'title_vacated';
+  | 'title_change' | 'title_defense' | 'title_vacated' | 'left_town' | 'returned';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -118,7 +118,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
     const offenders = (p.offenders as string[] | undefined) ?? [];
     const booked = p.booked as { winner: string | null; finish: string } | undefined;
     // What the crowd saw. The booked finish, the wrestlers' choices, performance and the star rating are not in it.
-    const seen: Spec = { claim: 'match_result', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'cardKind', 'position', 'winnerId', 'finish', 'minutes']) };
+    const seen: Spec = { claim: 'match_result', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'cardKind', 'position', 'winnerId', 'finish', 'minutes', 'stip']) };
     if (!offenders.length || !booked) return [seen];
     // The office booked the finish, so it knows the match went off script and who broke it.
     const deviation: Spec = { claim: 'finish_deviation', audience: 'office', inCharacter: false, subjects: offenders, witnesses: e.participants, content: { matchId: p.matchId, booked: { winner: booked.winner, finish: booked.finish }, actual: { winner: p.winnerId, finish: p.finish }, offenders } };
@@ -154,6 +154,9 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   title_change: (e, p) => [{ claim: 'title_change', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'from', 'to', 'winnerId', 'finish']) }],
   title_defense: (e, p) => [{ claim: 'title_defense', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'holder', 'challenger', 'winnerId', 'finish']) }],
   title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['titleId', 'title', 'holder', 'reason']) }],
+  // Leaving town is the angle itself: the crowd saw him lose, and everyone knows when he's due back (D150).
+  left_town: (e, p) => [{ claim: 'left_town', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'winnerId', 'weeks', 'returnWeek']) }],
+  returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 
