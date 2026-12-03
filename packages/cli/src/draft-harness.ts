@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { constantsHash, loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, DRAFT, ENGINE_VERSION, MIXED, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, divisionOf, draftCover, draftFingerprint, draftProblem, draftSpend,
-  generateDraftPool, generateWorld, measureTypicalWeeklyGain, officeDraft, tick, tierOf, worldHash, type DraftStrategy, type SimHooks, type World,
+  cardRankScore, generateDraftPool, generateWorld, officeDraft, tick, tierOf, worldHash, type Allowance, type DraftStrategy, type SimHooks, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 
@@ -129,18 +129,35 @@ export interface MixedRow {
   spMenMedian: number; spWomenMedian: number; spWomenTop: number; spMenTop: number;
   arrivals: number; arrivalWeeks: string; arrivalTiers: string; arrivalsSigned: number;
   replayMismatch: number; identityCollisions: number; billedCollisions: number; arrivalsDiffer: boolean;
+  /** Women placed by the closest-miss fallback rather than their band. */
+  womenFallbacks: number;
 }
 
-/** A year of a mixed world, with the women's arrivals and the territory's names at its end. */
-function mixedYear(start: World, c: Constants, hooks: SimHooks): { w: World; arrivals: Array<{ week: number; id: string }>; signed: Set<string> } {
+/** One of the women's arrivals: who she is, as the stream drew her, and her tier on the day she arrived. */
+interface MixedArrival { week: number; id: string; tier: string; key: string }
+
+/**
+ * A year of a mixed world, with the women's arrivals and who the office signed. Each arrival is keyed by what the
+ * stream alone decides: her week, legal name, birth week, traits and drawn grade ranges. Her ID, side and billed name
+ * can follow the week's decisions (the next character number, and the women already on the roster), and so can her
+ * grades' values (her first week's development draws on the roster's shared stream), so they're left out.
+ */
+function mixedYear(start: World, c: Constants, hooks: SimHooks, cuts: Allowance['cuts']): { w: World; arrivals: MixedArrival[]; signed: Set<string> } {
   let w = start;
-  const arrivals: Array<{ week: number; id: string }> = [], signed = new Set<string>();
+  const arrivals: MixedArrival[] = [], signed = new Set<string>();
   while (w.week < 52 && w.status === 'running') {
     const r = tick(w, { constants: c, hooks });
     for (const e of r.events) {
-      const id = e.participants[0];
-      if (e.type === 'arrival' && id && r.world.characters[id]?.division === 'women') arrivals.push({ week: r.world.week, id });
-      if (e.type === 'hire' && id) signed.add(id);
+      if (e.type === 'arrival') {
+        const id = e.participants[0], ch = id ? r.world.characters[id] : undefined, s = id ? r.world.wrestlers[id] : undefined;
+        if (!id || !ch || !s || ch.division !== 'women') continue;
+        // Her drawn range (floor and ceiling): the values have already had a week's development, which shares a stream
+        // with the rest of the roster and so follows the week's decisions.
+        const g = Object.fromEntries(Object.entries(s.grades).map(([k, v]) => [k, [v.floor, v.ceiling].map((x) => Math.round(x * 1e6) / 1e6)]));
+        arrivals.push({ week: r.world.week, id, tier: tierOf(cardRankScore(s), cuts), key: JSON.stringify([r.world.week, ch.name, ch.birthWeek, ch.traits, g]) });
+      }
+      // The hire event names the owner first; the wrestler signed is in its payload.
+      if (e.type === 'hire' && typeof e.payload.wrestlerId === 'string') signed.add(e.payload.wrestlerId);
     }
     w = r.world;
   }
@@ -149,7 +166,19 @@ function mixedYear(start: World, c: Constants, hooks: SimHooks): { w: World; arr
 
 export function runMixedSeed(seed: number, c: Constants): MixedRow {
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  const pool = generateDraftPool(id, c, { recipe: 3 });
+  // The pool's own warm-up, watched as it runs: every bout within one division.
+  let bouts = 0, illegal = 0, womenBouts = 0;
+  const pool = generateDraftPool(id, c, {
+    recipe: 3,
+    observeWarmup: (r) => {
+      for (const e of r.events) {
+        if (e.type !== 'match_result') continue;
+        bouts++;
+        const ds = new Set(e.participants.map((x) => divisionOf(r.world.characters[x])));
+        if (ds.size > 1) illegal++; else if (ds.has('women')) womenBouts++;
+      }
+    },
+  });
   const div = (x: string) => divisionOf(pool.characters.find((ch) => ch.id === x));
   const cand = new Map(pool.candidates.map((x) => [x.id, x]));
   const tiers = (xs: readonly string[]) => (['star', 'regular', 'prospect'] as const).map((t) => xs.filter((x) => cand.get(x)?.tier === t).length).join('/');
@@ -160,28 +189,17 @@ export function runMixedSeed(seed: number, c: Constants): MixedRow {
   const cover = draftCover(picks.map(div), c.MAX_CARD_MATCHES);
   const { spent, left } = draftSpend(pool, picks);
   const world = createDraftWorld(pool, picks, c);
-  // The warm-up again, watched: every bout within one division.
-  let bouts = 0, illegal = 0, womenBouts = 0;
-  measureTypicalWeeklyGain(createDraftWorld(pool, picks, c), c, (r) => {
-    for (const e of r.events) {
-      if (e.type !== 'match_result') continue;
-      bouts++;
-      const ds = new Set(e.participants.map((x) => divisionOf(r.world.characters[x])));
-      if (ds.size > 1) illegal++; else if (ds.has('women')) womenBouts++;
-    }
-  });
   const sp = (xs: readonly string[]) => xs.map((x) => pool.wrestlers[x]!.starPower);
   // Replay: the pool and the world rebuild to the same prints.
   const again = generateDraftPool(id, c, { recipe: 3 });
   const replayMismatch = (again.fingerprint !== pool.fingerprint ? 1 : 0) + (draftFingerprint(again, 3) !== pool.fingerprint ? 1 : 0)
     + (worldHash(createDraftWorld(again, picks, c)) !== worldHash(world) ? 1 : 0);
   // A year with the AI office, and again with another office (no refusals): the same women arrive either way.
-  const a = mixedYear(world, c, DEFAULT_HOOKS);
-  const b = mixedYear(world, c, { ...DEFAULT_HOOKS, refusalCheck: () => ({ refused: false }) });
-  const who = (y: typeof a) => y.arrivals.map((x) => `${x.week}:${y.w.characters[x.id]?.name ?? y.w.pastProspects.find((p) => p.character.id === x.id)?.character.name}`).join(',');
+  const a = mixedYear(world, c, DEFAULT_HOOKS, pool.allowance.cuts);
+  const b = mixedYear(world, c, { ...DEFAULT_HOOKS, refusalCheck: () => ({ refused: false }) }, pool.allowance.cuts);
+  const who = (y: typeof a) => y.arrivals.map((x) => x.key).join('\n');
   const everyone = [...Object.values(a.w.characters), ...a.w.pastProspects.map((p) => p.character)];
   const billed = [...Object.values(a.w.wrestlers), ...a.w.pastProspects.map((p) => p.wrestler)].map((x) => (x.ringName ?? x.name).toLowerCase());
-  const stateOf = (x: string) => a.w.wrestlers[x] ?? a.w.pastProspects.find((p) => p.character.id === x)?.wrestler;
   return {
     seed, menTiers: tiers(men), womenTiers: tiers(women), menSides: sides(men), womenSides: sides(women),
     pickedMen: picks.length - pickedWomen.length, pickedWomen: pickedWomen.length, pickedWomenTiers: tiers(pickedWomen), spent: spent / 100, allowanceLeft: left / 100,
@@ -189,10 +207,10 @@ export function runMixedSeed(seed: number, c: Constants): MixedRow {
     warmupBouts: bouts, warmupIllegal: illegal, warmupWomenBouts: womenBouts, gain: Math.round(pool.typicalWeeklyGain * 1000) / 1000,
     spMenMedian: Math.round(quantile(sp(men), 0.5)), spWomenMedian: Math.round(quantile(sp(women), 0.5)), spMenTop: Math.round(Math.max(...sp(men))), spWomenTop: Math.round(Math.max(...sp(women))),
     arrivals: a.arrivals.length, arrivalWeeks: a.arrivals.map((x) => x.week).join(' '),
-    arrivalTiers: (['star', 'regular', 'prospect'] as const).map((t) => a.arrivals.filter((x) => { const s = stateOf(x.id); return s && tierOf((s.grades.physicality.value + s.grades.persona.value + s.grades.storytelling.value + (s.alignment === 'face' ? s.grades.face.value : s.grades.heel.value)) / 4, pool.allowance.cuts) === t; }).length).join('/'),
+    arrivalTiers: (['star', 'regular', 'prospect'] as const).map((t) => a.arrivals.filter((x) => x.tier === t).length).join('/'),
     arrivalsSigned: a.arrivals.filter((x) => a.signed.has(x.id)).length,
     replayMismatch, identityCollisions: everyone.length - new Set(everyone.map((x) => x.id)).size + (everyone.length - new Set(everyone.map((x) => x.name)).size),
-    billedCollisions: billed.length - new Set(billed).size, arrivalsDiffer: who(a) !== who(b),
+    billedCollisions: billed.length - new Set(billed).size, arrivalsDiffer: who(a) !== who(b), womenFallbacks: pool.womenFallbacks ?? 0,
   };
 }
 
@@ -223,6 +241,9 @@ export function renderMixedSection(rows: readonly MixedRow[]): string {
     check('Women\'s arrivals differ between offices', 'none', count((r) => r.arrivalsDiffer)),
     check('Booker\'s mixed picks over the allowance or illegal', 'none', count((r) => !r.legal)),
     check('Women\'s slots unfilled (1/3/2, 3 faces and 3 heels)', 'none', count((r) => r.womenTiers !== '1/3/2' || r.womenSides !== '3/3')),
+    check('Women placed by the closest-miss fallback', 'none', count((r) => r.womenFallbacks > 0)),
+    '',
+    'The warm-up is watched inside the pool\'s own generation, on its reference roster. Arrivals are compared by what the stream alone decides: the week, legal name, birth week, traits and drawn grade ranges (floor and ceiling). An arrival\'s ID, side and billed name can follow the week\'s decisions (the next character number, and the women already on the roster), and so can her grades\' values, which have a week\'s development from the roster\'s shared stream by the time she\'s seen; so they aren\'t compared. Tiers on arrival are read on the week she arrives.',
     '',
     '### The pool and the default draft',
     '',
@@ -264,7 +285,7 @@ export function runDraftHarness(seeds: readonly number[], out: string): { runs: 
   csv.close();
   const mixedCols = ['seed', 'menTiers', 'womenTiers', 'menSides', 'womenSides', 'pickedMen', 'pickedWomen', 'pickedWomenTiers', 'spent', 'allowanceLeft', 'legal', 'pairs', 'womenBoutsOneOut', 'menBoutsOneOut',
     'warmupBouts', 'warmupIllegal', 'warmupWomenBouts', 'gain', 'spMenMedian', 'spWomenMedian', 'spMenTop', 'spWomenTop', 'arrivals', 'arrivalWeeks', 'arrivalTiers', 'arrivalsSigned',
-    'replayMismatch', 'identityCollisions', 'billedCollisions', 'arrivalsDiffer'] as const;
+    'replayMismatch', 'identityCollisions', 'billedCollisions', 'arrivalsDiffer', 'womenFallbacks'] as const;
   const mcsv = new CsvWriter(dir, 'draft-mixed.csv', [...mixedCols], `draft harness, the mixed setup (D143): one row per pool; engine ${ENGINE_VERSION}`);
   const mixed: MixedRow[] = [];
   for (const seed of seeds) { const r = runMixedSeed(seed, c); mixed.push(r); mcsv.row(r as unknown as Record<string, unknown>); }

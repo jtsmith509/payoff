@@ -51,7 +51,8 @@ describe('the week\'s report', () => {
   });
 
   it('owns the mail of its week: during it, the next morning, and what it dated to its own start (Codex R13, R14)', () => {
-    const at = (id: string, deliveredWeek: number, deliveredPhase: InboxItem['deliveredPhase']) => ({ id, deliveredWeek, deliveredPhase, deliveredDay: deliveredPhase === 'night' ? 'Tue' : null }) as unknown as InboxItem;
+    const at = (id: string, deliveredWeek: number, deliveredPhase: InboxItem['deliveredPhase'], occurredWeek = deliveredPhase === 'start_of_week' && id === 'sat' ? deliveredWeek - 1 : deliveredWeek) =>
+      ({ id, deliveredWeek, deliveredPhase, occurredWeek, deliveredDay: deliveredPhase === 'night' ? 'Tue' : null }) as unknown as InboxItem;
     const had = new Set(['old-morning']);
     // a Tuesday clipping, and a Saturday's on the next morning's desk
     expect(ownsMail(at('tue', 8, 'night'), 8, had)).toBe(true);
@@ -60,9 +61,18 @@ describe('the week\'s report', () => {
     expect(ownsMail(at('old-morning', 8, 'start_of_week'), 8, had)).toBe(false);
     // a booker's finding the week itself dated to its start: this week's
     expect(ownsMail(at('finding', 8, 'start_of_week'), 8, had)).toBe(true);
-    // without the before-set (an older report), a start-of-week item counts as the week before's
-    expect(ownsMail(at('finding', 8, 'start_of_week'), 8)).toBe(false);
-    expect(ownsMail(at('finding', 8, 'start_of_week'), 7)).toBe(true);
+    // without the before-set (an older report), when it happened decides (Codex R15): the week's own memo is its own,
+    // a Saturday's paper on the next morning's desk is the week before's
+    expect(ownsMail(at('finding', 8, 'start_of_week'), 8)).toBe(true);
+    expect(ownsMail(at('finding', 8, 'start_of_week'), 7)).toBe(false);
+    expect(ownsMail(at('sat', 9, 'start_of_week'), 8)).toBe(true);
+    expect(ownsMail(at('sat', 9, 'start_of_week'), 9)).toBe(false);
+    expect(ownsMail(at('tue', 8, 'night'), 8)).toBe(true);
+    expect(ownsMail(at('tue', 8, 'night'), 7)).toBe(false);
+    // an item saved without when it happened keeps the older rule
+    const bare = { ...at('finding', 8, 'start_of_week'), occurredWeek: undefined } as unknown as InboxItem;
+    expect(ownsMail(bare, 8)).toBe(false);
+    expect(ownsMail(bare, 7)).toBe(true);
     expect(ownsMail(at('later', 9, 'night'), 8, had)).toBe(false);
   });
 

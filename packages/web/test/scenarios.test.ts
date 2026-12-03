@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { ROAD, SANDBOX, coverLine, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { ROAD, SANDBOX, coverLine, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -64,6 +64,11 @@ describe('the scenario registry and the calendar dates', () => {
     expect(coverLine(roster(9, 5), 6)).toBe('9 men and 5 women can form 6 legal pairs. This show uses up to 6. With one woman unavailable, you can still book two women\'s bouts.');
     expect(coverLine(roster(12, 2), 6)).toBe('12 men and 2 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, the women can\'t book a bout.');
     expect(coverLine(roster(14, 0), 6)).toBe('14 men and 0 women can form 7 legal pairs. This show uses up to 6.');
+    // the warning below four women agrees with the cover (Codex R15): three less one still makes a bout
+    expect(womenWarning(roster(11, 3), 6)).toBe('Only 3 women: with one out you can still book one women\'s bout, but there\'s no one to spare for a second absence. Four are recommended.');
+    expect(womenWarning(roster(12, 2), 6)).toBe('Only 2 women: with one out, the women\'s division can\'t book a bout. Four are recommended.');
+    expect(womenWarning(roster(13, 1), 6)).toMatch(/^One woman: the women's division can't book a bout/);
+    expect(womenWarning(roster(10, 4), 6)).toBeNull();
   });
   it('finds the next Classic and the year\'s end from the calendar', () => {
     expect([nextTentpole(1), nextTentpole(40), nextTentpole(51), nextTentpole(52), nextTentpole(53)]).toEqual([51, 51, 51, 103, 103]);

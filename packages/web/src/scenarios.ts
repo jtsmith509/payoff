@@ -147,3 +147,15 @@ export function coverLine(divisions: readonly ('men' | 'women')[], maxBouts: num
   return out.join(' ');
 }
 const numberWord = (k: number): string => (k >= 0 && k <= 10 ? ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][k]! : String(k));
+/**
+ * The draft's warning below four women (D142, D143), from the same cover as `coverLine` (Codex R15): what one absence
+ * leaves, and whether there's a spare for a second. Null at four or more.
+ */
+export function womenWarning(divisions: readonly ('men' | 'women')[], maxBouts: number): string | null {
+  const x = draftCover(divisions, maxBouts);
+  if (x.women >= 4) return null;
+  if (x.women < 2) return `${x.women === 0 ? 'No women' : 'One woman'}: the women's division can't book a bout. Four are recommended, so one can be out and a women's bout still goes on.`;
+  return x.womenBoutsOneOut > 0
+    ? `Only ${x.women} women: with one out you can still book ${numberWord(x.womenBoutsOneOut)} women's bout, but there's no one to spare for a second absence. Four are recommended.`
+    : `Only ${x.women} women: with one out, the women's division can't book a bout. Four are recommended.`;
+}

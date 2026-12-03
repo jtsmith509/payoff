@@ -47,11 +47,12 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
 
 /** What `checkSave` dropped because it belonged to another week (I114, I116), for the notice on load. */
-export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean }
+export interface Dropped { answers: boolean; draft: boolean; keptAnswers: boolean; /** A card being built that was damaged and dropped (I121). */ build?: boolean; /** An unsaved edit whose contents were damaged, dropped on its own (Codex R15). */ edit?: boolean }
 
 /** The notice for a load that dropped something, saying what was dropped and what was kept (I116). */
 export function droppedNotice(d: Dropped): string {
-  const build = d.build ? 'A card you were building couldn\'t be restored, so that card starts again from the booker\'s proposal.' : '';
+  const build = [d.build ? 'A card you were building couldn\'t be restored, so that card starts again from the booker\'s proposal.' : '',
+    d.edit ? 'An unsaved edit in the save was damaged, so that decision starts again from the office\'s proposal.' : ''].filter(Boolean).join(' ');
   if (d.answers) return `Your unsubmitted decisions${d.draft ? ' and an unsaved edit' : ''} in the save belonged to another week, so this week starts from the office's proposals.`;
   if (d.draft) return `An unsaved edit in the save belonged to another week, so it was dropped${d.keptAnswers ? '; the decisions you made this week are kept' : ''}.${build ? ` ${build}` : ''}`;
   return build;
@@ -61,12 +62,16 @@ export function droppedNotice(d: Dropped): string {
  * What a save must match to load as it is: this engine version (or one declared compatible), these rules, and a
  * scenario this build knows (D135 S1).
  */
-export interface SaveIdentity { readonly engine: string; readonly compatible: readonly string[]; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioIds: readonly string[] }
+export interface SaveIdentity {
+  readonly engine: string; readonly compatible: readonly string[]; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioIds: readonly string[];
+  /** The page runs the development setup for mixed divisions (D143, D144): only then does a mixed save play. */
+  readonly mixed?: boolean;
+}
 /**
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
  * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143)
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2', '0.20.0']; // 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143); 0.20.1 bills mixed pools' women differently and changes nothing else, and a mixed save is development-only either way (I168)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -139,6 +144,33 @@ export function checkBuild(b: unknown, week: number): { build?: SavedBuild; dama
   return { damaged, ...(loop || big || b.started === true || 'keep' in keep ? { build: { week, ...tab, ...started, ...keep, ...(loop ? { loop } : {}), ...(big ? { big } : {}) } } : {}) };
 }
 
+const strOrNull = (x: unknown) => x === null || isStr(x);
+const optNum = (x: unknown) => x === undefined || isNum(x);
+/** A booked card's shape: its bouts' wrestlers, winners, finishes and lengths, and its promos. */
+function cardOk(c: unknown): boolean {
+  return isObj(c) && isStr(c.id) && isStr(c.kind) && isArr(c.matches) && (c.allocation === undefined || isArr(c.allocation))
+    && (c.segments === undefined || (isArr(c.segments) && c.segments.every((x) => isObj(x) && isStr(x.wrestlerId))))
+    && c.matches.every((m) => isObj(m) && isStr(m.id) && isArr(m.wrestlers) && m.wrestlers.length === 2 && m.wrestlers.every(isStr)
+      && isStr(m.plannedWinner) && isStr(m.finish) && (m.minutes === null || isNum(m.minutes)) && (m.blowoff === undefined || typeof m.blowoff === 'boolean')
+      && (m.title === undefined || m.title === true || isStr(m.title)));
+}
+/**
+ * Whether an unsaved edit's contents fit its decision (Codex R15): the office's draft, the cards, or a broken finish's
+ * plan. A damaged one is dropped on its own, and the rest of the save loads.
+ */
+export function draftValueOk(key: string, v: unknown): boolean {
+  if (key === 'owner') {
+    return isObj(v) && isNum(v.price) && strOrNull(v.hire) && strOrNull(v.release) && isNum(v.production) && isNum(v.promotion)
+      && optNum(v.prodChange) && optNum(v.promoChange) && (v.turns === undefined || (isArr(v.turns) && v.turns.every(isStr)));
+  }
+  if (key === 'cards') return isObj(v) && cardOk(v.loop) && (v.big === undefined || cardOk(v.big));
+  if (key.startsWith('recovery:')) {
+    return isObj(v) && typeof v.storyAngle === 'boolean' && isNum(v.suspendWeeks) && typeof v.makeItRight === 'boolean' && typeof v.fire === 'boolean'
+      && (v.verify === undefined || typeof v.verify === 'boolean');
+  }
+  return false;
+}
+
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
@@ -156,15 +188,17 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     reports.forEach(checkReport);
     if (!isObj(raw.answers)) throw new Error('this week\'s decisions are damaged');
     checkVerdict(raw.verdict);
-    const draft = raw.draft;
-    if (draft !== null && draft !== undefined && (!isObj(draft) || !isStr(draft.key))) throw new Error('the unsaved edit is damaged');
+    // An unsaved edit that's damaged (no decision, or contents that don't fit it) is dropped on its own (Codex R15).
+    const draft0 = raw.draft;
+    const edit = draft0 !== null && draft0 !== undefined && (!isObj(draft0) || !isStr(draft0.key) || !draftValueOk(draft0.key, draft0.value));
+    const draft = edit ? null : draft0;
     // This week's answers and draft count only for the week they were made in (I114): from another week, they're dropped.
     const thisWeek = (w.week as number) + 1;
     const answersFit = raw.answersWeek === thisWeek;
     const draftFits = answersFit && isObj(draft) && draft.week === thisWeek;
     const hadAnswers = Object.keys(raw.answers as object).length > 0;
     const built = answersFit ? checkBuild(raw.build, thisWeek) : { damaged: false };
-    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged ? { build: true } : {}) };
+    const dropped: Dropped = { answers: !answersFit && hadAnswers, draft: isObj(draft) && !draftFits, keptAnswers: answersFit && hadAnswers, ...(built.damaged ? { build: true } : {}), ...(edit ? { edit: true } : {}) };
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
@@ -187,7 +221,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       // Only a year the save has closed can have been read (Codex R9).
       ...(isInt(raw.lastReviewedYear) && validReviews(raw.reviews) && (raw.reviews as YearReview[]).some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
-      ...(dropped.answers || dropped.draft || dropped.build ? { dropped } : {}),
+      ...(dropped.answers || dropped.draft || dropped.build || dropped.edit ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
     return e instanceof Error ? e.message : 'it could not be read';
@@ -228,11 +262,15 @@ export interface SaveInfo {
   name: string | null;
   /**
    * Loads as it is (same version and rules); can be rebuilt by replaying its complete log; made by an older version
-   * without a complete log; made by a newer version; or damaged (including a file that isn't a Payoff save at all).
+   * without a complete log; made by a newer version; damaged (including a file that isn't a Payoff save at all); or a
+   * development save of the mixed divisions on a page without that setup (D144).
    */
-  status: 'ok' | 'rebuild' | 'old' | 'newer' | 'damaged';
+  status: 'ok' | 'rebuild' | 'old' | 'newer' | 'damaged' | 'dev';
   reason?: string;
 }
+/** A save of the mixed divisions (D143): drafted from recipe 3, or a world with divisions. */
+export const isMixedSave = (r: Record<string, unknown>): boolean => (isObj(r.drafted) && r.drafted.poolVersion === 3) || (isObj(r.world) && r.world.divisions !== undefined);
+export const MIXED_DEV_REASON = 'it\'s a development save of the mixed divisions, which plays only in the development setup (open the page with ?mixed) until bouts keep within a division. You can still export it';
 export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number) => { year: number; weekOfYear: number }): SaveInfo {
   const r = isObj(raw) ? raw : {};
   const w = isObj(r.world) ? r.world : {};
@@ -259,6 +297,9 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   };
   // Anything without a save's shape isn't one, whatever its version says (Codex, I141).
   if (r.v !== 2 || !isObj(r.world) || !isObj(r.scenario) || base.territory === null || wk === null || !isStr(r.engine)) return { ...base, status: 'damaged', reason: 'it isn\'t a Payoff save' };
+  // A mixed save (draft recipe 3, or a world with divisions) is development-only until cycle 2 enforces divisions (D144):
+  // every load path refuses it on a page without the development setup, and it stays exportable.
+  if (isMixedSave(r) && !id.mixed) return { ...base, status: 'dev', reason: MIXED_DEV_REASON };
   const checked = checkSave(raw, id);
   if (typeof checked !== 'string') return { ...base, status: 'ok' };
   const sameRules = sameEngine(r.engine, id) && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;

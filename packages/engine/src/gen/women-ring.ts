@@ -9,7 +9,8 @@ import type { RingName } from './naming/ring-names';
  * nicknames, titles and masks are written for men, so women draw from these instead: the plain legal name, a quoted
  * nickname ("Wildcat" Wanda Pike), a title (Lady Vera Crane) or a moniker (Wicked Marge Slade). Each name is checked
  * against the blocklist of real wrestlers and famous people and for form, and keeps the territory's rule that no two
- * billed names share a gimmick word. Drawn only from the stream it's given.
+ * billed names share a gimmick word. Drawn only from the stream it's given. Every authored word is tested to pass the
+ * blocklist with any legal name (Codex R15 removed one that couldn't).
  */
 type Side = Alignment | 'any';
 interface Word { readonly text: string; readonly align: Side }
@@ -19,7 +20,7 @@ export const WOMEN_NICKNAMES: readonly Word[] = [
   { text: 'Rosebud', align: 'face' }, { text: 'Sparky', align: 'face' }, { text: 'Lucky', align: 'face' }, { text: 'Sweetpea', align: 'face' },
   { text: 'Buttons', align: 'face' }, { text: 'Freckles', align: 'face' },
   { text: 'Wildcat', align: 'heel' }, { text: 'Hellcat', align: 'heel' }, { text: 'Bobcat', align: 'heel' }, { text: 'Viper', align: 'heel' },
-  { text: 'Stinger', align: 'heel' }, { text: 'Spitfire', align: 'heel' }, { text: 'Hatchet', align: 'heel' }, { text: 'Rowdy', align: 'heel' },
+  { text: 'Stinger', align: 'heel' }, { text: 'Spitfire', align: 'heel' }, { text: 'Hatchet', align: 'heel' },
   { text: 'Scratch', align: 'heel' }, { text: 'Tigress', align: 'heel' },
   { text: 'Ginger', align: 'any' }, { text: 'Slugger', align: 'any' }, { text: 'Kid', align: 'any' }, { text: 'Tex', align: 'any' },
 ];
@@ -43,10 +44,16 @@ const words = (s: string): string[] => s.toLowerCase().replace(/["'“”.,]/g, 
 const fits = (w: Word, alignment: Alignment): boolean => w.align === 'any' || w.align === alignment;
 const pick = <T>(rng: RngSource, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(rng.nextFloat() * xs.length))]!;
 
-/** One draw: a style by weight, then a word that fits her side. */
-function drawOne(rng: RngSource, legal: string, alignment: Alignment): RingName {
+/** The billed name a style and word make from a legal name: the one template for draws and tests. */
+export function decorate(legal: string, kind: 'nickname' | 'title' | 'moniker', word: string): string {
   const [first = legal, ...rest] = legal.split(' ');
   const last = rest.join(' ') || legal;
+  return kind === 'nickname' ? `"${word}" ${first} ${last}` : `${word} ${first} ${last}`;
+}
+
+/** One draw: a style by weight, then a word that fits her side. */
+function drawOne(rng: RngSource, legal: string, alignment: Alignment): RingName {
+  const last = legal.split(' ').slice(1).join(' ') || legal;
   const r = rng.nextFloat() * 100;
   let acc = 0;
   let style: (typeof STYLES)[number]['style'] = 'real';
@@ -55,15 +62,15 @@ function drawOne(rng: RngSource, legal: string, alignment: Alignment): RingName 
   switch (style) {
     case 'nickname': {
       const w = pick(rng, WOMEN_NICKNAMES.filter((x) => fits(x, alignment)));
-      return { ...base, display: `"${w.text}" ${first} ${last}`, style: 'nickname', decoration: { kind: 'nickname', text: w.text } };
+      return { ...base, display: decorate(legal, 'nickname', w.text), style: 'nickname', decoration: { kind: 'nickname', text: w.text } };
     }
     case 'title': {
       const w = pick(rng, WOMEN_TITLES.filter((x) => fits(x, alignment)));
-      return { ...base, display: `${w.text} ${first} ${last}`, style: 'title', decoration: { kind: 'title', text: w.text } };
+      return { ...base, display: decorate(legal, 'title', w.text), style: 'title', decoration: { kind: 'title', text: w.text } };
     }
     case 'moniker': {
       const w = pick(rng, WOMEN_MONIKERS.filter((x) => fits(x, alignment)));
-      return { ...base, display: `${w.text} ${first} ${last}`, style: 'moniker', decoration: { kind: 'moniker', text: w.text } };
+      return { ...base, display: decorate(legal, 'moniker', w.text), style: 'moniker', decoration: { kind: 'moniker', text: w.text } };
     }
     default:
       return { ...base, display: legal, style: 'real' };
@@ -76,7 +83,8 @@ export const womanNameUsable = (display: string): boolean => formProblems(displa
 /**
  * A billed name for a woman with this legal name and side, not already billed in the territory and sharing no gimmick
  * word with a billed name (as the men's `billedName`). After DISTINCT_TRIES draws it settles for one merely unbilled,
- * then for her legal name.
+ * then for her legal name. Legal names are unique in the territory, and men are billed from men's names, so the last
+ * resort can't repeat a billed name in practice; the draft harness counts billed-name collisions to be sure.
  */
 export function billedWomanName(rng: RngSource, legal: string, alignment: Alignment, taken: ReadonlySet<string>): RingName {
   const billed = new Set([...taken].map((t) => t.toLowerCase()));

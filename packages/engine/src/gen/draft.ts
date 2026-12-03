@@ -137,6 +137,8 @@ export interface DraftPool {
   readonly divisions?: Divisions;
   /** A mixed pool's warm-up reference roster (recipe 3), for the record. */
   readonly reference?: readonly string[];
+  /** A mixed pool's women placed by the closest-miss fallback rather than their band (Codex R15); 0 in every sampled pool. */
+  readonly womenFallbacks?: number;
 }
 
 export interface DraftOptions {
@@ -145,6 +147,10 @@ export interface DraftOptions {
   readonly typicalWeeklyGain?: number;
   /** The recipe to generate (D143): DRAFT_POOL_VERSION unless given. */
   readonly recipe?: DraftRecipe;
+  /** Watches each week of the pool's own warm-up (harness and tests, Codex R15). Changes nothing. */
+  readonly observeWarmup?: Parameters<typeof measureTypicalWeeklyGain>[2];
+  /** Tests only: the women's draws before the closest misses fill what's left (MIXED.DRAW_CAP unless given). */
+  readonly drawCap?: number;
 }
 
 /** Version 1's fingerprint: the candidates' ids, names, alignments, grades and Star Power, hashed. */
@@ -262,8 +268,10 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
   // 4b. a mixed pool's women: curated slots, drawn from their own numbered streams, then billed (D143)
   let estimates0 = book.snapshot();
   let list = men;
+  let womenFallbacks = 0;
   if (mixed) {
-    const women = drawWomen(identity.seed, c, men, seq, names, announcerCh.id, framing);
+    const { out: women, fallbacks } = drawWomen(identity.seed, c, men, seq, names, announcerCh.id, framing, opts.drawCap ?? MIXED.DRAW_CAP);
+    womenFallbacks = fallbacks;
     seq += women.length;
     for (const x of women) { characters.push(x.ch); names.add(x.ch.name); }
     estimates0 = [...estimates0, ...women.flatMap((x) => x.estimates)].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -292,7 +300,7 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
   const wrestlers0 = Object.fromEntries(list.map((x) => [x.id, x]));
   const g = opts.typicalWeeklyGain ?? measureTypicalWeeklyGain(assemble(identity, c, {
     staff, characters, wrestlers: wrestlers0, estimates: mixed ? estimates0 : book.snapshot(), rng: snapshot, nextCharacterSeq: seq, allowance,
-  }, reference, false), c);
+  }, reference, false), c, opts.observeWarmup);
   if (!Number.isFinite(g) || g < 0) throw new Error(`generateDraftPool: typicalWeeklyGain must be ≥ 0, got ${g}`);
   const pct = rankPercentiles(list.map((w) => ({ id: w.id, score: cardRankScore(w) })));
   const wrestlers = Object.freeze(Object.fromEntries(list.map((w) => [w.id, Object.freeze({ ...w, starPower: 200 * g * (pct[w.id] ?? 0) })])));
@@ -311,7 +319,9 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
     typicalWeeklyGain: g,
     ...(mixed ? { divisions: MIXED.DIVISIONS, reference: Object.freeze(reference) } : {}),
   };
-  return Object.freeze({ ...parts, version: recipe, fingerprint: draftFingerprint(parts, recipe)! });
+  // How many of a mixed pool's women the closest-miss fallback placed: a record for the harness, outside the print.
+  const record = mixed ? { womenFallbacks } : {};
+  return Object.freeze({ ...parts, ...record, version: recipe, fingerprint: draftFingerprint(parts, recipe)! });
 }
 
 /** A veteran candidate's state from his draw: fast-forwarded through his years worked on `alignment`. */
@@ -350,7 +360,7 @@ type WomanSlot = keyof typeof MIXED.WOMEN;
  * read unless that side's three are taken. Once the bands are full, or after DRAW_CAP draws, any open slot takes the
  * closest miss. Each keeps the next character number in turn.
  */
-function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], seq0: number, taken: ReadonlySet<string>, announcerId: string, framing: number) {
+function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], seq0: number, taken: ReadonlySet<string>, announcerId: string, framing: number, cap: number) {
   const week = 0;
   const m = [...men].map(cardRankScore).sort((a, b) => b - a);
   const sixth = m[DRAFT.STARS - 1]!, fifteenth = m[DRAFT.STARS - 1 + 9]!;
@@ -379,7 +389,7 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
     const w = veteranState({ ch, age, entryAge, derived }, side, c, r);
     return { ch, w, estimates: book.snapshot(), slot: bandOf(cardRankScore(w)), k };
   };
-  for (let k = 0; k < MIXED.DRAW_CAP && total() > 0; k++) {
+  for (let k = 0; k < cap && total() > 0; k++) {
     const id = characterId(seq0 + out.length);
     const x = draw(k, id, sides);
     if (open[x.slot] > 0) {
@@ -387,6 +397,7 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
     } else misses.push({ draw: (id2) => draw(k, id2, sides), score: cardRankScore(x.w), k });
   }
   // The closest misses fill what the bands didn't (a draw is redrawn under its new id, so it's the same woman).
+  const banded = out.length;
   for (const slot of ['star', 'regular', 'prospect'] as const) {
     while (open[slot] > 0) {
       const best = misses.filter((x) => !out.some((o) => o.k === x.k)).sort((a, b) => distance(a.score, slot) - distance(b.score, slot) || a.k - b.k)[0];
@@ -395,7 +406,7 @@ function drawWomen(seed: number, c: Constants, men: readonly WrestlerState[], se
       open[slot]--; sides[x.w.alignment]++; names.add(x.ch.name); out.push({ ...x, slot });
     }
   }
-  return out;
+  return { out, fallbacks: out.length - banded };
 }
 
 /** Why a draft can't be used, or null if it can: picks in the pool, no repeats, MIN–MAX of them, within the allowance. */

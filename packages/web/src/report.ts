@@ -86,11 +86,18 @@ export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
 
 /**
  * Whether week `wk`'s report carries an inbox item: delivered by the next morning, and not already on the desk when the
- * week began (`had`, the items before it ran). Without `had` (an item seen only in the world, for an older report), what
- * was dated to the week's own start counts as the week before's.
+ * week began (`had`, the items before it ran). Without `had` (an item seen only in the world, for an older report), a
+ * start-of-week item is told by when it happened (Codex R15): a memo the week dated to its own start is that week's, and
+ * a paper on the morning's desk about the week before is the week before's.
  */
-export const ownsMail = (it: InboxItem, wk: number, had?: ReadonlySet<string>): boolean =>
-  deliveredByStartOf(it, wk + 1) && (!deliveredByStartOf(it, wk) || (had !== undefined && !had.has(it.id) && it.deliveredWeek === wk));
+export const ownsMail = (it: InboxItem, wk: number, had?: ReadonlySet<string>): boolean => {
+  if (!deliveredByStartOf(it, wk + 1)) return false;
+  if (had !== undefined) return !deliveredByStartOf(it, wk) || (!had.has(it.id) && it.deliveredWeek === wk);
+  if (it.deliveredPhase !== 'start_of_week') return it.deliveredWeek === wk;
+  // An item saved without when it happened keeps the older rule: the week before's.
+  const own = typeof it.occurredWeek === 'number' && it.occurredWeek >= it.deliveredWeek ? it.deliveredWeek : it.deliveredWeek - 1;
+  return own === wk;
+};
 
 /** The report of a played week. `before` is the world the week started from (its seed); names come from the world after. */
 export function weekReport(before: World, r: TickResult): WeekReport {
