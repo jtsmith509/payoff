@@ -1076,6 +1076,74 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .kbd-hint { margin-left: 4px; padding: 0 5px; border: 1px solid currentColor; border-radius: 3px; font: inherit; font-size: 11px; font-weight: 600; line-height: 16px; opacity: .75; }
 button:disabled .kbd-hint { opacity: .5; }
 @media (max-width: 640px), (pointer: coarse) { .kbd-hint { display: none; } }
+/* ---- materials (D151): each part of the week is made of something different, the controls stay the same ----
+   The office wears the promotion's navy; the builder marks what's chosen in slate, keeps copper for the one action left
+   and green for the moment a lock lands; the Courier is newsprint; the Lamplight Classic is oxblood, aged gold and cream. */
+:root {
+  --harbor: #23344a; --harbor-ink: #e8edf3; --harbor-ink-2: #c4cfdc; --harbor-muted: #a3b2c4; --harbor-line: #3a4e68; --harbor-accent: #f0b393;
+  --harbor-rule: #23344a; --harbor-head: #23344a;
+  --sel-bg: #dde7f0; --sel-edge: #4d7394; --sel-ink: #1c1f26; --sel-mark: #2c5574; --now-bg: #3f6687; --now-ink: #fff;
+  --ro-bg: #e4ebf1; --ro-active: #d3dfea; --ro-muted: #5d6270;
+  --paper: #e7d9be; --paper-ink: #24211d; --paper-edge: #b9a888;
+  --lamp-bg: #f2e6cf; --lamp-ink: #3d1c23; --lamp-edge: #8a6a2e; --lamp-muted: #5e4a44; --lamp-ox: #582a33; --lamp-gold: #c6a15b; --lamp-cream: #f1e6cf;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --harbor-rule: #5d7898; --harbor-head: #a9c0d9;
+  --sel-bg: #283b51; --sel-edge: #7fa3c0; --sel-ink: #e4e6eb; --sel-mark: #a9cbe4; --now-bg: #7fa3c0; --now-ink: #0f1a26;
+  --ro-bg: #212c3a; --ro-active: #2c3c50; --ro-muted: #9196a3;
+  --lamp-bg: #3a1d23; --lamp-ink: #f1e6cf; --lamp-edge: #c6a15b; --lamp-muted: #d2c3a6; } }
+:root[data-theme="dark"] {
+  --harbor-rule: #5d7898; --harbor-head: #a9c0d9;
+  --sel-bg: #283b51; --sel-edge: #7fa3c0; --sel-ink: #e4e6eb; --sel-mark: #a9cbe4; --now-bg: #7fa3c0; --now-ink: #0f1a26;
+  --ro-bg: #212c3a; --ro-active: #2c3c50; --ro-muted: #9196a3;
+  --lamp-bg: #3a1d23; --lamp-ink: #f1e6cf; --lamp-edge: #c6a15b; --lamp-muted: #d2c3a6; }
+
+/* The office: Harbor City Wrestling's navy across the header band, edge to edge, with its name, week, next show and cash. */
+.masthead { background: var(--harbor); color: var(--harbor-ink); border-bottom: 1px solid #101a27; box-shadow: 0 0 0 100vmax var(--harbor); clip-path: inset(0 -100vmax); padding-left: 2px; padding-right: 2px;
+  --ink: var(--harbor-ink); --ink-2: var(--harbor-ink-2); --muted: var(--harbor-muted); --line-2: var(--harbor-line); --accent-text: var(--harbor-accent); --focus: #f2c46b; }
+.masthead .crest { box-shadow: 0 0 0 1px rgba(255, 255, 255, .4); }
+.masthead button.link { color: var(--harbor-ink-2); text-decoration-color: var(--harbor-line); }
+.masthead button.link:hover { color: #fff; }
+/* December's budget reads as one decision: a navy rule down its side and a navy heading. */
+.form .form-sub, .form .form-sub ~ .form-row { border-left: 3px solid var(--harbor-rule); padding-left: 12px; margin-left: -15px; }
+.form .form-sub .form-row { border-left: 0; padding-left: 0; margin-left: 0; }
+.form .form-sub > h3 { color: var(--harbor-head); }
+
+/* The builder: chosen in slate with a check, the running order on its own surface, "Booking now" on an edge stripe,
+   locked bouts settled back to neutral with a lock, copper only for the action still to take. */
+.step-opt.on, .step-opt[aria-pressed="true"], button:not(.tab):not(.primary)[aria-pressed="true"], .chip[aria-pressed="true"], .sim-table .chip.on {
+  background: var(--sel-bg); border-color: var(--sel-edge); color: var(--sel-ink); box-shadow: inset 0 0 0 1px var(--sel-edge); }
+.step-opt.on .note, .step-opt[aria-pressed="true"] .note { color: var(--sel-ink); opacity: .85; }
+.step-opt.on b::before, .step-opt[aria-pressed="true"] b::before { content: "✓ "; color: var(--sel-mark); }
+.badge.booker-call { background: transparent; border: 1px solid var(--line-2); color: var(--ink-2); font-weight: 600; }
+.running-order { background: var(--ro-bg); border-color: var(--line-2); --muted: var(--ro-muted); }
+.slot-row.active, .running-order .slot-row.active { background: var(--ro-active); box-shadow: inset 3px 0 0 var(--sel-edge); }
+.slot-row.active .slot-name, .slot-row.active .now { color: var(--ink); }
+.now-tag { background: var(--now-bg); color: var(--now-ink); }
+.slot-row.locked .slot-name .icw { color: var(--ink-2); }
+.bout.open { box-shadow: inset 3px 0 0 var(--sel-edge); }
+
+/* The Courier: the masthead, banner, lead and the territory's nights on one sheet of newsprint, in both themes; the
+   reports and the action bar below it stay in the game's own surfaces. */
+.front-page { background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-edge); border-radius: 2px; color-scheme: light;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 12px 28px -18px rgba(0, 0, 0, .7);
+  --ink: var(--paper-ink); --ink-2: #463e33; --muted: #5f5446; --line: #cdbd9c; --line-2: #a8977a; --surface: #efe4cc; --sunken: #ddcdab; --raised: #f1e7d1; --hover: #e0d1b2; --ink-line: #8f7f62;
+  --ok: #2a6340; --ok-bg: #d6dcc0; --bad: #9a2e27; --bad-bg: #e9cdbf; --warn: #6e4700; --warn-bg: #e8d3a6; --star: #6a4e0a; --accent-text: #7a3823; --accent-soft: #e3cdb1; --focus: #6e4700; }
+.front-page .fp-mast { border-bottom-color: var(--paper-ink); }
+.front-page .fp-cols, .front-page .fp-money { border-color: #a8977a; }
+.front-page .clip { background: transparent; }
+
+/* The Lamplight Classic: oxblood, aged gold and cream, from the poster to the calendar and the December strip. Gold is
+   decoration; a warning keeps its own icon and words. */
+.classic-strip { background: var(--lamp-bg); color: var(--lamp-ink); border: 1px solid var(--lamp-edge); border-left-width: 4px; --muted: var(--lamp-muted); --ink-2: var(--lamp-muted); --accent-text: var(--lamp-ink); }
+.cal-day.classic .cal-cell, .cal-key .key.classic { background: var(--lamp-ox); border-color: var(--lamp-gold); color: var(--lamp-cream); }
+.cal-day.classic .cal-cell .tag { color: var(--lamp-gold); }
+.ftl-wk.classic { background: var(--lamp-ox); color: var(--lamp-cream); box-shadow: inset 0 0 0 1px var(--lamp-gold); }
+.ftl-wk.classic .ftl-bar i { background: var(--lamp-gold); }
+.ftl-wk.classic .ftl-mark, .ftl-wk.classic .ftl-num { color: var(--lamp-cream); }
+/* The scenarios' art: Road to December a warm marquee on burgundy brick, the sandbox the territory map's steel blue. */
+.scenario-art.sc-marquee { --sc-sky: #221722; --sc-ground: #e8e1d6; --sc-building: #5a2630; --sc-marquee: #1d1418; --sc-bulb: #ffd66b; --sc-sign: #ffe9b0; --sc-window: #f2c75c; --sc-door: #2e1a1d; }
+.scenario-art.sc-steel { --sc-sky: #1c2f42; --sc-ground: #d9e2ea; --sc-building: #3c5872; --sc-marquee: #14202c; --sc-bulb: #cfe3f2; --sc-sign: #e3eef7; --sc-window: #9cc0dc; --sc-door: #1a2735; }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
