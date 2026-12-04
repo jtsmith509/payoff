@@ -8,15 +8,16 @@ import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
-  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
+  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
-  type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
+  type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { ideaReason, jobTitle, type IdeaLevel } from './ideas';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import type { Weekday } from '@payoff/engine';
 import { dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
@@ -4931,6 +4932,18 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const active: 'loop' | 'big' = latest().big && cardTab === 'big' ? 'big' : 'loop';
   const SLOT_NAMES: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
   /** A card as a lineup (D121): one row per bout with its winner, finish, minutes and blowoff; one bout opens for swaps and moves. */
+  /**
+   * The bout's job in the booker's words (D165), where it explains his choice: shown while the bout is booked his way (his
+   * winner and finish), gone once the owner changes either.
+   */
+  const boutJob = (card: Card, m: MatchBooking, slot: PositionLabel): HTMLElement | null => {
+    const [a, b] = m.wrestlers;
+    const started = (card.segments ?? []).some((sg) => sg.targetId && pairKeyOf(sg.wrestlerId, sg.targetId) === pairKeyOf(a, b));
+    const program = d.view.pairs.get(pairKeyOf(a, b))?.program != null || started;
+    const [idea] = boutIdeas(d.view, a, b, { label: slot, kind: card.kind, program, blowoff: m.blowoff === true }, C);
+    if (idea.winner !== m.plannedWinner || idea.finish !== m.finish) return null;
+    return h('p', { class: 'note bout-job', id: `${card.kind === 'loop' ? 'loop' : 'big'}-${m.id}-job` }, h('b', {}, `${jobTitle(idea.job, nameOf(idea.winner))}: `), ideaReason(idea.why, idea.finish, nameOf, pro, level() as IdeaLevel));
+  };
   const cardEditor = (which: 'loop' | 'big') => {
     const card = cardOf(which);
     const ms = card.matches;
@@ -4977,7 +4990,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
               belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
               boutAttraction(m, game!.world.week + 1) ? h('span', { class: 'badge attraction-badge', id: id('attraction'), title: attractionOf(boutAttraction(m, game!.world.week + 1)!)!.hook }, ic('star', 12), 'Special attraction') : null,
-              h('div', { class: 'meta', id: id('fc') }, boutMeta(which, i))),
+              h('div', { class: 'meta', id: id('fc') }, boutMeta(which, i)),
+              boutJob(card, m, slot)),
             h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
                 [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
@@ -5320,7 +5334,9 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); });
       });
-      const winWhy = call?.plannedWinner ? `He'd put ${name(call.plannedWinner)} over${(sp.get(call.plannedWinner) ?? 0) >= (sp.get(pair[0] === call.plannedWinner ? pair[1] : pair[0]) ?? 0) ? ': the bigger draw' : `: it builds ${pro(call.plannedWinner).him}`}.` : null;
+      // The Hard level's reasons are the booker's judgment in words (D165).
+      const [recIdea] = ideasOf(pair).ideas;
+      const winWhy = `He'd put ${name(recIdea.winner)} over: ${ideaReason(recIdea.why, recIdea.finish, name, pro, 'hard')}`;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
       // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
@@ -5342,7 +5358,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('span', { class: 'so-tie' }, tie ? `≈ ${tie}` : ''));
         return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); }, true, body);
       });
-      const finWhy = call?.finish ? (call.finish === 'clean' ? 'He\'d go clean: it settles who\'s better.' : 'He\'d keep it unresolved, so the feud has somewhere to go.') : null;
+      const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size));
       const rec = f0?.recommended ?? 12, stamina = Math.floor(f0?.stamina ?? rec);
@@ -5360,6 +5376,36 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         step(2, 'step-finish', 'Finish', true, '', finishOpts, finWhy),
         step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
       ];
+    };
+    /**
+     * The booker's two ideas for the bout (D165): his recommendation and the strongest alternative, each with its job, its
+     * booking and a one-line reason; choosing one fills the winner, finish and time.
+     */
+    /** The booker's two ideas for the pairing in this slot, and how much his call is shortened to fit the card (D165). */
+    const ideasOf = (pair: readonly [string, string]) => {
+      const s = live();
+      const call = suggestBout(assist, b.slots.map((y, k) => (k === b.active ? { wrestlers: pair } : y)), b.active, C);
+      const blowoff = s.blowoffBy === 'owner' ? s.blowoff === true : call?.blowoff === true;
+      const program = d.view.pairs.get(pairKey(pair[0], pair[1]))?.program != null;
+      const ideas = boutIdeas(d.view, pair[0], pair[1], { label: positionLabel(size - 1 - b.active, size), kind: base.kind, program, blowoff }, C);
+      // His recommendation runs as long as the card has room for (his call); the other idea is shortened by as much.
+      return { ideas, squeeze: Math.max(0, ideas[0].minutes - (call?.minutes ?? ideas[0].minutes)) };
+    };
+    const ideasBlock = (): HTMLElement | null => {
+      const s = live(), pair = s.wrestlers;
+      if (!pair?.[0] || !pair[1]) return null;
+      const { ideas, squeeze } = ideasOf(pair);
+      const lvl = level() as IdeaLevel;
+      return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
+        h('p', { class: 'label' }, 'The booker\'s ideas'),
+        h('div', { class: 'idea-options' }, ideas.map((x, k) => {
+          const minutes = Math.max(MATCH_MINUTES_MIN, x.minutes - squeeze);
+          const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
+          return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), onclick: () => { delete b.typed; focusAfter = `idea-${k}`; set({ ...live(), plannedWinner: x.winner, finish: x.finish, minutes, minutesBy: 'booker' }); } },
+            h('span', { class: 'so-top' }, h('b', {}, jobTitle(x.job, name(x.winner))), k === 0 ? h('span', { class: 'badge booker-call' }, 'his pick') : h('span', { class: 'note' }, 'another way')),
+            h('span', { class: 'idea-booking num' }, `${name(x.winner)} wins · ${FINISH_WORDS[x.finish]} · ${minutes} min`),
+            h('span', { class: 'note idea-why' }, ideaReason(x.why, x.finish, name, pro, lvl)));
+        })));
     };
     const forecastNodes = (): Array<HTMLElement | null> => {
       const x = activeForecast(), s = b.slots[b.active];
@@ -5544,6 +5590,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · estimated heat ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
           h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(cur.wrestlers[0], 44), who(cur.wrestlers[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(cur.wrestlers[1]), face(cur.wrestlers[1], 44))),
+          ideasBlock(),
           ...boutSteps(h('input', { type: 'number', id: 'bout-minutes', min: 1, max: 60, step: 1, inputmode: 'numeric', value: cur.minutes !== undefined && Number.isFinite(cur.minutes) ? cur.minutes : (cur.minutes !== undefined && b.typed?.slot === b.active ? b.typed.text : ''), 'aria-invalid': String(why === 'Book it in whole minutes, 1 to 60.'), 'aria-describedby': 'bout-minutes-error lock-why',
               oninput: (e: Event) => {
                 const el = e.target as HTMLInputElement, raw = el.value.trim();

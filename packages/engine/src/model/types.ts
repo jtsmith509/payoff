@@ -504,4 +504,25 @@ export interface Relationship {
   /** Weeks left in a double-cross story angle (spec §4.13; step 9). */
   readonly storyAngleWeeksLeft: number;
   readonly lastWorkedWeek: number | null;
+  /**
+   * The pair's last meetings, oldest first, at most MEETINGS_KEPT (D165): one a week they met, the week's last night
+   * (Saturday's when they worked it). Public results, for the booker's read of what happened last time. Absent: never met
+   * since 0.29.0.
+   */
+  readonly meetings?: readonly Meeting[];
 }
+
+/** One week's meeting of a pair as the crowd saw it (D165): its last night that week. */
+export interface Meeting {
+  readonly week: number;
+  /** Null: no winner (a draw or a no contest). */
+  readonly winner: string | null;
+  readonly finish: FinishType | 'no_contest';
+  readonly minutes: number;
+  /** A big-show or tentpole night. */
+  readonly big: boolean;
+  readonly blowoff: boolean;
+}
+
+/** How many meetings a pair keeps (D165). */
+export const MEETINGS_KEPT = 3;

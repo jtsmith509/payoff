@@ -1,0 +1,45 @@
+/**
+ * The booker's two ideas for a bout, in his words (D165 step 5): the job ("Build the feud", "Put Slade over", "Settle
+ * the score"), the booking, and a one-line reason. Hard keeps the reasons in words and drops any numbers in them; Easy and
+ * Normal can name the evidence ("escaped the last two weeks").
+ */
+import type { BoutIdea, BoutJob, IdeaWhy, Pronouns } from '@payoff/engine';
+
+export type IdeaLevel = 'easy' | 'standard' | 'hard';
+
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+const count = (n: number) => COUNT[n] ?? String(n);
+
+/** The job's heading. */
+export function jobTitle(job: BoutJob, winner: string): string {
+  return job === 'settle' ? 'Settle the score' : job === 'build' ? 'Build the feud' : `Put ${winner} over`;
+}
+
+/**
+ * The reason, one sentence. `name` gives a wrestler's billed name, `pro` his pronouns. `escapes` is shown as evidence
+ * except on Hard.
+ */
+export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: string) => string, pro: (id: string) => Pronouns, level: IdeaLevel): string {
+  const w = name(why.winner), l = name(why.loser), wp = pro(why.winner), lp = pro(why.loser);
+  const n = why.escapes ?? 0;
+  const escaped = level === 'hard' || n < 2 ? `${l} keeps escaping` : `${l} has escaped the last ${count(n)} weeks`;
+  const how = finish === 'clean' ? 'clean' : finish === 'dq' ? 'by DQ' : 'with a dirty finish';
+  let text: string;
+  switch (why.code) {
+    case 'settle_payback': text = `${n >= 1 ? escaped : `${l} got away with it`}; ${w} finally gets ${lp.him}, clean, to end it.`; break;
+    case 'settle_best': text = `${w} is the better prospect: ${wp.he} goes over clean to end it.`; break;
+    case 'settle_upset': text = `The other payoff: ${w} goes over clean, and the feud ends ${wp.his} way.`; break;
+    case 'build_turn': text = why.hold
+      ? `${escaped}; ${w} wins by DQ, so it turns without settling before the Classic.`
+      : n >= 2 ? (finish === 'clean' ? `${escaped}; a clean win makes ${w} a credible challenger.` : `${escaped}; ${w} finally wins, ${how}, and the feud turns ${wp.his} way.`) :`${w} wins ${how}: the feud turns ${wp.his} way, and ${l} has something to answer.`; break;
+    case 'build_steal': text = `${l} won clean last time; ${w} steals one back ${how}.`; break;
+    case 'build_protect': text = `${w} wins, but not cleanly: the feud stays unresolved and ${l} has a reason to come back.`; break;
+    case 'build_momentum': text = `${w} won last time and wins again, clean: momentum.`; break;
+    case 'over_better': text = `${w} is the better prospect: a decisive win builds ${wp.him}.`; break;
+    case 'over_protected': text = `${w} is one of the top three stars: ${wp.he} doesn't lose clean.`; break;
+    case 'over_rematch': text = `${w} lost last week: ${wp.he} gets it back.`; break;
+    case 'over_again': text = `${w} beat ${lp.him} last week and does it again.`; break;
+    case 'over_upset': text = `The other way: ${w} wins ${how}.`; break;
+  }
+  return why.business ? `${text} (${l} won't agree to lose here, so the booking changed.)` : text;
+}

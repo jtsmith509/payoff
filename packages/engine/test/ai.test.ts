@@ -59,10 +59,15 @@ describe('a year with the real AI (brief §6 step 8)', () => {
           expect(new Set(ids).size).toBe(ids.length);
           for (const m of card.matches) expect(m.wrestlers).toContain(m.plannedWinner);
         }
-        // Programs are booked with protective finishes on the loop, or blown off clean at the big show.
-        const protective = wc.loop.matches.filter((m) => m.finish !== 'clean').length;
-        expect(protective).toBeGreaterThanOrEqual(C.PROGRAMS_MIN);
-        expect(protective).toBeLessThanOrEqual(C.PROGRAMS_MAX);
+        // Programs are built on the loop with a promo each (their finishes follow the feud's story, D165), or blown off
+        // clean at the big show.
+        const key = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+        const programs = new Set([
+          ...(wc.loop.segments ?? []).filter((x) => x.targetId).map((x) => key(x.wrestlerId, x.targetId!)),
+          ...(wc.big?.matches ?? []).filter((m) => m.blowoff).map((m) => key(m.wrestlers[0], m.wrestlers[1])),
+        ]).size;
+        expect(programs).toBeGreaterThanOrEqual(C.PROGRAMS_MIN);
+        expect(programs).toBeLessThanOrEqual(C.PROGRAMS_MAX);
       }
       expect(results.filter((r) => r.events.some((e) => e.type === 'blowoff')).length).toBeGreaterThanOrEqual(6);
       // History: the last eight weeks, matching the ledger.
@@ -166,7 +171,11 @@ describe('AI views (brief §3.9): decisions depend on estimates, never on hidden
   it('the booker view carries only estimates and public records', () => {
     const { view } = cardsOf(setup());
     for (const r of view.roster) expect(Object.keys(r).sort()).toEqual(['alignment', 'doBusiness', 'est', 'id', 'name', 'starPower']);
-    for (const p of view.pairs.values()) expect(Object.keys(p).sort()).toEqual(['a', 'b', 'estBase', 'estHeat', 'exponent', 'program']);
+    for (const p of view.pairs.values()) {
+      expect(Object.keys(p).filter((k) => k !== 'recent').sort()).toEqual(['a', 'b', 'estBase', 'estHeat', 'exponent', 'program']);
+      // Their meetings are public results (D165): week, winner, finish, length, and the kind of show.
+      for (const m of p.recent ?? []) expect(Object.keys(m).sort()).toEqual(['big', 'blowoff', 'finish', 'minutes', 'week', 'winner']);
+    }
   });
 });
 

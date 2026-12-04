@@ -7,7 +7,7 @@ import { pairKey } from '../rel/relationships';
 import { boothCall, boothSkill, boothValue, sellProbability } from './booth';
 import { coopProbability } from './dilemma';
 import { occasionLift } from '../econ/event';
-import { alignMult, build, damageControlled, dilemmaMult, heatMult, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
+import { alignMult, build, damageControlled, dilemmaMult, heatMult, lengthRange, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
 import { stipStarsMult } from '../sim/stipulation';
 
 /**
@@ -90,6 +90,7 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     matchCount,
     dial: frozen.dials.production,
     storyAngle: rel.storyAngle,
+    ...(c.LENGTH_RULE === 1 ? { range: lengthRange(gi, gj, ctx.position) } : {}),
   });
 
   // §4.8 result.

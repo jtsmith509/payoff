@@ -253,8 +253,8 @@ describe('the booker\'s help with building a card (D122, I120)', () => {
     const ctx: AssistCard = { view: at.view, kind: 'loop', segments: loop.segments };
     const id = (part: string) => at.view.roster.find((r) => r.name.includes(part))!.id;
     const slots: Array<BoutPlan | null> = [
-      { wrestlers: [id('Steiger'), id('Farrell')], plannedWinner: id('Steiger'), finish: 'clean', minutes: 40, minutesBy: 'owner', locked: true },
-      { wrestlers: [id('Marsh'), id('Midnight Phantom')], plannedWinner: id('Marsh'), finish: 'clean', minutes: 40, minutesBy: 'owner', locked: true },
+      { wrestlers: [id('Steiger'), id('Farrell')], plannedWinner: id('Steiger'), finish: 'clean', minutes: 37, minutesBy: 'owner', locked: true },
+      { wrestlers: [id('Marsh'), id('Midnight Phantom')], plannedWinner: id('Marsh'), finish: 'clean', minutes: 37, minutesBy: 'owner', locked: true },
       null, null, null, null,
     ];
     expect(slots.length).toBe(6);

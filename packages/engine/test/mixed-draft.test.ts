@@ -247,4 +247,4 @@ describe('the women\'s prospect stream', () => {
 });
 
 /** Seed 1's mixed pool under the pinned constants. */
-const MIXED_FIXTURE = '5795dbcf3c43d8ba';
+const MIXED_FIXTURE = 'bec892f35b097ef1'; // 0.29.0: the warm-up's bouts are judged on the pair's range

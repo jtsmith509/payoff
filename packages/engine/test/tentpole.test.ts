@@ -13,8 +13,10 @@ const eight: Roster = [
   ['face', 5, 60, 50], ['heel', 4, 60, 45], ['face', 3, 60, 40], ['heel', 2, 60, 35],
 ];
 /** Book week `week` with feuds given as [a index, b index, start week, estimated heat]. */
-const book = (week: number, feuds: Array<[number, number, number, number]>, roster: Roster = eight): WeekCards =>
-  greedyBooker(syntheticBookerView({ week, roster, programs: feuds.map(([a, b, start, heat]) => [a, b, week - start, heat] as [number, number, number, number]) }), C, ZEROS);
+const book = (week: number, feuds: Array<[number, number, number, number]>, roster: Roster = eight, c = C): WeekCards =>
+  greedyBooker(syntheticBookerView({ week, roster, programs: feuds.map(([a, b, start, heat]) => [a, b, week - start, heat] as [number, number, number, number]) }), c, ZEROS);
+/** The slot's ladder (LENGTH_RULE 0), where the planned lengths and the stamina cap (O100) are separate rules. */
+const LADDER = { ...C, LENGTH_RULE: 0 };
 const matchOf = (card: { matches: readonly { wrestlers: readonly string[]; blowoff?: boolean; finish: string; minutes: number }[] }, x: string, y: string) =>
   card.matches.find((m) => m.wrestlers.includes(x) && m.wrestlers.includes(y));
 
@@ -78,13 +80,20 @@ describe('lengths within stamina [override O100]', () => {
   it('a main-event blowoff is never booked past the pair\'s estimated stamina', () => {
     // A low-Physicality roster: estimated grade 40 → stamina 10 + 25 × 0.4 = 20 minutes. The planned 28 is cut to 20.
     const weak: Roster = eight.map(([al, sp, db]) => [al, sp, db, 40]);
-    const wc = book(51, [[0, 1, 43, 1.6]], weak);
+    const wc = book(51, [[0, 1, 43, 1.6]], weak, LADDER);
     for (const m of [...wc.loop.matches, ...wc.big!.matches]) expect(m.minutes).toBeLessThanOrEqual(20);
     expect(matchOf(wc.big!, 'W10', 'W11')!.minutes).toBe(20);
   });
 
   it('a fit pair keeps the planned length', () => {
     const fit: Roster = eight.map(([al, sp, db]) => [al, sp, db, 90]); // stamina 32.5
-    expect(matchOf(book(51, [[0, 1, 43, 1.6]], fit).big!, 'W10', 'W11')!.minutes).toBe(28);
+    expect(matchOf(book(51, [[0, 1, 43, 1.6]], fit, LADDER).big!, 'W10', 'W11')!.minutes).toBe(28);
+  });
+
+  it('on the pair\'s range (the default), the blowoff stays within the range\'s stamina top and the fit pair goes longer', () => {
+    const weak: Roster = eight.map(([al, sp, db]) => [al, sp, db, 40]);
+    const fit: Roster = eight.map(([al, sp, db]) => [al, sp, db, 90]);
+    for (const m of [...book(51, [[0, 1, 43, 1.6]], weak).loop.matches, ...book(51, [[0, 1, 43, 1.6]], weak).big!.matches]) expect(m.minutes).toBeLessThanOrEqual(20);
+    expect(matchOf(book(51, [[0, 1, 43, 1.6]], fit).big!, 'W10', 'W11')!.minutes).toBeGreaterThan(matchOf(book(51, [[0, 1, 43, 1.6]], weak).big!, 'W10', 'W11')!.minutes);
   });
 });

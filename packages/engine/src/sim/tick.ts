@@ -7,7 +7,7 @@ import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../c
 import { counterDraw, counterChance, counterGap, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { RAISE_CLEAR_WEEKS, renewalPolicy } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
-import { divisionOf } from '../model/types';
+import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
@@ -704,7 +704,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const r = rels[i]!;
     if (!r.heat || !activeSet.has(r.a) || !activeSet.has(r.b)) continue;
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
-    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program }));
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}) }));
   }
   const view: BookerView = Object.freeze({
     calendar: cal,
@@ -944,8 +944,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
         if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
         const pw = pairWeeks.get(key)!;
         pw.segment = true;
-        // The speaker's Talk as the week began (D164); the best speaker of the week counts.
-        const talk = world.wrestlers[seg.wrestlerId]!.grades.storytelling.value;
+        // The speaker's Talk as the week began (D164); the best speaker of the week counts. A wrestler signed this week
+        // isn't on the week's opening books: his Talk is the one he works the week with.
+        const talk = (world.wrestlers[seg.wrestlerId] ?? frozen.wrestlers[seg.wrestlerId]!).grades.storytelling.value;
         pw.speaker = Math.max(pw.speaker ?? 0, talk);
       }
     }
@@ -1010,7 +1011,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
-      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, ...(m.stip ? { stip: m.stip } : {}) });
+      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(m.stip ? { stip: m.stip } : {}) });
       if (m.stip) stipsRun.push({ match: m, outcome });
       if (outcome.choices) {
         const [i, j] = m.wrestlers;
@@ -1113,7 +1114,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null });
     if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
-    rels[idx] = { ...r, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek };
+    // The week's meeting (D165): the last night they worked, kept with the last few.
+    const last = worked?.matches.at(-1);
+    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff })].slice(-MEETINGS_KEPT) : r.meetings;
+    rels[idx] = { ...r, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;

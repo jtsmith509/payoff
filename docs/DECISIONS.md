@@ -453,6 +453,8 @@ The designer answered 52 questions through a Codex interview chat while travelin
 - *Condition later.* Short-lived condition goes to the backlog, built only if cards still feel predictable.
 - Kept: a blowoff's clean finish as the usual recommendation; the slot's weight with the crowd and the show; the stamina penalty.
 
+**Outcome (engine 0.29.0, I204).** Built and measured (`docs/BOOKER-REPORT.md`). The jobs brought the loop main event's DQs from 98% to 38% and last week's winner again from 97% to 42%, and a program's DQ after a DQ from 67% to 14%. Because the DQ stopped being automatic, the tired escape wasn't built. The length range met every acceptance target on the plan's eight seeds and became the default (`LENGTH_RULE` 1, the ladder kept as 0). The designer then chose the dirty turn for the loop's main event: a clean one there raised refusals and double-crosses and cost ≥4★ matches. The calibration stays on target except double-crosses, 0.203 a year against a 0.20 ceiling (a marginal miss, on the record), and the launch occupancy miss carried from 0.28.0.
+
 **D164. Talent: specialists, the speaker's promo, ring styles and special attractions** (the designer, 2026-12-04, after an audit of engine 0.25.0's talent; plan in `docs/TALENT-PLAN.md`).
 
 **The finding.** Opening rosters cluster around C: none of 1,120 stock wrestlers, 473 Road wrestlers or either full sandbox pool had a current A-range grade, though ceilings reach A. Entry grades start Talk and Look low, and veterans fast-forward against grade-50 opponents, whose pull holds them down. The match engine already rewards a specialist when one exists. Two gaps: a promo's heat ignores who gives it, and Look has no direct effect on the draw.

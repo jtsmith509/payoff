@@ -3741,7 +3741,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const women = s.world.promotion.roster.filter((x) => s.world.characters[x].division === 'women').length;
     check(notice && badges === 6 && pickedWomen === 4 && /22 men and 6 women/.test(lead)
       && cover === '10 men and 4 women can form 7 legal pairs. This show uses up to 6. With one woman unavailable, you can still book one women\'s bout.'
-      && s.drafted.poolVersion === 3 && s.drafted.fingerprint === '5795dbcf3c43d8ba' && women === 4 && s.world.divisions?.prospects?.every === 6 && errors.length === 0,
+      && s.drafted.poolVersion === 3 && s.drafted.fingerprint === 'bec892f35b097ef1' && women === 4 && s.world.divisions?.prospects?.every === 6 && errors.length === 0,
       `with the development flag the sandbox drafts 22 men and 6 women, shows the cover line, and saves recipe 3 with Node's fingerprint (${s.drafted.poolVersion} ${s.drafted.fingerprint}; ${cover.slice(0, 60)})`);
     // A mixed run played under cycle 1's rules (before 0.21.0) can't be continued or rebuilt: it restarts from the same
     // draft (D144), with the same roster, under today's rules.
@@ -5243,6 +5243,41 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const pick = !!(await page.$('#fb-roster')) && !(await page.$('#fb-pairs'));
     check(pv.title === row.names && pv.focus === 'fb-preview-title' && /main event of this week's loop/.test(pv.forecast) && pv.book && pv.plan && pv.mine && back === row.id && pick && errors.length === 0,
       `any row opens its feud preview with the three ways on; Back goes to that row; Pick wrestlers is the second tab (${JSON.stringify({ pv, back })})`);
+    await ctx.close();
+  }
+
+  // 92. The booker's judgment on the page (D165): after a few weeks the Office's booked card says each bout's job in the
+  // booker's words where it explains his choice (reasons in words, no figures); the builder shows his two ideas for the
+  // main event, which differ in winner or finish, his pick matching his call on the steps; choosing the other fills the
+  // winner, finish and time.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playAheadTo(page, 'Week 5', '#confirm-owner');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const jobs = await page.$$eval('.bout-job', (xs) => xs.map((x) => x.textContent));
+    check(jobs.length >= 3 && jobs.every((j) => /^(Build the feud|Settle the score|Put .+ over): \S/.test(j) && !/\d/.test(j)) && jobs.some((j) => j.startsWith('Build the feud')),
+      `the Office's booked card gives each bout the booker booked his way its job and reason, in words (${JSON.stringify(jobs)})`);
+    await page.click('#book-main');
+    await page.waitForSelector('[id^="quick-book-"]', { timeout: 30000 });
+    await page.click('[id^="quick-book-"]');
+    await page.waitForSelector('#booker-ideas');
+    const idea = (k) => page.$eval(`#idea-${k}`, (e) => ({ job: e.querySelector('b').textContent, booking: e.querySelector('.idea-booking').textContent, why: e.querySelector('.idea-why').textContent }));
+    const [i0, i1] = [await idea(0), await idea(1)];
+    const parse = (b) => { const m = b.match(/^(.+) wins · (clean|dirty|DQ) · (\d+) min$/); return m ? { winner: m[1], finish: m[2], minutes: Number(m[3]) } : null; };
+    const [b0, b1] = [parse(i0.booking), parse(i1.booking)];
+    const calls = await page.$$eval('.step-opt:has(.booker-call)', (xs) => xs.map((x) => x.querySelector('b').textContent));
+    check(!!b0 && !!b1 && (b0.winner !== b1.winner || b0.finish !== b1.finish) && calls.includes(b0.winner) && calls.includes(b0.finish) && i0.why.length > 20 && i1.why.length > 20,
+      `the builder shows the booker's two ideas, differing in winner or finish, his pick matching his call (${JSON.stringify({ i0, i1, calls })})`);
+    await page.click('#idea-1');
+    await page.waitForSelector('#idea-1[aria-pressed="true"]');
+    const on = await page.$$eval('#step-winner .step-opt.on b, #step-finish .step-opt.on b', (xs) => xs.map((x) => x.textContent));
+    const minutes = await page.$eval('#bout-minutes', (e) => e.value).catch(() => '');
+    const summary = await page.textContent('#builder-bar, .action-bar').catch(() => '');
+    check(on[0] === b1.winner && on[1] === b1.finish && (minutes === String(b1.minutes) || summary.includes(`${b1.minutes} min`)) && errors.length === 0,
+      `choosing his other idea fills the winner, finish and time (${JSON.stringify({ on, minutes, b1 })})`);
     await ctx.close();
   }
 

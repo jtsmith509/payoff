@@ -1,11 +1,11 @@
 import type { Constants } from '@payoff/constants';
 import { letterBand, type LetterBand } from '../core/grades';
-import { tOpt } from '../match/quality';
 import type { CardKind, FinishType, MatchBooking, SegmentBooking } from '../model/types';
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
-import type { BookerRosterEntry, BookerView } from './view';
+import { boutIdeas } from './judgment';
+import type { BookerView } from './view';
 
 /**
  * The booker's help for an owner who builds a card himself (D122, I120), from the main event down. Pure and
@@ -134,40 +134,22 @@ function autoBlowoffs(card: AssistCard, slots: readonly (BoutPlan | null)[], c: 
 /** The booker's details for a pairing in a slot: winner, finish, blowoff and his ideal length (before fitting the time). */
 function details(card: AssistCard, pair: readonly [string, string], index: number, size: number, given: BoutPlan, auto: ReadonlySet<string>, c: Constants): BoutPlan {
   const view = card.view;
-  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
   const [a, b] = pair;
-  const x = byId.get(a), y = byId.get(b);
   const label = labelAt(index, size);
   const program = view.pairs.get(pairKey(a, b))?.program ?? null;
   const eligible = card.kind !== 'loop' && program !== null && program.weeks >= c.BLOWOFF_MIN_WEEKS;
   // Only the owner's call sticks (I121): a booker's earlier blowoff on a draft is recomputed against today's allowance.
   const ownerCall = given.blowoffBy === 'owner' && given.blowoff !== undefined;
   const blowoff = eligible && (ownerCall ? given.blowoff === true : auto.has(pairKey(a, b)));
-  const prospect = (r: BookerRosterEntry | undefined) => (r ? r.est.persona + r.est.storytelling : 0);
-  const protectedStars = new Set([...view.roster].sort((p, q) => q.starPower - p.starPower || (p.id < q.id ? -1 : 1)).slice(0, 3).map((r) => r.id));
-  let [winner, loser] = prospect(x) >= prospect(y) ? [a, b] : [b, a];
-  let finish: FinishType;
-  if (blowoff) finish = 'clean';
-  else if (program) finish = label === 'main' ? 'dq' : 'dirty';
-  else {
-    if (protectedStars.has(loser) && !protectedStars.has(winner)) [winner, loser] = [loser, winner];
-    finish = 'clean';
-  }
-  const significant = card.kind !== 'loop' || label === 'main';
-  if (significant && (byId.get(loser)?.doBusiness ?? 100) < 40) {
-    const swapOk = !(protectedStars.has(winner) && finish === 'clean' && !blowoff) && (byId.get(winner)?.doBusiness ?? 0) >= 40;
-    if (swapOk) winner = loser;
-    else finish = 'dq';
-  }
+  // The booker's judgment (D165): the same job, winner, finish and length the greedy booker books.
+  const [idea] = boutIdeas(view, a, b, { label, kind: card.kind, program: program !== null, blowoff }, c);
+  let winner = idea.winner, finish: FinishType = idea.finish;
   if (given.plannedWinner && pair.includes(given.plannedWinner)) winner = given.plannedWinner;
   if (given.finish) finish = given.finish;
-  const base = Math.round(tOpt(label));
-  const planned = card.kind === 'loop' ? base : base + 5 + (blowoff && label === 'main' ? 3 : 0);
-  const stamina = 10 + (25 * (((x?.est.physicality ?? 50) + (y?.est.physicality ?? 50)) / 2)) / 100;
   const owner = given.minutesBy === 'owner' && given.minutes !== undefined;
   return {
     ...given, wrestlers: pair, plannedWinner: winner, finish, blowoff, blowoffBy: ownerCall ? 'owner' : 'booker',
-    minutes: owner ? given.minutes : Math.max(1, Math.min(planned, Math.floor(stamina))), minutesBy: owner ? 'owner' : 'booker',
+    minutes: owner ? given.minutes : idea.minutes, minutesBy: owner ? 'owner' : 'booker',
   };
 }
 

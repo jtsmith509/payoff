@@ -1,6 +1,6 @@
 # The booker: a reason for each match, then a length range (plan, D165)
 
-**Status (2026-12-04): planned; the harness is built and reproduces the designer's measurements.**
+**Status (2026-12-04): built (engine 0.29.0). The jobs and the length range are on by default; the tired escape wasn't needed. Results in `docs/BOOKER-REPORT.md`.**
 
 **The idea.** The booker recommends the same kind of choice in the same slot, and the match formula reinforces it by
 giving each slot an ideal length. Hiding more of the forecast would hide the pattern, not remove it. So before adding
