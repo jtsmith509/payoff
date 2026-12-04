@@ -1,3 +1,4 @@
+import { withEconomy } from '../econ/payroll';
 import { HARBOR_CITY_PROFILE } from './identity';
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
@@ -7,7 +8,7 @@ import { STREAM_NAMES, openStreams, seedStream, seedStreams, snapshotStreams, ty
 import { assignDebutAlignments } from '../ai/announcer';
 import { divisionOf, type Character, type OwnerArchetype, type Promotion, type WrestlerState } from '../model/types';
 import type { RunIdentity } from '../model/run-identity';
-import { createWorld, type World } from '../model/world';
+import { createWorld, type Economy, type World } from '../model/world';
 import { ageAt, characterId, generateCharacter, uniform } from './character';
 import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './derive';
 import { drawName } from './names';
@@ -47,6 +48,8 @@ export interface GenerateOptions {
    * warm-up run (`measureTypicalWeeklyGain`). Pass a value to skip the warm-up.
    */
   readonly typicalWeeklyGain?: number;
+  /** The pay rules (D156): omitted is the legacy economy, which leaves the world exactly as before. */
+  readonly economy?: Economy;
 }
 
 /** "Competent" owner (spec §12): Business Sense ≥ 50, read from the trait ceiling like every staff trait (D28). */
@@ -196,7 +199,7 @@ export function generateWorld(identity: RunIdentity, c: Constants, opts: Generat
   if (!Number.isFinite(g) || g < 0) throw new Error(`generateWorld: typicalWeeklyGain must be ≥ 0, got ${g}`);
   const pct = rankPercentiles(roster.map((w) => ({ id: w.id, score: cardRankScore(w) })));
   const wrestlersWithSp = Object.fromEntries(Object.entries(world.wrestlers).map(([id, w]) => [id, Object.freeze({ ...w, starPower: 200 * g * (pct[id] ?? 0) })]));
-  return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlersWithSp) });
+  return withEconomy(Object.freeze({ ...world, wrestlers: Object.freeze(wrestlersWithSp) }), opts.economy);
 }
 
 /** Streams for the warm-up: derived from the world seed under separate names, so the real run's streams are untouched (O9: its own fixed seed derivation). */

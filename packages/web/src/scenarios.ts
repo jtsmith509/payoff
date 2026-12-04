@@ -7,7 +7,7 @@
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
-  type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
+  type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
@@ -40,7 +40,7 @@ export interface ScenarioDef {
    * Set up a run in territory `seed`. A drafted scenario returns its draft, and is given it back to rebuild the same
    * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
    */
-  start(seed: number, c: Constants, saved?: { drafted?: Drafted }): { world: World; scenario: ScenarioState; drafted?: Drafted };
+  start(seed: number, c: Constants, saved?: { drafted?: Drafted }, opts?: StartOptions): { world: World; scenario: ScenarioState; drafted?: Drafted };
   /** The last week the run can be played to from `now` (absolute): Play ahead and the pins stop there. */
   horizon(scenario: ScenarioState, now: number): number;
   /** The run is over once this world has been played (a fold, or its last week). */
@@ -48,6 +48,12 @@ export interface ScenarioDef {
   /** The verdict when it's over (a scorecard scenario still has one for the fold). */
   judge(scenario: ScenarioState, world: World, events: readonly SimEvent[]): ScenarioVerdict;
 }
+
+/**
+ * How a run is set up beyond its territory (D157): `economy` is the run's pay rules, carried from the save on a rebuild,
+ * Replay or Restart from the same draft, so a run never changes economy under the player. Omitted is the legacy economy.
+ */
+export interface StartOptions { readonly economy?: Economy }
 
 /** The identity a run is set up with on this build. */
 export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
@@ -66,7 +72,7 @@ export const ROAD: ScenarioDef = {
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
   guide: true,
-  start: (seed, c) => startRoadToDecember(runIdentity(seed, c), c),
+  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, opts?.economy ? { economy: opts.economy } : {}),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeRoadToDecember,
@@ -98,7 +104,7 @@ export const SANDBOX: ScenarioDef = {
   firstWeek: 1,
   guide: true,
   drafts: true,
-  start(seed, c, saved) {
+  start(seed, c, saved, opts) {
     const d = saved?.drafted;
     // The saved recipe is generated, not the latest (D143): a mixed run (3) rebuilds its own pool; versions 1 and 2
     // both draft from recipe 2's pool, a version 1 draft checked by its candidates-only print.
@@ -111,7 +117,7 @@ export const SANDBOX: ScenarioDef = {
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     // A new run opens with a vacant championship (D138); a rebuild follows its own record.
     const title = d ? d.title === true : true;
-    const world = createDraftWorld(pool, picks, c, { title });
+    const world = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}) });
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
       drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}) },

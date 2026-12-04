@@ -1,6 +1,6 @@
 # Salaries: personal deals, yearly renewals and the market (audit and plan, D156, D157)
 
-**Status (2026-12-03): planned, not built; revised after Codex's review.**
+**Status (2026-12-04): step 1 built (I183), behind an option: the page still starts new games under the legacy economy. Steps 2–4 not built.**
 - The audit was measured on `main` at `e431def` and reproduced by Codex at `8abddc9`.
 - The designer's first choices are D156; the choices after Codex's review are D157.
 - Nothing here changes an existing save. The new pay rules belong to an economy version that only new starts write, and a save made before it rebuilds under the old rules (see *Saves and versions*).

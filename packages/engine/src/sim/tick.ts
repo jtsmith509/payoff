@@ -4,6 +4,7 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
+import { dealFor, marketOf, nextSigning, payrollOf } from '../econ/payroll';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
@@ -241,6 +242,21 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (x.status !== 'away') continue;
     if ((x.awayWeeksLeft ?? 0) > 0) x.awayWeeksLeft = (x.awayWeeksLeft ?? 0) - 1;
     else { x.status = 'active'; delete x.awayWeeksLeft; x.returnedWeek = cal.week; emit('returned', null, [id], {}); }
+  }
+  // Deals (D156, D157), economy-1 worlds only: the market this week, from the books so far.
+  const payroll = world.economy ? payrollOf(world.economy) : null;
+  const market = payroll ? marketOf(world, payroll) : 1;
+  // Renewals are settled at the start of the week a deal ends, before booking. Until the owner's renewal decision is
+  // built (the plan's step 2), every due deal renews at his worth; a wrestler suspended or away renews when he's back.
+  if (payroll) {
+    for (const id of roster) {
+      const x = w(id);
+      if (!x.deal) throw new Error(`tick: ${id} is on an economy-1 roster without a deal`);
+      if (x.status !== 'active' || x.deal.endsWeek > cal.week) continue;
+      const from = x.deal;
+      x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(from), payroll);
+      emit('deal', null, [id], { kind: 'renewed', key: x.deal.key, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, from: from.guarantee });
+    }
   }
   let rosterPrecedent = promo0.rosterPrecedent;
   /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
@@ -523,6 +539,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     roster = [...roster, id].sort(byId);
     talentPool = talentPool.filter((e) => e.id !== id);
     emit('hire', null, [ownerId, id], { wrestlerId: id, ...(charge !== null ? { charge } : {}) });
+    if (payroll) {
+      const x = w(id);
+      x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(x.deal), payroll);
+      emit('deal', null, [id], { kind: 'signed', key: x.deal.key, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek });
+    }
   }
   // Turns (D128 H4) [override O108]: the owner's, on this week's cards; one per wrestler per TURN_COOLDOWN_WEEKS.
   const turns = decisions.turns ?? [];
@@ -925,7 +946,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         const x = w(id);
         x.careerMatches += 1;
         x.lifetimeAppearances += 1;
-        recipients.push({ id, wPos: positionWeight(label, c), starPower: frozen.wrestlers[id]?.starPower ?? x.starPower });
+        recipients.push({ id, wPos: positionWeight(label, c), starPower: frozen.wrestlers[id]?.starPower ?? x.starPower, ...(payroll ? { points: x.deal!.points } : {}) });
       }
       for (const inj of hooks.rollInjuries({ constants: c, match: m, outcome, night, frozen, rng: rng.longevity })) {
         if (!m.wrestlers.includes(inj.wrestlerId)) throw new Error(`tick: injury to ${inj.wrestlerId}, who was not in ${m.id}`);
@@ -1152,8 +1173,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     allStars.length ? allStars.reduce((a, b) => a + b, 0) / allStars.length : 0,
     towns.reduce((a, t) => a + t.buzz, 0) / Math.max(1, towns.length),
   );
-  const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
-  for (const id of roster) if (!sidelined(w(id).status)) post('retainer', cents(-retainerC), null, null, id);
+  if (payroll) {
+    // His deal's guarantee in place of the retainer (D156), on the same terms: not while suspended or away.
+    for (const id of roster) if (!sidelined(w(id).status)) post('guarantee', cents(-w(id).deal!.guarantee), null, null, id);
+  } else {
+    const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
+    for (const id of roster) if (!sidelined(w(id).status)) post('retainer', cents(-retainerC), null, null, id);
+  }
   const staff = staffSalaries(c);
   post('staff_booker', cents(-staff.booker), null, null, promo0.staff.booker.id);
   post('staff_announcer', cents(-staff.announcer), null, null, promo0.staff.announcer.id);
@@ -1203,7 +1229,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     rosterPrecedent *= PRECEDENT_WEEKLY_DECAY;
     // Promoter Loyalty (§6.6): pay rank this week (payoffs + retainer), card position, being left off the card.
     const pay: Record<string, number> = {};
-    for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
+    for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
     const payRank = rankPercentile(roster.map((id) => ({ id, v: pay[id] ?? 0 })));
     for (const id of roster) {
       const x = w(id);
@@ -1246,7 +1272,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
-  for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
+  for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
   const weekRecord: WeekRecord = Object.freeze({
     week: cal.week, shows: Object.freeze(showRecords),
     outflow: cents(-ledger.reduce((a, e) => a + Math.min(0, e.amount), 0)), net: cents(cash - openingCash), pay: Object.freeze(weekPay),

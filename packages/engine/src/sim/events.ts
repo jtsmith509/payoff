@@ -53,7 +53,9 @@ export type EventType =
   /** A loser-leaves-town loser leaves the territory (D150). */
   | 'left_town'
   /** He comes back from being away (D150). */
-  | 'returned';
+  | 'returned'
+  /** A wrestler signs a deal: on hiring, or a renewal (D156); economy-1 worlds only. */
+  | 'deal';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */
@@ -81,6 +83,8 @@ export type LedgerAccount =
   | 'travel'
   | 'production'
   | 'retainer'
+  /** A wrestler's weekly guarantee under his deal, in place of the retainer (D156); economy-1 worlds only. */
+  | 'guarantee'
   | 'staff_booker'
   | 'staff_announcer'
   | 'promotion'

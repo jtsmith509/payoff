@@ -1,3 +1,4 @@
+import { withEconomy } from '../econ/payroll';
 /**
  * The sandbox draft (D135 S2): a pool of candidates generated once, frozen before any pick, and a starting world built
  * from the player's picks. `generateWorld` is untouched, so every Road to December world stays as it was.
@@ -30,7 +31,7 @@ import { chargeFor, tierOf, type DraftTier } from '../econ/allowance';
 import { divisionOf, type Alignment, type Allowance, type Character, type Division, type PoolEntry, type Promotion, type WrestlerState } from '../model/types';
 import type { EstimateEntry } from '../core/belief';
 import type { RunIdentity } from '../model/run-identity';
-import { createWorld, type Divisions, type World } from '../model/world';
+import { createWorld, type Divisions, type Economy, type World } from '../model/world';
 import { ageAt, characterId, generateCharacter, uniform } from './character';
 import { deriveAnnouncer, deriveBooker, deriveOwner, deriveWrestler } from './derive';
 import { drawName, drawWomanName } from './names';
@@ -434,12 +435,12 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
-  return assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true);
+  return withEconomy(assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true), opts.economy);
 }
 
 /**

@@ -6,7 +6,7 @@ import { DEFAULT_HOOKS } from '../sim/hooks';
 import { tick } from '../sim/tick';
 import { generateWorld } from '../gen/world';
 import type { RunIdentity } from '../model/run-identity';
-import type { World } from '../model/world';
+import type { Economy, World } from '../model/world';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -37,8 +37,8 @@ export interface ScenarioState {
 }
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants): { world: World; scenario: ScenarioState } {
-  let world = generateWorld(identity, c);
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy } = {}): { world: World; scenario: ScenarioState } {
+  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < ROAD_TO_DECEMBER.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startRoadToDecember: seed ${identity.seed} folded before week ${ROAD_TO_DECEMBER.startWeek}`);
   return { world, scenario: { id: ROAD_TO_DECEMBER.id, seed: identity.seed, startWeek: ROAD_TO_DECEMBER.startWeek, endWeek: ROAD_TO_DECEMBER.endWeek, startCash: world.promotion.cash } };
