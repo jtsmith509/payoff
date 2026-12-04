@@ -43,6 +43,11 @@ export interface ScenarioDef {
    * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
    */
   start(seed: number, c: Constants, saved?: { drafted?: Drafted }, opts?: StartOptions): { world: World; scenario: ScenarioState; drafted?: Drafted };
+  /**
+   * Why a run saved by an older version can't be rebuilt here, when that's known without replaying it (the review after
+   * I218): a sandbox draft whose pool this version no longer generates. Null when a rebuild can be tried.
+   */
+  rebuildProblem?(seed: number, c: Constants, saved: { drafted?: Drafted }): string | null;
   /** The last week the run can be played to from `now` (absolute): Play ahead and the pins stop there. */
   horizon(scenario: ScenarioState, now: number): number;
   /** The run is over once this world has been played (a fold, or its last week). */
@@ -159,17 +164,12 @@ export const SANDBOX: ScenarioDef = {
   firstWeek: 1,
   guide: true,
   drafts: true,
+  rebuildProblem: (seed, c, saved) => savedDraftProblem(seed, c, saved.drafted),
   start(seed, c, saved, opts) {
     const d = saved?.drafted;
-    // The saved recipe is generated, not the latest (D143): a mixed run (3) rebuilds its own pool, a run with
-    // specialists (4) its own; versions 1 and 2 both draft from recipe 2's pool, a version 1 draft checked by its
-    // candidates-only print.
-    const recipe = !d ? DRAFT_POOL_VERSION : d.poolVersion === 1 ? 2 : isDraftRecipe(d.poolVersion) ? d.poolVersion : DRAFT_POOL_VERSION;
-    const pool = generateDraftPool(runIdentity(seed, c), c, { recipe });
-    // A rebuild must start from the run's own draft: without it, the roster can't be known, and Booker's picks would be a guess (Codex R9).
-    if (saved && !d) throw new Error('its draft isn\'t recorded, so the roster it started with can\'t be rebuilt');
-    // A draft saved by an older pool version is checked by that version's fingerprint (Codex R9: version 2 covers the whole recipe).
-    if (d && draftFingerprint(pool, d.poolVersion) !== d.fingerprint) throw new Error('this version drafts from a different pool of wrestlers, so the run can\'t be rebuilt');
+    const pool = savedPool(seed, c, d);
+    const why = saved ? savedDraftProblem(seed, c, d) : null;
+    if (why) throw new Error(`${why}, so the run can't be rebuilt`);
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     // A new run opens with a vacant championship (D138); a rebuild follows its own record.
     const title = d ? d.title === true : true;
@@ -186,6 +186,33 @@ export const SANDBOX: ScenarioDef = {
     return { finished: true, won: false, goals: [{ id: 'cash', label: 'Stay in business', met: false, detail: `the promotion folded in week ${calendarWeek(Math.max(1, world.week)).weekOfYear} of ${yearName(year)}` }] };
   },
 };
+
+/**
+ * The pool a saved draft is rebuilt from: its own recipe, not the latest (D143). A mixed run (3) rebuilds its own pool, a
+ * run with specialists (4) its own; versions 1 and 2 both draft from recipe 2's pool, a version 1 draft checked by its
+ * candidates-only print. Kept per territory and recipe, so the Load Game list can check every save cheaply.
+ */
+const poolCache = new Map<string, DraftPool>();
+function savedPool(seed: number, c: Constants, d: Drafted | undefined): DraftPool {
+  const recipe = !d ? DRAFT_POOL_VERSION : d.poolVersion === 1 ? 2 : isDraftRecipe(d.poolVersion) ? d.poolVersion : DRAFT_POOL_VERSION;
+  const key = `${seed}|${recipe}|${constantsHash(c)}`;
+  const hit = poolCache.get(key);
+  if (hit) return hit;
+  const pool = generateDraftPool(runIdentity(seed, c), c, { recipe });
+  if (poolCache.size > 24) poolCache.clear();
+  poolCache.set(key, pool);
+  return pool;
+}
+/**
+ * Why a saved sandbox draft can't be rebuilt on this version, or null: no draft recorded (the roster it started with
+ * can't be known, and Booker's picks would be a guess, Codex R9), or a pool that no longer matches the draft's
+ * fingerprint at its version (Codex R9: version 2 covers the whole recipe). Known before anything is replayed, so the
+ * save's row says so instead of offering a rebuild that fails (the review after I218).
+ */
+export function savedDraftProblem(seed: number, c: Constants, d: Drafted | undefined): string | null {
+  if (!d) return 'its draft isn\'t recorded, so the roster it started with can\'t be known';
+  return draftFingerprint(savedPool(seed, c, d), d.poolVersion) !== d.fingerprint ? 'this version drafts from a different pool of wrestlers' : null;
+}
 
 /**
  * Each candidate's opening guarantee in cents under `economy`: what his first deal pays a week if he's drafted (the

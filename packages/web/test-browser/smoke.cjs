@@ -3246,15 +3246,27 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const relogged = rebuilt.log.map((e) => (e.plans ? e.plans.map((p) => p.who[0]).join() : '-'));
     check(logged.join('|') === `${roster[0]}|${roster[1]}` && relogged.join('|') === logged.join('|') && rebuilt.plans.some((p) => p.who[0] === roster[1]) && JSON.stringify(rebuilt.plans) === JSON.stringify(before.plans) && rebuilt.engine !== '0.16.0' && errors.length === 0,
       `the log keeps the plans in force when they change, and a rebuild replays them week by week (${logged.join(' → ')})`);
-    // without its draft, a sandbox save isn't rebuilt from a guess
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; delete s.drafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
-    await page.reload();
-    await page.click('#load-game');
-    await page.click('#load-auto');
-    await page.waitForSelector('#load-notice, #confirm-owner, .msg.bad', { timeout: 120000 });
-    const refused = (await page.textContent('#app')).replace(/\s+/g, ' ');
-    check(/draft isn't recorded/.test(refused) && !(await page.$('#confirm-owner')) && errors.length === 0,
-      `a sandbox save without its draft isn't rebuilt from a guess (${(refused.match(/[^.]*draft isn't recorded[^.]*/) ?? [''])[0].trim().slice(0, 140)})`);
+    // Without its draft, or drafted from a pool this version no longer generates, a sandbox save isn't rebuilt (the review
+    // after I218): the title says so where Continue would be, with Export original and Start a fresh draft, and its Load
+    // Game row offers the same instead of a rebuild that would fail.
+    const blocked = async (change) => {
+      await page.evaluate(change);
+      await page.reload();
+      await page.waitForSelector('#new-game');
+      const title = { cont: !!(await page.$('#continue')), why: await page.textContent('#autosave-old-why').catch(() => ''), exp: await page.textContent('#autosave-export').catch(() => ''), restart: await page.textContent('#autosave-restart').catch(() => '') };
+      await page.click('#load-game');
+      const row = { text: (await page.textContent('#slot-auto')).replace(/\s+/g, ' '), load: !!(await page.$('#load-auto')), restart: await page.textContent('#restart-auto').catch(() => ''), exp: !!(await page.$('#export-auto')) };
+      await page.click('#load-back');
+      return { title, row };
+    };
+    const noDraft = await blocked(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.keptDrafted = s.drafted; delete s.drafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    const newPool = await blocked(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.drafted = { ...s.keptDrafted, fingerprint: '0000000000000000' }; delete s.keptDrafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.click('#autosave-restart');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const ok = (x, why) => !x.title.cont && why.test(x.title.why) && /Export the original to keep it, or start a fresh draft of the same territory/.test(x.title.why) && x.title.exp === 'Export original' && x.title.restart === 'Start a fresh draft'
+      && why.test(x.row.text) && /can't be continued here/.test(x.row.text) && !x.row.load && x.row.restart === 'Start a fresh draft' && x.row.exp;
+    check(ok(noDraft, /its draft isn't recorded/) && ok(newPool, /this version drafts from a different pool of wrestlers/) && errors.length === 0,
+      `a sandbox save that can't be rebuilt says why before loading (no draft; a changed pool), offering Export original and Start a fresh draft, not Continue or Rebuild (${JSON.stringify({ noDraft, newPool }).slice(0, 600)})`);
     await ctx.close();
   }
 
@@ -4897,9 +4909,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#feud-book');
     await page.waitForSelector('#fb-pairs');
     // I203: the first screen is every pairing; the booker's picks are badges in it, and Pick wrestlers is the second tab.
+    // Both default kinds off (New pairs; Restarts and rematches, D173) shows every pairing.
     await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-pairs-chip-past');
     const asked = await page.$$eval('#fb-pairs tbody tr', (rs) => rs.map((r) => ({ tags: [...r.querySelectorAll('.badge')].map((b) => b.textContent), why: r.querySelector('.fb-read').textContent })).filter((x) => x.tags.length));
     await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-pairs-chip-past');
     await page.click('#fb-tab-pick');
     await page.waitForSelector('#fb-roster');
     const roster = await page.$$eval('#fb-roster button[id^="fb-pick-"]', (bs) => bs.map((b) => b.id.slice(8)));
@@ -4977,6 +4992,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#feud-book');
     await page.waitForSelector('#fb-pairs');
     await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-pairs-chip-past');
     await page.click('#fb-short-crowd');
     const findHot = () => page.$$eval('#fb-pairs tbody tr', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-pair-"]').id ?? null);
     let hot = await findHot();
@@ -5347,7 +5363,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const searched = await read();
     await page.fill('#fb-pairs-search', '');
     check(first.tab === 'true' && first.newOn === 'true' && first.rows.length === 25 && total >= 40 && /^Show \d+ more$/.test(first.more ?? '')
-      && first.heads.includes('Pairing') && first.heads.includes('Opening match') && first.heads.includes('Opening heat') && first.heads.includes('Payoff') && first.heads.includes("Booker's read")
+      && first.heads.includes('Pairing') && first.heads.includes('Opening match') && first.heads.includes('Opening heat') && first.heads.some((x) => /^Payoff/.test(x)) && first.heads.includes("Booker's read")
       && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50 && first.rows.every((r) => r.why.length > 10)
       && searched.rows.length >= 5 && searched.rows.every((r) => r.names.includes(someone)) && errors.length === 0,
       `a new sandbox opens Book a Feud on every pairing: sortable by stars and heat, New pairs on, 25 rows and Show more, searchable by either name (${JSON.stringify({ count: first.count, more: first.more, heads: first.heads, top: first.rows.slice(0, 2), searched: searched.rows.length })})`);
@@ -5527,8 +5543,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/ran under a third full at \$[\d.]+\. (The office forecast about that crowd|That's under the office's forecast|Some of that the office foresaw|Compare the town)/.test(first.take)
       && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
       && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
-      && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ drew (below|as|above) forecast/.test(first.said)
-      && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /Against the visit before: .+ \d+% → \d+%/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
+      && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ (drew (below|above) the office's forecast|drew as the office forecast|sold out)/.test(first.said) && /drew the lightest house|sold out/.test(first.said) && !/\d+%.*\d+%.*\d+%/.test(first.said)
+      && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(second.line ?? '') && !/Against the visit before/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
       `a thin crowd's takeaway explains it and opens the towns' visits in the Books; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
   }
   // 96. The house you drew (D167 slice 1): the arena preview draws one shot at three houses with the numbers hidden. The
@@ -5861,6 +5877,59 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && stops.some((s) => /letter is in the Inbox/.test(s))
       && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
       `Wrestling on Channel 6: the offer, the first episode at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk, mine, receipt: receipt.slice(0, 300), rundown, books, stops, end, errors })})`);
+  }
+  // 102. The review after I218. The Books are dated by their last closed week, and Circuit returns leads with one
+  // observation (no list of every town's percentage). Book a Feud says when a pair's feud has just ended ("Restart feud
+  // · ended last week") instead of calling it new, and the Payoff column names the common date once. In the Show File,
+  // the selected piece's tab is in the file's dark ink with an oxblood underline, in either theme.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os[Math.min(3, os.length - 1)].value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 180000 });
+    await page.click('#tab-books');
+    const books = await page.evaluate(() => ({ week: document.querySelector('#ledger-week')?.textContent ?? '', said: document.querySelector('#books-visits-said')?.textContent ?? '',
+      header: document.querySelector('.masthead, header')?.textContent?.slice(0, 120) ?? '' }));
+    await page.click('#tab-feuds');
+    await page.click('#feud-book');
+    await page.waitForSelector('#fb-pairs');
+    const feuds = await page.evaluate(() => ({
+      past: [...document.querySelectorAll('.fb-past')].map((e) => e.textContent),
+      common: document.querySelector('#fb-payoff-common')?.textContent ?? null,
+      same: document.querySelectorAll('#fb-pairs .fb-same').length, differs: document.querySelectorAll('#fb-pairs .fb-differs').length,
+      chips: [...document.querySelectorAll('#fb-pairs [id^="fb-pairs-chip-"]')].map((e) => `${e.id}:${e.getAttribute('aria-pressed')}`),
+    }));
+    let preview = null;
+    const pastBtn = await page.$('tr:has(.fb-past:has-text("Restart feud")) button[id^="fb-pair-"]');
+    if (pastBtn) { await pastBtn.click(); await page.waitForSelector('#fb-preview'); preview = await page.textContent('#fb-preview-feud'); }
+    await page.click('#tab-books');
+    const bill = await page.$('[id^="books-bill-"]');
+    const tabs = [];
+    if (bill) {
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.click('[id^="books-bill-"]');
+        await page.waitForSelector('#sf-program-tab');
+        await page.click('#sf-program-tab');
+        tabs.push(await page.$eval('#sf-program-tab', (e) => { const s = window.getComputedStyle(e); return { scheme: window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', color: s.color, line: s.borderBottomColor, bg: s.backgroundColor, other: window.getComputedStyle(document.querySelector('#sf-ticket-tab')).color }; }));
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#sf-program-tab', { state: 'detached' }).catch(() => {});
+      }
+    }
+    await ctx.close();
+    const ink = (x) => x.color === 'rgb(36, 35, 35)' && x.line === 'rgb(116, 47, 53)' && x.other !== x.color;
+    check(/^Last closed week\s*Week \d+/.test(books.week)
+      && /^.+ ((each )?(gained|lost) \d+ percentage points? on the visit before|drew the same house as the visit before|sold out)/.test(books.said) && /lightest house|sold out/.test(books.said)
+      && (books.said.match(/\d+%/g) ?? []).length <= 1 && (books.said.match(/\. /g) ?? []).length <= 1
+      && feuds.past.some((x) => x === 'Restart feud · ended last week') && /^A finished feud: it was blown off last week, with heat [\d.]+ still there/.test(preview ?? '')
+      && /^Most: /.test(feuds.common ?? '') && feuds.same >= 10 && feuds.chips.includes('fb-pairs-chip-past:true')
+      && tabs.length === 2 && tabs.every(ink) && errors.length === 0,
+      `the Books are dated by their last closed week and lead the circuit with one observation; Book a Feud calls a just-ended feud a restart and names the common payoff once; the Show File's selected tab is dark ink on cream in both themes (${JSON.stringify({ books, feuds, preview, tabs })})`);
   }
   await browser.close();
   server.close();

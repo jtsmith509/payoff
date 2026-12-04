@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { CHANNEL6, FIRST, ROAD, SANDBOX, coverLine, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { CHANNEL6, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -153,6 +153,19 @@ describe('the save identity (D135 S1)', () => {
     const compatible = { ...live, compatible: ['0.17.1'] };
     expect(checkSave(raw, compatible)).toMatch(/different rules/);
     expect(saveInfo(raw, compatible, when).status).toBe('rebuild');
+  });
+  it('lists a rebuild known to fail as an older save, saying why (D173): no draft recorded, or a pool this version no longer generates', () => {
+    const seed = 2;
+    const { drafted } = SANDBOX.start(seed, C);
+    expect(savedDraftProblem(seed, C, drafted)).toBeNull();
+    expect(savedDraftProblem(seed, C, undefined)).toMatch(/draft isn't recorded/);
+    expect(savedDraftProblem(seed, C, { ...drafted!, fingerprint: '0000000000000000' })).toBe('this version drafts from a different pool of wrestlers');
+    expect(() => SANDBOX.start(seed, C, { drafted: { ...drafted!, fingerprint: '0000000000000000' } })).toThrow(/different pool of wrestlers, so the run can't be rebuilt/);
+    // A save the identity would rebuild (a 0.17.1 Road save with its whole log) is listed as an older save, with the reason, when the page knows the rebuild can't work.
+    const raw = fixture();
+    const live = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+    expect(saveInfo(raw, { ...live, rebuildProblem: () => null }, when).status).toBe('rebuild');
+    expect(saveInfo(raw, { ...live, rebuildProblem: () => 'this version drafts from a different pool of wrestlers' }, when)).toMatchObject({ status: 'old', reason: 'this version drafts from a different pool of wrestlers' });
   });
   it('turns away a scenario this build doesn\'t know', () => {
     const raw = fixture();

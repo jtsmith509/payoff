@@ -770,7 +770,22 @@ function discardAuto(): void {
 let discardStuck: string | null = null;
 /** The permanent delete asked to be confirmed. */
 let confirmPurge = false;
-const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV };
+/** Pay rules a save carries that this version can run: none (the legacy economy) or a version it knows (D157). */
+const economyKnown = (economy: unknown): boolean => economy === undefined || (typeof economy === 'object' && economy !== null && (ECONOMY_VERSIONS as readonly unknown[]).includes((economy as { version?: unknown }).version));
+const ECONOMY_UNKNOWN = 'it was made with pay rules this version doesn\'t know';
+/**
+ * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
+ * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
+ */
+function rebuildProblem(raw: Record<string, unknown>): string | null {
+  const world = raw.world as { identity?: { seed?: unknown }; economy?: unknown } | undefined;
+  if (!economyKnown(world?.economy)) return ECONOMY_UNKNOWN;
+  const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
+  const seed = world?.identity?.seed;
+  if (!def?.rebuildProblem || typeof seed !== 'number') return null;
+  return def.rebuildProblem(seed, C, { drafted: (draftedOf(raw) ?? undefined) });
+}
+const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV, rebuildProblem };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w));
 /** A save's week in words (D135 S1, I202): "Week 40, 1952". */
 const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `Week ${i.week}, ${yearName(i.year ?? 1)}`);
@@ -839,7 +854,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!def) throw new Error('its scenario isn\'t one this version knows');
     // The run's own pay rules (D157): a save without them is the legacy economy, never the current default.
     const economy = (raw.world as { economy?: unknown }).economy;
-    if (economy !== undefined && !(typeof economy === 'object' && economy !== null && (ECONOMY_VERSIONS as readonly unknown[]).includes((economy as { version?: unknown }).version))) throw new Error('it was made with pay rules this version doesn\'t know');
+    if (!economyKnown(economy)) throw new Error(ECONOMY_UNKNOWN);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
     const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1 });
@@ -1636,7 +1651,14 @@ function titleScreen(): HTMLElement[] {
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
       saved ? h('div', { class: 'menu-item' },
         h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: continueAuto }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
-        h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`)) : null,
+        h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`))
+        : ((old) => old ? h('div', { class: 'menu-item stack', id: 'autosave-old', style: 'gap: 6px' },
+          h('p', { class: 'note' }, h('b', {}, 'Your last game: '), infoLine(old.info)),
+          h('p', { class: 'note', id: 'autosave-old-why' }, oldSaveText(old.info)),
+          h('div', { class: 'row', style: 'justify-content: center' },
+            h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
+            old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
+          titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null)(rejectedSave === null ? oldAutosave() : null),
       // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
       h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
       h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
@@ -1678,6 +1700,37 @@ function discardStuckPanel(text: string): HTMLElement {
 }
 
 /** A save's one-line description (D132 K1): promotion, scenario, difficulty and week. */
+/**
+ * An older save that can't be continued here, in words (the review after I218): which version made it, why it can't be
+ * rebuilt (a sandbox draft from a pool this version no longer generates, a log that's incomplete, pay rules it doesn't
+ * know), and what can still be done with it.
+ */
+function oldSaveText(i: SaveInfo): string {
+  const next = i.territory === null ? 'Export the original to keep it.' : scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Export the original to keep it, or start a fresh draft of the same territory.' : 'Export the original to keep it, or start again with the same settings.';
+  return `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued here. ${next}`;
+}
+const startOverLabel = (i: SaveInfo): string => (scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Start a fresh draft' : 'Start again with these settings');
+/** Start over from an older save's settings: its territory, scenario, difficulty and pay rules (a draft opens fresh). */
+function startOver(i: SaveInfo, parsed: unknown): void {
+  setup.difficulty = i.difficulty; setup.seedText = String(i.territory);
+  if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId;
+  begin(i.territory!, economyOf((parsed as { world?: { economy?: Economy } } | null)?.world));
+}
+/**
+ * The autosave when it was made by an older version and can't be continued here (the review after I218): the title says
+ * so where Continue would be, with what still applies (Export the original; Start a fresh draft, or start again).
+ */
+function oldAutosave(): { text: string; parsed: unknown; info: SaveInfo } | null {
+  const text = readAuto();
+  if (!text) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(text); } catch { return null; }
+  const info = infoOf(parsed);
+  return info.status === 'old' ? { text, parsed, info } : null;
+}
+let titleNotice = '';
+/** A save's export file name: the promotion, difficulty and week. */
+const fileName = (i: SaveInfo) => safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`);
 function infoLine(i: SaveInfo): string {
   return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', whenText(i), i.stage, i.territory !== null ? `Territory ${i.territory}` : null].filter(Boolean).join(' · ');
 }
@@ -1733,7 +1786,6 @@ function loadScreen(): HTMLElement[] {
   if (auto) rows.push({ id: 'auto', label: 'Current game (autosave)', when: null, text: auto, kind: 'auto' });
   for (const m of listSlots()) { const text = readSlot(m.id); if (text) rows.push({ id: m.id, label: m.kind === 'backup' ? 'Backup' : m.name, when: savedWhen(m.savedAt), text, kind: m.kind }); }
   // File names carry the promotion and week, never the slot's own name (Codex, I141).
-  const fileName = (i: SaveInfo) => safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`);
   /**
    * Import (Codex, I141): a file is checked before anything is stored. A save from this version is stored as checked
    * (re-serialized, not verbatim); one from an older version with a complete record is rebuilt now and stored rebuilt;
@@ -1770,15 +1822,15 @@ function loadScreen(): HTMLElement[] {
       let parsed: unknown = null;
       try { parsed = JSON.parse(r.text); } catch { /* listed as damaged */ }
       const i = infoOf(parsed);
-      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? `Made by an older version (${i.engine ?? 'unknown'}), and ${i.reason ?? 'it can\'t be rebuilt'}, so it can't be continued.` : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
+      const status = i.status === 'ok' ? null : i.status === 'rebuild' ? `Made on version ${i.engine}: loading rebuilds it on this version by replaying your decisions, so results may differ.` : i.status === 'old' ? oldSaveText(i) : i.status === 'newer' ? `Made by a newer version (${i.engine ?? 'unknown'}). Open it there.` : i.status === 'dev' ? `A development save of the mixed divisions: it plays only in the development setup (open the page with ?mixed). You can still export it.` : i.status === 'redraft' ? `Played under the first mixed rules, when bouts could cross divisions, so it can't be continued. ${draftedOf(parsed) ? 'Restart it from the same draft, or export it.' : 'You can still export it.'}` : `It's damaged: ${i.reason ?? 'unreadable'}.`;
       const what = `${r.label}, ${infoLine(i)}`;
       return h('li', { class: `slot-row ${i.status}`, id: `slot-${r.id}` },
         h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
         h('div', { class: 'row slot-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
-          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; begin(i.territory!, economyOf((parsed as { world?: { economy?: Economy } }).world)); } }, scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Draft this territory again' : 'Start again with these settings') : null,
+          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, parsed) }, startOverLabel(i)) : null,
           i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!, economyOf((parsed as { world?: { economy?: Economy } }).world)); } }, 'Restart from the same draft') : null,
-          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, 'Export'),
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
     // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
@@ -2444,7 +2496,15 @@ let feudBook: { pick: string | null; opp: string | null; /** The first screen's 
 let heldPair: { a: string; b: string; week: number } | null = null;
 
 /** One side of a pairing as the comparison reads it: the first match's forecast and the heat after its opening week. */
-interface FbPair { a: string; b: string; f: BoutForecast | null; minutes: number | null; hf: HeatForecast | null; heat: number | null; weeks: number | null }
+interface FbPair {
+  a: string; b: string; f: BoutForecast | null; minutes: number | null; hf: HeatForecast | null; heat: number | null; weeks: number | null;
+  /**
+   * A pair not in a feud now that has met before (the review after I218): the week their feud was blown off (`ended`),
+   * or the week of their last meeting outside one (`met`), and the heat the booker reckons is left (`left`). The table
+   * calls them a restart or a rematch, never a new pair.
+   */
+  ended: number | null; met: number | null; left: number | null;
+}
 /** The forecast context every row shares (FEUD-PLAN step 2; I203): the main event of this week's loop, at the booker's length. */
 const FB_SLOT = 0, FB_SIZE = 6;
 let fbMemo: { key: string; pairs: Map<string, FbPair> } | null = null;
@@ -2458,11 +2518,18 @@ function fbPair(pv: BookerView, a: string, b: string): FbPair {
   const f0 = forecastBout({ view: pv }, 'loop', [a, b], FB_SLOT, FB_SIZE, 20);
   const f = f0 ? forecastBout({ view: pv }, 'loop', [a, b], FB_SLOT, FB_SIZE, f0.recommended) : null;
   const hf = f ? heatAfter({ view: pv } as CardsDecision, [a, b], [{ card: 'loop', stars: f.stars.mid, finish: 'clean', blowoff: false }], null) : null;
-  const out: FbPair = { a, b, f, minutes: f0?.recommended ?? null, hf, heat: pair?.program ? pair.estHeat : null, weeks: pair?.program?.weeks ?? null };
+  const last = !pair?.program ? pair?.recent?.at(-1) ?? null : null;
+  const out: FbPair = { a, b, f, minutes: f0?.recommended ?? null, hf, heat: pair?.program ? pair.estHeat : null, weeks: pair?.program?.weeks ?? null,
+    ended: last?.blowoff ? last.week : null, met: last && !last.blowoff ? last.week : null, left: last && pair ? pair.estHeat : null };
   fbMemo.pairs.set(k, out);
   return out;
 }
 
+/** How long ago a week was, from the week being played: "last week", "3 weeks ago". */
+const agoWords = (wk: number): string => { const n = game!.world.week + 1 - wk; return n <= 0 ? 'this week' : n === 1 ? 'last week' : `${n} weeks ago`; };
+/** A pair that has history without a running feud (the review after I218): "Restart feud · ended last week", "Rematch · met 3 weeks ago". */
+const pastWords = (p: FbPair): string | null => (p.ended !== null ? `Restart feud · ended ${agoWords(p.ended)}` : p.met !== null ? `Rematch · met ${agoWords(p.met)}` : null);
+const pastPair = (p: FbPair): boolean => p.weeks === null && (p.ended !== null || p.met !== null);
 /** How two styles meet, in the booker's words (D164 step 4: style shapes the wording, never the forecast). */
 function styleMeeting(a: string, b: string): string | null {
   const pa = profileOf(a), pb = profileOf(b);
@@ -2495,7 +2562,9 @@ function pairRead(pv: BookerView, p: FbPair): { makes: string[]; limits: string[
     const fr = freshness(p.weeks, C);
     makes.push(`a running feud, ${p.weeks} week${p.weeks === 1 ? '' : 's'} built${blind() ? `, heat ${feudGrade(p.heat)}` : `, heat ${p.heat.toFixed(2)}`}`);
     if (fr === 'stale' || fr === 'peaking') limits.push(fr === 'stale' ? 'the feud is going stale' : 'the feud is peaking');
-  } else makes.push('a new pairing');
+  } else if (p.ended !== null) makes.push(`a feud blown off ${agoWords(p.ended)}: a restart, not a new story`);
+  else if (p.met !== null) makes.push(`a rematch: they met ${agoWords(p.met)}`);
+  else makes.push('a new pairing');
   if (ra && rb && Math.max(ra.starPower, rb.starPower) > 1.4 * Math.max(1, Math.min(ra.starPower, rb.starPower))) {
     const [big, small] = ra.starPower >= rb.starPower ? [p.a, p.b] : [p.b, p.a];
     makes.push(`${nameOf(big)} is the bigger name: a win would mean something for ${nameOf(small)}`);
@@ -2548,7 +2617,7 @@ function fbRecommend(pv: BookerView, pairs: readonly FbPair[]): FbRec[] {
   if (running[0]) add(running[0], 'Most crowd interest', `the hottest running feud here: heat ${blind() ? feudGrade(running[0].heat!) : running[0].heat!.toFixed(2)}`);
   else if (!blind()) {
     const open = ok.filter((p) => p.hf).sort((x, y) => y.hf!.after - x.hf!.after)[0];
-    if (open) add(open, 'Most crowd interest', `no feud yet: the best opening week, heat new → ${open.hf!.after.toFixed(2)}`);
+    if (open) add(open, 'Most crowd interest', pastPair(open) ? `${open.ended !== null ? `their feud ended ${agoWords(open.ended)}` : `they met ${agoWords(open.met!)}`}: the best week here, heat ${open.hf!.now.toFixed(2)} → ${open.hf!.after.toFixed(2)}` : `no feud yet: the best opening week, heat new → ${open.hf!.after.toFixed(2)}`);
   }
   // Fits a big show: the soonest show any of them can end at, then the one with the most heat going in (Hard: today's heat, then the bigger names).
   const shows = ok.map((p) => ({ p, wk: fbShow(p.a, p.b) })).filter((x): x is { p: FbPair; wk: number } => x.wk !== null);
@@ -2689,7 +2758,8 @@ function feudBooker(): HTMLElement {
       h('div', { class: 'fb-preview', id: 'fb-preview' },
         h('div', { class: 'fp-head' }, pairFaces(a, b, 40), h('h3', { id: 'fb-preview-title', tabindex: -1 }, `${nameOf(a)} vs ${nameOf(b)}`)),
         h('p', { class: 'note' }, ...[a, b].flatMap((x, k) => [k ? h('br') : null, `${nameOf(x)}: ${pv.roster.find((r) => r.id === x)?.alignment ?? '—'}${profileOf(x) ? `, ${styleLine(profileOf(x)!)}` : ''}`])),
-        h('p', { id: 'fb-preview-feud' }, running ? `A running feud: ${p.weeks} week${p.weeks === 1 ? '' : 's'} built, heat ${blind() ? feudGrade(p.heat!) : p.heat!.toFixed(2)}.${fr?.last ? ` Last time: ${fr.last.text}` : ''}` : 'A new pairing: nothing is built yet.'),
+        h('p', { id: 'fb-preview-feud' }, running ? `A running feud: ${p.weeks} week${p.weeks === 1 ? '' : 's'} built, heat ${blind() ? feudGrade(p.heat!) : p.heat!.toFixed(2)}.${fr?.last ? ` Last time: ${fr.last.text}` : ''}` : p.ended !== null ? `A finished feud: it was blown off ${agoWords(p.ended)}, with heat ${p.left === null ? 'left' : blind() ? feudGrade(p.left) : p.left.toFixed(2)} still there. Restarting it builds on that; a new pair gives the crowd something fresh.`
+          : p.met !== null ? `A rematch: they met ${agoWords(p.met)} outside a feud, so the crowd has seen it (heat ${p.left === null ? 'unknown' : blind() ? feudGrade(p.left) : p.left.toFixed(2)}).` : 'A new pairing: nothing is built yet.'),
         !blind() && p.f ? h('p', { id: 'fb-preview-forecast' }, `The booker's forecast for ${running ? 'the next' : 'a first'} match as the main event of this week's loop: ${starRange(p.f)} at ${p.minutes} minutes${p.hf ? `; ${heatLine(p.hf)} after the week` : ''}.`) : null,
         h('p', { id: 'fb-preview-read' }, h('b', {}, 'Booker: '), readText(read)),
         isHeld ? null : h('div', { class: 'row fb-handoff' },
@@ -2797,6 +2867,8 @@ function fbBusy(id: string, other: string, avail: ReadonlySet<string>): string |
  */
 function fbReason(pv: BookerView, p: FbPair, rank: { stars: number; heat: number }): string {
   if (p.weeks !== null && p.heat !== null) return `A running feud, ${p.weeks} week${p.weeks === 1 ? '' : 's'} built`;
+  if (p.ended !== null) return `Their feud was blown off ${agoWords(p.ended)}: a restart builds on the heat that's left, where a new pair gives the crowd something fresh`;
+  if (p.met !== null) return `They met ${agoWords(p.met)}: the crowd has seen it, so it starts from what that match left`;
   if (!blind() && rank.stars < 3) return 'One of the strongest opening matches on the roster';
   if (!blind() && rank.heat < 3) return 'More heat upside than most: the crowd should take to it';
   const ra = pv.roster.find((x) => x.id === p.a), rb = pv.roster.find((x) => x.id === p.b);
@@ -2820,15 +2892,21 @@ function fbPairings(pv: BookerView, ids: readonly string[], avail: ReadonlySet<s
   const tagsOf = new Map(recs.map((x) => [pairKeyOf(x.p.a, x.p.b), x.tags] as const));
   const rows: FbPairRow[] = pairs.map((p) => ({ p, show: fbShow(p.a, p.b), busy: [fbBusy(p.a, p.b, avail), fbBusy(p.b, p.a, avail)].filter((x): x is string => x !== null), free: avail.has(p.a) && avail.has(p.b), tags: tagsOf.get(pairKeyOf(p.a, p.b)) ?? [] }));
   const soonest = rows.reduce<number | null>((m, r) => (r.show !== null && (m === null || r.show < m) ? r.show : m), null);
+  // Most rows end at the same show (the review after I218): the header names it once, and a row says its own only when it differs.
+  const tally = new Map<number, number>();
+  for (const r of rows) if (r.show !== null) tally.set(r.show, (tally.get(r.show) ?? 0) + 1);
+  const top = [...tally].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0];
+  const common = top && top[1] * 2 > rows.length ? top[0] : null;
+  const showLine = (wk: number) => `${Cap(showWords(wk).replace(/^the week/, 'week'))}, ${dateShort(nightDate(wk, 'Sat'))}`;
   const byStars = [...pairs].filter((p) => p.f).sort((x, y) => y.f!.stars.mid - x.f!.stars.mid), byHeat = [...pairs].filter((p) => p.hf).sort((x, y) => y.hf!.after - x.hf!.after);
   const rankOf = (list: FbPair[], p: FbPair) => { const k = list.indexOf(p); return k < 0 ? Infinity : k; };
   const seen = (x: FbPairRow) => (x.p.heat !== null ? GRADE_ORDER.indexOf(feudGrade(x.p.heat)) : -1);
   const pname = (x: FbPairRow) => `${nameOf(x.p.a)} ${nameOf(x.p.b)}`;
   const heatCell = (x: FbPairRow) => {
     const hf = x.p.hf;
-    if (blind()) return x.p.heat !== null ? h('span', {}, feudGrade(x.p.heat)) : h('span', { class: 'note' }, 'new');
+    if (blind()) return x.p.heat !== null ? h('span', {}, feudGrade(x.p.heat)) : pastPair(x.p) && x.p.left !== null ? h('span', {}, feudGrade(x.p.left), h('span', { class: 'note' }, ' left')) : h('span', { class: 'note' }, 'new');
     if (!hf) return h('span', { class: 'note' }, '—');
-    const before = x.p.heat !== null ? (level() === 'easy' ? hf.now.toFixed(2) : feudGrade(hf.now)) : 'new', after = level() === 'easy' ? hf.after.toFixed(2) : feudGrade(hf.after);
+    const before = x.p.heat !== null || pastPair(x.p) ? (level() === 'easy' ? hf.now.toFixed(2) : feudGrade(hf.now)) : 'new', after = level() === 'easy' ? hf.after.toFixed(2) : feudGrade(hf.after);
     const builds = hf.after > hf.now + 0.005;
     return h('span', { class: 'num', title: builds ? 'Builds: the week should add heat' : undefined }, `${before} → ${after}`, builds ? h('span', { class: 'good', 'aria-label': 'builds' }, ' ▲') : null);
   };
@@ -2840,7 +2918,7 @@ function fbPairings(pv: BookerView, ids: readonly string[], avail: ReadonlySet<s
   const shortcuts = h('div', { class: 'row fb-shortcuts', id: 'fb-shortcuts' }, h('span', { class: 'label' }, 'The booker\'s shortcuts'),
     blind() ? null : shortcut('best', 'Best match on paper', (st) => { st.sort = 'stars'; st.dir = -1; st.on = st.on.filter((k) => k !== 'fits'); }),
     shortcut('crowd', 'Most crowd interest', (st) => { st.sort = 'heat'; st.dir = -1; st.on = st.on.filter((k) => k !== 'fits'); }),
-    soonest !== null ? shortcut('fits', `Fits ${showWords(soonest)}`, (st) => { st.sort = 'heat'; st.dir = -1; st.on = [...st.on.filter((k) => k !== 'fits' && k !== 'new' && k !== 'running'), 'fits']; }) : null);
+    soonest !== null ? shortcut('fits', `Fits ${showWords(soonest)}`, (st) => { st.sort = 'heat'; st.dir = -1; st.on = [...st.on.filter((k) => k !== 'fits' && k !== 'new' && k !== 'past' && k !== 'running'), 'fits']; }) : null);
   const preview = (x: FbPairRow) => { feudBook = { pick: x.p.a, opp: x.p.b, tab: 'pairs', from: 'pairs' }; focusAfter = 'fb-preview-title'; render(); };
   return h('div', { class: 'stack fb-pairs-wrap' },
     shortcuts,
@@ -2849,19 +2927,24 @@ function fbPairings(pv: BookerView, ids: readonly string[], avail: ReadonlySet<s
       { key: 'name', label: 'Pairing', name: 'pairing', cls: 'fb-pair', sort: (x, y) => (pname(y) < pname(x) ? 1 : -1), cell: (x) => h('span', { class: 'row fb-pair-cell', style: 'gap: 8px; flex-wrap: nowrap' }, pairFaces(x.p.a, x.p.b, 24),
         h('span', { class: 'stack', style: 'gap: 1px' },
           h('span', { class: 'row', style: 'gap: 6px' }, h('b', {}, `${nameOf(x.p.a)} vs ${nameOf(x.p.b)}`), x.tags.map((t) => h('span', { class: 'badge' }, t))),
+          pastWords(x.p) ? h('span', { class: 'fb-past', id: `fb-past-${x.p.a}-${x.p.b}` }, ic('clock', 12), pastWords(x.p)) : null,
           h('span', { class: 'note' }, [[pv.roster.find((r) => r.id === x.p.a)?.alignment, pv.roster.find((r) => r.id === x.p.b)?.alignment].filter(Boolean).join(' vs '), `${styleShort(x.p.a)} vs ${styleShort(x.p.b)}`].join(' · ')),
           x.busy.length ? h('span', { class: 'warn-line fb-busy' }, ic('alert', 12), x.busy.join('; ')) : null)) },
       ...(blind() ? [] : [{ key: 'stars', label: 'Opening match', name: 'opening match', title: 'The booker\'s forecast for one match in the main event of this week\'s loop, at his length', cls: 'r num fb-stars', sort: (x: FbPairRow, y: FbPairRow) => (x.p.f?.stars.mid ?? -1) - (y.p.f?.stars.mid ?? -1),
         cell: (x: FbPairRow) => (x.p.f ? h('span', { class: 'stack', style: 'gap: 0' }, starRange(x.p.f), h('span', { class: 'note' }, `${x.p.minutes} min`)) : '—') }]),
       { key: 'heat', label: blind() ? 'Heat' : 'Opening heat', name: 'opening heat', title: blind() ? 'A running feud\'s heat, by the booker\'s grade' : 'The feud\'s heat now, and after one week of the opening match on the loop', cls: 'r fb-heat', sort: (x, y) => (blind() ? seen(x) - seen(y) : (x.p.hf?.after ?? -1) - (y.p.hf?.after ?? -1)), cell: heatCell },
-      { key: 'payoff', label: 'Payoff', name: 'payoff', cls: 'fb-payoff', title: 'The soonest big show it could be blown off at, if it is booked every week from this one', sort: (x, y) => (y.show ?? Infinity) - (x.show ?? Infinity),
-        cell: (x) => (x.show === null ? h('span', { class: 'note' }, 'No big show in reach') : h('span', { class: 'stack', style: 'gap: 0' }, h('span', { class: 'fb-show' }, Cap(showWords(x.show).replace(/^the week/, 'week'))), h('span', { class: 'note' }, `${dateShort(nightDate(x.show, 'Sat'))}, booked weekly`))) },
+      { key: 'payoff', label: common === null ? 'Payoff' : h('span', { class: 'stack fb-payoff-head', style: 'gap: 0' }, 'Payoff', h('span', { class: 'note', id: 'fb-payoff-common' }, `Most: ${showLine(common)}`)), name: 'payoff', cls: 'fb-payoff',
+        title: common === null ? 'The soonest big show it could be blown off at, if it is booked every week from this one' : `Most pairings could be blown off at ${showWords(common)} if booked every week from this one; a row names its own show only when it differs`, sort: (x, y) => (y.show ?? Infinity) - (x.show ?? Infinity),
+        cell: (x) => (x.show === null ? h('span', { class: 'warn-line fb-differs' }, 'No big show in reach')
+          : common !== null && x.show === common ? h('span', { class: 'note fb-same' }, 'Same')
+          : h('span', { class: `stack${common !== null ? ' fb-differs' : ''}`, style: 'gap: 0' }, h('span', { class: 'fb-show' }, common !== null ? `${x.show < common ? 'Sooner' : 'Later'}: ${Cap(showWords(x.show).replace(/^the week/, 'week'))}` : Cap(showWords(x.show).replace(/^the week/, 'week'))), h('span', { class: 'note' }, `${dateShort(nightDate(x.show, 'Sat'))}, booked weekly`))) },
       { key: 'read', label: 'Booker\'s read', cls: 'fb-read', cell: (x) => h('span', { class: 'note', title: readText(pairRead(pv, x.p)) }, `${fbReason(pv, x.p, { stars: rankOf(byStars, x.p), heat: rankOf(byHeat, x.p) })}.`) },
     ], {
-      sort: blind() ? 'heat' : 'stars', caption: 'Every pairing the roster can make', empty: 'No pairing matches.', page: FB_PAIRS_SHOWN, defaultOn: ['new'],
+      sort: blind() ? 'heat' : 'stars', caption: 'Every pairing the roster can make', empty: 'No pairing matches.', page: FB_PAIRS_SHOWN, defaultOn: ['new', 'past'],
       search: (x) => `${nameOf(x.p.a)} ${nameOf(x.p.b)}`,
       filters: [
-        { key: 'new', label: 'New pairs', group: 'kind', test: (x) => x.p.weeks === null },
+        { key: 'new', label: 'New pairs', group: 'kind', test: (x) => x.p.weeks === null && !pastPair(x.p) },
+        { key: 'past', label: 'Restarts and rematches', group: 'kind', test: (x) => pastPair(x.p) },
         { key: 'running', label: 'Running feuds', group: 'kind', test: (x) => x.p.weeks !== null },
         { key: 'free', label: 'Both available', test: (x) => x.free },
         ...(soonest !== null ? [{ key: 'fits', label: `Ready for ${showWords(soonest)}`, test: (x: FbPairRow) => x.show === soonest }] : []),
@@ -3905,28 +3988,17 @@ const ledgerSection = (id: string, title: string, aside: Child, ...body: Child[]
   h('section', { class: 'ledger-sec', id, 'aria-labelledby': `${id}-title` },
     h('div', { class: 'ledger-sec-head' }, h('h3', { id: `${id}-title`, tabindex: '-1' }, title), aside), ...body);
 /**
- * The circuit's returns for the towns the Books were opened for (I207, I208): one line saying what the figures say
- * together (against the office's forecast, at what price, and against each town's visit before), then one table, a
- * row a town at its last visit; a town with earlier visits opens them under its row.
+ * The circuit's returns for the towns the Books were opened for (I207, I208): one lead observation, then one table, a
+ * row a town at its last visit; a town with earlier visits opens them under its row. The lead (the review after I218)
+ * says the one thing worth reading first and leaves the rest to the table: the biggest move on the visit before (the
+ * towns that share it, at what price), else how the houses met the office's forecast, then the lightest house.
  */
 function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement | null {
   const per = towns.map((t) => ({ t, visits: townVisits(t) })).filter((x) => x.visits.length);
   if (!per.length) return null;
   const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
   const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! }));
-  const prices = new Set(latest.map((v) => visitPrice(v.r, v.n)));
-  const at = prices.size === 1 ? ` at ${price([...prices][0]!)}` : '';
-  // What the figures say together, without claiming a cause (I208).
-  const WORD = { below: 'below forecast', as: 'as forecast', above: 'above forecast' } as const;
-  const groups = (['below', 'as', 'above'] as const).map((k) => ({ k, ts: latest.filter((v) => townVerdict(v.r, v.t, v.n) === k).map((v) => v.t) })).filter((x) => x.ts.length);
-  const said = forecasts && groups.length
-    ? `${groups.map((x) => `${listNames(x.ts)} ${x.ts.length > 2 ? 'all ' : x.ts.length === 2 ? 'both ' : ''}drew ${WORD[x.k]}`).join('; ')}${at}.`
-    : `${listNames(latest.map((v) => `${v.t} ${fullPct(v.n)}%`))} full${at}.`;
-  const before = per.filter((x) => x.visits.length > 1).map((x) => {
-    const [a, b] = x.visits as [typeof x.visits[number], typeof x.visits[number]];
-    const pa = visitPrice(a.r, a.n), pb = visitPrice(b.r, b.n);
-    return `${x.t} ${fullPct(b.n)}% → ${fullPct(a.n)}%${pa !== pb ? ` (${price(pb)} → ${price(pa)})` : ''}`;
-  });
+  const said = circuitLead(per, latest, forecasts);
   // One main event over every night shown is said once, under the table; otherwise each row names its own.
   const mainOf = (n: WeekReport['nights'][number]) => { const m = n.matches.find((x) => x.slot === 'main'); return m ? `${m.a} vs ${m.b}` : ''; };
   const mains = latest.map((v) => mainOf(v.n));
@@ -3947,7 +4019,7 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
   const history = per.some((x) => x.visits.length > 1);
   const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
   return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
-    h('p', { class: 'ledger-said', id: 'books-visits-said' }, said, before.length ? ` Against the visit before: ${listNames(before)}.` : ''),
+    h('p', { class: 'ledger-said', id: 'books-visits-said' }, said),
     h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
       h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', { class: 'r' }, 'Paid / capacity'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, shared ? null : h('th', {}, 'Main event')),
       per.flatMap(({ t, visits }) => {
@@ -3959,6 +4031,45 @@ function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement 
       }))),
     h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
       `Open a night for its card${history ? '; a town with earlier visits opens its history' : ''}.`));
+}
+type TownVisit = { r: WeekReport; n: WeekReport['nights'][number] };
+/**
+ * The Circuit returns' lead (the review after I218), without claiming a cause (I208): "Cedar Falls and Lone Pine each
+ * gained 12 percentage points at $2.25. Lone Pine still drew the lightest house." The first sentence is the biggest move
+ * on the visit before, shared by the towns that made it; with no visit before, how the houses met the office's forecast
+ * (the misses first), or the fullest house. The second names the lightest house when more than one town is shown.
+ */
+function circuitLead(per: ReadonlyArray<{ t: string; visits: readonly TownVisit[] }>, latest: ReadonlyArray<{ t: string } & TownVisit>, forecasts: boolean): string {
+  const at = (vs: ReadonlyArray<TownVisit>) => { const ps = new Set(vs.map((v) => visitPrice(v.r, v.n))); return ps.size === 1 ? ` at ${price([...ps][0]!)}` : ''; };
+  const each = (n: number) => (n > 1 ? 'each ' : '');
+  const pts = (d: number) => `${Math.abs(d)} percentage point${Math.abs(d) === 1 ? '' : 's'}`;
+  if (latest.every((v) => v.n.attendance >= v.n.capacity)) return `${latest.length > 1 ? 'Every town' : latest[0]!.t} sold out${at(latest)}.`;
+  const moves = per.filter((x) => x.visits.length > 1).map((x) => ({ t: x.t, now: x.visits[0]!, was: x.visits[1]!, d: fullPct(x.visits[0]!.n) - fullPct(x.visits[1]!.n) }));
+  let lead: string, leaders: string[] = [], rose = false;
+  const big = moves.length ? Math.max(...moves.map((m) => Math.abs(m.d))) : 0;
+  if (moves.length && big > 0) {
+    // The biggest move, with every town that made the same one (gains first when a gain and a loss are as big).
+    const up = moves.filter((m) => m.d === big), down = moves.filter((m) => m.d === -big), ms = up.length ? up : down;
+    leaders = ms.map((m) => m.t); rose = up.length > 0;
+    const was = new Set(ms.map((m) => visitPrice(m.was.r, m.was.n))), now = ms.map((m) => m.now);
+    const priceMove = was.size === 1 && at(now) && [...was][0] !== visitPrice(now[0]!.r, now[0]!.n) ? ` as the ticket went from ${price([...was][0]!)} to ${price(visitPrice(now[0]!.r, now[0]!.n))}` : at(now);
+    lead = `${listNames(leaders)} ${each(ms.length)}${rose ? 'gained' : 'lost'} ${pts(big)} on the visit before${priceMove}.`;
+  } else if (moves.length) {
+    lead = `${moves.length === latest.length && latest.length > 1 ? 'Every town' : listNames(moves.map((m) => m.t))} drew the same house as the visit before${at(latest)}.`;
+  } else if (forecasts) {
+    const off = (['below', 'above'] as const).map((k) => ({ k, ts: latest.filter((v) => townVerdict(v.r, v.t, v.n) === k) })).find((x) => x.ts.length);
+    if (off) { leaders = off.ts.map((v) => v.t); lead = `${listNames(leaders)} ${off.ts.length > 1 ? (off.ts.length === 2 ? 'both ' : 'all ') : ''}drew ${off.k} the office's forecast${at(off.ts)}.`; }
+    else lead = `${latest.length > 1 ? 'Every town' : latest[0]!.t} drew as the office forecast${at(latest)}.`;
+  } else {
+    const top = [...latest].sort((x, y) => fullPct(y.n) - fullPct(x.n))[0]!;
+    leaders = [top.t];
+    lead = `${top.t} drew the fullest house, ${fullPct(top.n)}% full${at([top])}.`;
+  }
+  if (latest.length < 2) return lead;
+  const light = [...latest].sort((x, y) => x.n.attendance / x.n.capacity - y.n.attendance / y.n.capacity)[0]!;
+  if (light.n.attendance >= light.n.capacity) return lead;
+  const still = leaders.includes(light.t) && rose && leaders.length > 0;
+  return `${lead} ${light.t} ${still ? 'still drew' : 'drew'} the lightest house${still ? '' : `, ${fullPct(light.n)}% full`}.`;
 }
 function booksFile(): HTMLElement {
   const g = game!;
@@ -3975,7 +4086,8 @@ function booksFile(): HTMLElement {
   // One open ledger (I208): the promotion and the week at its head, the cash first, then the sections under rules.
   const head = h('header', { class: 'ledger-head' },
     h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? 'Harbor City Wrestling'), h('h2', { class: 'ledger-title' }, 'The Books')),
-    h('p', { class: 'ledger-week' }, h('span', {}, `Week ${calendarWeek(last.week).weekOfYear}`), h('span', {}, weekSpan(last.week))));
+    // The ledger is dated by the week its accounts close on, while the game's header shows the week being played (the review after I218).
+    h('p', { class: 'ledger-week', id: 'ledger-week' }, h('span', { class: 'label' }, 'Last closed week'), h('span', {}, `Week ${calendarWeek(last.week).weekOfYear}`), h('span', {}, weekSpan(last.week))));
   const behind = scorecard() ? 'where you opened' : 'where you took over';
   const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
     h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
