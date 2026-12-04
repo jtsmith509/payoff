@@ -11,7 +11,7 @@
 :root {
   --bg: #f3f1ec; --surface: #fcfbf8; --sunken: #ebe8e1; --ink: #1c1f26; --ink-2: #3f4450; --muted: #676c79; --line: #e0dcd3; --line-2: #c8c2b6;
   --accent: #9a4a31; --accent-ink: #fff; --accent-soft: #f0e2da; --accent-text: #8a3f28;
-  --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: #b07900; --star: #7a5a0c;
+  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: #b07900; --star: #7a5a0c;
   --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -26,7 +26,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
   --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: #ddb05a; --star: #e0ba5f;
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: #ddb05a; --star: #e0ba5f;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
@@ -36,7 +36,7 @@
 :root[data-theme="dark"] {
   --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
   --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: #ddb05a; --star: #e0ba5f;
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: #ddb05a; --star: #e0ba5f;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
@@ -623,7 +623,25 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .fresh.fresh-ok { background: var(--ok-bg); color: var(--ok); }
 .feud-bars { gap: 10px; flex-wrap: wrap; align-items: center; margin: 2px 0; }
 #open-feuds-board, #open-roster-board { justify-self: start; margin-bottom: 6px; }
-.books-summary { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line-2); }
+/* The Books (layout pass): figures first, then each part in its own titled box. */
+.books { display: grid; gap: 16px; }
+.book-figures { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.figure-tile { display: grid; gap: 2px; align-content: start; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); min-width: 0; }
+.figure-tile .label { font-size: 12px; }
+.figure-value { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 1.05; letter-spacing: .01em; overflow-wrap: anywhere; }
+.figure-tile.up .figure-value { color: var(--ok); } .figure-tile.down .figure-value { color: var(--bad); }
+.book-panel { display: grid; gap: 12px; padding: 14px 16px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); min-width: 0; }
+.book-panel-head { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: .03em; padding-bottom: 8px; border-bottom: 2px solid var(--line-2); }
+.book-panel-head svg { color: var(--accent-text); }
+.book-panel h3:not(.book-panel-head) { font-size: 14px; color: var(--ink-2); }
+.books-weeks { max-width: 720px; }
+.books-weeks td.up { color: var(--ok); } .books-weeks td.down { color: var(--bad); }
+.books-weeks td.num { white-space: nowrap; }
+@media (max-width: 640px) { .book-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .figure-tile { padding: 10px 12px; } .figure-value { font-size: 22px; } .book-panel { padding: 12px 12px 14px; } }
+.book-panel #payroll-table, .book-panel #lineage-table { max-width: 720px; }
+.lineage-now { margin: 0; font-weight: 600; }
+.fold-note summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.fold-note p { margin: 4px 0 0; }
 .item.flash { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 /* ---- period styling where it has a purpose: memos, clippings, calls ---- */
@@ -770,15 +788,16 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .occ-table table { margin-top: 4px; }
 .occ-table td:nth-child(n+2) { white-space: nowrap; }
 .tc-svg svg { width: 100%; height: auto; display: block; overflow: visible; }
-.tc-bar { fill: var(--accent); }
+.tc-bar { fill: var(--chart-money); }
 .tc-bar:hover { fill-opacity: .8; }
-.tc-cell { fill: var(--accent); }
+.tone-crowd .tc-bar, .tc-cell { fill: var(--chart-crowd); }
+.tone-net .tc-bar { fill: var(--ok); } .tone-net .tc-bar.neg { fill: var(--bad); }
 .tc-cell:hover { stroke: var(--ink); stroke-width: 1; }
 .tc-base { stroke: var(--line-2); stroke-width: 1; }
 .tc-tick { font-size: 9.5px; fill: var(--muted); font-family: var(--body); }
 .tc-value { font-size: 10px; fill: var(--ink-2); font-weight: 600; font-family: var(--body); }
 .tc-scale { display: flex; align-items: center; gap: 6px; font-size: 11px; }
-.tc-ramp { flex: 0 0 90px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent), var(--accent)); }
+.tc-ramp { flex: 0 0 90px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--chart-crowd) 10%, transparent), var(--chart-crowd)); }
 /* Closing the loop (D133 L3) */
 .decision-lines { margin: 4px 0 0; display: grid; gap: 2px; font-size: 14px; }
 .season-plans ul { margin: 4px 0 0; display: grid; gap: 3px; }
