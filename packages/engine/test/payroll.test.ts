@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterProblem, marketOf, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
-  officeDraft, ownerPolicy, DIVISION_DEPTH, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
-  type Decision, type Division, type Economy, type OwnerView, type RenewalSituation, type TickResult, type WeekAnswers, type World,
+  officeDraft, ownerPolicy, raisePolicy, RAISE_CLEAR_WEEKS, DIVISION_DEPTH, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
+  type Decision, type Division, type Economy, type OwnerView, type RenewalSituation, type SimHooks, type TickResult, type WeekAnswers, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -16,11 +16,13 @@ const t = PAYROLL[1];
 const E1: Economy = { version: 1 };
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 
-function play(w: World, weeks: number): { world: World; results: TickResult[] } {
+function play(w: World, weeks: number, hooks: SimHooks = DEFAULT_HOOKS): { world: World; results: TickResult[] } {
   const results: TickResult[] = [];
-  for (let i = 0; i < weeks && w.status === 'running'; i++) { const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS }); results.push(r); w = r.world; }
+  for (let i = 0; i < weeks && w.status === 'running'; i++) { const r = tick(w, { constants: c, hooks }); results.push(r); w = r.world; }
   return { world: w, results };
 }
+/** The AI owner without his raises (D163): an owner who leaves stale deals alone, to watch underpay run its course. */
+const NO_RAISES: SimHooks = { ...DEFAULT_HOOKS, ownerDecisions: (input) => { const { raises: _r, ...rest } = DEFAULT_HOOKS.ownerDecisions(input); return rest; } };
 
 const legacy = generateWorld(id(4), c);
 const deals = generateWorld(id(4), c, { economy: E1 });
@@ -155,7 +157,8 @@ describe('a week under economy 1', () => {
     }
   });
   it('settles every due deal in its week, at the start, once: renewed for a new term, or not renewed and gone next week', () => {
-    const deals = year.results.flatMap((r) => r.events.filter((e) => e.type === 'deal' && e.payload.kind !== 'signed' && e.payload.kind !== 'ending'));
+    // Raises mid-term (D163) re-sign a deal before it ends; they're tested below.
+    const deals = year.results.flatMap((r) => r.events.filter((e) => e.type === 'deal' && e.payload.kind !== 'signed' && e.payload.kind !== 'ending' && e.payload.how !== 'raised'));
     expect(deals.length).toBeGreaterThan(5);
     for (const e of deals) {
       expect(e.phase).toBe('start_of_week');
@@ -414,7 +417,7 @@ describe('underpay (D157; step 3)', () => {
   });
   it('a wrestler paid well under his worth counts the weeks, then loses loyalty that a fairly paid one does not', () => {
     const base = play(deals, 20).world;
-    const short = play(cut(base, 0.5), 14).world, fair = play(base, 14).world;
+    const short = play(cut(base, 0.5), 14, NO_RAISES).world, fair = play(base, 14, NO_RAISES).world;
     const roster = short.promotion!.roster.filter((x) => fair.promotion!.roster.includes(x) && short.wrestlers[x]!.deal && fair.wrestlers[x]!.deal);
     expect(roster.some((x) => (short.wrestlers[x]!.weeksShort ?? 0) > t.UNDERPAY_GRACE)).toBe(true);
     expect(roster.some((x) => (short.wrestlers[x]!.payPull ?? 0) > 0)).toBe(true);
@@ -440,5 +443,60 @@ describe('underpay (D157; step 3)', () => {
     for (const j of jumps) { expect(typeof j.office).toBe('string'); expect(typeof j.promoter).toBe('string'); }
     const old = play(legacy, 60).world;
     for (const x of Object.values(old.wrestlers)) { expect(x.weeksShort).toBeUndefined(); expect(x.payPull).toBeUndefined(); expect(x.jumpedTo).toBeUndefined(); }
+  });
+});
+
+describe('raises mid-term (D163)', () => {
+  /** Every deal cut to 60% of its guarantee, and one wrestler's deal with most of its term left, short for 12 weeks. */
+  const shortWorld = (): { w: World; who: string } => {
+    const w0 = structuredClone(deals) as World;
+    for (const k of Object.keys(w0.wrestlers)) {
+      const x = w0.wrestlers[k] as { deal?: { guarantee: number } };
+      if (x.deal) x.deal = { ...x.deal, guarantee: Math.max(1500, Math.round((x.deal.guarantee * 0.6) / 100) * 100) };
+    }
+    const who = w0.promotion!.roster.filter((x) => w0.wrestlers[x]!.status === 'active').sort()[0]!;
+    const x = w0.wrestlers[who] as { deal?: { endsWeek: number }; weeksShort?: number };
+    x.deal = { ...x.deal!, endsWeek: w0.week + 30 };
+    x.weeksShort = 12;
+    return { w: w0, who };
+  };
+  const raise = (w: World, ids: string[]) => playWeek(w, (d) => (d.kind === 'owner' ? { owner: { ...d.proposal, raises: ids } } : null));
+  it('re-signs him at his worth for a new term, clears his weeks short, and the booker\'s memo says so', () => {
+    const { w, who } = shortWorld();
+    const from = w.wrestlers[who]!.deal!;
+    const { result } = raise(w, [who]);
+    const after = result.world.wrestlers[who]!;
+    const week = w.week + 1;
+    expect(after.deal!.guarantee).toBeGreaterThan(from.guarantee);
+    expect(after.deal!.key).toBe(`${who}/${nextSigning(from)}`);
+    expect(after.deal!.signedWeek).toBe(week);
+    expect(after.deal!.endsWeek).toBe(week + t.TERM);
+    expect(after.weeksShort).toBeUndefined();
+    const e = result.events.find((x) => x.type === 'deal' && x.payload.how === 'raised')!;
+    expect(e.payload).toMatchObject({ kind: 'renewed', from: from.guarantee, guarantee: after.deal!.guarantee });
+    // He is paid the new guarantee this week.
+    expect(result.ledger.find((x) => x.account === 'guarantee' && x.party === who)!.amount).toBe(-after.deal!.guarantee);
+  });
+  it('turns away a raise that isn\'t one, one for a deal about to end, one twice over, and one without deals', () => {
+    const { w, who } = shortWorld();
+    expect(() => raise(deals, [deals.promotion!.roster.slice().sort()[0]!])).toThrow(/at or above his worth/);
+    const soon = structuredClone(w) as World;
+    (soon.wrestlers[who] as { deal?: { endsWeek: number } }).deal = { ...soon.wrestlers[who]!.deal!, endsWeek: w.week + 1 + RAISE_CLEAR_WEEKS };
+    expect(() => raise(soon, [who])).toThrow(/renewal instead/);
+    expect(() => raise(w, [who, who])).toThrow(/same wrestler twice/);
+    expect(() => raise(legacy, [legacy.promotion!.roster[0]!])).toThrow(/personal deals/);
+  });
+  it('the AI owner raises a sore wrestler it can afford, sorest first, and never one whose deal is about to end or within grace', () => {
+    const roster = Array.from({ length: 12 }, (_, i) => ({ id: `W${i}`, starPower: 100 + i * 50, status: 'active' as const, est: { physicality: 50, storytelling: 50, persona: 50 },
+      deal: { guarantee: cents(5000), points: 1.5, endsWeek: 60, worth: cents(5000), weeksShort: 0 } }));
+    roster[3] = { ...roster[3]!, deal: { ...roster[3]!.deal, worth: cents(9000), weeksShort: 12 } };
+    roster[4] = { ...roster[4]!, deal: { ...roster[4]!.deal, worth: cents(9000), weeksShort: 3 } };
+    roster[5] = { ...roster[5]!, deal: { ...roster[5]!.deal, worth: cents(9000), weeksShort: 12, endsWeek: 22 } };
+    roster[6] = { ...roster[6]!, deal: { ...roster[6]!.deal, worth: cents(12000), weeksShort: 10 } };
+    const history = Array.from({ length: 4 }, (_, k) => syntheticWeek(16 + k, cents(150), { outflow: 1_000_000, net: 50_000, pay: Object.fromEntries(roster.map((r) => [r.id, 20_000])) }));
+    const v = { calendar: calendarWeek(20), cash: cents(10_000_000), ticketPrice: cents(150), archetype: 'showman', owner: {} as never, payoffPct: 0.3, roster, pool: [], history } as unknown as OwnerView;
+    expect(raisePolicy(v, t)).toEqual(['W3', 'W6']);
+    expect(raisePolicy(v, { ...t, AI_AFFORD_SHARE: 0 } as unknown as typeof t)).toEqual([]);
+    expect(raisePolicy(v, t, 'W3')).toEqual(['W6']);
   });
 });

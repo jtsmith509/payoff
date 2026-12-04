@@ -274,7 +274,7 @@ describe('the Books\' payroll per paid week, and the year\'s deals (calibration 
     expect(p.nights).toBeGreaterThan(0);
     expect(p.countedGuarantees).toBe(p.guarantees);
     const renewals = (p.deals ?? []).filter((d) => d.from !== undefined);
-    expect(renewals.length).toBe(p.renewed + p.countered);
+    expect(renewals.length).toBe(p.renewed + p.countered + (p.raised ?? 0));
     expect(validFacts(facts)).toBe(true);
     // A year saved before these were kept still validates.
     const { paid: _a, nights: _b, counted: _c, countedGuarantees: _d, countedPayoffs: _e, deals: _f, ...old } = p;

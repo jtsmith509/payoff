@@ -97,6 +97,7 @@ export function recordWeek(facts: YearFacts | undefined, rep: WeekReport): YearF
     // Calibration round 2 (D160): per-week figures and the year's deals, counted only from weeks that recorded them.
     if (rep.payroll.paid !== undefined) { p.paid = (p.paid ?? 0) + rep.payroll.paid; p.nights = (p.nights ?? 0) + (rep.payroll.nights ?? 0); p.counted = (p.counted ?? 0) + 1; p.countedGuarantees = (p.countedGuarantees ?? 0) + rep.payroll.guarantees; p.countedPayoffs = (p.countedPayoffs ?? 0) + rep.payroll.payoffs; }
     if (rep.payroll.deals?.length) (p.deals ??= []).push(...rep.payroll.deals);
+    if (rep.payroll.raised) p.raised = (p.raised ?? 0) + rep.payroll.raised;
   }
   return f;
 }
@@ -128,7 +129,7 @@ const isStr = (x: unknown): x is string => typeof x === 'string';
 const matchOk = (m: unknown) => m === null || (isObj(m) && isNum(m.week) && isStr(m.a) && isStr(m.b) && (m.winner === null || isStr(m.winner)) && isStr(m.finish) && isNum(m.official) && typeof m.blowoff === 'boolean');
 /** A week's or a year's payroll, kept only if whole. */
 export const payrollOk = (p: unknown, year = false): boolean => isObj(p) && ['guarantees', 'payoffs', 'renewed', 'countered', 'refused', 'letGo', ...(year ? ['weeks'] : [])].every((k) => isNum(p[k])) && Array.isArray(p.jumped) && p.jumped.every(isStr)
-  && ['paid', 'nights', 'counted', 'countedGuarantees', 'countedPayoffs'].every((k) => p[k] === undefined || isNum(p[k]))
+  && ['paid', 'nights', 'raised', 'counted', 'countedGuarantees', 'countedPayoffs'].every((k) => p[k] === undefined || isNum(p[k]))
   && (p.deals === undefined || (Array.isArray(p.deals) && p.deals.every((d) => isObj(d) && isStr(d.name) && isNum(d.to) && (d.from === undefined || isNum(d.from)))));
 /** A save's year facts, kept only if whole. */
 export function validFacts(x: unknown): x is YearFacts {

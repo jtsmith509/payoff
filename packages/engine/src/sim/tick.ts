@@ -5,7 +5,7 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { counterDraw, counterChance, counterGap, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
-import { renewalPolicy } from '../ai/owner';
+import { RAISE_CLEAR_WEEKS, renewalPolicy } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
@@ -607,6 +607,22 @@ export function tick(world: World, ctx: TickContext): TickResult {
     w(id).alignment = to;
     w(id).turnedWeek = cal.week;
     emit('turn', null, [ownerId, id], { wrestlerId: id, from, to });
+  }
+  // Raises mid-term (D163), economy 1 only: re-signed at his worth now for a new term, his weeks short cleared. The
+  // grievance already taken from his loyalty fades as it does; the raise stops the pull.
+  const raises = decisions.raises ?? [];
+  if (raises.length && !payroll) throw new DecisionRejected('owner', 'owner', 'tick: raises need personal deals');
+  if (new Set(raises).size !== raises.length) throw new DecisionRejected('owner', 'owner', 'tick: the owner raised the same wrestler twice');
+  for (const id of raises) {
+    const x = wrestlers[id] ? w(id) : undefined;
+    if (!x || !roster.includes(id) || x.status !== 'active' || !x.deal || x.leaving) throw new DecisionRejected('owner', 'owner', `tick: the owner can't raise ${id}: not an active roster wrestler on a deal`);
+    if (x.deal.endsWeek <= cal.week + RAISE_CLEAR_WEEKS) throw new DecisionRejected('owner', 'owner', `tick: ${id}'s deal ends in week ${x.deal.endsWeek}; it comes up for renewal instead`);
+    const from = x.deal;
+    const ask = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll!.TERM, nextSigning(from), payroll!);
+    if (ask.guarantee <= from.guarantee) throw new DecisionRejected('owner', 'owner', `tick: ${id} is paid at or above his worth; a raise must pay more`);
+    x.deal = ask;
+    delete x.weeksShort;
+    emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'raised', key: from.key, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
   }
   // The December event budget (D98, D109) [override O103]: committed in the first build week, paid at once, at most the cash on hand.
   let eventBudget: EventBudget | null = promo0.eventBudget && promo0.eventBudget.year === cal.year ? promo0.eventBudget : null;

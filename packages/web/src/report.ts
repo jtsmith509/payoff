@@ -37,6 +37,8 @@ export interface WeekPayroll {
   guarantees: number; payoffs: number; renewed: number; countered: number; refused: number; letGo: number; jumped: string[];
   /** Calibration round 2 (D160), absent in older saves: wrestler-weeks paid a guarantee, and wrestler-nights paid a payoff. */
   paid?: number; nights?: number;
+  /** Raises mid-term (D163), absent in older saves. */
+  raised?: number;
   /** The deals signed: a renewal (the old guarantee beside the new) or a new signing, by name, in cents a week. */
   deals?: DealLine[];
 }
@@ -143,7 +145,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   const how = (h: string) => r.events.filter((e) => e.type === 'deal' && e.payload.how === h).length;
   const payroll: WeekPayroll | undefined = rec ? {
     guarantees: rec.guarantees ?? 0, payoffs: Object.values(rec.pay).reduce((a, x) => a + x, 0) - (rec.guarantees ?? 0),
-    renewed: how('accepted'), countered: how('countered'), refused: how('refused'), letGo: how('let_go'),
+    renewed: how('accepted'), countered: how('countered'), refused: how('refused'), letGo: how('let_go'), raised: how('raised'),
     jumped: r.events.filter((e) => e.type === 'departure' && e.payload.reason === 'jumped').map((e) => nameIn(after, e.participants[0]!)),
     paid: r.ledger.filter((e) => e.account === 'guarantee').length,
     nights: r.ledger.filter((e) => e.account === 'payoff').length,

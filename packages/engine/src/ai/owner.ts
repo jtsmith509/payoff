@@ -7,7 +7,7 @@ import { defineEntry } from '../registry/types';
 import { calendarWeek, type CalendarWeek } from '../sim/calendar';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
-import type { PayrollTable, RenewalAnswer, RenewalSituation } from '../econ/payroll';
+import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 
 /**
  * The M1a owner (spec §7.1): one transparent budget rule, a pure function of
@@ -35,6 +35,11 @@ export interface OwnerDecisions {
   readonly eventBudgetChange?: { readonly production: number; readonly promotion: number } | null;
   /** Wrestlers to turn this week, face to heel or heel to face (D128 H4) [override O108]. The AI owner never turns. */
   readonly turns?: readonly string[];
+  /**
+   * Raises mid-term (D163), economy 1 only: wrestlers to re-sign this week at their worth now, for a new term, their
+   * weeks short cleared. Each must be paid under his worth, on a deal that isn't ending within the heads-up weeks.
+   */
+  readonly raises?: readonly string[];
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {
@@ -183,8 +188,37 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   if (recent.length < 4) return { ticketPrice, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));
   const eventBudget = eventBudgetPolicy(view, buffer, c);
-  return { ...rosterMoves(view, c, ticketPrice, recent, buffer), ...(eventBudget ? { eventBudget } : {}) };
+  const moves = rosterMoves(view, c, ticketPrice, recent, buffer);
+  const raises = raisePolicy(view, PAYROLL[1], moves.release);
+  return { ...moves, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
 }
+
+/**
+ * The AI owner's raises (D163): a sore wrestler (short past the grace period) whose deal isn't ending soon gets a raise
+ * to his worth, the sorest first, while the projected pay stays inside AI_AFFORD_SHARE of recurring revenue. Under the
+ * legacy economy no one has a deal, so no one is raised.
+ */
+export function raisePolicy(view: OwnerView, t: PayrollTable, releasing: string | null = null): string[] {
+  const recent = view.history.slice(-4);
+  if (recent.length < 4) return [];
+  const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
+  if (!(revenue > 0)) return [];
+  let pay = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
+  const sore = view.roster.filter((r) => r.status === 'active' && r.deal && !r.leaving && r.id !== releasing && r.deal.weeksShort > t.UNDERPAY_GRACE
+    && r.deal.endsWeek > view.calendar.week + RAISE_CLEAR_WEEKS && r.deal.worth > r.deal.guarantee)
+    .sort((a, b) => b.deal!.worth / b.deal!.guarantee - a.deal!.worth / a.deal!.guarantee || (a.id < b.id ? -1 : 1));
+  const out: string[] = [];
+  for (const r of sore) {
+    const change = r.deal!.worth - r.deal!.guarantee;
+    if ((pay + change) / revenue > t.AI_AFFORD_SHARE) continue;
+    out.push(r.id);
+    pay += change;
+  }
+  return out.sort();
+}
+
+/** A raise is for a deal with more than this many weeks left: one ending sooner comes up for renewal instead (D163). */
+export const RAISE_CLEAR_WEEKS = 4;
 
 function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent: readonly WeekRecord[], buffer: number): OwnerDecisions {
   // While the sandbox's opening allowance lasts (D135), he looks only at prospects it can still pay for.

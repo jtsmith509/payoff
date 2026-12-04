@@ -442,6 +442,14 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D163. Stale deals: raises mid-term** (the designer, 2026-12-04, after calibration round 2's harness breakdown).
+
+**The finding.** With the Money Man signing fair renewals and Road opening on one stale contract, the pay harness splits the wrestlers paid under their worth: across 40 seeds over five years on personal deals, 11% of wrestler-weeks are below market but not yet sore, and 17.7% are sore, past the eight-week grace and losing loyalty. The cause is the year-long deal: a wrestler's Star Power and the market grow while his guarantee stays put, and nobody can do anything about it until the deal ends.
+
+**The designer chose:**
+- *Raise mid-term.* The owner can re-sign anyone at his worth from the Roster at any time: a new year-long deal at his ask, his weeks short cleared. The AI owner gives a sore wrestler a raise when it can afford one. The booker's heads-up points to it.
+- The threshold, the grace period and the pull stay as built.
+
 **D162. Records: the promotion's record book** (the designer, 2026-12-04, after a proposal for a Records page; the plan is `docs/RECORDS-PLAN.md`).
 
 **The proposal.** Each save gets a record book with This Season and All Time and three boards of five: Best Matches (by official rating), Biggest Crowds (by paid attendance, capacity beside it) and Peak Star Power (one entry per wrestler, kept after he leaves). Each entry opens the match, show or wrestler behind it. The boards are views over durable facts kept at the weekly commit: occurrence keys that survive repeat loop bouts, wrestler and town IDs kept in archived reports, a Star Power peak per wrestler per season, and a small versioned run record for comparing runs later. Older saves backfill what their reports hold and say where Star Power tracking starts; Road's AI weeks before the takeover stay out; a rebuilt save is labelled rebuilt.
@@ -3409,3 +3417,39 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *The harness's labels:* the opening-cost table names its per-seed bounds as the 10th and 90th percentiles and gives the full spread across seeds beside them.
 - *The Underpaid mark (P3)* opens on a tap: a fold with its why (weeks short, whether it is telling on his loyalty, his worth by level) in place of hover text.
 - *Tests:* a unit test that each candidate's opening pay is the drafted world's deal for two different rosters; browser check 74 types a counter and sends it with one click, with the cursor still in the field; browser check 80 (the draft's cost in both economies against week 1's payroll; the Underpaid fold on a phone). Check 79's computed-style reads now go through `window`, for lint.
+
+**I193. Calibration round 2, and raises mid-term (D160, D163).**
+- *The Money Man* signs an affordable renewal within a 25% raise (`AI_NEAR_RAISE`) instead of countering it: across 40 seeds over five years he now counters about a fifth of renewals, and the share refused or let go falls from about 7% to 2–3%.
+- *Road to December* opens with its contracts squared at the sale: everyone materially short is re-signed at his worth, except the renewal star, whose deal is left conspicuously stale (at most two-thirds of his worth, short for the full grace period).
+- *The harness* splits below market from sore, counts renewals by owner, and tracks Prestige before and after the first renewal wave, and weak against competent owners. That split showed 11% of wrestler-weeks below market and 17.7% sore, which led to D163.
+- *Raises mid-term (D163).* `OwnerDecisions.raises` re-signs a wrestler at his worth now, for a new year, and clears his weeks short. The engine turns away:
+  - a raise without personal deals;
+  - the same wrestler twice;
+  - anyone not active on a deal, or leaving;
+  - a deal ending within four weeks (`RAISE_CLEAR_WEEKS`), which comes up for renewal instead;
+  - an ask not above the current guarantee.
+
+  The booker's memo reads "has a new deal … up from $X. That settles what he's owed."
+- *The AI owner's raises* (`raisePolicy`) go to sore wrestlers, sorest first, while projected pay stays inside 60% of recurring revenue.
+- *The player's office* proposes no raises: a raise is the player's lever, so a delegated or played run keeps its deals, including Road's week-45 renewal, until the player raises someone.
+- *On the page:*
+  - a Raise button sits beside each wrestler marked Underpaid whose deal isn't ending soon, so the button reveals no more than the mark does. Its title gives the new terms by level;
+  - the raise goes in the Office's draft and in the bar's "Confirm commits" line;
+  - the Underpaid fold says to raise him at the Office;
+  - the Office's heads-up names the sorest such wrestler;
+  - the year review counts raises beside renewals;
+  - the Books' "Biggest raise" includes them.
+- *What raises did* (40 seeds, five years, economy 1, stock world):
+  - sore wrestler-weeks fall from 17.7% to 2.4%;
+  - jumps for money fall from 0.11 to 0.02 per 1,000 wrestler-weeks, and not-renewed exits from 0.57 to 0.25;
+  - leavers' median tenure rises from 66 to 79 weeks;
+  - folds are unchanged.
+
+  Owners close with somewhat less cash: weak stock owners about $150k against $192k, competent stock owners $342k against $397k. Competent sandbox owners close with more.
+- *The growth gate now misses* (1.45× against 1.5×) because raises lift the year-1 baseline (median guarantee 86–89 against 69–72); the year-5 guarantees are as high as before. The gate's baseline needs re-basing (open question for the designer).
+- *Tests:*
+  - three engine tests: a raise re-signs at worth, the raise rejections, and `raisePolicy`'s picks;
+  - the underpay test plays an owner without raises;
+  - the settlement test leaves raises out;
+  - the Books' renewal count includes raises;
+  - browser check 81: Road on deals, raise the stale star from the Roster, and after the week his deal is new, the mark is gone and the memo has come.

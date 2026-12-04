@@ -12,7 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
@@ -2356,7 +2356,7 @@ function yearPanel(): HTMLElement {
 /** A year's payroll in words (D157): the total and its guaranteed share. */
 const factPayroll = (p: YearFacts['payroll']) => (p ? `${dollars(p.guarantees + p.payoffs)}, ${dollars(p.guarantees)} of it guaranteed` : '—');
 /** A year's renewals: kept (signed or countered and taken) and lost (refused or let go). */
-const factRenewals = (p: YearFacts['payroll']) => (p ? `${p.renewed + p.countered} kept${p.countered ? ` (${p.countered} for less)` : ''}, ${p.refused + p.letGo} gone${p.refused ? ` (${p.refused} turned down a counter)` : ''}` : '—');
+const factRenewals = (p: YearFacts['payroll']) => (p ? `${p.renewed + p.countered} kept${p.countered ? ` (${p.countered} for less)` : ''}, ${p.refused + p.letGo} gone${p.refused ? ` (${p.refused} turned down a counter)` : ''}${p.raised ? `; ${p.raised} raised mid-deal` : ''}` : '—');
 const factJumped = (p: YearFacts['payroll']) => (p ? (p.jumped.length ? p.jumped.join(', ') : 'nobody') : '—');
 
 /** The Books' payroll (D157): this year beside last, guarantees and payoffs, renewals and jumps. */
@@ -2765,7 +2765,17 @@ function talentTurn(id: string): void {
 }
 const otherSide = (a: string | undefined) => (a === 'face' ? 'heel' : 'face');
 /** What the Office's draft does this week, in words: signing, release and turns. */
-const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : [])].join(' · ');
+const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : [])].join(' · ');
+/** Raise him to his worth this week, or take it back, in the Office's draft (D163). */
+function talentRaise(id: string): void {
+  const d = officeStep();
+  if (!d) return;
+  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  const raises = o.raises ?? [];
+  if (o.release === id && !raises.includes(id)) return; // he's being released: no raise
+  const next = raises.includes(id) ? raises.filter((x) => x !== id) : [...raises, id].sort();
+  setDraft('owner', { ...o, raises: next });
+}
 /** Sign or release from the Talent screen, into the Office's draft (one of each a week, as the office allows). */
 function talentPick(kind: 'hire' | 'release', id: string | null): void {
   const d = officeStep();
@@ -2825,7 +2835,7 @@ function talentScreen(): HTMLElement {
       { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
       ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
-      ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
+      ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
@@ -2885,6 +2895,23 @@ function turnButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLEleme
   return h('button', { class: on ? 'chip on' : 'chip', id: `turn-${r.id}`, 'aria-pressed': String(on), disabled: (!ok || releasing) && !on,
     title: releasing ? `${x.He}'s being released this week: take the release back to turn ${x.him} instead.` : ok ? `Push ${x.him} as a ${otherSide(r.alignment)} from this week.${away}` : `Turned in week ${wkNo(r.turnedWeek!)}; ${x.he} can turn again in ${((x, now) => (x.year > now.year ? `week ${x.weekOfYear} of next year` : `week ${x.weekOfYear}`))(calendarWeek(r.turnedWeek! + C.TURN_COOLDOWN_WEEKS), calendarWeek(week))}`,
     onclick: () => talentTurn(r.id) }, on ? 'Turning ✓' : `Turn ${otherSide(r.alignment)}`);
+}
+
+/**
+ * Whether he can be raised this week (D163): underpaid (the Roster's mark, so the button tells no more than the mark
+ * does), active, on a deal that isn't ending within the raise's clear weeks, and not already leaving.
+ */
+const canRaise = (r: OwnerRosterEntry, week: number) => r.status === 'active' && !!r.deal && !r.leaving && shortOf(r.deal) !== 'no'
+  && r.deal.endsWeek > week + RAISE_CLEAR_WEEKS && r.deal.worth > r.deal.guarantee;
+/** Raise him to his worth now, or take it back (D163): a new year-long deal at his ask, his grievance settled. */
+function raiseButton(r: OwnerRosterEntry, week: number, o: OwnerDraft): HTMLElement | null {
+  const on = o.raises?.includes(r.id) === true;
+  if (!on && !canRaise(r, week)) return null;
+  const x = pro(r.id), dl = r.deal!, releasing = o.release === r.id;
+  const terms = level() === 'easy' ? ` at about ${dollars(dl.worth)} a week, up from ${dollars(dl.guarantee)}` : level() === 'standard' ? ` at ${worthText(dl, r.id).replace(/^worth /, '')}, up from ${dollars(dl.guarantee)}` : ` at ${x.his} ask, up from ${dollars(dl.guarantee)}`;
+  return h('button', { class: on ? 'chip on' : 'chip', id: `raise-${r.id}`, 'aria-pressed': String(on), disabled: releasing && !on,
+    title: releasing ? `${x.He}'s being released this week: take the release back to raise ${x.him} instead.` : `Re-sign ${x.him} this week for a year${terms}. It settles what ${x.he}'s owed.`,
+    onclick: () => talentRaise(r.id) }, on ? 'Raising ✓' : 'Raise');
 }
 
 const CHANNEL_ICONS: Record<string, string> = { sports_page: 'newspaper', office_memo: 'memo', phone_call: 'phone' };
@@ -3551,6 +3578,11 @@ function officePriorities(): Priority[] {
     if (thin.length) out.push({ tier: 3, kind: 'thin', icon: 'alert', text: `${listNames([...new Set(thin)])} ${thin.length === 1 ? 'was' : 'were'} under a third full${atPrice ? ` at ${price(atPrice)}` : ''} last week.`,
       go: { id: 'priority-go', label: 'Open the Books', to: () => openFile('books') } });
   }
+  // A wrestler sore about his pay, whose deal isn't coming up soon: the raise is the fix (D163).
+  const sore = (v?.roster ?? []).filter((x) => x.deal && shortOf(x.deal) === 'sore' && canRaise(x, now))
+    .sort((x, y) => y.deal!.weeksShort - x.deal!.weeksShort || (x.id < y.id ? -1 : 1))[0];
+  if (sore) out.push({ tier: 3, kind: 'sore', icon: 'alert', text: `${nameOf(sore.id)} has been paid under ${pro(sore.id).his} worth for ${sore.deal!.weeksShort} weeks, and it's telling on ${pro(sore.id).his} loyalty: raise ${pro(sore.id).him} from the Roster.`,
+    go: { id: 'priority-go', label: 'Open Talent', to: () => { talentTab = 'roster'; openFile('roster'); } } });
   const stale = feudRows().rows.find((x) => x.fresh === 'stale' && x.status !== 'hold');
   if (stale) out.push({ tier: 3, kind: 'stale', icon: 'alert', text: `${nameOf(stale.a)} vs ${nameOf(stale.b)} is going stale: its heat is draining. End it at a big show.`,
     go: { id: 'priority-go', label: 'Open Feuds', to: () => openFile('feuds') } });
@@ -3727,7 +3759,7 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
   switch (d.kind) {
     case 'owner': {
       const o = v as OwnerDraft, init = ownerInit(d.proposal), budget = isEventBudgetWeek(d.view.calendar, C);
-      if (!o.turns?.length && !(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
+      if (!o.turns?.length && !o.raises?.length && !(o.prodChange ?? 0) && !(o.promoChange ?? 0) && o.price === init.price && o.hire === init.hire && o.release === init.release && (!budget || (Math.round(o.production) === init.production && Math.round(o.promotion) === init.promotion))) return null;
       return { valid: !ownerOver(d, o), apply: (a) => ({ ...a, owner: ownerDecisionOf(d, o) }) };
     }
     case 'cards': {
@@ -3959,7 +3991,7 @@ function decisionPanel(d: Decision): Child {
 
 // ---- the office ---------------------------------------------------------------------
 
-interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[] }
+interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[] }
 
 const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
@@ -3981,6 +4013,7 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
     ...(isEventBudgetWeek(d.view.calendar, C) ? { eventBudget: ownerTotal(o) > 0 ? { production: (Math.round(o.production) * 100) as Cents, promotion: (Math.round(o.promotion) * 100) as Cents } : null } : {}),
     ...(eventAdjustRates(d.view.calendar, C).raise > 0 && ((o.prodChange ?? 0) !== 0 || (o.promoChange ?? 0) !== 0) ? { eventBudgetChange: { production: Math.round(o.prodChange ?? 0) * 100, promotion: Math.round(o.promoChange ?? 0) * 100 } } : {}),
     ...(o.turns?.filter((t) => t !== o.release).length ? { turns: o.turns.filter((t) => t !== o.release) } : {}),
+    ...(o.raises?.filter((t) => t !== o.release).length ? { raises: o.raises.filter((t) => t !== o.release) } : {}),
   };
 }
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
@@ -4036,6 +4069,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     `tickets ${price(o.price)}${o.price !== v.ticketPrice ? ` (now ${price(v.ticketPrice)})` : ', unchanged'}`,
     o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null,
     o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
+    o.raises?.filter((id) => id !== o.release).length ? `raise ${listNames(o.raises.filter((id) => id !== o.release).map((id) => nameOf(id)))}` : null,
     budgetWeek ? `December budget ${dollars(ownerTotal(o) * 100)}` : (o.prodChange ?? 0) || (o.promoChange ?? 0) ? 'a change to the December budget' : null,
   ].filter(Boolean).join(' · ');
   const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, over()
@@ -5093,7 +5127,8 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
   // A fold, not hover text, so a tap opens the why on a phone (Codex P3).
-  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
+  const fix = r.status === 'active' && !r.leaving && dl.endsWeek > (game?.world.week ?? 0) + 1 + RAISE_CLEAR_WEEKS ? ` Raise ${x.him} at the Office to settle it.` : ' His deal comes up for renewal soon.';
+  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.${fix}`;
   const mark = sh === 'no' ? null : h('details', { class: 'short-mark', id: `short-${r.id}` },
     h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
