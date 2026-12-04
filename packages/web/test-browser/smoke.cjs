@@ -406,7 +406,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#plan-strip li:last-child button');
     const nights = await page.$$eval('#plan-nights tr', (rs) => rs.slice(1).map((r) => r.textContent));
     const map = !!(await page.$('#plan-detail .territory-map svg'));
-    check(/^Nov · wk 47 · now$/.test(weeks[0]) && /^Dec · wk 51/.test(weeks.at(-1)) && /Blowoff · Classic/.test(last) && nights.length === 1 && /^SatHarbor City/.test(nights[0]) && map,
+    check(/^Nov\. 22 · wk 47 · now$/.test(weeks[0]) && /^Dec\. 20 · wk 51/.test(weeks.at(-1)) && /Blowoff · Classic/.test(last) && nights.length === 1 && /^SatHarbor City/.test(nights[0]) && map,
       `week 47: the planner dates each week to the Classic and opens the blowoff's night beside the map (${weeks.join(' | ')}; ${nights[0]})`);
     const at47 = await viewText(page, 'feuds');
     check(/Harbor City Lamplight Classic · week 51/.test(at47) && /Booker: /.test(at47) && !/No read yet/.test(at47), 'week 47: the Feuds file leads with the Lamplight Classic\'s candidates and a plan for each feud');
@@ -622,7 +622,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#continue');
     await page.waitForSelector('#run-booker, #approve-run');
     const resumedFocus = await page.evaluate(() => document.activeElement?.id);
-    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40 · (At the Office|Office done|Cards approved) · Territory 2$/.test(cont.detail) && ['desk-title', 'bout-title'].includes(resumedFocus),
+    check(Number(startedAt) === 40 && /primary/.test(cont.primary) && !/primary/.test(cont.newGame) && /^Harbor City Wrestling · Road to December · Normal · Week 40, 1952 · (At the Office|Office done|Cards approved) · Territory 2$/.test(cont.detail) && ['desk-title', 'bout-title'].includes(resumedFocus),
       `${scheme}: Continue leads with the scenario, territory and week, and resumes the cards with focus on the heading (${JSON.stringify(cont)}, ${resumedFocus})`);
     await page.click('#to-menu');
     await page.click('#new-game');
@@ -5080,6 +5080,103 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#file-dialog[open]');
     const box = await page.$eval('#file-dialog', (d) => { const r = d.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), document.documentElement.scrollWidth]; });
     check(box[0] === 390 && box[1] === 844 && box[2] <= 390, `on a phone the talent file fills the screen (${box})`);
+    await ctx.close();
+  }
+
+  // 90. The Show File (I202): on November's big week the desk's bill opens the Show File on its heading, a proof of the
+  // wall poster (WRESTLING, the civil date, the hall, the card by size, admission and the bell, CARD SUBJECT TO CHANGE)
+  // and the same card as a handbill. A headliner changed late in the builder is the proof's main event and, once the
+  // week runs, the advertised bill kept with the save; the paper and the Books open the file with the box office and the
+  // Courier's clipping, and a substitute on the night shows as a change of bill.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 47);
+    const mast = await page.textContent('#mast-dates');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#view-bill');
+    const bookerMain = (await saved(page)).draft?.value?.big?.matches.at(-1)?.wrestlers ?? null;
+    await page.click('#view-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const proof = await page.evaluate(() => {
+      const q = (x) => document.querySelector(x)?.textContent ?? null;
+      return { focus: document.activeElement?.id, tab: q('#card-tab'), head: q('#dialog-title'), status: q('#sf-status'), word: q('.sf-word'), when: q('.sf-when'), where: q('.sf-where'),
+        main: q('#sf-main .sf-names'), foot: q('.sf-foot'), semi: !!document.querySelector('.sf-semi'), pressed: document.querySelector('#sf-poster-tab')?.getAttribute('aria-pressed') };
+    });
+    await page.click('#sf-handbill-tab');
+    const hand = await page.evaluate(() => ({ items: [...document.querySelectorAll('.sf-h-card li')].map((l) => l.textContent), poster: !!document.querySelector('#sf-poster'), focus: document.activeElement?.id }));
+    await page.click('#sf-poster-tab');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
+    await page.waitForTimeout(50);
+    const back = await page.evaluate(() => document.activeElement?.id);
+    check(/Nov\. 17–22, 1952/.test(mast) && proof.focus === 'dialog-title' && proof.tab === 'HCW · Show File' && /^Saturday night · Nov\. 22, 1952$/.test(proof.head) && /Proof/.test(proof.status)
+      && proof.word === 'Wrestling' && /^Saturday night · November 22$/.test(proof.when) && /Harbor City Memorial Hall/.test(proof.where) && /vs/.test(proof.main) && proof.semi && proof.pressed === 'true'
+      && /Admission \$\d+\.\d\d · Doors open 7:30 · First bout 8:30 P\.M\./.test(proof.foot) && /Card subject to change/.test(proof.foot)
+      && hand.items.length >= 4 && /^Main event/.test(hand.items[0]) && /^Opener/.test(hand.items.at(-1)) && !hand.poster && hand.focus === 'sf-handbill-tab' && back === 'view-bill' && errors.length === 0,
+      `the desk's bill opens the Show File: a proof of the wall poster and the same card as a handbill; Escape goes back to the bill (${JSON.stringify({ mast, proof, hand: hand.items.length, back })})`);
+    // The headliner changed late: another pairing booked as Saturday's main event, the booker finishing the card.
+    await openBig(page);
+    const pick = await page.$$eval('#matchups tbody tr button[id^="match-"]', (bs, was) => bs.map((b) => b.id).find((id) => !was || !was.every((w) => id.includes(w))) ?? bs[0].id, bookerMain);
+    await page.click('#' + pick);
+    await pickDetails(page);
+    await callFeud(page);
+    if (await page.$eval('#lock-bout', (x) => x.disabled)) { await page.click('#suggest-bout'); await callFeud(page); }
+    if (await page.$eval('#lock-bout', (x) => x.disabled)) throw new Error(`check 90: can't lock (${await page.textContent('#lock-why').catch(() => '')})`);
+    await page.click('#lock-bout');
+    await page.click('#view-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const partial = await page.evaluate(() => ({ main: document.querySelector('#sf-main .sf-names')?.textContent ?? '', bouts: document.querySelectorAll('.sf-semi, .sf-prelims li').length, tba: document.querySelector('#sf-tba')?.textContent ?? null }));
+    await page.click('#dialog-close');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card .bout');
+    const newMain = (await saved(page)).draft.value.big.matches.at(-1).wrestlers;
+    await page.click('#view-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const full = await page.textContent('#sf-main .sf-names');
+    await page.click('#dialog-close');
+    const names = await page.evaluate((ids) => ids.map((id) => document.querySelector(`[data-wrestler="${id}"]`)?.textContent ?? id), newMain);
+    check((partial.bouts > 0 || partial.tba === 'Supporting bouts to be announced') && partial.main.replace(/vs/, ' vs ') !== '' && names.every((n) => full.includes(n)) && (!bookerMain || bookerMain.join() !== newMain.join()),
+      `a headliner changed late is the proof's main event; with only the main event set it says the supporting bouts are to be announced (${JSON.stringify({ partial, full, names })})`);
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 120000 });
+    await page.click('#results-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const after = await page.evaluate(() => {
+      const q = (x) => document.querySelector(x)?.textContent ?? null;
+      return { status: q('#sf-status'), main: q('#sf-main .sf-names'), house: q('#sf-house td'), price: q('#sf-admission td'), gate: q('#sf-gate td'), last: q('#sf-last td'), record: q('#sf-record td'),
+        clip: q('.sf-clip-head'), date: q('.sf-clip-mast span'), changes: !!document.querySelector('#sf-changes') };
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(50);
+    const back2 = await page.evaluate(() => document.activeElement?.id);
+    const s = await saved(page);
+    const bill = s.bills?.find((b) => b.week === 47);
+    check(bill && bill.advertised && bill.date === '1952-11-22' && bill.bouts[0].ids.join() === newMain.join() && !/plannedWinner|finish|minutes|blowoff/.test(JSON.stringify(bill))
+      && /As advertised/.test(after.status) && names.every((n) => after.main.includes(n)) && /^[\d,]+ of 4,000 · \d+%$/.test(after.house) && /^\$\d\.\d\d$/.test(after.price) && /^\$[\d,]+$/.test(after.gate)
+      && /^(Mon|Tues|Wed|Thurs|Fri|Sat)\. \w+\.? \d+: [\d,]+ \((even|[+−][\d,]+)\)$/.test(after.last) && after.record && after.clip && after.date === 'Sunday, November 23, 1952' && !after.changes && back2 === 'results-bill' && errors.length === 0,
+      `the week keeps the bill as advertised, and the paper opens the file with the box office and the Courier's clipping (${JSON.stringify({ after, back2, bill: bill?.bouts?.[0] })})`);
+    // A substitute on the night: the bill as advertised named someone else in the main event.
+    await page.evaluate(() => { const k = 'payoff-road-to-december'; const x = JSON.parse(localStorage.getItem(k)); const b = x.bills.find((y) => y.week === 47); b.bouts[0].a = 'Billed Man'; b.bouts[0].ids = ['C9999', b.bouts[0].ids[1]]; localStorage.setItem(k, JSON.stringify(x)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#tab-books');
+    await page.click('#tab-books');
+    await page.click('#books-bill-47');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const change = await page.textContent('#sf-changes').catch(() => '');
+    const posterKept = await page.textContent('#sf-main .sf-names');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(50);
+    const back3 = await page.evaluate(() => document.activeElement?.id);
+    check(/Change of bill/.test(change) && /replaced Billed Man in the main event/.test(change) && /Billed Man/.test(posterKept) && back3 === 'books-bill-47',
+      `the Books open a week's Show File; a substitute on the night shows as a change of bill beside the bill as advertised (${change} | ${back3})`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#books-bill-47');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const box = await page.$eval('#file-dialog', (d) => { const r = d.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), d.scrollWidth <= d.clientWidth]; });
+    check(box[0] === 390 && box[1] === 844 && box[2], `on a phone the Show File fills the screen without a sideways scroll (${box})`);
     await ctx.close();
   }
 
