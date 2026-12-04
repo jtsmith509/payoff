@@ -4669,6 +4669,43 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await road.ctx.close();
   }
 
+  // 81. Raises mid-term (D163): on Road under personal deals the star opens on a stale deal, marked Underpaid,
+  // with a Raise beside him (and nobody else); Raise goes in the Office's draft and the bar's line; after the week his
+  // deal is new, the mark gone, and the booker's memo says so. The office proposes no raise of its own.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?pay');
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const bar0 = await page.textContent('#owner-commit-line');
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    const buttons = await page.$$eval('#view-roster [id^="raise-"]', (bs) => bs.map((b) => ({ id: b.id.replace(/^raise-/, ''), title: b.title, pressed: b.getAttribute('aria-pressed') })));
+    const who = buttons[0]?.id;
+    const before = who ? await page.$eval(`#short-${who}`, (d) => ({ badge: d.querySelector('summary').textContent, why: d.querySelector('p').textContent, deal: d.parentElement.querySelector('.num').textContent })) : null;
+    if (who) await page.click(`#raise-${who}`);
+    const pressed = who ? await page.getAttribute(`#raise-${who}`, 'aria-pressed') : null;
+    await toWeek(page);
+    const bar1 = await page.textContent('#owner-commit-line');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const inbox = await viewText(page, 'inbox');
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), deal: await page.$eval(`#raise-${who}, #release-${who}`, (b) => b.closest('tr').querySelector('.deal-cell .num').textContent) } : null;
+    const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
+    check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && /Raise .* at the Office/.test(before?.why ?? '')
+      && !/raise/.test(bar0) && pressed === 'true' && /raise /.test(bar1)
+      && /has a new deal: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
+      && after && !after.mark && !after.button && money(after.deal) > money(before.deal),
+      `Raise re-signs the stale star at his worth (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new deal[^.]*\./.exec(inbox)?.[0]})`);
+    check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

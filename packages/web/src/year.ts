@@ -44,7 +44,7 @@ export interface YearFacts {
    */
   growthTrue?: Record<string, [number, number]>;
   /** Personal deals (D157): the year's payroll (cents) and renewals, and who jumped for money; absent under the legacy economy. */
-  payroll?: WeekPayroll & { weeks: number };
+  payroll?: WeekPayroll & { weeks: number; counted?: number; countedGuarantees?: number; countedPayoffs?: number };
 }
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
 /** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
@@ -94,6 +94,10 @@ export function recordWeek(facts: YearFacts | undefined, rep: WeekReport): YearF
     p.guarantees += rep.payroll.guarantees; p.payoffs += rep.payroll.payoffs;
     p.renewed += rep.payroll.renewed; p.countered += rep.payroll.countered; p.refused += rep.payroll.refused; p.letGo += rep.payroll.letGo;
     p.jumped.push(...rep.payroll.jumped);
+    // Calibration round 2 (D160): per-week figures and the year's deals, counted only from weeks that recorded them.
+    if (rep.payroll.paid !== undefined) { p.paid = (p.paid ?? 0) + rep.payroll.paid; p.nights = (p.nights ?? 0) + (rep.payroll.nights ?? 0); p.counted = (p.counted ?? 0) + 1; p.countedGuarantees = (p.countedGuarantees ?? 0) + rep.payroll.guarantees; p.countedPayoffs = (p.countedPayoffs ?? 0) + rep.payroll.payoffs; }
+    if (rep.payroll.deals?.length) (p.deals ??= []).push(...rep.payroll.deals);
+    if (rep.payroll.raised) p.raised = (p.raised ?? 0) + rep.payroll.raised;
   }
   return f;
 }
@@ -124,7 +128,9 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const matchOk = (m: unknown) => m === null || (isObj(m) && isNum(m.week) && isStr(m.a) && isStr(m.b) && (m.winner === null || isStr(m.winner)) && isStr(m.finish) && isNum(m.official) && typeof m.blowoff === 'boolean');
 /** A week's or a year's payroll, kept only if whole. */
-export const payrollOk = (p: unknown, year = false): boolean => isObj(p) && ['guarantees', 'payoffs', 'renewed', 'countered', 'refused', 'letGo', ...(year ? ['weeks'] : [])].every((k) => isNum(p[k])) && Array.isArray(p.jumped) && p.jumped.every(isStr);
+export const payrollOk = (p: unknown, year = false): boolean => isObj(p) && ['guarantees', 'payoffs', 'renewed', 'countered', 'refused', 'letGo', ...(year ? ['weeks'] : [])].every((k) => isNum(p[k])) && Array.isArray(p.jumped) && p.jumped.every(isStr)
+  && ['paid', 'nights', 'raised', 'counted', 'countedGuarantees', 'countedPayoffs'].every((k) => p[k] === undefined || isNum(p[k]))
+  && (p.deals === undefined || (Array.isArray(p.deals) && p.deals.every((d) => isObj(d) && isStr(d.name) && isNum(d.to) && (d.from === undefined || isNum(d.from)))));
 /** A save's year facts, kept only if whole. */
 export function validFacts(x: unknown): x is YearFacts {
   if (!isObj(x)) return false;

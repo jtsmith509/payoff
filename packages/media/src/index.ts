@@ -127,6 +127,8 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
       if (c.kind === 'renewed') {
         return memo(`Re: ${who}'s deal`, c.how === 'countered'
           ? `${who} took your offer: ${usd(c.guarantee)} a week and ${pts(c.points)} points for another year. ${x.He} wanted ${usd(c.ask)}.`
+          : c.how === 'raised'
+          ? `${who} has a new deal: ${usd(c.guarantee)} a week and ${pts(c.points)} points for a year, up from ${usd(c.from)}. That settles what ${x.he}'s owed.`
           : `${who} is signed for another year at ${usd(c.guarantee)} a week and ${pts(c.points)} points.`);
       }
       const belt = c.holdsTitle ? ` ${x.He} takes the belt with ${x.him}: it's vacant when ${x.he} goes.` : '';

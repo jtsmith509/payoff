@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, createDraftWorld, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { ROAD, SANDBOX, coverLine, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -254,5 +254,31 @@ describe('the draft\'s opening payroll (salary review P2)', () => {
       for (const id of picks) expect(pay[id], id).toBe(world.wrestlers[id]!.deal!.guarantee);
     }
     expect(draftOpeningPay(pool, C, { version: 1 })).toBe(pay);
+  });
+});
+
+describe('the Books\' payroll per paid week, and the year\'s deals (calibration round 2, D160)', () => {
+  it('a week on deals records its paid weeks, its nights and the deals signed; the year adds them up; older facts still read', () => {
+    const pool = generateDraftPool(runIdentity(5, C), C);
+    let w: World = createDraftWorld(pool, officeDraft(pool, 'booker'), C, { economy: { version: 1 } });
+    let facts: YearFacts | undefined;
+    for (let i = 0; i < 30; i++) {
+      const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
+      const rep = weekReport(w, r);
+      expect(rep.payroll!.paid).toBe(r.ledger.filter((e) => e.account === 'guarantee').length);
+      facts = recordWeek(facts, rep);
+      w = r.world;
+    }
+    const p = facts!.payroll!;
+    expect(p.paid).toBeGreaterThan(0);
+    expect(p.nights).toBeGreaterThan(0);
+    expect(p.countedGuarantees).toBe(p.guarantees);
+    const renewals = (p.deals ?? []).filter((d) => d.from !== undefined);
+    expect(renewals.length).toBe(p.renewed + p.countered + (p.raised ?? 0));
+    expect(validFacts(facts)).toBe(true);
+    // A year saved before these were kept still validates.
+    const { paid: _a, nights: _b, counted: _c, countedGuarantees: _d, countedPayoffs: _e, deals: _f, ...old } = p;
+    expect(validFacts({ ...facts, payroll: old })).toBe(true);
+    expect(validFacts({ ...facts, payroll: { ...p, deals: [{ name: 'X' }] } })).toBe(false);
   });
 });

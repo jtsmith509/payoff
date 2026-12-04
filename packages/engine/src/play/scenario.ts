@@ -1,5 +1,6 @@
 import type { Constants } from '@payoff/constants';
-import type { Cents } from '../core/money';
+import { cents, type Cents } from '../core/money';
+import { dealFor, isShort, marketOf, nextSigning, payrollOf, shortfall, worthOf } from '../econ/payroll';
 import { calendarWeek } from '../sim/calendar';
 import type { SimEvent } from '../sim/events';
 import { DEFAULT_HOOKS } from '../sim/hooks';
@@ -48,21 +49,39 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
 /** The week the authored renewal comes due (D157): mid-run, well clear of the Classic's week. */
 export const ROAD_RENEWAL_WEEK = 45;
 
+/** Road's stale contract (D160): the star's guarantee is at most his worth over this, so it reads as stale on sight. */
+export const ROAD_STALE = 1.5;
+
 /**
- * Road to December's deals (D157): one recognizable wrestler, the roster's biggest draw who isn't the champion, has a deal
- * that ends in ROAD_RENEWAL_WEEK; every other deal that would end inside the scenario is moved past it, one a week from
- * the week after the Classic, by roster order. Terms are kept; only end weeks move.
+ * Road to December's deals (D157, D160). One recognizable wrestler, the roster's biggest draw who isn't the champion,
+ * has a deal that ends in ROAD_RENEWAL_WEEK; every other deal that would end inside the scenario is moved past it, one a
+ * week from the week after the Classic, by roster order.
+ *
+ * The office squared its contracts before the sale (D160, calibration round 2): the AI's 39 weeks leave half the roster
+ * under its worth as the market grows, so everyone else who is materially short is re-signed at his worth now, his weeks
+ * short cleared and the loyalty underpay took from him given back. The star's deal is left conspicuously stale: at most
+ * 1/ROAD_STALE of his worth, short at least as long as the grace period, so his renewal is the scenario's pay question.
  */
 export function authorRoadDeals(world: World): World {
   const promo = world.promotion!;
+  const t = payrollOf(world.economy!);
+  const market = marketOf(world, t), seed = world.identity.seed;
   const active = promo.roster.filter((id) => world.wrestlers[id]!.status === 'active' && id !== promo.title?.holder);
   const star = [...active].sort((a, b) => world.wrestlers[b]!.starPower - world.wrestlers[a]!.starPower || (a < b ? -1 : 1))[0];
   const wrestlers = { ...world.wrestlers };
   let k = 0;
   for (const id of [...promo.roster].sort()) {
-    const w = world.wrestlers[id]!, deal = w.deal!;
+    const w = world.wrestlers[id]!, deal = w.deal!, ch = world.characters[id]!;
     const endsWeek = id === star ? ROAD_RENEWAL_WEEK : deal.endsWeek <= ROAD_TO_DECEMBER.endWeek ? ROAD_TO_DECEMBER.endWeek + 1 + k++ : deal.endsWeek;
-    if (endsWeek !== deal.endsWeek) wrestlers[id] = Object.freeze({ ...w, deal: Object.freeze({ ...deal, endsWeek }) });
+    const worth = worthOf(seed, w, ch, market, t).guarantee;
+    if (id === star) {
+      const guarantee = Math.min(deal.guarantee, Math.max(t.FLOOR * 100, Math.floor(worth / ROAD_STALE / 100) * 100));
+      const weeksShort = Math.max(w.weeksShort ?? 0, t.UNDERPAY_GRACE);
+      wrestlers[id] = Object.freeze({ ...w, weeksShort, deal: Object.freeze({ ...deal, guarantee: cents(guarantee), endsWeek }) });
+    } else if (isShort(shortfall(worth, deal.guarantee), t)) {
+      const { weeksShort: _s, payPull, ...rest } = w;
+      wrestlers[id] = Object.freeze({ ...rest, promoterLoyalty: Math.min(100, w.promoterLoyalty + (payPull ?? 0)), deal: dealFor(seed, w, ch, market, world.week, endsWeek, nextSigning(deal), t) });
+    } else if (endsWeek !== deal.endsWeek) wrestlers[id] = Object.freeze({ ...w, deal: Object.freeze({ ...deal, endsWeek }) });
   }
   return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) });
 }

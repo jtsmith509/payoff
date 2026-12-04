@@ -81,7 +81,9 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       return a;
     },
     ownerDecisions: (input) => {
-      const proposal = base.ownerDecisions(input);
+      // A raise mid-term is the player's to give (D163): the office proposes none, so a played or delegated run keeps
+      // its deals, Road's authored renewal among them, until the player raises someone. The AI owner's runs raise.
+      const { raises: _raises, ...proposal } = base.ownerDecisions(input);
       if (!answers.owner) throw new NeedDecision({ kind: 'owner', key: 'owner', view: input.view, proposal });
       return answers.owner;
     },
