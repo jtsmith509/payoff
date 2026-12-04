@@ -5490,7 +5490,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const [light, , sold] = houses;
     check(houses.length === 3 && light.back === 0 && light.empty > 100 && !light.sro && sold.empty === 0 && sold.sro && sold.back > 0 && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
       && skipped === 0 && same && on.motion === 'on' && on.text === 'Motion: on' && off.motion === 'off' && off.text === 'Motion: off' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
-      `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map(({ text, ...x }) => x), skipped, same, on, off, stillAnim })})`);
+      `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map((x) => ({ ...x, text: undefined })), skipped, same, on, off, stillAnim })})`);
   }
   // 97. The week turn (D167 slice 2): Continue opens the Office with the road to the week's first stop (the day, the hall,
   // the rest of the circuit) or a page from the program about one wrestler, from facts in the save; a program page
@@ -5500,11 +5500,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     const turns = [];
-    let opened = null, skipped = null, gone = null;
+    let opened = null, skipped = null;
     for (let k = 0; k < 4; k++) {
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       await page.click('#confirm-owner');
-      if (k === 0) gone = null;
       await runCards(page);
       await page.waitForSelector('#results-continue', { timeout: 60000 });
       await page.click('#results-continue');
@@ -5521,7 +5520,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     await page.click('#confirm-owner');
     await page.waitForTimeout(300);
-    gone = !(await page.$('#week-turn'));
+    const gone = !(await page.$('#week-turn'));
     const log = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december') ?? '{}').turns ?? null);
     await ctx.close();
     const kinds = turns.map((t) => t?.kind ?? null);
