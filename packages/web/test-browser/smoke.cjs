@@ -1340,6 +1340,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const strip = await page.textContent('#classic-strip');
     const feuds = await page.$$eval('.feud-plan', (els) => els.map((e) => ({ weeks: [...e.querySelectorAll('.ftl-num')].map((x) => x.textContent), bars: e.querySelectorAll('.ftl-bar i').length, classic: !!e.querySelector('.ftl-wk.classic'), plan: e.querySelector('.fp-plan').textContent })));
     await toWeek(page);
+    // On personal deals (D175) the week can open on Road's week-45 renewal: taken at the ask, then the Office.
+    if (await page.$('#renewal-accept')) await page.click('#renewal-accept');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await page.waitForSelector('#loop-card', { timeout: 60000 });
     const banner = !!(await page.$('#loop-card .event-banner'));
