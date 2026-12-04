@@ -2428,7 +2428,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
-    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40 · At the Office/.test(t)) && rows.some((t) => /autosave.+Week 40 · (Office done|Cards approved)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952 · At the Office/.test(t)) && rows.some((t) => /autosave.+Week 40, 1952 · (Office done|Cards approved)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
       `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()})`);
     await ctx.close();
   }
@@ -2870,7 +2870,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const noFeuds = await viewText(page, 'feuds');
     await toWeek(page);
     check(/A year from scratch/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers/.test(intro) && /no crowds to go on yet/.test(intro)
-      && /Week\s*1\s*Jan/.test(ticker) && /Year 1 so far/.test(yearSoFar) && /No feuds are running/.test(noFeuds) && errors.length === 0,
+      && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(ticker) && /1952 so far/.test(yearSoFar) && /No feuds are running/.test(noFeuds) && errors.length === 0,
       `the sandbox opens on week 1 with Booker's picks, no feuds and the cold start said (${intro.replace(/\s+/g, ' ').trim().slice(30, 150)})`);
     // Play ahead stops at the first big show; then plays through the year's end, to its review
     await page.click('#play-ahead summary');
@@ -2891,8 +2891,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#year-review', { timeout: 120000 });
     const review = await page.textContent('#year-review');
     const blown = Number((review.match(/Feuds blown off(\d+)/) ?? [])[1] ?? 0);
-    check(gated && /starts looking for .+ in October/.test(december) && asked && /Week 4 · Jan · big show/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /Year 1 in review/.test(review) && /Your first year/.test(review)
-      && /Best match.+★/.test(review) && blown >= 1 && /Continue to year 2/.test(review) && /Championship/.test(review) && /Most improved/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
+    check(gated && /starts looking for .+ in October/.test(december) && asked && /Week 4 · Jan\. 21–26, 1952 · big show/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /1952 in review/.test(review) && /Your first year/.test(review)
+      && /Best match.+★/.test(review) && blown >= 1 && /Continue to 1953/.test(review) && /Championship/.test(review) && /Most improved/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
       `December's shortlist waits until asked; Play ahead stops at week 4's big show, then plays through the year's end to its review (${blown} blown off; ${review.replace(/\s+/g, ' ').slice(60, 200)})`);
     // the review survives a reload; Save As, export and import carry it
     await page.reload();
@@ -2920,7 +2920,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.ticker');
     const s2 = await saved(page);
-    check(/Imported/.test(imported) && /Normal · Week 52 · Year 1 review pending/.test(pendingRow) && /-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*Jan/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(/Imported/.test(imported) && /Normal · Week 52, 1952 · 1952 review pending/.test(pendingRow) && /-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; Continue opens year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed)`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
@@ -2934,7 +2934,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const r2 = await saved(page);
-    check(/A year from scratch · Normal · Year 2 · Week 1/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
+    check(/A year from scratch · Normal · Week 1, 1953/.test(autoRow) && r2.engine !== '0.16.0' && r2.world.week === 52 && r2.lastReviewedYear === 1 && r2.reviews.length === 1 && !(await page.$('#year-review')) && JSON.stringify(r2.world.promotion.roster) === JSON.stringify(s2.world.promotion.roster) && errors.length === 0,
       `the save list names the year, and a rebuild by replay crosses the year's end with its review read (${autoRow.replace(/\s+/g, ' ').trim().slice(0, 90)})`);
     // year 2 closes against year 1, and Continue opens week 105
     await playAheadTo(page);
@@ -2943,7 +2943,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#review-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const s3 = await saved(page);
-    check(/Year 2 in review/.test(review2) && /Against year 1/.test(review2) && /Year 2.*Year 1/.test(review2) && s3.world.week === 104 && s3.reviews.length === 2 && s3.lastReviewedYear === 2 && /Week\s*1\s*Jan/.test(await page.textContent('.ticker')) && errors.length === 0,
+    check(/1953 in review/.test(review2) && /Against 1952/.test(review2) && /1953.*1952/.test(review2) && s3.world.week === 104 && s3.reviews.length === 2 && s3.lastReviewedYear === 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(await page.textContent('.ticker')) && errors.length === 0,
       `year 2 closes against year 1, and Continue opens week 105 (${review2.replace(/\s+/g, ' ').slice(60, 180)})`);
     // the Books keep a line a year
     await page.click('#tab-books');
@@ -2960,7 +2960,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     }
     const end = await page.textContent('.panel.desk').catch(() => '');
-    check(years.join() === 'Year 2,Year 1' && /out of business/.test(end) && /Year 3, to the end/.test(end) && /Before it: year 1/.test(end) && !!(await page.$('#replay')) && errors.length === 0,
+    check(years.join() === '1953,1952' && /out of business/.test(end) && /1954, to the end/.test(end) && /Before it: .*1952/.test(end) && !!(await page.$('#replay')) && errors.length === 0,
       `the Books keep a line a year; a fold in a partial year ends the run with the year so far (${end.replace(/\s+/g, ' ').trim().slice(0, 140)})`);
     await ctx.close();
   }
@@ -3058,7 +3058,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const rows = await page.$$eval('#books-table tr', (rs) => rs.length - 1);
     const yearRows = await page.$$eval('#years-table tr', (rs) => rs.slice(1).map((r) => r.firstElementChild.textContent));
     const inbox = await viewText(page, 'inbox');
-    check(before && after && yearRows.join() === 'Year 1' && rows === 0 && /Year 2's weeks fill in as they run/.test(books) && !/December budget/.test(books)
+    check(before && after && yearRows.join() === '1952' && rows === 0 && /1953's weeks fill in as they run/.test(books) && !/December budget/.test(books)
       && !/Nothing on your desk yet/.test(inbox) && errors.length === 0,
       `the Classic strip waits until December is asked for; at the turn of the year the Books list this year's weeks under the years, with no budget carried over (${books.replace(/\s+/g, ' ').slice(0, 120)})`);
     await ctx.close();
@@ -3217,7 +3217,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#delegate-run');
     await page.waitForSelector('.verdict, #confirm-owner, #year-review', { timeout: 60000 });
     const end = (await page.textContent('#app')).replace(/\s+/g, ' ');
-    check(/next year/.test(feuds) && !strip && /went out of business/.test(end) && /Year 1, to the end/.test(end) && !/Before it: year 1/.test(end) && errors.length === 0,
+    check(/next year/.test(feuds) && !strip && /went out of business/.test(end) && /1952, to the end/.test(end) && !/Before it:/.test(end) && errors.length === 0,
       `in week 52 the Feuds count toward next year's Classic and say so, December's strip closed; a fold that week shows the year's own scorecard (${(feuds.match(/[^.]{0,60}next year[^.]{0,40}/) ?? [''])[0].trim()})`);
     await ctx.close();
   }
@@ -3264,7 +3264,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#year-review', { timeout: 120000 });
     const mast = (await page.textContent('.ticker')).replace(/\s+/g, ' ');
     const review = await page.textContent('#year-review');
-    check(/has left the promotion, so .+ can't be booked together and this plan can't be kept/.test(strip) && /December's budget is committed this week/.test(stop) && /Week\s*40\s*Oct/.test(at40)
+    check(/has left the promotion, so .+ can't be booked together and this plan can't be kept/.test(strip) && /December's budget is committed this week/.test(stop) && /Week\s*40\s*Sept?\. 29/.test(at40)
       && /Week\s*52\s*Dec/.test(mast) && /★ official/.test(review) && gone && errors.length === 0,
       `a plan whose wrestler has gone says so at the Office; Play ahead stops for December's budget; the review keeps its own week and labels its ratings (${strip.match(/[^·]*has left the promotion[^.]*/)?.[0]?.trim().slice(0, 100)})`);
     await ctx.close();
@@ -3488,7 +3488,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
     check(skipped && /is champion$/i.test(banner.trim()) && focused === 'results-title' && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
-      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Feb, week 1/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
+      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
       && kept === banner && /is champion\. [+−]\$[\d,]+.*See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
@@ -3541,7 +3541,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const label = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#year-review', { timeout: 60000 });
-    check(/Review year 1/.test(label) && errors.length === 0, `the sandbox's week 52 paper leads to the year's review, and says so (${label.trim()})`);
+    check(/Review 1952/.test(label) && errors.length === 0, `the sandbox's week 52 paper leads to the year's review, and says so (${label.trim()})`);
     await ctx.close();
   }
   {
@@ -4249,7 +4249,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const still = await page.$eval('#night-scene .pv-bulbs', (e) => window.getComputedStyle(e).animationName);
     check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /4,000 of 4,000/.test(night.label)
-      && night.anim && night.bulbs === 'pv-bulbs' && Number.isInteger(night.scale) && still === 'none' && /week 43\./.test(photo) && errors.length === 0,
+      && night.anim && night.bulbs === 'pv-bulbs' && Number.isInteger(night.scale) && still === 'none' && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
       `a Harbor City Saturday: the arena before the show beside a bill with both faces, a sold-out night against the hall's seats, a dated photo, and a still for reduced motion (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still })})`);
     await ctx.close();
   }
@@ -4624,7 +4624,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .figure-tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
     const ids = panels.map((x) => x[0]).join();
-    check(tiles.join('|') === 'Cash|Last week|Year 1\'s gate|Fullest house last week' && ids === 'books-money,books-crowds,books-title'
+    check(tiles.join('|') === 'Cash|Last week|1952\'s gate|Fullest house last week' && ids === 'books-money,books-crowds,books-title'
       && /^MONEY$|^Money$/i.test(panels[0][1]) && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
       && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[0] === phone.tops[1] && phone.tops[2] === phone.tops[3] && phone.tops[2] > phone.tops[0] && errors.length === 0,
       `the Books open on four figures, then Money, Crowds and the championship in their own panels, money and crowds apart in colour, the title's rules folded; two figures across on a phone (${JSON.stringify({ tiles, panels, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
