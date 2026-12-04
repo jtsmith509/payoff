@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, billingLine, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, billingLine, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -1036,6 +1036,16 @@ function afterChange(): void {
   reconcileGuide();
   focusDesk = true;
   view = 'week';
+  // A first match held at the Office (Book a Feud) goes on the loop card when this week's Cards open; a later week drops it.
+  if (heldPair && heldPair.week !== game.world.week + 1) heldPair = null;
+  if (heldPair && step.kind === 'decision' && step.decision.kind === 'cards') {
+    const { a, b } = heldPair;
+    heldPair = null;
+    feudBook = null;
+    const desk = deskRoster();
+    if (desk && (!desk.available.has(a) || !desk.available.has(b))) cardsNotice = `${nameOf(a)} vs ${nameOf(b)} was held for the Cards, but ${listNames([a, b].filter((x) => !desk.available.has(x)).map((x) => nameOf(x)))} can't work this week.`;
+    else if (placePair(a, b)) cardsNotice = `${nameOf(a)} vs ${nameOf(b)} is on the loop card, as you held it: choose the winner, finish and time.`;
+  }
 }
 
 /**
@@ -2135,14 +2145,301 @@ function feudPlanner(): HTMLElement {
       why ? h('p', { class: 'note', id: 'planner-why' }, why) : null);
   }
   return h('section', { class: 'panel planner', id: 'feud-planner', 'aria-labelledby': 'planner-title' },
-    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'planner-title', tabindex: -1 }, 'Feud planner'),
-      plannerForm ? null : h('button', { id: 'planner-new', onclick: () => startForm() }, ic('edit', 13), 'Lay out a feud')),
-    h('p', { class: 'note' }, 'Set who wins each week and where the feud ends. The booker books it every week; open a week to see each night.'),
+    h('div', { class: 'row section-head', style: 'justify-content: space-between' }, h('h2', { id: 'planner-title', tabindex: -1 }, 'Book a feud'),
+      plannerForm || feudBook ? null : h('span', { class: 'row', style: 'gap: 10px' },
+        h('button', { class: 'link', id: 'planner-new', onclick: () => startForm() }, 'Lay one out week by week'),
+        h('button', { class: 'primary', id: 'feud-book', onclick: () => { feudBook = { pick: null, opp: null, ask: false }; focusAfter = 'feud-booker'; render(); } }, ic('edit', 13), 'Book a feud'))),
+    h('p', { class: 'note' }, 'A feud starts with its first match: pick a wrestler, compare opponents, and book one. Or lay one out week by week: who wins each week and where it ends, and the booker books it every week.'),
+    feudBook && !plannerForm ? feudBooker() : null,
     scripts.length > 1 ? h('div', { class: 'tabs planner-tabs' }, scripts.map((s) => h('button', { class: 'tab', id: `script-tab-${s.id}`, 'aria-pressed': String(s === cur), onclick: () => { plannerPick = s.id; plannerWeek = null; render(); } }, `${nameOf(s.who[0])} vs ${nameOf(s.who[1])}`))) : null,
     form,
     cur ? scriptView(cur, pv) : plannerForm ? null : h('p', { class: 'note', id: 'planner-empty' }, 'No feud laid out yet.'),
     !plannerForm && running.length ? h('div', { class: 'row planner-quick', id: 'planner-quick' }, h('span', { class: 'note' }, 'Your feuds:'),
       running.map((r) => h('button', { class: 'chip', id: `plan-out-${r.a}-${r.b}`, onclick: () => startForm(r.a, r.b) }, `${nameOf(r.a)} vs ${nameOf(r.b)}`))) : null);
+}
+
+// ---- Book a Feud (D160, FEUD-PLAN build step 1) ----------------------------------------------------------------------
+
+/** Heat grades low to high, for orders on Hard by what the office can see. */
+const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
+
+/**
+ * Book a Feud's place in the Feuds tab (page only, never saved): the wrestler picked, the opponent chosen for the
+ * pairing preview, and whether the booker's short list is open. Choosing a pair leaves the world and the cards untouched.
+ */
+let feudBook: { pick: string | null; opp: string | null; ask: boolean } | null = null;
+/** A first match held at the Office for this week's Cards (the designer's choice): it goes on the loop card when they open. Page only. */
+let heldPair: { a: string; b: string; week: number } | null = null;
+
+/** One side of a pairing as the comparison reads it: the first match's forecast and the heat after its opening week. */
+interface FbPair { a: string; b: string; f: BoutForecast | null; minutes: number | null; hf: HeatForecast | null; heat: number | null; weeks: number | null }
+/** The forecast context every row shares (FEUD-PLAN step 2): this week's loop, a standard slot, the booker's length. */
+const FB_SLOT = 1, FB_SIZE = 6;
+let fbMemo: { key: string; pairs: Map<string, FbPair> } | null = null;
+/** The pair's first match on this week's loop and the heat after the week (the booker's forecast), memoized per view. */
+function fbPair(pv: BookerView, a: string, b: string): FbPair {
+  const g = game!, key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${pv.calendar.week}`;
+  if (fbMemo?.key !== key) fbMemo = { key, pairs: new Map() };
+  const k = pairKeyOf(a, b), had = fbMemo.pairs.get(k);
+  if (had) return had.a === a ? had : { ...had, a, b };
+  const pair = pv.pairs.get(k);
+  const f0 = forecastBout({ view: pv }, 'loop', [a, b], FB_SLOT, FB_SIZE, 20);
+  const f = f0 ? forecastBout({ view: pv }, 'loop', [a, b], FB_SLOT, FB_SIZE, f0.recommended) : null;
+  const hf = f ? heatAfter({ view: pv } as CardsDecision, [a, b], [{ card: 'loop', stars: f.stars.mid, finish: 'clean', blowoff: false }], null) : null;
+  const out: FbPair = { a, b, f, minutes: f0?.recommended ?? null, hf, heat: pair?.program ? pair.estHeat : null, weeks: pair?.program?.weeks ?? null };
+  fbMemo.pairs.set(k, out);
+  return out;
+}
+
+/** How two styles meet, in the booker's words (D164 step 4: style shapes the wording, never the forecast). */
+function styleMeeting(a: string, b: string): string | null {
+  const pa = profileOf(a), pb = profileOf(b);
+  if (!pa || !pb) return null;
+  const sa = pa.style, sb = pb.style, L = (s: RingStyle) => RING_STYLE_WORDS[s].label.toLowerCase();
+  if (sa === sb) return ({ technical: 'two technical wrestlers: a close, patient contest', brawler: 'two brawlers: a fight from the bell', power: 'two power wrestlers: a collision', aerial: 'two aerial wrestlers: a fast, risky sprint', allRounder: 'two all-rounders: they\'ll meet in the middle' } as const)[sa];
+  const has = (x: RingStyle, y: RingStyle) => (sa === x && sb === y) || (sa === y && sb === x);
+  if (has('power', 'aerial')) return 'power against speed: an easy contrast to follow';
+  if (has('technical', 'brawler')) return 'a technical wrestler against a brawler: holds against a fight';
+  if (has('power', 'technical')) return 'strength against skill';
+  if (has('brawler', 'aerial')) return 'a brawler chasing an aerial wrestler';
+  return `${L(sa)} against ${L(sb)}: a contrast in styles`;
+}
+
+/**
+ * The booker's read on a pairing in words (FEUD-PLAN step 2): what makes it, what limits it, and any program the
+ * opponent is already in. Read from public facts and the level's own view, so Hard learns nothing hidden from it.
+ */
+function pairRead(pv: BookerView, p: FbPair): { makes: string[]; limits: string[] } {
+  const g = game!, now = g.world.week + 1;
+  const ra = pv.roster.find((x) => x.id === p.a), rb = pv.roster.find((x) => x.id === p.b);
+  const makes: string[] = [], limits: string[] = [];
+  const meet = styleMeeting(p.a, p.b);
+  if (ra && rb) {
+    if (ra.alignment !== rb.alignment) makes.push('face against heel');
+    else limits.push(`both ${ra.alignment}s: the crowd needs a reason to pick a side`);
+  }
+  if (meet) makes.push(meet);
+  if (p.weeks !== null && p.heat !== null) {
+    const fr = freshness(p.weeks, C);
+    makes.push(`a running feud, ${p.weeks} week${p.weeks === 1 ? '' : 's'} built${blind() ? `, heat ${feudGrade(p.heat)}` : `, heat ${p.heat.toFixed(2)}`}`);
+    if (fr === 'stale' || fr === 'peaking') limits.push(fr === 'stale' ? 'the feud is going stale' : 'the feud is peaking');
+  } else makes.push('a new pairing');
+  if (ra && rb && Math.max(ra.starPower, rb.starPower) > 1.4 * Math.max(1, Math.min(ra.starPower, rb.starPower))) {
+    const [big, small] = ra.starPower >= rb.starPower ? [p.a, p.b] : [p.b, p.a];
+    makes.push(`${nameOf(big)} is the bigger name: a win would mean something for ${nameOf(small)}`);
+  }
+  // the opponent's other programs: a running feud with someone else, a laid-out week script
+  for (const r of g.world.relationships) {
+    if (!r.program || pairKey(r.a, r.b) === pairKey(p.a, p.b) || (r.a !== p.b && r.b !== p.b)) continue;
+    limits.push(`${nameOf(p.b)} is in a feud with ${nameOf(r.a === p.b ? r.b : r.a)} (${r.program.weeks} wk)`);
+  }
+  const s = scriptClash([p.b], now, now);
+  if (s && pairKey(s.who[0], s.who[1]) !== pairKey(p.a, p.b)) limits.push(`${nameOf(p.b)} is laid out against ${nameOf(s.who[0] === p.b ? s.who[1] : s.who[0])} this week`);
+  if (!blind() && p.f && p.f.length !== 'ok') limits.push(p.f.length === 'long' ? `they tire after about ${Math.floor(p.f.stamina)} minutes` : 'it needs more time than the slot gives');
+  return { makes, limits };
+}
+const readText = (r: { makes: string[]; limits: string[] }) => [Cap(r.makes.join('; ')), r.limits.length ? `Against it: ${r.limits.join('; ')}` : ''].filter(Boolean).join('. ') + '.';
+/** The comparison table's one-line read: the first two things for it and the first against it, each before its colon. */
+const readShort = (r: { makes: string[]; limits: string[] }, opp: string) => {
+  const cut = (x: string) => x.split(':')[0]!.replace(`${nameOf(opp)} is `, '');
+  return [Cap(r.makes.slice(0, 2).map(cut).join(' · ')), r.limits.length ? `Against: ${cut(r.limits[0]!)}${r.limits.length > 1 ? ` (+${r.limits.length - 1})` : ''}` : ''].filter(Boolean).join('. ') + '.';
+};
+
+/** Why a pairing can't be booked at all, or null (block only what can't be booked: FEUD-PLAN step 4). */
+const fbBlock = (a: string, b: string): string | null => (a === b ? 'the same wrestler' : !canMeet(a, b) ? `different divisions: feuds stay within one` : null);
+
+/** The next big show a pairing could end at if booked every week from now, and whether it'd be fresh there. */
+function fbShow(a: string, b: string): number | null {
+  const ends = endOptions(a, b);
+  return ends[0] ?? null;
+}
+
+/**
+ * The booker's short list (FEUD-PLAN step 3): Best match on paper (not on Hard), Most crowd interest (a running feud's
+ * heat, or the best opening week, said apart), and Fits an upcoming big show (naming it and the build it assumes). A
+ * pair picked twice shows once with both reasons. For one wrestler, or across the available roster.
+ */
+interface FbRec { p: FbPair; tags: string[]; why: string[] }
+function fbRecommend(pv: BookerView, pairs: readonly FbPair[]): FbRec[] {
+  const out: FbRec[] = [];
+  const add = (p: FbPair | undefined, tag: string, why: string) => {
+    if (!p) return;
+    const had = out.find((x) => pairKeyOf(x.p.a, x.p.b) === pairKeyOf(p.a, p.b));
+    if (had) { had.tags.push(tag); had.why.push(why); } else out.push({ p, tags: [tag], why: [why] });
+  };
+  const ok = pairs.filter((p) => !fbBlock(p.a, p.b));
+  if (!blind()) {
+    const best = ok.filter((p) => p.f).sort((x, y) => y.f!.stars.mid - x.f!.stars.mid)[0];
+    if (best) add(best, 'Best match on paper', `the booker's best first match: ${starRange(best.f!)}`);
+  }
+  const running = ok.filter((p) => p.heat !== null).sort((x, y) => (blind() ? GRADE_ORDER.indexOf(feudGrade(y.heat!)) - GRADE_ORDER.indexOf(feudGrade(x.heat!)) : y.heat! - x.heat!));
+  if (running[0]) add(running[0], 'Most crowd interest', `the hottest running feud here: heat ${blind() ? feudGrade(running[0].heat!) : running[0].heat!.toFixed(2)}`);
+  else if (!blind()) {
+    const open = ok.filter((p) => p.hf).sort((x, y) => y.hf!.after - x.hf!.after)[0];
+    if (open) add(open, 'Most crowd interest', `no feud yet: the best opening week, heat new → ${open.hf!.after.toFixed(2)}`);
+  }
+  // Fits a big show: the soonest show any of them can end at, then the one with the most heat going in (Hard: today's heat, then the bigger names).
+  const shows = ok.map((p) => ({ p, wk: fbShow(p.a, p.b) })).filter((x): x is { p: FbPair; wk: number } => x.wk !== null);
+  const soonest = shows.length ? Math.min(...shows.map((x) => x.wk)) : null;
+  if (soonest !== null) {
+    const at = shows.filter((x) => x.wk === soonest);
+    const sp = (id: string) => pv.roster.find((r) => r.id === id)?.starPower ?? 0;
+    const heatIn = (x: FbPair) => {
+      if (blind()) return (x.heat ?? 0) * 1e6 + sp(x.a) + sp(x.b);
+      const v = x.weeks === null ? startedView(pv, x.a, x.b, game!.world.week + 1) : pv;
+      return heatPath(v, x.a, x.b, game!.world.week + 1, soonest, x.f?.stars.mid ?? 2.25, C, loopNightsOf).find((q) => q.week === soonest)?.heatIn ?? 0;
+    };
+    const pick = at.map((x) => ({ p: x.p, v: heatIn(x.p) })).sort((x, y) => y.v - x.v)[0]!.p;
+    add(pick, `Fits ${showWords(soonest)}`, pick.weeks !== null ? `${pick.weeks} week${pick.weeks === 1 ? '' : 's'} built: booked every week, it can end at ${showWords(soonest)} (week ${wkNo(soonest)})` : `started this week and booked every week, it's ready to end at ${showWords(soonest)} (week ${wkNo(soonest)})`);
+  }
+  return out;
+}
+
+/** Where the week is for a first match: at the Cards (book it now), before them (hold it), or past them. */
+function fbStage(): 'cards' | 'before' | 'past' {
+  if (step?.kind !== 'decision') return 'past';
+  return step.decision.kind === 'cards' ? 'cards' : 'before';
+}
+/** Why the first match can't go on this week's loop, or null. */
+function fbFirstWhy(a: string, b: string): string | null {
+  const block = fbBlock(a, b);
+  if (block) return `They can't meet: ${block}.`;
+  if (fbStage() === 'past') return 'This week\'s cards have run: book it next week.';
+  const desk = deskRoster();
+  const out = desk ? [a, b].filter((x) => !desk.available.has(x)) : [];
+  if (out.length) return `${listNames(out.map((x) => nameOf(x)))} ${out.length === 1 ? 'isn\'t' : 'aren\'t'} available this week: lay it out from a later week instead.`;
+  return null;
+}
+/** Book the first match: at the Cards, into the loop card's builder; before them, held for when they open. */
+function fbBookFirst(a: string, b: string): void {
+  if (fbFirstWhy(a, b)) return;
+  if (fbStage() === 'cards') { feudBook = null; bookPair(a, b); return; }
+  heldPair = { a, b, week: game!.world.week + 1 };
+  focusAfter = 'fb-held';
+  render();
+}
+
+/** The Book a Feud flow (FEUD-PLAN build step 1): the roster, then the opponent comparison, then the pairing preview. */
+function feudBooker(): HTMLElement {
+  const g = game!, fb = feudBook!, pv = plannerView();
+  const rows = rosterRows();
+  const close = h('button', { class: 'ghost', id: 'fb-close', onclick: () => { feudBook = null; focusAfter = 'feud-book'; render(); } }, 'Close');
+  if (!pv || !rows) return h('div', { class: 'fb', id: 'feud-booker' }, h('p', { class: 'note' }, 'The roster appears with your first decision of the week.'), close);
+  const here = rows.filter((r) => r.r.status === 'active' || r.r.status === 'suspended');
+  const avail = deskRoster()?.available ?? new Set<string>();
+  const profileLink = (id: string, where: string) => h('button', { class: 'link', id: `fb-profile-${where}-${id}`, onclick: () => { dialogFor = { kind: 'wrestler', id, back: `fb-profile-${where}-${id}` }; render(); } }, 'View profile');
+  const context = h('p', { class: 'note fb-context', id: 'fb-context' }, blind()
+    ? 'On Hard the booker doesn\'t project ratings or heat: his read is in words, and the list runs by the heat you can see, then by name.'
+    : 'Every forecast here is for one match on this week\'s loop, in a mid-card slot, at the booker\'s length. The card builder shows the forecast for the booking you make.');
+  const held = heldPair && heldPair.week === g.world.week + 1 ? h('div', { class: 'msg ok fb-held', id: 'fb-held', tabindex: -1, role: 'status' },
+    h('p', {}, h('b', {}, 'Held for this week\'s Cards: '), `${nameOf(heldPair.a)} vs ${nameOf(heldPair.b)}. When you settle the Office, the Cards open with it in the loop's main event.`),
+    h('button', { class: 'link', id: 'fb-unhold', onclick: () => { heldPair = null; focusAfter = 'feud-book'; render(); } }, 'Let it go')) : null;
+
+  // the pairing preview
+  if (fb.pick && fb.opp) {
+    const a = fb.pick, b = fb.opp, p = fbPair(pv, a, b), read = pairRead(pv, p), why = fbFirstWhy(a, b);
+    const fr = feudRows().rows.find((r) => pairKey(r.a, r.b) === pairKey(a, b));
+    const stage = fbStage(), running = p.weeks !== null;
+    const label = stage === 'before' ? 'Book at this week\'s Cards' : running ? 'Book the next match' : 'Book the first match';
+    const isHeld = heldPair && pairKey(heldPair.a, heldPair.b) === pairKey(a, b) && heldPair.week === g.world.week + 1;
+    return h('div', { class: 'fb', id: 'feud-booker' },
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('button', { class: 'link', id: 'fb-back', onclick: () => { fb.opp = null; focusAfter = `fb-opp-${b}`; render(); } }, ic('back', 13), 'Choose another opponent'), close),
+      h('div', { class: 'fb-preview', id: 'fb-preview' },
+        h('div', { class: 'fp-head' }, pairFaces(a, b, 40), h('h3', { id: 'fb-preview-title', tabindex: -1 }, `${nameOf(a)} vs ${nameOf(b)}`)),
+        h('p', { class: 'note' }, ...[a, b].flatMap((x, k) => [k ? h('br') : null, `${nameOf(x)}: ${pv.roster.find((r) => r.id === x)?.alignment ?? '—'}${profileOf(x) ? `, ${styleLine(profileOf(x)!)}` : ''}`])),
+        h('p', { id: 'fb-preview-feud' }, running ? `A running feud: ${p.weeks} week${p.weeks === 1 ? '' : 's'} built, heat ${blind() ? feudGrade(p.heat!) : p.heat!.toFixed(2)}.${fr?.last ? ` Last time: ${fr.last.text}` : ''}` : 'A new pairing: nothing is built yet.'),
+        !blind() && p.f ? h('p', { id: 'fb-preview-forecast' }, `The booker's forecast for ${running ? 'the next' : 'a first'} match on this week's loop: ${starRange(p.f)} at ${p.minutes} minutes${p.hf ? `; ${heatLine(p.hf)} after the week` : ''}.`) : null,
+        h('p', { id: 'fb-preview-read' }, h('b', {}, 'Booker: '), readText(read)),
+        isHeld ? null : h('div', { class: 'row fb-handoff' },
+          h('button', { class: 'primary', id: 'fb-book-first', disabled: why !== null, onclick: () => fbBookFirst(a, b) }, ic('edit', 13), label),
+          h('button', { id: 'fb-lay-out', onclick: () => { const ends = endOptions(a, b); plannerForm = { a, b, end: ends[0] ?? null }; feudBook = null; focusAfter = ends.length ? 'planner-end' : 'planner-a'; render(); } }, running ? 'Plan the payoff' : 'Lay it out myself')),
+        why && !isHeld ? h('p', { class: 'note', id: 'fb-book-why' }, why) : null,
+        held,
+        h('p', { class: 'note' }, stage === 'before' ? 'Nothing is booked yet: the pair is held on this page, and you choose the winner, finish and time at the Cards. Future weeks stay open.' : 'The card builder opens with the pair in place: choose the winner, finish and time there, then lock it. Future weeks stay open.')));
+  }
+
+  // a wrestler picked: pinned above the opponent comparison, with the booker's picks first
+  if (fb.pick) {
+    const me = fb.pick, mine = here.find((r) => r.r.id === me);
+    const opps = here.filter((r) => r.r.id !== me).map((r) => ({ r, p: fbPair(pv, me, r.r.id), block: fbBlock(me, r.r.id) }));
+    const recs = fbRecommend(pv, opps.filter((x) => !x.block && avail.has(x.r.r.id)).map((x) => x.p));
+    type OppRow = (typeof opps)[number];
+    // Hard orders by what the office can see (FEUD-PLAN step 2): a running feud's heat grade, then the name.
+    const seen = (x: OppRow) => (x.p.heat !== null ? GRADE_ORDER.indexOf(feudGrade(x.p.heat)) : -1);
+    const order = (x: OppRow, y: OppRow) => (blind() ? seen(y) - seen(x) || (x.r.name < y.r.name ? -1 : 1) : (y.p.f?.stars.mid ?? -1) - (x.p.f?.stars.mid ?? -1));
+    const heatCell = (x: OppRow) => {
+      const hf = x.p.hf;
+      if (blind()) return x.p.heat !== null ? h('span', {}, feudGrade(x.p.heat)) : h('span', { class: 'note' }, 'new');
+      if (!hf) return h('span', { class: 'note' }, '—');
+      const before = x.p.heat !== null ? (level() === 'easy' ? hf.now.toFixed(2) : feudGrade(hf.now)) : 'new', after = level() === 'easy' ? hf.after.toFixed(2) : feudGrade(hf.after);
+      return h('span', { class: 'num' }, `${before} → ${after}`);
+    };
+    const choose = (id: string) => { fb.opp = id; focusAfter = 'fb-preview-title'; render(); };
+    return h('div', { class: 'fb', id: 'feud-booker' },
+      h('div', { class: 'fb-pinned', id: 'fb-pinned' }, face(me, 48),
+        h('div', { class: 'stack', style: 'gap: 2px' }, h('b', { class: 'fb-pinned-name' }, nameOf(me)),
+          h('span', { class: 'note' }, [mine?.r.alignment, profileOf(me) ? styleLine(profileOf(me)!) : null, mine?.feud ? `in a feud ${mine.feud}` : 'no feud', avail.has(me) ? null : 'out this week'].filter(Boolean).join(' · '))),
+        h('span', { class: 'row', style: 'gap: 10px; margin-left: auto' }, profileLink(me, 'pinned'), h('button', { class: 'link', id: 'fb-change', onclick: () => { fb.pick = null; focusAfter = `fb-pick-${me}`; render(); } }, 'Change wrestler'), close)),
+      recs.length ? h('div', { class: 'fb-recs', id: 'fb-recs' }, h('span', { class: 'label' }, `The booker's picks for ${nameOf(me)}`),
+        recs.map((x) => h('div', { class: 'fb-rec', id: `fb-rec-${x.p.b}` }, face(x.p.b, 28),
+          h('div', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'row', style: 'gap: 6px' }, h('b', {}, nameOf(x.p.b)), x.tags.map((t) => h('span', { class: 'badge' }, t))), h('span', { class: 'note' }, Cap(x.why.join('; ')) + '.')),
+          h('button', { class: 'chip', id: `fb-rec-pick-${x.p.b}`, onclick: () => choose(x.p.b) }, 'Preview')))) : null,
+      context,
+      simTable<OppRow>('fb-opponents', [...opps].sort(order), [
+        { key: 'act', label: '', cell: (x) => h('button', { class: 'chip', id: `fb-opp-${x.r.r.id}`, disabled: x.block !== null, title: x.block ?? undefined, onclick: () => choose(x.r.r.id) }, 'Choose') },
+        { key: 'name', label: 'Opponent', sort: (x, y) => (y.r.name < x.r.name ? 1 : -1), cell: (x) => h('span', { class: 'row fb-opp-name', style: 'gap: 6px; flex-wrap: nowrap' }, face(x.r.r.id, 24), h('span', { class: 'stack', style: 'gap: 0' }, h('b', {}, x.r.name), h('span', { class: 'note' }, [x.r.r.alignment, styleShort(x.r.r.id), x.block ? x.block : avail.has(x.r.r.id) ? null : 'out this week'].filter(Boolean).join(' · ')))) },
+        ...(blind() ? [] : [{ key: 'stars', label: 'First match', title: 'The booker\'s forecast for one match on this week\'s loop at his length', cls: 'r num', sort: (x: OppRow, y: OppRow) => (x.p.f?.stars.mid ?? -1) - (y.p.f?.stars.mid ?? -1), cell: (x: OppRow) => (x.p.f ? starRange(x.p.f) : '—') }]),
+        { key: 'heat', label: blind() ? 'Heat' : 'Heat after', title: blind() ? 'A running feud\'s heat, by the booker\'s grade' : 'The feud\'s heat now, and after this week\'s loop with the first match', cls: 'r', sort: (x, y) => (blind() ? seen(x) - seen(y) : (x.p.hf?.after ?? -1) - (y.p.hf?.after ?? -1)), cell: heatCell },
+        { key: 'read', label: 'Booker\'s read', cls: 'fb-read', cell: (x) => { const r = pairRead(pv, x.p); return h('span', { class: 'note', title: x.block ? undefined : readText(r) }, x.block ? `Can't meet: ${x.block}.` : readShort(r, x.r.r.id)); } },
+        { key: 'card', label: '', cell: (x) => profileLink(x.r.r.id, 'opp') },
+      ], {
+        sort: blind() ? 'heat' : 'stars', caption: `Opponents for ${nameOf(me)}`, empty: 'Nobody matches.',
+        search: (x) => `${x.r.name} ${x.r.r.legalName ?? ''}`,
+        filters: [
+          { key: 'feud', label: 'Their feud', group: 'kind', test: (x) => x.p.weeks !== null },
+          { key: 'new', label: 'New pairs', group: 'kind', test: (x) => x.p.weeks === null },
+          { key: 'free', label: 'Available', test: (x) => avail.has(x.r.r.id) && !x.block },
+        ],
+      }),
+      held);
+  }
+
+  // the roster: Pick a Wrestler, or Ask the Booker across it
+  const recs = fb.ask ? (() => {
+    const ids = here.map((r) => r.r.id).filter((id) => avail.has(id));
+    const pairs: FbPair[] = [];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (!fbBlock(ids[i]!, ids[j]!)) pairs.push(fbPair(pv, ids[i]!, ids[j]!));
+    return fbRecommend(pv, pairs);
+  })() : [];
+  return h('div', { class: 'fb', id: 'feud-booker' },
+    h('div', { class: 'row', style: 'justify-content: space-between; align-items: center' },
+      h('p', { class: 'note', style: 'margin: 0' }, 'Pick a wrestler to compare opponents, or ask the booker for a few pairings.'),
+      h('span', { class: 'row', style: 'gap: 8px' }, h('button', { id: 'fb-ask', 'aria-pressed': String(fb.ask), onclick: () => { fb.ask = !fb.ask; focusAfter = fb.ask ? 'fb-asked' : 'fb-ask'; render(); } }, ic('spark', 13), 'Ask the booker'), close)),
+    fb.ask ? h('div', { class: 'fb-recs', id: 'fb-asked', tabindex: -1 }, h('span', { class: 'label' }, 'The booker\'s picks'),
+      recs.length ? recs.map((x) => h('div', { class: 'fb-rec', id: `fb-rec-${x.p.a}-${x.p.b}` }, pairFaces(x.p.a, x.p.b, 26),
+        h('div', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'row', style: 'gap: 6px' }, h('b', {}, `${nameOf(x.p.a)} vs ${nameOf(x.p.b)}`), x.tags.map((t) => h('span', { class: 'badge' }, t))), h('span', { class: 'note' }, Cap(x.why.join('; ')) + '.')),
+        h('button', { class: 'chip', id: `fb-rec-pick-${x.p.a}-${x.p.b}`, onclick: () => { feudBook = { pick: x.p.a, opp: x.p.b, ask: false }; focusAfter = 'fb-preview-title'; render(); } }, 'Preview')))
+        : h('p', { class: 'note' }, 'Nobody available can meet this week.')) : null,
+    simTable<RosterRow>('fb-roster', here, [
+      { key: 'act', label: '', cell: (x) => h('button', { class: 'chip', id: `fb-pick-${x.r.id}`, onclick: () => { feudBook = { pick: x.r.id, opp: null, ask: false }; focusAfter = 'fb-pinned'; render(); } }, 'Pick') },
+      { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => h('button', { class: 'fb-who', onclick: () => { feudBook = { pick: x.r.id, opp: null, ask: false }; focusAfter = 'fb-pinned'; render(); } }, face(x.r.id, 28), h('span', { class: 'stack', style: 'gap: 0' }, h('b', {}, x.name), x.r.legalName && !x.name.includes(x.r.legalName) ? h('span', { class: 'note' }, x.r.legalName) : null)) },
+      { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => x.r.alignment ?? '—' },
+      { key: 'style', label: 'Style', sort: (x, y) => (styleShort(x.r.id) < styleShort(y.r.id) ? -1 : 1), cell: (x) => h('span', { class: 'style-cell' }, styleShort(x.r.id)) },
+      ...(mixedGame() ? [{ key: 'division', label: 'Division', cell: (x: RosterRow) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []),
+      { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
+      { key: 'week', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status === 'active' ? 'out' : x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'free')) },
+      { key: 'card', label: '', cell: (x) => profileLink(x.r.id, 'roster') },
+    ], {
+      sort: 'name', caption: 'Pick a wrestler', empty: 'Nobody matches.',
+      search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
+      filters: [
+        { key: 'face', label: 'Face', group: 'side', test: (x) => x.r.alignment === 'face' },
+        { key: 'heel', label: 'Heel', group: 'side', test: (x) => x.r.alignment === 'heel' },
+        { key: 'nofeud', label: 'No feud', test: (x) => x.feud === null },
+        { key: 'free', label: 'Available', test: (x) => !x.out },
+      ],
+    }),
+    held);
 }
 
 /** One script: its weeks in a row, and the open week night by night. */
@@ -2694,7 +2991,6 @@ function feudsFile(): HTMLElement {
   const heatText = (v: number) => (blind() ? feudGrade(v) : v.toFixed(2));
   const names = (x: { r: FeudRow }) => `${nameOf(x.r.a)} vs ${nameOf(x.r.b)}`;
   // Ranked by the heat each will carry into the Classic; on Hard, by the heat letter he can see now, then by name (Codex P2).
-  const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A', 'A+'];
   const rank = (x: (typeof plans)[number]) => (blind() ? GRADE_ORDER.indexOf(feudGrade(x.r.heat ?? 1)) : classicOf(x)?.heatIn ?? 0);
   const byRank = (x: (typeof plans)[number], y: (typeof plans)[number]) => rank(y) - rank(x) || (names(x) < names(y) ? -1 : 1);
   const eligible = plans.filter((x) => classicOf(x)?.canEnd && x.r.status !== 'hold').sort(byRank);
@@ -3385,19 +3681,24 @@ function plansStrip(): HTMLElement | null {
  * slot being built or the first open one. The player then chooses (or hands the booker) the winner, finish and length.
  */
 function bookPair(a: string, b: string): void {
-  if (!game || step?.kind !== 'decision' || step.decision.kind !== 'cards') return;
+  if (placePair(a, b)) { save(); }
+  render();
+}
+/** Put a pair on this week's loop card builder (bookPair), without saving or rendering; false if it couldn't. */
+function placePair(a: string, b: string): boolean {
+  if (!game || step?.kind !== 'decision' || step.decision.kind !== 'cards') return false;
   const n = step.decision.proposal.loop.matches.length;
   const cur = touched(builds.loop) ? builds.loop! : null;
   const slots = cur ? [...cur.slots] : new Array<BoutPlan | null>(n).fill(null);
-  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; view = 'week'; focusAfter = 'bout-title'; render(); return; }
+  if (slots.some((x) => x?.wrestlers && pairKeyOf(x.wrestlers[0], x.wrestlers[1]) === pairKeyOf(a, b))) { cardTab = 'loop'; view = 'week'; focusAfter = 'bout-title'; return false; }
   const at = slots[0] === null ? 0 : cur && slots[cur.active] === null ? cur.active : slots.findIndex((x) => x === null);
-  if (at < 0) { cardsNotice = 'The loop card is full: clear a bout to book this pairing.'; render(); return; }
+  if (at < 0) { cardsNotice = 'The loop card is full: clear a bout to book this pairing.'; return false; }
   slots[at] = { wrestlers: [a, b] };
   builds = { ...builds, week: game.world.week + 1, started: true, loop: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: at, listOpen: false, problems: [], fixes: [] } };
   cardTab = 'loop';
   view = 'week';
   focusAfter = 'step-winner';
-  save(); render();
+  return true;
 }
 /** A Classic headliner candidate (D133 L1): a running feud, or a new pairing started this week. */
 interface Headliner { a: string; b: string; running: boolean; weeks: number; /** When to start it: now for a running feud; for a new pairing, the week that brings the most heat into the Classic. */ start: number; /** A new pairing's last week to start and still be ready, booked every week from then. */ lastStart: number; /** Past MAX_RUN by the Classic: its heat drains, but it can still be blown off. */ stale: boolean; /** Running feuds a new pairing could end. */ breaks?: Array<[string, string]>; /** The booker's stars as the Classic's main event, with the heat it goes in with. */ stars: number | null; heatIn: number; heatNow: number | null; /** Its appeal as the Classic's main event (§5.2), with the heat it goes in with: what it adds to the house. */ draw: number; tags: string[] }
@@ -5085,7 +5386,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Run now');
   if (builderBar) {
     const bb = builderBar as Pick<BarSpec, 'status' | 'actions'>;
-    deskBar = { where: 'cards', status: bb.status, actions: [...bb.actions, approveRun(false, true)] };
+    deskBar = { where: 'cards', status: cardsNotice ? [h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice), bb.status] : bb.status, actions: [...bb.actions, approveRun(false, true)] };
   } else if (anyBuild) {
     deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`), actions: [
       resetCards(), h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Review before running'), approveRun(true, false)] };
@@ -5095,7 +5396,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const focusCard: 'loop' | 'big' = bigNight ? 'big' : 'loop';
     const bookLabel = bigNight ? (big!.kind === 'tentpole' ? `Book ${classicShort().replace(/^the /, 'the ')}'s main event` : 'Book Saturday\'s main event') : 'Book the main event';
     const rule = weekBarRule(unchanged, bigNight);
-    deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next' }, cardsNotice) : null], actions: [
+    deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next', id: 'cards-notice' }, cardsNotice) : null], actions: [
       resetCards(),
       h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Review before running'),
       h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),

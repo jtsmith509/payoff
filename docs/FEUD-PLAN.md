@@ -1,6 +1,8 @@
 # Book a Feud: from a wrestler to a first match (plan, D160)
 
-**Status (2026-12-04): planned; building starts after the salary review's fixes (D160).** This plan comes from a proposal reviewed against `a6e7607`. It is page work: the comparisons use the booker's view and forecasts the page already has, and the first match goes through the normal booking and simulation rules. No engine rule, save format or simulated result changes.
+**Status (2026-12-04): build-order 1 is built (I197)**: Book a Feud replaces the Feuds tab's Lay out a feud, with the roster, the opponent comparison, the booker's picks and the first-match handoff; at the Office the first match is held for this week's Cards. Build-order 2 (Ask the Booker to Lay It Out) is next.
+
+**Planned before that (D160).** This plan comes from a proposal reviewed against `a6e7607`. It is page work: the comparisons use the booker's view and forecasts the page already has, and the first match goes through the normal booking and simulation rules. No engine rule, save format or simulated result changes.
 
 **The idea.** A feud should be something the owner discovers while running the promotion, not a month of television filled in up front. Today's planner asks for two names and an ending show, then lays out a match every week with default winners and finishes. The card builder already compares opponents on stars and heat, and the December shortlist already tells match quality, crowd investment and draw apart. Bring that judgment to the moment a feud is chosen, and let the first match be the whole commitment by default.
 
