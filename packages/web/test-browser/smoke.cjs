@@ -50,6 +50,15 @@ function shimResults(page) {
   const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await $('#results-continue')) && !(await $(sel));
   page.waitForSelector = async (sel, opts = {}) => {
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
+    // On personal deals (D175) any week can open on a contract renewal before the Office: a check waiting for the
+    // Office takes each at the ask (the renewal checks wait for #renewal itself).
+    if (/#confirm-owner/.test(sel) && !/#renewal/.test(sel)) {
+      for (let k = 0; k < 6; k++) {
+        await wfs(`${sel}, #results-continue, #renewal-accept`, opts);
+        if ((await $(sel)) || !(await $('#renewal-accept'))) break;
+        await click('#renewal-accept');
+      }
+    }
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) await click('#results-continue');
     return wfs(sel, opts);
@@ -3074,7 +3083,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ids = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.slice(0, 10).map((x) => x.id));
     for (const id of ids) await page.click('#' + id);
     const over = (await page.textContent('#draft-warnings')).replace(/\s+/g, ' '), overOff = await page.$eval('#draft-start', (x) => x.disabled);
-    check(start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /about \$1,050 a week in retainers/.test(meters)
+    check(start0 === 14 && /\$0 left of \$35,000/.test(meters) && /14 of 10–18 · 14 recommended/.test(meters) && /\$[\d,]+ a week in guarantees, each pick's own opening deal/.test(meters)
       && /needs at least 10/.test(cleared) && clearedOff && /over the \$35,000 allowance/.test(over) && /Thin cover: with 10/.test(over) && overOff && errors.length === 0,
       `the draft opens on Booker's picks; Clear and an over-allowance draft can't start, with the reasons and warnings (${over.slice(0, 160)})`);
     // Booker's picks less two: a legal 12, which becomes the roster
