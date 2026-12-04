@@ -435,7 +435,7 @@ Boundary cases: 5
 **Spec §3.2.** Each week a pair works or has a segment, its heat builds with diminishing returns, faster with good matches, a framed segment and long-term planning.
 
 ```
-chapter = clamp(0.4 + 0.6 × (avg_stars_week/5) + 0.3 × [segment] × framing_mult, 0, 1.5);  framing_mult = 0.8 + 0.4 × Framing/100
+chapter = clamp(0.4 + 0.6 × (avg_stars_week/5) + 0.3 × [segment] × framing_mult × speaker_mult, 0, 1.5);  framing_mult = 0.8 + 0.4 × Framing/100;  speaker_mult = 1 + 0.5 × (Talk − 50)/100 (D164)
 E += HEAT_G × (0.8 + 0.4 × LongTermPlanning/100) × (1 − E/HEAT_E_MAX) × chapter × story_mult  (story_mult 1.3 in a story angle)
 one update per pair per week, only if the pair worked or had a segment
 ```
@@ -445,13 +445,15 @@ one update per pair per week, only if the pair worked or had a segment
 | `HEAT_G` | 1.5 |
 | `HEAT_E_MAX` | 8 |
 
-Boundary cases: 6
+Boundary cases: 8
 
 - first strong chapter at average planning: E 0 → 1.5
 - spec target: six chapters of 1.0 → E ≈ 5.7 (Heat ≈ 1.72 at B = 1.10)
 - diminishing: at E = 4 a full chapter adds half as much
 - top planning and a story angle: × 1.2 × 1.3
 - a zero chapter adds nothing
+- a promo alone by the best talker (D164): chapter 0.4 + 0.3 × 1.25
+- a promo alone by an average talker: chapter 0.7, as before D164
 - an ordinary 2★ week without a segment: chapter 0.64
 
 ## rel.affinity.match
@@ -1729,7 +1731,7 @@ programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN o
 fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [override O60]
 finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]
 winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]
-segments: one per building program on the loop card, heel aimed at face;  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]
+segments: one per building program on the loop card; the better talker by estimated Talk (≥ SPEAKER_MARGIN ahead) speaks, else the heel aimed at the face, else the better talker (D164);  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]
 building to December: on the build months' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (DQ in the main event, dirty elsewhere; they keep their promos); the rest blow off  [overrides O98, O100]
 minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair's estimated stamina  [override O100]
 minutes: t_opt of the slot (loop), +5 on big cards

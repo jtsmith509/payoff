@@ -192,6 +192,15 @@ describe('the greedy booker (spec §7.2)', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('hands the promo to the better talker, even a face, and to the heel when they talk alike (D164)', () => {
+    const view = syntheticBookerView({ week: 2, roster: eight, programs: [[0, 1, 3, 1.4]] });
+    const withTalk = (face: number, heel: number) => ({ ...view, roster: view.roster.map((r) => (r.id === 'W10' ? { ...r, est: { ...r.est, storytelling: face } } : r.id === 'W11' ? { ...r, est: { ...r.est, storytelling: heel } } : r)) });
+    const promo = (face: number, heel: number) => greedyBooker(withTalk(face, heel), C, openStreams(gen(1).rng).ai).loop.segments?.find((s) => [s.wrestlerId, s.targetId].includes('W10'));
+    expect(promo(90, 40)).toMatchObject({ wrestlerId: 'W10', targetId: 'W11' }); // the face talks far better
+    expect(promo(55, 50)).toMatchObject({ wrestlerId: 'W11', targetId: 'W10' }); // close: the heel cuts it
+    expect(promo(40, 90)).toMatchObject({ wrestlerId: 'W11', targetId: 'W10' });
+  });
+
   it('with 12+ wrestlers books a full six-match card', () => {
     const twelve = [...eight, ['face', 1, 60, 30], ['heel', 1, 60, 30], ['face', 0, 60, 30], ['heel', 0, 60, 30]] as const;
     const wc = greedyBooker(syntheticBookerView({ week: 2, roster: twelve }), C, openStreams(gen(1).rng).ai);

@@ -46,6 +46,9 @@ export function weeksToTentpole(week: number): number {
   return 0;
 }
 
+/** A promo goes to the better talker by the booker's read when the two are this far apart in Talk (D164); closer, the heel. */
+export const SPEAKER_MARGIN = 10;
+
 export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): WeekCards {
   const cal = view.calendar;
   const roster = [...view.roster].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -138,7 +141,11 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const segments: SegmentBooking[] = kind === 'loop'
       ? order.filter((p) => p.program && !p.blowoff).map((p, k) => {
           const x = byId.get(p.a)!, y = byId.get(p.b)!;
-          const [talker, target] = x.alignment === 'heel' && y.alignment !== 'heel' ? [x, y] : y.alignment === 'heel' && x.alignment !== 'heel' ? [y, x] : x.est.persona >= y.est.persona ? [x, y] : [y, x];
+          // The better talker by the booker's read takes the microphone, even a face (D164); when they're close, the heel
+          // does, and between two of a side the one with the better Talk.
+          const talk = x.est.storytelling - y.est.storytelling;
+          const [talker, target] = Math.abs(talk) >= SPEAKER_MARGIN ? (talk > 0 ? [x, y] : [y, x])
+            : x.alignment === 'heel' && y.alignment !== 'heel' ? [x, y] : y.alignment === 'heel' && x.alignment !== 'heel' ? [y, x] : talk >= 0 ? [x, y] : [y, x];
           return { id: `${id}-S${k + 1}`, wrestlerId: talker.id, targetId: target.id };
         })
       : [];
@@ -252,7 +259,7 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     'fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [override O60]',
     'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]',
     'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]',
-    'segments: one per building program on the loop card, heel aimed at face;  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]',
+    'segments: one per building program on the loop card; the better talker by estimated Talk (≥ SPEAKER_MARGIN ahead) speaks, else the heel aimed at the face, else the better talker (D164);  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]',
     'building to December: on the build months\' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (DQ in the main event, dirty elsewhere; they keep their promos); the rest blow off  [overrides O98, O100]',
     'minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair\'s estimated stamina  [override O100]',
     'minutes: t_opt of the slot (loop), +5 on big cards',

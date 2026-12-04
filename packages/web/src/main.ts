@@ -227,12 +227,18 @@ function forecastBout(d: { view: BookerView }, kind: Card['kind'], pair: readonl
 const builtShares = (base: Card, t: number, size: number) => (base.allocation ? { production: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1, hype: size >= 2 ? (t <= 1 ? 0.5 : 0) : 1 } : undefined);
 /** One of a pair's bookings this week: on the loop card (every loop night) or on Saturday's. */
 interface WeekBooking { card: 'loop' | 'big'; stars: number; finish: FinishType; blowoff: boolean }
-/** The pair's heat after the week by the booker's forecast (D125 E2), from every booking it has on the week's cards. */
-function heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: readonly WeekBooking[], segment: boolean): HeatForecast | null {
+/**
+ * The pair's heat after the week by the booker's forecast (D125 E2), from every booking it has on the week's cards and
+ * its promo, if one of them cuts one on the other: `speaker` is who's on the microphone, whose Talk scales it (D164).
+ */
+function heatAfter(d: CardsDecision, pair: readonly [string, string], bookings: readonly WeekBooking[], speaker: string | null): HeatForecast | null {
   const nights = weekNights(d.view.calendar);
   const each = bookings.flatMap((x) => nights.filter((n) => n.card === x.card).map((n) => ({ stars: x.stars, finish: x.finish, blowoff: x.blowoff, townId: `town-${n.townIndex}` })));
-  return heatForecast(d.view, pair[0], pair[1], each, segment, C);
+  return heatForecast(d.view, pair[0], pair[1], each, speaker !== null, C, speaker ?? undefined);
 }
+/** The speaker of a promo one of the pair cuts on the other, among these promos (D164), or null. */
+const promoSpeaker = (segs: readonly SegmentBooking[], a: string, b: string): string | null =>
+  segs.find((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(a, b))?.wrestlerId ?? null;
 /** "heat 1.90 → 2.05 ▲" for a heat forecast; "ends the feud" for a blowoff. */
 function heatLine(hf: HeatForecast | null): string | null {
   if (!hf) return null;
@@ -4153,6 +4159,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     setDraft('cards', which === 'loop' ? { ...all, loop: next } : { ...all, big: next }, rerender || dropped.length > 0);
   };
   const byId = (which: 'loop' | 'big', id: string, fn: (m: MatchBooking) => MatchBooking, rerender = true) => edit(which, (list) => list.map((m) => (m.id === id ? fn(m) : m)), rerender);
+  /**
+   * Who's on the microphone (D164): each promo with its speaker's Talk by the booker's read. A better talker builds the
+   * feud's heat further, so the booker hands the promo to him, face or heel.
+   */
+  const promosLine = (which: 'loop' | 'big'): HTMLElement | null => {
+    const segs = (cardOf(which).segments ?? []).filter((x) => x.targetId !== undefined);
+    if (!segs.length) return null;
+    const talk = (id: string) => { const r = d.view.roster.find((x) => x.id === id); return r ? ` (Talk ${grade(r.est.storytelling)})` : ''; };
+    return h('p', { id: `${which}-promos`, class: 'note' }, `On the microphone: ${segs.map((x) => `${nameOf(x.wrestlerId)}${talk(x.wrestlerId)} on ${nameOf(x.targetId!)}`).join('; ')}.`);
+  };
   /** The show's running time (D116): matches plus promos against its limit. */
   const timeOf = (card: Card) => {
     const used = cardMinutes(card, C), limit = showMinutes(card.kind, C);
@@ -4176,7 +4192,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     }
     return out;
   };
-  const promoFor = (a: string, b: string) => [latest().loop, latest().big].some((cd) => (cd?.segments ?? []).some((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(a, b)));
+  const promoFor = (a: string, b: string) => promoSpeaker([latest().loop, latest().big].flatMap((cd) => cd?.segments ?? []), a, b);
   const boutForecastOf = (which: 'loop' | 'big', i: number): BoutForecast | null => {
     const cd = cardOf(which), m = cd.matches[i]!;
     return forecastBout(d, cd.kind, m.wrestlers, cd.matches.length - 1 - i, cd.matches.length, m.minutes, cd.allocation?.[i]);
@@ -4331,7 +4347,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           beltNote ? h('p', { class: 'card-note', id: `${which}-title-note` }, beltNote) : null),
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
           h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
-          h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)), which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null)),
+          h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)), which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null,
+          promosLine(which))),
       h('div', { class: `lineup${big ? '' : ' loop'}` },
         h('div', { class: 'lineup-head', 'aria-hidden': 'true' }, ['Slot', 'Matchup', 'Winner', 'Finish', 'Min', big ? 'Blowoff' : null, ''].filter((x) => x !== null).map((x) => h('span', {}, x))),
         ms.map((m, i) => {
@@ -4566,8 +4583,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         });
         otherSegments = other?.segments ?? [];
       }
-      const segment = [...keptSegments(base.segments, b.slots), ...otherSegments].some((x2) => x2.targetId !== undefined && pairKeyOf(x2.wrestlerId, x2.targetId) === key);
-      return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], segment);
+      const speaker = promoSpeaker([...keptSegments(base.segments, b.slots), ...otherSegments], s.wrestlers[0], s.wrestlers[1]);
+      return heatAfter(d, s.wrestlers, [...others, { card: which, stars: x.f.stars.mid, finish: finish ?? s.finish ?? 'clean', blowoff }], speaker);
     };
     /**
      * Every reasonable pairing for this bout (D128 H6): the free wrestlers two by two, the best MATCHUPS_SHOWN by the
@@ -4585,7 +4602,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const f = f0 && forecastBout(d, base.kind, pair, b.active, size, f0.recommended, shares);
         if (!f || !f0) continue;
         const prog = feuds.find((q) => pairKeyOf(q.a, q.b) === pairKeyOf(pair[0], pair[1])) ?? null;
-        const hf = heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], false);
+        const hf = heatAfter(d, pair, [{ card: which, stars: f.stars.mid, finish: 'clean', blowoff: false }], null);
         all.push({ a: pair[0], b: pair[1], f, minutes: f0.recommended, prog, hf, same: sideOf.get(pair[0]) === sideOf.get(pair[1]) });
       }
       all.sort((p, q) => q.f.stars.mid - p.f.stars.mid);

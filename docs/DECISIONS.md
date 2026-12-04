@@ -3464,3 +3464,25 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the settlement test leaves raises out;
   - the Books' renewal count includes raises;
   - browser check 81: Road on deals, raise the stale star from the Roster, and after the week his deal is new, the mark is gone and the memo has come.
+
+**I194. The speaker's promo (D164 step 2).**
+
+- *The rule.* A promo's part of the week's chapter scales with the speaker's Talk (Storytelling): `0.3 × [segment] × framing_mult × speaker_mult`, with `speaker_mult = 1 + 0.5 × (Talk − 50)/100`. That gives 0.75 for the worst talker, 1 at Talk 50 or with no speaker named, and 1.25 for the best (`speakerMult`, `SPEAKER_SLOPE`). The week counts the best speaker's Talk on the pair as the week began. It is still one update per feud per week.
+- *The booker.* The better talker by his read takes the microphone, even a face, when the gap is at least `SPEAKER_MARGIN` (10). When they are closer the heel keeps it, and between two of a side the better talker does.
+- *The forecast.* `heatForecast` takes the speaker and uses the booker's estimate of his Talk, so the card's heat line promises what the night does. The feud planner's paths book no promos, so they are unchanged.
+- *The page.* The loop card names each promo's speaker with his Talk grade by the booker's read: "On the microphone: X (Talk C+) on Y". The page has no promo picker (the booker places the promos), so this line stands in for the plan's "talk read in the picker".
+- *Versions.* Engine 0.26.0. Every world's runs change, so the compatible list is empty and every older save rebuilds by replaying its decision log.
+- *Measured.*
+  - **The promo fixture** (24 seeds): a Talk 95 speaker builds 1.194× the heat a Talk 50 speaker does, against 0.969× before.
+  - **Who speaks** (24 stock seeds × 5 years, 15,294 promos): the speaker's true Talk has a median of 47.6 (p10 25.8, p90 56.8), and the mean multiplier is 0.972. Rosters talk a little under 50, so the rule trims the promo's part of a typical chapter by about 3%.
+  - **The calibration report** (100 seeds × 30 years) still has 22 measures meeting and the same one miss (year-1 occupancy, 80.3%). The pre-blowoff heat lift is unchanged at +28% quality and +51% draw.
+  - **Elite tentpoles:** 5★ at an elite tentpole reads 10.1% (23 of 227), against 19.4% (42 of 217) before, still inside 10–25%. A control run kept the booker's new speaker choice with the slope at 0, which barely touches heat; it read 13.5% (30 of 222). Ordinary tentpoles swung 4.4% → 3.0% → 4.1% across the three runs. Most of the drop is the run-to-run swing of a small count. The measure sits at its floor, so step 3's specialist talkers should be read against it.
+  - **The pay harness** (40 seeds × 5 years): every gate passes. Guarantee growth from worth at signing reads 2.03×.
+- *Tests:*
+  - `speakerMult`'s range and clamp;
+  - the multiplier touches only the promo's part of the chapter;
+  - a better talker builds more heat in `heatWeek`;
+  - two registry boundary cases;
+  - the booker gives the promo to a face who talks far better, and to the heel when they're close;
+  - the save test expects older saves to rebuild;
+  - browser check 82: the loop card names each promo's speaker and Talk grade.

@@ -114,13 +114,12 @@ describe('the save identity (D135 S1)', () => {
     expect(saveInfo(raw, id('0.18.0', ['0.17.1']), when).status).toBe('ok');
     expect(checkSave(raw, id('0.18.0'))).toMatch(/older version/);
   });
-  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save loads as it is, not by rebuilding`, () => {
+  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the speaker's promo changes every run (D164)`, () => {
     const raw = fixture();
     const live = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
-    expect(saveInfo(raw, live, when).status).toBe('ok');
-    const s = checkSave(raw, live);
-    if (typeof s === 'string') throw new Error(s);
-    expect(s.build?.loop?.slots[0]).toMatchObject({ locked: true });
+    expect(COMPATIBLE_ENGINES).toEqual([]);
+    expect(saveInfo(raw, live, when).status).toBe('rebuild');
+    expect(checkSave(raw, live)).toMatch(/older version/);
   });
   it('turns away a scenario this build doesn\'t know', () => {
     const raw = fixture();
