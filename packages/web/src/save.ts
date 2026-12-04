@@ -79,6 +79,11 @@ export interface SaveIdentity {
   readonly engine: string; readonly compatible: readonly string[]; readonly constantsHash: string; readonly rulesetVersion: string; readonly scenarioIds: readonly string[];
   /** The page runs the development setup for mixed divisions (D143, D144): only then does a mixed save play. */
   readonly mixed?: boolean;
+  /**
+   * Why a save with a complete log still can't be rebuilt on this version, when that's known without replaying it (a
+   * sandbox draft from a pool this version no longer generates; pay rules it doesn't know), or null to offer the rebuild.
+   */
+  readonly rebuildProblem?: (raw: Record<string, unknown>) => string | null;
 }
 /**
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
@@ -342,6 +347,10 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   const sameRules = sameEngine(r.engine, id) && ident.constantsHash === id.constantsHash && ident.rulesetVersion === id.rulesetVersion;
   if (sameRules) return { ...base, status: 'damaged', reason: checked };
   if ((compareVersions(r.engine as string, id.engine) ?? 1) > 0) return { ...base, status: 'newer', reason: `it was made by a newer version (${r.engine as string})` };
-  if (id.scenarioIds.includes(sc.id as string) && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) return { ...base, status: 'rebuild', reason: checked };
+  if (id.scenarioIds.includes(sc.id as string) && isNum(sc.startWeek) && completeLog(r.log, sc.startWeek, wk)) {
+    // A rebuild known to fail (the review after I218) is offered as what it is: an older save to export or start over from.
+    const why = id.rebuildProblem?.(r) ?? null;
+    return why ? { ...base, status: 'old', reason: why } : { ...base, status: 'rebuild', reason: checked };
+  }
   return { ...base, status: 'old', reason: validLog(r.log) ? 'its record of decisions is incomplete, because part of it was played before decisions were recorded' : 'it was made before decisions were recorded' };
 }

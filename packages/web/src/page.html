@@ -321,7 +321,7 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .load-screen { max-width: 760px; margin: 24px auto; padding-bottom: 16px; }
 .slot-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .slot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
-.slot-row.old, .slot-row.damaged { opacity: .75; }
+.slot-row.damaged { opacity: .75; }
 .slot-actions { gap: 10px; align-items: center; }
 .button-like { display: inline-block; cursor: pointer; border: 1px solid var(--line-2); border-radius: 4px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; background: var(--surface); }
 .button-like:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -532,8 +532,10 @@ legend { padding: 0 0 6px; }
 .sf-head h2:focus-visible { outline: 2px solid var(--tf-ox); outline-offset: 2px; }
 .sf .note { margin: 2px 0 0; color: var(--tf-muted); }
 .sf-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--tf-rule); }
-.sf-tabs .tab { color: var(--tf-muted); background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 10px; font-weight: 650; }
-.sf-tabs .tab[aria-pressed="true"] { color: var(--tf-ink); border-bottom-color: var(--tf-ox); }
+.tabs.sf-tabs .tab { color: var(--tf-muted); background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 10px; font-weight: 650; }
+/* Above the shell's .tabs rules (the review after I218): the selected piece reads in the file's dark ink, underlined in oxblood. */
+.tabs.sf-tabs .tab[aria-pressed="true"] { color: var(--tf-ink); background: transparent; border-bottom-color: var(--tf-ox); }
+.tabs.sf-tabs .tab:hover { color: var(--tf-ink); }
 .sf-tabs .tab:focus-visible { outline: 2px solid var(--tf-ox); outline-offset: 1px; }
 .sf-sheet { justify-self: center; width: min(100%, 520px); background: var(--sf-paper); color: var(--sf-ink); text-align: center; font-family: var(--display); text-transform: uppercase; box-shadow: 0 1px 0 rgba(0, 0, 0, .1), 0 10px 24px rgba(0, 0, 0, .2); }
 .sf-sheet p { margin: 0; }
@@ -832,6 +834,13 @@ details[open] > summary.tf-line .tf-when::before { content: "▾"; }
 #fb-pairs td.fb-act { width: 1%; min-width: 0; white-space: nowrap; }
 #fb-pairs td.fb-pair { min-width: 260px; }
 #fb-pairs td.fb-payoff { min-width: 170px; }
+/* A pair with history (the review after I218): a restart or a rematch, said under the names; a payoff that differs from the header's. */
+.fb-past { display: inline-flex; gap: 4px; align-items: center; font-size: 12.5px; font-weight: 600; color: var(--accent-text); }
+.fb-past svg { flex: none; }
+#fb-pairs .fb-differs .fb-show { font-weight: 600; }
+#fb-pairs .fb-same { color: var(--muted); }
+#fb-pairs th .fb-payoff-head, #fb-pairs th .fb-payoff-head * { white-space: normal; }
+#fb-pairs th #fb-payoff-common { display: block; max-width: 170px; font-weight: 400; text-transform: none; letter-spacing: 0; }
 /* On a phone each pairing is one block: the pair and its button, then the numbers, then the booker's read. */
 @media (max-width: 600px) {
   #fb-pairs .scroll { overflow: visible; }
