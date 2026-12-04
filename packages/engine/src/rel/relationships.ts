@@ -155,12 +155,26 @@ export interface ChapterInput {
   readonly segment: boolean;
   /** Announcer Framing, 0–100. */
   readonly framing: number;
+  /** The promo's speaker's Talk (Storytelling), 0–100 (D164); absent: an average speaker. */
+  readonly speaker?: number;
 }
 
-/** chapter = clamp(0.4 + 0.6 × (avg_stars/5) + 0.3 × [segment] × framing_mult, 0, 1.5); framing_mult = 0.8 + 0.4 × Framing/100. */
-export function chapterValue({ avgStars, segment, framing }: ChapterInput): number {
+/**
+ * How much the speaker's Talk scales a promo's part of the chapter (D164): 1 for an average speaker (Talk 50), from
+ * 0.75 for the worst to 1.25 for the best. A promo with no speaker named counts as an average one.
+ */
+export const SPEAKER_SLOPE = 0.5;
+export function speakerMult(talk: number | undefined): number {
+  return talk === undefined ? 1 : 1 + SPEAKER_SLOPE * ((clamp(assertFinite(talk, 'speaker talk'), 0, 100) - 50) / 100);
+}
+
+/**
+ * chapter = clamp(0.4 + 0.6 × (avg_stars/5) + 0.3 × [segment] × framing_mult × speaker_mult, 0, 1.5);
+ * framing_mult = 0.8 + 0.4 × Framing/100; speaker_mult = 1 + 0.5 × (Talk − 50)/100 (D164).
+ */
+export function chapterValue({ avgStars, segment, framing, speaker }: ChapterInput): number {
   const framingMult = 0.8 + 0.4 * (clamp(framing, 0, 100) / 100);
-  return clamp(0.4 + 0.6 * (assertFinite(avgStars, 'avg stars') / 5) + 0.3 * (segment ? 1 : 0) * framingMult, 0, 1.5);
+  return clamp(0.4 + 0.6 * (assertFinite(avgStars, 'avg stars') / 5) + 0.3 * (segment ? 1 : 0) * framingMult * speakerMult(speaker), 0, 1.5);
 }
 
 export interface BuildupInput {
@@ -181,7 +195,7 @@ export const buildupEntry = defineEntry<BuildupInput & { weeks?: number }, numbe
   specSection: '3.2',
   description: 'Each week a pair works or has a segment, its heat builds with diminishing returns, faster with good matches, a framed segment and long-term planning.',
   formulaText: [
-    'chapter = clamp(0.4 + 0.6 × (avg_stars_week/5) + 0.3 × [segment] × framing_mult, 0, 1.5);  framing_mult = 0.8 + 0.4 × Framing/100',
+    'chapter = clamp(0.4 + 0.6 × (avg_stars_week/5) + 0.3 × [segment] × framing_mult × speaker_mult, 0, 1.5);  framing_mult = 0.8 + 0.4 × Framing/100;  speaker_mult = 1 + 0.5 × (Talk − 50)/100 (D164)',
     'E += HEAT_G × (0.8 + 0.4 × LongTermPlanning/100) × (1 − E/HEAT_E_MAX) × chapter × story_mult  (story_mult 1.3 in a story angle)',
     'one update per pair per week, only if the pair worked or had a segment',
   ].join('\n'),
@@ -197,6 +211,8 @@ export const buildupEntry = defineEntry<BuildupInput & { weeks?: number }, numbe
     { input: { exponent: 4, chapter: 1, longTermPlanning: 50, storyAngle: false }, expected: 4.75, note: 'diminishing: at E = 4 a full chapter adds half as much' },
     { input: { exponent: 0, chapter: 1, longTermPlanning: 100, storyAngle: true }, expected: 1.5 * 1.2 * 1.3, note: 'top planning and a story angle: × 1.2 × 1.3' },
     { input: { exponent: 2, chapter: 0, longTermPlanning: 50, storyAngle: false }, expected: 2, note: 'a zero chapter adds nothing' },
+    { input: { exponent: 0, chapter: chapterValue({ avgStars: 0, segment: true, framing: 50, speaker: 100 }), longTermPlanning: 50, storyAngle: false }, expected: (e) => Math.abs(e - 1.5 * (0.4 + 0.3 * 1.25)) < 1e-9, note: 'a promo alone by the best talker (D164): chapter 0.4 + 0.3 × 1.25' },
+    { input: { exponent: 0, chapter: chapterValue({ avgStars: 0, segment: true, framing: 50, speaker: 50 }), longTermPlanning: 50, storyAngle: false }, expected: (e) => Math.abs(e - 1.5 * 0.7) < 1e-9, note: 'a promo alone by an average talker: chapter 0.7, as before D164' },
     { input: { exponent: 0, chapter: chapterValue({ avgStars: 2, segment: false, framing: 50 }), longTermPlanning: 50, storyAngle: false }, expected: 1.5 * 0.64, note: 'an ordinary 2★ week without a segment: chapter 0.64' },
   ],
 });
@@ -318,6 +334,8 @@ export interface PairWeekMatch {
 export interface PairWeek {
   readonly matches: readonly PairWeekMatch[];
   readonly segment: boolean;
+  /** The promo's speaker's Talk, 0–100 (D164): the best of the week's speakers on the pair; absent: average. */
+  readonly speaker?: number;
   /** A returning wrestler's head start (D150): the week's buildup × (1 + this); absent: none. */
   readonly returnBoost?: number;
 }
@@ -375,7 +393,7 @@ export function heatWeek(
   if (rated) {
     const stars = record.matches.map((m) => m.stars!);
     const avg = stars.length ? stars.reduce((x, y) => x + y, 0) / stars.length : 0;
-    chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing });
+    chapter = chapterValue({ avgStars: avg, segment: record.segment, framing: staff.framing, ...(record.speaker !== undefined ? { speaker: record.speaker } : {}) });
     // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
     const ongoing = blow ? [] : record.matches;
     const fb = ongoing.length ? ongoing.reduce((x, m) => x + finishBuild(m.finish, c), 0) / ongoing.length : 1;

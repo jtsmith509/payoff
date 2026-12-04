@@ -855,7 +855,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const appearances: Record<string, number> = {};
   const injuryLoss: Record<string, number> = {};
   const nights: NightSummary[] = [];
-  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean }>();
+  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
   /** Every match worked this week, in order, with what end-of-week ratings need. */
   const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean }> = [];
@@ -937,7 +937,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (ran && seg.targetId) {
         const key = pairKey(seg.wrestlerId, seg.targetId);
         if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
-        pairWeeks.get(key)!.segment = true;
+        const pw = pairWeeks.get(key)!;
+        pw.segment = true;
+        // The speaker's Talk as the week began (D164); the best speaker of the week counts.
+        const talk = world.wrestlers[seg.wrestlerId]!.grades.storytelling.value;
+        pw.speaker = Math.max(pw.speaker ?? 0, talk);
       }
     }
 

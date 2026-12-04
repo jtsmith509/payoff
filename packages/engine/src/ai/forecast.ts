@@ -138,18 +138,21 @@ export interface HeatForecast {
  * and the forecast stars of every booking the pair has this week (one per loop night, plus the big show).
  * Announcer Framing is unknown to the booker and taken as average.
  */
-export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants): HeatForecast | null {
+export function heatForecast(view: BookerView, a: string, b: string, bookings: readonly PairBooking[], segment: boolean, c: Constants, speaker?: string): HeatForecast | null {
   const pair = view.pairs.get(pairKey(a, b));
   if (!pair) return null;
   const r = heatWeek(
     { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 },
     view.calendar.week,
-    bookings.length || segment ? { matches: bookings.map((m) => ({ stars: m.stars, finish: m.finish, blowoff: m.blowoff, townId: m.townId })), segment } : null,
+    bookings.length || segment ? { matches: bookings.map((m) => ({ stars: m.stars, finish: m.finish, blowoff: m.blowoff, townId: m.townId })), segment, ...(segment && talkOf(view, speaker) !== undefined ? { speaker: talkOf(view, speaker) } : {}) } : null,
     { longTermPlanning: view.booker.longTermPlanning, framing: 50 },
     c,
   );
   return { now: pair.estHeat, after: heatValue(pair.estBase, r.heat.exponent), ends: r.blowoff, stale: r.stale };
 }
+
+/** The booker's estimate of a promo speaker's Talk (D164), if the speaker is on his roster. */
+const talkOf = (view: BookerView, id: string | undefined): number | undefined => (id === undefined ? undefined : view.roster.find((r) => r.id === id)?.est.storytelling);
 
 /** A feud's freshness now (D126 F5): building, ready to end, peaking near its limit, or going stale past it. */
 export type Freshness = 'building' | 'ready' | 'peaking' | 'stale';

@@ -18,6 +18,8 @@ import {
   generateWorld,
   heatValue,
   heatWeek,
+  chapterValue,
+  speakerMult,
   pairKey,
   STUB_RESOLVE_MATCH,
   tick,
@@ -77,6 +79,34 @@ describe('creation in a generated world (spec §3.1)', () => {
         expect(coopOf(r, r.b)).toBeCloseTo(w.wrestlers[r.a]!.doBusiness / 100, 12);
       }
     }
+  });
+});
+
+describe("the speaker's promo (D164)", () => {
+  it('scales the promo by the speaker\'s Talk: 0.75× at worst, 1× for an average talker or none named, 1.25× at best', () => {
+    expect(speakerMult(undefined)).toBe(1);
+    expect(speakerMult(50)).toBe(1);
+    expect(speakerMult(0)).toBeCloseTo(0.75, 12);
+    expect(speakerMult(100)).toBeCloseTo(1.25, 12);
+    expect(speakerMult(140)).toBeCloseTo(1.25, 12); // clamped
+  });
+
+  it('touches only the promo\'s part of the chapter', () => {
+    const base = { avgStars: 2.5, framing: 50 };
+    expect(chapterValue({ ...base, segment: false, speaker: 100 })).toBe(chapterValue({ ...base, segment: false }));
+    expect(chapterValue({ ...base, segment: true, speaker: 50 })).toBeCloseTo(chapterValue({ ...base, segment: true }), 12);
+    const promo = (talk: number) => chapterValue({ ...base, segment: true, speaker: talk }) - chapterValue({ ...base, segment: false });
+    expect(promo(100) / promo(50)).toBeCloseTo(1.25, 12);
+    expect(promo(20) / promo(50)).toBeCloseTo(0.85, 12);
+  });
+
+  it('a better talker builds the feud\'s heat further in the weekly step', () => {
+    const r = { ...rel0(1.1), heat: { base: 1.1, exponent: 2 }, program: { startWeek: 1, weeks: 2 } };
+    const week = (speaker?: number) => heatWeek(r, 3, { ...loopWeek(2.5, 'clean', true), ...(speaker !== undefined ? { speaker } : {}) }, staff, C);
+    expect(week(50).heat.exponent).toBeCloseTo(week().heat.exponent, 12);
+    expect(week(95).heat.exponent).toBeGreaterThan(week(50).heat.exponent);
+    expect(week(20).heat.exponent).toBeLessThan(week(50).heat.exponent);
+    expect(week(95).chapter! - week(50).chapter!).toBeCloseTo(0.3 * (0.8 + 0.4 * 0.5) * 0.5 * 0.45, 12);
   });
 });
 

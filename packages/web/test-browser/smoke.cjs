@@ -4706,6 +4706,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 82. The speaker's promo (D164): the loop card names who's on the microphone for each promo, with his Talk grade by
+  // the booker's read, so the player can see why a feud's buildup is bigger or smaller.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await toCards(page);
+    const line = (await page.$('#loop-promos')) ? await page.textContent('#loop-promos') : '';
+    const promos = [...line.replace(/^On the microphone: /, '').replace(/\.$/, '').split('; ')].map((x) => /^(.+?) \(Talk ([A-F][+−-]?)\) on (.+)$/.exec(x));
+    check(/^On the microphone: /.test(line) && promos.length >= 1 && promos.every((m) => m && m[1] !== m[3]),
+      `the loop card names each promo's speaker and his Talk grade (${line})`);
+    check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
