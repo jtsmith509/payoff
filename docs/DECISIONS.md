@@ -3446,7 +3446,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - folds are unchanged.
 
   Owners close with somewhat less cash: weak stock owners about $150k against $192k, competent stock owners $342k against $397k. Competent sandbox owners close with more.
-- *The growth gate now misses* (1.45× against 1.5×) because raises lift the year-1 baseline (median guarantee 86–89 against 69–72); the year-5 guarantees are as high as before. The gate's baseline needs re-basing (open question for the designer).
+- *The growth gate now misses* (1.45× against 1.5×) because raises lift the year-1 baseline (median guarantee 86–89 against 69–72); the year-5 guarantees are as high as before. The designer re-based it: the gate now measures the same wrestlers' guarantee in the last year against the first deal each signed in the run (his worth at signing), and the year-one ratio stays in the report for comparison.
 - *Tests:*
   - three engine tests: a raise re-signs at worth, the raise rejections, and `raisePolicy`'s picks;
   - the underpay test plays an owner without raises;

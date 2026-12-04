@@ -37,6 +37,8 @@ export interface PayRun {
   revenueLast: number; payLast: number; loopGateY1: number; loopGateLast: number; closingCash: number; prestige: number;
   /** The median guarantee on the roster at the end of year one and of the last year, roster-wide and for those on both. */
   gMedianEndY1: number; gMedianEnd: number; gFixedY1: number; gFixedEnd: number; fixedCount: number;
+  /** The same wrestlers' median first guarantee in the run: his worth when he signed (an opening deal or a hire's), before any renewal or raise (D164 follow-up to I193). */
+  gFixedSigned: number;
   /** Renewals over the whole run (economy 1): accepted at the ask, countered and taken, countered and refused, let go. */
   renewAccepted: number; renewCountered: number; renewRefused: number; renewLetGo: number;
   /** Raises mid-term (D163): the AI owner re-signing a sore wrestler at his worth before his deal ends. */
@@ -73,6 +75,8 @@ export function playPay(start: World, years: number, c: Constants): Omit<PayRun,
   const loopGates: number[][] = [];
   const earn: Record<string, { pay: number; weeks: number; nights: number; available: number }> = {};
   const opening = guaranteesOf(start);
+  // Each wrestler's first guarantee in the run, his worth when he signed: the opening deal, or a hire's first deal.
+  const signed: Record<string, number> = { ...opening };
   let endY1: Record<string, number> = {};
   const renew = { accepted: 0, countered: 0, refused: 0, let_go: 0, raised: 0 };
   const exits = { retired: 0, released: 0, departed: 0, jumped: 0, not_renewed: 0 };
@@ -117,7 +121,11 @@ export function playPay(start: World, years: number, c: Constants): Omit<PayRun,
       if (e.account === 'refusal_payoff' && year === 0) refusalY1 -= e.amount;
     }
     if (year === 0) for (const id of roster) { const x = (earn[id] ??= { pay: 0, weeks: 0, nights: 0, available: 0 }); x.weeks++; x.available += nightsThisWeek; }
-    for (const e of r.events) if (e.type === 'deal') { const how = (e.payload as { how?: keyof typeof renew }).how; if (how && how in renew) renew[how]++; }
+    for (const e of r.events) if (e.type === 'deal') {
+      const p = e.payload as { how?: keyof typeof renew; kind?: string; guarantee?: number };
+      if (p.how && p.how in renew) renew[p.how]++;
+      if (p.kind === 'signed' && typeof p.guarantee === 'number' && e.participants[0]) signed[e.participants[0]] ??= p.guarantee / 100;
+    }
     for (const s of r.world.history.at(-1)?.shows ?? []) if (s.kind === 'loop') (loopGates[year] ??= []).push(s.gate / 100);
     if (i < 12) { revenue12 += rev; pay12 += pay; }
     if (year === 0) { revenueY1 += rev; payY1 += pay; }
@@ -146,6 +154,7 @@ export function playPay(start: World, years: number, c: Constants): Omit<PayRun,
     closingCash: dollars(w.promotion?.cash ?? 0), prestige: Math.round(w.promotion?.prestige ?? 0),
     gMedianEndY1: Object.keys(endY1).length ? median(Object.values(endY1)) : 0, gMedianEnd: Object.keys(end).length ? median(Object.values(end)) : 0,
     gFixedY1: fixed.length ? median(fixed.map((id) => endY1[id]!)) : 0, gFixedEnd: fixed.length ? median(fixed.map((id) => end[id]!)) : 0, fixedCount: fixed.length,
+    gFixedSigned: fixed.filter((id) => signed[id] !== undefined).length ? median(fixed.filter((id) => signed[id] !== undefined).map((id) => signed[id]!)) : 0,
     renewAccepted: renew.accepted, renewCountered: renew.countered, renewRefused: renew.refused, renewLetGo: renew.let_go, raised: renew.raised,
     rosterWeeks, exitRetired: exits.retired, exitReleased: exits.released, exitDeparted: exits.departed, exitJumped: exits.jumped, exitNotRenewed: exits.not_renewed,
     tenureMedian: tenures.length ? median(tenures) : NaN, topKept, topTracked, shortWeeks, soreWeeks,
@@ -219,7 +228,7 @@ export function renderPayReport(runs: readonly PayRun[], seeds: readonly number[
       lines.push(`| ${world} | ${economy === 'deals' ? 'economy 1' : 'legacy'} | ${rs.filter((r) => r.folded).length} of ${rs.length} | ${fmt(median(alive.map((r) => r.closingCash)))} | ${pct(sum(alive, 'payLast') / sum(alive, 'revenueLast'))} | ${fmt(median(alive.map((r) => r.loopGateY1)))} → ${fmt(median(alive.map((r) => r.loopGateLast)))} | ${economy === 'deals' ? `${fmt(median(alive.map((r) => r.gMedianEndY1)))} → ${fmt(median(alive.map((r) => r.gMedianEnd)))}` : '—'} | ${economy === 'deals' ? `${fmt(median(alive.filter((r) => r.fixedCount).map((r) => r.gFixedY1)))} → ${fmt(median(alive.filter((r) => r.fixedCount).map((r) => r.gFixedEnd)))}` : '—'} |`);
     }
     const grew = of('stock', 'deals').concat(of('sandbox', 'deals')).filter((r) => !r.folded && r.loopGateLast >= 1.1 * r.loopGateY1);
-    lines.push('', `Runs whose loop gate grew at least 10% from year one to year ${years}: ${grew.length}. Their median guarantee (same wrestlers) went from ${fmt(median(grew.map((r) => r.gFixedY1)))} to ${fmt(median(grew.map((r) => r.gFixedEnd)))}. The growth gate (≥ 1.5× where gates grew) is step 3's.`, '');
+    lines.push('', `Runs whose loop gate grew at least 10% from year one to year ${years}: ${grew.length}. Their median guarantee (same wrestlers) went from ${fmt(median(grew.map((r) => r.gFixedSigned)))} when they signed (${fmt(median(grew.map((r) => r.gFixedY1)))} at the end of year one) to ${fmt(median(grew.map((r) => r.gFixedEnd)))}. The growth gate (≥ 1.5× where gates grew) is step 3's, measured from each wrestler's worth when he signed, since raises keep year one's deals current.`, '');
   }
   lines.push('## Renewals (economy 1, the AI owner)', '', '| World | Accepted at the ask | Countered, taken | Countered, refused | Let go | Refused or let go, share | Raised mid-term (D163) |', '|---|---|---|---|---|---|---|');
   for (const world of ['stock', 'sandbox'] as const) {
@@ -262,9 +271,11 @@ export function renderPayReport(runs: readonly PayRun[], seeds: readonly number[
   if (years >= 5) {
     const grown = of('stock', 'deals').concat(of('sandbox', 'deals')).filter((r) => !r.folded && r.fixedCount && r.loopGateLast >= 1.1 * r.loopGateY1);
     const flat = of('stock', 'deals').concat(of('sandbox', 'deals')).filter((r) => !r.folded && r.fixedCount && r.loopGateLast < 1.1 * r.loopGateY1);
-    const ratio = (rs: PayRun[]) => median(rs.map((r) => r.gFixedEnd / r.gFixedY1));
-    gates.push([`economy 1: the same wrestlers' median guarantee, year 1 → ${years}, where the loop gate grew ≥ 10% (${grown.length} runs)`, '≥ 1.5×', `${fmt(ratio(grown), 2)}×`, ratio(grown) >= 1.5]);
+    const ratio = (rs: PayRun[]) => median(rs.filter((r) => r.gFixedSigned > 0).map((r) => r.gFixedEnd / r.gFixedSigned));
+    const fromY1 = (rs: PayRun[]) => median(rs.map((r) => r.gFixedEnd / r.gFixedY1));
+    gates.push([`economy 1: the same wrestlers' median guarantee, worth at signing → year ${years}, where the loop gate grew ≥ 10% (${grown.length} runs)`, '≥ 1.5×', `${fmt(ratio(grown), 2)}×`, ratio(grown) >= 1.5]);
     gates.push([`economy 1: the same, where it didn't (${flat.length} runs; reported)`, '—', `${fmt(ratio(flat), 2)}×`, null]);
+    gates.push([`economy 1: where the gate grew, from the end of year 1 instead (reported; raises keep year one current)`, '—', `${fmt(fromY1(grown), 2)}×`, null]);
   }
   lines.push('## Gates', '', '| Gate | Target | Result | |', '|---|---|---|---|');
   for (const [name, target, result, ok] of gates) lines.push(`| ${name} | ${target} | ${result} | ${ok === null ? 'ℹ️' : ok ? '✅' : '❌'} |`);
@@ -277,7 +288,7 @@ export function runPayHarness(seeds: readonly number[], years: number, out: stri
   const dir = ensureDir(out);
   const cols = ['seed', 'world', 'economy', 'archetype', 'weeks', 'folded', 'foldWeek', 'revenue12', 'pay12', 'revenueY1', 'payY1', 'refusalY1', 'guaranteeY1', 'payoffY1', 'closingCashY1', 'lowestCashY1', 'prestigeY1',
     'cohort', 'cohortMedian', 'cohortTop', 'topOverMedian', 'gMin', 'gMedian', 'gMax', 'gTotal', 'revenueLast', 'payLast', 'loopGateY1', 'loopGateLast', 'closingCash', 'prestige',
-    'gMedianEndY1', 'gMedianEnd', 'gFixedY1', 'gFixedEnd', 'fixedCount', 'renewAccepted', 'renewCountered', 'renewRefused', 'renewLetGo', 'raised',
+    'gMedianEndY1', 'gMedianEnd', 'gFixedY1', 'gFixedEnd', 'fixedCount', 'gFixedSigned', 'renewAccepted', 'renewCountered', 'renewRefused', 'renewLetGo', 'raised',
     'rosterWeeks', 'exitRetired', 'exitReleased', 'exitDeparted', 'exitJumped', 'exitNotRenewed', 'tenureMedian', 'topKept', 'topTracked', 'shortWeeks', 'soreWeeks', 'competent', 'prestige8', 'prestige56'] as const;
   const csv = new CsvWriter(dir, 'pay.csv', [...cols], `pay harness: one row per run; engine ${ENGINE_VERSION}`);
   const runs: PayRun[] = [];
