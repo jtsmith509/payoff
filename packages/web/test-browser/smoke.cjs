@@ -5490,7 +5490,47 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const [light, , sold] = houses;
     check(houses.length === 3 && light.back === 0 && light.empty > 100 && !light.sro && sold.empty === 0 && sold.sro && sold.back > 0 && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
       && skipped === 0 && same && on.motion === 'on' && on.text === 'Motion: on' && off.motion === 'off' && off.text === 'Motion: off' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
-      `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map(({ text, ...x }) => x), skipped, same, on, off, stillAnim })})`);
+      `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map((x) => ({ ...x, text: undefined })), skipped, same, on, off, stillAnim })})`);
+  }
+  // 97. The week turn (D167 slice 2): Continue opens the Office with the road to the week's first stop (the day, the hall,
+  // the rest of the circuit) or a page from the program about one wrestler, from facts in the save; a program page
+  // doesn't follow another within two weeks; the file opens from it; Escape skips the drive-in; the turn goes once the
+  // office's decisions are made, and the save logs what was shown.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    const turns = [];
+    let opened = null, skipped = null;
+    for (let k = 0; k < 4; k++) {
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await page.click('#confirm-owner');
+      await runCards(page);
+      await page.waitForSelector('#results-continue', { timeout: 60000 });
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const t = await page.$eval('#week-turn', (e) => ({ kind: e.dataset.kind, text: e.textContent, anim: !!e.querySelector('.pv-anim') || e.classList.contains('pv-anim') })).catch(() => null);
+      turns.push(t);
+      if (t && t.kind === 'road' && skipped === null) { await page.keyboard.press('Escape'); skipped = await page.$$eval('#week-turn .pv-anim, #week-turn.pv-anim', (e) => e.length); }
+      if (t && t.kind === 'program' && opened === null) {
+        await page.click('#turn-profile');
+        opened = !!(await page.waitForSelector('dialog[open]', { timeout: 5000 }).catch(() => null));
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+      }
+    }
+    await page.click('#confirm-owner');
+    await page.waitForTimeout(300);
+    const gone = !(await page.$('#week-turn'));
+    const log = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december') ?? '{}').turns ?? null);
+    await ctx.close();
+    const kinds = turns.map((t) => t?.kind ?? null);
+    const pages = kinds.map((x, i) => (x === 'program' ? i : -1)).filter((i) => i >= 0);
+    const spaced = pages.every((i, k) => k === 0 || i - pages[k - 1] > 2);
+    const roadOk = turns.filter((t) => t?.kind === 'road').every((t) => /^On the road · Week \d+ · .+(Mon|Tues|Wed|Thurs|Fri|Sat)\.? \w+\.? \d+: .+(Hall|Armory|Arena|Auditorium)/.test(t.text));
+    const pageOk = turns.filter((t) => t?.kind === 'program').every((t) => /^From the program · Week \d+.+(Won the|First|Had the week's best match).+On our cards: \d+ bouts?, \d+ wins?\./.test(t.text));
+    check(kinds.every((x) => x === 'road' || x === 'program') && kinds.includes('road') && turns.every((t) => t.anim) && spaced && roadOk && pageOk && (pages.length === 0 || opened === true)
+      && skipped === 0 && gone && Array.isArray(log) && log.length === 4 && log.map((x) => x.kind).join() === kinds.join() && errors.length === 0,
+      `the week turn: the road to the first stop or a page from the program after Continue, spaced, skippable, gone once the office is settled, and logged (${JSON.stringify({ turns: turns.map((t) => t && { ...t, text: t.text.slice(0, 110) }), opened, skipped, gone, log })})`);
   }
   await browser.close();
   server.close();

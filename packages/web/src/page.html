@@ -1503,6 +1503,28 @@ button:disabled .kbd-hint { opacity: .5; }
 :root[data-motion="on"] .pv-anim .ai-sro { animation: ai-in .2s steps(2, end) 1.2s both; }
 :root[data-motion="on"] .pv-anim .ai-cheer { animation: ai-cheer .3s steps(2, end) 1.2s both; }
 :root[data-motion="on"] .pv-anim .ai-flash { animation: ai-flash .3s steps(3, end) 1.25s both; }
+/* The week turn (D167 slice 2): at the top of the Office after Continue, until its decisions are made. The road to the
+   week's first stop (the car drives in, under a second), or a page from the program. A click or Escape skips it. */
+.week-turn { margin: 0 0 12px; border-radius: 8px; cursor: default; }
+.week-turn.turn-road { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 14px; align-items: center; padding: 8px 12px; background: #10141f; color: #e8edf3; }
+.week-turn.turn-road figcaption { display: grid; gap: 2px; }
+.week-turn.turn-road .label, .week-turn.turn-road .note { color: #a3b2c4; }
+.week-turn.turn-road b { font-size: 16px; color: #fff; }
+.venue-pic .road-scene { width: 400px; height: 96px; margin-left: calc((100% - 400px) / 2); }
+@media (max-width: 640px) { .week-turn.turn-road { grid-template-columns: 1fr; gap: 8px; } }
+.week-turn.turn-program { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 16px; background: #ede3cf; color: #22211f;
+  border-left: 4px solid #742f35; box-shadow: 0 1px 0 rgba(0, 0, 0, .2), 0 6px 14px rgba(0, 0, 0, .12); }
+.week-turn.turn-program .tp-face svg { display: block; width: 72px; height: 72px; border: 2px solid #22211f; }
+.week-turn.turn-program .tp-copy { display: grid; gap: 2px; min-width: 0; }
+.week-turn.turn-program .tp-kicker { margin: 0; font-family: var(--display); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #742f35; }
+.week-turn.turn-program .tp-name { margin: 0; font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.05; text-transform: uppercase; }
+.week-turn.turn-program .tp-line { margin: 0; font-family: var(--serif, Georgia, serif); font-size: 15.5px; }
+.week-turn.turn-program .note { color: #5d564b; }
+.week-turn.turn-program .link { color: #742f35; }
+:root[data-motion="on"] .pv-anim .rd-car { animation: rd-drive .8s steps(10, end) both; }
+:root[data-motion="on"] .week-turn.turn-program.pv-anim { animation: tp-in .45s ease-out both; }
+@keyframes rd-drive { from { transform: translateX(-120px); } to { transform: none; } }
+@keyframes tp-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes ai-dim { from { opacity: .8; } to { opacity: 0; } }
 @keyframes ai-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ai-cheer { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }

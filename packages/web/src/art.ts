@@ -738,6 +738,65 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
   return `${s}</svg>`;
 }
 
+/** The road between towns (D167 slice 2): night highway, hills, the troupe's car and a green route sign. */
+const RD = {
+  sky: ['#10141f', '#151b2b', '#1b2336'], star: '#c9d3e6', moon: '#efe6cf', hillFar: '#1a2130', hill: '#141a26', town: '#ffd99c',
+  road: '#22242b', shoulder: '#4a4c55', dash: '#d8c48a', post: '#6b7079', sign: '#1f5c3a', signEdge: '#e8efe9', signInk: '#f2f5f0',
+  car: '#7a2b2b', carHi: '#a54540', glass: '#9fb4c8', tyre: '#0b0b0e', chrome: '#c9ccd3', beam: '#ffe9b0', tail: '#ff5a4a', snow: '#eef2f8',
+};
+export interface RoadSceneInfo {
+  /** Seeds the stars and the hills, so the same week draws the same road. */
+  key: string;
+  /** The route sign's two lines, in capitals the pixel font draws: the day, and the town. */
+  day: string;
+  town: string;
+  /** What a screen reader hears. */
+  label: string;
+  /** Snow on the ground and falling (December). */
+  snow?: boolean;
+}
+/**
+ * The road to the week's first stop (D167 slice 2), in pixels (viewBox 200×48): a night highway under hills, a far town
+ * lit on the horizon, the promotion's car driving in from the left with its lights on, and a green route sign naming the
+ * day and the town. The car carries `rd-car` and its beam `rd-beam` for a short drive-in (the page animates them once;
+ * the still has the car pulled up by the sign).
+ */
+export function roadSceneSvg(v: RoadSceneInfo): string {
+  const r = seeded(`road:${v.key}`);
+  const W = 200, H = 48;
+  let s = `<svg class="venue-scene road-scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  s += `<rect width="${W}" height="${H}" fill="${RD.sky[0]}"/><rect y="12" width="${W}" height="10" fill="${RD.sky[1]}"/><rect y="22" width="${W}" height="10" fill="${RD.sky[2]}"/>`;
+  for (let k = 0; k < 18; k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 20)}" width="1" height="1" fill="${RD.star}" opacity="${(0.35 + r() * 0.65).toFixed(2)}"/>`;
+  s += `<rect x="24" y="5" width="4" height="4" fill="${RD.moon}"/><rect x="23" y="6" width="1" height="2" fill="${RD.moon}"/><rect x="28" y="6" width="1" height="2" fill="${RD.moon}"/><rect x="25" y="5" width="2" height="1" fill="${RD.sky[0]}"/>`;
+  // two ridges of hills, the far one paler, and a small town lit on the horizon ahead
+  let far = '', near = '';
+  for (let x = 0, y = 24; x < W; x += 2) { y = Math.max(19, Math.min(27, y + Math.round((r() - 0.5) * 3))); far += `<rect x="${x}" y="${y}" width="2" height="${32 - y}" fill="${RD.hillFar}"/>`; }
+  for (let x = 0, y = 28; x < W; x += 2) { y = Math.max(25, Math.min(31, y + Math.round((r() - 0.5) * 3))); near += `<rect x="${x}" y="${y}" width="2" height="${33 - y}" fill="${RD.hill}"/>`; }
+  s += far;
+  for (let k = 0; k < 9; k++) s += `<rect x="${172 + Math.floor(r() * 22)}" y="${24 + Math.floor(r() * 5)}" width="1" height="1" fill="${RD.town}" opacity="${(0.5 + r() * 0.5).toFixed(2)}"/>`;
+  s += near;
+  // the road: shoulder, asphalt, a dashed centre line
+  s += `<rect y="32" width="${W}" height="1" fill="${RD.shoulder}"/><rect y="33" width="${W}" height="15" fill="${RD.road}"/><rect y="47" width="${W}" height="1" fill="${RD.shoulder}"/>`;
+  for (let x = 2; x < W; x += 12) s += `<rect x="${x}" y="40" width="6" height="1" fill="${RD.dash}" opacity=".8"/>`;
+  if (v.snow) s += `<rect y="31" width="${W}" height="2" fill="${RD.snow}" opacity=".7"/>`;
+  // the route sign on two posts: the day, then the town, in the pixel font
+  const fit = (t: string) => { let u = t.toUpperCase(); while (u.length && pixelWidth(u) > 56) u = u.slice(0, -1); return u; };
+  const day = fit(v.day), town = fit(v.town), sw = Math.max(pixelWidth(day), pixelWidth(town)) + 8, sx = 186 - sw;
+  s += `<rect x="${sx + 4}" y="20" width="1" height="13" fill="${RD.post}"/><rect x="${sx + sw - 5}" y="20" width="1" height="13" fill="${RD.post}"/>`;
+  s += `<rect x="${sx}" y="4" width="${sw}" height="17" fill="${RD.signEdge}"/><rect x="${sx + 1}" y="5" width="${sw - 2}" height="15" fill="${RD.sign}"/>`;
+  s += pixelText(day, sx + Math.floor((sw - pixelWidth(day)) / 2), 7, RD.signInk) + pixelText(town, sx + Math.floor((sw - pixelWidth(town)) / 2), 13, RD.signInk);
+  // the car, a two-tone sedan heading right, its beam on the road ahead
+  const cx = 96, cy = 36;
+  const car = `<g class="rd-car"><path class="rd-beam" d="M${cx + 20} ${cy + 3}L${cx + 46} ${cy}V${cy + 9}Z" fill="${RD.beam}" opacity=".18" shape-rendering="auto"/>`
+    + `<rect x="${cx + 4}" y="${cy - 3}" width="9" height="3" fill="${RD.car}"/><rect x="${cx + 5}" y="${cy - 2}" width="3" height="2" fill="${RD.glass}"/><rect x="${cx + 9}" y="${cy - 2}" width="3" height="2" fill="${RD.glass}"/>`
+    + `<rect x="${cx}" y="${cy}" width="20" height="4" fill="${RD.carHi}"/><rect x="${cx}" y="${cy + 3}" width="20" height="1" fill="${RD.chrome}"/>`
+    + `<rect x="${cx + 19}" y="${cy + 1}" width="1" height="1" fill="${RD.beam}"/><rect x="${cx}" y="${cy + 1}" width="1" height="1" fill="${RD.tail}"/>`
+    + `<rect x="${cx + 3}" y="${cy + 4}" width="3" height="2" fill="${RD.tyre}"/><rect x="${cx + 14}" y="${cy + 4}" width="3" height="2" fill="${RD.tyre}"/></g>`;
+  s += car;
+  if (v.snow) s += pixelSnow(r, W, H, 40);
+  return `${s}</svg>`;
+}
+
 /** The small hall's palette (D154): a cold dusk in steel and slate, one window lit. */
 const SH = {
   sky: ['#26344a', '#2f3f57', '#3b4d66'], star: '#c9d3e6', far: '#1d2735', ground: '#4b5563', road: '#323944', curb: '#6b7480',
