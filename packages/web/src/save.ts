@@ -183,6 +183,7 @@ export function draftValueOk(key: string, v: unknown): boolean {
   }
   if (key === 'cards') return isObj(v) && cardOk(v.loop) && (v.big === undefined || cardOk(v.big));
   if (key.startsWith('renewal:')) return isObj(v) && isNum(v.guarantee) && isNum(v.points);
+  if (key === 'broadcast') return isObj(v) && strOrNull(v.matchId) && strOrNull(v.interview);
   if (key.startsWith('recovery:')) {
     return isObj(v) && typeof v.storyAngle === 'boolean' && isNum(v.suspendWeeks) && typeof v.makeItRight === 'boolean' && typeof v.fire === 'boolean'
       && (v.verify === undefined || typeof v.verify === 'boolean');

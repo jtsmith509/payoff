@@ -205,6 +205,7 @@ function playWeek(w: World, pick: (d: Decision) => WeekAnswers | null = () => nu
     answers = d.kind === 'owner' ? { ...answers, owner: d.proposal } : d.kind === 'cards' ? { ...answers, cards: d.proposal }
       : d.kind === 'refusal' ? { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } }
       : d.kind === 'renewal' ? { ...answers, renewals: { ...answers.renewals, [d.key]: d.proposal } }
+      : d.kind === 'broadcast' ? { ...answers, broadcast: d.proposal }
       : { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
   }
   throw new Error('too many decisions');

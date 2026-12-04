@@ -6,6 +6,7 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
+  CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   type DraftPool, type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
@@ -111,6 +112,27 @@ export const FIRST: ScenarioDef = {
   judge: judgeFirstChampion,
 };
 
+/** Wrestling on Channel 6 (D166, D172): a television pilot on Harbor City's circuit, January to September. */
+export const CHANNEL6: ScenarioDef = {
+  id: CHANNEL_SIX.id, title: CHANNEL_SIX.title, badge: 'Beta scenario', era: 'The 1950s', span: 'January to September, year one',
+  description: `Run a territory on live gates until Channel 6 offers a weekly pilot in March. From April it tapes one bout and one interview from your loop card each week, free to every home its signal reaches. It renews on its audience at the end of June, or it passes. Either way, September's big show still has to sell.`,
+  pitch: 'Put wrestling on television without giving the house away.',
+  challenge: 'Win the station. Keep the cash. Sell the September big show.',
+  startLabel: `Start ${CHANNEL_SIX.title}`,
+  victory: [
+    `Earn Channel 6's renewal. At the end of June (week ${CHANNEL_SIX.decideWeek}) it judges the pilot's last ${JUDGED_EPISODES} episodes: an average audience of ${RENEW_BAR} or better renews it.`,
+    `The September big show (week ${CHANNEL_SIX.endWeek}) grosses $${(CHANNEL_SIX.houseGate / 100).toLocaleString('en-US')} or more.`,
+    'End with more cash than you started with.',
+  ],
+  goals: 'verdict',
+  firstWeek: CHANNEL_SIX.startWeek,
+  guide: true,
+  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, opts?.economy ? { economy: opts.economy } : {}),
+  horizon: (scenario) => scenario.endWeek,
+  over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
+  judge: judgeChannelSix,
+};
+
 /**
  * The scenarios New Game offers (D120), in order. One today; the screen lays out a list, so the sandbox (D135) slots in
  * without a redesign. A save names its scenario by `id`; only these load.
@@ -186,7 +208,7 @@ export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy)
   return frozen;
 }
 
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, SANDBOX];
+export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 

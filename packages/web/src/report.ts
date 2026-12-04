@@ -31,6 +31,20 @@ export interface WeekReport {
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
   /** Personal deals (D156, D157), an economy-1 week only: the payroll split, and the week's renewals and jumps. */
   payroll?: WeekPayroll;
+  /** Television (D166, D172): the week's episode as it aired, and the station's review or renewal, if any. */
+  tv?: WeekTv;
+}
+
+/** A week's television (D166): the station, its episode (the rundown) and its judgement, by name. */
+export interface WeekTv {
+  station: string;
+  episode?: {
+    day: string; town: string; pickedBy: 'owner' | 'booker';
+    bout: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
+    interview: { name: string; talk: number } | null;
+    audience: number; production: number; rights: number;
+  };
+  review?: { kind: 'review' | 'renewal'; score: number; bar: number; ok: boolean; episodes: number; early: number; late: number };
 }
 
 /** A week's payroll under personal deals: cents paid in guarantees and in payoffs; renewals by outcome; who jumped (by name). */
@@ -164,11 +178,62 @@ export function weekReport(before: World, r: TickResult): WeekReport {
       return [];
     }),
   } : undefined;
+  const tv = tvOf(after, r.events);
   return {
     ...(title.length ? { title } : {}),
     ...(payroll ? { payroll } : {}),
+    ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
-    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: tv?.letters.length ? [...tv.letters, ...items] : items, feudsEnded,
   };
 }
+
+const usd = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
+/** A week as a letter dates it: "week 14 (March 31–April 5)". */
+const lettered = (week: number) => `week ${calendarWeek(week).weekOfYear} (${weekSpan(week).replace(/, \d{4}$/, '')})`;
+export const FINISH_TEXT: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'by DQ', draw: 'a draw', no_contest: 'no contest' };
+
+/**
+ * The week's television (D166, D172), from its events: the rundown of the episode, the station's judgement, and its
+ * letters to the owner (the offer, the halfway review, the renewal), filed in the Inbox like the rest of the mail.
+ */
+export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv; letters: WeekReport['items'] } | null {
+  const offer = events.find((e) => e.type === 'tv_offer'), ep = events.find((e) => e.type === 'tv_episode');
+  const judged = events.find((e) => e.type === 'tv_review' || e.type === 'tv_renewal');
+  if (!offer && !ep && !judged) return null;
+  const station = String((offer ?? ep ?? judged)!.payload.station);
+  const call = after.tv?.station.callSign ?? '';
+  const masthead = `${station}${call ? ` · ${call}` : ''}`;
+  const letters: WeekReport['items'] = [];
+  const week: WeekTv = { station };
+  if (offer) {
+    const p = offer.payload as { reach: Record<string, number>; from: number; review: number; decide: number; until: number; production: number; pilotFee: number };
+    const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
+    letters.push({ id: 'tv-offer', channel: 'tv_letter', masthead, headline: `${station} offers a weekly pilot`,
+      body: `Starting ${lettered(p.from)}, we will tape one bout and one interview from the first night of your loop card each week and air them free across ${towns.join(', ')}. You pay production, ${usd(p.production)} a week; we pay a pilot fee of ${usd(p.pilotFee)}. We will write in ${lettered(p.review)} with our view so far, and decide at the end of ${lettered(p.decide)} on the audience of your last six episodes. Renewed, the fee rises and the show runs to ${lettered(p.until)}.` });
+  }
+  if (ep) {
+    const p = ep.payload as { day: string; townId: string; pickedBy: 'owner' | 'booker'; audience: number; production: number; rights: number;
+      bout: { wrestlers: [string, string]; winnerId: string | null; finish: string; starsRaw: number | null; decisive: boolean } | null; interview: { wrestlerId: string; talk: number } | null };
+    week.episode = {
+      day: p.day, town: townIn(after, p.townId), pickedBy: p.pickedBy, audience: p.audience, production: p.production, rights: p.rights,
+      bout: p.bout ? { a: nameIn(after, p.bout.wrestlers[0]), b: nameIn(after, p.bout.wrestlers[1]), winner: p.bout.winnerId ? nameIn(after, p.bout.winnerId) : null, finish: p.bout.finish, stars: p.bout.starsRaw, decisive: p.bout.decisive } : null,
+      interview: p.interview ? { name: nameIn(after, p.interview.wrestlerId), talk: p.interview.talk } : null,
+    };
+  }
+  if (judged) {
+    const p = judged.payload as { score: number; bar: number; ok: boolean; episodes: number; early: number; late: number; fee?: number; until?: number | null };
+    const kind = judged.type === 'tv_renewal' ? 'renewal' as const : 'review' as const;
+    week.review = { kind, score: p.score, bar: p.bar, ok: p.ok, episodes: p.episodes, early: p.early, late: p.late };
+    const trend = p.late > p.early + 0.5 ? 'and it has been growing' : p.late < p.early - 0.5 ? 'and it has been slipping' : 'and it has held steady';
+    letters.push(kind === 'review'
+      ? { id: 'tv-review', channel: 'tv_letter', masthead, headline: p.ok ? `${station}: the pilot is on course` : `${station}: the pilot is short of where we need it`,
+          body: `Halfway through the pilot, your last episodes have averaged an audience of ${p.score.toFixed(1)}, ${trend}. We renew at ${p.bar} or better over the last six episodes we judge. ${p.ok ? 'Keep it up.' : 'Better bouts and better talkers would help.'}` }
+      : { id: 'tv-renewal', channel: 'tv_letter', masthead, headline: p.ok ? `${station} renews the show` : `${station} passes`,
+          body: p.ok ? `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We are renewing the show${p.until ? ` to ${lettered(p.until)}` : ''} at ${usd(p.fee ?? 0)} a week; you go on paying production.`
+            : `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We will not be renewing. The pilot ends with this week's episode.` });
+  }
+  return { week, letters };
+}
+

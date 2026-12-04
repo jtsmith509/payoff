@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   AFTERGLOW, BUILD, SPEND_DIRTY, DEFAULT_HOOKS, DecisionRejected, ENGINE_VERSION, FADE, RECOGNITION_APPEAL, RENEW_BAR, RULESET_VERSION, SELL, SPEND, STANDARD_SCENARIO,
-  CHANNEL_SIX, channelSix, generateWorld, startChannelSix, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
+  CHANNEL_SIX, bookerBroadcast, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
   type Episode, type FrozenTv, type SimHooks, type Television, type World,
 } from '../src/index';
 import { cents } from '../src/core/money';
@@ -176,5 +176,67 @@ describe('Wrestling on Channel 6', () => {
     expect(world.tv!.station.reach).toEqual({ [world.towns[0]!.id]: 1, [world.towns[1]!.id]: 0.55, [world.towns[2]!.id]: 0.3 });
     expect(CHANNEL_SIX.pilotFee).toBeLessThan(CHANNEL_SIX.production);
     expect(CHANNEL_SIX.fee).toBeGreaterThanOrEqual(CHANNEL_SIX.production);
+  });
+});
+
+describe('the broadcast at the desk (D172)', () => {
+  /** Play a week by the session, taking every proposal but the broadcast, which `pick` may change. */
+  const play = (world: World, pick?: (p: ReturnType<typeof bookerBroadcast>) => ReturnType<typeof bookerBroadcast>) => {
+    let a: WeekAnswers = {};
+    const kinds: string[] = [];
+    for (let k = 0; k < 40; k++) {
+      const s = stepWeek(world, c, a);
+      if (s.kind === 'done') return { result: s.result, kinds, answers: a };
+      if (s.kind !== 'decision') throw new Error(s.kind);
+      const d = s.decision;
+      kinds.push(d.kind);
+      a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
+        : d.kind === 'broadcast' ? { ...a, broadcast: pick ? pick(d.proposal) : d.proposal }
+        : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } }
+        : d.kind === 'renewal' ? { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } }
+        : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+    }
+    throw new Error('too many decisions');
+  };
+  const onAirWorld = () => withTv(generateWorld(id(6), c), deal(1));
+
+  it('asks after the cards lock, with the booker\'s pick proposed and how each voice on the card talks', () => {
+    let seen: Extract<ReturnType<typeof stepWeek>, { kind: 'decision' }>['decision'] | null = null;
+    const r = play(onAirWorld(), (p) => p);
+    expect(r.kinds.indexOf('broadcast')).toBeGreaterThan(r.kinds.indexOf('cards'));
+    const s = stepWeek(onAirWorld(), c, { owner: r.answers.owner!, cards: r.answers.cards! });
+    if (s.kind === 'decision') seen = s.decision;
+    if (seen?.kind !== 'broadcast') throw new Error('no broadcast decision');
+    const voices = [...new Set(seen.card.matches.flatMap((m) => [...m.wrestlers]))].sort();
+    expect(Object.keys(seen.talk).sort()).toEqual(voices);
+    expect(Object.values(seen.talk).every((x) => x >= 0 && x <= 1)).toBe(true);
+    expect(seen.card.matches.some((m) => m.id === seen!.proposal.matchId)).toBe(true);
+  });
+  it('airs the booker\'s pick as his when kept, and the owner\'s when changed', () => {
+    const kept = play(onAirWorld()).result.world.tv!.episodes[0]!;
+    expect(kept.pickedBy).toBe('booker');
+    const changed = play(onAirWorld(), () => ({ matchId: null, interview: null })).result.world.tv!.episodes[0]!;
+    expect(changed).toMatchObject({ pickedBy: 'owner', bout: null, interview: null });
+  });
+  it('doesn\'t ask off the air', () => {
+    expect(play(withTv(generateWorld(id(6), c), deal(5))).kinds).not.toContain('broadcast');
+  });
+});
+
+describe('Wrestling on Channel 6\'s verdict (D172)', () => {
+  it('is open until September\'s big show, then judges the renewal, the cash and the show\'s gross', () => {
+    const start = startChannelSix(id(4), c, { economy: { version: 1 } });
+    const mid = run(start.world, 20);
+    expect(judgeChannelSix(start.scenario, mid.world, mid.weeks.at(-1)!.events).finished).toBe(false);
+    const end = run(mid.world, CHANNEL_SIX.endWeek - 20);
+    const v = judgeChannelSix(start.scenario, end.world, end.weeks.at(-1)!.events);
+    expect(v.finished).toBe(true);
+    expect(v.goals.map((g) => g.id)).toEqual(['renewed', 'cash', 'house']);
+    const tv = end.world.tv!, show = end.weeks.at(-1)!.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop')!;
+    const gate = end.weeks.at(-1)!.events.find((e) => e.type === 'night_settled' && e.day === show.day)!.payload.gate as number;
+    expect(v.goals[0]!.met).toBe(tv.status === 'renewed');
+    expect(v.goals[1]!.met).toBe(end.world.promotion!.cash > start.scenario.startCash);
+    expect(v.goals[2]!.met).toBe(gate >= CHANNEL_SIX.houseGate);
+    expect(v.won).toBe(v.goals.every((g) => g.met));
   });
 });

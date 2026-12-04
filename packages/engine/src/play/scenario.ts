@@ -206,7 +206,7 @@ export function squareDeals(world: World, endWeek: number, star?: string): World
 }
 
 export interface GoalResult {
-  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense';
+  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed';
   readonly label: string;
   readonly met: boolean;
   readonly detail: string;
@@ -299,6 +299,8 @@ export const CHANNEL_SIX = {
   production: cents(60_000),
   pilotFee: cents(40_000),
   fee: cents(90_000),
+  /** The strong paid house (D172): the September big show grossing at least this (the building sells out too often for its share to judge). */
+  houseGate: cents(700_000),
 } as const;
 
 /** A fresh territory at week 1, its Channel 6 deal on the scenario's dates (taking the pilot is part of the setup). */
@@ -310,6 +312,35 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   const tv = openTelevision({ station: channelSix(world.towns.map((t) => t.id)), offered: x.offerWeek, from: x.pilotWeek, review: x.reviewWeek, decide: x.decideWeek, until: x.endWeek, production: x.production, pilotFee: x.pilotFee, fee: x.fee });
   world = Object.freeze({ ...world, tv });
   return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash } };
+}
+
+/**
+ * Wrestling on Channel 6's verdict (D166, D172), once the September big show has run: the station renewed; more cash
+ * than at the start; the September show grossed at least CHANNEL_SIX.houseGate. A fold is a loss.
+ */
+export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const folded = world.status === 'folded' || !world.promotion;
+  const finished = folded || world.week >= scenario.endWeek;
+  const tv = world.tv;
+  const renewal = tv?.reviews.find((r) => r.kind === 'renewal');
+  const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+  const settled = show ? lastWeekEvents.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
+  const gate = (settled?.payload.gate as number | undefined) ?? 0;
+  const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
+  const cash = world.promotion?.cash ?? 0;
+  const money = (x: number) => `$${Math.round(x / 100).toLocaleString('en-US')}`;
+  const goals: GoalResult[] = [
+    {
+      id: 'renewed', label: `Earn ${tv?.station.name ?? 'the station'}'s renewal`, met: tv?.status === 'renewed',
+      detail: !renewal ? "the pilot hasn't been judged" : `${renewal.ok ? 'renewed' : 'passed'}: an audience of ${renewal.score.toFixed(1)} over the last ${Math.min(6, renewal.episodes)} episodes against ${renewal.bar}`,
+    },
+    { id: 'cash', label: 'More cash than at the start', met: !folded && cash > scenario.startCash, detail: `${money(cash)} vs ${money(scenario.startCash)}` },
+    {
+      id: 'house', label: `The September big show grosses ${money(CHANNEL_SIX.houseGate)} or more`, met: !!show && gate >= CHANNEL_SIX.houseGate,
+      detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run',
+    },
+  ];
+  return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
 }
 
 /** The office's proposed commission at the announcement (D168): the Heavyweight Championship, crowned on the next Saturday but one. */
