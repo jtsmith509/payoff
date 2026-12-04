@@ -325,7 +325,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -1345,13 +1345,24 @@ function render(): void {
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => { dialogFor = null; } },
+    const back = dialogFor.kind === 'week' ? dialogFor.back : undefined;
+    const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
+      dialogFor = null;
+      // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
+      const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : null;
+      // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
+      if (to) setTimeout(() => { to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
+    } },
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'wrestler' ? 'Your file' : 'Your books'),
-        h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'Close')),
+        h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : 'Close')),
       dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
+    if (dialogFor.kind === 'week' && dialogFor.night) {
+      const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
+      if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
+    }
     return;
   }
   if (newDecision) {
@@ -2046,13 +2057,14 @@ function feudPlanner(): HTMLElement {
     const pick = (id: string, val: string, other: string, set: (v: string) => void) => h('select', { id, onchange: (e: Event) => { set((e.target as HTMLSelectElement).value); render(); } },
       h('option', { value: '' }, 'Choose…'), here.map((r) => { const apart = r.id === val ? null : notOpponent(r.id, other); return h('option', { value: r.id, selected: r.id === val, disabled: apart !== null }, apart ? `${nameOf(r.id)} (${apart})` : nameOf(r.id)); }));
     form = h('div', { class: 'planner-form', id: 'planner-form' },
+      shortlistBack ? h('div', { class: 'planner-back' }, shortlistBackLink()) : null,
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pick('planner-a', f.a, f.b, (v) => { f.a = v; f.end = null; })),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Against'), pick('planner-b', f.b, f.a, (v) => { f.b = v; f.end = null; })),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'planner-end', disabled: !ends.length, onchange: (e: Event) => { f.end = Number((e.target as HTMLSelectElement).value); render(); } },
         ends.map((wk) => h('option', { value: wk, selected: wk === end }, `${Cap(showWords(wk))} (week ${wkNo(wk)})`)))),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'planner-create', disabled: why !== null || end === null, onclick: () => { if (end !== null) addScript(f.a, f.b, now, end); } }, 'Lay it out'),
-        h('button', { class: 'ghost', id: 'planner-cancel', onclick: () => { plannerForm = null; render(); } }, 'Cancel')),
+        h('button', { class: 'ghost', id: 'planner-cancel', onclick: () => { plannerForm = null; shortlistBack = null; render(); } }, 'Cancel')),
       why ? h('p', { class: 'note', id: 'planner-why' }, why) : null);
   }
   return h('section', { class: 'panel planner', id: 'feud-planner', 'aria-labelledby': 'planner-title' },
@@ -2208,8 +2220,15 @@ function showArt(kind: Card['kind'], main: readonly [string, string] | null, whe
 }
 /**
  * The big night at the home arena, after it (D152): the crowd it drew against its own seats, from a light crowd to a
- * sellout, with the numbers beside the picture. Only the actual sellout hangs the SOLD OUT card.
+ * sellout, with the numbers beside the picture. Only the actual sellout hangs the SOLD OUT card. The tall scene is kept
+ * for the Classic, a title change and a new attendance record; any other big week gets a short strip, the street and the
+ * queue with the house beside it, so the paper's lead fits on the first screen (D159, flow pass 2).
  */
+/** Whether a week's big night at home drew more than any earlier one in the books. */
+function homeRecord(r: WeekReport, big: Night): boolean {
+  const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter((n) => n.kind !== 'loop' && n.town === big.town));
+  return earlier.length > 0 && earlier.every((n) => big.attendance > n.attendance);
+}
 function nightScene(r: WeekReport): HTMLElement | null {
   const big = r.nights.find((n) => n.kind !== 'loop');
   if (!big || big.town !== homeTown() || big.capacity <= 0) return null;
@@ -2217,15 +2236,16 @@ function nightScene(r: WeekReport): HTMLElement | null {
   const pct = Math.round((100 * big.attendance) / big.capacity);
   const what = state === 'sellout' ? 'Sold out' : state === 'strong' ? 'A strong house' : 'Seats to spare';
   const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
+  const record = homeRecord(r, big), tall = big.kind === 'tentpole' || r.champ !== undefined || record;
   const svg = harborVenueSvg({ key: `w${r.week}`, state, fill: big.attendance / big.capacity, width: VENUE_W, ...marqueeLines(main?.a, main?.b),
     label: `The ${big.town} arena on the night: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
-  return h('figure', { class: `night-scene ns-${state}`, id: 'night-scene', 'data-state': state },
+  return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip' },
     raw(svg, `venue-pic${firstReveal(`night:${r.week}`) ? ' pv-anim' : ''}`),
     h('figcaption', { class: 'ns-stats' },
       h('span', { class: 'label' }, title),
       h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),
       h('span', { class: `ns-what${state === 'sellout' ? ' good' : ''}` }, state === 'sellout' ? [ic('check', 14), ' ', what] : `${what} · ${pct}% full`),
-      h('span', { class: 'note' }, `Gate ${dollars(big.gate)}`)));
+      h('span', { class: 'note' }, `Gate ${dollars(big.gate)}${record ? ' · a new attendance record' : ''}`)));
 }
 /**
  * The bout the paper photographs (D152): the main event, unless another match on the big card beat it by half a star
@@ -2420,7 +2440,7 @@ function deskRoster(): { entries: OwnerRosterEntry[]; available: Set<string> } |
 }
 
 /** A column of a sim table (D125 E4): its header, how to sort by it, and its cell. */
-interface SimCol<T> { key: string; label: Child; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child }
+interface SimCol<T> { key: string; label: Child; /** The column's name, for a header that's an icon on a phone (D159). */ name?: string; title?: string; cls?: string; sort?: (x: T, y: T) => number; cell: (r: T) => Child }
 /** A filter chip; chips in one group widen each other (Face or Heel), groups narrow (and on the card). */
 interface SimFilter<T> { key: string; label: string; group?: string; test: (r: T) => boolean }
 /** Each list's sort, direction, filters and search, remembered for the session and, where the browser allows, across visits. */
@@ -2454,7 +2474,7 @@ function simTable<T>(id: string, rows: readonly T[], cols: ReadonlyArray<SimCol<
     body.replaceChildren(shown.length ? h('div', { class: 'scroll' }, h('table', { class: 'sim-table' },
       h('caption', { class: 'visually-hidden' }, opts.caption),
       h('thead', {}, h('tr', {}, cols.map((c) => h('th', { class: c.cls ?? '', scope: 'col', 'aria-sort': c.sort && c.key === col?.key ? (st.dir === 1 ? 'ascending' : 'descending') : undefined, title: c.title },
-        c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, onclick: () => { if (st.sort === c.key) st.dir = st.dir === 1 ? -1 : 1; else { st.sort = c.key; st.dir = -1; } keepListState(id); draw(); } }, c.label, c.key === col?.key ? (st.dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
+        c.sort ? h('button', { class: 'th-sort', id: `${id}-sort-${c.key}`, 'aria-label': c.name ? `Sort by ${c.name}` : undefined, onclick: () => { if (st.sort === c.key) st.dir = st.dir === 1 ? -1 : 1; else { st.sort = c.key; st.dir = -1; } keepListState(id); draw(); } }, c.label, c.key === col?.key ? (st.dir === 1 ? ' ▲' : ' ▼') : '') : c.label)))),
       h('tbody', {}, shown.map((r) => h('tr', {}, cols.map((c) => h('td', { class: c.cls ?? '' }, c.cell(r)))))))) : h('p', { class: 'note' }, opts.empty));
   };
   draw();
@@ -2627,7 +2647,8 @@ function feudsFile(): HTMLElement {
     plans.map((x) => {
       const { r, path } = x;
       const line = feudPlan(r, path, end, saved.has(r.key));
-      return h('div', { class: 'item feud-plan' },
+      return h('div', { class: 'item feud-plan', id: `feud-item-${pairKey(r.a, r.b)}`, tabindex: -1 },
+        shortlistBack === `cand-${r.a}-${r.b}` || shortlistBack === `cand-${r.b}-${r.a}` ? shortlistBackLink() : null,
         h('div', { class: 'fp-head' }, pairFaces(r.a, r.b, 22), h('b', {}, `${nameOf(r.a)} vs ${nameOf(r.b)}`), h('button', { class: 'link pin', id: `pin-${r.a}-${r.b}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [r.a, r.b] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), 'Plan')),
         tags(x).length ? h('div', { class: 'row fp-tags' }, tags(x)) : null,
         h('p', { class: 'fp-meta num' },
@@ -2741,12 +2762,12 @@ function talentScreen(): HTMLElement {
   const g = <T extends { r: OwnerRosterEntry }>(k: 'physicality' | 'storytelling' | 'persona') => (x: T, y: T) => gv(x.r.est[k]) - gv(y.r.est[k]);
   const wrestlerCell = (r: OwnerRosterEntry, name: string) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, face(r.id, 28), h('span', { class: 'stack', style: 'gap: 0' }, h('span', { class: 'row', style: 'gap: 6px' }, who(r.id), titleOf(game?.world)?.holder === r.id ? h('span', { class: 'badge title-badge', id: `champion-${r.id}`, title: `Holds the ${titleOf(game?.world)!.name}` }, ic('trophy', 12), 'Champion') : null), r.legalName && !name.includes(r.legalName) ? h('span', { class: 'note' }, r.legalName) : null));
   const gradeCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => [
-    { key: 'ring', label: ic('ring', 14), title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
-    { key: 'talk', label: ic('mic', 14), title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
-    { key: 'look', label: ic('eye', 14), title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
+    { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
+    { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
+    { key: 'look', label: [ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
     { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note' }, 'Not yet scouted'); } },
     { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
-    { key: 'star', label: ic('spark', 14), title: 'Star power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
+    { key: 'star', label: [ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
   ];
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
@@ -2906,20 +2927,25 @@ function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: str
     + '</svg>';
   return h('figure', { class: 'trend-chart', id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
 }
+/** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
+function openWeekNight(week: number, day: string): void {
+  dialogFor = { kind: 'week', week, night: day, back: `books-week-${week}` };
+  render();
+}
 /**
  * Occupancy by town and week (D125 E5): a sequential heatmap, one hue, fuller is darker, the 2px surface gap between
  * cells; each cell titled with the crowd and the hall. Saturday's shows are a row of their own.
  */
 function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
   const towns: string[] = [];
-  const cell = new Map<string, { att: number; cap: number }>();
+  const cell = new Map<string, { att: number; cap: number; day: string }>();
   const rowOf = (n: WeekReport['nights'][number]) => (n.kind === 'loop' ? n.town : n.kind === 'tentpole' ? `${n.town} · Classic` : `${n.town} · Saturday`);
   for (const r of reports) for (const n of r.nights) {
     if (n.capacity <= 0) continue;
     const row = rowOf(n);
     if (!towns.includes(row)) towns.push(row);
-    const k = `${row}|${r.week}`, c0 = cell.get(k) ?? { att: 0, cap: 0 };
-    cell.set(k, { att: c0.att + n.attendance, cap: c0.cap + n.capacity });
+    const k = `${row}|${r.week}`, c0 = cell.get(k) ?? { att: 0, cap: 0, day: n.day };
+    cell.set(k, { att: c0.att + n.attendance, cap: c0.cap + n.capacity, day: c0.day });
   }
   if (!towns.length) return null;
   const L = 92, W = 300, gap = 2, cw = Math.max(6, Math.min(22, (W - L) / reports.length - gap)), ch = 14;
@@ -2931,7 +2957,7 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
         const c0 = cell.get(`${t}|${r.week}`);
         if (!c0) return '';
         const occ = Math.min(1, c0.att / c0.cap);
-        return `<rect class="tc-cell" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.12 + 0.88 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
+        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.12 + 0.88 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
       }).join('')).join('')
     + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(short(reports[0]!.label))}</text><text x="${W}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(short(reports.at(-1)!.label))}</text>`
     + '</svg>';
@@ -2939,8 +2965,10 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
   const table = h('details', { class: 'occ-table', id: 'occupancy-table' }, h('summary', {}, 'Occupancy as a table'),
     h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r' }, 'Full')),
       towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => h('tr', {},
-        h('td', {}, t), h('td', {}, short(r.label)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
-  return h('figure', { class: 'trend-chart', id: 'trend-occupancy' }, h('figcaption', { class: 'label' }, 'Occupancy by town'), raw(svg, 'tc-svg'),
+        h('td', {}, h('button', { class: 'link', id: `occ-${r.week}-${c0!.day}`, onclick: () => openWeekNight(r.week, c0!.day) }, t)), h('td', {}, short(r.label)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
+  // A cell opens that town's night in that week's report (D159, flow pass 2); the table's town links do the same by keyboard.
+  const pick = (e: Event) => { const c = (e.target as Element).closest?.('rect[data-week]'); if (c) openWeekNight(Number(c.getAttribute('data-week')), c.getAttribute('data-day') ?? ''); };
+  return h('figure', { class: 'trend-chart', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
     h('div', { class: 'tc-scale', 'aria-hidden': 'true' }, h('span', { class: 'note' }, 'Empty'), h('span', { class: 'tc-ramp' }), h('span', { class: 'note' }, 'Full')), table);
 }
 /** The Books' trends (D125 E5): the week's gate, crowd and net, and occupancy by town, from the second week on. */
@@ -3025,7 +3053,7 @@ function desk(): HTMLElement {
   // Built after the body, which creates this decision's draft and sets the desk's bar (D146).
   const bar = deskBar as BarSpec | null;
   deskBar = null;
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, guideCoach(), plansStrip(), decemberNudge(), body, s.kind === 'decision' ? delegationBox() : playAheadBox(), bar ? actionBar(bar) : null);
+  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, guideCoach(), plansStrip(), officePriority(), body, s.kind === 'decision' ? delegationBox() : playAheadBox(), bar ? actionBar(bar) : null);
 }
 
 /** The show a plan runs to, in words. */
@@ -3353,6 +3381,20 @@ const decemberOpen = (): boolean => {
   const now = game!.world.week + 1, classicWk = classicWeek();
   return decemberAsked === classicWk || (calendarWeek(now).weekOfYear >= 40 && calendarWeek(classicWk).year === calendarWeek(now).year);
 };
+/**
+ * Open a shortlisted feud (D159, flow pass 2): a running one at its place in the Feuds list, a new pairing in the
+ * planner, each with a link back to the same candidate in the shortlist.
+ */
+let shortlistBack: string | null = null;
+function openShortlistFeud(a: string, b: string, running: boolean): void {
+  shortlistBack = `cand-${a}-${b}`;
+  if (running) { focusAfter = `feud-item-${pairKey(a, b)}`; render(); return; }
+  plannerForm = { a, b, end: endOptions(a, b)[0] ?? null };
+  focusAfter = 'planner-end';
+  render();
+}
+/** The link back to the shortlist, where a shortlisted feud was opened from. */
+const shortlistBackLink = () => (shortlistBack ? h('button', { class: 'link', id: 'shortlist-back', onclick: () => { const to = shortlistBack!; shortlistBack = null; plannerForm = null; focusAfter = document.getElementById(to) ? to : 'headliner'; render(); } }, ic('back', 13), 'Back to the shortlist') : null);
 function headlinerPanel(): HTMLElement | null {
   const g = game!, now = g.world.week + 1, end = classicWeek();
   if (now > end || screen !== 'play') return null;
@@ -3395,23 +3437,83 @@ function headlinerPanel(): HTMLElement | null {
   return h('section', { class: 'headliner', id: 'headliner', tabindex: -1, 'aria-labelledby': 'headliner-title' },
     h('b', { id: 'headliner-title' }, `Plan December: who headlines ${classic()}?`),
     h('p', { class: 'note' }, 'Each can end there if they work together every week. Stars win the rating goal; heat fills the house.'),
-    h('ul', { class: 'plain hl-list', id: 'headliner-list' }, list.map((x) => h('li', { id: `cand-${x.a}-${x.b}` },
+    h('ul', { class: 'plain hl-list', id: 'headliner-list' }, list.map((x) => h('li', { id: `cand-${x.a}-${x.b}`, tabindex: -1 },
       h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, t))) : null,
-      h('p', { class: 'note num' }, x.running ? `A running feud, ${x.weeks} wk built${x.stale ? '; stale by the Classic, its heat draining' : ''}`
-        : `A new pairing: best start ${x.start > now ? `week ${wkNo(x.start)}` : 'this week'}, which brings the most heat into the Classic${x.lastStart > x.start ? `; last start week ${wkNo(x.lastStart)}` : x.lastStart === now ? '; this is the last week it can start' : ''}`,
-        blind() ? (x.heatNow !== null ? ` · heat ${feudGrade(x.heatNow)} now` : '') : `${x.stars !== null ? ` · about ${starText(q4(x.stars))} on paper as the Classic's main event, with that heat` : ''} · heat about ${x.heatIn.toFixed(2)} going in`,
-        x.breaks?.length ? h('span', { class: 'warn' }, ` · it could end ${x.breaks.map(([p, q]) => `${nameOf(p)} vs ${nameOf(q)}`).join(' and ')}, unless ${x.breaks.length === 1 ? 'that pair keeps' : 'those pairs keep'} working together each week too (a promo counts)`) : null),
-      h('div', { class: 'row' }, h('button', { id: `headline-${x.a}-${x.b}`, onclick: () => pinHeadliner(x.a, x.b) }, ic('flag', 13), 'Make it the headliner'), bookBtn(x.a, x.b, x.start))))));
+      // Three aligned lines (D159, flow pass 2), so a rating outlook and a timing risk read as the trade-off they are.
+      h('div', { class: 'hl-rows num' },
+        blind() ? null : [h('span', { class: 'so-k' }, 'Rating outlook'), h('span', { class: 'so-v' }, x.stars !== null ? `about ${starText(q4(x.stars))} on paper as ${classicShort()}'s main event, with that heat` : '—')],
+        h('span', { class: 'so-k' }, 'Heat'), h('span', { class: 'so-v' }, blind() ? (x.heatNow !== null ? `${feudGrade(x.heatNow)} now` : 'none yet: a new pairing') : `about ${x.heatIn.toFixed(2)} going in${x.running ? '' : ', if it starts on time'}`),
+        h('span', { class: 'so-k' }, 'Timing risk'), h('span', { class: `so-v${x.stale || x.breaks?.length ? ' warn' : ''}` }, x.running
+          ? (x.stale ? `stale by ${classicShort()}: ${x.weeks + end - now} weeks built by then, its heat draining` : `none: fresh at ${classicShort()}, ${x.weeks + end - now} weeks built by then`)
+          : [`a new pairing: best start ${x.start > now ? `week ${wkNo(x.start)}` : 'this week'}${x.lastStart > x.start ? `, last start week ${wkNo(x.lastStart)}` : x.lastStart === now ? ', and this is the last week it can start' : ''}`,
+            x.breaks?.length ? `; it could end ${x.breaks.map(([p, q]) => `${nameOf(p)} vs ${nameOf(q)}`).join(' and ')}, unless ${x.breaks.length === 1 ? 'that pair keeps' : 'those pairs keep'} working together each week too (a promo counts)` : '']),
+      ),
+      h('div', { class: 'row' }, h('button', { id: `headline-${x.a}-${x.b}`, onclick: () => pinHeadliner(x.a, x.b) }, ic('flag', 13), 'Make it the headliner'), bookBtn(x.a, x.b, x.start),
+        h('button', { class: 'link', id: `open-feud-${x.a}-${x.b}`, onclick: () => openShortlistFeud(x.a, x.b, x.running) }, x.running ? 'Open feud' : 'Lay it out'))))));
 }
 
-/** At the Office and the Cards, until a headliner is chosen (D133 L1): a one-line prompt to plan December. Not during the guide. */
-function decemberNudge(): HTMLElement | null {
+/**
+ * The Office's one live decision (D159, flow pass 2), ahead of the rest of the desk at the Office and the Cards, with a
+ * way into it. Deadline first: this week's decision, then a deadline within four weeks, then a warning from last week,
+ * then December's headliner while the shortlist is open (the line takes the December nudge's place). Only facts the
+ * page already shows, at the reader's level. Not during the guide. A refusal or a renewal takes the whole desk.
+ */
+interface Priority { tier: 1 | 2 | 3 | 4; kind: string; icon: string; text: string; go?: { id: string; label: string; to: () => void } }
+function officePriorities(): Priority[] {
+  const g = game!, now = g.world.week + 1, cal = calendarWeek(now), end = classicWeek();
+  const out: Priority[] = [];
+  const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
+  // 1. This week's decision: Saturday's main event on a big week.
+  if (cal.isBigShowWeek) {
+    const show = cal.isTentpole ? `${Cap(classicShort())}'s main event` : 'Saturday\'s main event';
+    const cards = atCards ? (g.draft?.key === 'cards' ? g.draft.value as WeekCards : (step as Extract<StepResult, { kind: 'decision' }>).decision.proposal as WeekCards) : null;
+    const main = cards?.big?.matches.at(-1);
+    out.push(main
+      ? { tier: 1, kind: 'main-event', icon: 'ticket', text: `${show}: ${nameOf(main.wrestlers[0])} vs ${nameOf(main.wrestlers[1])} is on the bill.`, go: { id: 'priority-go', label: `Book ${cal.isTentpole ? 'it' : 'Saturday\'s main event'}`, to: () => document.getElementById('book-main')?.click() } }
+      : { tier: 1, kind: 'main-event', icon: 'ticket', text: `${cal.isTentpole ? Cap(classicShort()) : 'A big show'} this Saturday in ${homeTown()}: once the office is settled, book its main event.` });
+  }
+  // December's budget is committed at this week's Office.
+  const od = officeStep();
+  if (od && isEventBudgetWeek(od.view.calendar, C)) out.push({ tier: 1, kind: 'budget', icon: 'desk', text: `December's budget is set this week: it's paid now for ${classicShort()}, and money added later buys less.`,
+    go: { id: 'priority-go', label: 'Go to the budget', to: () => { const el = document.getElementById('prod'); el?.scrollIntoView({ block: 'center' }); el?.focus({ preventScroll: true }); } } });
+  // 2. A deadline within four weeks: a deal running out, December's headliner.
+  const v = officeStep()?.view ?? lastOwnerView;
+  const ending = (v?.roster ?? []).filter((r) => r.status === 'active' && r.deal && r.deal.endsWeek > now && r.deal.endsWeek <= now + 4)
+    .sort((x, y) => x.deal!.endsWeek - y.deal!.endsWeek)[0];
+  if (ending) {
+    const n = ending.deal!.endsWeek - now;
+    out.push({ tier: 2, kind: 'deal', icon: 'edit', text: `${nameOf(ending.id)}'s deal runs out in week ${wkNo(ending.deal!.endsWeek)}, ${n === 1 ? 'next week' : `in ${n} weeks`}: ${worthText(ending.deal!, ending.id)}.`,
+      go: { id: 'priority-go', label: 'Open Talent', to: () => { talentTab = 'roster'; openFile('roster'); } } });
+  }
+  const december = !headlinerPlan() && now < end && decemberOpen() ? headlinerCandidates()[0] : undefined;
+  const due = december ? (december.running ? end : Math.max(now, december.start)) : null;
+  const plan = { id: 'plan-december', label: 'Choose a headliner', to: () => { openFile('feuds'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } };
+  if (december && due !== null && due <= now + 4) out.push({ tier: 2, kind: 'december', icon: 'flag', go: plan,
+    text: december.running ? `${Cap(classicShort())} is ${end - now === 0 ? 'this week' : `${end - now} week${end - now === 1 ? '' : 's'} away`}: choose its headliner.` : `December's headliner: ${nameOf(december.a)} vs ${nameOf(december.b)} ${due === now ? 'should start this week' : `should start in week ${wkNo(due)}`} to be ready for ${classicShort()}.` });
+  // 3. A warning from last week: towns under a third full at the price, a feud going stale.
+  const r = g.reports.at(-1);
+  if (r && r.week === now - 1) {
+    const thin = r.nights.filter((x) => x.kind === 'loop' && x.capacity > 0 && x.attendance * 3 < x.capacity).map((x) => x.town);
+    const atPrice = r.forecast?.price ?? (() => { const n = r.nights.find((x) => x.kind === 'loop' && x.attendance > 0); return n ? Math.round(n.gate / n.attendance) : null; })();
+    if (thin.length) out.push({ tier: 3, kind: 'thin', icon: 'alert', text: `${listNames([...new Set(thin)])} ${thin.length === 1 ? 'was' : 'were'} under a third full${atPrice ? ` at ${price(atPrice)}` : ''} last week.`,
+      go: { id: 'priority-go', label: 'Open the Books', to: () => openFile('books') } });
+  }
+  const stale = feudRows().rows.find((x) => x.fresh === 'stale' && x.status !== 'hold');
+  if (stale) out.push({ tier: 3, kind: 'stale', icon: 'alert', text: `${nameOf(stale.a)} vs ${nameOf(stale.b)} is going stale: its heat is draining. End it at a big show.`,
+    go: { id: 'priority-go', label: 'Open Feuds', to: () => openFile('feuds') } });
+  // 4. December's headliner, while the shortlist is open and nothing's due.
+  if (december && !(due !== null && due <= now + 4)) out.push({ tier: 4, kind: 'december', icon: 'flag', go: plan,
+    text: `Plan December: choose the feud to headline ${classic()}, and the office will track what it needs each week.` });
+  return out.sort((x, y) => x.tier - y.tier);
+}
+function officePriority(): HTMLElement | null {
   const g = game;
-  if (!g || g.guide || headlinerPlan() || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
-  if (g.world.week + 1 >= classicWeek() || !decemberOpen() || !headlinerCandidates().length) return null;
-  return h('p', { class: 'december-nudge', id: 'december-nudge' }, ic('flag', 14), h('span', {}, `Plan December: choose the feud to headline ${classic()}, and the office will track what it needs each week.`), ' ',
-    h('button', { class: 'link', id: 'plan-december', onclick: () => { openFile('feuds'); document.getElementById('headliner')?.scrollIntoView({ block: 'start' }); } }, 'Choose a headliner'));
+  if (!g || g.guide || step?.kind !== 'decision' || (step.decision.kind !== 'owner' && step.decision.kind !== 'cards')) return null;
+  const p = officePriorities()[0];
+  if (!p) return null;
+  return h('p', { class: `office-priority tier-${p.tier}`, id: 'office-priority', 'data-kind': p.kind }, ic(p.icon, 14), h('span', {}, p.tier === 1 ? h('b', {}, 'This week · ') : p.tier === 2 ? h('b', {}, 'Coming up · ') : p.tier === 3 ? h('b', {}, 'Heads up · ') : null, p.text),
+    p.go ? [' ', h('button', { class: 'link', id: p.go.id, onclick: p.go.to }, p.go.label)] : null);
 }
 
 /** The big shows from this week to the end: the shows a plan can run to. */
@@ -4819,13 +4921,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   const unchanged = JSON.stringify(latest()) === JSON.stringify(d.proposal) && !badMinutes.size;
   const anyBuild = building().length > 0;
   const resetCards = () => h('button', { class: 'ghost', id: 'reset-cards', disabled: unchanged, onclick: () => { game!.draft = null; badMinutes.clear(); cardsNotice = ''; commitNote('Back to the booker\'s cards.', 'cards'); save(); render(); } }, 'Back to the booker\'s version');
-  const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Approve and run');
+  const approveRun = (primary: boolean, hide: boolean) => h('button', { class: primary ? 'primary' : '', id: 'approve-run', disabled: approvalBlocked(), hidden: hide, onclick: approve(true) }, ic('play', 15), 'Run now');
   if (builderBar) {
     const bb = builderBar as Pick<BarSpec, 'status' | 'actions'>;
     deskBar = { where: 'cards', status: bb.status, actions: [...bb.actions, approveRun(false, true)] };
   } else if (anyBuild) {
     deskBar = { where: 'cards', status: h('p', { class: 'ab-next', id: 'card-status' }, `Finish building the ${building().map((x) => cardName(x).toLowerCase()).join(' and ')} card, or let the booker complete it, to approve.`), actions: [
-      resetCards(), h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Approve and review'), approveRun(true, false)] };
+      resetCards(), h('button', { id: 'approve-cards', disabled: true, onclick: approve(false) }, 'Review before running'), approveRun(true, false)] };
   } else {
     // The week's choices (D131 J1, D146): run the cards, or book the main event; on a big night booking it is the primary.
     const big = latest().big, bigNight = !!big;
@@ -4834,7 +4936,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const rule = weekBarRule(unchanged, bigNight);
     deskBar = { where: 'cards', status: [cardStatus(), cardsNotice ? h('p', { class: 'ab-next' }, cardsNotice) : null], actions: [
       resetCards(),
-      h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Approve and review'),
+      h('button', { id: 'approve-cards', disabled: approvalBlocked(), onclick: approve(false) }, 'Review before running'),
       h('button', { class: rule.book, id: 'book-main', onclick: () => startBuild(focusCard) }, ic('edit', 14), bookLabel),
       rule.runBooker !== null ? runBookerButton(bigNight, rule.runBooker) : null,
       approveRun(true, rule.approve === null)] };

@@ -1,6 +1,6 @@
 # Decision flow: from recommendation to result (plan, D159)
 
-**Status (2026-12-04): pass 1 built (I187); pass 2 planned (backlog 39).** This plan comes from a playtest review of the live build: book one main event, delegate the rest, change a finish when a wrestler refuses, and read Saturday's paper. All of it is page work: no engine rule, save format or simulated result changes.
+**Status (2026-12-04): pass 1 built (I187); pass 2 built (I189).** This plan comes from a playtest review of the live build: book one main event, delegate the rest, change a finish when a wrestler refuses, and read Saturday's paper. All of it is page work: no engine rule, save format or simulated result changes.
 
 **The idea.** The sequence already plays like a management game. The rough parts are the handoffs. What explains *why* to make a call and what shows *what happened because of it* often sit in different places, at different levels of detail. Each change below puts the stakes where the choice is made, or the result where the choice can be found again.
 
@@ -51,6 +51,7 @@ Browser check: play to the refusal in Road, change the finish, run the week, and
 
 ### 4. One live decision at the top of the Office
 - One line, ahead of the rest, naming the most urgent thing with a button into it. It replaces the December nudge in that space.
+- As built (I189), December's budget on its week also counts as this week's decision; a refusal or a renewal takes the whole desk, so it needs no line.
 - Deadline first (D159):
   1. This week's decision: a refusal, a renewal, Saturday's main event on a big week ("The Weasel vs Calder is on the bill" and a way into the card).
   2. A deadline within four weeks: the December headliner, a deal ending.
