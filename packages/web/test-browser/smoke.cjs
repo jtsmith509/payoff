@@ -2491,7 +2491,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#occupancy-table summary');
     const occRows = await page.$$eval('#occupancy-table tr', (els) => els.slice(1).map((e) => e.textContent));
     const svgName = await page.$eval('#trend-occupancy svg', (e) => e.getAttribute('aria-label'));
-    check(booksHead === 'Week,Crowd,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
+    check(booksHead === 'Week,Paid,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
       `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
     check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. Ranges are based on recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
       && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
