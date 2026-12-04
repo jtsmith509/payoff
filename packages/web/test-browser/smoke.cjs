@@ -4819,6 +4819,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const heads = await page.$$eval('#fb-opponents thead th', (ths) => ths.map((t) => t.textContent.replace(/[▲▼]/g, '').trim()));
     const opps = await page.$$eval('#fb-opponents tbody tr', (rs) => rs.map((r) => ({ id: r.querySelector('button[id^="fb-opp-"]').id, on: !r.querySelector('button[id^="fb-opp-"]').disabled, stars: /★/.test(r.textContent) })));
     const recs = await page.$$eval('#fb-recs .fb-rec', (rs) => rs.length);
+    // Road's touring giant (D164 step 5) is new to the booker at the takeover: no estimates yet, so no forecast, as for any new signing.
+    const giant = (await saved(page)).scenario.attraction;
     const pick = opps.find((o) => o.on);
     await page.click('#' + pick.id);
     await page.waitForSelector('#fb-preview');
@@ -4828,7 +4830,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#fb-held');
     const heldText = await page.textContent('#fb-held');
     check(roster.length > 8 && asked.length >= 2 && new Set(asked.map((x) => x.tags.join('+'))).size === asked.length && asked.every((x) => x.why.length > 10)
-      && heads.includes('First match') && heads.includes('Heat after') && heads.includes("Booker's read") && opps.length === roster.length - 1 && opps.every((o) => o.stars) && recs >= 1
+      && heads.includes('First match') && heads.includes('Heat after') && heads.includes("Booker's read") && opps.length === roster.length - 1 && opps.every((o) => o.stars || o.id === `fb-opp-${giant}`) && recs >= 1
       && pair.length === 2 && /^The booker's forecast for a first match on this week's loop: .*★ at \d+ minutes/.test(preview.forecast) && /^Booker: /.test(preview.read) && preview.book === "Book at this week's Cards"
       && heldText.includes(pair[0]) && heldText.includes(pair[1]) && /When you settle the Office, the Cards open with it/.test(heldText) && errors.length === 0,
       `Book a feud: the roster, the booker's picks for different reasons, the opponents by his forecast, and the preview held for the Cards (${JSON.stringify({ asked: asked.map((x) => x.tags), heads, n: opps.length, preview })})`);
