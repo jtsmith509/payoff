@@ -48,22 +48,24 @@ function shimResults(page) {
   const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
   const $ = page.$.bind(page);
   const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await $('#results-continue')) && !(await $(sel));
+  // On personal deals (D175) any week can open on a contract renewal before the Office: a check waiting for or clicking
+  // the Office takes each at the ask (the renewal checks wait for #renewal itself).
+  const renewalsFirst = async (sel, opts = {}) => {
+    if (typeof sel !== 'string' || !/#confirm-owner/.test(sel) || /#renewal/.test(sel)) return;
+    for (let k = 0; k < 6; k++) {
+      await wfs(`${sel}, #results-continue, #renewal-accept`, opts);
+      if ((await $(sel)) || !(await $('#renewal-accept'))) break;
+      await click('#renewal-accept');
+    }
+  };
   page.waitForSelector = async (sel, opts = {}) => {
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
-    // On personal deals (D175) any week can open on a contract renewal before the Office: a check waiting for the
-    // Office takes each at the ask (the renewal checks wait for #renewal itself).
-    if (/#confirm-owner/.test(sel) && !/#renewal/.test(sel)) {
-      for (let k = 0; k < 6; k++) {
-        await wfs(`${sel}, #results-continue, #renewal-accept`, opts);
-        if ((await $(sel)) || !(await $('#renewal-accept'))) break;
-        await click('#renewal-accept');
-      }
-    }
+    await renewalsFirst(sel, opts);
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) await click('#results-continue');
     return wfs(sel, opts);
   };
-  page.click = async (sel, opts) => { if (sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return click(sel, opts); };
+  page.click = async (sel, opts) => { await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return click(sel, opts); };
   // Reads of one element past the screen, presence checks included, continue first too.
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
