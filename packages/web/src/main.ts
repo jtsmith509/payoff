@@ -517,7 +517,8 @@ function profileOf(id: string): WrestlerProfile | null {
   if (!g || !ch) return null;
   const w = g.world.wrestlers[id];
   const alignment = w && g.world.promotion?.roster.includes(id) ? w.alignment : null;
-  const role = openingRoles().get(id);
+  // A Special Attraction billed as a giant: his record says so (D164 step 5), whatever his body.
+  const role = openingRoles().get(id) ?? (w?.attraction?.kind === 'giant' ? { kind: 'giant' as const } : undefined);
   const billedName = nameOf(id), seed = g.world.identity.seed;
   const key = `${seed}|${id}|${billedName}|${alignment}|${role ? JSON.stringify(role) : ''}`;
   let p = profileCache.get(key);

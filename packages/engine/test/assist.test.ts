@@ -18,7 +18,8 @@ const identity = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engin
 
 /** The world before week `week` of a territory, and that week's cards decision on the office's proposal. */
 function cardsAt(seed: number, week: number): { world: World; view: BookerView; proposal: WeekCards; owner: WeekAnswers } {
-  let w = startRoadToDecember(identity(seed), C).world;
+  // Opening 2: these fixtures were found on its rosters (opening 3 adds the touring giant, D164 step 5).
+  let w = startRoadToDecember(identity(seed), C, { opening: 2 }).world;
   while (w.week < week - 1) w = autoWeek(w, C).world;
   let answers: WeekAnswers = {};
   for (let g = 0; g < 10; g++) {

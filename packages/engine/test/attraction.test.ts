@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ATTRACTION_APPEAL, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionDatesLeft, attractionDone, attractionHere, attractionOpen,
-  attractionWorked, bookerAttraction, calendarWeek, createDraftWorld, generateDraftPool, officeDraft, tick, withAttraction,
+  attractionWorked, bookerAttraction, calendarWeek, createDraftWorld, generateDraftPool, officeDraft, ROAD_ATTRACTION, SPECIALIST, startRoadToDecember, tick, withAttraction,
   type Attraction, type SimEvent, type SimHooks, type World,
 } from '../src/index';
 
@@ -47,9 +47,16 @@ describe('the record', () => {
     expect(attractionHere(tour, 20, 'harbor')).toBe(false);
   });
 
-  it('lifts one match per show, the most appealing with him in it', () => {
-    expect(withAttraction([1, 3, 2], [true, false, true])).toEqual([1, 3, 2 * (1 + ATTRACTION_APPEAL)]);
-    expect(withAttraction([2, 2], [true, true])).toEqual([2, 2 * (1 + ATTRACTION_APPEAL)]);
+  it('lifts one match per show, the most appealing with him in it, and puts it on the poster', () => {
+    const top3 = (xs: number[]) => [...xs].sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
+    expect(withAttraction([1, 3, 2], [true, false, true])).toEqual([1, 3, 2 + ATTRACTION_APPEAL * 6]);
+    expect(withAttraction([2, 2], [true, true])).toEqual([2, 2 + ATTRACTION_APPEAL * 4]);
+    // Bottom of the card: raised to the advertised third's appeal, then lifted; the advertised sum is (1 + A) × as it was.
+    const raw = [0.5, 1, 2, 4, 8];
+    const out = withAttraction(raw, [true, false, false, false, false]);
+    expect(out[0]).toBeCloseTo(2 + ATTRACTION_APPEAL * 14, 12);
+    expect(top3(out)).toBeCloseTo((1 + ATTRACTION_APPEAL) * top3(raw), 12);
+    expect(withAttraction(raw, raw.map(() => false))).toEqual(raw);
   });
 
   it('shows the booker his window and dates left, and hides him when closed', () => {
@@ -117,5 +124,44 @@ describe('a touring attraction in a sandbox run', () => {
       if ((e.payload.appeal as number) > (plain[k]!.payload.appeal as number)) up++;
     }
     expect(up).toBeGreaterThan(0);
+  });
+});
+
+describe('Road to December\'s opening 3: the touring giant (D164 step 5)', () => {
+  const ident = (seed: number) => id(seed);
+  const two = startRoadToDecember(ident(5), c, { opening: 2 });
+  const three = startRoadToDecember(ident(5), c);
+
+  it('adds one new man to opening 2\'s roster, billed as a touring giant, and changes nobody else', () => {
+    expect(three.scenario.opening).toBe(3);
+    const g = three.scenario.attraction!;
+    expect(two.world.characters[g]).toBeUndefined();
+    expect(three.world.promotion!.roster).toEqual([...two.world.promotion!.roster, g].sort());
+    for (const x of two.world.promotion!.roster) expect(three.world.wrestlers[x]).toEqual(two.world.wrestlers[x]);
+    const w = three.world.wrestlers[g]!;
+    expect(w.attraction).toEqual(ROAD_ATTRACTION);
+    expect(w.status).toBe('active');
+    expect(w.alignment).toBe('heel');
+    expect(w.grades.persona.value).toBe(SPECIALIST.A_MINUS);
+    expect(w.grades.physicality.value).toBe(50);
+    expect(w.grades.storytelling.value).toBeLessThanOrEqual(30);
+    const others = two.world.promotion!.roster.map((x) => two.world.wrestlers[x]!).filter((x) => x.status === 'active').map((x) => x.starPower).sort((a, b) => b - a);
+    expect(w.starPower).toBe(others[3]);
+    // he works with everyone employed
+    expect(three.world.relationships.filter((r) => r.key.split('|').includes(g)).length).toBeGreaterThanOrEqual(three.world.promotion!.roster.length - 1);
+    // the same seed makes the same man
+    expect(startRoadToDecember(ident(5), c).world.wrestlers[g]).toEqual(w);
+  });
+
+  it('works his three dates on the AI and leaves when his tour is over', () => {
+    let w = three.world;
+    const g = three.scenario.attraction!;
+    const events: SimEvent[] = [];
+    while (w.week < three.scenario.endWeek && w.status === 'running') { const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS }); events.push(...r.events); w = r.world; }
+    const weeks = [...new Set(events.filter((e) => e.type === 'match_result' && e.participants.includes(g)).map((e) => e.week))];
+    expect(weeks.length).toBe(3);
+    expect(weeks.every((x) => x >= ROAD_ATTRACTION.from && x <= ROAD_ATTRACTION.to)).toBe(true);
+    expect(events.find((e) => e.type === 'departure' && e.participants.includes(g))?.payload.reason).toBe('tour_ended');
+    expect(w.wrestlers[g]!.status).toBe('departed');
   });
 });

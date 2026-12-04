@@ -37,8 +37,13 @@ export type SizeLabel = 'Giant' | 'Heavyweight' | 'Light Heavyweight';
 export const SIZE = Object.freeze({ GIANT_LB: 285, HEAVY_LB: 200 });
 export const sizeLabel = (weightLb: number): SizeLabel => (weightLb >= SIZE.GIANT_LB ? 'Giant' : weightLb >= SIZE.HEAVY_LB ? 'Heavyweight' : 'Light Heavyweight');
 
-/** A role is a description on the card, not a style (D164): a specialist's skill, or Road's authored great talker. */
-export type ProfileRole = { readonly kind: 'specialist'; readonly skill: SpecialistSkill } | { readonly kind: 'roadTalker' };
+/**
+ * A role is a description on the card, not a style (D164): a specialist's skill, Road's authored great talker, or a
+ * Special Attraction billed as a giant (his record says so, step 5).
+ */
+export type ProfileRole = { readonly kind: 'specialist'; readonly skill: SpecialistSkill } | { readonly kind: 'roadTalker' } | { readonly kind: 'giant' };
+/** A billed giant's role label (D164 step 5). */
+export const ATTRACTION_LABEL = 'Special attraction';
 export const ROLE_LABEL: Readonly<Record<SpecialistSkill, string>> = Object.freeze({ storytelling: 'Talker', physicality: 'Ring general', persona: 'Showstopper' });
 
 export interface ProfileSubject {
@@ -200,6 +205,16 @@ const ROLE_LINES: Readonly<Record<SpecialistSkill, readonly string[]>> = {
   ],
 };
 
+/** A touring giant (D164 step 5): the program sells the size and the rarity of the date. */
+const GIANT_LINES: readonly string[] = [
+  'The program prints {his} measurements in type a size larger than the rest of the card.',
+  '{He} is only in the territory for a few dates, and the posters make sure everyone knows it.',
+  'Ring crews raise the ropes and check the turnbuckles twice the night {he} is booked.',
+];
+
+/** A billed giant's height and weight (D164 step 5): from his own body draw, raised to a giant's billing. */
+const GIANT = Object.freeze({ MIN_IN: 82, MAX_IN: 88, ADD_IN: 9, MIN_LB: 330, LB_PER_IN: 6 });
+
 /** Road to December's great talker (opening 2): his own lines, written for Harbor City. */
 const ROAD_TALKER_LINES: readonly string[] = [
   'Harbor City knows {his} voice before it knows {his} face: hand {him} a microphone and the hall leans in.',
@@ -244,11 +259,14 @@ export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
   const rng = new RngStream(seedKeyedStream(s.seed, 'profile', `v${PROFILE_CATALOG_VERSION}/${ch.id}`));
   // body: height from a normal draw, weight from height, constitution and athleticism
   const hz = rng.normal(), wz = rng.normal();
-  const heightIn = Math.round(women ? clamp(66 + 2 * hz, 61, 72) : clamp(71 + 2.3 * hz + 0.4 * z(t.constitution.start), 66, 81));
+  const giant = s.role?.kind === 'giant' && !women;
+  const naturalIn = Math.round(women ? clamp(66 + 2 * hz, 61, 72) : clamp(71 + 2.3 * hz + 0.4 * z(t.constitution.start), 66, 81));
+  // A billed giant (D164 step 5): the program adds to the man, as it did; the same draws either way.
+  const heightIn = giant ? clamp(naturalIn + GIANT.ADD_IN, GIANT.MIN_IN, GIANT.MAX_IN) : naturalIn;
   const weightRaw = women
     ? 140 + 4 * (heightIn - 66) + 6 * z(t.constitution.start) - 4 * z(t.athleticism.start) + 9 * wz
     : 224 + 8 * (heightIn - 71) + 14 * z(t.constitution.start) - 9 * z(t.athleticism.start) + 26 * wz;
-  const weightLb = Math.round(women ? clamp(weightRaw, 115, 190) : clamp(weightRaw, 170, 400));
+  const weightLb = Math.round(women ? clamp(weightRaw, 115, 190) : giant ? clamp(weightRaw, GIANT.MIN_LB + GIANT.LB_PER_IN * (heightIn - GIANT.MIN_IN), 460) : clamp(weightRaw, 170, 400));
   const weightZ = women ? (weightLb - 140) / 15 : (weightLb - 224) / 32;
   const style = chooseStyle(rng, t, weightZ);
   // hometown: a mask is billed from Parts Unknown; the draw is made either way, so the lines after it never move
@@ -266,14 +284,14 @@ export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
   const second = masked ? maskLine : manner[Math.floor(mannerIdx * manner.length)]!;
   let role: string | null = null, first = styleLine;
   if (s.role) {
-    const lines = s.role.kind === 'roadTalker' ? ROAD_TALKER_LINES : ROLE_LINES[s.role.skill];
-    role = s.role.kind === 'roadTalker' ? ROLE_LABEL.storytelling : ROLE_LABEL[s.role.skill];
+    const lines = s.role.kind === 'roadTalker' ? ROAD_TALKER_LINES : s.role.kind === 'giant' ? GIANT_LINES : ROLE_LINES[s.role.skill];
+    role = s.role.kind === 'roadTalker' ? ROLE_LABEL.storytelling : s.role.kind === 'giant' ? ATTRACTION_LABEL : ROLE_LABEL[s.role.skill];
     first = lines[Math.floor(roleIdx * lines.length)]!;
   }
   // a role's line leads, then his style; otherwise his style, then his manner (or the mask)
   const blurb = s.role ? [first, styleLine] : [first, second];
   return {
-    style, heightIn, weightLb, size: women ? null : sizeLabel(weightLb),
+    style, heightIn, weightLb, size: women ? null : giant ? 'Giant' : sizeLabel(weightLb),
     billedFrom: masked ? 'Parts Unknown' : cityText(home), masked, pronouns: p, role,
     blurb: blurb.map((x) => fill(x, p)),
   };

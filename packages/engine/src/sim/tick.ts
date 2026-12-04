@@ -867,7 +867,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches.flatMap((m) => [...m.wrestlers]) : [])));
   let weekSells = 0;
   const rosterSet = new Set(roster);
-  const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id) && attractionOpen(w(id).attraction, cal.week);
+  const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
+  // A Special Attraction is advertised, never a substitute (D164 step 5).
+  const canSub = (id: string): boolean => available(id) && !w(id).attraction;
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
   /** Matches that ran under a stipulation this week, for its freshness and loser leaves town (D150). */
@@ -1340,6 +1342,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (x.pendingRetirement) continue; // a retiring wrestler takes no departure draw [override O71] (Codex review #7)
       if (x.status === 'away') continue; // working another territory, he comes back when his time is up (D150)
       const u = rng.talent.nextFloat();
+      // A Special Attraction leaves when his tour is over (D164 step 5): his float is drawn all the same.
+      if (x.attraction) continue;
       // In an economy-1 world the bottom-quartile flag is gone (D157): pay works through his loyalty alone.
       const longUnbooked = x.weeksUnbooked >= 3;
       const p = departureProbability({ promoterLoyalty: x.promoterLoyalty, bottomQuartilePay: !payroll && payRank[id]! <= 0.25, longUnbooked }, c);
@@ -1500,12 +1504,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
         const division = divisionOf(characters[orig]);
         const fits = (id: string) => divisionOf(characters[id]) === division;
         const kept = subs.get(m.id)?.get(orig);
-        let sub: string | null = kept !== undefined && available(kept) && !tonight.has(kept) && !taken.has(kept) && fits(kept) ? kept : null;
+        let sub: string | null = kept !== undefined && canSub(kept) && !tonight.has(kept) && !taken.has(kept) && fits(kept) ? kept : null;
         const continuing = sub !== null;
         if (sub === null) {
           const other = ws[1 - k]!;
           const opponentAlignment = available(other) || tonight.has(other) || taken.has(other) ? w(other).alignment : null;
-          const candidates: SubCandidate[] = roster.filter((id) => available(id) && !tonight.has(id) && !taken.has(id) && fits(id)).map((id) => ({ id, alignment: w(id).alignment }));
+          const candidates: SubCandidate[] = roster.filter((id) => canSub(id) && !tonight.has(id) && !taken.has(id) && fits(id)).map((id) => ({ id, alignment: w(id).alignment }));
           const tiers = substitutionTiers(opponentAlignment, candidates);
           for (const tier of ['opposite', 'any'] as const) {
             const offer = tiers[tier];

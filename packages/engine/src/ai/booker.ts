@@ -102,8 +102,18 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
   }
 
-  // 2. Fill the card.
+  // 2. Fill the card: a Special Attraction the booker isn't holding goes on first, against his best-valued opponent
+  // (across the alignments if he can, D164 step 5), so a date he's spending is never left off.
   const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = programs.map((p) => ({ ...p, program: true }));
+  for (const r of roster) {
+    if (!r.attraction || used.has(r.id) || pairs.length >= c.MAX_CARD_MATCHES) continue;
+    const opts = [...candidates(true), ...candidates(false)].filter(([a, b]) => a === r.id || b === r.id);
+    const best = opts.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1))[0];
+    const opposite = opts.filter(([a, b]) => byId.get(a)!.alignment !== byId.get(b)!.alignment)[0] ?? best;
+    if (!opposite) continue;
+    pairs.push({ a: opposite[0], b: opposite[1], program: false, blowoff: false });
+    used.add(opposite[0]).add(opposite[1]);
+  }
   for (const opposite of [true, false]) {
     const fill = candidates(opposite).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1));
     for (const [a, b] of fill) {
