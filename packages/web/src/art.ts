@@ -947,6 +947,43 @@ export function inkPortraitSvg(id: string, size: number, o: PortraitOptions, dar
     + `<g filter="url(#${fid})">${inner}</g></svg>`;
 }
 
+/** The champion's photograph's tones (D167): a sepia studio print in a walnut frame on a cream mat. */
+const CH = {
+  wire: '#6b6f78', nail: '#3a3d44', frame: '#3b2416', frameHi: '#5a3a25', frameLo: '#26170e', mat: '#efe6d2', matLine: '#d9ccb2',
+  ink: '#3a2a1c', paper: '#e8d6b4', studio: '#cdb48c', strap: '#2a1f16', plate: '#d9c08a', plateHi: '#f0dca8', plateEdge: '#6b5235',
+  brass: '#b8954a', brassHi: '#d8b86a', brassLo: '#8a6c30',
+};
+/**
+ * The new champion's photograph for the office wall (D167 slice 3): a sepia studio portrait with the belt over the
+ * shoulder, matted in a walnut frame that hangs on a wire from a nail (viewBox 100×134). The same picture each time for
+ * the same reign, so the wall, the lineage and the Show File agree. For the reveal the page swings `ch-frame` on its
+ * nail and fires `ch-flash` once; the still hangs level.
+ */
+export function championPhotoSvg(id: string, o: PortraitOptions, label: string): string {
+  const portrait = inkPortraitSvg(id, 72, o, CH.ink, CH.paper).replace('<svg class="ink-portrait"', '<svg x="14" y="22"');
+  let s = `<svg class="champion-photo" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
+  // the nail and the picture wire
+  s += `<g class="ch-frame"><path d="M24 22 50 4 76 22" fill="none" stroke="${CH.wire}" stroke-width=".8"/>`;
+  // the frame, bevelled, and the mat
+  s += `<rect x="4" y="12" width="92" height="118" fill="${CH.frame}"/><path d="M4 12h92l-4 4H8v110l-4 4z" fill="${CH.frameHi}"/><path d="M96 12v118H4l4-4h84V16z" fill="${CH.frameLo}"/>`;
+  s += `<rect x="9" y="17" width="82" height="108" fill="${CH.mat}"/><rect x="13" y="21" width="74" height="84" fill="none" stroke="${CH.matLine}" stroke-width="1"/>`;
+  // the print: the studio backdrop, the portrait, the belt across his shoulder and chest
+  s += `<rect x="14" y="22" width="72" height="82" fill="${CH.studio}"/><path d="M14 22h72v30q-36-14-72 0z" fill="${CH.paper}" opacity=".35"/>`;
+  s += portrait;
+  s += `<rect x="14" y="94" width="72" height="10" fill="${CH.ink}" opacity=".85"/>`;
+  s += `<path d="M18 104 26 84q24-8 48 0l8 20z" fill="${CH.ink}" opacity=".25"/>`;
+  s += `<path d="M14 88q36-10 72 0v7q-36-10-72 0z" fill="${CH.strap}"/>`;
+  s += `<ellipse cx="50" cy="88" rx="13" ry="8.5" fill="${CH.plateEdge}"/><ellipse cx="50" cy="87.6" rx="11.4" ry="7.2" fill="${CH.plate}"/><ellipse cx="50" cy="86.6" rx="7" ry="4" fill="${CH.plateHi}"/>`;
+  s += `<circle cx="34" cy="87" r="2.4" fill="${CH.plateEdge}"/><circle cx="34" cy="86.6" r="1.8" fill="${CH.plate}"/><circle cx="66" cy="87" r="2.4" fill="${CH.plateEdge}"/><circle cx="66" cy="86.6" r="1.8" fill="${CH.plate}"/>`;
+  // a gloss across the print, and the flash the photographer's bulb leaves on the first look
+  s += `<path d="M14 22h26L14 60z" fill="#fff" opacity=".12"/><rect class="ch-flash" x="14" y="22" width="72" height="82" fill="#fffbe8" opacity="0"/>`;
+  // the brass name plate on the mat
+  s += `<rect x="30" y="110" width="40" height="9" fill="${CH.brassLo}"/><rect x="30.5" y="110.5" width="39" height="8" fill="${CH.brass}"/><path d="M31 111h38" stroke="${CH.brassHi}" stroke-width=".8"/>`;
+  s += `<path d="M36 114.5h28M40 116.6h20" stroke="${CH.brassLo}" stroke-width=".7"/>`;
+  s += `</g><circle cx="50" cy="4" r="1.8" fill="${CH.nail}"/></svg>`;
+  return s;
+}
+
 /**
  * The Courier's photograph of a bout (D152): the two wrestlers face to face under the ring lights, in the paper's dark
  * ink on newsprint with a halftone screen (viewBox 240×140). The second faces the first.

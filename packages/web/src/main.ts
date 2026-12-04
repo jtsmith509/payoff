@@ -30,7 +30,7 @@ import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from '
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { arenaInsideSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, championPhotoSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -2954,7 +2954,7 @@ const revealed = new Set<string>();
 function firstReveal(key: string): boolean {
   if (revealed.has(key)) return false;
   revealed.add(key);
-  if (!/^(inside|marquee):/.test(key) || !game) return true;
+  if (!/^(inside|marquee|champ):/.test(key) || !game) return true;
   if (game.revealed?.includes(key)) return false;
   game.revealed = [...(game.revealed ?? []), key].slice(-REVEALS_KEPT);
   queueMicrotask(() => { if (game) save(); });
@@ -2975,7 +2975,7 @@ function applyMotion(): void { document.documentElement.dataset.motion = motionO
 function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
-const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .marquee-change .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
 try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
 /** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
 const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
@@ -3965,20 +3965,60 @@ function booksFile(): HTMLElement {
     scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null));
 }
 
+type Reign = NonNullable<ReturnType<typeof titleOf>>['lineage'][number];
+/** The reign a week's title change began (D167 slice 3): the new champion's, won that week. */
+function reignOf(r: WeekReport): Reign | null {
+  if (r.champ?.kind !== 'new') return null;
+  return titleOf(game?.world)?.lineage.findLast((x) => x.won === r.week) ?? null;
+}
+/** How a reign began, in a line: the night, the town, from whom, the finish and the official stars. */
+const wonLine = (x: Reign): string => `Won it ${nightLabel(x.won, x.day)} in ${townIn(game!.world, x.townId)}, ${x.from ? `from ${nameOf(x.from)}` : 'when it was vacant'}, ${x.finish}${x.starsRaw !== null ? `, ${starText(q4(x.starsRaw))} official` : ''}.`;
+/**
+ * A reign's photograph for the office wall (D167 slice 3), the same wherever it's shown: it's drawn from the champion's
+ * ID with a fixed pose (only a mask changes it), so a turn or a birthday later doesn't retake it.
+ */
+function championPhoto(x: Reign, anim: boolean, cls: string): HTMLElement {
+  const t = titleOf(game?.world);
+  return raw(championPhotoSvg(x.holder, { masked: isMaskedRingName(nameOf(x.holder)) }, `Photograph: ${nameOf(x.holder)}${t ? `, ${t.name}` : ''}, from ${nightLabel(x.won, x.day)}`), `champ-pic ${cls}${anim ? ' pv-anim' : ''}`);
+}
+/** The Books' championship section, landed on from the wall. */
+function openLineage(): void {
+  openFile('books');
+  const el = document.getElementById('lineage');
+  if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); }
+}
+/**
+ * The title changes hands (D167 slice 3): on the week's results, the new champion's photograph goes up on the office
+ * wall beside the last few champions', once (it swings on its nail and settles; the flash goes off). The record says how
+ * it was won; the Books keep the lineage with the same photographs.
+ */
+function titleWall(r: WeekReport): HTMLElement | null {
+  const x = reignOf(r), t = titleOf(game?.world);
+  if (!x || !t) return null;
+  const k = t.lineage.indexOf(x), before = t.lineage.slice(Math.max(0, k - 3), k);
+  return h('figure', { class: 'title-wall', id: 'title-wall', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+    h('div', { class: 'tw-wall' }, before.map((p) => championPhoto(p, false, 'tw-old')), championPhoto(x, firstReveal(`champ:${r.week}`), 'tw-new')),
+    h('figcaption', { class: 'tw-copy' },
+      h('span', { class: 'label' }, `On the office wall · ${t.name}`),
+      h('b', { id: 'tw-name' }, `${nameOf(x.holder)}, champion`),
+      h('span', { id: 'tw-line' }, wonLine(x)),
+      before.length ? h('span', { class: 'note' }, `Beside ${before.length === 1 ? 'the last champion' : `the last ${countWord(before.length)} champions`}: ${listNames(before.map((p) => nameOf(p.holder)))}.`) : h('span', { class: 'note' }, 'The first photograph on the wall.'),
+      h('button', { class: 'link', id: 'tw-lineage', onclick: openLineage }, ic('books', 13), 'The lineage in the Books')));
+}
 /** The championship's lineage (D138): every reign, newest first, dated, with how it began and ended. */
 function lineageTable(): HTMLElement | null {
   const t = titleOf(game?.world);
   if (!t) return null;
   const ENDED: Record<string, string> = { lost: 'lost it', retired: 'retired', departed: 'left', released: 'released' };
   const HOW: Record<string, string> = { clean: 'clean', dirty: 'dirty' };
-  return h('div', { class: 'stack', style: 'gap: 6px', id: 'lineage' },
+  return h('div', { class: 'stack', style: 'gap: 6px', id: 'lineage', tabindex: -1 },
     h('p', { class: 'lineage-now' }, `${championLine()}.`),
     h('details', { class: 'fold-note', id: 'title-rules' }, h('summary', {}, 'How the title changes hands'),
       h('p', { class: 'note' }, 'Only on a clean or a dirty win in a title match at a big show; a DQ or a no contest leaves it where it is, and the champion\'s leaving vacates it. Prestige follows the title matches\' official ratings.')),
     t.lineage.length ? h('div', { class: 'scroll' }, h('table', { id: 'lineage-table' },
       h('tr', {}, h('th', {}, 'Champion'), h('th', {}, 'Won'), h('th', {}, 'From'), h('th', { class: 'r' }, 'Defenses'), h('th', {}, 'Ended')),
       t.lineage.slice().reverse().map((r) => h('tr', {},
-        h('td', {}, nameOf(r.holder)), h('td', {}, `${Cap(dated(r.won))} in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
+        h('td', { class: 'lineage-who' }, championPhoto(r, false, 'lineage-pic'), nameOf(r.holder)), h('td', {}, `${Cap(dated(r.won))} in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
         h('td', {}, r.from ? nameOf(r.from) : 'vacant'), h('td', { class: 'r num' }, String(r.defenses)),
         h('td', {}, r.ended === undefined ? 'reigning' : `${ENDED[r.endedBy ?? ''] ?? r.endedBy}, ${dated(r.ended)}`))))) : null);
 }
@@ -6380,7 +6420,9 @@ function showFile(week: number): HTMLElement {
       h('p', { class: 'sf-slip-lede' }, 'The management announces these changes to the card as advertised.'),
       h('ul', { class: 'plain' }, changes.map((x) => h('li', {}, x))),
       r ? marqueeSwapArt(r, true, 'sf-marquee') : null) : null,
-    r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), clipping(r, night)) : null);
+    r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), clipping(r, night)) : null,
+    r ? ((x) => (x ? h('figure', { class: 'sf-champ', id: 'sf-champ' }, championPhoto(x, false, 'sf-champ-pic'),
+      h('figcaption', {}, h('span', { class: 'label' }, 'On the office wall'), h('b', {}, `${nameOf(x.holder)}, ${titleOf(game!.world)!.name}`), h('span', { class: 'note' }, wonLine(x)))) : null))(reignOf(r)) : null);
 }
 
 /** A small count in words, as the desk says it: "five bouts". */
@@ -6925,6 +6967,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
     marqueeChange(r),
     nightScene(r),
+    titleWall(r),
     frontPage(r, null),
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false),
