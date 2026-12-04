@@ -1525,6 +1525,34 @@ button:disabled .kbd-hint { opacity: .5; }
 :root[data-motion="on"] .week-turn.turn-program.pv-anim { animation: tp-in .45s ease-out both; }
 @keyframes rd-drive { from { transform: translateX(-120px); } to { transform: none; } }
 @keyframes tp-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* The marquee substitution (D167 slice 3): on the results of a home Saturday whose main event had a substitute, the
+   billed name comes off the marquee and the new one goes up, letter by letter (about a second and a half, once). The
+   still has the new name up and the old letters in a crate by the ladder. A click or Escape skips it. */
+.marquee-change { display: grid; grid-template-columns: minmax(0, 450px) minmax(0, 1fr); gap: 14px; align-items: center; margin: 0; padding: 8px 12px; border-radius: 8px; background: #10141f; color: #e8edf3; }
+.marquee-change .mc-copy { display: grid; gap: 4px; justify-items: start; }
+.marquee-change .label { color: #a3b2c4; }
+.marquee-change b { font-size: 16px; color: #fff; }
+.marquee-change .link { color: #ffd27a; }
+.venue-pic .marquee-swap { display: block; width: 450px; max-width: 100%; height: auto; aspect-ratio: 150 / 60; }
+@media (max-width: 640px) { .marquee-change { grid-template-columns: 1fr; gap: 8px; } }
+:root[data-motion="on"] .pv-anim .mq-old { animation: mq-off 1.7s steps(3, end) both; }
+:root[data-motion="on"] .pv-anim .mq-hand { animation: mq-hand 1.7s steps(4, end) both; }
+:root[data-motion="on"] .pv-anim .mq-crate { animation: mq-crate 1.7s steps(1, end) both; }
+:root[data-motion="on"] .pv-anim .mq-new { animation: mq-in .05s steps(1, end) both; animation-delay: calc(.55s + var(--i) * .64s / var(--n)); }
+@keyframes mq-off { 0%, 18% { opacity: 1; transform: none; } 32%, 100% { opacity: 0; transform: translateY(5px); } }
+@keyframes mq-hand { 0% { opacity: 1; transform: translate(0, 26px); } 14%, 32% { opacity: 1; transform: none; } 70%, 84% { opacity: 1; transform: translate(var(--w), 0); }
+  99% { opacity: 1; transform: translate(var(--w), 26px); } 100% { opacity: 0; transform: translate(var(--w), 26px); } }
+@keyframes mq-crate { 0%, 30% { opacity: 0; } 31%, 100% { opacity: 1; } }
+@keyframes mq-in { from { opacity: 0; } to { opacity: 1; } }
+/* The Show File's change of bill (D167): a printed slip, a snipe pasted across the poster's corner, and the marquee's still. */
+.sf-sheet { position: relative; }
+.sf-snipe { position: absolute; top: 18px; right: -6px; transform: rotate(8deg); padding: 3px 12px; background: #b8322a; color: #fff4e0;
+  font-family: var(--display); font-weight: 800; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; box-shadow: 0 2px 4px rgba(0, 0, 0, .3); pointer-events: none; }
+.sf-slip { border: 2px solid #b8322a; border-top-width: 6px; background: #fbf5e8; color: #22211f; padding: 10px 14px; border-radius: 2px; }
+.sf-slip h3 { margin: 0 0 2px; color: #b8322a; font-family: var(--display); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.sf-slip .sf-slip-lede { margin: 0 0 6px; font-style: italic; color: #5d564b; }
+.sf-slip .sf-marquee { margin-top: 8px; width: 300px; max-width: 100%; }
+.sf-slip .sf-marquee .marquee-swap { width: 300px; }
 @keyframes ai-dim { from { opacity: .8; } to { opacity: 0; } }
 @keyframes ai-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ai-cheer { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }

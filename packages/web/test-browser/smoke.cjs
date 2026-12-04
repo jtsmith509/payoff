@@ -5532,6 +5532,48 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && skipped === 0 && gone && Array.isArray(log) && log.length === 4 && log.map((x) => x.kind).join() === kinds.join() && errors.length === 0,
       `the week turn: the road to the first stop or a page from the program after Continue, spaced, skippable, gone once the office is settled, and logged (${JSON.stringify({ turns: turns.map((t) => t && { ...t, text: t.text.slice(0, 110) }), opened, skipped, gone, log })})`);
   }
+  // 98. The marquee substitution (D167 slice 3): a substitute in a home Saturday's main event changes the name on the
+  // marquee on the results, once (the billed letters come down into a crate, the new name goes up); a click or Escape
+  // skips it; the Show File's change of bill is a printed slip with the marquee's still and a snipe across the poster; a
+  // reload shows the still, and the save records it. A week without a change draws no marquee.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 47);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 120000 });
+    const plain = await page.evaluate(() => ({ marquee: !!document.querySelector('#marquee-change'), link: document.querySelector('#results-bill')?.textContent ?? '' }));
+    // The bill as advertised named someone else in the main event's first corner.
+    await page.evaluate(() => { const k = 'payoff-road-to-december'; const x = JSON.parse(localStorage.getItem(k)); const b = x.bills.find((y) => y.week === 47); b.bouts[0].a = 'Billed Man'; b.bouts[0].ids = ['C9999', b.bouts[0].ids[1]]; localStorage.setItem(k, JSON.stringify(x)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#marquee-change', { timeout: 30000 });
+    const mc = await page.evaluate(() => ({
+      anim: !!document.querySelector('#marquee-change .pv-anim'), line: document.querySelector('#mc-line')?.textContent ?? '', label: document.querySelector('#marquee-change svg')?.getAttribute('aria-label') ?? '',
+      fresh: document.querySelectorAll('#marquee-change .mq-new').length, crate: !!document.querySelector('#marquee-change .mq-crate'), before: !!document.querySelector('#marquee-change + #night-scene'),
+      link: document.querySelector('#results-bill')?.textContent ?? '' }));
+    await page.keyboard.press('Escape');
+    const skipped = await page.$$eval('#marquee-change .pv-anim', (e) => e.length);
+    await page.click('#mc-file');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const sf = await page.evaluate(() => ({ slip: document.querySelector('#sf-changes.sf-slip')?.textContent ?? '', still: !!document.querySelector('#sf-changes .sf-marquee svg'), anim: !!document.querySelector('#sf-changes .pv-anim'),
+      snipe: document.querySelector('.sf-snipe')?.textContent ?? '', poster: document.querySelector('#sf-main .sf-names')?.textContent ?? '' }));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    const back = await page.evaluate(() => document.activeElement?.id);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#marquee-change', { timeout: 30000 });
+    const again = await page.$$eval('#marquee-change .pv-anim', (e) => e.length);
+    const rec = (await saved(page)).revealed ?? [];
+    await ctx.close();
+    check(!plain.marquee && /the bill, the house/.test(plain.link) && mc.anim && /replaced Billed Man in the main event, against /.test(mc.line) && /marquee after a change of bill/.test(mc.label) && mc.fresh > 0 && mc.crate && mc.before
+      && /the change of bill/.test(mc.link) && skipped === 0 && /The management announces/.test(sf.slip) && /replaced Billed Man/.test(sf.slip) && sf.still && !sf.anim && /Change of bill/i.test(sf.snipe)
+      && /Billed Man/.test(sf.poster) && back === 'mc-file' && again === 0 && rec.includes('marquee:47') && errors.length === 0,
+      `the marquee substitution: the name changed on the marquee once, skippable, with the Show File's slip, snipe and still, and a still after a reload (${JSON.stringify({ plain, mc, skipped, sf: { ...sf, slip: sf.slip.slice(0, 160) }, back, again, rec })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -323,7 +323,7 @@ A Records section in the Books with This Season and All Time: Best Matches, Bigg
 The wrestler card is now a talent file: warm paper (#E8DEC9), near-black ink, a navy folder and an oxblood tab, the display face for names, the body face for fields, the serif for the program's words. Carry the same paper, ink and type to the other cards as they're built (item 41): the promotion's letterhead, the circuit's itinerary, a venue's booking sheet. Try one before redesigning the rest.
 
 ## 44. The Show File's other paper (raised 2026-12-04, I202)
-Each big Saturday now has a Show File: the bill as advertised (wall poster and handbill from the same booking), the box office's tally and the Courier's clipping. Next, in order: the ticket, a folded program and a Change of Bill slip when a substitute works the night; then the Classic's deluxe bill on the same bill data; then a newspaper ad. Later, the office paperwork around a show: the booking wire, the deal memo, the itinerary and the scrapbook.
+Each big Saturday now has a Show File: the bill as advertised (wall poster and handbill from the same booking), the box office's tally and the Courier's clipping. The Change of Bill slip is built, with the marquee substitution (I211). Next, in order: the ticket and a folded program; then the Classic's deluxe bill on the same bill data; then a newspaper ad. Later, the office paperwork around a show: the booking wire, the deal memo, the itinerary and the scrapbook.
 
 ## 45. Short-lived condition (raised 2026-12-04, D165)
 
