@@ -62,6 +62,16 @@ export const PAYROLL = Object.freeze({
     AI_AFFORD_SHARE: 0.6,
     /** The Old-Schooler stretches to keep this many of the roster's top Star Powers. */
     AI_HEADLINERS: 3,
+    // ---- underpay (step 3, D157) ----
+    /** He is short when his worth is above his guarantee by more than this: u = ln(worth / guarantee) > U0 (about 16%). */
+    UNDERPAY_U0: 0.15,
+    /** Weeks running short before it weighs on him (the grace period). */
+    UNDERPAY_GRACE: 8,
+    /** Then Promoter Loyalty loses K × u a week (in place of the pay-rank term), at most CAP. */
+    UNDERPAY_K: 0.2,
+    UNDERPAY_CAP: 0.08,
+    /** How fast the pay-caused share of his loyalty loss fades: Promoter Loyalty's own reversion rate (§6.6, 1% a week). */
+    UNDERPAY_FADE: 0.01,
   }),
 });
 export type PayrollTable = (typeof PAYROLL)[1];
@@ -151,9 +161,13 @@ export function marketOf(world: Pick<World, 'history' | 'promotion'>, t: Payroll
 }
 
 /** A deal at his worth, signed in `week` and ending in `endsWeek`; `n` is his signing number. */
+/** His worth now: what he would sign for (`dealFor` without the term). */
+export function worthOf(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, t: PayrollTable): Worth {
+  return worth({ starPower: w.starPower, market, temperament: temperament(ch, personalFactor(seed, w.id, t), t) }, t);
+}
+
 export function dealFor(seed: number, w: Pick<WrestlerState, 'id' | 'starPower'>, ch: Pick<Character, 'traits' | 'source'>, market: number, week: number, endsWeek: number, n: number, t: PayrollTable): Deal {
-  const temp = temperament(ch, personalFactor(seed, w.id, t), t);
-  const v = worth({ starPower: w.starPower, market, temperament: temp }, t);
+  const v = worthOf(seed, w, ch, market, t);
   if (!(v.guarantee > 0) || !Number.isFinite(v.points) || !(v.points > 0)) throw new Error(`payroll: a deal for ${w.id} must have a positive guarantee and finite positive points`);
   return Object.freeze({ key: `${w.id}/${n}`, guarantee: cents(v.guarantee), points: v.points, signedWeek: week, endsWeek });
 }
@@ -280,4 +294,57 @@ export function counterEstimate(ask: DealTerms, offer: DealTerms, mood: Mood, t:
     mid: counterChance({ promoterLoyalty: (lo + hi) / 2, loyalty: 50, gap }, t),
     high: counterChance({ promoterLoyalty: hi, loyalty: 80, gap }, t),
   };
+}
+
+// ---- underpay (step 3, D157) ----------------------------------------------------------------------------------------
+
+/** How far short he is: u = max(0, ln(worth / guarantee)). */
+export function shortfall(worthGuarantee: number, guarantee: number): number {
+  return guarantee > 0 && worthGuarantee > guarantee ? Math.log(worthGuarantee / guarantee) : 0;
+}
+
+/** Whether a shortfall is material: above U0. */
+export const isShort = (u: number, t: PayrollTable): boolean => u > t.UNDERPAY_U0;
+
+/**
+ * This week's pull on his Promoter Loyalty from pay (D157): nothing until he has been short for more than the grace
+ * period (`weeksShort` counts this week), then K × u, at most CAP. It replaces the pay-rank term of §6.6 in an economy-1
+ * world: a well-paid wrestler gains nothing from pay, an underpaid one loses a bounded amount.
+ */
+export function underpayPull(u: number, weeksShort: number, t: PayrollTable): number {
+  return isShort(u, t) && weeksShort > t.UNDERPAY_GRACE ? Math.min(t.UNDERPAY_CAP, t.UNDERPAY_K * u) : 0;
+}
+
+export const underpayEntry = defineEntry<{ worth: number; guarantee: number; weeksShort: number }, number>({
+  id: 'econ.payroll.underpay',
+  specSection: '6.6',
+  description: 'The weekly pull on an underpaid wrestler\'s loyalty to the promotion (D157): nothing while his guarantee is near his worth or he has been short only a few weeks; then a bounded loss that grows with the gap.',
+  formulaText: [
+    'u = max(0, ln(worth guarantee / his guarantee));  short when u > UNDERPAY_U0',
+    'pull = [short for more than UNDERPAY_GRACE weeks] × min(UNDERPAY_CAP, UNDERPAY_K × u), taken off Promoter Loyalty in place of the pay-rank term',
+    'the pay-caused share of his loss fades at UNDERPAY_FADE a week (§6.6\'s reversion); a departure is "jumped for money" only when the draw would have stayed under the chance without it',
+  ].join('\n'),
+  constants: [],
+  compute: (i, _c: Constants) => Math.round(underpayPull(shortfall(i.worth, i.guarantee), i.weeksShort, PAYROLL[1]) * 10000) / 10000,
+  boundaryCases: [
+    { input: { worth: 11000, guarantee: 10000, weeksShort: 20 }, expected: 0, note: '10% short: not material' },
+    { input: { worth: 15000, guarantee: 10000, weeksShort: 8 }, expected: 0, note: 'half again short, but still inside the grace period' },
+    { input: { worth: 14000, guarantee: 10000, weeksShort: 9 }, expected: 0.0673, note: 'past the grace period: 0.2 × ln 1.4' },
+    { input: { worth: 13000, guarantee: 10000, weeksShort: 9 }, expected: 0.0525, note: 'about a quarter short: 0.2 × ln 1.3' },
+    { input: { worth: 30000, guarantee: 10000, weeksShort: 30 }, expected: 0.08, note: 'three times short: at the cap' },
+  ],
+});
+
+/** Whether a departure was a jump for money: the draw fell under the chance, and would not have without the pay effect. */
+export function jumpedForMoney(draw: number, chance: number, chanceWithoutPay: number): boolean {
+  return draw < chance && draw >= chanceWithoutPay;
+}
+
+/** The outside office he jumps to: the one he worked for, else one picked by a draw keyed by his deal. */
+export function jumpOffice<T extends { readonly id: string; readonly ties: readonly { readonly wrestlerId: string }[] }>(contacts: readonly T[], seed: number, wrestlerId: string, dealKey: string): T | null {
+  if (!contacts.length) return null;
+  const tied = contacts.find((x) => x.ties.some((y) => y.wrestlerId === wrestlerId));
+  if (tied) return tied;
+  const k = Math.min(contacts.length - 1, Math.floor(new RngStream(seedKeyedStream(seed, 'deal_jump', dealKey)).nextFloat() * contacts.length));
+  return contacts[k]!;
 }

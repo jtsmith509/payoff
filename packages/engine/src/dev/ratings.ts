@@ -235,6 +235,8 @@ export interface LoyaltyWeekInput {
   /** Not booked this week (and not suspended). */
   readonly unbooked: boolean;
   readonly ownerLockerRoomLeadership: number;
+  /** Economy 1 (D157): the pull from being underpaid (`underpayPull`), in place of the pay-rank term; absent in a legacy world. */
+  readonly payPull?: number;
 }
 
 /**
@@ -242,7 +244,8 @@ export interface LoyaltyWeekInput {
  * + 0.01 × (Loyalty − PL) (reversion) + 0.3 × z;  clamp [0, 100].
  */
 export function promoterLoyaltyWeek(i: LoyaltyWeekInput, z: number): number {
-  const d = 0.05 * (i.payRank - 0.5) + 0.03 * (i.cardPosition ?? 0) - (i.unbooked ? 0.3 : 0) + 0.02 * ((i.ownerLockerRoomLeadership - 50) / 50) + 0.01 * (i.loyalty - i.promoterLoyalty) + 0.3 * z;
+  const pay = i.payPull === undefined ? 0.05 * (i.payRank - 0.5) : -i.payPull;
+  const d = pay + 0.03 * (i.cardPosition ?? 0) - (i.unbooked ? 0.3 : 0) + 0.02 * ((i.ownerLockerRoomLeadership - 50) / 50) + 0.01 * (i.loyalty - i.promoterLoyalty) + 0.3 * z;
   return clamp(i.promoterLoyalty + d, 0, 100);
 }
 

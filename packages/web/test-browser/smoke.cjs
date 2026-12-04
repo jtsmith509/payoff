@@ -4372,6 +4372,42 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `personal deals (?pay): the Office's payroll, Road's renewal in week 45 with its terms, read and consequences, a counter kept through two reloads, the week run on it (${outcome}), and a rebuild to the same deals (${JSON.stringify({ receipt0, steps, panel, ask, offer, kept, stepsAfter, answered, outcome, fallbacks: rebuilt.fallbacks, same: rebuilt.state === after.state, errors })})`);
     await ctx.close();
   }
+  // 75. Pay pressure (D157; salary step 3), opened with ?pay: the Roster shows each deal (guarantee, points, the week it
+  // ends) with his worth read as a range on Normal; the booker's heads-up on Road's week-45 renewal is in the Inbox
+  // weeks ahead of it; the Books carry the payroll for the year so far. A legacy run shows none of it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?pay');
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-roster');
+    await page.click('#talent-tab-roster');
+    const head = await page.$$eval('#view-roster th', (els) => els.map((e) => e.textContent.trim()));
+    const deals = await page.$$eval('#view-roster td .num', (els) => els.map((e) => e.textContent).filter((t) => / pts$/.test(t)));
+    const worth = await page.$$eval('#view-roster td .note[title]', (els) => els.map((e) => e.getAttribute('title')).filter((t) => /^Worth \$[\d,]+–\$[\d,]+ a week$/.test(t)));
+    await toWeek(page);
+    await playTo(page, 43);
+    const inbox = await viewText(page, 'inbox');
+    await page.click('#tab-books');
+    await page.waitForSelector('#books-payroll');
+    const books = await page.textContent('#payroll-table');
+    await ctx.close();
+    // The same run without ?pay: no deal column, no payroll in the Books.
+    const legacy = await fresh(browser);
+    await legacy.page.goto(PAGE);
+    await newRun(legacy.page);
+    await legacy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await legacy.page.click('#tab-roster');
+    await legacy.page.click('#talent-tab-roster');
+    const legacyHead = await legacy.page.$$eval('#view-roster th', (els) => els.map((e) => e.textContent.trim()));
+    await legacy.page.click('#tab-books');
+    const legacyBooks = !!(await legacy.page.$('#books-payroll'));
+    await legacy.ctx.close();
+    check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && /deal runs out in week \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
+      && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
+      && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
+      `pay pressure (?pay): the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it without ?pay (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

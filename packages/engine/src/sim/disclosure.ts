@@ -32,7 +32,7 @@ export type FactClaim =
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
   | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
-  | 'title_change' | 'title_defense' | 'title_vacated' | 'left_town' | 'returned' | 'deal';
+  | 'title_change' | 'title_defense' | 'title_vacated' | 'left_town' | 'returned' | 'deal' | 'jumped';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -94,7 +94,11 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   week_start: NONE,
   retirement: (e) => [{ claim: 'retirement', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // The office knows he left and how long he had gone unbooked; his Promoter Loyalty is hidden.
-  departure: (e, p) => [{ claim: 'departure', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['weeksUnbooked', 'reason']) }],
+  departure: (e, p) => [
+    { claim: 'departure', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['weeksUnbooked', 'reason', 'office', 'promoter']) },
+    // A jump for money (D157) is news the booker brings the office: who, and where he went.
+    ...(p.reason === 'jumped' ? [{ claim: 'jumped' as const, audience: 'office' as const, inCharacter: false, subjects: e.participants, content: { wrestlerId: e.participants[0], ...pick(p, ['office', 'promoter', 'officeId']) } }] : []),
+  ],
   arrival: (e, p) => [{ claim: 'prospect_available', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['name', 'source', 'alignment']), age: typeof p.age === 'number' ? Math.floor(p.age) : null } }],
   unsigned_expiry: (e) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   show_cancelled: (_e, p) => [{ claim: 'show_cancelled', audience: 'public', inCharacter: false, crowd: true, content: pick(p, ['cardId']) }],
@@ -158,7 +162,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   left_town: (e, p) => [{ claim: 'left_town', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'winnerId', 'weeks', 'returnWeek']) }],
   returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // A deal is the office's own record (D156): its terms are known to the office, not the crowd.
-  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['kind', 'how', 'key', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle']) }],
+  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 

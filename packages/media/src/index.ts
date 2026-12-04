@@ -55,7 +55,11 @@ export const incidentNight = (key: unknown): string => {
 };
 
 /** The claims this package can render: exactly those the channels carry. */
-export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_change', 'title_vacated', 'finish_deviation', 'outside_account', 'recovery_deferred', 'booker_finding', 'locker_room_reaction', 'case_closed'];
+export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_change', 'title_vacated', 'finish_deviation', 'outside_account', 'recovery_deferred', 'booker_finding', 'locker_room_reaction', 'case_closed', 'deal', 'jumped'];
+
+/** Cents in dollars, as the office writes them. */
+const usd = (c: unknown) => `$${Math.round(Number(c) / 100).toLocaleString('en-US')}`;
+const pts = (p: unknown) => Number(p).toFixed(2);
 
 export function renderItem(it: InboxItem, dir: Directory): Rendered {
   const name = (id: unknown): string => (typeof id === 'string' ? it.names[id] ?? 'someone' : 'nobody');
@@ -112,6 +116,30 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
     case 'locker_room_reaction':
       // A mixed dressing room isn't "the boys" (backlog 34); an undivided one reads as it always has.
       return memo('Re: the dressing room', `${typeof c.wrestlerId === 'string' && dir.divisionOf?.(c.wrestlerId) !== undefined ? 'Plenty in the dressing room think' : 'A lot of the boys think'} ${name(c.wrestlerId)} got a raw deal.`);
+    // Deals (D157): the booker's heads-up that one ends in four weeks, how a renewal went, and a jump for money.
+    case 'deal': {
+      const who = name(c.wrestlerId), x = pro(c.wrestlerId);
+      const wk = typeof c.endsWeek === 'number' ? `week ${calendarWeek(c.endsWeek).weekOfYear}` : 'a few weeks';
+      if (c.kind === 'ending') {
+        const want = c.trend === 'more' ? `${x.He}'ll want more than ${x.he}'s on.` : c.trend === 'less' ? `${x.He} may take less than ${x.he}'s on.` : `${x.He}'ll likely ask about what ${x.he}'s on.`;
+        return memo(`Re: ${who}'s deal`, `${who}'s deal runs out in ${wk}. ${x.He}'s on ${usd(c.guarantee)} a week and ${pts(c.points)} points. ${want} You'll have to decide that week, before I book.`);
+      }
+      if (c.kind === 'renewed') {
+        return memo(`Re: ${who}'s deal`, c.how === 'countered'
+          ? `${who} took your offer: ${usd(c.guarantee)} a week and ${pts(c.points)} points for another year. ${x.He} wanted ${usd(c.ask)}.`
+          : `${who} is signed for another year at ${usd(c.guarantee)} a week and ${pts(c.points)} points.`);
+      }
+      const belt = c.holdsTitle ? ` ${x.He} takes the belt with ${x.him}: it's vacant when ${x.he} goes.` : '';
+      const offer = c.offer && typeof c.offer === 'object' ? (c.offer as { guarantee?: unknown }).guarantee : undefined;
+      return memo(`Re: ${who}'s deal`, c.how === 'refused'
+        ? `${who} turned down ${usd(offer)} a week. ${x.He} works this week as advertised and leaves at the end of it.${belt}`
+        : `You let ${who} go. ${x.He} works this week as advertised and leaves at the end of it.${belt}`);
+    }
+    case 'jumped': {
+      const who = name(c.wrestlerId), x = pro(c.wrestlerId);
+      const where = typeof c.office === 'string' ? `${c.office}${typeof c.promoter === 'string' ? ` (${c.promoter})` : ''}` : 'another territory';
+      return memo(`Re: ${who}`, `${who} has gone to ${where}. Word is the money's better there. ${x.He} hadn't been happy with what ${x.he} was getting here for a while.`);
+    }
     case 'case_closed':
       return memo(`Re: ${incidentNight(c.incident)}`, c.reason === 'fold' ? 'With the doors closing, that matter goes no further.' : 'That matter is closed.');
     default:

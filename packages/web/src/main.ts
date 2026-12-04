@@ -2313,8 +2313,29 @@ function yearPanel(): HTMLElement {
   return h('section', { class: 'panel', id: 'year-so-far' }, h('h3', {}, `Year ${year} so far`),
     !f ? [h('p', { class: 'note' }, 'The year\'s best match, biggest crowd, feuds, plans and cash fill in as the weeks run; December closes it with a review against the year before.'),
       championLine() ? h('div', { class: 'goals' }, row(titleOf(g.world)!.name, championLine()!)) : null]
-      : h('div', { class: 'goals' }, row('Best match', factMatch(f.best)), row('Biggest crowd', factCrowd(f.crowd)), row('Feuds blown off', String(f.blowoffs)), championLine() ? row(titleOf(g.world)!.name, championLine()!) : null, row('Your plans', factPlans(f)), row('Cash', factCash(f))),
+      : h('div', { class: 'goals' }, row('Best match', factMatch(f.best)), row('Biggest crowd', factCrowd(f.crowd)), row('Feuds blown off', String(f.blowoffs)), championLine() ? row(titleOf(g.world)!.name, championLine()!) : null, row('Your plans', factPlans(f)), f.payroll ? row('Payroll', `${factPayroll(f.payroll)}; renewals ${factRenewals(f.payroll)}`) : null, row('Cash', factCash(f))),
     last ? h('p', { class: 'note' }, `Last year: best match ${factMatch(last.best)}; ${last.blowoffs} blown off; ${dollars(last.cashEnd)} at the end.`) : null);
+}
+
+/** A year's payroll in words (D157): the total and its guaranteed share. */
+const factPayroll = (p: YearFacts['payroll']) => (p ? `${dollars(p.guarantees + p.payoffs)}, ${dollars(p.guarantees)} of it guaranteed` : '—');
+/** A year's renewals: kept (signed or countered and taken) and lost (refused or let go). */
+const factRenewals = (p: YearFacts['payroll']) => (p ? `${p.renewed + p.countered} kept${p.countered ? ` (${p.countered} for less)` : ''}, ${p.refused + p.letGo} gone${p.refused ? ` (${p.refused} turned down a counter)` : ''}` : '—');
+const factJumped = (p: YearFacts['payroll']) => (p ? (p.jumped.length ? p.jumped.join(', ') : 'nobody') : '—');
+
+/** The Books' payroll (D157): this year beside last, guarantees and payoffs, renewals and jumps. */
+function payrollTable(): HTMLElement | null {
+  const g = game!, now = g.year?.payroll, prevYear = g.reviews?.find((x) => x.year === (g.year?.year ?? 0) - 1)?.payroll;
+  if (!now && !prevYear) return null;
+  const col = (p: YearFacts['payroll'] | undefined) => p ? [dollars(p.guarantees), dollars(p.payoffs), dollars(p.guarantees + p.payoffs), factRenewals(p), factJumped(p)] : ['—', '—', '—', '—', '—'];
+  const a = col(now), b = col(prevYear);
+  const labels = ['Guarantees', 'Payoffs', 'Payroll', 'Renewals', 'Jumped for money'];
+  return h('section', { class: 'stack', style: 'gap: 4px', id: 'books-payroll' },
+    h('h3', {}, 'Payroll'),
+    h('div', { class: 'scroll' }, h('table', { id: 'payroll-table' },
+      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `Year ${g.year?.year ?? '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
+      labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: i < 3 ? 'r num' : 'r' }, a[i]!), h('td', { class: `${i < 3 ? 'r num' : 'r'} note` }, b[i]!))))),
+    h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are his points\' share of each night\'s gate.'));
 }
 
 /** The year's review (D135 S3): this year against the one before, then Continue into the new year. */
@@ -2331,6 +2352,11 @@ function reviewPanel(r: YearReview): HTMLElement {
     ...(r.title || prev?.title ? [['Championship', factTitle(r.title), prev ? factTitle(prev.title) : '—', prev?.title && r.title ? better(r.title.prestige, prev.title.prestige) : ''] as [string, string, string, string]] : []),
     ...(r.improved || prev?.improved ? [['Most improved', factImproved(r.improved), prev ? factImproved(prev.improved) : '—', ''] as [string, string, string, string]] : []),
     ['Your plans', factPlans(r), prev ? factPlans(prev) : '—', ''],
+    ...(r.payroll || prev?.payroll ? [
+      ['Payroll', factPayroll(r.payroll), prev ? factPayroll(prev.payroll) : '—', ''],
+      ['Renewals', factRenewals(r.payroll), prev ? factRenewals(prev.payroll) : '—', ''],
+      ['Jumped for money', factJumped(r.payroll), prev ? factJumped(prev.payroll) : '—', r.payroll && prev?.payroll ? better(prev.payroll.jumped.length, r.payroll.jumped.length) : ''],
+    ] as Array<[string, string, string, string]> : []),
     ['Gate', dollars(r.gate), prev ? dollars(prev.gate) : '—', prev ? better(r.gate, prev.gate) : ''],
     ['Profit', r.profit === null ? '—' : `${r.profit >= 0 ? '' : '−'}${dollars(Math.abs(r.profit))}`, prev && prev.profit !== null ? `${prev.profit >= 0 ? '' : '−'}${dollars(Math.abs(prev.profit))}` : '—', prev ? better(r.profit, prev.profit) : ''],
     ['Prestige', r.prestige === null ? '—' : String(Math.round(r.prestige)), prev && prev.prestige !== null ? String(Math.round(prev.prestige)) : '—', prev ? better(r.prestige, prev.prestige) : ''],
@@ -2743,7 +2769,8 @@ function talentScreen(): HTMLElement {
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
-      { key: 'pay', label: 'Pay/wk', cls: 'r num', title: 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
+      ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
+      { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
       ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
@@ -2754,6 +2781,7 @@ function talentScreen(): HTMLElement {
         { key: 'feud', label: 'In a feud', test: (x) => x.feud !== null },
         { key: 'booked', label: 'On the card', test: (x) => x.slot !== null },
         { key: 'out', label: 'Unavailable', test: (x) => x.out },
+        ...(rows?.some((x) => x.r.deal) ? [{ key: 'short', label: 'Underpaid', test: (x: RosterRow) => !!x.r.deal && shortOf(x.r.deal) !== 'no' }] : []),
         ...divFilters<RosterRow>(),
       ],
     });
@@ -2766,6 +2794,7 @@ function talentScreen(): HTMLElement {
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
+      ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
     ], { sort: 'ring', caption: al ? `Free agents · through week ${wkNo(game!.world.promotion?.allowance?.until ?? 8)} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
@@ -2933,6 +2962,7 @@ function booksFile(): HTMLElement {
       h('p', { class: 'note' }, `${scorecard() ? '' : `You need more than ${dollars(g.scenario.startCash)} at the end.`}${budget ? ` December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
     // A long run charts its recent half-year, and keeps a line a year (D135 S3).
     scorecard() ? yearsTable() : null,
+    payrollTable(),
     lineageTable(),
     trendCharts(scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports),
     h('div', { class: 'scroll' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
@@ -4875,6 +4905,24 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
 const pointsText = (p: number) => p.toFixed(2);
 const MOOD_WORDS: Record<Mood, string> = { content: 'content here', steady: 'steady, neither happy nor sour', sour: 'sour on the promotion' };
 const signed = (cents: number) => `${cents >= 0 ? '+' : '−'}${dollars(Math.abs(cents))}`;
+type DealView = NonNullable<OwnerRosterEntry['deal']>;
+/** His worth, by level (D157): Easy a figure, Normal a range to the nearest $5, Hard the booker's word. */
+function worthText(dl: DealView, id: string): string {
+  const x = pro(id), r = dl.worth / dl.guarantee;
+  if (level() === 'easy') return `worth about ${dollars(dl.worth)} a week`;
+  if (level() === 'standard') return `worth ${dollars(Math.max(100, Math.round((dl.worth * 0.85) / 500) * 500))}–${dollars(Math.round((dl.worth * 1.15) / 500) * 500)} a week`;
+  return r > Math.exp(PAYROLL[1].UNDERPAY_U0) ? `the booker says ${x.he}'s underpaid` : r < 0.9 ? `the booker says ${x.he}'s well paid` : `the booker says ${x.his} pay is about right`;
+}
+/** Whether he's materially short, and whether it has started to tell on him (past the grace period). */
+const shortOf = (dl: DealView): 'no' | 'short' | 'sore' => (dl.weeksShort > PAYROLL[1].UNDERPAY_GRACE ? 'sore' : dl.weeksShort > 0 ? 'short' : 'no');
+/** The Roster's deal cell (D157): guarantee and points, the week it ends, and a mark when he's short. */
+function dealCell(r: OwnerRosterEntry): HTMLElement | string {
+  const dl = r.deal;
+  if (!dl) return '—';
+  const sh = shortOf(dl), x = pro(r.id);
+  const mark = sh === 'no' ? null : h('span', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}`, id: `short-${r.id}`, title: `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid');
+  return h('span', { class: 'stack', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`, mark ? ' ' : null, mark));
+}
 
 /**
  * A deal that ends this week (D156, D157; salary step 2): his deal now, his ask, what accepting does to the weekly payroll,

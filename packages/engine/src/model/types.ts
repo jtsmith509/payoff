@@ -138,8 +138,14 @@ export interface WrestlerState {
   readonly pendingRetirement: boolean;
   /** Set by the weekly off-map departure roll (spec §9); takes effect at the start of next week. */
   readonly pendingDeparture: boolean;
-  /** He wasn't renewed (D157): he works out this week and leaves at its end. Absent otherwise. */
-  readonly leaving?: 'not_renewed';
+  /** He isn't staying (D157): not renewed, or he jumped for money. He works out this week and leaves at its end. Absent otherwise. */
+  readonly leaving?: 'not_renewed' | 'jumped';
+  /** Economy 1 (D157): consecutive weeks his guarantee has been materially below his worth; absent when not short. */
+  readonly weeksShort?: number;
+  /** Economy 1 (D157): the share of his Promoter Loyalty lost to underpay, still unfaded; absent when none. */
+  readonly payPull?: number;
+  /** He jumped for money (D157): the outside office he went to (an `OutsideContact` id), until he leaves. */
+  readonly jumpedTo?: string;
   /** Consecutive weeks on neither card (suspension weeks neither count nor reset it), for §9 departures. */
   readonly weeksUnbooked: number;
   readonly careerMatches: number;
