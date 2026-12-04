@@ -1,0 +1,285 @@
+import { RngStream, seedKeyedStream } from '../core/rng';
+import { pronouns, type Character, type Pronouns } from '../model/types';
+import { CITIES, citiesInRegion, type City, type CityTier } from './naming/cities';
+import { isMaskedRingName, territoryRegion } from './ring';
+import type { SpecialistSkill } from './specialist';
+
+/**
+ * The profile catalog (D161, D164 step 4): a wrestler's permanent identity in the program. His ring style, billed height
+ * and weight, where he's billed from, and a short "From the program" passage, assembled from the hand-written phrases
+ * below and picked by his traits, style and alignment.
+ *
+ * It's read-only. It resolves from the world's seed and the character's id with its own keyed source (`profile`, keyed
+ * by the catalog's version and the id), never a game stream, so opening a card draws nothing, and the same wrestler
+ * reads the same across reloads, signing, release and retirement. Nothing is stored: worlds, saves and fingerprints are
+ * unchanged, and an older save gets its cards with no migration. No simulation rule reads it.
+ *
+ * Writing rules (PROFILES-PLAN): no invented history (title runs, former employers, accomplishments), and no grade
+ * restated in prose. Only physical traits (athleticism, constitution, creativity, work ethic) shape the style and size;
+ * the hidden ones that matter to the office (ego, loyalty, business sense) never reach the program.
+ */
+export const PROFILE_CATALOG_VERSION = 1;
+
+/** Five ring styles, the same in every division (D164): how he works, not how good he is. */
+export const RING_STYLES = ['technical', 'brawler', 'power', 'aerial', 'allRounder'] as const;
+export type RingStyle = (typeof RING_STYLES)[number];
+
+export const RING_STYLE_WORDS: Readonly<Record<RingStyle, { readonly label: string; readonly how: string }>> = Object.freeze({
+  technical: { label: 'Technical', how: 'holds, counters, a struggle for control that builds with time' },
+  brawler: { label: 'Brawler', how: 'a heated, physical fight' },
+  power: { label: 'Power', how: 'big throws, a strong comeback, a decisive finish' },
+  aerial: { label: 'Aerial', how: 'speed, movement and a few big risks' },
+  allRounder: { label: 'All-rounder', how: 'adapts to the opponent and the assignment' },
+});
+
+/** The period's weight classes, from the billed weight (men's division). */
+export type SizeLabel = 'Giant' | 'Heavyweight' | 'Light Heavyweight';
+export const SIZE = Object.freeze({ GIANT_LB: 285, HEAVY_LB: 200 });
+export const sizeLabel = (weightLb: number): SizeLabel => (weightLb >= SIZE.GIANT_LB ? 'Giant' : weightLb >= SIZE.HEAVY_LB ? 'Heavyweight' : 'Light Heavyweight');
+
+/** A role is a description on the card, not a style (D164): a specialist's skill, or Road's authored great talker. */
+export type ProfileRole = { readonly kind: 'specialist'; readonly skill: SpecialistSkill } | { readonly kind: 'roadTalker' };
+export const ROLE_LABEL: Readonly<Record<SpecialistSkill, string>> = Object.freeze({ storytelling: 'Talker', physicality: 'Ring general', persona: 'Showstopper' });
+
+export interface ProfileSubject {
+  /** The world's seed: with the id, it fixes the profile. */
+  readonly seed: number;
+  readonly character: Character;
+  /** The name he's billed under (his ring name, else his name). A masked name is billed from Parts Unknown. */
+  readonly billedName: string;
+  /** His side now; null when unsigned. Only the manner sentence follows it, so a turn reads in the program. */
+  readonly alignment: 'face' | 'heel' | null;
+  readonly role?: ProfileRole;
+}
+
+export interface WrestlerProfile {
+  readonly style: RingStyle;
+  readonly heightIn: number;
+  readonly weightLb: number;
+  /** The men's weight class; null in the women's division, where the period's programs gave none. */
+  readonly size: SizeLabel | null;
+  /** "Pittsburgh, Pennsylvania", or "Parts Unknown" under a mask. */
+  readonly billedFrom: string;
+  readonly masked: boolean;
+  readonly pronouns: Pronouns;
+  /** The role's label ("Talker"), when he has one. */
+  readonly role: string | null;
+  /** "From the program": one or two sentences. */
+  readonly blurb: readonly string[];
+}
+
+/**
+ * A wrestler's pronouns, in one place (D164 step 4): their own field in the profile. Nothing sets them apart from the
+ * division yet, so they default from it, as older saves need.
+ */
+export const pronounsOf = (ch: Pick<Character, 'division'> | undefined): Pronouns => pronouns(ch?.division);
+
+/** Height as the programs printed it: 6′1″. */
+export const heightText = (inches: number): string => `${Math.floor(inches / 12)}′${inches % 12}″`;
+
+const STATES: Readonly<Record<string, string>> = Object.freeze({
+  AL: 'Alabama', AR: 'Arkansas', AZ: 'Arizona', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DC: 'D.C.', DE: 'Delaware', FL: 'Florida', GA: 'Georgia',
+  IA: 'Iowa', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', MA: 'Massachusetts', MD: 'Maryland', ME: 'Maine',
+  MI: 'Michigan', MN: 'Minnesota', MO: 'Missouri', MS: 'Mississippi', MT: 'Montana', NC: 'North Carolina', ND: 'North Dakota', NE: 'Nebraska', NH: 'New Hampshire',
+  NJ: 'New Jersey', NM: 'New Mexico', NV: 'Nevada', NY: 'New York', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island',
+  SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VA: 'Virginia', VT: 'Vermont', WA: 'Washington', WI: 'Wisconsin',
+  WV: 'West Virginia', WY: 'Wyoming',
+});
+const cityText = (c: City): string => (c.state === 'DC' ? 'Washington, D.C.' : `${c.name}, ${STATES[c.state] ?? c.state}`);
+/** Billed hometowns lean to the bigger places, as the programs did. */
+const HOME_TIER_WEIGHT: Readonly<Record<CityTier, number>> = { metro: 3, large: 3, city: 2, town: 1.5 };
+/** The share billed from the territory's own region; the rest from anywhere. */
+export const HOME_REGION_SHARE = 0.6;
+
+// ---- the phrase catalog ---------------------------------------------------------------------------------------------
+// Tokens: {He} {he} {him} {his} {His}. Present tense, how the wrestler works and carries himself, never a record.
+
+const STYLE_LINES: Readonly<Record<RingStyle, readonly string[]>> = {
+  technical: [
+    '{He} wrestles a patient match, hold for hold, and lets the struggle for control build.',
+    '{He} works from the mat: a wristlock, a counter, then the counter to the counter.',
+    'Watch {his} hands: {he} is a step ahead of a hold before it\'s locked in.',
+    '{He} likes a long contest, the kind decided by who tires first.',
+    '{He} works on an arm or a leg until the whole match turns on it.',
+    '{He} has a counter for most things, and a way of making a hold look like a trap.',
+    '{He} slows the match down to the pace {he} wants, and keeps it there.',
+    '{He} can make a headlock look like a fight for survival.',
+  ],
+  brawler: [
+    '{He} would rather fight than wrestle, and the crowd can feel it from the first punch.',
+    '{He} takes the fight to the floor whenever the referee looks away.',
+    '{He} comes out swinging and asks questions later.',
+    'There\'s nothing fancy about {him}: fists, forearms and a hard head.',
+    '{He} works best when it\'s personal, and somehow it always is.',
+    '{He} trades blows like {he} enjoys taking them.',
+    '{He} uses the ring posts, the ropes and anything else in reach.',
+    '{He} fights like the bell is a suggestion.',
+  ],
+  power: [
+    '{He} throws people around the ring, and a slam from {him} rattles the front row.',
+    '{He} can take a beating and come back with the one big move that ends it.',
+    'When {he} gets an opponent up on {his} shoulders, the building stands.',
+    '{He} doesn\'t need to hurry: one throw at the right moment does the work.',
+    '{He} settles most arguments by lifting {his} opponent off the canvas.',
+    '{He} shrugs off the first flurry and saves {his} strength for the finish.',
+    '{He} makes the ring look small.',
+    '{He} lets an opponent wear out against {him}, then ends it in one move.',
+  ],
+  aerial: [
+    '{He} is quick on {his} feet and quicker off the top rope.',
+    '{He} takes chances other wrestlers won\'t, and the crowd holds its breath every time.',
+    '{He} keeps moving: a dropkick, a roll-up, and {he} is gone before {his} opponent turns around.',
+    '{He} goes to the top rope when the match needs a moment, and usually gets one.',
+    '{He} wins on speed, and on the one big leap {he} saves for the end.',
+    '{He} spends as much of a match in the air as on the mat.',
+    '{He} bounces off the ropes faster than the eye can follow.',
+    '{He} wrestles on the move and never stands still long enough to be caught.',
+  ],
+  allRounder: [
+    '{He} wrestles the match in front of {him}: holds with a wrestler, fists with a brawler.',
+    '{He} adapts: give {him} a big opponent or a quick one and {he} finds the way through.',
+    '{He} can work any spot on the card and make it fit.',
+    '{He} has a little of everything and leans on whatever the night needs.',
+    '{He} changes {his} plan mid-match, and it usually works.',
+    '{He} reads an opponent in the first minute and works from there.',
+    '{He} can go hold for hold, or trade punches, whichever the crowd wants.',
+    '{He} has no favorite way to win, only a way that works tonight.',
+  ],
+};
+
+const MANNER_LINES: Readonly<Record<'face' | 'heel' | 'unsigned', readonly string[]>> = {
+  face: [
+    'The fans take {him} to heart, and {he} gives them a reason to cheer every night.',
+    '{He} shakes hands before the bell and means it.',
+    '{He} plays it straight, and the crowd trusts {him} to.',
+    'The kids in the cheap seats know {his} name.',
+    '{He} never ducks a challenge, and the crowd loves {him} for it.',
+    '{He} stops at the curtain to sign every program held out to {him}.',
+    '{He} fights hardest when the crowd is with {him}, and it usually is.',
+    '{He} wins the crowd over with a fair fight and a wave on the way out.',
+  ],
+  heel: [
+    '{He} plays to the boos and enjoys every one of them.',
+    '{He} has a word for the ringside fans, and none of them is kind.',
+    '{He} bends the rules as far as the referee allows, and then a little further.',
+    '{He} struts before the bell and sulks after it.',
+    'The crowd comes to see {him} lose, and {he} makes them wait.',
+    '{He} takes the long way to the ring, so the fans have more time to boo.',
+    '{He} gloats over every advantage, however small.',
+    '{He} jaws at the referee more than at {his} opponent.',
+  ],
+  unsigned: [
+    '{He} tapes {his} wrists the same way before every match.',
+    '{He} is in the gym before anyone else on the card.',
+    '{He} keeps {his} own counsel in the dressing room.',
+    '{He} travels light: a bag, a robe and a pair of boots.',
+  ],
+};
+
+const MASK_LINES: readonly string[] = [
+  'Nobody in the crowd has seen {his} face, and {he} means to keep it that way.',
+  'The mask stays on, win or lose.',
+  '{He} arrives masked and leaves the same way.',
+];
+
+const ROLE_LINES: Readonly<Record<SpecialistSkill, readonly string[]>> = {
+  storytelling: [
+    'Put a microphone in front of {him} and the building goes quiet to listen.',
+    '{He} can sell a ticket in a sentence, and the papers quote {him} the next morning.',
+    '{He} talks the way other people wrestle: every word lands.',
+  ],
+  physicality: [
+    'The rest of the card comes out to the curtain to watch {him} work.',
+    '{He} can have a good match with anyone, and a great one with someone good.',
+    'Ask the others in the dressing room who they\'d learn from, and they name {him}.',
+  ],
+  persona: [
+    '{He} turns heads before {he} reaches the ring.',
+    'The crowd is on its feet before the bell, just to get a look at {him}.',
+    '{He} looks like a star from the back row, and knows it.',
+  ],
+};
+
+/** Road to December's great talker (opening 2): his own lines, written for Harbor City. */
+const ROAD_TALKER_LINES: readonly string[] = [
+  'Harbor City knows {his} voice before it knows {his} face: hand {him} a microphone and the hall leans in.',
+  'On a Tuesday in Harbor City {he} can talk a half-empty hall into coming back on Saturday.',
+  'When {he} picks up the microphone in Harbor City, the beer line stops moving.',
+];
+
+// ---- the generator ----------------------------------------------------------------------------------------------------
+
+const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const z = (v: number) => (v - 50) / 20;
+const pickOf = <T>(rng: RngStream, xs: readonly T[]): T => xs[Math.floor(rng.nextFloat() * xs.length)]!;
+const fill = (line: string, p: Pronouns): string => line.replace(/\{(He|he|him|his|His)\}/g, (_, k: keyof Pronouns) => p[k]);
+
+/** The style's pull, from physical traits and size, so the five land near a 1950s card's mix (I196's catalog harness). */
+const STYLE_BIAS: Readonly<Record<RingStyle, number>> = { technical: 0.55, brawler: -0.05, power: -0.45, aerial: -0.7, allRounder: 0.15 };
+const STYLE_NOISE = 0.7;
+
+function chooseStyle(rng: RngStream, t: Character['traits'], weightZ: number): RingStyle {
+  const a = z(t.athleticism.start), k = z(t.constitution.start), cr = z(t.creativity.start), we = z(t.workEthic.start);
+  const score: Record<RingStyle, number> = {
+    technical: 0.7 * cr + 0.4 * we - 0.2 * weightZ,
+    brawler: 0.6 * k - 0.4 * cr + 0.2 * weightZ,
+    power: 0.5 * k + 0.9 * weightZ - 0.3 * a,
+    aerial: 1.0 * a - 0.8 * weightZ,
+    allRounder: 0.6 - 0.35 * (Math.abs(a) + Math.abs(cr) + Math.abs(k)),
+  };
+  let best: RingStyle = 'allRounder', top = -Infinity;
+  for (const s of RING_STYLES) {
+    const v = score[s] + STYLE_BIAS[s] + STYLE_NOISE * rng.normal();
+    if (v > top) { top = v; best = s; }
+  }
+  return best;
+}
+
+/**
+ * A wrestler's profile. Every draw comes from his own keyed stream, in a fixed order: body, style, hometown, then the
+ * lines, so a later change to one line's list moves only what follows it. The catalog's version is in the key.
+ */
+export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
+  const ch = s.character, t = ch.traits, women = ch.division === 'women';
+  const rng = new RngStream(seedKeyedStream(s.seed, 'profile', `v${PROFILE_CATALOG_VERSION}/${ch.id}`));
+  // body: height from a normal draw, weight from height, constitution and athleticism
+  const hz = rng.normal(), wz = rng.normal();
+  const heightIn = Math.round(women ? clamp(66 + 2 * hz, 61, 72) : clamp(71 + 2.3 * hz + 0.4 * z(t.constitution.start), 66, 81));
+  const weightRaw = women
+    ? 140 + 4 * (heightIn - 66) + 6 * z(t.constitution.start) - 4 * z(t.athleticism.start) + 9 * wz
+    : 224 + 8 * (heightIn - 71) + 14 * z(t.constitution.start) - 9 * z(t.athleticism.start) + 26 * wz;
+  const weightLb = Math.round(women ? clamp(weightRaw, 115, 190) : clamp(weightRaw, 170, 400));
+  const weightZ = women ? (weightLb - 140) / 15 : (weightLb - 224) / 32;
+  const style = chooseStyle(rng, t, weightZ);
+  // hometown: a mask is billed from Parts Unknown; the draw is made either way, so the lines after it never move
+  const masked = isMaskedRingName(s.billedName);
+  const local = rng.nextFloat() < HOME_REGION_SHARE;
+  const towns = local ? citiesInRegion(territoryRegion(s.seed)) : CITIES;
+  const total = towns.reduce((x, c) => x + HOME_TIER_WEIGHT[c.tier], 0);
+  let u = rng.nextFloat() * total, home = towns[towns.length - 1]!;
+  for (const c of towns) { u -= HOME_TIER_WEIGHT[c.tier]; if (u < 0) { home = c; break; } }
+  // the lines: each list drawn every time, so a turn or a mask changes only which list is read
+  const p = pronounsOf(ch);
+  const styleLine = pickOf(rng, STYLE_LINES[style]);
+  const mannerIdx = rng.nextFloat(), maskLine = pickOf(rng, MASK_LINES), roleIdx = rng.nextFloat();
+  const manner = MANNER_LINES[s.alignment ?? 'unsigned'];
+  const second = masked ? maskLine : manner[Math.floor(mannerIdx * manner.length)]!;
+  let role: string | null = null, first = styleLine;
+  if (s.role) {
+    const lines = s.role.kind === 'roadTalker' ? ROAD_TALKER_LINES : ROLE_LINES[s.role.skill];
+    role = s.role.kind === 'roadTalker' ? ROLE_LABEL.storytelling : ROLE_LABEL[s.role.skill];
+    first = lines[Math.floor(roleIdx * lines.length)]!;
+  }
+  // a role's line leads, then his style; otherwise his style, then his manner (or the mask)
+  const blurb = s.role ? [first, styleLine] : [first, second];
+  return {
+    style, heightIn, weightLb, size: women ? null : sizeLabel(weightLb),
+    billedFrom: masked ? 'Parts Unknown' : cityText(home), masked, pronouns: p, role,
+    blurb: blurb.map((x) => fill(x, p)),
+  };
+}
+
+/** "Brawler · Heavyweight" (the women's division: the style alone). */
+export const styleLine = (pr: Pick<WrestlerProfile, 'style' | 'size'>): string => [RING_STYLE_WORDS[pr.style].label, pr.size].filter(Boolean).join(' · ');
+/** "Billed from Pittsburgh, Pennsylvania · 6′1″ · 238 lb". */
+export const billingLine = (pr: Pick<WrestlerProfile, 'billedFrom' | 'heightIn' | 'weightLb'>): string => `Billed from ${pr.billedFrom} · ${heightText(pr.heightIn)} · ${pr.weightLb} lb`;

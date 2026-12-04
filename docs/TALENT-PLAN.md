@@ -88,6 +88,8 @@ The first run reproduces the audit's baseline before anything changes.
 
 ## Step 4: ring style and billing (with the wrestler card, D161)
 
+*Built on engine 0.27.0 with no simulation change (I196): the profile catalog (`gen/profile.ts`), the wrestler card, the Roster's Style column and View profile in the feud planner. The booker's read worded by style comes with Book a Feud.*
+
 - **Five ring styles**, the same in every division:
 
   | Style | How he works |

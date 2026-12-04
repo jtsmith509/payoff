@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, pronouns, type Division, type Pronouns, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, billingLine, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -331,7 +331,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string; back?: string } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -486,8 +486,53 @@ function attendanceLine(v: OwnerView, chosen: number): string {
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
 /** A wrestler's booking division in the game in play (D143): absent is the men's. */
 const divOfId = (id: string): Division => divisionOf(game?.world.characters[id]);
-/** A wrestler's words in prose (backlog 34): she/her in the women's division; the men's read as they always have. */
-const pro = (id: string): Pronouns => pronouns(divOfId(id));
+/** A wrestler's words in prose (backlog 34): their own field in the profile (D164 step 4), from the division today. */
+const pro = (id: string): Pronouns => pronounsOf(game?.world.characters[id]);
+
+/**
+ * The roles the run opened with (D164): Road's great talker (opening 2), or the sandbox pool's specialists (recipe 4 on),
+ * read again from the pool's seed, so nothing is added to the save. Cached per run.
+ */
+let rolesCache: { key: string; roles: ReadonlyMap<string, ProfileRole> } | null = null;
+function openingRoles(): ReadonlyMap<string, ProfileRole> {
+  const g = game;
+  if (!g) return new Map();
+  const d = g.drafted, key = `${g.scenario.id}|${g.scenario.seed}|${g.scenario.specialist ?? ''}|${d?.poolVersion ?? ''}`;
+  if (rolesCache?.key === key) return rolesCache.roles;
+  const roles = new Map<string, ProfileRole>();
+  if (g.scenario.specialist) roles.set(g.scenario.specialist, { kind: 'roadTalker' });
+  if (d && d.poolVersion >= 4 && isDraftRecipe(d.poolVersion)) {
+    for (const s of generateDraftPool(runIdentity(g.scenario.seed, C), C, { recipe: d.poolVersion }).specialists ?? []) roles.set(s.id, { kind: 'specialist', skill: s.skill });
+  }
+  rolesCache = { key, roles };
+  return roles;
+}
+/**
+ * A wrestler's profile (D161, D164 step 4): style, billing and the program's lines, from the catalog's own seeded source,
+ * never a game stream. The manner line follows his side while he's signed; anyone else reads as unsigned.
+ */
+const profileCache = new Map<string, WrestlerProfile>();
+function profileOf(id: string): WrestlerProfile | null {
+  const g = game, ch = g?.world.characters[id];
+  if (!g || !ch) return null;
+  const w = g.world.wrestlers[id];
+  const alignment = w && g.world.promotion?.roster.includes(id) ? w.alignment : null;
+  const role = openingRoles().get(id);
+  const billedName = nameOf(id), seed = g.world.identity.seed;
+  const key = `${seed}|${id}|${billedName}|${alignment}|${role ? JSON.stringify(role) : ''}`;
+  let p = profileCache.get(key);
+  if (!p) {
+    p = wrestlerProfile({ seed, character: ch, billedName, alignment, ...(role ? { role } : {}) });
+    if (profileCache.size > 2000) profileCache.clear();
+    profileCache.set(key, p);
+  }
+  return p;
+}
+/** The Roster's and the planner's compact style: the style, with the size only for a giant. */
+function styleShort(id: string): string {
+  const p = profileOf(id);
+  return p ? `${RING_STYLE_WORDS[p.style].label}${p.size === 'Giant' ? ' · Giant' : ''}` : '—';
+}
 /** Whether two wrestlers may meet (D144): the engine's one rule, within a division. */
 const canMeet = (a: string, b: string): boolean => divOfId(a) === divOfId(b);
 /** The game in play has more than one division (D143). */
@@ -1177,7 +1222,7 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
     const res = boutOutcome(rep, p.matchId, name);
     const cost = p.response === 'pay' && p.cost ? ` ${dollars(p.cost)}` : '';
     const broke = rep.nights.some((n) => n.matches.some((m) => m.id === p.matchId && m.broken));
-    const x = pronouns(divisionOf(result.world.characters[p.wrestlerId]));
+    const x = pronounsOf(result.world.characters[p.wrestlerId]);
     const ended = p.outcome !== 'bluff_called' ? '' : broke ? ` ${x.He} went into business for ${x.himself} and broke the finish.` : ` In the end ${x.he} did the job.`;
     out.push({ bout: p.matchId, text: `${name(p.wrestlerId)} refused ${x.his} loss: ${RESPONSE(x)[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING(x)[p.response] ?? '' : OUTCOME(x)[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
     // the same wrestler elsewhere on the week's cards, as booked
@@ -1267,7 +1312,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     const mainBlowoffs = new Set(result.events.filter((e) => e.type === 'match_result' && e.payload.cardKind !== 'loop' && e.payload.index === Number(e.payload.matchCount) - 1 && (e.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true).map((e) => pairKeyOf(e.participants[0]!, e.participants[1]!)));
     const ended = result.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart')).map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const, ...(e.type === 'blowoff' && mainBlowoffs.has(pairKeyOf(e.participants[0]!, e.participants[1]!)) ? { main: true } : {}) }));
     const roster = new Set(result.world.promotion?.roster ?? []);
-    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), pronouns: (id) => pronouns(divisionOf(result.world.characters[id])) });
+    const out = settlePlans(g.plans ?? [], g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id), pronouns: (id) => pronounsOf(result.world.characters[id]) });
     g.plans = out.plans;
     if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
@@ -1357,15 +1402,16 @@ function render(): void {
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const back = dialogFor.kind === 'week' ? dialogFor.back : undefined;
+    const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' ? dialogFor.back : undefined;
     const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
       // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
+      // A wrestler card opened from the feud planner goes back to its View profile link (D161).
       const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : null;
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       if (to) setTimeout(() => { to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
     } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'wrestler' ? 'Your file' : 'Your books'),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'wrestler' ? 'Wrestler' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : 'Close')),
       dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
@@ -2078,6 +2124,9 @@ function feudPlanner(): HTMLElement {
       shortlistBack ? h('div', { class: 'planner-back' }, shortlistBackLink()) : null,
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pick('planner-a', f.a, f.b, (v) => { f.a = v; f.end = null; })),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Against'), pick('planner-b', f.b, f.a, (v) => { f.b = v; f.end = null; })),
+      f.a || f.b ? h('div', { class: 'planner-profiles', id: 'planner-profiles' }, ([['a', f.a], ['b', f.b]] as const).filter(([, x]) => x).map(([k, x]) =>
+        h('span', { class: 'planner-profile' }, face(x, 24), h('span', { class: 'stack', style: 'gap: 0' }, h('b', {}, nameOf(x)), h('span', { class: 'note', id: `planner-${k}-style` }, profileOf(x) ? styleLine(profileOf(x)!) : '—')),
+          h('button', { class: 'link', id: `planner-${k}-profile`, onclick: () => { dialogFor = { kind: 'wrestler', id: x, back: `planner-${k}-profile` }; render(); } }, 'View profile')))) : null,
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'planner-end', disabled: !ends.length, onchange: (e: Event) => { f.end = Number((e.target as HTMLSelectElement).value); render(); } },
         ends.map((wk) => h('option', { value: wk, selected: wk === end }, `${Cap(showWords(wk))} (week ${wkNo(wk)})`)))),
       h('div', { class: 'row' },
@@ -2826,6 +2875,8 @@ function talentScreen(): HTMLElement {
     return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? `${pro(id).He}'s being turned this week: take the turn back to release ${pro(id).him} instead.` : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
+  // Ring style (D164 step 4): how each works, from the profile catalog; the size only for a giant.
+  const styleCol = <T extends { r: OwnerRosterEntry }>(): SimCol<T> => ({ key: 'style', label: 'Style', title: 'Ring style: how the wrestler works, not how well', sort: (x: T, y: T) => (styleShort(x.r.id) < styleShort(y.r.id) ? -1 : styleShort(x.r.id) > styleShort(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: 'style-cell' }, styleShort(x.r.id)) });
   // A mixed run's tables name each wrestler's division, and filter by it (D144).
   const divCols = <T extends { r: OwnerRosterEntry }>(): Array<SimCol<T>> => (mixedGame() ? [{ key: 'division', label: 'Division', sort: (x: T, y: T) => (divOfId(x.r.id) < divOfId(y.r.id) ? -1 : divOfId(x.r.id) > divOfId(y.r.id) ? 1 : 0), cell: (x: T) => h('span', { class: `badge div-${divOfId(x.r.id)}` }, divOfId(x.r.id) === 'women' ? 'Women' : 'Men') }] : []);
   const divFilters = <T extends { r: OwnerRosterEntry }>() => (mixedGame() ? (['men', 'women'] as const).map((dv) => ({ key: dv, label: dv === 'women' ? 'Women' : 'Men', group: 'division', test: (x: T) => divOfId(x.r.id) === dv })) : []);
@@ -2834,6 +2885,7 @@ function talentScreen(): HTMLElement {
     body = !rows ? h('p', { class: 'note' }, 'The roster appears with your first decision of the week.') : simTable<RosterRow>('roster-board', rows, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
       { key: 'side', label: 'Side', sort: (x, y) => ((x.r.alignment ?? '') < (y.r.alignment ?? '') ? -1 : 1), cell: (x) => sideCell(x.r, o) },
+      styleCol<RosterRow>(),
       ...divCols<RosterRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<RosterRow>(),
@@ -2863,6 +2915,7 @@ function talentScreen(): HTMLElement {
     body = simTable<FreeRow>('free-agents', free, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
       { key: 'side', label: 'Side', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, 'to be decided') },
+      styleCol<FreeRow>(),
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
@@ -5073,14 +5126,22 @@ function idByName(name: string): string | null {
   return null;
 }
 
-/** One wrestler's file: what the office knows (D119 item 11). Never the truth behind the estimates. */
+/**
+ * One wrestler's card (D161, D164 step 4): the program (portrait, ring name, style and billing, and a passage from the
+ * profile catalog), then the office's file, what the office knows (D119 item 11). Never the truth behind the estimates.
+ */
 function wrestlerFile(id: string): HTMLElement {
-  const g = game!, name = nameOf(id);
+  const g = game!, name = nameOf(id), pf = profileOf(id);
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
   const results = g.reports.slice().reverse().flatMap((rep) => rep.nights.flatMap((n) => n.matches.filter((m) => m.a === name || m.b === name).map((m) => ({ rep, n, m })))).slice(0, 8);
-  return h('div', { class: 'stack' },
-    h('div', { class: 'file-head' }, face(id, 88), h('h3', { id: 'dialog-title' }, name)),
+  return h('div', { class: 'stack wcard' },
+    h('div', { class: 'file-head wcard-head' }, face(id, 88), h('div', { class: 'stack', style: 'gap: 3px' },
+      h('h3', { id: 'dialog-title', class: 'wcard-name' }, name),
+      pf ? h('p', { class: 'wcard-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'badge', id: 'card-role' }, pf.role) : null) : null,
+      pf ? h('p', { class: 'note', id: 'card-billing' }, billingLine(pf)) : null)),
+    pf ? h('section', { class: 'wcard-program', id: 'card-program', 'aria-label': 'From the program' }, h('span', { class: 'label' }, 'From the program'), h('p', {}, pf.blurb.join(' '))) : null,
+    h('span', { class: 'label', id: 'card-file' }, 'The office\'s file'),
     r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
     r ? h('p', { class: 'note' }, [r.alignment ?? 'unsigned', r.status !== 'active' ? r.status : null].filter(Boolean).join(' · ')) : null,
     r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, `${pro(id).He} isn't on your books.`),
