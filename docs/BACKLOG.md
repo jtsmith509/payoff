@@ -325,6 +325,10 @@ The wrestler card is now a talent file: warm paper (#E8DEC9), near-black ink, a 
 ## 44. The Show File's other paper (raised 2026-12-04, I202)
 Each big Saturday now has a Show File: the bill as advertised (wall poster and handbill from the same booking), the box office's tally and the Courier's clipping. Next, in order: the ticket, a folded program and a Change of Bill slip when a substitute works the night; then the Classic's deluxe bill on the same bill data; then a newspaper ad. Later, the office paperwork around a show: the booking wire, the deal memo, the itinerary and the scrapbook.
 
+## 45. Short-lived condition (raised 2026-12-04, D165)
+
+Form from recent workload and recovery: three long weeks leave a wrestler gassed by Friday, and a week off brings him back. A small bounded variation that tends back to normal, so spells of good or bad form have a traceable cause; permanent grades unchanged. Easy shows the condition and its effect; Normal carries it in the length range and the booker's advice ("Slade looked gassed by Friday after three long weeks"); Hard leaves it to the wrestler, the booker and recent results. Built only if cards still feel predictable after the booker's jobs and the length range (`docs/BOOKER-PLAN.md`).
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

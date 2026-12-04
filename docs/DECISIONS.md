@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D165. The booker: a reason for each match, then a length range** (the designer, 2026-12-04, after measuring the booker's patterns on eight stock territories; plan in `docs/BOOKER-PLAN.md`).
+
+**The finding.** In weeks 1–20 of eight stock territories: every loop card ran longest at the top (160 of 160), loop main events were booked to end by DQ (158 of 160), Saturday cards ran in descending lengths (23 of 32), returning loop pairings got last week's planned winner (636 of 655) and Saturday blowoffs were booked clean (54 of 54). The slot ladder (8 to 20 minutes) and the match formula's reward for reaching the slot's ideal length explain the lengths; the booker's fixed rules (DQ main, dirty below for a program, the better prospect wins) explain the rest. The harness (`pnpm sim booker`) reproduces each number.
+
+**The designer chose:**
+- *Change the booker before adding fog of war or randomness.* The booker infers each bout's job (put someone over, build the feud, settle the score) from the matchup, recent results, the feud's stage and the next show, so last week's result can change this week's advice. He offers two materially different ideas with a reason each. The automatic booker and "Booker finishes card" share the judgment.
+- *Test a tired escape.* If DQ stays the automatic way to build heat, test a diminishing benefit for the same escape repeated in the same program.
+- *Measure, then turn it on.* A bout's length from the pair and the match type is prototyped beside the slot ladder and becomes the default only if show quality, legal cards and December stay in range on the same seeded territories, with a report.
+- *Condition later.* Short-lived condition goes to the backlog, built only if cards still feel predictable.
+- Kept: a blowoff's clean finish as the usual recommendation; the slot's weight with the crowd and the show; the stamina penalty.
+
 **D164. Talent: specialists, the speaker's promo, ring styles and special attractions** (the designer, 2026-12-04, after an audit of engine 0.25.0's talent; plan in `docs/TALENT-PLAN.md`).
 
 **The finding.** Opening rosters cluster around C: none of 1,120 stock wrestlers, 473 Road wrestlers or either full sandbox pool had a current A-range grade, though ceilings reach A. Entry grades start Talk and Look low, and veterans fast-forward against grade-50 opponents, whose pull holds them down. The match engine already rewards a specialist when one exists. Two gaps: a promo's heat ignores who gives it, and Look has no direct effect on the draw.
