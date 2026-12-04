@@ -12,7 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  DEFAULT_HOOKS, ECONOMY_VERSIONS, recoveryKey, refusalKey, type Economy, type SimHooks,
+  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYROLL, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, womenWarning } from './scenarios';
@@ -34,6 +34,13 @@ const C = loadPinnedConstants();
  */
 const MIXED_DEV = (() => {
   try { return new URLSearchParams(location.search).has('mixed') || localStorage.getItem('payoff-dev') === 'mixed'; } catch { return false; }
+})();
+/**
+ * Personal deals (D156, D157; salary step 2) are for development and review until step 3 calibrates and shows them: a
+ * new game starts under economy 1 only when the page is opened with `?pay` or the browser holds `payoff-dev = pay`.
+ */
+const PAY_DEV = (() => {
+  try { return new URLSearchParams(location.search).has('pay') || localStorage.getItem('payoff-dev') === 'pay'; } catch { return false; }
 })();
 const CONSTANTS_HASH = constantsHash(C);
 /** The copyright holder, as in LICENSE (I146). */
@@ -696,13 +703,13 @@ function pinsChanged(g: Save): Pick<WeekLog, 'plans' | 'scripts'> {
 }
 /** Drop one answer the engine refused, so the office's or booker's choice stands in for it (D132 K1). */
 /** The decisions this week's answers cover, by key: the Office, the cards, and each refusal and broken-finish answer. */
-const answerKeys = (a: WeekAnswers): string[] => [...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
+const answerKeys = (a: WeekAnswers): string[] => [...Object.keys(a.renewals ?? {}), ...(a.owner ? ['owner'] : []), ...(a.cards ? ['cards'] : []), ...Object.keys(a.refusals ?? {}), ...Object.keys(a.recoveries ?? {})];
 function dropAnswer(a: WeekAnswers, key: string): WeekAnswers {
   if (key === 'owner') { const { owner: _o, ...rest } = a; return rest; }
   if (key === 'cards') { const { cards: _c, ...rest } = a; return rest; }
-  const refusals = { ...(a.refusals ?? {}) }, recoveries = { ...(a.recoveries ?? {}) };
-  delete refusals[key]; delete recoveries[key];
-  return { ...a, refusals, recoveries };
+  const refusals = { ...(a.refusals ?? {}) }, recoveries = { ...(a.recoveries ?? {}) }, renewals = { ...(a.renewals ?? {}) };
+  delete refusals[key]; delete recoveries[key]; delete renewals[key];
+  return { ...a, refusals, recoveries, ...(a.renewals ? { renewals } : {}) };
 }
 /**
  * Rebuild a run made on an older version (D132 K1): the same territory and difficulty, set up afresh on this version,
@@ -767,6 +774,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
         bookCards: (i) => { reached.add('cards'); return DEFAULT_HOOKS.bookCards(i); },
         refusalResponse: (i) => { reached.add(refusalKey(i.situation)); return DEFAULT_HOOKS.refusalResponse(i); },
         recoveryDecision: (i) => { reached.add(recoveryKey(i.incident)); return DEFAULT_HOOKS.recoveryDecision(i); },
+        renewalDecision: (i) => { reached.add(renewalKey(i.situation)); return DEFAULT_HOOKS.renewalDecision!(i); },
       };
       for (let k = 0; k < 12; k++) {
         reached.clear();
@@ -891,7 +899,7 @@ function openFile(tab: View | 'calendar' | 'talent'): void {
  * The pay rules a new game starts with (D156, D157). Legacy until the salary plan's renewals and screens are built;
  * Replay and Restart from the same draft pass the run's own instead.
  */
-const NEW_GAME_ECONOMY: Economy | undefined = undefined;
+const NEW_GAME_ECONOMY: Economy | undefined = PAY_DEV ? { version: 1 } : undefined;
 
 function newGame(seed: number, drafted?: Drafted, economy: Economy | undefined = NEW_GAME_ECONOMY): void {
   screen = 'busy';
@@ -1108,6 +1116,7 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
     case 'cards': return { ...a, cards: d.proposal };
     case 'refusal': return { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } };
     case 'recovery': return { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+    case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
   }
 }
 
@@ -1857,11 +1866,12 @@ function weekSteps(): HTMLElement {
   const a = game!.answers, s = step;
   const at = s?.kind === 'decision' ? s.decision.kind : s?.kind === 'done' ? 'run' : null;
   const items: Array<[string, boolean, boolean]> = [];
+  if (Object.keys(a.renewals ?? {}).length || at === 'renewal') items.push(['Deals', at !== 'renewal' && Object.keys(a.renewals ?? {}).length > 0, at === 'renewal']);
   if (Object.keys(a.recoveries ?? {}).length || at === 'recovery') items.push(['Broken finish', at !== 'recovery' && Object.keys(a.recoveries ?? {}).length > 0, at === 'recovery']);
   items.push(['Office', !!a.owner, at === 'owner'], ['Cards', !!a.cards, at === 'cards']);
   if (Object.keys(a.refusals ?? {}).length || at === 'refusal') items.push(['Refusals', at !== 'refusal', at === 'refusal']);
   items.push(['Run', false, at === 'run']);
-  const STEP_ICONS: Record<string, string> = { 'Broken finish': 'alert', Office: 'desk', Cards: 'ticket', Refusals: 'hand', Run: 'play' };
+  const STEP_ICONS: Record<string, string> = { Deals: 'edit', 'Broken finish': 'alert', Office: 'desk', Cards: 'ticket', Refusals: 'hand', Run: 'play' };
   return h('ol', { class: 'steps', 'aria-label': 'This week' }, items.map(([label, done, current]) =>
     h('li', { class: done ? 'done' : current ? 'current' : '', 'aria-current': current ? 'step' : undefined }, ic(STEP_ICONS[label] ?? 'play', 13), h('span', {}, done ? `${label} ✓` : label))));
 }
@@ -2970,7 +2980,7 @@ function yearsTable(): HTMLElement | null {
 function desk(): HTMLElement {
   const w = game!.world;
   const s = step!;
-  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert' } as const)[s.decision.kind];
+  const glyph = s.kind === 'done' ? 'play' : s.kind !== 'decision' ? 'alert' : ({ owner: 'desk', cards: 'ticket', refusal: 'hand', recovery: 'alert', renewal: 'edit' } as const)[s.decision.kind];
   const head = h('div', { class: 'desk-head' }, weekSteps(), h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
   deskBar = null;
@@ -3543,6 +3553,7 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
       return { valid: checkRecoveryPlan(d.incident.legal, plan) === null, apply: (a) => ({ ...a, recoveries: { ...a.recoveries, [d.key]: plan } }) };
     }
     case 'refusal': return null;
+    case 'renewal': return null;
   }
 }
 
@@ -3670,11 +3681,12 @@ function deskTitle(s: StepResult): string {
     case 'cards': return 'The booker\'s cards';
     case 'refusal': return 'A wrestler refuses';
     case 'recovery': return 'A broken finish';
+    case 'renewal': return `${nameOf(s.decision.situation.wrestlerId)}'s deal ends`;
   }
 }
 
 function invalidPanel(key: string, message: string): HTMLElement {
-  const which = key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : 'your answer to the broken finish';
+  const which = key === 'owner' ? 'your office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'your answer to the refusal' : key.startsWith('renewal') ? 'your offer' : 'your answer to the broken finish';
   return h('div', { class: 'stack' }, h('p', { class: 'error' }, message.replace(/^tick: /, '')),
     h('button', { id: 'change-decision', onclick: () => changeAnswer(key) }, `Change ${which}`));
 }
@@ -3705,7 +3717,8 @@ function clearKey(a: WeekAnswers, key: string): WeekAnswers {
   if (key === 'cards') { const { cards: _c, ...rest } = a; return rest; }
   const refusals = { ...a.refusals }; delete refusals[key];
   const recoveries = { ...a.recoveries }; delete recoveries[key];
-  return { ...a, refusals, recoveries };
+  const renewals = { ...a.renewals }; delete renewals[key];
+  return { ...a, refusals, recoveries, ...(a.renewals ? { renewals } : {}) };
 }
 
 /** One line of the Ready screen's receipt: what will run, and whether it is the office's proposal or the player's own. */
@@ -3718,6 +3731,10 @@ function receipt(): ReceiptRow[] {
   const proposalOf = (key: string): unknown => { const s = stepScripted(g.world, clearKey(a, key)); return s.kind === 'decision' && s.decision.key === key ? s.decision.proposal : undefined; };
   const mine = (key: string, value: unknown) => JSON.stringify(proposalOf(key)) !== JSON.stringify(value);
   const rows: ReceiptRow[] = [];
+  for (const [key, r] of Object.entries(a.renewals ?? {})) {
+    const id = key.slice('renewal:'.length).split('/')[0]!;
+    rows.push({ what: `${nameOf(id)}'s deal`, key, mine: mine(key, r), detail: r.kind === 'accept' ? `sign at ${pro(id).his} ask` : r.kind === 'let_go' ? `let ${pro(id).him} go` : `offer ${dollars(r.guarantee)} a week and ${pointsText(r.points)} points` });
+  }
   if (a.owner) {
     const o = a.owner, b = o.eventBudget;
     rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
@@ -3748,6 +3765,7 @@ function decisionPanel(d: Decision): Child {
     case 'cards': return cardsPanel(d);
     case 'refusal': return refusalPanel(d);
     case 'recovery': return recoveryPanel(d);
+    case 'renewal': return renewalPanel(d);
   }
 }
 
@@ -3780,6 +3798,25 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
 /** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
 const fileLine = (r: OwnerRosterEntry) => `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}${r.record ? ` · ${RECORD_SHORT[r.record] ?? r.record}` : ''}${r.age !== undefined ? ` · age ${r.age}` : ''}`;
+
+/**
+ * The payroll receipt (D156, salary step 2), in a world with personal deals: the guarantees owed this week, whoever is
+ * booked, and last week's pay split into guarantees and payoffs, so a renewal can be judged against the whole bill.
+ */
+function payrollReceipt(v: OwnerView): HTMLElement | null {
+  const dealt = v.roster.filter((r) => r.deal);
+  if (!dealt.length) return null;
+  const working = dealt.filter((r) => r.status === 'active');
+  const owed = working.reduce((a, r) => a + r.deal!.guarantee, 0);
+  const last = v.history.at(-1);
+  const paid = last ? Object.values(last.pay).reduce((a, x) => a + x, 0) : 0;
+  const g = last?.guarantees ?? 0;
+  const soon = dealt.filter((r) => r.deal!.endsWeek <= v.calendar.week + 4).length;
+  return h('div', { class: 'payroll', id: 'payroll-receipt' },
+    h('p', {}, h('b', {}, 'Payroll · '), `${dollars(owed)} in guarantees this week, ${working.length} wrestler${working.length === 1 ? '' : 's'} working${working.length < dealt.length ? ` (${dealt.length - working.length} sidelined, unpaid)` : ''}.`),
+    last ? h('p', { class: 'note' }, `Last week: ${dollars(paid)} in all, ${dollars(g)} guaranteed and ${dollars(paid - g)} in payoffs.`) : null,
+    soon ? h('p', { class: 'note' }, `${soon} deal${soon === 1 ? '' : 's'} end${soon === 1 ? 's' : ''} within four weeks.`) : null);
+}
 
 function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const v = d.view, p = d.proposal;
@@ -3823,6 +3860,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); commitNote(`Office confirmed: ${commitText().replace("(now ", "(was ")}.`, 'cards'); answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Confirm and review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     h('p', { class: 'note' }, v.history.length ? `Lately about ${dollars(gate4)} a week at the gate.` : 'No shows yet, so no gate to go on.'),
+    payrollReceipt(v),
     h('div', { class: 'form' },
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
@@ -4833,6 +4871,60 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
 }
 
 /** A refusal (D119 item 7): what he won't do, on which card, then four short answers, each with its consequence. */
+/** Points, his share weight in each night's payoff (D156), to two places. */
+const pointsText = (p: number) => p.toFixed(2);
+const MOOD_WORDS: Record<Mood, string> = { content: 'content here', steady: 'steady, neither happy nor sour', sour: 'sour on the promotion' };
+const signed = (cents: number) => `${cents >= 0 ? '+' : '−'}${dollars(Math.abs(cents))}`;
+
+/**
+ * A deal that ends this week (D156, D157; salary step 2): his deal now, his ask, what accepting does to the weekly payroll,
+ * and what happens if he isn't renewed. The terms show on every level; the read on a counter follows the level: Easy an
+ * estimate, Normal a range, Hard the booker's word.
+ */
+function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
+  const s = d.situation, id = s.wrestlerId, x = pro(id), t = PAYROLL[1];
+  const p0 = d.proposal;
+  const draft = draftFor<{ guarantee: number; points: number }>(d.key, () => p0.kind === 'counter'
+    ? { guarantee: p0.guarantee / 100, points: p0.points }
+    : { guarantee: Math.max(t.FLOOR, Math.round((s.ask.guarantee * 0.9) / 100)), points: Math.round(s.ask.points * 0.95 * 100) / 100 });
+  const offer = { guarantee: Math.round(draft.guarantee * 100), points: draft.points };
+  const problem = counterProblem(s.ask, offer);
+  const est = problem ? null : counterEstimate(s.ask, offer as never, s.mood, t);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const read = !est ? null
+    : level() === 'easy' ? `The office reckons ${x.he}'d take it about ${pct(est.mid)} of the time.`
+    : level() === 'standard' ? `The office reckons ${x.he}'d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
+    : `${bookerName()}: “${est.mid >= 0.7 ? `${x.He}'ll take that.` : est.mid >= 0.4 ? `${x.He} might take that. ${x.He} might not.` : `${x.He} won't take that.`}”`;
+  const title = game!.world.promotion?.title?.name ?? 'championship';
+  const gone = `${x.He} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`;
+  const change = s.ask.guarantee - s.deal.guarantee;
+  const advice = p0.kind === 'accept' ? `Sign ${x.him}. We can carry it.` : p0.kind === 'let_go' ? `Let ${x.him} go. We can't carry what ${x.he}'s asking, and the card can spare ${x.him}.` : `Offer ${x.him} less: ${dollars(p0.guarantee)} a week and ${pointsText(p0.points)} points.`;
+  const set = (patch: Partial<typeof draft>) => setDraft(d.key, { ...draft, ...patch });
+  const choose = (r: RenewalAnswer) => () => answer((a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
+  return h('div', { class: 'stack', id: 'renewal' },
+    h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(id, 48), who(id))),
+    h('p', { class: 'lead' }, `${nameOf(id)}'s deal ends this week. ${x.He} seems ${MOOD_WORDS[s.mood]}.`),
+    h('table', { class: 'deal-terms', id: 'deal-terms' },
+      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, 'A week'), h('th', { class: 'r' }, 'Points')),
+      h('tr', {}, h('td', {}, `${x.His} deal now`), h('td', { class: 'r num' }, dollars(s.deal.guarantee)), h('td', { class: 'r num' }, pointsText(s.deal.points))),
+      h('tr', {}, h('td', {}, h('b', {}, `${x.His} ask, for ${t.TERM} weeks`)), h('td', { class: 'r num' }, h('b', {}, dollars(s.ask.guarantee))), h('td', { class: 'r num' }, h('b', {}, pointsText(s.ask.points))))),
+    h('p', { class: 'note', id: 'deal-change' }, `Signing ${x.him} at ${x.his} ask changes the weekly payroll by ${signed(change)}${s.committed ? ` (${signed(s.committed)} already from this week's other renewals)` : ''}. Points are ${x.his} share of each night's payoff, beside ${x.his} place on the card.`),
+    h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    h('div', { class: 'choices' },
+      h('button', { id: 'renewal-accept', class: `choice${p0.kind === 'accept' ? ' suggested' : ''}`, onclick: choose({ kind: 'accept' }) },
+        h('b', {}, `Sign ${x.him} at ${x.his} ask`), p0.kind === 'accept' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, `${dollars(s.ask.guarantee)} a week and ${pointsText(s.ask.points)} points, for a year.`)),
+      h('button', { id: 'renewal-let-go', class: `choice${p0.kind === 'let_go' ? ' suggested' : ''}`, onclick: choose({ kind: 'let_go' }) },
+        h('b', {}, `Let ${x.him} go`), p0.kind === 'let_go' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, gone))),
+    h('fieldset', { class: `stack counter${p0.kind === 'counter' ? ' suggested' : ''}`, id: 'renewal-counter-box' }, h('legend', { class: 'label' }, `Or offer ${x.him} less${p0.kind === 'counter' ? ' · the booker\'s advice' : ''}`),
+      h('div', { class: 'row' },
+        h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), onchange: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
+        h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: s.ask.points, value: String(draft.points), onchange: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
+      problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(problem)}.`) : h('p', { class: 'note', id: 'counter-read' }, read),
+      h('p', { class: 'note' }, `If ${x.he} turns it down: ${gone.charAt(0).toLowerCase()}${gone.slice(1)}`),
+      h('button', { class: 'primary', id: 'renewal-counter', disabled: problem !== null, onclick: choose({ kind: 'counter', guarantee: offer.guarantee as never, points: offer.points }) }, `Offer ${dollars(offer.guarantee)} a week and ${pointsText(offer.points)} points`)),
+    h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)));
+}
+
 function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const s = d.situation;
   const advice = bookerRefusalAdvice(s, C, divOfId(s.wrestlerId)); // reads the public band (s.reliability), not the number

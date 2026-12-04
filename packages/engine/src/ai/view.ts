@@ -89,6 +89,8 @@ export interface OwnerRosterEntry {
   readonly turnShare?: number;
   /** The wrestler's division, in a mixed world only (D143); absent is the men's. */
   readonly division?: Division;
+  /** His deal, in an economy-1 world (D156): the office's own paper. */
+  readonly deal?: { readonly guarantee: Cents; readonly points: number; readonly endsWeek: number };
 }
 
 /** What the owner may see when making the week's decisions. */

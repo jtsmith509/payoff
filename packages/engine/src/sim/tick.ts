@@ -4,7 +4,8 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
-import { dealFor, marketOf, nextSigning, payrollOf } from '../econ/payroll';
+import { counterDraw, counterChance, counterGap, counterProblem, dealFor, marketOf, moodOf, nextSigning, payrollOf, type RenewalAnswer } from '../econ/payroll';
+import { renewalPolicy } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
@@ -225,7 +226,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.status = 'departed';
       x.pendingDeparture = false;
       gone.add(id);
-      emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked });
+      // Not renewed (D157): he worked out the week he was advertised for, and goes now.
+      const notRenewed = x.leaving === 'not_renewed';
+      delete x.leaving;
+      emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(notRenewed ? { reason: 'not_renewed' } : {}) });
     }
   }
   roster = roster.filter((id) => w(id).status !== 'retired' && w(id).status !== 'departed');
@@ -246,18 +250,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // Deals (D156, D157), economy-1 worlds only: the market this week, from the books so far.
   const payroll = world.economy ? payrollOf(world.economy) : null;
   const market = payroll ? marketOf(world, payroll) : 1;
-  // Renewals are settled at the start of the week a deal ends, before booking. Until the owner's renewal decision is
-  // built (the plan's step 2), every due deal renews at his worth; a wrestler suspended or away renews when he's back.
-  if (payroll) {
-    for (const id of roster) {
-      const x = w(id);
-      if (!x.deal) throw new Error(`tick: ${id} is on an economy-1 roster without a deal`);
-      if (x.status !== 'active' || x.deal.endsWeek > cal.week) continue;
-      const from = x.deal;
-      x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(from), payroll);
-      emit('deal', null, [id], { kind: 'renewed', key: x.deal.key, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, from: from.guarantee });
-    }
-  }
+  if (payroll) for (const id of roster) if (!w(id).deal) throw new Error(`tick: ${id} is on an economy-1 roster without a deal`);
   let rosterPrecedent = promo0.rosterPrecedent;
   /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
   const dbEvents = new Map<string, number>();
@@ -372,6 +365,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         book.peek(promo0.staff.booker.id, id, 'face', g.face.value, promo0.staff.booker.grades.talentEvaluation / 100),
         book.peek(promo0.staff.booker.id, id, 'heel', g.heel.value, promo0.staff.booker.grades.talentEvaluation / 100)),
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
+      ...(x.deal ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek }) } : {}),
     });
   };
   const allowance0 = openAllowance(promo0.allowance, cal.week);
@@ -516,6 +510,46 @@ export function tick(world: World, ctx: TickContext): TickResult {
     decidedAny = true;
   }
   const ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
+  // Renewals (D156, D157), economy-1 worlds only: each deal that ends this week, settled before the owner's other
+  // decisions and before booking, in deal-key order. He asks for his worth now (it can be less than he has). The owner
+  // accepts, counters or lets him go; a counter is taken by one draw keyed by the expiring deal, so the same counter gets
+  // the same answer on a reload. Accepted guarantees are committed as they're signed, so the next renewal sees them. A
+  // wrestler not renewed works this week on his old deal and leaves at its end; a champion's belt is vacated then. A
+  // wrestler suspended or away when his deal ends is asked when he's back.
+  if (payroll) {
+    const due = roster.filter((id) => w(id).status === 'active' && w(id).deal!.endsWeek <= cal.week).sort((a, b) => (w(a).deal!.key < w(b).deal!.key ? -1 : 1));
+    let committed = 0;
+    for (const id of due) {
+      const x = w(id), from = x.deal!, key = `renewal:${from.key}`;
+      const ask = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(from), payroll);
+      const situation = Object.freeze({ wrestlerId: id, deal: from, ask: Object.freeze({ guarantee: ask.guarantee, points: ask.points }), holdsTitle: promo0.title?.holder === id, committed, mood: moodOf(x.promoterLoyalty) });
+      const a: RenewalAnswer = hooks.renewalDecision ? hooks.renewalDecision({ constants: c, view: ownerViewNow, situation }) : renewalPolicy(ownerViewNow, situation, c, payroll);
+      const base = { key: from.key, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points };
+      if (a.kind === 'accept') {
+        x.deal = ask;
+        committed += ask.guarantee - from.guarantee;
+        emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'accepted', ...base, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
+      } else if (a.kind === 'counter') {
+        const problem = counterProblem(ask, a);
+        if (problem) throw new DecisionRejected('renewal', key, `tick: the counter to ${id}: ${problem}`);
+        const p = counterChance({ promoterLoyalty: x.promoterLoyalty, loyalty: traitValue(characters[id]!, 'loyalty'), gap: counterGap(ask, a, payroll) }, payroll);
+        const offer = { guarantee: a.guarantee, points: a.points };
+        if (counterDraw(world.identity.seed, from.key) < p) {
+          x.deal = Object.freeze({ ...ask, guarantee: cents(a.guarantee), points: a.points });
+          committed += a.guarantee - from.guarantee;
+          emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'countered', ...base, offer, newKey: ask.key, guarantee: a.guarantee, points: a.points, endsWeek: ask.endsWeek });
+        } else {
+          x.pendingDeparture = true;
+          x.leaving = 'not_renewed';
+          emit('deal', null, [ownerId, id], { kind: 'not_renewed', how: 'refused', ...base, offer, holdsTitle: situation.holdsTitle });
+        }
+      } else if (a.kind === 'let_go') {
+        x.pendingDeparture = true;
+        x.leaving = 'not_renewed';
+        emit('deal', null, [ownerId, id], { kind: 'not_renewed', how: 'let_go', ...base, holdsTitle: situation.holdsTitle });
+      } else throw new DecisionRejected('renewal', key, `tick: an answer to ${id}'s renewal must be accept, counter or let go`);
+    }
+  }
   const decisions = hooks.ownerDecisions({ constants: c, view: ownerViewNow });
   const ticketPrice = decisions.ticketPrice;
   if (!isValidPrice(ticketPrice, c)) throw new DecisionRejected('owner', 'owner', `tick: the owner set an illegal ticket price ${ticketPrice}¢`);
@@ -1279,6 +1313,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The event budget's movements, gross (Codex, I138): a refund is neither negative spending nor recurring income.
     oneTime: cents(-ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + Math.min(0, e.amount), 0)),
     ...((x) => (x > 0 ? { oneTimeIn: cents(x) } : {}))(ledger.filter((e) => e.account === 'event_budget').reduce((a, e) => a + Math.max(0, e.amount), 0)),
+    // In an economy-1 world (D156), the guarantees inside `pay`, so the office's payroll receipt splits it exactly.
+    ...(payroll ? { guarantees: cents(-ledger.filter((e) => e.account === 'guarantee').reduce((a, e) => a + e.amount, 0)) } : {}),
   });
   // Year-to-date scoring metrics (spec §10); at week 52 (or a fold) they become the year's record.
   const ytd0: YearToDate = world.yearToDate ?? { openingCash: promo0.cash, weeks: 0, announcer: 0, wrestlers: {}, rosterWeeks: {} };

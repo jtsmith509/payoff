@@ -41,7 +41,30 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < ROAD_TO_DECEMBER.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startRoadToDecember: seed ${identity.seed} folded before week ${ROAD_TO_DECEMBER.startWeek}`);
-  return { world, scenario: { id: ROAD_TO_DECEMBER.id, seed: identity.seed, startWeek: ROAD_TO_DECEMBER.startWeek, endWeek: ROAD_TO_DECEMBER.endWeek, startCash: world.promotion.cash } };
+  if (world.economy) world = authorRoadDeals(world);
+  return { world, scenario: { id: ROAD_TO_DECEMBER.id, seed: identity.seed, startWeek: ROAD_TO_DECEMBER.startWeek, endWeek: ROAD_TO_DECEMBER.endWeek, startCash: world.promotion!.cash } };
+}
+
+/** The week the authored renewal comes due (D157): mid-run, well clear of the Classic's week. */
+export const ROAD_RENEWAL_WEEK = 45;
+
+/**
+ * Road to December's deals (D157): one recognizable wrestler, the roster's biggest draw who isn't the champion, has a deal
+ * that ends in ROAD_RENEWAL_WEEK; every other deal that would end inside the scenario is moved past it, one a week from
+ * the week after the Classic, by roster order. Terms are kept; only end weeks move.
+ */
+export function authorRoadDeals(world: World): World {
+  const promo = world.promotion!;
+  const active = promo.roster.filter((id) => world.wrestlers[id]!.status === 'active' && id !== promo.title?.holder);
+  const star = [...active].sort((a, b) => world.wrestlers[b]!.starPower - world.wrestlers[a]!.starPower || (a < b ? -1 : 1))[0];
+  const wrestlers = { ...world.wrestlers };
+  let k = 0;
+  for (const id of [...promo.roster].sort()) {
+    const w = world.wrestlers[id]!, deal = w.deal!;
+    const endsWeek = id === star ? ROAD_RENEWAL_WEEK : deal.endsWeek <= ROAD_TO_DECEMBER.endWeek ? ROAD_TO_DECEMBER.endWeek + 1 + k++ : deal.endsWeek;
+    if (endsWeek !== deal.endsWeek) wrestlers[id] = Object.freeze({ ...w, deal: Object.freeze({ ...deal, endsWeek }) });
+  }
+  return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) });
 }
 
 export interface GoalResult {

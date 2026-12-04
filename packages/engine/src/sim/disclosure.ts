@@ -94,7 +94,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   week_start: NONE,
   retirement: (e) => [{ claim: 'retirement', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // The office knows he left and how long he had gone unbooked; his Promoter Loyalty is hidden.
-  departure: (e, p) => [{ claim: 'departure', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['weeksUnbooked']) }],
+  departure: (e, p) => [{ claim: 'departure', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['weeksUnbooked', 'reason']) }],
   arrival: (e, p) => [{ claim: 'prospect_available', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['name', 'source', 'alignment']), age: typeof p.age === 'number' ? Math.floor(p.age) : null } }],
   unsigned_expiry: (e) => [{ claim: 'prospect_gone', audience: 'office', inCharacter: false, subjects: e.participants, content: {} }],
   show_cancelled: (_e, p) => [{ claim: 'show_cancelled', audience: 'public', inCharacter: false, crowd: true, content: pick(p, ['cardId']) }],
@@ -158,7 +158,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   left_town: (e, p) => [{ claim: 'left_town', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'winnerId', 'weeks', 'returnWeek']) }],
   returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // A deal is the office's own record (D156): its terms are known to the office, not the crowd.
-  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['kind', 'key', 'guarantee', 'points', 'endsWeek', 'from']) }],
+  deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['kind', 'how', 'key', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle']) }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 

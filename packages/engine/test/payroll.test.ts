@@ -6,9 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
+  DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterProblem, marketOf, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
   officeDraft, personalFactor, seedKeyedStream, splitPayoffs, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
-  type Economy, type TickResult, type World,
+  type Decision, type Economy, type OwnerView, type RenewalSituation, type TickResult, type WeekAnswers, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -117,6 +117,20 @@ describe('a world\'s economy (D156)', () => {
     expect(road.world.promotion!.roster.every((x) => road.world.wrestlers[x]!.deal)).toBe(true);
     expect(startRoadToDecember(id(4), c).world.economy).toBeUndefined();
   });
+  it('Road to December holds one authored renewal: its biggest draw\'s deal ends in week 45; every other ends after the Classic', () => {
+    for (const seed of [1, 4, 7]) {
+      const w = startRoadToDecember(id(seed), c, { economy: E1 }).world;
+      const roster = w.promotion!.roster;
+      const ends = roster.map((x) => [x, w.wrestlers[x]!.deal!.endsWeek] as const);
+      const inside = ends.filter(([, e]) => e <= ROAD_TO_DECEMBER.endWeek);
+      expect(inside.length).toBe(1);
+      const [star, week] = inside[0]!;
+      expect(week).toBe(ROAD_RENEWAL_WEEK);
+      const top = roster.filter((x) => w.wrestlers[x]!.status === 'active').sort((a, b) => w.wrestlers[b]!.starPower - w.wrestlers[a]!.starPower)[0];
+      expect(star).toBe(top);
+      expect(Math.min(...ends.filter(([x]) => x !== star).map(([, e]) => e))).toBeGreaterThan(ROAD_TO_DECEMBER.endWeek);
+    }
+  });
 });
 
 describe('a week under economy 1', () => {
@@ -140,14 +154,26 @@ describe('a week under economy 1', () => {
       }
     }
   });
-  it('renews a due deal at the start of its week at his worth, with the next signing number, and records it', () => {
-    const renewals = year.results.flatMap((r) => r.events.filter((e) => e.type === 'deal' && e.payload.kind === 'renewed'));
-    expect(renewals.length).toBeGreaterThan(5);
-    for (const e of renewals) {
+  it('settles every due deal in its week, at the start, once: renewed for a new term, or not renewed and gone next week', () => {
+    const deals = year.results.flatMap((r) => r.events.filter((e) => e.type === 'deal' && e.payload.kind !== 'signed'));
+    expect(deals.length).toBeGreaterThan(5);
+    for (const e of deals) {
       expect(e.phase).toBe('start_of_week');
-      expect(e.payload.endsWeek).toBe(e.week + t.TERM);
-      expect(String(e.payload.key)).toMatch(/\/2$/);
+      expect(String(e.payload.key)).toMatch(/\/1$/);
+      if (e.payload.kind === 'renewed') {
+        expect(e.payload.endsWeek).toBe(e.week + t.TERM);
+        expect(String(e.payload.newKey)).toMatch(/\/2$/);
+      } else {
+        expect(e.payload.kind).toBe('not_renewed');
+        const id = e.participants.find((x) => x.startsWith('C') && !String(x).startsWith('S'))!;
+        const next = year.results.find((r) => r.world.week === e.week + 1);
+        if (next) expect(next.events.some((d) => d.type === 'departure' && d.payload.reason === 'not_renewed')).toBe(true);
+        void id;
+      }
     }
+    // Every opening deal that ended inside the year was settled exactly once.
+    const keys = deals.map((e) => e.payload.key);
+    expect(new Set(keys).size).toBe(keys.length);
     expect(nextSigning({ key: 'C0004/2', guarantee: cents(100), points: 1, signedWeek: 0, endsWeek: 1 })).toBe(3);
   });
   it('gives a hire his first deal when he signs', () => {
@@ -158,5 +184,155 @@ describe('a week under economy 1', () => {
   });
   it('is deterministic: the same seed plays to the same world', () => {
     expect(worldHash(play(generateWorld(id(4), c, { economy: E1 }), 60).world)).toBe(worldHash(year.world));
+  });
+});
+
+/** Plays one week, answering each decision with `pick` or else the AI's proposal. */
+function playWeek(w: World, pick: (d: Decision) => WeekAnswers | null = () => null): { result: TickResult; decisions: Decision[] } {
+  let answers: WeekAnswers = {};
+  const decisions: Decision[] = [];
+  for (let i = 0; i < 50; i++) {
+    const r = stepWeek(w, c, answers);
+    if (r.kind === 'done') return { result: r.result, decisions };
+    if (r.kind !== 'decision') throw new Error(`${r.kind}: ${'message' in r ? r.message : ''}`);
+    const d = r.decision;
+    decisions.push(d);
+    const mine = pick(d);
+    if (mine) { answers = { ...answers, ...mine, renewals: { ...answers.renewals, ...mine.renewals } }; continue; }
+    answers = d.kind === 'owner' ? { ...answers, owner: d.proposal } : d.kind === 'cards' ? { ...answers, cards: d.proposal }
+      : d.kind === 'refusal' ? { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } }
+      : d.kind === 'renewal' ? { ...answers, renewals: { ...answers.renewals, [d.key]: d.proposal } }
+      : { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+  }
+  throw new Error('too many decisions');
+}
+
+/** The world the week before the first deal ends. */
+const due = (w: World) => w.promotion!.roster.filter((x) => w.wrestlers[x]!.deal!.endsWeek <= w.week + 1 && w.wrestlers[x]!.status === 'active').sort((a, b) => (w.wrestlers[a]!.deal!.key < w.wrestlers[b]!.deal!.key ? -1 : 1));
+
+/** The world the week before a deal first ends. */
+const firstDue = (() => {
+  let w = deals;
+  while (due(w).length === 0) w = autoWeek(w, c).world;
+  return w;
+})();
+
+describe('renewals: the owner\'s decision (D156, D157; step 2)', () => {
+  it('asks the owner first, before his other decisions, one deal at a time in deal-key order, with the ask at his worth', () => {
+    const { decisions } = playWeek(firstDue);
+    const asks = decisions.filter((d) => d.kind === 'renewal');
+    expect(asks.map((d) => d.kind === 'renewal' && d.situation.wrestlerId)).toEqual(due(firstDue));
+    expect(decisions[0]!.kind).toBe('renewal');
+    expect(decisions.findIndex((d) => d.kind === 'owner')).toBeGreaterThan(decisions.findIndex((d) => d.kind === 'renewal'));
+    const d = asks[0]!;
+    if (d.kind !== 'renewal') throw new Error('x');
+    expect(d.key).toBe(renewalKey(d.situation));
+    expect(d.key).toBe(`renewal:${d.situation.deal.key}`);
+    const x = firstDue.wrestlers[d.situation.wrestlerId]!;
+    expect(d.situation.ask).toEqual((({ guarantee, points }) => ({ guarantee, points }))(dealFor(4, x, firstDue.characters[x.id]!, marketOf(firstDue, t), firstDue.week + 1, firstDue.week + 1 + t.TERM, 2, t)));
+    expect(d.situation.committed).toBe(0);
+  });
+  it('accepting signs him at his ask for a new term, and commits the change for the next renewal', () => {
+    const id = due(firstDue)[0]!;
+    const { result } = playWeek(firstDue, (d) => (d.kind === 'renewal' ? { renewals: { [d.key]: { kind: 'accept' } } } : null));
+    const deal = result.world.wrestlers[id]!.deal!;
+    expect(deal.key).toBe(`${id}/2`);
+    expect(deal.endsWeek).toBe(result.world.week + t.TERM);
+    expect(result.world.promotion!.roster).toContain(id);
+  });
+  it('letting him go: he works the advertised week on his old deal and leaves at the boundary; his belt is vacated then', () => {
+    // Make him champion first, so the belt goes with him.
+    const id = due(firstDue)[0]!;
+    const promo = firstDue.promotion!;
+    const titled: World = promo.title ? { ...firstDue, promotion: { ...promo, title: { ...promo.title, holder: id } } } : firstDue;
+    const one = playWeek(titled, (d) => (d.kind === 'renewal' && d.situation.wrestlerId === id ? { renewals: { [d.key]: { kind: 'let_go' } } } : null));
+    const ev = one.result.events.find((e) => e.type === 'deal' && e.payload.kind === 'not_renewed')!;
+    expect(ev.payload).toMatchObject({ how: 'let_go', holdsTitle: !!promo.title });
+    expect(one.result.world.promotion!.roster).toContain(id);
+    expect(one.result.ledger.some((e) => e.account === 'guarantee' && e.party === id && -e.amount === titled.wrestlers[id]!.deal!.guarantee)).toBe(true);
+    expect(one.result.world.wrestlers[id]!.leaving).toBe('not_renewed');
+    const two = playWeek(one.result.world);
+    expect(two.result.world.promotion!.roster).not.toContain(id);
+    expect(two.result.world.wrestlers[id]!.status).toBe('departed');
+    expect(two.result.world.wrestlers[id]!.leaving).toBeUndefined();
+    expect(two.result.events.find((e) => e.type === 'departure' && e.participants.includes(id))!.payload.reason).toBe('not_renewed');
+    if (promo.title) expect(two.result.events.some((e) => e.type === 'title_vacated' && e.payload.holder === id && e.payload.reason === 'departed')).toBe(true);
+  });
+  it('a champion let go takes the belt with him at the boundary: it is vacated as he departs (the sandbox\'s title)', () => {
+    const pool = generateDraftPool(id(4), c);
+    let w = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { economy: E1 });
+    while (due(w).length === 0) w = autoWeek(w, c).world;
+    const champ = due(w)[0]!;
+    expect(w.promotion!.title).toBeDefined();
+    w = { ...w, promotion: { ...w.promotion!, title: { ...w.promotion!.title!, holder: champ } } };
+    const one = playWeek(w, (d) => (d.kind === 'renewal' ? { renewals: { [d.key]: d.situation.wrestlerId === champ ? { kind: 'let_go' } : d.proposal } } : null));
+    const ask = one.decisions.find((d) => d.kind === 'renewal' && d.situation.wrestlerId === champ)!;
+    expect(ask.kind === 'renewal' && ask.situation.holdsTitle).toBe(true);
+    expect(one.result.events.find((e) => e.type === 'deal' && e.payload.kind === 'not_renewed')!.payload.holdsTitle).toBe(true);
+    const two = playWeek(one.result.world);
+    expect(two.result.events.some((e) => e.type === 'title_vacated' && e.payload.holder === champ && e.payload.reason === 'departed')).toBe(true);
+    expect(two.result.world.promotion!.title!.holder).not.toBe(champ);
+  });
+  it('a counter is taken by one draw keyed by the deal, at the chance its terms give: the same counter, the same answer', () => {
+    const counter = (share: number) => (d: Decision): WeekAnswers | null => {
+      if (d.kind !== 'renewal') return null;
+      const g = Math.max(100, Math.round((d.situation.ask.guarantee * share) / 100) * 100);
+      return { renewals: { [d.key]: { kind: 'counter', guarantee: cents(Math.min(g, d.situation.ask.guarantee)), points: Math.round(d.situation.ask.points * share * 1000) / 1000 } } };
+    };
+    const a = playWeek(firstDue, counter(0.8)), b = playWeek(firstDue, counter(0.8));
+    expect(worldHash(a.result.world)).toBe(worldHash(b.result.world));
+    for (const e of a.result.events.filter((x) => x.type === 'deal' && x.payload.kind !== 'signed')) {
+      const id = e.participants.find((x) => firstDue.wrestlers[x])!;
+      const x = firstDue.wrestlers[id]!;
+      const d = a.decisions.find((k) => k.kind === 'renewal' && k.situation.wrestlerId === id)!;
+      if (d.kind !== 'renewal') throw new Error('x');
+      const offer = e.payload.offer as { guarantee: number; points: number };
+      const p = counterChance({ promoterLoyalty: x.promoterLoyalty, loyalty: traitValue(firstDue.characters[id]!, 'loyalty'), gap: counterGap(d.situation.ask, offer as never, t) }, t);
+      expect(e.payload.how).toBe(counterDraw(4, x.deal!.key) < p ? 'countered' : 'refused');
+    }
+    // The money-only part of a lower counter: the draw doesn't move, so a smaller gap is never refused where a bigger one is taken.
+    const lo = playWeek(firstDue, counter(0.6));
+    const taken = (r: typeof a) => new Set(r.result.events.filter((e) => e.payload.how === 'countered').map((e) => e.payload.key));
+    for (const k of taken(lo)) expect(taken(a).has(k)).toBe(true);
+  });
+  it('turns away a counter above his ask, or one that is his ask, naming the renewal', () => {
+    const s = stepWeek(firstDue, c, {});
+    if (s.kind !== 'decision' || s.decision.kind !== 'renewal') throw new Error('expected a renewal');
+    const { key, situation } = s.decision;
+    const over = stepWeek(firstDue, c, { renewals: { [key]: { kind: 'counter', guarantee: cents(situation.ask.guarantee + 100), points: situation.ask.points } } });
+    expect(over).toMatchObject({ kind: 'invalid', key });
+    const same = stepWeek(firstDue, c, { renewals: { [key]: { kind: 'counter', guarantee: situation.ask.guarantee, points: situation.ask.points } } });
+    expect(same).toMatchObject({ kind: 'invalid', key });
+    expect(counterProblem(situation.ask, { guarantee: 150, points: 1 })).toMatch(/whole number of dollars/);
+  });
+  it('accepting every proposal plays exactly as the AI owner does', () => {
+    let a = firstDue, b = firstDue;
+    for (let i = 0; i < 6; i++) { a = playWeek(a).result.world; b = autoWeek(b, c).world; }
+    expect(worldHash(a)).toBe(worldHash(b));
+  });
+});
+
+describe('the AI owner\'s renewal (D157)', () => {
+  const view = (o: Partial<OwnerView> = {}): OwnerView => {
+    const roster = Array.from({ length: 12 }, (_, i) => ({ id: `W${i}`, starPower: 100 + i * 50, status: 'active' as const, est: { physicality: 50, storytelling: 50, persona: 50 }, deal: { guarantee: cents(5000), points: 1.5, endsWeek: 20 } }));
+    const history = Array.from({ length: 4 }, (_, k) => syntheticWeek(16 + k, cents(150), { outflow: 1_000_000, net: 50_000, pay: Object.fromEntries(roster.map((r) => [r.id, 20_000])) }));
+    return { calendar: calendarWeek(20), cash: cents(10_000_000), ticketPrice: cents(150), archetype: 'showman', owner: {} as never, payoffPct: 0.3, roster, pool: [], history, ...o } as OwnerView;
+  };
+  const sit = (id: string, ask: number): RenewalSituation => ({ wrestlerId: id, deal: { key: `${id}/1`, guarantee: cents(5000), points: 1.5, signedWeek: 0, endsWeek: 20 }, ask: { guarantee: cents(ask), points: 1.6 }, holdsTitle: false, committed: 0, mood: 'steady' });
+  it('never risks a wrestler the card can\'t spare: at the floor he signs at the ask', () => {
+    const v = view();
+    const thin = { ...v, roster: v.roster.slice(0, c.ROSTER_FLOOR) };
+    expect(renewalPolicy({ ...thin, cash: cents(0) }, sit('W0', 9_000_000), c, t)).toEqual({ kind: 'accept' });
+  });
+  it('counts what he can afford against recurring revenue, and counters below the ask when it\'s too much', () => {
+    const r = renewalPolicy(view(), sit('W5', 9_000_000), c, t);
+    expect(r.kind).toBe('counter');
+    if (r.kind === 'counter') { expect(r.guarantee).toBeLessThan(9_000_000); expect(r.guarantee % 100).toBe(0); expect(counterProblem(sit('W5', 9_000_000).ask, r)).toBeNull(); }
+    expect(renewalPolicy(view(), sit('W5', 6000), c, t)).toEqual({ kind: 'accept' });
+  });
+  it('the Old-Schooler keeps a headliner; a losing owner short of his buffer lets a cheap hand go', () => {
+    expect(renewalPolicy(view({ archetype: 'old_schooler' }), sit('W11', 9_000_000), c, t)).toEqual({ kind: 'accept' });
+    const broke = view({ cash: cents(100), history: view().history.map((wk) => ({ ...wk, net: cents(-500_000) })) });
+    expect(renewalPolicy(broke, sit('W0', 9_000), c, t).kind).toBe('let_go');
   });
 });

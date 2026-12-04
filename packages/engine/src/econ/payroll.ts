@@ -47,6 +47,21 @@ export const PAYROLL = Object.freeze({
     PERSONAL_MAX: 0.12,
     T_MIN: 0.7,
     T_MAX: 1.4,
+    // ---- renewals (step 2) ----
+    /** A counter's chance he takes it: logistic in Z0 + PL_K·(Promoter Loyalty−50)/50 + LOY_K·(Loyalty−50)/50 − GAP_K·gap. */
+    COUNTER_Z0: 2,
+    COUNTER_PL_K: 1,
+    COUNTER_LOY_K: 0.5,
+    COUNTER_GAP_K: 12,
+    /** The gap's weight on the guarantee (the rest on the points): gap = W_G·ln(ask/offer guarantee) + (1−W_G)·ln(ask/offer points). */
+    COUNTER_W_G: 0.5,
+    /** The AI owner's counter: these shares of the ask. */
+    AI_COUNTER_G: 0.85,
+    AI_COUNTER_P: 0.92,
+    /** The AI owner accepts while the projected pay stays inside this share of recurring revenue. */
+    AI_AFFORD_SHARE: 0.6,
+    /** The Old-Schooler stretches to keep this many of the roster's top Star Powers. */
+    AI_HEADLINERS: 3,
   }),
 });
 export type PayrollTable = (typeof PAYROLL)[1];
@@ -168,4 +183,101 @@ export function withEconomy(world: World, economy: Economy | undefined): World {
     wrestlers[id] = Object.freeze({ ...w, deal: dealFor(world.identity.seed, w, world.characters[id]!, market, world.week, ends, 1, t) });
   });
   return Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers), economy: Object.freeze({ version: economy.version }) });
+}
+
+// ---- renewals (D156, D157; the plan's step 2) ------------------------------------------------------------------------
+
+/** Terms on the table: a weekly guarantee (whole dollars) and points. */
+export interface DealTerms { readonly guarantee: Cents; readonly points: number }
+
+/**
+ * The owner's answer to a renewal: sign him at his ask; offer him less (he may refuse); or let him go. A wrestler who
+ * isn't renewed works this week on his old deal, as advertised, and leaves at the next week boundary (D157).
+ */
+export type RenewalAnswer =
+  | { readonly kind: 'accept' }
+  | { readonly kind: 'counter'; readonly guarantee: Cents; readonly points: number }
+  | { readonly kind: 'let_go' };
+
+/** A deal that ends this week, as the owner sees it. */
+export interface RenewalSituation {
+  readonly wrestlerId: string;
+  /** The deal that ends this week. */
+  readonly deal: Deal;
+  /** What he asks for: his worth now. It can be less than he has. */
+  readonly ask: DealTerms;
+  /** He holds the championship: if he leaves, the belt is vacated at the week boundary. */
+  readonly holdsTitle: boolean;
+  /** The weekly guarantees already added (or saved) by this week's earlier renewals, in cents. */
+  readonly committed: number;
+  /** How he seems about the promotion, as the office can tell: a band of his Promoter Loyalty (the number stays hidden). */
+  readonly mood: Mood;
+}
+
+export type Mood = 'content' | 'steady' | 'sour';
+/** The office's band on a wrestler's Promoter Loyalty: content from 60, sour under 40. */
+export function moodOf(promoterLoyalty: number): Mood {
+  return promoterLoyalty >= 60 ? 'content' : promoterLoyalty >= 40 ? 'steady' : 'sour';
+}
+/** The Promoter Loyalty each band spans, for the office's estimate of a counter. */
+export const MOOD_RANGE: Readonly<Record<Mood, readonly [number, number]>> = Object.freeze({ content: [60, 100], steady: [40, 60], sour: [0, 40] });
+
+/** The gap between an ask and an offer below it (0 at the ask). */
+export function counterGap(ask: DealTerms, offer: DealTerms, t: PayrollTable): number {
+  const g = Math.log(ask.guarantee / offer.guarantee), p = Math.log(ask.points / offer.points);
+  return Math.max(0, t.COUNTER_W_G * g + (1 - t.COUNTER_W_G) * p);
+}
+
+/** The chance he takes a counter: higher with his Promoter Loyalty and his Loyalty trait, lower with the gap. */
+export function counterChance(i: { readonly promoterLoyalty: number; readonly loyalty: number; readonly gap: number }, t: PayrollTable): number {
+  const z = t.COUNTER_Z0 + t.COUNTER_PL_K * (i.promoterLoyalty - 50) / 50 + t.COUNTER_LOY_K * (i.loyalty - 50) / 50 - t.COUNTER_GAP_K * i.gap;
+  return 1 / (1 + Math.exp(-z));
+}
+
+export const counterEntry = defineEntry<{ promoterLoyalty: number; loyalty: number; gap: number }, number>({
+  id: 'econ.payroll.counter',
+  specSection: '5.6',
+  description: 'The chance a wrestler takes the owner\'s counter at renewal (D156, D157): his loyalty to the promotion and his Loyalty trait against how far the offer is under his ask.',
+  formulaText: [
+    'gap = max(0, W_G × ln(ask guarantee / offer guarantee) + (1 − W_G) × ln(ask points / offer points))',
+    'p = 1 / (1 + exp(−(Z0 + PL_K × (Promoter Loyalty − 50)/50 + LOY_K × (Loyalty − 50)/50 − GAP_K × gap)))',
+    'one draw from the deal-keyed stream deal_counter (the expiring deal\'s key): the same counter gets the same answer on a reload',
+  ].join('\n'),
+  constants: [],
+  compute: (i, _c: Constants) => Math.round(counterChance(i, PAYROLL[1]) * 1000) / 1000,
+  boundaryCases: [
+    { input: { promoterLoyalty: 50, loyalty: 50, gap: 0 }, expected: 0.881, note: 'an average man, offered his ask in all but name' },
+    { input: { promoterLoyalty: 50, loyalty: 50, gap: 0.1 }, expected: 0.69, note: 'about 10% under' },
+    { input: { promoterLoyalty: 50, loyalty: 50, gap: 0.25 }, expected: 0.269, note: 'about a quarter under' },
+    { input: { promoterLoyalty: 90, loyalty: 80, gap: 0.25 }, expected: 0.525, note: 'a loyal man takes more of a cut' },
+    { input: { promoterLoyalty: 10, loyalty: 20, gap: 0.1 }, expected: 0.426, note: 'a sour one less' },
+  ],
+});
+
+/** Whole dollars, positive, at most the ask; points finite, positive, at most the ask; and not the ask itself. */
+export function counterProblem(ask: DealTerms, offer: { readonly guarantee: number; readonly points: number }): string | null {
+  if (!Number.isSafeInteger(offer.guarantee) || offer.guarantee <= 0 || offer.guarantee % 100 !== 0) return 'the guarantee must be a whole number of dollars above nothing';
+  if (!Number.isFinite(offer.points) || offer.points <= 0) return 'the points must be a number above nothing';
+  if (offer.guarantee > ask.guarantee || offer.points > ask.points) return 'a counter can\'t be above his ask';
+  if (offer.guarantee === ask.guarantee && offer.points === ask.points) return 'that\'s his ask: accept it instead';
+  return null;
+}
+
+/** His one draw for a counter on this deal, keyed by its key: the same counter gets the same answer. */
+export function counterDraw(seed: number, dealKey: string): number {
+  return new RngStream(seedKeyedStream(seed, 'deal_counter', dealKey)).nextFloat();
+}
+
+/**
+ * The office's estimate of a counter (D157, by difficulty on the page): his Loyalty trait is unknown (20–80) and his
+ * Promoter Loyalty is known only by its band. `low`/`high` span both; `mid` is the band's middle with an average trait.
+ */
+export function counterEstimate(ask: DealTerms, offer: DealTerms, mood: Mood, t: PayrollTable): { readonly low: number; readonly mid: number; readonly high: number } {
+  const gap = counterGap(ask, offer, t);
+  const [lo, hi] = MOOD_RANGE[mood];
+  return {
+    low: counterChance({ promoterLoyalty: lo, loyalty: 20, gap }, t),
+    mid: counterChance({ promoterLoyalty: (lo + hi) / 2, loyalty: 50, gap }, t),
+    high: counterChance({ promoterLoyalty: hi, loyalty: 80, gap }, t),
+  };
 }
