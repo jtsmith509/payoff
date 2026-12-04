@@ -3328,7 +3328,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    // Play ahead from January: it pauses for a new champion (Codex R11), then stops for December's budget.
+    // Play ahead from January: it pauses for a new champion (Codex R11) and for Channel 6's offer, then stops for December's budget.
     let stop = '';
     for (let k = 0; k < 12; k++) {
       if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
@@ -3336,6 +3336,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#play-go');
       await page.waitForSelector('#recap', { timeout: 120000 });
       stop = await page.textContent('#recap');
+      // The sandbox's station (D174): decline its offer at the Office and play on.
+      if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(stop)) { await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
       if (!/is the new champion|is vacant/.test(stop)) break;
     }
     const at40 = await page.textContent('.ticker');
