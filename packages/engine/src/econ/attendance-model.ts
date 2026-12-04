@@ -6,15 +6,21 @@ import { ADVERTISED_MATCHES, attendanceFrom, demand, fans, matchAppeal, promoSpe
 import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
 import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
+import { attractionHere, withAttraction } from '../sim/attraction';
 
-type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'>;
+type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
+  /** Tonight's town, for a Special Attraction's market (D164 step 5); absent: only a circuit-wide attraction lifts. */
+  readonly townId?: string;
+};
 
 /** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype, and any stipulation or return (D150). */
 export function cardAppeals(ctx: CardInputs): number[] {
   const c = ctx.constants;
   const { frozen, card } = ctx;
   const n = card.length;
-  return card.map((m, k) => {
+  // A Special Attraction (D164 step 5): one lift per show, on the most appealing match he's in.
+  const lifted = card.map((m) => m.wrestlers.some((id) => attractionHere(frozen.wrestlers[id]?.attraction, frozen.calendar.week, ctx.townId)));
+  const appeals = card.map((m, k) => {
     const [i, j] = m.wrestlers;
     const wi = frozen.wrestlers[i], wj = frozen.wrestlers[j];
     if (!wi || !wj) throw new Error(`attendanceModel: ${m.id}: no frozen state for ${wi ? j : i}`);
@@ -32,6 +38,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
       fHype: fHype(ctx.shares[k]!.hype, n, rel?.storyAngle ?? false),
     }, c);
   });
+  return lifted.some(Boolean) ? withAttraction(appeals, lifted) : appeals;
 }
 
 /** The advertised matches: the three highest-appeal matches, by card index (ties to the later slot) [override O44]. */
@@ -56,7 +63,7 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
   const c = ctx.constants;
   const { frozen } = ctx;
   const appeal = showAppeal({
-    matchAppeals: cardAppeals(ctx),
+    matchAppeals: cardAppeals({ ...ctx, townId: ctx.town.id }),
     prestige: frozen.prestige,
     ownerPromotion: frozen.staff.owner.grades.promotion,
     promoSpend: nightPromoSpend(frozen, ctx.night, c),

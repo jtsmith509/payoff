@@ -46,6 +46,7 @@ export * from './ai/backstage';
 export * from './sim/refusal';
 export * from './sim/title';
 export * from './sim/stipulation';
+export * from './sim/attraction';
 export * from './sim/talent';
 export * from './score/method-b';
 export * from './sim/phases';

@@ -1,6 +1,6 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.27.0, ruleset formula-spec-0.3, constants `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e37117`.
+Scenario `standard-1950s`, engine 0.28.0, ruleset formula-spec-0.3, constants `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e37117`.
 100 seeds × 30 years on the real AI (owner pricing), 2666 territory-years; 20 fixed-price runs; controlled reruns on 20 seeds each. Fixed staff (spec §2.4).
 
 **Summary:** 22 measures meet their target, 1 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.

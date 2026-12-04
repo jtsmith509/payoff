@@ -7,6 +7,7 @@ import { clamp } from '../core/numeric';
 import { divisionOf, type Alignment, type BookerGrades, type Division, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
+import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -37,6 +38,25 @@ export interface BookerRosterEntry {
   readonly turnShare?: number;
   /** The wrestler's division, in a mixed world only (D143); absent is the men's (`sameDivision`). */
   readonly division?: Division;
+  /** A Special Attraction in his window (D164 step 5), a public fact: the hook, the market, the window and the dates left. */
+  readonly attraction?: BookerAttraction;
+}
+
+/** A Special Attraction as the booker sees him (D164 step 5). */
+export interface BookerAttraction {
+  readonly hook: string;
+  readonly market?: readonly string[];
+  readonly from: number;
+  readonly to: number;
+  /** Dates left from this week on, this week's included (null: every week of the window). */
+  readonly datesLeft: number | null;
+}
+
+/** The booker's entry for an attraction this week: absent when he has none; null when he can't be booked (outside his window, or his dates spent). */
+export function bookerAttraction(a: Attraction | undefined, week: number): BookerAttraction | null | undefined {
+  if (!a) return undefined;
+  if (!attractionOpen(a, week)) return null;
+  return Object.freeze({ hook: a.hook, ...(a.market ? { market: a.market } : {}), from: a.from, to: a.to, datesLeft: attractionDatesLeft(a, week) });
 }
 
 export interface BookerPair {
@@ -156,10 +176,12 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
   for (const id of [...p.roster].sort()) {
     const x = world.wrestlers[id];
     if (!x || x.status !== 'active') continue;
+    const att = bookerAttraction(x.attraction, cal.week);
+    if (att === null) continue;
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}) });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();

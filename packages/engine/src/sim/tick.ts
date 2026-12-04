@@ -44,7 +44,8 @@ import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
-import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
+import { bookerAttraction, estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
+import { attractionDone, attractionOpen, attractionWorked } from './attraction';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
 export const HISTORY_WEEKS = 8;
@@ -695,7 +696,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // The booker's view (§7.2, brief §3.9): his estimates of grades and heat Bases, public records, no true values.
   const bookerId = promo0.staff.booker.id;
   const bookerGrades = promo0.staff.booker.grades;
-  const activeRoster = roster.filter((id) => w(id).status === 'active');
+  // A Special Attraction outside his window, or with his dates spent, can't be booked (D164 step 5).
+  const activeRoster = roster.filter((id) => w(id).status === 'active' && attractionOpen(w(id).attraction, cal.week));
   const activeSet = new Set(activeRoster);
   const pairs = new Map<string, BookerPair>();
   for (const i of active) {
@@ -708,7 +710,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}) });
     })),
     pairs,
     booker: bookerGrades,
@@ -808,6 +810,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         alignment: x.alignment, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), starPower: x.starPower, grades: x.grades, ego: traitValue(ch, 'ego'), charisma: traitValue(ch, 'charisma'),
         promoterLoyalty: x.promoterLoyalty, doBusiness: x.doBusiness, constitution: traitValue(ch, 'constitution'), nightsLast4: x.recentNights.reduce((a, b) => a + b, 0),
         ...(returnFade(x.returnedWeek, cal.week) > 0 ? { returnFade: returnFade(x.returnedWeek, cal.week) } : {}),
+        ...(x.attraction && attractionOpen(x.attraction, cal.week) ? { attraction: x.attraction } : {}),
       }];
     })),
     staff: promo0.staff,
@@ -864,7 +867,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches.flatMap((m) => [...m.wrestlers]) : [])));
   let weekSells = 0;
   const rosterSet = new Set(roster);
-  const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id);
+  const available = (id: string): boolean => rosterSet.has(id) && w(id).status === 'active' && !outForWeek.has(id) && attractionOpen(w(id).attraction, cal.week);
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
   /** Matches that ran under a stipulation this week, for its freshness and loser leaves town (D150). */
@@ -890,7 +893,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The show's promise [overrides O103, O104]: the advertised matches and their appeal as the card was announced
     // (before tonight's substitutions and drops), and the promotion selling it (at the tentpole, the whole event budget's).
     const lockedLabels = locked.matches.map((_, i) => positionLabel(i, locked.matches.length));
-    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c) });
+    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id });
     const advertised = advertisedIndices(lockedAppeals);
     const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
     const promise = { spend: promiseSpend, advertisedAppeal: advertised.reduce((a, k) => a + lockedAppeals[k]!, 0) };
@@ -923,7 +926,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
-    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares });
+    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id });
     /** Unrounded stars by tonight's running order (null: not rated). */
     const starsTonight: Array<number | null> = card.map(() => null);
 
@@ -1353,6 +1356,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
         }
       }
     }
+    // A Special Attraction (D164 step 5): a week he worked in his window spends a date; when the window ends or his
+    // dates are spent, his tour is over and he leaves at the week's end.
+    for (const id of roster) {
+      const x = w(id);
+      if (!x.attraction || x.status === 'retired' || x.status === 'departed') continue;
+      if ((appearances[id] ?? 0) > 0 && attractionOpen(x.attraction, cal.week)) x.attraction = attractionWorked(x.attraction, cal.week);
+      if (attractionDone(x.attraction, cal.week) && !x.pendingDeparture && !x.pendingRetirement) { x.pendingDeparture = true; x.leaving = 'tour_ended'; }
+    }
     // Star Power decay (§6.5) and the rolling count of nights worked.
     for (const id of roster) {
       const x = w(id);
@@ -1600,6 +1611,8 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
       for (const id of m.wrestlers) {
         if (!roster.includes(id)) throw cardRejected(`tick: ${id} is booked but not on the roster`);
         if (wrestlers[id]!.status !== 'active') throw cardRejected(`tick: ${id} is booked but ${wrestlers[id]!.status}`);
+        const att = wrestlers[id]!.attraction;
+        if (att && !attractionOpen(att, cal.week)) throw cardRejected(`tick: ${id} is a special attraction for weeks ${att.from}–${att.to}${att.dates !== undefined ? `, ${att.dates} date${att.dates === 1 ? '' : 's'}` : ''}, and can't work week ${cal.week}`);
       }
     }
   }
