@@ -2891,7 +2891,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#year-review', { timeout: 120000 });
     const review = await page.textContent('#year-review');
     const blown = Number((review.match(/Feuds blown off(\d+)/) ?? [])[1] ?? 0);
-    check(gated && /starts looking for .+ in October/.test(december) && asked && /Week 4 · Jan\. 21–26, 1952 · big show/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /1952 in review/.test(review) && /Your first year/.test(review)
+    check(gated && /starts looking for .+ in October/.test(december) && asked && /^Week 4 · Jan\. 21–26 · big show$/.test(first) && /Week\s*4/.test(atBig) && /Through the year's end, to its review/.test(last[1]) && /1952 in review/.test(review) && /Your first year/.test(review)
       && /Best match.+★/.test(review) && blown >= 1 && /Continue to 1953/.test(review) && /Championship/.test(review) && /Most improved/.test(review) && !(await page.$('#confirm-owner')) && errors.length === 0,
       `December's shortlist waits until asked; Play ahead stops at week 4's big show, then plays through the year's end to its review (${blown} blown off; ${review.replace(/\s+/g, ' ').slice(60, 200)})`);
     // the review survives a reload; Save As, export and import carry it
