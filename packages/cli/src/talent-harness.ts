@@ -13,12 +13,14 @@
  *   without it, so the speaker's own matches don't count toward it.
  * - **The draw fixture:** one mid-card wrestler, one week replayed three ways: as he is, with Look 95, and with Look 95
  *   and a proven name's Star Power. Total attendance against capacity, and sellouts.
+ * - **The attraction fixture (D164 step 5):** Road to December's touring giant; each week he works, replayed on the same
+ *   cards and draws without his record. Attendance on his cards' shows with room, and how often his bout was advertised.
  *
  * Read-only: worlds are played with the default hooks, and fixtures change copies.
  */
 import { constantsHash, loadPinnedConstants, type Constants } from '@payoff/constants';
 import {
-  BAND_EDGES, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, generateWorld, heatValue,
+  ATTRACTION_APPEAL, BAND_EDGES, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, generateWorld, heatValue,
   officeDraft, pairKey, startRoadToDecember, stepWeek, tick, type SimHooks, type World, type WrestlerState,
 } from '@payoff/engine';
 import { writeFileSync } from 'node:fs';
@@ -184,7 +186,50 @@ function drawFixture(seed: number, w0: World, c: Constants): DrawFixture | null 
   return { seed, who, base: att(v[0]!), look: att(v[1]!), proven: att(v[2]!), capacity: room.reduce((a, k) => a + v[0]![k]!.capacity, 0), shows: v[0]!.length, soldBase: sold(v[0]!), soldLook: sold(v[1]!), soldProven: sold(v[2]!) };
 }
 
-export interface TalentSeed { rows: TalentRow[]; spells: EliteSpell[]; stars: Record<'stock' | 'sandbox', StarsTally>; promo: PromoFixture | null; draw: DrawFixture | null }
+/** One week Road's touring giant worked, replayed without his record on the same cards (D164 step 5). */
+export interface AttractionFixture {
+  seed: number; week: number;
+  /** His cards' shows that neither version sold out: attendance with and without the record, and their capacity. */
+  shows: number; withRecord: number; without: number; capacity: number;
+  /** His cards' shows in all, those where his bout was among the three advertised, and sellouts with the record. */
+  allShows: number; advertised: number; sold: number;
+  /** The shows with room where he was advertised: attendance with and without the record. */
+  advShows: number; advWith: number; advWithout: number;
+}
+
+/** The attraction fixture: Road to December's touring giant, each week he works, with and without his record. */
+function attractionFixture(seed: number, c: Constants): AttractionFixture[] {
+  const road = startRoadToDecember(idOf(seed, c), c);
+  const g = road.scenario.attraction;
+  if (!g) return [];
+  const out: AttractionFixture[] = [];
+  let w = road.world;
+  while (w.week < road.scenario.endWeek && w.status === 'running') {
+    let cards: ReturnType<SimHooks['bookCards']> | undefined;
+    const capture: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => (cards = DEFAULT_HOOKS.bookCards(input)) };
+    const r = tick(w, { constants: c, hooks: capture });
+    const his = new Set([cards!.loop, cards!.big].filter((x) => x?.matches.some((m) => m.wrestlers.includes(g))).map((x) => x!.id));
+    if (his.size) {
+      const bare = clone(w);
+      delete (bare.wrestlers[g] as { attraction?: unknown }).attraction;
+      const plain = tick(bare, { constants: c, hooks: { ...DEFAULT_HOOKS, bookCards: () => cards! } }).events.filter((e) => e.type === 'show');
+      const lifted = r.events.filter((e) => e.type === 'show');
+      type Show = { cardId: string; attendance: number; capacity: number; appeal: number };
+      const pairs = lifted.map((e, k) => [e.payload as Show, plain[k]!.payload as Show] as const).filter(([a]) => his.has(a.cardId));
+      const room = pairs.filter(([a, b]) => a.attendance < a.capacity && b.attendance < b.capacity);
+      const adv = room.filter(([a, b]) => a.appeal > b.appeal);
+      out.push({
+        seed, week: w.week + 1, shows: room.length, withRecord: room.reduce((t, [a]) => t + a.attendance, 0), without: room.reduce((t, [, b]) => t + b.attendance, 0),
+        capacity: room.reduce((t, [a]) => t + a.capacity, 0), allShows: pairs.length, advertised: pairs.filter(([a, b]) => a.appeal > b.appeal).length, sold: pairs.filter(([a]) => a.attendance >= a.capacity).length,
+        advShows: adv.length, advWith: adv.reduce((t, [a]) => t + a.attendance, 0), advWithout: adv.reduce((t, [, b]) => t + b.attendance, 0),
+      });
+    }
+    w = r.world;
+  }
+  return out;
+}
+
+export interface TalentSeed { rows: TalentRow[]; spells: EliteSpell[]; stars: Record<'stock' | 'sandbox', StarsTally>; promo: PromoFixture | null; draw: DrawFixture | null; attraction: AttractionFixture[] }
 
 export function talentSeed(seed: number, years: number, c: Constants): TalentSeed {
   const id = idOf(seed, c);
@@ -202,16 +247,17 @@ export function talentSeed(seed: number, years: number, c: Constants): TalentSee
   rows.push(rowOf(seed, 'mixed-pool', 'takeover', mixed.candidates.map((x) => mixed.wrestlers[x.id]!), null));
   const mixedWorld = createDraftWorld(mixed, officeDraft(mixed, 'booker'), c, { title: true });
   rows.push(rowOf(seed, 'mixed', 'takeover', rosterOf(mixedWorld), ownerEstimates(mixedWorld, c)));
-  let promo: PromoFixture | null = null, draw: DrawFixture | null = null;
+  let promo: PromoFixture | null = null, draw: DrawFixture | null = null, attraction: AttractionFixture[] = [];
   if (years > 0) {
     // The fixtures run on the stock world after 20 AI weeks, partway through its first feuds.
     let w20 = stock;
     for (let i = 0; i < 20 && w20.status === 'running'; i++) w20 = tick(w20, { constants: c, hooks: DEFAULT_HOOKS }).world;
     if (w20.status === 'running') { promo = promoFixture(seed, w20, c); draw = drawFixture(seed, w20, c); }
+    attraction = attractionFixture(seed, c);
     playLong(seed, 'stock', stock, years, c, rows, spells, stars.stock);
     playLong(seed, 'sandbox', sandbox, years, c, rows, spells, stars.sandbox);
   }
-  return { rows, spells, stars, promo, draw };
+  return { rows, spells, stars, promo, draw, attraction };
 }
 
 const median = (xs: readonly number[]): number => { if (!xs.length) return NaN; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
@@ -271,6 +317,12 @@ export function renderTalentReport(all: readonly TalentSeed[], seeds: readonly n
     L.push('## The draw fixture', '', 'One median-Star-Power wrestler after 20 stock weeks, one week replayed three ways on the same draws: as he is, with Look 95, and with Look 95 and Star Power 1.5× the roster\'s best (a proven name). The booker books each version as he sees it. Attendance is compared over the shows none of the three sold out, so a full building doesn\'t hide the effect.', '',
       '| Fixtures | Shows with room (of all) | Their capacity (median) | Their attendance (median) | Look 95: change | Look 95 and proven: change | Sellouts: as he is · Look 95 · proven |', '|---|---|---|---|---|---|---|');
     L.push(`| ${draws.length} | ${room.length ? fmt(draws.reduce((a, d) => a + d.shows - Math.max(d.soldBase, d.soldLook, d.soldProven), 0)) : 0} (${fmt(draws.reduce((a, d) => a + d.shows, 0))}) | ${fmt(median(room.map((d) => d.capacity)))} | ${fmt(median(room.map((d) => d.base)))} | ${pct(ch('look'))} | ${pct(ch('proven'))} | ${draws.reduce((a, d) => a + d.soldBase, 0)} · ${draws.reduce((a, d) => a + d.soldLook, 0)} · ${draws.reduce((a, d) => a + d.soldProven, 0)} |`, '');
+    const att = all.flatMap((s) => s.attraction);
+    const seen = att.filter((a) => a.without > 0);
+    const sum = (k: keyof AttractionFixture) => att.reduce((t, a) => t + (a[k] as number), 0);
+    L.push('## The attraction fixture', '', `Road to December's touring giant (opening 3), each week he works, replayed on the same cards and draws without his record (ATTRACTION_APPEAL ${ATTRACTION_APPEAL}). Attendance is compared over his cards' shows that neither version sold out. The designer's target is about +10% on the house where he's advertised.`, '',
+      '| Weeks he worked | His shows (with room) | Advertised (with room) | Attendance without · with | Change: all his shows | Change: where he\'s advertised | Change: median week | Sellouts with him |', '|---|---|---|---|---|---|---|---|');
+    L.push(`| ${att.length} (${new Set(att.map((a) => a.seed)).size} seeds) | ${sum('allShows')} (${sum('shows')}) | ${sum('advertised')} (${sum('advShows')}) | ${fmt(sum('without'))} · ${fmt(sum('withRecord'))} | ${pct(sum('withRecord') / Math.max(1, sum('without')) - 1)} | ${pct(sum('advWith') / Math.max(1, sum('advWithout')) - 1)} | ${pct(median(seen.map((a) => a.withRecord / a.without - 1)))} | ${sum('sold')} |`, '');
   }
   return L.join('\n');
 }

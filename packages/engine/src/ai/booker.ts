@@ -4,6 +4,7 @@ import { clamp } from '../core/numeric';
 import type { Alignment, AllocationShare, Card, CardKind, FinishType, MatchBooking, SegmentBooking, WeekCards } from '../model/types';
 import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
+import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
 import { positionLabel, sameDivision } from '../sim/card';
 import { crowningFinish } from '../sim/title';
@@ -64,11 +65,21 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       value.set(pairKey(x.id, y.id), matchValue(x, y, heatOf(x.id, y.id), c) * Math.exp(sigmaF * rng.normal()));
     }
   }
+  // A Special Attraction (D164 step 5): his dates are few, so the booker spends one on a big-show week, or when he has
+  // no more weeks in his window than dates left; otherwise he's held. On a week he works, the booker leans on him (his
+  // pairs' value lifted by ATTRACTION_APPEAL, as the draw forecast reads). The values above are drawn for everyone, so
+  // holding him never moves the draws. He never starts a program: he's only in for a few dates.
+  const held = heldAttractions(view);
+  for (const r of roster) {
+    if (!r.attraction || held.has(r.id)) continue;
+    for (const o of roster) if (o.id !== r.id) { const k = pairKey(r.id, o.id); value.set(k, value.get(k)! * (1 + ATTRACTION_APPEAL)); }
+  }
   const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
 
   // 1. Programs (shared with the owner's booking assistant, D122/I120).
-  const programs = runningPrograms(view, c);
-  const used = new Set<string>(programs.flatMap((p) => [p.a, p.b]));
+  // A held attraction's pairing from last week doesn't run on (D164 step 5).
+  const programs = runningPrograms(view, c).filter((p) => !held.has(p.a) && !held.has(p.b));
+  const used = new Set<string>([...programs.flatMap((p) => [p.a, p.b]), ...held]);
   const candidates = (opposite: boolean) => {
     const out: Array<[string, string, number]> = [];
     for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
@@ -82,7 +93,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     return out;
   };
   if (programs.length < c.PROGRAMS_MIN) {
-    const starts = candidates(true).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
+    const starts = candidates(true).filter(([a, b]) => !byId.get(a)!.attraction && !byId.get(b)!.attraction).map(([a, b, v]) => [a, b, v * (view.pairs.get(pairKey(a, b))?.estBase ?? 1)] as const).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
     for (const [a, b] of starts) {
       if (programs.length >= c.PROGRAMS_MIN) break;
       if (used.has(a) || used.has(b)) continue;
@@ -91,8 +102,22 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
   }
 
-  // 2. Fill the card.
+  // 2. Fill the card: a Special Attraction the booker isn't holding goes on first, against his best-valued opponent
+  // (across the alignments if he can, D164 step 5), so a date he's spending is never left off. His opponent is someone
+  // not in a feud, a stale one included, so a touring date never breaks up a story; anyone, if everyone is feuding.
   const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = programs.map((p) => ({ ...p, program: true }));
+  const feuding = new Set([...view.pairs.values()].filter((p) => p.program).flatMap((p) => [p.a, p.b]));
+  for (const r of roster) {
+    if (!r.attraction || used.has(r.id) || pairs.length >= c.MAX_CARD_MATCHES) continue;
+    const all = [...candidates(true), ...candidates(false)].filter(([a, b]) => a === r.id || b === r.id);
+    const free = all.filter(([a, b]) => !feuding.has(a === r.id ? b : a));
+    const opts = free.length ? free : all;
+    const best = opts.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1))[0];
+    const opposite = opts.filter(([a, b]) => byId.get(a)!.alignment !== byId.get(b)!.alignment)[0] ?? best;
+    if (!opposite) continue;
+    pairs.push({ a: opposite[0], b: opposite[1], program: false, blowoff: false });
+    used.add(opposite[0]).add(opposite[1]);
+  }
   for (const opposite of [true, false]) {
     const fill = candidates(opposite).sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1));
     for (const [a, b] of fill) {
@@ -107,6 +132,9 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const score = (p: (typeof pairs)[number]) => val(p.a, p.b) * heatOf(p.a, p.b) * (p.program ? 1.5 : 1);
   const order = [...pairs].sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
   const n = order.length;
+  // A Special Attraction's date is advertised (D164 step 5): his bout goes no lower than third from the top.
+  const featured = order.findIndex((p) => byId.get(p.a)!.attraction || byId.get(p.b)!.attraction);
+  if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
 
   // Protected stars: the top three by Star Power (public).
   const protectedStars = new Set([...roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, 3).map((r) => r.id));
@@ -171,6 +199,21 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const loop = book('loop');
   if (!cal.isBigShowWeek) return { loop };
   return { loop, big: book(cal.isTentpole ? 'tentpole' : 'big') };
+}
+
+/**
+ * The Special Attractions the booker holds this week (D164 step 5): on a week without a big show, those with fewer
+ * dates left than weeks left in their window.
+ */
+export function heldAttractions(view: BookerView): Set<string> {
+  const cal = view.calendar;
+  const held = new Set<string>();
+  if (cal.isBigShowWeek) return held;
+  for (const r of view.roster) {
+    const att = r.attraction;
+    if (att && att.datesLeft !== null && att.datesLeft < att.to - cal.week + 1) held.add(r.id);
+  }
+  return held;
 }
 
 /**

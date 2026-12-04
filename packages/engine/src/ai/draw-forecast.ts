@@ -13,6 +13,7 @@ import { defaultAllocation } from '../match/allocation';
 import { positionLabel, type PositionLabel } from '../sim/card';
 import { pairKey } from '../rel/relationships';
 import type { BookerView } from './view';
+import { ATTRACTION_APPEAL, withAttraction } from '../sim/attraction';
 
 /** The exponent on appeal in demand (§5.3). */
 const DEMAND_APPEAL_EXP = 0.8;
@@ -26,7 +27,10 @@ export function cardDrawEstimate(view: BookerView, card: Card, c: Constants): nu
   if (n === 0) return 0;
   const labels = card.matches.map((_, i) => positionLabel(i, n));
   const shares = card.allocation ?? defaultAllocation(labels, c);
-  const appeals = card.matches.map((m, k) => boutDrawEstimate(view, m.wrestlers, labels[k]!, fHype(shares[k]!.hype, n, view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.storyAngle === true), c));
+  const raw = card.matches.map((m, k) => boutAppeal(view, m.wrestlers, labels[k]!, fHype(shares[k]!.hype, n, view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.storyAngle === true), c));
+  // A Special Attraction (D164 step 5): one lift per card, on its most appealing match with one.
+  const lifted = card.matches.map((m) => hasAttraction(view, m.wrestlers));
+  const appeals = lifted.some(Boolean) ? withAttraction(raw, lifted) : raw;
   return [...appeals].sort((a, b) => b - a).slice(0, ADVERTISED_MATCHES).reduce((a, b) => a + b, 0);
 }
 
@@ -36,6 +40,16 @@ export function cardDrawEstimate(view: BookerView, card: Card, c: Constants): nu
  * show weeks away). 0 for a wrestler the booker doesn't have on his roster.
  */
 export function boutDrawEstimate(view: BookerView, wrestlers: readonly [string, string], label: PositionLabel, hype: number, c: Constants, heat?: number): number {
+  const v = boutAppeal(view, wrestlers, label, hype, c, heat);
+  return hasAttraction(view, wrestlers) ? v * (1 + ATTRACTION_APPEAL) : v;
+}
+
+/** Whether a bout has a Special Attraction the booker can advertise circuit-wide this week (D164 step 5). */
+export function hasAttraction(view: BookerView, wrestlers: readonly string[]): boolean {
+  return view.roster.some((r) => wrestlers.includes(r.id) && r.attraction !== undefined && !r.attraction.market);
+}
+
+function boutAppeal(view: BookerView, wrestlers: readonly [string, string], label: PositionLabel, hype: number, c: Constants, heat?: number): number {
   const byId = new Map(view.roster.map((r) => [r.id, r]));
   const wi = byId.get(wrestlers[0]), wj = byId.get(wrestlers[1]);
   if (!wi || !wj) return 0;

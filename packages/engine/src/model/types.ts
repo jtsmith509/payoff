@@ -6,6 +6,7 @@
  */
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
+import type { Attraction } from '../sim/attraction';
 
 export type Alignment = 'face' | 'heel';
 export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
@@ -138,8 +139,8 @@ export interface WrestlerState {
   readonly pendingRetirement: boolean;
   /** Set by the weekly off-map departure roll (spec §9); takes effect at the start of next week. */
   readonly pendingDeparture: boolean;
-  /** He isn't staying (D157): not renewed, or he jumped for money. He works out this week and leaves at its end. Absent otherwise. */
-  readonly leaving?: 'not_renewed' | 'jumped';
+  /** He isn't staying (D157): not renewed, or he jumped for money; or a Special Attraction's tour is over (D164 step 5). He works out this week and leaves at its end. Absent otherwise. */
+  readonly leaving?: 'not_renewed' | 'jumped' | 'tour_ended';
   /** Economy 1 (D157): consecutive weeks his guarantee has been materially below his worth; absent when not short. */
   readonly weeksShort?: number;
   /** Economy 1 (D157): the share of his Promoter Loyalty lost to underpay, still unfaded; absent when none. */
@@ -154,6 +155,8 @@ export interface WrestlerState {
   readonly recentNights: readonly number[];
   /** His deal (D156, D157): set on every roster wrestler of an economy-1 world, absent everywhere else. */
   readonly deal?: Deal;
+  /** A Special Attraction (D164 step 5): an authored record with its hook, market and appearance window; absent for everyone else. */
+  readonly attraction?: Attraction;
 }
 
 /**

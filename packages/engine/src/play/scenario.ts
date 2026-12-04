@@ -9,6 +9,13 @@ import { generateWorld } from '../gen/world';
 import type { RunIdentity } from '../model/run-identity';
 import type { Economy, World } from '../model/world';
 import { SPECIALIST, makeSpecialist } from '../gen/specialist';
+import { RngStream, seedIndexedStream } from '../core/rng';
+import { characterId } from '../gen/character';
+import { drawName } from '../gen/names';
+import { billedName } from '../gen/ring';
+import { generateProspect } from '../sim/talent';
+import { byKey, employees, ensureRelationships } from '../rel/employment';
+import type { Attraction } from '../sim/attraction';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -36,6 +43,8 @@ export interface ScenarioState {
   readonly opening?: number;
   /** Road's authored specialist (opening 2), by id. */
   readonly specialist?: string;
+  /** Road's touring giant, the Special Attraction (opening 3), by id. */
+  readonly attraction?: string;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -43,11 +52,12 @@ export interface ScenarioState {
 }
 
 /**
- * Road to December's openings (D164): 1 is the territory as the AI left it; 2 adds the authored specialist. A run keeps
- * the opening it started with, so a rebuild sets up the same roster; a new run opens on ROAD_OPENING.
+ * Road to December's openings (D164): 1 is the territory as the AI left it; 2 adds the authored specialist; 3 adds the
+ * touring giant, a Special Attraction. A run keeps the opening it started with, so a rebuild sets up the same roster; a
+ * new run opens on ROAD_OPENING.
  */
-export const ROAD_OPENINGS: readonly number[] = [1, 2];
-export const ROAD_OPENING = 2;
+export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
+export const ROAD_OPENING = 3;
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
 export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number } = {}): { world: World; scenario: ScenarioState } {
@@ -59,12 +69,15 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   // The specialist first, so the office's deals price him as the proven name he is.
   const authored = opening >= 2 ? authorRoadSpecialist(world) : null;
   if (authored) world = authored.world;
+  // The touring giant next (D164 step 5), so the deals see him too.
+  const giant = opening >= 3 ? authorRoadAttraction(world) : null;
+  if (giant) world = giant.world;
   if (world.economy) world = authorRoadDeals(world);
   return {
     world,
     scenario: {
       id: ROAD_TO_DECEMBER.id, seed: identity.seed, startWeek: ROAD_TO_DECEMBER.startWeek, endWeek: ROAD_TO_DECEMBER.endWeek, startCash: world.promotion!.cash,
-      ...(opening >= 2 ? { opening } : {}), ...(authored ? { specialist: authored.id } : {}),
+      ...(opening >= 2 ? { opening } : {}), ...(authored ? { specialist: authored.id } : {}), ...(giant ? { attraction: giant.id } : {}),
     },
   };
 }
@@ -93,6 +106,55 @@ export function authorRoadSpecialist(world: World): { world: World; id: string }
   const w = makeSpecialist(world.wrestlers[id]!, 'storytelling', SPECIALIST.A_MINUS);
   const starPower = Math.max(w.starPower, others[1] ?? others[0] ?? w.starPower);
   return { id, world: Object.freeze({ ...world, wrestlers: Object.freeze({ ...world.wrestlers, [id]: Object.freeze({ ...w, starPower }) }) }) };
+}
+
+/** Road's touring giant's record (D164 step 5): three dates between the takeover and the Classic's last build week. */
+export const ROAD_ATTRACTION: Attraction = Object.freeze({ hook: 'a touring giant on a limited tour of the territory', kind: 'giant', from: 40, to: 49, dates: 3 });
+
+/** The touring giant's Talk (he doesn't cut promos) and his Ring (C: he can work a match, not carry one). */
+const GIANT_TALK = 30;
+const GIANT_RING = 50;
+
+/**
+ * Road to December's touring giant (D164 step 5, opening 3): a Special Attraction from outside the territory, billed as a
+ * giant by his record, not by his height. He's a new man on the roster, made on his own keyed stream (the seed's, never a
+ * game stream), so every seed has him and nothing else in the run moves: a heel with Look A− and Ring held to a weaker
+ * side (C), Talk low, and the Star Power of a proven name (the roster's fourth best, below the protected three). He works
+ * three dates in weeks 40–49 and leaves when his tour is over.
+ */
+export function authorRoadAttraction(world: World): { world: World; id: string } {
+  const promo = world.promotion!;
+  const r = new RngStream(seedIndexedStream(world.identity.seed, 'road_attraction', 0));
+  const id = characterId(world.nextCharacterSeq);
+  const names = new Set([...Object.values(world.characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
+  const name = drawName(r, names);
+  const p = generateProspect({ id, name, source: 'other', week: world.week }, r);
+  const billed = new Set([...Object.values(world.wrestlers).map((x) => x.ringName ?? x.name), ...world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name)]);
+  const ringName = billedName(r, world.identity.seed, name, 'heel', billed).display;
+  const sp = promo.roster.filter((x) => world.wrestlers[x]!.status === 'active').map((x) => world.wrestlers[x]!.starPower).sort((a, b) => b - a);
+  const made = makeSpecialist({ ...p.wrestler, alignment: 'heel', ringName }, 'persona', SPECIALIST.A_MINUS);
+  const talk = made.grades.storytelling;
+  const w = Object.freeze({
+    ...made,
+    grades: Object.freeze({
+      ...made.grades,
+      storytelling: Object.freeze({ value: Math.min(talk.value, GIANT_TALK), floor: Math.min(talk.floor, GIANT_TALK), ceiling: talk.ceiling }),
+      physicality: Object.freeze({ value: GIANT_RING, floor: GIANT_RING - 5, ceiling: Math.max(made.grades.physicality.ceiling, GIANT_RING + 5) }),
+    }),
+    status: 'active' as const,
+    starPower: sp[3] ?? sp.at(-1) ?? 0,
+    attraction: ROAD_ATTRACTION,
+    ...(world.economy ? { deal: dealFor(world.identity.seed, { id, starPower: sp[3] ?? sp.at(-1) ?? 0 }, p.character, marketOf(world, payrollOf(world.economy)), world.week, ROAD_TO_DECEMBER.endWeek + 1, 1, payrollOf(world.economy)) } : {}),
+  });
+  const characters = Object.freeze({ ...world.characters, [id]: Object.freeze(p.character) });
+  const wrestlers = Object.freeze({ ...world.wrestlers, [id]: w });
+  const promotion = Object.freeze({ ...promo, roster: Object.freeze([...promo.roster, id].sort()) });
+  // His relationships with everyone employed, on his own stream (the week's tick only makes them for last week's newcomers).
+  const rels = ensureRelationships(new Map(world.relationships.map((x) => [x.key, x] as const)), employees(promotion), characters, wrestlers, world.week, r, new Set([id]));
+  return {
+    id,
+    world: Object.freeze({ ...world, characters, wrestlers, promotion, relationships: Object.freeze([...rels.values()].sort(byKey)), nextCharacterSeq: world.nextCharacterSeq + 1 }),
+  };
 }
 
 /** The week the authored renewal comes due (D157): mid-run, well clear of the Classic's week. */

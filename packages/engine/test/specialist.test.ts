@@ -62,7 +62,7 @@ describe('the sandbox pool, recipe 4 (D164)', () => {
 
 describe('Road to December\'s opening 2 (D164)', () => {
   const one = startRoadToDecember(id(5), c, { opening: 1 });
-  const two = startRoadToDecember(id(5), c);
+  const two = startRoadToDecember(id(5), c, { opening: 2 });
 
   it('authors one great talker on the roster as it stands: never the champion or the biggest draw', () => {
     expect(one.scenario.opening).toBeUndefined();

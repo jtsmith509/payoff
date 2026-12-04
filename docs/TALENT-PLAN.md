@@ -114,6 +114,8 @@ The first run reproduces the audit's baseline before anything changes.
 
 ## Step 5: the Special Attraction (with D158's Attraction-led philosophy)
 
+*Built in engine 0.28.0 (I199): Road's opening 3 has a touring giant with three dates in weeks 40–49, worth about +10% on the house where he's advertised (+9.9% measured). The lift is show-level, and the booker holds his dates for big shows.*
+
 - **The record.** An optional record on an authored wrestler:
   - the hook, in one line (a true giant, an Olympic champion's debut, a famous visitor's rare tour);
   - where it matters (towns or the circuit);

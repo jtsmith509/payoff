@@ -76,7 +76,13 @@ async function fresh(browser, init, opts = {}) {
   // newcomer. Set after the first load, then reloaded, so no init script touches storage at document start.
   if (!opts.newcomer) {
     const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); return true; } catch { return false; } });
-    if (set) await page.reload();
+    if (set && !opts.opening) await page.reload();
+  }
+  // Checks built on a territory as opening 2 left it (territory 24's long feud to the Classic) start a new Road run there
+  // (the page's development opening, D164 step 5); every other check plays the current opening.
+  if (opts.opening) {
+    await page.evaluate((n) => { try { localStorage.setItem('payoff-opening', String(n)); } catch { /* none */ } }, opts.opening);
+    await page.reload();
   }
   return { ctx, page, errors };
 }
@@ -185,10 +191,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   const server = await serve();
   const browser = await chromium.launch();
 
-  // 1. Territory 2: $3,000 production, then let the office decide every week. One click on Confirm must do it.
+  // 1. Territory 1: $3,000 production, then let the office decide every week. One click on Confirm must do it. (It was
+  // territory 2 until the touring giant joined Road, opening 3; territory 2's blowoff now rates 3.75★, a quarter short.)
   {
     const { ctx, page, errors } = await fresh(browser);
-    await newRun(page);
+    await newRun(page, 1);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     check(/budget/.test(await title(page)), 'week 40 opens with the office and the December budget');
     // D128 H1: the takeover introduces the promotion; the masthead carries its crest and name.
@@ -234,7 +241,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     check(estimateAt51, 'the first campaign showed a week-51 heat estimate (so the next check means something)');
     const verdict = await page.textContent('.verdict').catch(() => '');
-    check(/made it to December/.test(verdict), `territory 2 wins with $3,000 of production (${verdict.trim()})`);
+    check(/made it to December/.test(verdict), `territory 1 wins with $3,000 of production (${verdict.trim()})`);
     check(errors.length === 0, `no page errors (${errors.join('; ')})`);
     // A second campaign in the same tab carries nothing over from the first (I114).
     await page.click('#main-menu');
@@ -406,7 +413,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   {
-    const { ctx, page } = await fresh(browser);
+    const { ctx, page } = await fresh(browser, undefined, { opening: 2 });
     await newRun(page, 24);
     await page.waitForSelector('#desk-title', { timeout: 60000 });
     await playTo(page, 51);
@@ -636,7 +643,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 17. Building a card bout by bout (D122), territory 24's tentpole: The Grim Spectre vs Mike Zeller from Feuds as a
   // 24-minute blowoff main event, lock, a suggested semi-main, lock, then the booker completes the card for approval.
   {
-    const { ctx, page, errors } = await fresh(browser);
+    const { ctx, page, errors } = await fresh(browser, undefined, { opening: 2 });
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
@@ -985,7 +992,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 23. The fifth review (I126). A locked Saturday main event can't be swapped out by an edit to the other card; the
   // preview is the plan that gets submitted, kept fresh as lengths change; over-long typed text doesn't lose the build.
   {
-    const { ctx, page } = await fresh(browser);
+    const { ctx, page } = await fresh(browser, undefined, { opening: 2 });
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
@@ -1375,7 +1382,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   {
-    const { ctx, page, errors } = await fresh(browser);
+    const { ctx, page, errors } = await fresh(browser, undefined, { opening: 2 });
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
@@ -1726,7 +1733,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
   // The first feud call a newcomer meets explains "blowoff" once; Got it puts it away for good.
   {
-    const { ctx, page, errors } = await fresh(browser, () => { try { localStorage.setItem('payoff-guide-done', '1'); } catch { /* none */ } }, { newcomer: true });
+    const { ctx, page, errors } = await fresh(browser, () => { try { localStorage.setItem('payoff-guide-done', '1'); } catch { /* none */ } }, { newcomer: true, opening: 2 });
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#play-ahead summary');
@@ -4719,7 +4726,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 83. Specialists (D164 step 3): a new Road run opens on opening 2, its great talker named in the save and graded
+  // 83. Specialists (D164 step 3): a new Road run opens on the current opening (3 since step 5), its great talker named in the save and graded
   // Talk A on the Roster; a save from before it rebuilds on opening 1, with no specialist, so its decisions replay on the
   // roster they were made on.
   {
@@ -4732,14 +4739,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await runCards(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     // made before opening 2: no opening in its scenario, an older engine
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); delete s.scenario.opening; delete s.scenario.specialist; s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); delete s.scenario.opening; delete s.scenario.specialist; delete s.scenario.attraction; s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
     await page.waitForSelector('#new-game');
     await page.click('#load-game');
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const re = await page.evaluate((who) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening ?? null, specialist: s.scenario.specialist ?? null, week: s.world.week, talk: s.world.wrestlers[who]?.grades.storytelling.value }; }, sc.who);
-    check(sc.opening === 2 && typeof sc.who === 'string' && sc.talk === 83 && re.opening === null && re.specialist === null && re.week === 40 && re.talk < 83 && errors.length === 0,
+    check(sc.opening === 3 && typeof sc.who === 'string' && sc.talk === 83 && re.opening === null && re.specialist === null && re.week === 40 && re.talk < 83 && errors.length === 0,
       `a new Road run opens with its great talker; a save from before rebuilds on opening 1, without him (${JSON.stringify({ sc, re })})`);
     await ctx.close();
   }
@@ -4812,6 +4819,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const heads = await page.$$eval('#fb-opponents thead th', (ths) => ths.map((t) => t.textContent.replace(/[▲▼]/g, '').trim()));
     const opps = await page.$$eval('#fb-opponents tbody tr', (rs) => rs.map((r) => ({ id: r.querySelector('button[id^="fb-opp-"]').id, on: !r.querySelector('button[id^="fb-opp-"]').disabled, stars: /★/.test(r.textContent) })));
     const recs = await page.$$eval('#fb-recs .fb-rec', (rs) => rs.length);
+    // Road's touring giant (D164 step 5) is new to the booker at the takeover: no estimates yet, so no forecast, as for any new signing.
+    const giant = (await saved(page)).scenario.attraction;
     const pick = opps.find((o) => o.on);
     await page.click('#' + pick.id);
     await page.waitForSelector('#fb-preview');
@@ -4821,7 +4830,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#fb-held');
     const heldText = await page.textContent('#fb-held');
     check(roster.length > 8 && asked.length >= 2 && new Set(asked.map((x) => x.tags.join('+'))).size === asked.length && asked.every((x) => x.why.length > 10)
-      && heads.includes('First match') && heads.includes('Heat after') && heads.includes("Booker's read") && opps.length === roster.length - 1 && opps.every((o) => o.stars) && recs >= 1
+      && heads.includes('First match') && heads.includes('Heat after') && heads.includes("Booker's read") && opps.length === roster.length - 1 && opps.every((o) => o.stars || o.id === `fb-opp-${giant}`) && recs >= 1
       && pair.length === 2 && /^The booker's forecast for a first match on this week's loop: .*★ at \d+ minutes/.test(preview.forecast) && /^Booker: /.test(preview.read) && preview.book === "Book at this week's Cards"
       && heldText.includes(pair[0]) && heldText.includes(pair[1]) && /When you settle the Office, the Cards open with it/.test(heldText) && errors.length === 0,
       `Book a feud: the roster, the booker's picks for different reasons, the opponents by his forecast, and the preview held for the Cards (${JSON.stringify({ asked: asked.map((x) => x.tags), heads, n: opps.length, preview })})`);
@@ -4910,6 +4919,61 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && sc && sc.end === other.wk && sc.start === now && (after.plans ?? []).some((x) => x.id === `script-${sc.id}` && x.kind === 'end' && x.until === other.wk)
       && !(await page.$('#feud-booker')) && focus === `plan-wk-${now}` && errors.length === 0,
       `Accept writes the booker's plan for the show chosen, with its End plan, and opens it in the planner (${JSON.stringify({ moved: moved.slice(0, 100), end: sc?.end, focus })})`);
+    await ctx.close();
+  }
+
+  // 87. The Special Attraction (D164 step 5): Road's touring giant. On week 40 (no big show) the booker holds him, and
+  // the loop card says so with his window and dates; swapped onto a bout he carries the Special attraction badge, and the
+  // card's line puts him on the poster with the house he adds. His card bills him as a Giant with his role, his hook and
+  // his dates. On Hard the line has no number.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s0 = await saved(page);
+    const g = s0.scenario.attraction, gName = s0.world.wrestlers[g].ringName;
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#approve-cards');
+    const idle = await page.textContent('#loop-attraction');
+    const badges0 = await page.$$eval('.attraction-badge', (bs) => bs.length);
+    const [opener] = await loopBouts(page);
+    await page.click(`#loop-${opener}-more`);
+    await page.selectOption(`#loop-${opener}-swap0`, g);
+    const on = await page.textContent('#loop-attraction');
+    const badge = await page.$(`#loop-${opener}-attraction`);
+    check(s0.scenario.opening === 3 && typeof g === 'string' && badges0 === 0
+      && idle === `Special attraction ${gName} isn't on this card (weeks 40–49 · 3 of 3 dates left). The booker saves his dates for big shows.`
+      && !!badge && on === `Special attraction: ${gName}, a touring giant on a limited tour of the territory. He's on the poster: about +10% on the house where there's room. This week spends one of his dates (weeks 40–49 · 3 of 3 dates left).` && errors.length === 0,
+      `the booker holds the touring giant on week 40 and the card says so; swapped in, his bout carries the badge and the card puts him on the poster (${JSON.stringify({ idle, on })})`);
+    // his card
+    await page.click('#tab-roster');
+    await page.click(`#roster-board button.name[data-wrestler="${g}"]`);
+    await page.waitForSelector('#file-dialog[open]');
+    const card = await page.evaluate(() => ({ style: document.querySelector('#card-style').textContent, role: document.querySelector('#card-role')?.textContent ?? null, billing: document.querySelector('#card-billing').textContent, att: document.querySelector('#card-attraction')?.textContent ?? '' }));
+    check(/ · GiantSpecial attraction$/.test(card.style) && card.role === 'Special attraction' && /^Billed from [^·]+ · (6′1[01]″|7′[0-4]″) · \d{3} lb$/.test(card.billing)
+      && card.att === 'A touring giant on a limited tour of the territory · weeks 40–49 · 3 of 3 dates left' && errors.length === 0,
+      `his card bills him as a Giant, a special attraction, with his hook, window and dates (${JSON.stringify(card)})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '24');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const g = (await saved(page)).scenario.attraction;
+    await page.click('#confirm-owner');
+    await lineup(page);
+    await page.waitForSelector('#approve-cards');
+    const [opener] = await loopBouts(page);
+    await page.click(`#loop-${opener}-more`);
+    await page.selectOption(`#loop-${opener}-swap0`, g);
+    const on = await page.textContent('#loop-attraction');
+    check(/^Special attraction: .+ He's on the poster, so the house should come up where there's room\./.test(on) && !/%/.test(on) && errors.length === 0,
+      `Hard: the attraction's line has no number (${on})`);
     await ctx.close();
   }
 

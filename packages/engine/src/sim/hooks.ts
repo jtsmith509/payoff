@@ -10,6 +10,7 @@ import { resolveMatchModel } from '../match/resolve';
 import { attendanceModel } from '../econ/attendance-model';
 import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
 import type { BookerView, OwnerView } from '../ai/view';
+import type { Attraction } from './attraction';
 import { greedyBooker, matchValue } from '../ai/booker';
 import { ownerPolicy, renewalPolicy, type OwnerDecisions } from '../ai/owner';
 import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
@@ -59,6 +60,8 @@ export interface FrozenWrestler {
   readonly nightsLast4: number;
   /** What's left of his return's lift after being away (D150), 0–1; absent when none. */
   readonly returnFade?: number;
+  /** A Special Attraction in his window this week (D164 step 5); absent otherwise. */
+  readonly attraction?: Attraction;
 }
 
 /** Values frozen at the start of the week and read by every night (brief §3a). */

@@ -71,6 +71,19 @@ describe('the profile catalog (D164 step 4)', () => {
     expect({ ...road, blurb: null, role: null }).toEqual({ ...p, blurb: null, role: null });
   });
 
+  it('bills a touring giant by his record: Giant, a giant\'s measurements, the attraction\'s label and line (D164 step 5)', () => {
+    for (const { w, x, p } of everyone.slice(0, 8)) {
+      const g = wrestlerProfile(subject(w, x, { role: { kind: 'giant' } }));
+      expect(g.size).toBe('Giant');
+      expect(g.role).toBe('Special attraction');
+      expect(g.heightIn).toBeGreaterThanOrEqual(82);
+      expect(g.heightIn).toBeLessThanOrEqual(88);
+      expect(g.weightLb).toBeGreaterThanOrEqual(330);
+      expect(g.billedFrom).toBe(p.billedFrom); // the same draws, so the rest of his card is his own
+      expect(g.blurb).toHaveLength(2);
+    }
+  });
+
   it('reads the women\'s division in its own words, with no weight class', () => {
     const { w, x } = everyone[0]!;
     const ch = { ...w.characters[x]!, division: 'women' as const };
