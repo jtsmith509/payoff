@@ -303,3 +303,6 @@ The promotion's posters, the audience's arenas and the local paper's photographs
 
 ## 37. Create a Promotion, a second scenario, a small editor (raised 2026-12-03, D153)
 In that order. Create a Promotion: two tested starts (standard and lean), name, initials and a look, the booker's picks or your own draft, difficulty separate. Then a hand-built scenario (a vacant title, a slipping gate, eight weeks to make a headliner), tracking the settings it needed. Then an editor built from them, with checks for an unplayable opening and test play. Every start writes the same versioned record of how the save began, kept in the save.
+
+## 38. Promotion and circuit style (raised 2026-12-04, D158)
+A booking philosophy the booker actually follows (Ring-first, Feud-first, Attraction-led, Balanced; Veteran-led, Mixed, Develop prospects), a touring rhythm for the circuit, and a crowd taste per town (D110's Smart grade first). Planned in `docs/STYLE-PLAN.md`; built after the salary plan's step 3. Its acceptance test and second-scenario step meet item 37's hand-built scenario, and item 16's Mark grade comes after its first Smart towns.

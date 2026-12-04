@@ -442,6 +442,18 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D158. Promotion and circuit style** (the designer, 2026-12-04, after a proposal reviewed against `a423bc9`; the plan is `docs/STYLE-PLAN.md`).
+
+**The problem.** Payoff has promotion identity and a working circuit, but almost no style. Harbor City's written booking identity is text only: changing it changed none of 360 simulated shows. Every promotion books and hires by the same game-wide priorities, and every town answers a finish the same way.
+
+**The designer chose:**
+- *Plan now, build after pay.* The style plan is written now; building starts after the salary plan's step 3, so the two changes to the AI's decisions aren't tuned at the same time.
+- *A booking philosophy of two independent choices:* what you feature, and how you build the roster (Veteran-led, Mixed, Develop prospects; experience by career matches).
+- *All four feature styles,* each with a different job on the card. Ring-first decides the featured match, Feud-first which rivalry gets a promo and another week, Attraction-led who is advertised on a big card. Balanced is today's booker, exactly. Styles are small nudges among close candidates, after legality, locks, protection, titles and stamina, and they never change the random draws.
+- *The first crowd difference is the first piece of D110:* a per-town Smart grade scaling what a finish costs that town's buzz, starting with two Harbor towns. It grows into D110's Mark and Smart grades rather than being replaced.
+- *Harbor City is Feud-first under the new rules,* so its written identity becomes true in play. Legacy worlds and old saves stay Balanced and unchanged.
+- *Versioned like the economy:* a style record only new starts write, absent meaning today's rules byte for byte, and a paired harness (`sim style`) with parity, "style is felt" and D135 gates.
+
 **D157. Salaries after Codex's review** (the designer, 2026-12-03; the revised plan is `docs/SALARY-PLAN.md`).
 
 **Codex's verdict:** build with changes. Personal deals fit, and the nightly split stays central. Codex reproduced the audit exactly, and asked for three things to be settled first: underpay, a failed renewal's week, and the economy on replay.
