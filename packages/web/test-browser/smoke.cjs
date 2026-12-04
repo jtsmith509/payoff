@@ -3012,6 +3012,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // the Books keep a line a year
     await page.click('#tab-books');
     const years = await page.$$eval('#years-table tr', (rs) => rs.slice(1).map((r) => r.firstElementChild.textContent));
+    // the Records over two seasons (D162 part 2): this season's boards, then All Time, each ranked; an entry from a
+    // compacted week still opens its night
+    const boards = () => page.evaluate(() => ({ season: document.querySelector('#records-season')?.textContent ?? null, seasonOn: document.querySelector('#records-season')?.getAttribute('aria-pressed'),
+      allOn: document.querySelector('#records-all')?.getAttribute('aria-pressed'), stars: [...document.querySelectorAll('#rec-matches .rec-value')].map((e) => parseFloat(e.textContent)),
+      crowds: [...document.querySelectorAll('#rec-crowds .rec-value')].map((e) => Number(e.textContent.replace(/,/g, ''))) }));
+    const thisSeason = await boards();
+    await page.click('#records-all');
+    const allTime = await boards();
+    await page.click('#rec-crowd-0-show');
+    await page.waitForSelector('#file-dialog details.night[open]');
+    await page.click('#dialog-close');
+    const desc = (xs) => xs.length > 0 && xs.every((x, k) => k === 0 || xs[k - 1] >= x);
+    check(thisSeason.season === '1953' && thisSeason.seasonOn === 'true' && allTime.allOn === 'true' && [thisSeason.stars, thisSeason.crowds, allTime.stars, allTime.crowds].every(desc)
+      && allTime.stars[0] >= thisSeason.stars[0] && allTime.crowds[0] >= thisSeason.crowds[0],
+      `the Records switch between this season and All Time over two seasons (${JSON.stringify({ thisSeason, allTime })})`);
     await toWeek(page);
     // a fold in a partial year ends the run with the year so far
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.world.promotion.cash = -50000000; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -6008,6 +6023,96 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /welcomes you aboard/.test(letters) && /takes the show off the air/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
       && errors.length === 0,
       `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
+  }
+  // 104. The Records (D162 part 2) and the world cards (D161 second slice). The Records sit in the Books: Best Matches,
+  // Biggest Crowds and Peak Star Power, five each, ranked (a tie shares its rank), with no switch in a one-season run; a
+  // show opens its night in the week's report and closing comes back to it; a name opens the talent file; a building
+  // opens its booking sheet at the report's capacity. The crest opens the promotion's letterhead (1946, its history,
+  // what it's known for); the circuit's itinerary lists the five stops Monday to Friday with their seats; each building's
+  // sheet has its picture, capacity, next show and houses; a night in the week's report opens its building. A sandbox's
+  // letterhead is a company opened that year, with no past.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 46', '#recap');
+    await page.click('#tab-books');
+    const rec = await page.evaluate(() => {
+      const rows = (b) => [...document.querySelectorAll(`#${b} .rec-row`)].map((r) => ({ rank: r.querySelector('.rec-rank').textContent, v: parseFloat(r.querySelector('.rec-value').textContent.replace(/,/g, '')) }));
+      return { m: rows('rec-matches'), c: rows('rec-crowds'), s: rows('rec-stars'), toggle: !!document.querySelector('#records-all'), what: document.querySelector('#rec-crowd-0 .rec-what small')?.textContent ?? '' };
+    });
+    const ordered = (xs) => xs.every((x, k) => k === 0 || (xs[k - 1].v >= x.v && (x.v === xs[k - 1].v) === (x.rank === xs[k - 1].rank)));
+    await page.click('#rec-match-0-show');
+    await page.waitForSelector('#file-dialog');
+    const night = await page.evaluate(() => !!document.querySelector('#file-dialog details.night[open].flash'));
+    await page.click('#dialog-close');
+    await page.waitForTimeout(80);
+    const backTo = await page.evaluate(() => document.activeElement?.id);
+    await page.click('#rec-match-0-a');
+    const talent = await page.textContent('#card-tab');
+    await page.click('#dialog-close');
+    const crowdCap = rec.what.match(/of ([\d,]+)/)?.[1]?.replace(/,/g, '');
+    await page.click('#rec-crowd-0-venue');
+    await page.waitForSelector('#venue-card');
+    const sheetCap = (await page.textContent('#venue-capacity')).replace(/,/g, '');
+    await page.click('#dialog-close');
+    check(rec.m.length === 5 && rec.c.length === 5 && rec.s.length === 5 && [rec.m, rec.c, rec.s].every(ordered) && !rec.toggle
+      && night && backTo === 'rec-match-0-show' && /Talent File/.test(talent) && !!crowdCap && crowdCap === sheetCap && errors.length === 0,
+      `the Records: three boards of five, ranked with shared ties; a show opens its night and comes back; a name opens the talent file; a building its sheet at the report's capacity (${JSON.stringify({ rec, night, backTo, talent, crowdCap, sheetCap, errors })})`);
+    // the world cards
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    const promo = await page.evaluate(() => ({ tab: document.querySelector('#card-tab').textContent, founded: document.querySelector('#promo-founded').textContent, known: document.querySelector('#promo-known-1').textContent,
+      history: document.querySelector('#promo-history').textContent, best: document.querySelector('#promo-best')?.textContent ?? '' }));
+    await page.click('#promo-circuit');
+    await page.waitForSelector('#circuit-card');
+    const route = await page.$$eval('.wc-stop', (ss) => ss.map((s) => [s.querySelector('.wc-day').firstChild.textContent, s.querySelector('.wc-town b').textContent, s.querySelector('.wc-seats').firstChild.textContent]));
+    const towns = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.towns.map((t) => [t.id, t.name, t.capacity]));
+    const sheets = [];
+    for (const [id] of towns) {
+      await page.click(`#circuit-${id}-venue`);
+      await page.waitForSelector('#venue-card');
+      sheets.push(await page.evaluate(() => ({ cap: Number(document.querySelector('#venue-capacity').textContent.replace(/,/g, '')), art: !!document.querySelector('#venue-art svg'), next: document.querySelector('#venue-next-show').textContent,
+        shows: Number(document.querySelector('#venue-shows')?.textContent ?? 0), tab: document.querySelector('#card-tab').textContent })));
+      await page.click('#venue-circuit');
+      await page.waitForSelector('#circuit-card');
+    }
+    await page.click('#dialog-close');
+    await page.waitForTimeout(80);
+    const crestBack = await page.evaluate(() => document.activeElement?.id);
+    // a night in a week's report opens its building
+    await page.click('#tab-books');
+    await page.click('[id^="books-week-"]');
+    await page.waitForSelector('#file-dialog .venue-link');
+    const fromReport = await page.$eval('#file-dialog .venue-link', (e) => e.textContent);
+    await page.click('#file-dialog .venue-link');
+    await page.waitForSelector('#venue-card');
+    const reportSheet = await page.textContent('#dialog-title');
+    await page.click('#dialog-close');
+    const DAYS = ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays'];
+    check(/HCW · Letterhead/.test(promo.tab) && promo.founded === '1946' && /Long-running grudges/.test(promo.known) && /Lamplight Classic/.test(promo.history) && / vs /.test(promo.best)
+      && route.length === 5 && route.every(([d, n, s], k) => d === DAYS[k] && n === towns[k][1] && s === `${towns[k][2].toLocaleString('en-US')} seats`)
+      && sheets.every((x, k) => x.cap === towns[k][2] && x.art && /: (Loop card|Big show|.*Classic)/.test(x.next) && x.shows > 0 && /Booking Sheet/.test(x.tab)) && crestBack === 'mast-crest'
+      && !!fromReport && reportSheet === fromReport && errors.length === 0,
+      `the world cards: the letterhead, the itinerary's five stops, each building's sheet, and a report's night opening its building (${JSON.stringify({ promo, route, sheets, crestBack, fromReport, reportSheet, errors })})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    const card = await page.evaluate(() => ({ founded: document.querySelector('#promo-founded').textContent, history: document.querySelector('#promo-history').textContent, known: document.querySelector('#promo-known-1').textContent, weeks: document.querySelector('#promo-weeks').textContent, records: !!document.querySelector('#promo-records') }));
+    await ctx.close();
+    check(card.founded === '1952' && /opened in 1952/.test(card.history) && !/1946/.test(card.history) && /Nothing yet/.test(card.known) && /Nothing run yet/.test(card.weeks) && !card.records && errors.length === 0,
+      `a sandbox's letterhead is a company opened that year, with no past (${JSON.stringify({ card, errors })})`);
   }
   await browser.close();
   server.close();

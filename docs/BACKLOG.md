@@ -314,12 +314,15 @@ One live decision at the top of the Office (deadline first), names and figures t
 Book a Feud opens on the roster: pick either wrestler, compare opponents the way the card builder does, or Ask the Booker for a few ideas for different reasons. Book the First Match is the primary action; Ask the Booker to Lay It Out and Lay It Out Myself are the full-plan options. Planned in `docs/FEUD-PLAN.md`; built after the salary review's fixes, with the wrestler card (item 41).
 
 ## 41. Cards for wrestlers, the promotion, the circuit and its buildings (raised 2026-12-04, D161)
+- *Status:* built: the wrestler card (I196, I201) and the world cards (I222).
 Click a name to open its card; close it to return exactly where you were. A wrestler's card reads like a program over the office file; the promotion, the circuit and each of the five buildings share the same frame. Planned in `docs/PROFILES-PLAN.md`: the wrestler card with Book a Feud (item 40), the world cards second. Item 36's next venue art and item 38's style meet the circuit and venue cards.
 
 ## 42. Records: the promotion's record book (raised 2026-12-04, D162)
+- *Status:* built (I200, I221): the Records section in the Books, and the paper's New promotion record line.
 A Records section in the Books with This Season and All Time: Best Matches, Biggest Crowds and Peak Star Power, five each, every entry opening what's behind it. Planned in `docs/RECORDS-PLAN.md`: the facts are kept now (I200), and the page comes after items 40 and 41. A first slice of items 32 and 35; its run record is what item 37's start record and any later comparison of runs build on.
 
 ## 43. Office stationery for the other cards (raised 2026-12-04, I201)
+- *Status:* done with the world cards (I222): the letterhead, the itinerary and the booking sheet share the talent file's paper and folder.
 The wrestler card is now a talent file: warm paper (#E8DEC9), near-black ink, a navy folder and an oxblood tab, the display face for names, the body face for fields, the serif for the program's words. Carry the same paper, ink and type to the other cards as they're built (item 41): the promotion's letterhead, the circuit's itinerary, a venue's booking sheet. Try one before redesigning the rest.
 
 ## 44. The Show File's other paper (raised 2026-12-04, I202)

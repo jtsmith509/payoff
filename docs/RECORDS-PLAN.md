@@ -1,6 +1,6 @@
 # Records: the promotion's record book (plan, D162)
 
-**Status (2026-12-04): part 1 built (I200); part 2 planned.** The facts underneath (occurrence keys, IDs kept in the archive, Star Power peaks, the run record) are kept from this version on, in `packages/web/src/records.ts`. The Records page is built after Book a Feud and the cards (D161), when its rows can open them. Page and save work only: no simulation rule or simulated result changes.
+**Status (2026-12-04): built.** Part 1, the facts underneath (occurrence keys, IDs kept in the archive, Star Power peaks, the run record), is kept in `packages/web/src/records.ts` (I200). Part 2, the Records section in the Books with its three boards, the paper's record line and the browser checks, is built (I221), after Book a Feud and the cards, so its rows open them. Page and save work only: no simulation rule or simulated result changes.
 
 **The idea.** A Records section in the Books, with This Season and All Time, worth visiting after the Classic to see whether the main event knocked an old favourite off the board. Each board shows five entries, and each entry opens the match, show or wrestler behind the number.
 
@@ -52,5 +52,5 @@ A promotion record and a competitive score answer different questions: a ten-yea
 ## Build order
 
 1. **Built (I200).** Occurrence keys and IDs in full and archived reports, Star Power sampling and season peaks, the run record, all written at the weekly commit; unit tests for repeats, ties, a cancelled show, compaction and reload, and a same-seed replay as a new run.
-2. After Book a Feud and the cards: the Records section in the Books (This Season and All Time, three boards, links to results, reports and cards), the year review on the same definitions, and the old-save coverage labels.
-3. The morning-after "New promotion record" line, and the browser checks listed under Ready when.
+2. **Built (I221).** After Book a Feud and the cards: the Records section in the Books (This Season and All Time, three boards, links to results, reports and cards), the year review on the same definitions, and the old-save coverage labels.
+3. **Built (I221).** The morning-after "New promotion record" line, and the browser checks listed under Ready when.

@@ -4,11 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, takeProposal, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { calendarWeek, DEFAULT_HOOKS, ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, takeProposal, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { weekReport, type WeekReport } from '../src/report';
-import { archiveWeek, compactReports, packWeek, unpackReports, unpackWeek } from '../src/year';
+import { archiveWeek, compactReports, packWeek, recordWeek, unpackReports, unpackWeek } from '../src/year';
 import { checkSave, saveText } from '../src/save';
-import { allTimePeaks, boutKey, boutsOf, occurrenceOf, RECORD_RULES, runWeek, sampleStars, startRun, validRunRecord, validStarBook } from '../src/records';
+import { allTimePeaks, bestMatches, biggestCrowds, boutKey, boutsOf, newRecords, occurrenceOf, peakStars, RECORD_AFTER, RECORD_RULES, recordSeasons, runWeek, sampleStars, startRun, validRunRecord, validStarBook, type StarBook } from '../src/records';
 
 const C = loadPinnedConstants();
 const ident = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
@@ -127,3 +127,78 @@ describe('the run record', () => {
     expect((bad as { stars?: unknown }).stars).toBeUndefined();
   });
 });
+
+/** A hand-made week: each night [day, town, attendance, capacity, [official, a, b] per bout]. */
+type N = [string, string, number, number, Array<[number | null, string, string]>];
+const wk = (week: number, nights: N[]): WeekReport => ({
+  week, label: `Week ${week}`, cancelled: [], cashBefore: 0, cashAfter: 0, budget: null, folded: false, items: [], feudsEnded: [],
+  nights: nights.map(([day, town, attendance, capacity, bouts]) => ({ day, town, townId: `T-${town}`, kind: day === 'Sat' ? 'big' : 'loop', attendance, capacity, gate: attendance * 100,
+    matches: bouts.map(([official, a, b], k) => ({ slot: `s${k}`, a, b, winner: a, finish: 'clean', minutes: 10, blowoff: false, broken: false, critic: official, official, ids: [`id-${a}`, `id-${b}`] as [string, string] })) })),
+});
+
+describe('the boards (D162 part 2)', () => {
+  // Week 1: the same pairing at 3★ on Monday and Friday; Week 2: a 4★ bout and an unrated one; Week 53: next season.
+  const reports = [
+    wk(1, [['Mon', 'A', 500, 600, [[3, 'Ace', 'Bo'], [2, 'Cy', 'Di']]], ['Fri', 'B', 600, 600, [[3, 'Ace', 'Bo']]]]),
+    wk(2, [['Mon', 'A', 600, 600, [[4, 'Cy', 'Bo'], [null, 'Di', 'Ed']]], ['Sat', 'C', 4000, 4000, [[2.5, 'Ed', 'Ace']]]]),
+    wk(53, [['Mon', 'A', 450, 600, [[3.5, 'Bo', 'Di']]]]),
+  ];
+  it('rank Best Matches by the official rating; the same pairing on two nights is two entries sharing a rank, earliest first', () => {
+    const b = bestMatches(reports);
+    expect(b.map((x) => [x.rank, x.official, x.week, x.day])).toEqual([[1, 4, 2, 'Mon'], [2, 3.5, 53, 'Mon'], [3, 3, 1, 'Mon'], [3, 3, 1, 'Fri'], [5, 2.5, 2, 'Sat']]);
+    expect(b[0]).toMatchObject({ key: boutKey(2, 'Mon', 0), a: 'Cy', b: 'Bo', ids: ['id-Cy', 'id-Bo'], townId: 'T-A', finish: 'clean' });
+    // an unrated bout never qualifies
+    expect(bestMatches(reports, 'all', 99).some((x) => x.a === 'Di' && x.b === 'Ed')).toBe(false);
+  });
+  it('rank Biggest Crowds by paid attendance with capacity beside it, a tie keeping the earlier show first', () => {
+    expect(biggestCrowds(reports).map((x) => [x.rank, x.attendance, x.capacity, x.key])).toEqual([[1, 4000, 4000, '2.Sat'], [2, 600, 600, '1.Fri'], [2, 600, 600, '2.Mon'], [4, 500, 600, '1.Mon'], [5, 450, 600, '53.Mon']]);
+  });
+  it('split This Season from All Time by the calendar year', () => {
+    const season2 = calendarYear(53);
+    expect(calendarYear(1)).not.toBe(season2);
+    expect(bestMatches(reports, { season: season2 }).map((x) => x.week)).toEqual([53]);
+    expect(bestMatches(reports, { season: calendarYear(1) }).map((x) => x.official)).toEqual([4, 3, 3, 2.5, 2]);
+    expect(recordSeasons(reports, undefined)).toEqual([calendarYear(1), season2]);
+  });
+  it('agree with the year review on the season\'s best match and biggest crowd', () => {
+    let f;
+    for (const r of reports.slice(0, 2)) f = recordWeek(f, r);
+    const best = bestMatches(reports, { season: calendarYear(1) })[0]!, crowd = biggestCrowds(reports, { season: calendarYear(1) })[0]!;
+    expect(f!.best).toMatchObject({ week: best.week, a: best.a, b: best.b, official: best.official });
+    expect(f!.crowd).toMatchObject({ week: crowd.week, town: crowd.town, attendance: crowd.attendance });
+  });
+  it('open the same entries after compaction, packing and a reload', () => {
+    const many = [...reports, ...Array.from({ length: 10 }, (_, k) => wk(60 + k, [['Mon', 'A', 300, 600, [[1, 'Ace', 'Cy']]]]))];
+    const back = unpackReports(JSON.parse(saveText({ reports: compactReports(many) } as never)).reports) as WeekReport[];
+    expect(back[0]!.archived).toBe(true);
+    expect(bestMatches(back)).toEqual(bestMatches(many));
+    expect(biggestCrowds(back)).toEqual(biggestCrowds(many));
+  });
+  it('keep a cancelled show off the board, and a result whose IDs weren\'t kept still lists', () => {
+    const cancelled = { ...wk(3, [['Mon', 'A', 0, 600, []]]), cancelled: ['A'] };
+    expect(biggestCrowds([cancelled])).toEqual([]);
+    const old = wk(4, [['Mon', 'A', 300, 600, [[2, 'Ace', 'Bo']]]]);
+    delete (old.nights[0]!.matches[0] as { ids?: unknown }).ids;
+    expect(bestMatches([old])[0]!.ids).toBeUndefined();
+  });
+  it('list Peak Star Power once a wrestler, kept after he leaves, by season or all time', () => {
+    const book: StarBook = { v: 1, since: 0, seasons: {
+      1: { w1: { sp: 60, week: 3, name: 'Ace' }, w2: { sp: 70, week: 5, name: 'Bo' }, w3: { sp: 60, week: 1, name: 'Cy' } },
+      2: { w1: { sp: 80, week: 60, name: 'The Ace' }, w2: { sp: 40, week: 53, name: 'Bo' } } } };
+    expect(peakStars(book).map((x) => [x.rank, x.id, x.sp, x.name])).toEqual([[1, 'w1', 80, 'The Ace'], [2, 'w2', 70, 'Bo'], [3, 'w3', 60, 'Cy']]);
+    expect(peakStars(book, { season: 1 }).map((x) => [x.rank, x.id])).toEqual([[1, 'w2'], [2, 'w3'], [2, 'w1']]);
+    expect(peakStars(book, { season: 7 })).toEqual([]);
+    expect(peakStars(undefined)).toEqual([]);
+  });
+  it('announce a new promotion record only when a week takes first place outright, after the run\'s first weeks', () => {
+    const quiet = Array.from({ length: RECORD_AFTER }, (_, k) => wk(k + 1, [['Mon', 'A', 400, 600, [[2, 'Ace', 'Bo']]]]));
+    expect(newRecords(quiet.slice(0, 2), 2)).toEqual([]);
+    const big = wk(RECORD_AFTER + 1, [['Sat', 'C', 3000, 4000, [[3.75, 'Cy', 'Di']]]]);
+    const set = newRecords([...quiet, big], big.week);
+    expect(set.map((x) => x.board)).toEqual(['match', 'crowd']);
+    expect(set[0]).toMatchObject({ now: { official: 3.75, week: big.week }, was: { official: 2, week: 1 } });
+    const tie = wk(RECORD_AFTER + 2, [['Sat', 'C', 3000, 4000, [[3.75, 'Ed', 'Ace']]]]);
+    expect(newRecords([...quiet, big, tie], tie.week)).toEqual([]);
+  });
+});
+const calendarYear = (week: number) => calendarWeek(week).year;

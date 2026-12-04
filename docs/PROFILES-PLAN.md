@@ -1,6 +1,6 @@
 # Cards: wrestlers, the promotion, the circuit and its buildings (plan, D161)
 
-**Status (2026-12-04): the wrestler card is built (I196)**, from a hand-written phrase catalog, since Road's roster is generated per seed: Road's great talker and the specialists get their own lines. View profile in the draft and Book a Feud's comparison come with that step. The world cards are still planned. The wrestler card is now the promotion's **talent file** (I201): a printed sheet in a navy folder with an oxblood tab, the look the promotion, circuit and venue cards will share (a letterhead, an itinerary, a booking sheet).
+**Status (2026-12-04): the wrestler card is built (I196)**, from a hand-written phrase catalog, since Road's roster is generated per seed: Road's great talker and the specialists get their own lines. View profile in the draft and Book a Feud's comparison come with that step. The wrestler card is the promotion's **talent file** (I201): a printed sheet in a navy folder with an oxblood tab. The world cards are built in the same folder (I222): the promotion's letterhead from the crest, the circuit's itinerary, and a booking sheet for each of the five buildings with its own pixel front.
 
 **Planned before that:** The wrestler card is built as the first step of Book a Feud (`docs/FEUD-PLAN.md`), after the salary review's fixes (D160). The promotion, circuit and venue cards are the second slice. This is page and catalog work. No simulation rule, draft, replay or simulated result changes, and opening a card never draws from a game stream.
 
@@ -52,7 +52,7 @@ Checked against `a6e7607`:
 ## Build order
 
 1. With Book a Feud's step 1: the profile catalog (Road's roster and the curated veterans by hand, the generator for everyone else), the card frame, the wrestler card, and View Profile in the feud builder, the Roster, the draft and results.
-2. The promotion, circuit and venue cards, the five buildings, the sandbox's own company profile, and links from the crest, the calendar and the show report.
+2. **Built (I222).** The promotion, circuit and venue cards, the five buildings, the sandbox's own company profile, and links from the crest, the show report and the Records. (The month-grid calendar is gone; a venue opens from a week's report instead.)
 3. Browser checks: open a wrestler from the feud builder and come back to the same pick, sort and place; an older save; a masked wrestler; a new prospect twice across a reload; a departed wrestler from an old result; Hard showing no hidden scouting; the promotion card in both starts; a venue's capacity against its show report.
 
 ## Not in this plan
