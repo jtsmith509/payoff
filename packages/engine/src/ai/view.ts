@@ -99,6 +99,11 @@ export interface OwnerRosterEntry {
   };
   /** A prospect's ask in an economy-1 world (D157): the deal he would sign for this week. */
   readonly ask?: { readonly guarantee: Cents; readonly points: number };
+  /**
+   * Leaving at the week's end, his deal not renewed (D160): he works this week and is paid for it, but the roster the
+   * owner plans with is next week's. Set only in an economy-1 world.
+   */
+  readonly leaving?: true;
 }
 
 /** What the owner may see when making the week's decisions. */

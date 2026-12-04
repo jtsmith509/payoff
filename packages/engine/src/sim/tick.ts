@@ -372,6 +372,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       ...(x.deal && payroll ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee, weeksShort: x.weeksShort ?? 0 }) } : {}),
       // A prospect's ask (D157): the deal he'd sign for this week, shown before you sign him.
       ...(!x.deal && payroll && characters[id] ? { ask: Object.freeze((({ guarantee, points }) => ({ guarantee, points }))(worthOf(world.identity.seed, x, characters[id]!, market, payroll))) } : {}),
+      ...(payroll && x.pendingDeparture && x.leaving === 'not_renewed' ? { leaving: true as const } : {}),
     });
   };
   const allowance0 = openAllowance(promo0.allowance, cal.week);
@@ -515,13 +516,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
     decideRecovery(p, carried, ownerView);
     decidedAny = true;
   }
-  const ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
+  let ownerViewNow: OwnerView = decidedAny ? Object.freeze({ ...ownerView, roster: Object.freeze(roster.map(ownerEntry)) }) : ownerView;
   // Renewals (D156, D157), economy-1 worlds only: each deal that ends this week, settled before the owner's other
   // decisions and before booking, in deal-key order. He asks for his worth now (it can be less than he has). The owner
   // accepts, counters or lets him go; a counter is taken by one draw keyed by the expiring deal, so the same counter gets
   // the same answer on a reload. Accepted guarantees are committed as they're signed, so the next renewal sees them. A
   // wrestler not renewed works this week on his old deal and leaves at its end; a champion's belt is vacated then. A
   // wrestler suspended or away when his deal ends is asked when he's back.
+  // Each renewal is decided against next week's roster as the batch leaves it (D160): after each one the owner's view is
+  // rebuilt, with the new deal or the wrestler marked leaving, so the next renewal (and the owner's release and hire)
+  // can't count a wrestler already on his way out. No new draws: the estimates are memoized.
   if (payroll) {
     // A heads-up four weeks out (D157): the booker's memo that a deal is ending, and whether he'll want more.
     for (const id of [...roster].sort()) {
@@ -561,6 +565,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         x.leaving = 'not_renewed';
         emit('deal', null, [ownerId, id], { kind: 'not_renewed', how: 'let_go', ...base, holdsTitle: situation.holdsTitle });
       } else throw new DecisionRejected('renewal', key, `tick: an answer to ${id}'s renewal must be accept, counter or let go`);
+      ownerViewNow = Object.freeze({ ...ownerViewNow, roster: Object.freeze(roster.map(ownerEntry)) });
     }
   }
   const decisions = hooks.ownerDecisions({ constants: c, view: ownerViewNow });
