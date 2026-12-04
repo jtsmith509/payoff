@@ -4811,10 +4811,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
     await page.click('#feud-book');
+    await page.waitForSelector('#fb-pairs');
+    // I203: the first screen is every pairing; the booker's picks are badges in it, and Pick wrestlers is the second tab.
+    await page.click('#fb-pairs-chip-new');
+    const asked = await page.$$eval('#fb-pairs tbody tr', (rs) => rs.map((r) => ({ tags: [...r.querySelectorAll('.badge')].map((b) => b.textContent), why: r.querySelector('.fb-read').textContent })).filter((x) => x.tags.length));
+    await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-tab-pick');
     await page.waitForSelector('#fb-roster');
     const roster = await page.$$eval('#fb-roster button[id^="fb-pick-"]', (bs) => bs.map((b) => b.id.slice(8)));
-    await page.click('#fb-ask');
-    const asked = await page.$$eval('#fb-asked .fb-rec', (rs) => rs.map((r) => ({ tags: [...r.querySelectorAll('.badge')].map((b) => b.textContent), why: r.querySelector('.note').textContent })));
     await page.click(`#fb-pick-${roster[0]}`);
     await page.waitForSelector('#fb-pinned');
     const heads = await page.$$eval('#fb-opponents thead th', (ths) => ths.map((t) => t.textContent.replace(/[▲▼]/g, '').trim()));
@@ -4830,9 +4834,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#fb-book-first');
     await page.waitForSelector('#fb-held');
     const heldText = await page.textContent('#fb-held');
-    check(roster.length > 8 && asked.length >= 2 && new Set(asked.map((x) => x.tags.join('+'))).size === asked.length && asked.every((x) => x.why.length > 10)
+    check(roster.length > 8 && asked.length >= 1 && new Set(asked.flatMap((x) => x.tags)).size >= 2 && asked.every((x) => x.why.length > 10)
       && heads.includes('First match') && heads.includes('Heat after') && heads.includes("Booker's read") && opps.length === roster.length - 1 && opps.every((o) => o.stars || o.id === `fb-opp-${giant}`) && recs >= 1
-      && pair.length === 2 && /^The booker's forecast for a first match on this week's loop: .*★ at \d+ minutes/.test(preview.forecast) && /^Booker: /.test(preview.read) && preview.book === "Book at this week's Cards"
+      && pair.length === 2 && /^The booker's forecast for a first match as the main event of this week's loop: .*★ at \d+ minutes/.test(preview.forecast) && /^Booker: /.test(preview.read) && preview.book === "Book at this week's Cards"
       && heldText.includes(pair[0]) && heldText.includes(pair[1]) && /When you settle the Office, the Cards open with it/.test(heldText) && errors.length === 0,
       `Book a feud: the roster, the booker's picks for different reasons, the opponents by his forecast, and the preview held for the Cards (${JSON.stringify({ asked: asked.map((x) => x.tags), heads, n: opps.length, preview })})`);
     await page.click('#tab-week');
@@ -4853,6 +4857,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-feuds');
     await page.click('#feud-book');
+    await page.click('#fb-tab-pick');
     const first = await page.$eval('#fb-roster button[id^="fb-pick-"]', (b) => b.id.slice(8));
     await page.click(`#fb-pick-${first}`);
     await page.waitForSelector('#fb-opponents');
@@ -4886,8 +4891,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const now = before.world.week + 1;
     await page.click('#tab-feuds');
     await page.click('#feud-book');
-    await page.click('#fb-ask');
-    const hot = await page.$$eval('#fb-asked .fb-rec', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-rec-pick-"]').id ?? null);
+    await page.waitForSelector('#fb-pairs');
+    await page.click('#fb-pairs-chip-new');
+    const hot = await page.$$eval('#fb-pairs tbody tr', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-pair-"]').id ?? null);
     await page.click('#' + hot);
     await page.click('#fb-ask-plan');
     await page.waitForSelector('#fb-plan');
@@ -5177,6 +5183,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#file-dialog.show-file[open]');
     const box = await page.$eval('#file-dialog', (d) => { const r = d.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), d.scrollWidth <= d.clientWidth]; });
     check(box[0] === 390 && box[1] === 844 && box[2], `on a phone the Show File fills the screen without a sideways scroll (${box})`);
+    await ctx.close();
+  }
+
+  // 91. Book a Feud's pairings table (I203): a new sandbox with no feuds opens Book a Feud on every complete pairing,
+  // no wrestler picked and nothing asked: searchable by either name, sortable by opening stars and heat, New pairs on,
+  // 25 rows and Show more; the booker's shortcuts sort the same table; any row opens its preview, whose way back goes to
+  // that row. Pick wrestlers is the second tab.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds');
+    await page.click('#feud-book');
+    await page.waitForSelector('#fb-pairs');
+    const read = () => page.evaluate(() => ({
+      tab: document.querySelector('#fb-tab-pairs')?.getAttribute('aria-pressed'), newOn: document.querySelector('#fb-pairs-chip-new')?.getAttribute('aria-pressed'),
+      count: document.querySelector('#fb-pairs-count')?.textContent ?? '', more: document.querySelector('#fb-pairs-more')?.textContent ?? null,
+      heads: [...document.querySelectorAll('#fb-pairs thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
+      rows: [...document.querySelectorAll('#fb-pairs tbody tr')].map((r) => ({ id: r.querySelector('button[id^="fb-pair-"]').id, names: r.querySelector('.fb-pair-cell b').textContent,
+        stars: Number((r.querySelectorAll('td')[2].textContent.match(/([\d.]+)★/) || [])[1] ?? (r.querySelectorAll('td')[2].textContent.match(/^([\d.]+)/) || [])[1] ?? -1),
+        heat: Number((r.querySelectorAll('td')[3].textContent.match(/→ ([\d.]+)/) || [])[1] ?? -1), payoff: r.querySelectorAll('td')[4].textContent, why: r.querySelector('.fb-read').textContent })),
+    }));
+    const first = await read();
+    const total = Number((first.count.match(/(\d+) in all/) || first.count.match(/of (\d+)/) || [])[1]);
+    const desc = (xs) => xs.every((x, k) => k === 0 || xs[k - 1] >= x);
+    await page.click('#fb-pairs-sort-heat');
+    const byHeat = await read();
+    await page.click('#fb-short-best');
+    const byStars = await read();
+    await page.click('#fb-pairs-more');
+    const more = await read();
+    const someone = first.rows[0].names.split(' vs ')[1];
+    await page.fill('#fb-pairs-search', someone);
+    const searched = await read();
+    await page.fill('#fb-pairs-search', '');
+    check(first.tab === 'true' && first.newOn === 'true' && first.rows.length === 25 && total >= 80 && /^Show \d+ more$/.test(first.more ?? '')
+      && first.heads.includes('Pairing') && first.heads.includes('Opening match') && first.heads.includes('Opening heat') && first.heads.includes('Payoff') && first.heads.includes("Booker's read")
+      && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50 && first.rows.every((r) => r.why.length > 10)
+      && searched.rows.length >= 5 && searched.rows.every((r) => r.names.includes(someone)) && errors.length === 0,
+      `a new sandbox opens Book a Feud on every pairing: sortable by stars and heat, New pairs on, 25 rows and Show more, searchable by either name (${JSON.stringify({ count: first.count, more: first.more, heads: first.heads, top: first.rows.slice(0, 2), searched: searched.rows.length })})`);
+    const row = byStars.rows[4];
+    await page.click('#' + row.id);
+    await page.waitForSelector('#fb-preview');
+    const pv = { title: await page.textContent('#fb-preview-title'), focus: await page.evaluate(() => document.activeElement?.id), forecast: await page.textContent('#fb-preview-forecast'), book: !!(await page.$('#fb-book-first')), plan: !!(await page.$('#fb-ask-plan')), mine: !!(await page.$('#fb-lay-out')) };
+    await page.click('#fb-back');
+    await page.waitForSelector('#fb-pairs');
+    const back = await page.evaluate(() => document.activeElement?.id);
+    await page.click('#fb-tab-pick');
+    const pick = !!(await page.$('#fb-roster')) && !(await page.$('#fb-pairs'));
+    check(pv.title === row.names && pv.focus === 'fb-preview-title' && /main event of this week's loop/.test(pv.forecast) && pv.book && pv.plan && pv.mine && back === row.id && pick && errors.length === 0,
+      `any row opens its feud preview with the three ways on; Back goes to that row; Pick wrestlers is the second tab (${JSON.stringify({ pv, back })})`);
     await ctx.close();
   }
 
