@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D164. Talent: specialists, the speaker's promo, ring styles and special attractions** (the designer, 2026-12-04, after an audit of engine 0.25.0's talent; plan in `docs/TALENT-PLAN.md`).
+
+**The finding.** Opening rosters cluster around C: none of 1,120 stock wrestlers, 473 Road wrestlers or either full sandbox pool had a current A-range grade, though ceilings reach A. Entry grades start Talk and Look low, and veterans fast-forward against grade-50 opponents, whose pull holds them down. The match engine already rewards a specialist when one exists. Two gaps: a promo's heat ignores who gives it, and Look has no direct effect on the draw.
+
+**The designer chose:**
+- *Split it in.* The talent harness, the speaker's promo and specialist recipes come first, after calibration round 2. Ring style and billing come with the wrestler card (D160, D161). The Special Attraction comes with D158's Attraction-led philosophy.
+- *Every world.* The promo rule and the attraction's draw effect apply to every world, with an engine version bump; older saves rebuild by replaying their logs. Specialists come in new recipe versions (a new Road opening, a new sandbox pool recipe), so an older save keeps its opening.
+- *An authored floor.* A specialist's dominant grade is set directly with a floor near it; the development formula is unchanged.
+- *Road and the sandbox first.* Road gets one authored specialist and one Special Attraction on a limited tour. The sandbox pool gets zero to two seeded specialists. The stock run is unchanged.
+- Kept: the letter thresholds, the match weights, the weaker-partner weighting and the star curve. No style-against-style bonus table.
+
 **D163. Stale deals: raises mid-term** (the designer, 2026-12-04, after calibration round 2's harness breakdown).
 
 **The finding.** With the Money Man signing fair renewals and Road opening on one stale contract, the pay harness splits the wrestlers paid under their worth: across 40 seeds over five years on personal deals, 11% of wrestler-weeks are below market but not yet sore, and 17.7% are sore, past the eight-week grace and losing loyalty. The cause is the year-long deal: a wrestler's Star Power and the market grow while his guarantee stays put, and nobody can do anything about it until the deal ends.
