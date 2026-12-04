@@ -2172,8 +2172,10 @@ function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, 
  */
 function viewPanel(v: Exclude<View, 'week'>): HTMLElement {
   const title = VIEWS.find((x) => x[0] === v)![1];
-  const body = v === 'feuds' ? [feudPlanner(), feudsFile(), feudsBoard()]
-    : v === 'roster' ? [talentScreen()] : v === 'inbox' ? [inboxFile()] : [booksFile()];
+  // Each part in its own titled box (layout pass), as the Books are.
+  const boxed = (id: string, el: HTMLElement) => h('section', { class: 'book-panel', id }, el);
+  const body = v === 'feuds' ? [boxed('feuds-planner-panel', feudPlanner()), bookPanel('feuds-running', 'feuds', 'Running feuds', feudsFile()), boxed('feuds-board-panel', feudsBoard())]
+    : v === 'roster' ? [boxed('talent-panel', talentScreen())] : v === 'inbox' ? [inboxFile()] : [booksFile()];
   return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
 }
 
@@ -2339,7 +2341,7 @@ function yearPanel(): HTMLElement {
   const g = game!, f = g.year, last = g.reviews?.at(-1);
   const year = calendarWeek(g.world.week + 1).year;
   const row = (k: string, v: string) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v));
-  return h('section', { class: 'panel', id: 'year-so-far' }, h('h3', {}, `Year ${year} so far`),
+  return h('section', { class: 'book-panel', id: 'year-so-far' }, h('h3', { class: 'book-panel-head' }, ic('calendar', 16), `Year ${year} so far`),
     !f ? [h('p', { class: 'note' }, 'The year\'s best match, biggest crowd, feuds, plans and cash fill in as the weeks run; December closes it with a review against the year before.'),
       championLine() ? h('div', { class: 'goals' }, row(titleOf(g.world)!.name, championLine()!)) : null]
       : h('div', { class: 'goals' }, row('Best match', factMatch(f.best)), row('Biggest crowd', factCrowd(f.crowd)), row('Feuds blown off', String(f.blowoffs)), championLine() ? row(titleOf(g.world)!.name, championLine()!) : null, row('Your plans', factPlans(f)), f.payroll ? row('Payroll', `${factPayroll(f.payroll)}; renewals ${factRenewals(f.payroll)}`) : null, row('Cash', factCash(f))),

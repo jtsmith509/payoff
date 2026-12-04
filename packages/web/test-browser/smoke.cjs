@@ -4587,7 +4587,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
 
   // 79. The Books (layout pass): four figures first, then each part in its own titled panel (Money, Crowds, the
   // championship; Past years only once a year has closed), money and crowds in different colours, a loss in red, the
-  // title's rules folded away; on a phone the figures go two across and nothing runs off the side.
+  // title's rules folded away; the Feuds in three boxes (the planner, running feuds, all feuds); on a phone the figures
+  // go two across and nothing runs off the side.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -4607,13 +4608,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const rulesOpen = await page.$eval('#title-rules', (d) => d.open);
     const loss = await page.$$eval('#books-table td.down', (els) => els.map((e) => [e.textContent, getComputedStyle(e).color]));
     const bad = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bad').trim());
+    await page.click('#tab-feuds');
+    const feudBoxes = await page.$$eval('#view-feuds > .book-panel', (els) => els.map((e) => e.id));
+    await page.click('#tab-books');
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .figure-tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
     const ids = panels.map((x) => x[0]).join();
     check(tiles.join('|') === 'Cash|Last week|Year 1\'s gate|Fullest house last week' && ids === 'books-money,books-crowds,books-title'
       && /^MONEY$|^Money$/i.test(panels[0][1]) && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
-      && phone.wide <= 390 && phone.tops[0] === phone.tops[1] && phone.tops[2] === phone.tops[3] && phone.tops[2] > phone.tops[0] && errors.length === 0,
-      `the Books open on four figures, then Money, Crowds and the championship in their own panels, money and crowds apart in colour, the title's rules folded; two figures across on a phone (${JSON.stringify({ tiles, panels, colours, rulesOpen, loss, bad, phone })})`);
+      && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[0] === phone.tops[1] && phone.tops[2] === phone.tops[3] && phone.tops[2] > phone.tops[0] && errors.length === 0,
+      `the Books open on four figures, then Money, Crowds and the championship in their own panels, money and crowds apart in colour, the title's rules folded; two figures across on a phone (${JSON.stringify({ tiles, panels, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
     await ctx.close();
   }
 
