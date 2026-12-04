@@ -3792,3 +3792,15 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The booker's judgment no longer books Road's week 43 with Calder losing the loop main event, and nobody refuses that week. The checks of his refusal now book that main event by hand (The Weasel over Calder by DQ, `bookLoopMain`), and the refusal comes on the same draw as before.
   - Checks that protected Calder in week 40 now protect Otto Rourke, who loses that week's loop main event.
   - Check 93 covers the table at 1280 × 720.
+
+**I206. The booker's hand-off as the routine week's default, and booked kept apart from approved (D166 polish 2).**
+- *The week's two ways.* An ordinary week's desk says them in a line above the card: "Run the booker's card as he booked it, or Book the main event yourself and he fills the other five." Run the booker's card stays the bar's primary; Book the main event sits beside it.
+- *After a lock.* The builder's next step and the bar say what stays the owner's and what the booker fills: "Your main event is locked. The booker fills five bouts." Booker finishes card hands it over; the next slot can still be booked by hand.
+- *Whose a bout is.*
+  - A bout the owner locked in a build is his, even when it matches the booker's proposal (he took the booker's suggestion and locked it).
+  - A bout he chose himself and left unlocked is his pairing, with the booker's details where he left them open.
+  - The booker's suggestion left unlocked, and every bout the booker filled, stay the booker's though they differ from his proposal. The page keeps their bookings (`Save.filled`) and the owner's locked ones (`filled.owned`) for the week, and an edit afterwards makes a bout the owner's.
+  - The hand-off preview uses the same rule.
+- *The review and the paper.* The Ready screen says of each main event "you booked it" or "the booker's, approved". The Courier's Your calls says "Your loop main event: …" for a main event the owner booked, and "You approved the booker's loop main event: …" when he approved the cards himself (Run the booker's card, Run now, Review before running). A delegated or played-ahead week has no approval line.
+- *Saves.* `mine.approved` and `filled` are optional; older saves load without them.
+- *Tests:* browser check 94 (the week's two ways; the locked main event's line in the builder and the bar; the review and the paper for a locked main event, an unlocked suggestion, and the booker's card as it stands).
