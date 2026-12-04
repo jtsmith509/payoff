@@ -797,6 +797,87 @@ export function roadSceneSvg(v: RoadSceneInfo): string {
   return `${s}</svg>`;
 }
 
+/** One side of the marquee's main event: the name as billed, and the name that went up in its place (if it changed). */
+export interface MarqueeSide { was: string; now?: string }
+export interface MarqueeSwapInfo {
+  /** Seeds the brickwork's stars and the crate's letters. */
+  key: string;
+  /** The marquee's top line ("HCW WRESTLING"), and the main event's two sides, left and right of VS. */
+  top: string;
+  left: MarqueeSide;
+  right: MarqueeSide;
+  /** What a screen reader hears. */
+  label: string;
+}
+/**
+ * The marquee substitution (D167 slice 3), a close-up of the Harbor City marquee in pixels (viewBox 150×60): the main
+ * event as it stands after a change of bill, with a ladder against the marquee and the billed name's letters down in a
+ * crate on the sidewalk. Each side of VS is set from the middle outward, so a change on one side never moves the other.
+ * For the reveal, the page animates `mq-old` (the billed letters, coming down), `mq-hand` (an arm with a letter, from
+ * below), `mq-new` (each new letter going up in turn, `--i` its order) and `mq-crate`; the still is the last frame.
+ */
+export function marqueeSwapSvg(v: MarqueeSwapInfo): string {
+  const r = seeded(`marquee:${v.key}`);
+  const W = 150, H = 60;
+  const fit = (t: string) => { let u = t.toUpperCase(); while (u.length && pixelWidth(u) > 55) u = u.slice(0, -1); return u; };
+  let s = `<svg class="venue-scene marquee-swap" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  // the brick front behind the marquee, the sidewalk below
+  s += `<rect width="${W}" height="${H}" fill="${PV.brick}"/>`;
+  for (let y = 3; y < 50; y += 3) {
+    s += `<rect y="${y}" width="${W}" height="1" fill="${PV.mortar}"/>`;
+    for (let x = (y / 3) % 2 ? 2 : 5; x < W; x += 7) s += `<rect x="${x}" y="${y - 2}" width="1" height="2" fill="${PV.mortar}"/>`;
+  }
+  s += `<rect x="58" y="38" width="34" height="12" fill="${PV.lobby}"/><rect x="56" y="38" width="2" height="12" fill="${PV.door}"/><rect x="92" y="38" width="2" height="12" fill="${PV.door}"/>`;
+  s += `<rect y="50" width="${W}" height="8" fill="${PV.walk}"/><rect y="58" width="${W}" height="2" fill="${PV.curb}"/>`;
+  // the marquee: dark frame, cream panel, bulbs on both edges
+  s += `<rect x="8" y="5" width="134" height="31" fill="${PV.marquee}"/><rect x="10" y="7" width="130" height="27" fill="${PV.panel}"/>`;
+  let bulbs = '';
+  for (let x = 9; x < 142; x += 3) bulbs += `<rect x="${x}" y="5" width="1" height="1"/><rect x="${x}" y="35" width="1" height="1"/>`;
+  s += `<g class="mq-bulbs" fill="${PV.bulb}">${bulbs}</g>`;
+  const top = fit(v.top);
+  s += pixelText(top, 10 + Math.floor((130 - pixelWidth(top)) / 2), 11, PV.panelInk);
+  s += `<rect x="20" y="18" width="110" height="1" fill="${PV.panelInk}" opacity=".25"/>`;
+  // the main event: VS in the middle, the left name set right to it, the right name set left from it
+  const line = 23, vsX = 72;
+  s += pixelText('VS', vsX, line, PV.panelInk);
+  const at = (name: string, side: 'left' | 'right') => (side === 'left' ? vsX - 5 - pixelWidth(name) : vsX + 11);
+  let old = '', fresh = '', order = 0, count = 0;
+  const changed: Array<{ side: 'left' | 'right'; was: string }> = [];
+  for (const side of ['left', 'right'] as const) {
+    const m = v[side], was = fit(m.was), now = m.now !== undefined ? fit(m.now) : null;
+    if (now === null) { s += pixelText(was, at(was, side), line, PV.panelInk); continue; }
+    changed.push({ side, was });
+    old += pixelText(was, at(was, side), line, PV.panelInk);
+    const x0 = at(now, side);
+    [...now].forEach((ch, k) => { fresh += `<g class="mq-new" style="--i:${order++}">${pixelText(ch, x0 + 4 * k, line, PV.panelInk)}</g>`; });
+    count = order;
+  }
+  s += `<g class="mq-old" opacity="0">${old}</g><g class="mq-fresh" style="--n:${Math.max(1, count)}">${fresh}</g>`;
+  // a ladder against the marquee on the changed side, and the billed letters down in a crate at its foot
+  const first = changed[0];
+  if (first) {
+    const lx = first.side === 'left' ? 14 : 130;
+    s += `<g fill="${PV.trim}"><rect x="${lx}" y="35" width="1" height="21"/><rect x="${lx + 5}" y="35" width="1" height="21"/>`;
+    for (let y = 38; y < 56; y += 4) s += `<rect x="${lx + 1}" y="${y}" width="4" height="1"/>`;
+    s += `</g>`;
+    const cx = first.side === 'left' ? 24 : 102, letters = [...first.was.replace(/[^A-Z0-9]/g, '')].slice(0, 4);
+    let crate = '';
+    letters.forEach((ch, k) => {
+      const y = 46 + Math.floor(r() * 3);
+      crate += `<rect x="${cx + 2 + k * 6}" y="${y}" width="5" height="7" fill="${PV.panel}"/>` + pixelText(ch, cx + 3 + k * 6, y + 1, PV.panelInk);
+    });
+    crate += `<rect x="${cx}" y="51" width="26" height="6" fill="${PV.door}"/><rect x="${cx}" y="51" width="26" height="1" fill="${PV.glass}"/><rect x="${cx + 3}" y="53" width="20" height="1" fill="${PV.mortar}"/>`;
+    s += `<g class="mq-crate">${crate}</g>`;
+    // the arm that does it, from below the marquee, a blank letter in hand, moving along the name as it goes up
+    // (seen only while it moves; `--w` is how far it travels)
+    const m = v[first.side], now = m.now !== undefined ? fit(m.now) : '';
+    const hx = at(now, first.side), travel = Math.max(0, (now.length - 1) * 4);
+    s += `<g class="mq-hand" opacity="0" style="--w:${travel}px"><rect x="${hx}" y="34" width="4" height="${H - 34}" fill="${PV.coats[3]}"/><rect x="${hx}" y="31" width="4" height="3" fill="${PV.skin}"/>`
+      + `<rect x="${hx - 1}" y="${line + 6}" width="5" height="3" fill="${PV.panel}"/></g>`;
+  }
+  return `${s}</svg>`;
+}
+
 /** The small hall's palette (D154): a cold dusk in steel and slate, one window lit. */
 const SH = {
   sky: ['#26344a', '#2f3f57', '#3b4d66'], star: '#c9d3e6', far: '#1d2735', ground: '#4b5563', road: '#323944', curb: '#6b7480',

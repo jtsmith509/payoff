@@ -21,7 +21,7 @@ import { ideaReason, jobTitle, type IdeaLevel } from './ideas';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import type { Weekday } from '@payoff/engine';
 import { dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
-import { admission, billChanges, billFromReport, billOf, type BillBout, type BillSource, type ShowBill, venueOf } from './bill';
+import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -30,7 +30,7 @@ import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from '
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { arenaInsideSvg, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -2947,13 +2947,14 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
 }
 /**
  * Each picture that reveals itself (D152) does it once: the first time it's drawn, not on every redraw. The arena's
- * interior (D167) is recorded in the save by its night, so a reload or a reopened report shows the still.
+ * interior and the marquee substitution (D167) are recorded in the save by their night, so a reload or a reopened report
+ * shows the still.
  */
 const revealed = new Set<string>();
 function firstReveal(key: string): boolean {
   if (revealed.has(key)) return false;
   revealed.add(key);
-  if (!key.startsWith('inside:') || !game) return true;
+  if (!/^(inside|marquee):/.test(key) || !game) return true;
   if (game.revealed?.includes(key)) return false;
   game.revealed = [...(game.revealed ?? []), key].slice(-REVEALS_KEPT);
   queueMicrotask(() => { if (game) save(); });
@@ -2974,7 +2975,7 @@ function applyMotion(): void { document.documentElement.dataset.motion = motionO
 function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
-const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .marquee-change .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
 try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
 /** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
 const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
@@ -6273,14 +6274,52 @@ function handbillSheet(b: ShowBill): HTMLElement {
     b.bouts.length === 1 ? h('p', { class: 'sf-tba' }, 'Supporting bouts to be announced') : null,
     h('p', { class: 'sf-h-foot' }, `Admission ${admission(b.price)} · Doors ${b.venue.doors} · Card subject to change`));
 }
-/** The change of bill on the night (I202): who came in for whom, by slot. */
-function changeLines(b: ShowBill, r: WeekReport): string[] {
-  return billChanges(b, r).map((x) => {
-    const slot = slotName(b.bouts.findIndex((y) => y.id === x.id), b.bouts.length).toLowerCase();
-    if (!x.now) return `${x.was[0]} vs ${x.was[1]}, the ${slot}, did not take place.`;
-    const gone = x.was.filter((n) => !x.now!.includes(n)), came = x.now.filter((n) => !x.was.includes(n));
-    return gone.length === 1 && came.length === 1 ? `${came[0]} replaced ${gone[0]} in the ${slot}, against ${x.now.find((n) => n !== came[0])}.` : `${x.now[0]} vs ${x.now[1]} in place of ${x.was[0]} vs ${x.was[1]}, the ${slot}.`;
-  });
+/** One change of bill on the night (I202): who came in for whom, by slot. */
+function changeLine(b: ShowBill, x: BillChange): string {
+  const slot = slotName(b.bouts.findIndex((y) => y.id === x.id), b.bouts.length).toLowerCase();
+  if (!x.now) return `${x.was[0]} vs ${x.was[1]}, the ${slot}, did not take place.`;
+  const gone = x.was.filter((n) => !x.now!.includes(n)), came = x.now.filter((n) => !x.was.includes(n));
+  return gone.length === 1 && came.length === 1 ? `${came[0]} replaced ${gone[0]} in the ${slot}, against ${x.now.find((n) => n !== came[0])}.` : `${x.now[0]} vs ${x.now[1]} in place of ${x.was[0]} vs ${x.was[1]}, the ${slot}.`;
+}
+const changeLines = (b: ShowBill, r: WeekReport): string[] => billChanges(b, r).map((x) => changeLine(b, x));
+/**
+ * A substitute in the main event at the home arena (D167 slice 3): the bill as advertised, the change, and each side of
+ * the marquee's VS as billed and as it went up. Only the main event is on the marquee, so only its change is drawn there;
+ * any other change of bill is on the Show File's slip alone.
+ */
+function mainSwap(r: WeekReport): { bill: ShowBill; change: BillChange; left: MarqueeSide; right: MarqueeSide; big: Night } | null {
+  const big = r.nights.find((n) => n.kind !== 'loop');
+  if (!big || big.town !== homeTown() || big.capacity <= 0) return null;
+  const bill = billOfWeek(r.week), main = bill?.bouts[0];
+  if (!bill?.advertised || !main) return null;
+  const change = billChanges(bill, r).find((x) => x.id === main.id && x.now);
+  if (!change?.now) return null;
+  const came = change.now.filter((n) => !change.was.includes(n));
+  let k = 0;
+  const side = (was: string): MarqueeSide => (change.now!.includes(was) || !came[k] ? { was: marqueeName(was) } : { was: marqueeName(was), now: marqueeName(came[k++]!) });
+  const left = side(change.was[0]), right = side(change.was[1]);
+  return left.now !== undefined || right.now !== undefined ? { bill, change, left, right, big } : null;
+}
+/** The marquee after the change, as a picture: revealed once on the results (`still` false), the still everywhere else. */
+function marqueeSwapArt(r: WeekReport, still: boolean, cls = ''): HTMLElement | null {
+  const x = mainSwap(r);
+  if (!x) return null;
+  const anim = !still && firstReveal(`marquee:${r.week}`);
+  const svg = marqueeSwapSvg({ key: `w${r.week}`, top: marqueeLines().top, left: x.left, right: x.right,
+    label: `The ${x.big.town} marquee after a change of bill: ${changeLine(x.bill, x.change)}` });
+  return raw(svg, `venue-pic${cls ? ` ${cls}` : ''}${anim ? ' pv-anim' : ''}`);
+}
+/** On the results of a home Saturday with a substitute in the main event: the name changed on the marquee, once. */
+function marqueeChange(r: WeekReport): HTMLElement | null {
+  const x = mainSwap(r), art = x ? marqueeSwapArt(r, false) : null;
+  if (!x || !art) return null;
+  const title = x.big.kind === 'tentpole' ? classic() : `Saturday in ${x.big.town}`;
+  return h('figure', { class: 'marquee-change', id: 'marquee-change', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+    art,
+    h('figcaption', { class: 'mc-copy' },
+      h('span', { class: 'label' }, `Change of bill · ${title}`),
+      h('b', { id: 'mc-line' }, changeLine(x.bill, x.change)),
+      h('button', { class: 'link', id: 'mc-file', onclick: () => openShow(r.week, 'mc-file') }, ic('ticket', 13), 'Show File: the change of bill')));
 }
 /**
  * The box office's tally for the night (I202): the paid house against the seats, the price and the gate, set against
@@ -6327,15 +6366,20 @@ function showFile(week: number): HTMLElement {
   const night = r?.nights.find((n) => n.kind !== 'loop');
   const changes = r ? changeLines(bill, r) : [];
   const status = !r ? 'Proof: the card as it stands. It goes to the printer when you run the week.'
-    : !bill.advertised ? 'Set from the night\'s card: this week ran before bills were kept.' : 'As advertised.';
+    : !bill.advertised ? 'Set from the night\'s card: this week ran before bills were kept.' : changes.length ? 'As advertised, with a change of bill on the night.' : 'As advertised.';
   const sheetBtn = (k: typeof showSheet, label: string) => h('button', { class: 'tab', id: `sf-${k}-tab`, 'aria-pressed': String(showSheet === k), onclick: () => { showSheet = k; dialogFocus = `sf-${k}-tab`; render(); } }, label);
   return h('div', { class: 'sf' },
     h('header', { class: 'sf-head' },
       h('h2', { id: 'dialog-title', tabindex: -1 }, `${bill.event ?? (bill.kind === 'tentpole' ? 'The Classic' : 'Saturday night')} · ${dateLong(fromIsoDay(bill.date))}`),
       h('p', { class: 'note', id: 'sf-status' }, `${bill.venue.name}, ${bill.town} · ${status}`)),
     h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', 'Wall poster'), sheetBtn('handbill', 'Handbill')),
-    showSheet === 'poster' ? posterSheet(bill) : handbillSheet(bill),
-    changes.length ? h('section', { class: 'sf-changes', id: 'sf-changes', 'aria-labelledby': 'sf-changes-title' }, h('h3', { id: 'sf-changes-title' }, 'Change of bill'), h('ul', { class: 'plain' }, changes.map((x) => h('li', {}, x)))) : null,
+    h('div', { class: `sf-sheet${changes.length ? ' sf-sniped' : ''}` }, showSheet === 'poster' ? posterSheet(bill) : handbillSheet(bill),
+      changes.length ? h('span', { class: 'sf-snipe', 'aria-hidden': 'true' }, 'Change of bill') : null),
+    changes.length ? h('section', { class: 'sf-changes sf-slip', id: 'sf-changes', 'aria-labelledby': 'sf-changes-title' },
+      h('h3', { id: 'sf-changes-title' }, 'Change of bill'),
+      h('p', { class: 'sf-slip-lede' }, 'The management announces these changes to the card as advertised.'),
+      h('ul', { class: 'plain' }, changes.map((x) => h('li', {}, x))),
+      r ? marqueeSwapArt(r, true, 'sf-marquee') : null) : null,
     r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), clipping(r, night)) : null);
 }
 
@@ -6838,7 +6882,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     ((photo) => h('div', { class: `fp-lede${photo ? ' with-photo' : ''}` }, h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))), photo))(big ? courierPhoto(r) : null),
     // The owner's calls on the first screen of the paper (D159): what he decided, and what came of it.
     callLines(r, true),
-    big ? h('p', { class: 'fp-bill' }, h('button', { class: 'link', id: 'results-bill', onclick: () => openShow(r.week, 'results-bill') }, ic('ticket', 13), 'Show File: the bill, the house and the clipping')) : null,
+    big ? h('p', { class: 'fp-bill' }, h('button', { class: 'link', id: 'results-bill', onclick: () => openShow(r.week, 'results-bill') }, ic('ticket', 13), ((bl) => (bl && billChanges(bl, r).length ? 'Show File: the change of bill, the house and the clipping' : 'Show File: the bill, the house and the clipping'))(billOfWeek(r.week)))) : null,
     // The money and the way on sit with the headline, so an ordinary week is read at a glance (Codex R12).
     h('div', { class: 'row fp-money' },
       h('p', { class: 'num results-money', id: 'results-money' }, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`), ` this week · cash ${dollars(r.cashAfter)} · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))}`),
@@ -6879,6 +6923,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
   const memos = mailOf(r).filter((it) => it.channel !== 'sports_page').length;
   // One way on (D146): Continue in the bar, with the Books and the Inbox beside it; the paper keeps its own look.
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
+    marqueeChange(r),
     nightScene(r),
     frontPage(r, null),
     weekReview(r, null, { headline: false }),

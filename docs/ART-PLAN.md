@@ -2,8 +2,8 @@
 
 **Status (2026-12-04):** slice 1, the Harbor City arena's interior crowd reveal, is built (I209), with the reveal
 recorded in the save, the Motion setting and the `?arena` preview. Slice 2's road scene and program page are built
-(I210); its office, paper and Saturday scenes are still to come. The marquee substitution and the title-change photo
-are next.
+(I210); its office, paper and Saturday scenes are still to come. Slice 3's marquee substitution is built, with the
+Show File's Change of Bill slip (I211). The title-change photo is next.
 
 **The idea.** The snow on New Game works because it makes Harbor City feel like somewhere you're about to go. The next
 step is to make the same street, and the same room, look different because of what you did. A sold-out Saturday, a
