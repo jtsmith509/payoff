@@ -3305,3 +3305,29 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Renewals: stock 1,778 accepted, 159 countered and taken, 141 countered and refused, none let go; sandbox 1,805, 146, 147 and 2. About 7% of due deals end with the wrestler leaving.
   - Over five years the same wrestlers' median guarantee went $73 → $116 (stock) and $86 → $141 (sandbox).
 - *For step 3:* stock Prestige in year one is lower under economy 1 (693 against legacy's 753), and refusal payoffs are higher (293 against 142); both are worth watching once underpay moves Promoter Loyalty.
+
+**I186. Salary step 3: pay pressure, calibrated and shown (D156, D157).** The plan's step 3, behind the same option as steps 1 and 2.
+- *The engine (0.25.0):*
+  - A wrestler's shortfall is `u = ln(worth ÷ guarantee)` (0 when he's paid at or over his worth); he is short while `u` is over 0.15. His worth is the deal he'd sign for this week (`worthOf`, the same rule that makes deals).
+  - After more than 8 straight weeks short, Promoter Loyalty is pulled down by `min(0.08, 0.2·u)` a week (`econ.payroll.underpay`). Under economy 1 this replaces the pay-rank term; the legacy term is unchanged.
+  - The loss the pull caused is kept as `payPull`, fading 1% a week like Promoter Loyalty's own reversion. It is what a departure is measured against: what his chance would have been without it.
+  - The bottom-quartile pay flag on the departure draw is off under economy 1: the shortfall now acts through loyalty alone. A departure the shortfall decided (the draw falls under the chance with it, and over the chance without it) is a jump for money (`reason: 'jumped'`). The new office is his tied contact if he has one, otherwise a keyed draw on the deal (`deal_jump`).
+  - The booker's memos (office_memo channel): a heads-up 4 weeks before a deal ends (the terms, and whether he'll want more, the same or less), how each renewal went, and who jumped and where.
+  - The owner's view carries each deal's worth and weeks short, and a prospect's ask.
+  - Legacy worlds and events are byte-for-byte the same as 0.24.0's, so 0.24.0's saves load as they are (`COMPATIBLE_ENGINES` gains '0.24.0').
+- *The strength* was the designer's choice of three (moderate: K 0.2, cap 0.08). At K 0.1 the pull moved loyalty by 1–3 points a year and almost nobody jumped. K 0.4 with a 0.12 cap doubled the jumps (0.21 per 1,000 wrestler-weeks) and changed little else.
+- *The page* (behind `?pay`):
+  - Roster: a Deal column (guarantee, points, the week it ends) with his worth in its title by level: Easy a figure, Normal a range to the nearest $5, Hard the booker's word. An Underpaid mark once he's short, which turns red past the grace period, and an Underpaid filter.
+  - Free agents: an Asks column, what each would sign for.
+  - Inbox: the booker's heads-up, renewal outcomes and jumps, as memos.
+  - Books: a Payroll table (guarantees, payoffs, total, renewals, jumps) for the year so far against last year. The year review and year-so-far rows carry the same, and saves validate it.
+  - Browser check 75 plays Road under `?pay`: the Roster's deals with worth ranges, the week-45 heads-up in the Inbox by week 43, and the Books' payroll; a legacy run shows none of it.
+- *Tests:* `payroll.test.ts` gains the shortfall threshold, the grace and the cap, the jump attribution, a roster paid half its deals (more short weeks, a pull and lower loyalty than a fair one), and a forced jump test (named offices, none of the fields in a legacy world).
+- *The paired harness* (`sim pay`, docs/PAY-REPORT.md), 40 seeds × 5 years. Every gate passes, the new growth gate included:
+  - Exits per 1,000 wrestler-weeks, stock: legacy 4.63 (departed 3.53), economy 1 5.15 (departed 3.02, jumped 0.10, not renewed 1.11). Sandbox: 4.60 against 5.63.
+  - Median tenure of leavers: stock 75 → 52 weeks, sandbox 72 → 55. Economy 1 churns more, mostly through renewals that end, not through jumps.
+  - The top three by Star Power kept through the year: stock 81.4% → 81.3%, sandbox 84.5% → 80.8%.
+  - About 30% of wrestler-weeks are short of worth under economy 1. Most of that is the opening roster's staggered deals and raises that lag a rising worth.
+  - Growth gate: where the loop gate grew at least 10% over five years (32 runs), the same wrestlers' median guarantee rose 1.76× (target ≥ 1.5×); where it didn't (46 runs), 1.45×.
+  - Year one under economy 1 against step 2: stock Prestige 681 (step 2 693, legacy 753); refusal payoffs unchanged at 293.
+- *Left for step 4 and later:* the direct departure multiplier (Left for later in the plan) isn't needed yet; jumps are rare by design and the loyalty pull carries the pressure. The roster-wide median guarantee still falls over five years (67 → 32), as in step 2, because cheap prospects replace leavers.

@@ -8,7 +8,7 @@ import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
 import type { WeekReport } from './report';
-import { packReports, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
+import { packReports, payrollOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
@@ -71,7 +71,7 @@ export interface SaveIdentity {
  * Older engine versions whose saves load unchanged on this build (D135 S1): a version that adds an API without changing
  * what the simulation does keeps them off the rebuild path.
  */
-export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2', '0.20.0', '0.20.1', '0.22.0', '0.23.0']; // 0.24.0 decides renewals under economy 1 and changes no legacy run, and the page made no economy-1 game before it, so 0.23.0's saves load as they are; 0.23.0 adds personal deals (D156), which only a world started with economy 1 has, and changes no legacy run, so 0.22.0's saves load as they are; 0.21.0 keeps bouts within a division and changes no one-division run, so 0.20.1's saves load as they are; a mixed save from before it is restarted from its draft instead (D144); 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143); 0.20.1 bills mixed pools' women differently and changes nothing else, and a mixed save is development-only either way (I168)
+export const COMPATIBLE_ENGINES: readonly string[] = ['0.17.1', '0.18.0', '0.19.0', '0.19.2', '0.20.0', '0.20.1', '0.22.0', '0.23.0', '0.24.0']; // 0.25.0 adds pay pressure under economy 1 and changes no legacy run, so 0.24.0's saves load as they are; economy-1 games before it were development-only (behind ?pay) and load with no weeks short; 0.24.0 decides renewals under economy 1 and changes no legacy run, and the page made no economy-1 game before it, so 0.23.0's saves load as they are; 0.23.0 adds personal deals (D156), which only a world started with economy 1 has, and changes no legacy run, so 0.22.0's saves load as they are; 0.21.0 keeps bouts within a division and changes no one-division run, so 0.20.1's saves load as they are; a mixed save from before it is restarted from its draft instead (D144); 0.18.0 adds the sandbox draft and changes no existing run (D135 S2); 0.19.0 adds the championship, which only new sandbox runs open with (D138); 0.19.1 names the belt by ID and the night's winner in its events, and still reads 0.19.0's belts and bookings (I162); 0.20.0 adds the mixed draft (recipe 3) and changes no existing run, so 0.19.2's saves load as they are (D143); 0.20.1 bills mixed pools' women differently and changes nothing else, and a mixed save is development-only either way (I168)
 const sameEngine = (engine: unknown, id: SaveIdentity) => engine === id.engine || (typeof engine === 'string' && id.compatible.includes(engine));
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -100,6 +100,7 @@ function checkReport(r: unknown, k: number): void {
   const c = r.champ;
   if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
+  if (r.payroll !== undefined && !payrollOk(r.payroll)) throw bad('the payroll');
 }
 
 function checkVerdict(v: unknown): void {

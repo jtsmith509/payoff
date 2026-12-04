@@ -27,7 +27,12 @@ export interface WeekReport {
   title?: string[];
   /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
+  /** Personal deals (D156, D157), an economy-1 week only: the payroll split, and the week's renewals and jumps. */
+  payroll?: WeekPayroll;
 }
+
+/** A week's payroll under personal deals: cents paid in guarantees and in payoffs; renewals by outcome; who jumped (by name). */
+export interface WeekPayroll { guarantees: number; payoffs: number; renewed: number; countered: number; refused: number; letGo: number; jumped: string[] }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
 export interface WeekForecast {
@@ -124,8 +129,17 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
+  // The payroll (D157): the week's books split into guarantees and payoffs, its renewals and anyone who jumped.
+  const rec = after.economy ? after.history.at(-1) : undefined;
+  const how = (h: string) => r.events.filter((e) => e.type === 'deal' && e.payload.how === h).length;
+  const payroll: WeekPayroll | undefined = rec ? {
+    guarantees: rec.guarantees ?? 0, payoffs: Object.values(rec.pay).reduce((a, x) => a + x, 0) - (rec.guarantees ?? 0),
+    renewed: how('accepted'), countered: how('countered'), refused: how('refused'), letGo: how('let_go'),
+    jumped: r.events.filter((e) => e.type === 'departure' && e.payload.reason === 'jumped').map((e) => nameIn(after, e.participants[0]!)),
+  } : undefined;
   return {
     ...(title.length ? { title } : {}),
+    ...(payroll ? { payroll } : {}),
     ...(champ ? { champ } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items, feudsEnded,

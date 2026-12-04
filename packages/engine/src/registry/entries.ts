@@ -15,7 +15,7 @@ import {
   staffEntry,
   travelEntry,
 } from '../econ/settlement';
-import { counterEntry, marketEntry, worthEntry } from '../econ/payroll';
+import { counterEntry, marketEntry, underpayEntry, worthEntry } from '../econ/payroll';
 import { calendarEntry } from '../sim/calendar';
 import { appealEntry, attendanceEntry } from '../econ/draw';
 import { buzzEntry, popularityEntry } from '../econ/town';
@@ -58,7 +58,7 @@ export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEnt
   '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, turnEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,
-    productionEntry, retainerEntry, worthEntry, marketEntry, counterEntry, staffEntry, promotionSpendEntry, overheadEntry, reputationEntry,
+    productionEntry, retainerEntry, worthEntry, marketEntry, counterEntry, underpayEntry, staffEntry, promotionSpendEntry, overheadEntry, reputationEntry,
   ),
   '6 Development & Ratings': group(devEntry, payoffEntry, doBusinessEntry, longevityEntry, injuryEntry, injuryUnavailableEntry, starPowerEntry, loyaltyEntry, prestigeEntry),
   '7 AI Decision Rules': group(ownerPriceEntry, ownerBudgetEntry, ownerEventBudgetEntry, occasionEntry, eventPromotionEntry, eventAdjustEntry, refusalPolicyEntry, recoveryPolicyEntry, bookerFindingEntry, unjustFiringEntry, lockerRoomReadEntry, bookerEntry, cardLegalEntry, showTimeEntry, debutAlignmentEntry),

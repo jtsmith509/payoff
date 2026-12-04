@@ -5,7 +5,7 @@
  * has seen it (`lastReviewedYear`). Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type World } from '@payoff/engine';
-import { nameIn, type MatchLine, type WeekReport } from './report';
+import { nameIn, type MatchLine, type WeekPayroll, type WeekReport } from './report';
 
 /** A match worth remembering: who, the result and its official rating. */
 export interface FactMatch { week: number; a: string; b: string; winner: string | null; finish: string; official: number; blowoff: boolean }
@@ -43,6 +43,8 @@ export interface YearFacts {
    * kept in older saves and not used.
    */
   growthTrue?: Record<string, [number, number]>;
+  /** Personal deals (D157): the year's payroll (cents) and renewals, and who jumped for money; absent under the legacy economy. */
+  payroll?: WeekPayroll & { weeks: number };
 }
 /** A closed year: its facts, with the engine's own annual profit and Prestige when it recorded them. */
 /** The championship at a year's end (D138): its champion (by name; null while vacant), since when, its changes that year, its Prestige. */
@@ -86,6 +88,13 @@ export function recordWeek(facts: YearFacts | undefined, rep: WeekReport): YearF
   f.apart += rep.feudsEnded.filter((e) => e.how === 'apart').length;
   for (const p of rep.plans ?? []) f.plans.push({ week: rep.week, text: p.text, met: p.met });
   if (rep.folded) f.folded = true;
+  if (rep.payroll) {
+    const p = (f.payroll ??= { weeks: 0, guarantees: 0, payoffs: 0, renewed: 0, countered: 0, refused: 0, letGo: 0, jumped: [] });
+    p.weeks += 1;
+    p.guarantees += rep.payroll.guarantees; p.payoffs += rep.payroll.payoffs;
+    p.renewed += rep.payroll.renewed; p.countered += rep.payroll.countered; p.refused += rep.payroll.refused; p.letGo += rep.payroll.letGo;
+    p.jumped.push(...rep.payroll.jumped);
+  }
   return f;
 }
 
@@ -114,6 +123,8 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const matchOk = (m: unknown) => m === null || (isObj(m) && isNum(m.week) && isStr(m.a) && isStr(m.b) && (m.winner === null || isStr(m.winner)) && isStr(m.finish) && isNum(m.official) && typeof m.blowoff === 'boolean');
+/** A week's or a year's payroll, kept only if whole. */
+export const payrollOk = (p: unknown, year = false): boolean => isObj(p) && ['guarantees', 'payoffs', 'renewed', 'countered', 'refused', 'letGo', ...(year ? ['weeks'] : [])].every((k) => isNum(p[k])) && Array.isArray(p.jumped) && p.jumped.every(isStr);
 /** A save's year facts, kept only if whole. */
 export function validFacts(x: unknown): x is YearFacts {
   if (!isObj(x)) return false;
@@ -125,6 +136,7 @@ export function validFacts(x: unknown): x is YearFacts {
   if (x.climb !== undefined && !(isObj(x.climb) && Object.values(x.climb).every(isNum))) return false;
   const pairs = (v: unknown) => v === undefined || (isObj(v) && Object.values(v).every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
   if (!pairs(x.growth) || !pairs(x.growthTrue)) return false;
+  if (x.payroll !== undefined && !payrollOk(x.payroll, true)) return false;
   return Array.isArray(x.plans) && x.plans.every((p) => isObj(p) && isNum(p.week) && isStr(p.text) && typeof p.met === 'boolean');
 }
 const climberOk = (c: unknown) => c === undefined || (isObj(c) && isStr(c.name) && isNum(c.from) && isNum(c.to));
@@ -168,6 +180,7 @@ export interface PackedWeek {
   packed: 1;
   week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean; budget: WeekReport['budget'];
   cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title']; champ?: WeekReport['champ'];
+  payroll?: WeekReport['payroll'];
   names: string[];
   /** [day, town, kind, attendance, capacity, gate, bouts]; each bout [slot, a, b, winner (a name's index or -1), finish, minutes, blowoff, broken, critic, official]. */
   nights: Array<[string, string, string, number, number, number, Array<[string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null]>]>;
@@ -179,14 +192,14 @@ export function packWeek(r: WeekReport): PackedWeek {
     n.matches.map((m) => [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official])]);
   return {
     packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
-    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), names, nights,
+    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), ...(r.payroll ? { payroll: r.payroll } : {}), names, nights,
   };
 }
 export function unpackWeek(p: PackedWeek): ArchivedWeek {
   const nm = (k: number) => { const n = p.names[k]; if (n === undefined) throw new Error('a packed week names someone it doesn\'t list'); return n; };
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
-    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), archived: true,
+    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), archived: true,
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts]) => ({
       day, town, kind, attendance, capacity, gate,
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official]) => ({ slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official })),

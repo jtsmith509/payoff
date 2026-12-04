@@ -90,7 +90,15 @@ export interface OwnerRosterEntry {
   /** The wrestler's division, in a mixed world only (D143); absent is the men's. */
   readonly division?: Division;
   /** His deal, in an economy-1 world (D156): the office's own paper. */
-  readonly deal?: { readonly guarantee: Cents; readonly points: number; readonly endsWeek: number };
+  readonly deal?: {
+    readonly guarantee: Cents; readonly points: number; readonly endsWeek: number;
+    /** His worth's guarantee now, at this week's market (D157): what he'd ask. The page shows it by level. */
+    readonly worth: Cents;
+    /** Weeks running his guarantee has been materially under his worth (D157); 0 when he isn't short. */
+    readonly weeksShort: number;
+  };
+  /** A prospect's ask in an economy-1 world (D157): the deal he would sign for this week. */
+  readonly ask?: { readonly guarantee: Cents; readonly points: number };
 }
 
 /** What the owner may see when making the week's decisions. */

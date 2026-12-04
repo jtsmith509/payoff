@@ -4,7 +4,7 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
-import { counterDraw, counterChance, counterGap, counterProblem, dealFor, marketOf, moodOf, nextSigning, payrollOf, type RenewalAnswer } from '../econ/payroll';
+import { counterDraw, counterChance, counterGap, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { renewalPolicy } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { divisionOf } from '../model/types';
@@ -48,6 +48,8 @@ import { estimateGrades, estimateHeatBase, type BookerPair, type BookerView, typ
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
 export const HISTORY_WEEKS = 8;
+/** The booker's memo that a deal is ending arrives this many weeks before it ends (D157). */
+export const DEAL_HEADS_UP_WEEKS = 4;
 
 /**
  * The weekly tick (brief §3a, with overrides O1–O6). Pure: the input world is
@@ -227,9 +229,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.pendingDeparture = false;
       gone.add(id);
       // Not renewed (D157): he worked out the week he was advertised for, and goes now.
-      const notRenewed = x.leaving === 'not_renewed';
+      // Jumped for money (D157): to the outside office named when he decided.
+      const leaving = x.leaving, office = x.jumpedTo ? world.contacts.find((k) => k.id === x.jumpedTo) : undefined;
       delete x.leaving;
-      emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(notRenewed ? { reason: 'not_renewed' } : {}) });
+      delete x.jumpedTo;
+      emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(leaving ? { reason: leaving } : {}), ...(office ? { officeId: office.id, office: office.office, promoter: office.name } : {}) });
     }
   }
   roster = roster.filter((id) => w(id).status !== 'retired' && w(id).status !== 'departed');
@@ -365,7 +369,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
         book.peek(promo0.staff.booker.id, id, 'face', g.face.value, promo0.staff.booker.grades.talentEvaluation / 100),
         book.peek(promo0.staff.booker.id, id, 'heel', g.heel.value, promo0.staff.booker.grades.talentEvaluation / 100)),
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
-      ...(x.deal ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek }) } : {}),
+      ...(x.deal && payroll ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee, weeksShort: x.weeksShort ?? 0 }) } : {}),
+      // A prospect's ask (D157): the deal he'd sign for this week, shown before you sign him.
+      ...(!x.deal && payroll && characters[id] ? { ask: Object.freeze((({ guarantee, points }) => ({ guarantee, points }))(worthOf(world.identity.seed, x, characters[id]!, market, payroll))) } : {}),
     });
   };
   const allowance0 = openAllowance(promo0.allowance, cal.week);
@@ -517,6 +523,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // wrestler not renewed works this week on his old deal and leaves at its end; a champion's belt is vacated then. A
   // wrestler suspended or away when his deal ends is asked when he's back.
   if (payroll) {
+    // A heads-up four weeks out (D157): the booker's memo that a deal is ending, and whether he'll want more.
+    for (const id of [...roster].sort()) {
+      const x = w(id);
+      if (x.status !== 'active' || !x.deal || x.deal.endsWeek !== cal.week + DEAL_HEADS_UP_WEEKS) continue;
+      const r = worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee / x.deal.guarantee;
+      emit('deal', null, [ownerId, id], { kind: 'ending', key: x.deal.key, wrestlerId: id, endsWeek: x.deal.endsWeek, guarantee: x.deal.guarantee, points: x.deal.points, trend: r > 1.1 ? 'more' : r < 0.9 ? 'less' : 'same' });
+    }
     const due = roster.filter((id) => w(id).status === 'active' && w(id).deal!.endsWeek <= cal.week).sort((a, b) => (w(a).deal!.key < w(b).deal!.key ? -1 : 1));
     let committed = 0;
     for (const id of due) {
@@ -1265,6 +1278,20 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const pay: Record<string, number> = {};
     for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
     const payRank = rankPercentile(roster.map((id) => ({ id, v: pay[id] ?? 0 })));
+    // Underpay (D157), economy-1 worlds only: how far his guarantee is under his worth this week; past the grace period
+    // it pulls his Promoter Loyalty in place of the pay-rank term, and the pay-caused share of the loss is kept (fading
+    // with §6.6's reversion) so a departure can be told apart as a jump for money.
+    const pull: Record<string, number> = {};
+    if (payroll) for (const id of roster) {
+      const x = w(id);
+      if (!x.deal) continue;
+      const u = shortfall(worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee, x.deal.guarantee);
+      const weeksShort = isShort(u, payroll) ? (x.weeksShort ?? 0) + 1 : 0;
+      if (weeksShort) x.weeksShort = weeksShort; else delete x.weeksShort;
+      pull[id] = underpayPull(u, weeksShort, payroll);
+      const kept = (x.payPull ?? 0) * (1 - payroll.UNDERPAY_FADE) + pull[id]!;
+      if (kept > 1e-6) x.payPull = kept; else delete x.payPull;
+    }
     for (const id of roster) {
       const x = w(id);
       const mine = weekMatches.filter((wm) => wm.match.wrestlers.includes(id));
@@ -1275,6 +1302,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         cardPosition: mine.length ? mine.reduce((a, wm) => a + wm.position, 0) / mine.length : null,
         unbooked: !bookedThisWeek.has(id) && !sidelined(x.status),
         ownerLockerRoomLeadership: promo0.staff.owner.grades.lockerRoomLeadership,
+        ...(payroll ? { payPull: pull[id] ?? 0 } : {}),
       }, rng.development.normal());
     }
     // Off-map departures (§9): the unbooked streak, then one `talent` float per roster wrestler [overrides O71, O73].
@@ -1284,8 +1312,21 @@ export function tick(world: World, ctx: TickContext): TickResult {
       if (x.pendingRetirement) continue; // a retiring wrestler takes no departure draw [override O71] (Codex review #7)
       if (x.status === 'away') continue; // working another territory, he comes back when his time is up (D150)
       const u = rng.talent.nextFloat();
-      const p = departureProbability({ promoterLoyalty: x.promoterLoyalty, bottomQuartilePay: payRank[id]! <= 0.25, longUnbooked: x.weeksUnbooked >= 3 }, c);
-      if (u < p) x.pendingDeparture = true;
+      // In an economy-1 world the bottom-quartile flag is gone (D157): pay works through his loyalty alone.
+      const longUnbooked = x.weeksUnbooked >= 3;
+      const p = departureProbability({ promoterLoyalty: x.promoterLoyalty, bottomQuartilePay: !payroll && payRank[id]! <= 0.25, longUnbooked }, c);
+      if (u < p) {
+        x.pendingDeparture = true;
+        // A jump for money only when he'd have stayed without what underpay took from his loyalty.
+        if (payroll && x.payPull && !x.leaving && x.deal) {
+          const without = departureProbability({ promoterLoyalty: Math.min(100, x.promoterLoyalty + x.payPull), bottomQuartilePay: false, longUnbooked }, c);
+          if (jumpedForMoney(u, p, without)) {
+            x.leaving = 'jumped';
+            const office = jumpOffice(contacts, world.identity.seed, id, x.deal.key);
+            if (office) x.jumpedTo = office.id;
+          }
+        }
+      }
     }
     // Star Power decay (§6.5) and the rolling count of nights worked.
     for (const id of roster) {

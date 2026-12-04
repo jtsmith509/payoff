@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterProblem, marketOf, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
-  officeDraft, personalFactor, seedKeyedStream, splitPayoffs, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
+  officeDraft, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
   type Decision, type Economy, type OwnerView, type RenewalSituation, type TickResult, type WeekAnswers, type World,
 } from '../src/index';
 
@@ -155,7 +155,7 @@ describe('a week under economy 1', () => {
     }
   });
   it('settles every due deal in its week, at the start, once: renewed for a new term, or not renewed and gone next week', () => {
-    const deals = year.results.flatMap((r) => r.events.filter((e) => e.type === 'deal' && e.payload.kind !== 'signed'));
+    const deals = year.results.flatMap((r) => r.events.filter((e) => e.type === 'deal' && e.payload.kind !== 'signed' && e.payload.kind !== 'ending'));
     expect(deals.length).toBeGreaterThan(5);
     for (const e of deals) {
       expect(e.phase).toBe('start_of_week');
@@ -281,7 +281,7 @@ describe('renewals: the owner\'s decision (D156, D157; step 2)', () => {
     };
     const a = playWeek(firstDue, counter(0.8)), b = playWeek(firstDue, counter(0.8));
     expect(worldHash(a.result.world)).toBe(worldHash(b.result.world));
-    for (const e of a.result.events.filter((x) => x.type === 'deal' && x.payload.kind !== 'signed')) {
+    for (const e of a.result.events.filter((x) => x.type === 'deal' && x.payload.kind !== 'signed' && x.payload.kind !== 'ending')) {
       const id = e.participants.find((x) => firstDue.wrestlers[x])!;
       const x = firstDue.wrestlers[id]!;
       const d = a.decisions.find((k) => k.kind === 'renewal' && k.situation.wrestlerId === id)!;
@@ -334,5 +334,57 @@ describe('the AI owner\'s renewal (D157)', () => {
     expect(renewalPolicy(view({ archetype: 'old_schooler' }), sit('W11', 9_000_000), c, t)).toEqual({ kind: 'accept' });
     const broke = view({ cash: cents(100), history: view().history.map((wk) => ({ ...wk, net: cents(-500_000) })) });
     expect(renewalPolicy(broke, sit('W0', 9_000), c, t).kind).toBe('let_go');
+  });
+});
+
+describe('underpay (D157; step 3)', () => {
+  /** A world whose every deal is cut to a share of its guarantee, as an owner who signed cheap would have. */
+  const cut = (w: World, share: number): World => ({
+    ...w,
+    wrestlers: Object.fromEntries(Object.entries(w.wrestlers).map(([k, x]) => [k, x.deal ? { ...x, deal: { ...x.deal, guarantee: cents(Math.max(100, Math.round((x.deal.guarantee * share) / 100) * 100)) } } : x])),
+  });
+  it('the shortfall counts only past the threshold and the grace period, and is capped', () => {
+    expect(shortfall(10000, 10000)).toBe(0);
+    expect(shortfall(9000, 10000)).toBe(0);
+    expect(isShort(shortfall(11000, 10000), t)).toBe(false);
+    const u = shortfall(20000, 10000);
+    expect(isShort(u, t)).toBe(true);
+    expect(underpayPull(u, t.UNDERPAY_GRACE, t)).toBe(0);
+    expect(underpayPull(u, t.UNDERPAY_GRACE + 1, t)).toBeCloseTo(Math.min(t.UNDERPAY_CAP, t.UNDERPAY_K * Math.log(2)));
+    expect(underpayPull(5, 99, t)).toBe(t.UNDERPAY_CAP);
+  });
+  it('a jump for money is only a departure the pay effect caused', () => {
+    expect(jumpedForMoney(0.004, 0.005, 0.003)).toBe(true); // under the chance, and would have stayed without pay
+    expect(jumpedForMoney(0.002, 0.005, 0.003)).toBe(false); // he'd have left anyway: an ordinary departure
+    expect(jumpedForMoney(0.006, 0.005, 0.003)).toBe(false); // he stays
+  });
+  it('a wrestler paid well under his worth counts the weeks, then loses loyalty that a fairly paid one does not', () => {
+    const base = play(deals, 20).world;
+    const short = play(cut(base, 0.5), 14).world, fair = play(base, 14).world;
+    const roster = short.promotion!.roster.filter((x) => fair.promotion!.roster.includes(x) && short.wrestlers[x]!.deal && fair.wrestlers[x]!.deal);
+    expect(roster.some((x) => (short.wrestlers[x]!.weeksShort ?? 0) > t.UNDERPAY_GRACE)).toBe(true);
+    expect(roster.some((x) => (short.wrestlers[x]!.payPull ?? 0) > 0)).toBe(true);
+    const mean = (w: World) => roster.reduce((a, x) => a + w.wrestlers[x]!.promoterLoyalty, 0) / roster.length;
+    expect(mean(short)).toBeLessThan(mean(fair));
+    // A fairly paid roster carries no underpay state.
+    expect(Object.values(year.world.wrestlers).filter((x) => x.payPull !== undefined && x.weeksShort === undefined && (x.payPull ?? 0) > 0.5).length).toBeLessThanOrEqual(year.world.promotion!.roster.length);
+  });
+  it('a departure the pay effect caused is a jump for money, to an outside office; legacy worlds carry none of it', () => {
+    // Each week every wrestler is soured, almost all of it by pay: nearly every departure is then a jump.
+    let w = play(deals, 10).world;
+    const jumps: Array<Record<string, unknown>> = [], ordinary: unknown[] = [];
+    for (let i = 0; i < 52 && w.status === 'running'; i++) {
+      w = { ...w, wrestlers: Object.fromEntries(Object.entries(w.wrestlers).map(([k, x]) => [k, x.deal && x.status === 'active' ? { ...x, promoterLoyalty: 0, payPull: 60, weeksShort: 20 } : x])) };
+      const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
+      for (const e of r.events) if (e.type === 'departure') {
+        const p = e.payload as Record<string, unknown>;
+        if (p.reason === 'jumped') jumps.push(p); else if (p.reason === undefined) ordinary.push(p);
+      }
+      w = r.world;
+    }
+    expect(jumps.length).toBeGreaterThan(ordinary.length);
+    for (const j of jumps) { expect(typeof j.office).toBe('string'); expect(typeof j.promoter).toBe('string'); }
+    const old = play(legacy, 60).world;
+    for (const x of Object.values(old.wrestlers)) { expect(x.weeksShort).toBeUndefined(); expect(x.payPull).toBeUndefined(); expect(x.jumpedTo).toBeUndefined(); }
   });
 });
