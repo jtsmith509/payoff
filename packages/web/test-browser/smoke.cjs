@@ -273,9 +273,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 2. Territory 172 folds before the handover: back to the picker with an explanation.
+  // 2. Territory 172 folds before the handover: back to the picker with an explanation. It folds under the legacy pay
+  // (?legacy); under personal deals no territory from 1 to 3,000 folds before the handover (D175), so the check keeps it.
   {
     const { ctx, page } = await fresh(browser);
+    await page.goto(PAGE + '?legacy');
     await newRun(page, 172);
     await page.waitForSelector('#seed-error:not([hidden])', { timeout: 60000 });
     check(/out of business/.test(await page.textContent('#seed-error')), 'a territory that folds before the handover returns to New Game with the reason beside the field');

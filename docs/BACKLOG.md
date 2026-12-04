@@ -348,6 +348,9 @@ The Harbor City arena's interior crowd reveal (light, strong, sold out), then a 
 
 A one-quarter scenario: a territory that has never crowned a champion announces a belt, crowns its first champion, and books the first defense, with a recovery path for a failed crowning. Then Found a Championship in the sandbox. Planned in `docs/CHAMPION-PLAN.md`; built before Wrestling on Channel 6.
 
+## 50. The booker's 101-minute card at the takeover (raised 2026-12-04, found with D175)
+Road to December can't start on territories 975 and 1406, under either pay: in the weeks before the handover the AI booker builds a loop card one minute over the 100-minute show (`C10-L` and `C23-L`), and `validateCards` rejects it, so the page says the territory couldn't be set up. A scan of 1–3,000 found only these two. Find where the booker's length ranges and promo minutes can sum past the show, make it never propose an over-length card, and pin both seeds in a test. An engine change: version, calibration report and save compatibility as usual.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
