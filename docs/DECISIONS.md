@@ -3596,3 +3596,67 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Also in this step:* the planner's week buttons are stacked again. Since the controls pass (D146) the generic button rule had laid their lines out in a row. The booker's read-only weeks share their look.
 - *Tests:* browser check 86: from a Road run, the hottest running feud's plan names the booker's show and why, with the weeks to it, and saves nothing. Moving the payoff says so. Accept writes the plan and its End plan for the show chosen and opens it in the planner, focus on this week. Check 85's Hard part: the booker's plan has no numbers.
 - *Not yet:* the booker's read worded by style in the card builder, and View profile in the draft (PROFILES-PLAN).
+
+**I199. The Special Attraction (D164 step 5, with D158's Attraction-led philosophy).**
+
+- *The designer chose* (2026-12-04):
+  - **The attraction now, the style wording later.** This step builds the Special Attraction. The booker's read worded by ring style waits.
+  - **About +10% on the house** where he's advertised and there's room.
+  - **A few dates in a window**, not a whole run.
+  - **Road's attraction is a touring giant.**
+- *The record* (`sim/attraction.ts`, `Attraction`):
+  - an optional, authored record on a wrestler: the hook in one line, an optional market of towns, an appearance window (`from`–`to`) and an optional number of dates;
+  - it is never inferred from height, nationality or a Look grade.
+- *Outside the window, or with his dates spent, he is closed:*
+  - he isn't on the booker's roster;
+  - a card that names him is refused;
+  - he can't come in as a substitute.
+- *A week he works spends one date.* When the window ends or his dates are spent, he leaves at the week's end (`leaving: 'tour_ended'`). He takes no ordinary departure draw, though the float is still drawn so the stream doesn't move.
+- *The effect is show-level* (`withAttraction`):
+  - while he's in the window and the market, his best bout is always among the three advertised, and the show's advertised appeal rises by `ATTRACTION_APPEAL` (0.125);
+  - demand goes as appeal^0.8, so that is about +10% on the house;
+  - there is one effect per show, so stacking names isn't the answer to every gate;
+  - the match itself resolves as always;
+  - the booker's draw forecast reads the same lift.
+- *Why show-level, not a lift on his match.* A lift on his match's appeal moved the house by only about 2.6%, even at double the appeal. Only part of a show's appeal comes from any one bout, and his bout often wasn't advertised.
+- *The booker* (`heldAttractions`):
+  - **Hold rule:** on a week without a big show, he holds the attraction unless there are no more weeks left in the window than dates. A held wrestler's pairing from last week doesn't run on.
+  - **When he works:**
+    - his pairs' value is lifted by the same factor;
+    - he goes on the card first, against his best-valued opponent (across the alignments if he can);
+    - his bout goes no lower than third from the top.
+  - **He never starts a program:** he's in for only a few dates.
+  - **His opponent is someone not in a feud,** a stale one included, so a touring date never breaks up a story. Anyone will do only if everyone is feuding. The first build took his best-valued opponent instead, and on territory 24 that split the Classic's headline feud on all three of his dates.
+- *Road to December, opening 3* (`authorRoadAttraction`, `ROAD_ATTRACTION`, now `ROAD_OPENING`):
+  - **Who he is:** a new man, made on his own keyed stream (`road_attraction`), so every seed has him and nobody else on the roster changes. He's a heel with Look A−, Ring 50 and Talk 30 at most. His Star Power is the roster's fourth best, below the protected three.
+  - **His record:** "a touring giant on a limited tour of the territory", weeks 40–49, three dates.
+  - **His deal:** under personal deals he has one, priced as the others are.
+  - **The save:** the scenario records `opening: 3` and his id. Older saves keep their own opening.
+  - **His billing:** the profile catalog bills him by his record, not his body: Giant, 6′10″ to 7′4″, at least 330 lb, the role "Special attraction" and his own program lines. The same draws are made either way.
+- *Measured:*
+  - **The talent harness's attraction fixture** (12 seeds × 1 year): every week he works is replayed on the same cards and draws without his record. Over his 36 weeks, attendance on his shows with room rose 9.9% where he was advertised (138 of 141 shows), and 9.7% across all of them. The median week was +9.9%.
+  - **On the AI:** he works weeks 43 and 47 (the October and November big shows) and week 49 on every seed, then leaves.
+  - **Road on the office's proposals** (24 seeds): opening 3 wins 14 of 24, against 13 on opening 2. Goals met: blowoff 14, house 24, cash 23 (opening 2: 13, 23, 23). The median best blowoff is 4★ on both.
+- *On the page:*
+  - his bout carries a **Special attraction** badge;
+  - under the card's crowd forecast, a line puts him on the poster: who he is, about +10% on the house where there's room, and the date this week spends;
+  - in his window but not on the card, the line says so, and that the booker saves his dates for big shows;
+  - a player can still book him on any week while a date is left;
+  - his card shows his hook, his window and his dates left, or that his tour is over;
+  - closed, he's unavailable with the reason (in the territory from week 40, all his dates worked, his tour of the territory finished);
+  - on Hard the line has no number.
+- *Engine 0.28.0.* No stock world carries a record, so the stock run is unchanged.
+- *Tests:*
+  - `test/attraction.test.ts`: the window and the dates; the market; one lift per show on the poster; the booker's view; a sandbox tour (held, worked, departed, the house lifted); opening 3's new man changes nobody else; he works three dates on the AI; his opponent is never feuding;
+  - the profile test bills a giant;
+  - the assist and specialist tests pin opening 2;
+  - browser check 83 expects opening 3;
+  - browser check 87: on week 40 the booker holds him and the card says so; swapped in, his bout carries the badge and the line puts him on the poster; his card bills him as a Giant with his hook and dates; on Hard the line has no number.
+- *The browser checks and the new opening.* He changes how every territory's autumn plays out: he adds per-wrestler draws to the week's streams, so feuds and results diverge even on weeks he's held. On territory 24, the Grim Spectre–Zeller feud, already past its run and kept going only by the fill, is now split for a week three weeks before the Classic. Territory 2's blowoff in check 1 rates 3.75★, a quarter short of the goal.
+  - **The page's development opening:** `?opening=N` or `payoff-opening = N` starts a new Road run on an earlier opening, as `?pay` and `?mixed` do for their rules. A run keeps its own opening either way.
+  - **Pinned to opening 2:** the checks built on territory 24's long feud (7, 17, 23, 31 and 38).
+  - **Moved:** check 1 now plays territory 1, which wins its fixed playthrough on opening 3.
+  - **Everything else:** every other check plays the current opening, as the engine tests do.
+- *Not yet:*
+  - the booker's read worded by style;
+  - repeat-date novelty, which waits for a world where attractions come back.

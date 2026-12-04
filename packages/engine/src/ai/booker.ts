@@ -103,11 +103,15 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   }
 
   // 2. Fill the card: a Special Attraction the booker isn't holding goes on first, against his best-valued opponent
-  // (across the alignments if he can, D164 step 5), so a date he's spending is never left off.
+  // (across the alignments if he can, D164 step 5), so a date he's spending is never left off. His opponent is someone
+  // not in a feud, a stale one included, so a touring date never breaks up a story; anyone, if everyone is feuding.
   const pairs: Array<{ a: string; b: string; program: boolean; blowoff: boolean }> = programs.map((p) => ({ ...p, program: true }));
+  const feuding = new Set([...view.pairs.values()].filter((p) => p.program).flatMap((p) => [p.a, p.b]));
   for (const r of roster) {
     if (!r.attraction || used.has(r.id) || pairs.length >= c.MAX_CARD_MATCHES) continue;
-    const opts = [...candidates(true), ...candidates(false)].filter(([a, b]) => a === r.id || b === r.id);
+    const all = [...candidates(true), ...candidates(false)].filter(([a, b]) => a === r.id || b === r.id);
+    const free = all.filter(([a, b]) => !feuding.has(a === r.id ? b : a));
+    const opts = free.length ? free : all;
     const best = opts.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : 1))[0];
     const opposite = opts.filter(([a, b]) => byId.get(a)!.alignment !== byId.get(b)!.alignment)[0] ?? best;
     if (!opposite) continue;

@@ -164,4 +164,23 @@ describe('Road to December\'s opening 3: the touring giant (D164 step 5)', () =>
     expect(events.find((e) => e.type === 'departure' && e.participants.includes(g))?.payload.reason).toBe('tour_ended');
     expect(w.wrestlers[g]!.status).toBe('departed');
   });
+
+  it('never breaks up a feud for his date: his opponent is someone not feuding (territory 24\'s Classic feud runs on)', () => {
+    const r24 = startRoadToDecember(ident(24), c);
+    const g = r24.scenario.attraction!;
+    const opponents: Array<{ x: string; feuding: boolean }> = [];
+    const hooks: SimHooks = {
+      ...DEFAULT_HOOKS,
+      bookCards: (input) => {
+        const out = DEFAULT_HOOKS.bookCards(input);
+        const feuding = new Set([...input.view.pairs.values()].filter((p) => p.program).flatMap((p) => [p.a, p.b]));
+        for (const card of [out.loop, out.big]) for (const m of card?.matches ?? []) if (m.wrestlers.includes(g)) for (const x of m.wrestlers) if (x !== g) opponents.push({ x, feuding: feuding.has(x) });
+        return out;
+      },
+    };
+    let w = r24.world;
+    while (w.week < r24.scenario.endWeek && w.status === 'running') w = tick(w, { constants: c, hooks }).world;
+    expect(opponents.length).toBeGreaterThan(0);
+    expect(opponents.filter((o) => o.feuding)).toEqual([]);
+  });
 });

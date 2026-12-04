@@ -12,6 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
+  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
@@ -41,6 +42,17 @@ const MIXED_DEV = (() => {
  */
 const PAY_DEV = (() => {
   try { return new URLSearchParams(location.search).has('pay') || localStorage.getItem('payoff-dev') === 'pay'; } catch { return false; }
+})();
+/**
+ * Road's opening for a new run, for development and review (D164): `?opening=N` or `payoff-opening = N` starts a new
+ * Road run on an earlier opening (the browser checks built on opening 2's territories use it). Otherwise a new run opens
+ * on ROAD_OPENING. A run keeps its own opening either way.
+ */
+const OPENING_DEV = (() => {
+  try {
+    const v = Number(new URLSearchParams(location.search).get('opening') ?? localStorage.getItem('payoff-opening'));
+    return ROAD_OPENINGS.includes(v) ? v : null;
+  } catch { return null; }
 })();
 const CONSTANTS_HASH = constantsHash(C);
 /** The copyright holder, as in LICENSE (I146). */
@@ -969,7 +981,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null): voi
   setTimeout(() => {
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, economy ? { economy } : {});
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -3582,14 +3594,44 @@ function planCtx(): PlanContext {
     minWeeks: C.BLOWOFF_MIN_WEEKS,
   };
 }
+/** The house a Special Attraction adds where there's room (D164 step 5): demand goes as appeal^0.8. */
+const ATTRACTION_PCT = Math.round((Math.pow(1 + ATTRACTION_APPEAL, 0.8) - 1) * 100);
+/** A wrestler's Special Attraction record (D164 step 5), a public fact; null for everyone else. */
+const attractionOf = (id: string): Attraction | null => game?.world.wrestlers[id]?.attraction ?? null;
+/** "weeks 40–49 · 2 of 3 dates left" as it stands in `week`. */
+function attractionDates(a: Attraction, week: number): string {
+  const left = attractionDatesLeft(a, week);
+  return `weeks ${a.from}–${a.to}${a.dates !== undefined && left !== null ? ` · ${left} of ${a.dates} date${a.dates === 1 ? '' : 's'} left` : ''}`;
+}
+/** Whether a bout has a Special Attraction who can work this week. */
+const boutAttraction = (m: Pick<MatchBooking, 'wrestlers'>, week: number): string | null => m.wrestlers.find((x) => { const a = attractionOf(x); return a !== null && attractionOpen(a, week); }) ?? null;
+/**
+ * The card's attraction line (D164 step 5): who's on the poster and what he should add, or, in his window with dates
+ * left, that he isn't on this card. Empty when the territory has none this week.
+ */
+function attractionLine(card: Card, week: number): string {
+  const on = card.matches.map((m) => boutAttraction(m, week)).find((x) => x !== null);
+  if (on) {
+    const a = attractionOf(on)!;
+    const lift = blind() ? `${pro(on).He}'s on the poster, so the house should come up where there's room.` : `${pro(on).He}'s on the poster: about +${ATTRACTION_PCT}% on the house where there's room.`;
+    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
+  }
+  const roster = game?.world.promotion?.roster ?? [];
+  const idle = roster.find((x) => { const a = attractionOf(x); return a !== null && game!.world.wrestlers[x]!.status === 'active' && attractionOpen(a, week); });
+  if (!idle) return '';
+  const a = attractionOf(idle)!;
+  return `Special attraction ${nameOf(idle)} isn't on this card (${attractionDates(a, week)}). The booker saves ${pro(idle).his} dates for big shows.`;
+}
 /**
  * Why a wrestler can't work this week, as the office knows it (Codex R10): gone from the promotion (and how), leaving
  * this week, suspended, or not fit to work. Null when he can work.
  */
 function unavailableWhy(id: string, available: ReadonlySet<string>): string | null {
   const w = game!.world, x = w.wrestlers[id];
-  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : 'has left the promotion';
+  if (!x || !(w.promotion?.roster ?? []).includes(id)) return x?.status === 'retired' ? 'has retired' : x?.status === 'released' ? 'was released' : x?.attraction ? 'has finished his tour of the territory' : 'has left the promotion';
   const week = w.week + 1, ov = lastOwnerView && lastOwnerView.calendar.week === week ? lastOwnerView : null;
+  // A Special Attraction outside his window, or with his dates spent (D164 step 5).
+  if (x.attraction && !attractionOpen(x.attraction, week)) return week < x.attraction.from ? `is a special attraction, in the territory from week ${x.attraction.from}` : 'has worked all his dates';
   if (ov && !ov.roster.some((r) => r.id === id)) return 'is leaving the promotion this week';
   if (game!.answers.owner?.release === id) return 'is being released this week';
   if (x.status === 'suspended' || ov?.roster.find((r) => r.id === id)?.status === 'suspended') return 'is suspended';
@@ -4654,6 +4696,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     });
     const el = document.getElementById(`${which}-forecast`);
     if (el) el.textContent = cardForecast(which);
+    const att = document.getElementById(`${which}-attraction`);
+    if (att) att.textContent = attractionLine(cardOf(which), d.view.calendar.week);
     // The crowd this loop card should draw, live as it's edited (D125 E2 card level).
     const crowd = which === 'loop' ? document.getElementById('loop-crowd') : null;
     if (crowd) crowd.textContent = cardCrowdLine(d, cardOf('loop'));
@@ -4775,6 +4819,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
           h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
           h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)), which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null,
+          h('p', { id: `${which}-attraction`, class: 'note attraction-line' }, attractionLine(cardOf(which), d.view.calendar.week)),
           promosLine(which))),
       h('div', { class: `lineup${big ? '' : ' loop'}` },
         h('div', { class: 'lineup-head', 'aria-hidden': 'true' }, ['Slot', 'Matchup', 'Winner', 'Finish', 'Min', big ? 'Blowoff' : null, ''].filter((x) => x !== null).map((x) => h('span', {}, x))),
@@ -4795,6 +4840,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('div', { class: 'c-match' }, h('div', { class: 'versus' }, pairFaces(a, b), who(a), h('em', {}, 'vs'), who(b)),
               belt && carriesTitle(m, belt) ? h('span', { class: 'badge title-badge', id: id('title-badge') }, ic('trophy', 12), belt.holder === null ? `For the vacant ${belt.name}` : `${nameOf(belt.holder)} defends the ${belt.name}`) : null,
               belt && carriesTitle(m, belt) && m.finish === 'dq' ? h('span', { class: 'note', id: id('title-dq') }, belt.holder === null ? ' A DQ leaves the title vacant.' : ' A DQ keeps the title with the champion.') : null,
+              boutAttraction(m, game!.world.week + 1) ? h('span', { class: 'badge attraction-badge', id: id('attraction'), title: attractionOf(boutAttraction(m, game!.world.week + 1)!)!.hook }, ic('star', 12), 'Special attraction') : null,
               h('div', { class: 'meta', id: id('fc') }, boutMeta(which, i))),
             h('div', { class: 'c-win' }, h('label', { class: 'cell-label', for: id('winner') }, 'Winner'),
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
@@ -5511,7 +5557,8 @@ function wrestlerFile(id: string): HTMLElement {
     h('div', { class: 'file-head wcard-head' }, face(id, 88), h('div', { class: 'stack', style: 'gap: 3px' },
       h('h3', { id: 'dialog-title', class: 'wcard-name' }, name),
       pf ? h('p', { class: 'wcard-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'badge', id: 'card-role' }, pf.role) : null) : null,
-      pf ? h('p', { class: 'note', id: 'card-billing' }, billingLine(pf)) : null)),
+      pf ? h('p', { class: 'note', id: 'card-billing' }, billingLine(pf)) : null,
+      ((a) => (a ? h('p', { class: 'note', id: 'card-attraction' }, `${Cap(a.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `his tour is over (weeks ${a.from}–${a.to})` : attractionDates(a, Math.max(g.world.week + 1, a.from))}`) : null))(attractionOf(id)))),
     pf ? h('section', { class: 'wcard-program', id: 'card-program', 'aria-label': 'From the program' }, h('span', { class: 'label' }, 'From the program'), h('p', {}, pf.blurb.join(' '))) : null,
     h('span', { class: 'label', id: 'card-file' }, 'The office\'s file'),
     r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
