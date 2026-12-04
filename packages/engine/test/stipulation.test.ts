@@ -121,14 +121,14 @@ describe('refusals', () => {
   });
 });
 
-/** Hooks that put a stipulation on every big card: loser leaves town on its blowoff (when it's legal), a cage on its main event, and a draw on a long loop main event. */
+/** Hooks that put a stipulation on every big card: loser leaves town on its blowoff (when it's legal), a cage on its main event, and a draw on the loop main event, run to the time limit. */
 const stipHooks: SimHooks = {
   ...DEFAULT_HOOKS,
   bookCards: (input) => {
     const p = DEFAULT_HOOKS.bookCards(input);
     const holder = input.view.title?.holder ?? null;
     const loopMain = p.loop.matches.length - 1;
-    const loop = { ...p.loop, matches: p.loop.matches.map((m, k): MatchBooking => (k === loopMain && m.minutes >= DRAW_MIN_MINUTES && !m.title ? { ...m, finish: 'draw' } : m)) };
+    const loop = { ...p.loop, matches: p.loop.matches.map((m, k): MatchBooking => (k === loopMain && !m.title ? { ...m, minutes: Math.max(m.minutes, DRAW_MIN_MINUTES), finish: 'draw' } : m)) };
     if (!p.big) return { loop };
     const main = p.big.matches.length - 1;
     const big = {

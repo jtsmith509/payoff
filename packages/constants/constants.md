@@ -6,7 +6,7 @@ Every tunable number in the simulation lives in `constants.json`; this file docu
 `[CAL]` marks a calibration placeholder (Formula Spec, front matter). Ranges are enforced at startup.
 A section in the form `6.4 (O3)` means an override in `design/m1a-overrides.md` sets or changes the constant.
 
-Constants hash: `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e37117`
+Constants hash: `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`
 
 | Key | Value | Spec § | CAL | Valid range | Description |
 |---|---|---|---|---|---|
@@ -44,6 +44,7 @@ Constants hash: `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e3711
 | `PROMO_VALUE` | 5.39 | 4.5 | [CAL] | [0, 1000] | Value to the announcer of selling the promotion in one phase (gain_sell = 0.2 × PROMO_VALUE) [derived, D13]. |
 | `QUALITY_SCALE` | 141.5 | 4.5 | [CAL] | [0, 100000] | Weight the announcer puts on the match-quality gain of calling a phase [derived, D13]. |
 | `HEAT_MULT_EXP` | 0.41 | 4.6 | [CAL] | [0, 5] | Exponent turning Heat into the match-quality multiplier (Heat ^ exp). |
+| `LENGTH_RULE` | 1 | 4.6 |  | [0, 1] integer | How a bout's length is judged (D165 step 3): 0, the slot's ideal length (the ladder, opener 8 to main 20 minutes); 1, the pair's range (from their storytelling, persona and pace, with a pull toward the slot), the default since 0.29.0 after measurement against the ladder (docs/BOOKER-REPORT.md). |
 | `TURN_COOLDOWN_WEEKS` | 13 | 4.6 (O108) |  | [1, 520] integer | Weeks after a turn before the owner may turn the same wrestler again. |
 | `TURN_RAMP_WEEKS` | 4 | 4.6 (O108) |  | [1, 52] integer | Weeks after a turn until a wrestler works his new side at his full skill for it. |
 | `TURN_START_SHARE` | 0.7 | 4.6 (O108) |  | [0, 1] | A wrestler turned by the owner works his new side at this share of his skill for it in the turn's first week, rising to full over TURN_RAMP_WEEKS while crowds come round. |

@@ -98,7 +98,9 @@ describe('the scenario registry and the calendar dates', () => {
 
 describe('the save identity (D135 S1)', () => {
   const fixture = (): Record<string, unknown> => JSON.parse(readFileSync(new URL('./fixtures/road-0.17.1-half-card.json', import.meta.url), 'utf8'));
-  const id = (engine: string, compatible: string[] = []) => ({ engine, compatible, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
+  /** The rules the fixture was made under (constants unchanged from 0.17.1 until LENGTH_RULE in 0.29.0), for the checks of engine compatibility alone. */
+  const FIXTURE_RULES = (fixture().world as { identity: { constantsHash: string } }).identity.constantsHash;
+  const id = (engine: string, compatible: string[] = []) => ({ engine, compatible, constantsHash: FIXTURE_RULES, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
 
   it('loads a real 0.17.1 Road to December save, with its card half built, unchanged', () => {
     const raw = fixture();
@@ -119,12 +121,17 @@ describe('the save identity (D135 S1)', () => {
     expect(saveInfo(raw, id('0.18.0', ['0.17.1']), when).status).toBe('ok');
     expect(checkSave(raw, id('0.18.0'))).toMatch(/older version/);
   });
-  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the speaker's promo changed every run (D164)`, () => {
+  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the booker's judgment and the length range changed every run (D165)`, () => {
     const raw = fixture();
     const live = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
-    expect(COMPATIBLE_ENGINES).toEqual(['0.26.0']);
+    expect(COMPATIBLE_ENGINES).toEqual([]);
     expect(saveInfo(raw, live, when).status).toBe('rebuild');
     expect(checkSave(raw, live)).toMatch(/older version/);
+    // Its engine declared compatible, the constants still differ (LENGTH_RULE): it rebuilds all the same.
+    expect(constantsHash(C)).not.toBe(FIXTURE_RULES);
+    const compatible = { ...live, compatible: ['0.17.1'] };
+    expect(checkSave(raw, compatible)).toMatch(/different rules/);
+    expect(saveInfo(raw, compatible, when).status).toBe('rebuild');
   });
   it('turns away a scenario this build doesn\'t know', () => {
     const raw = fixture();
@@ -209,7 +216,7 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
     const long = { ...raw, reports: [a, a, ...raw.reports] } as Save;
     const text = saveText(long);
     expect(text).toContain('"packed":1');
-    const back = checkSave(JSON.parse(text), { engine: raw.engine, compatible: [], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
+    const back = checkSave(JSON.parse(text), { engine: raw.engine, compatible: [], constantsHash: raw.world.identity.constantsHash, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() });
     if (typeof back === 'string') throw new Error(back);
     expect(back.reports.slice(0, 2)).toEqual([a, a]);
   });

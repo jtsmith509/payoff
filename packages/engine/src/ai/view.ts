@@ -4,7 +4,7 @@ import { calendarWeek } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
 import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
-import { divisionOf, type Alignment, type BookerGrades, type Division, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
+import { divisionOf, type Alignment, type BookerGrades, type Division, type Meeting, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
@@ -71,6 +71,8 @@ export interface BookerPair {
   readonly program: Relationship['program'];
   /** A double-cross story angle is running for the pair (§4.13): the office set it up, so the booker knows. Set only when true. */
   readonly storyAngle?: true;
+  /** The pair's last meetings, oldest first (D165): public results. Absent: none on record. */
+  readonly recent?: readonly Meeting[];
 }
 
 /** What the booker may see when building the week's cards. */
@@ -190,7 +192,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const rec = idx.get(estimateKey(bookerId, `${r.a}&${r.b}`, 'heatBase'));
     if (!rec) continue;
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
-    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}) });
+    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}) });
   }
   return { calendar: cal, roster, pairs, booker: g };
 }

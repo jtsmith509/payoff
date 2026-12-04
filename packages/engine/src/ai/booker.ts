@@ -1,15 +1,16 @@
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
 import { clamp } from '../core/numeric';
-import type { Alignment, AllocationShare, Card, CardKind, FinishType, MatchBooking, SegmentBooking, WeekCards } from '../model/types';
+import type { Alignment, AllocationShare, Card, CardKind, MatchBooking, SegmentBooking, WeekCards } from '../model/types';
 import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
 import { positionLabel, sameDivision } from '../sim/card';
 import { crowningFinish } from '../sim/title';
-import { alignMult, heatMult, qbasePair, tOpt } from '../match/quality';
+import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
+import { boutIdeas, protectedStarsOf } from './judgment';
 
 /**
  * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
@@ -137,34 +138,15 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
 
   // Protected stars: the top three by Star Power (public).
-  const protectedStars = new Set([...roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, 3).map((r) => r.id));
-  const prospect = (id: string) => byId.get(id)!.est.persona + byId.get(id)!.est.storytelling;
+  const protectedStars = protectedStarsOf(view);
 
   const book = (kind: CardKind): Card => {
     const id = `C${cal.week}-${kind === 'loop' ? 'L' : 'B'}`;
+    // Each bout's job, winner, finish and length: the booker's judgment (D165), shared with the booking assistant.
     const matches: MatchBooking[] = order.map((p, k) => {
-      const label = positionLabel(k, n);
-      const significant = kind !== 'loop' || label === 'main';
       const blowoff = kind !== 'loop' && p.blowoff;
-      let [winner, loser] = prospect(p.a) >= prospect(p.b) ? [p.a, p.b] : [p.b, p.a];
-      let finish: FinishType;
-      if (blowoff) finish = 'clean';
-      else if (p.program) finish = label === 'main' ? 'dq' : 'dirty';
-      else {
-        if (protectedStars.has(loser) && !protectedStars.has(winner)) [winner, loser] = [loser, winner];
-        finish = 'clean';
-      }
-      if (significant && byId.get(loser)!.doBusiness < 40) {
-        const swapOk = !(protectedStars.has(winner) && finish === 'clean' && !blowoff) && byId.get(winner)!.doBusiness >= 40;
-        if (swapOk) winner = loser;
-        else finish = 'dq';
-      }
-      const base = Math.round(tOpt(label));
-      const planned = kind === 'loop' ? base : base + 5 + (blowoff && label === 'main' ? 3 : 0);
-      // Never past the pair's stamina as the booker estimates it (10 + 25 × mean estimated Physicality/100, §4.6) [override O100].
-      const stamina = 10 + 25 * ((byId.get(p.a)!.est.physicality + byId.get(p.b)!.est.physicality) / 2) / 100;
-      const minutes = Math.max(1, Math.min(planned, Math.floor(stamina)));
-      return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: winner, finish, minutes, ...(blowoff ? { blowoff: true } : {}) };
+      const [idea] = boutIdeas(view, p.a, p.b, { label: positionLabel(k, n), kind, program: p.program, blowoff }, c, protectedStars);
+      return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     const segments: SegmentBooking[] = kind === 'loop'
       ? order.filter((p) => p.program && !p.blowoff).map((p, k) => {
@@ -295,15 +277,15 @@ const all = (wc: WeekCards) => [wc.loop, ...(wc.big ? [wc.big] : [])];
 export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
   id: 'ai.booker',
   specSection: '7.2',
-  description: 'The M1a booker: keeps two or three programs going, fills the card with the best matches he thinks he has, protects his top stars, blows programs off at big shows and builds them with segments and protective finishes on the loop.',
+  description: 'The M1a booker: keeps two or three programs going, fills the card with the best matches he thinks he has, protects his top stars, blows programs off at big shows and builds them with segments on the loop, each bout\'s finish following what already happened between the pair (D165).',
   formulaText: [
     'match value (his estimates only) = mean(Q_base phases) × ALIGN_MULT × heat_mult(estimated Heat);  × exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per pair',
     'programs: keep the running ones (hottest first, ≤ PROGRAMS_MAX; past MAX_RUN only to blow off); start new opposite-alignment ones to PROGRAMS_MIN by value × estimated Base  [override O59]',
     'fill to MAX_CARD_MATCHES with the best remaining pairs: opposite alignments first, then same-alignment; main event = best value × heat (programs × 1.5)  [override O60]',
-    'finishes: blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main; other program matches DQ (main) or dirty; the rest clean  [override O61]',
-    'winners: better estimated Persona + Storytelling goes over; a top-3 Star Power wrestler never loses clean outside a blowoff; nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]',
+    'each bout\'s job (D165), from the pair\'s last three meetings: settle (a blowoff at a big show after BLOWOFF_MIN_WEEKS: clean, +3 min in the main, to the side escaped from, else the better prospect); build (a program: after two protected escapes in a row for one side the other wins, −2 min: clean, dirty in the loop\'s main event, by DQ when held for the Classic; after a clean win the loser steals one back dirty, −1 min; else protected: DQ in the main unless last week was one, dirty below, DQ after a dirty one in a significant bout); over (no program: the better estimated Persona + Storytelling wins clean; a close rematch (gap < 20) goes to last week\'s loser; a gap ≥ 40 is a squash, −3 min)  [overrides O61, O62]',
+    'every idea: a top-3 Star Power wrestler never loses clean outside a blowoff (outside a program the star wins instead; in one he loses by DQ); nobody with Do Business < 40 loses a significant match (swap, else DQ)  [override O62]',
     'segments: one per building program on the loop card; the better talker by estimated Talk (≥ SPEAKER_MARGIN ahead) speaks, else the heel aimed at the face, else the better talker (D164);  tentpole: the main event and the semi split the focus, production and hype 50/50  [override O98]',
-    'building to December: on the build months\' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (DQ in the main event, dirty elsewhere; they keep their promos); the rest blow off  [overrides O98, O100]',
+    'building to December: on the build months\' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (built like any program, the turn by DQ; they keep their promos); the rest blow off  [overrides O98, O100]',
     'minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair\'s estimated stamina  [override O100]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
   ].join('\n'),

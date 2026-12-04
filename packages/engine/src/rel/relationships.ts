@@ -324,6 +324,10 @@ export function staleAndDecay(exponent: number, programWeeks: number | null, wor
 
 export interface PairWeekMatch {
   readonly stars: number | null;
+  /** The night's winner (null: none) and length, for the pair's meetings (D165). */
+  readonly winner?: string | null;
+  readonly minutes?: number;
+  readonly big?: boolean;
   readonly finish: ActualFinish;
   readonly blowoff: boolean;
   readonly townId: string;

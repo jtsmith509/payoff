@@ -329,6 +329,14 @@ Each big Saturday now has a Show File: the bill as advertised (wall poster and h
 
 Form from recent workload and recovery: three long weeks leave a wrestler gassed by Friday, and a week off brings him back. A small bounded variation that tends back to normal, so spells of good or bad form have a traceable cause; permanent grades unchanged. Easy shows the condition and its effect; Normal carries it in the length range and the booker's advice ("Slade looked gassed by Friday after three long weeks"); Hard leaves it to the wrestler, the booker and recent results. Built only if cards still feel predictable after the booker's jobs and the length range (`docs/BOOKER-PLAN.md`).
 
+## 46. Wrestling on Channel 6 (raised 2026-12-04, D166)
+
+Local television as a three-quarter scenario: a pilot on one show night, one featured bout and one interview from the running card, recognition by town, the free show against the paid one, the station's money and reviews in the Books. Planned in `docs/TV-PLAN.md`; built after the commercial polish passes and the Show File's slices 2–3; the sandbox offer follows once the scenario plays well.
+
+## 47. Future eras' public face (raised 2026-12-04, D166)
+
+Keep navigation, hierarchy and booking controls recognizable across eras; change the promotion's public face as the business changes. A television-led era: studio portraits, station cards, taped promos, a broadcast rundown. A cable or national era: livelier show graphics, larger venue profiles, regional comparisons. A modern era: cleaner photography or illustration, event stills, contemporary media. Define the shared interface now; produce each era's art with its scenario.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

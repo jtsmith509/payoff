@@ -129,10 +129,42 @@ export function positionMult(label: PositionLabel): number {
   return F_POS[label];
 }
 
-/** f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_stamina = 10 + 25 × mean(Physicality)/100. */
-export function fTime(minutes: number, label: PositionLabel, meanPhysicality: number): number {
+/**
+ * A pair's length range (D165 step 3, LENGTH_RULE 1): the length the pair's work suits, pulled a little toward the slot's
+ * ideal. Storytelling sustains a long match; a persona that outruns the storytelling (an attraction) is best short; the
+ * weaker worker's pace caps the top.
+ */
+export interface LengthRange {
+  readonly low: number;
+  readonly ideal: number;
+  readonly high: number;
+}
+/** The slot's share of a pair's ideal length under the range (the rest is the pair's own). */
+export const RANGE_SLOT_PULL = 0.3;
+/** Minutes either side of the ideal that still suit the pair. */
+export const RANGE_HALF = 4;
+/** Past the top of the range, f_time falls by e every this many minutes. */
+export const RANGE_PAST = 12;
+
+/** own = 6 + 18 × pair_Story − 6 × max(0, pair_Persona − pair_Story);  ideal = (1 − pull) × own + pull × t_opt;  ± RANGE_HALF;  top ≤ 10 + 25 × min(Physicality)/100. */
+export function lengthRange(i: WorkGrades, j: WorkGrades, label: PositionLabel): LengthRange {
+  const s = pairGrade(i.storytelling, j.storytelling), r = pairGrade(i.persona, j.persona);
+  const own = 6 + 18 * s - 6 * Math.max(0, r - s);
+  const ideal = (1 - RANGE_SLOT_PULL) * own + RANGE_SLOT_PULL * T_OPT[label];
+  const pace = 10 + 25 * (clamp(Math.min(i.physicality, j.physicality), 0, 100) / 100);
+  const low = ideal - RANGE_HALF;
+  return { low, ideal, high: Math.max(low, Math.min(ideal + RANGE_HALF, pace)) };
+}
+
+/**
+ * f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_stamina = 10 + 25 × mean(Physicality)/100.
+ * With a pair's range (LENGTH_RULE 1), the first factor is (t/low)^0.5 below the range, 1 within it and
+ * exp(−(t − high)/RANGE_PAST) above it.
+ */
+export function fTime(minutes: number, label: PositionLabel, meanPhysicality: number, range?: LengthRange): number {
   const stamina = 10 + 25 * (clamp(meanPhysicality, 0, 100) / 100);
-  const length = Math.sqrt(Math.min(1, minutes / T_OPT[label]));
+  const length = !range ? Math.sqrt(Math.min(1, minutes / T_OPT[label]))
+    : minutes < range.low ? Math.sqrt(Math.max(0, minutes) / range.low) : minutes > range.high ? Math.exp(-(minutes - range.high) / RANGE_PAST) : 1;
   return length * (minutes > stamina ? Math.exp(-(minutes - stamina) / 10) : 1);
 }
 
@@ -155,10 +187,12 @@ export interface BuildInput {
   readonly matchCount: number;
   readonly dial: DialLevel;
   readonly storyAngle: boolean;
+  /** The pair's length range, when lengths are judged by it (LENGTH_RULE 1). */
+  readonly range?: LengthRange;
 }
 
 export function build(i: BuildInput): number {
-  return fTime(i.minutes, i.label, i.meanPhysicality) * positionMult(i.label) * fProd(i.production, i.matchCount, i.dial) * fHype(i.hype, i.matchCount, i.storyAngle);
+  return fTime(i.minutes, i.label, i.meanPhysicality, i.range) * positionMult(i.label) * fProd(i.production, i.matchCount, i.dial) * fHype(i.hype, i.matchCount, i.storyAngle);
 }
 
 export const multipliersEntry = defineEntry<{ face: number; heel: number; same: boolean; heat: number; build: BuildInput }, { align: number; heat: number; build: number }>({
@@ -169,11 +203,12 @@ export const multipliersEntry = defineEntry<{ face: number; heel: number; same: 
     'ALIGN_MULT = 0.70 + 0.60 × sqrt(Heel_h/100 × Face_f/100);  same-alignment match 0.85',
     'HEAT_MULT = Heat ^ HEAT_MULT_EXP',
     'f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_opt opener 8 → main 20 min;  t_stamina = 10 + 25 × mean(Phys)/100',
+    'LENGTH_RULE 1 (D165, the default): f_time\'s first factor = (t/low)^0.5 below the pair\'s range, 1 within it, exp(−(t − high)/12) above;  range = ideal ± 4, ideal = 0.7 × (6 + 18 × pair_Story − 6 × max(0, pair_Persona − pair_Story)) + 0.3 × t_opt, top ≤ 10 + 25 × min(Phys)/100',
     'position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping: override O36]',
     'f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [override O37]',
     'f_hype = 1 + 0.06 × (h_m × N − 1) (+0.05 in a story angle), clamp [0.95, 1.25];  BUILD = f_time × f_position × f_prod × f_hype',
   ].join('\n'),
-  constants: ['HEAT_MULT_EXP'],
+  constants: ['HEAT_MULT_EXP', 'LENGTH_RULE'],
   compute: (i, c: Constants) => ({ align: alignMult(i.face, i.heel, i.same), heat: heatMult(i.heat, c), build: build(i.build) }),
   boundaryCases: [
     {

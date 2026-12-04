@@ -1,49 +1,49 @@
 # Payoff M1a — calibration report
 
-Scenario `standard-1950s`, engine 0.28.0, ruleset formula-spec-0.3, constants `d7a9db0097da3033e92028292637eb110a3d281609f43c7eeffcb43ae7e37117`.
-100 seeds × 30 years on the real AI (owner pricing), 2666 territory-years; 20 fixed-price runs; controlled reruns on 20 seeds each. Fixed staff (spec §2.4).
+Scenario `standard-1950s`, engine 0.29.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`.
+100 seeds × 30 years on the real AI (owner pricing), 2699 territory-years; 20 fixed-price runs; controlled reruns on 100 seeds each. Fixed staff (spec §2.4).
 
-**Summary:** 22 measures meet their target, 1 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
+**Summary:** 21 measures meet their target, 2 miss, 11 are reported without a numeric target, 1 are unavailable (each with its reason). Meeting the targets is not part of M1a's definition of done (brief §10): this report is the starting point for tuning with the designer.
 
 ## Every §11.2 measure
 
 | Measure | Target | Measured | Counts / denominator | Status |
 |---|---|---|---|---|
-| Star distribution: median (ordinary cards) | 1.5–2.5★ | 2.00★ | 3869930 completed loop matches | ✅ meets |
-| Star distribution: ≥ 4★ share (ordinary cards) | 2–5% | 2.19% | 84590 / 3869930 | ✅ meets |
-| 5★ rate, territory-wide (all shows) | ≤ 0.5% | 0.003% | 123 / 4056579 completed matches | ✅ meets |
-| Tentpole peak: a 5★ match at an elite tentpole | 10–25% of eligible tentpoles (D111) | 10.1% | 23 / 227 eligible tentpoles (top decile of Prestige among seeds that year, year ≥ 5) | ✅ meets |
-| Tentpole peak: ordinary promotions | < 5% | 4.1% | 84 / 2034 other tentpoles, year ≥ 5 | ✅ meets |
-| Tentpole peak: a 5★ main event (elite · ordinary) | reported | 8.8% · 3.2% | 20 / 227 elite and 65 / 2034 ordinary tentpoles, year ≥ 5 | ℹ️ reported |
-| Perfect card: ≥ 2 five-star matches at an elite tentpole | a rare legend (reported) | 0.0% | 0 / 227 eligible tentpoles (top decile of Prestige among seeds that year, year ≥ 5) | ℹ️ reported |
-| Perfect card: ordinary promotions | < 2% | 0.0% | 0 / 2034 other tentpoles, year ≥ 5 | ✅ meets |
-| Concentration: 5★ main event when ≥ 80% of focus is on it (non-elite) | 5–15% of such big shows; undercard ≥ 0.5★ lower | 11.1%; undercard -0.22★ vs unconcentrated | 1 / 9 concentrated big shows; undercard compared on 9 | ⚪ unavailable: not comparable in live runs: under O98 the booker splits the tentpole 50/50, so the 9 big shows with ≥ 80% focus on the main event are exceptions (a headliner drops out), set against ordinary big shows; it needs a paired same-card experiment |
-| Backstage refusals per territory-year | a few per year | 1.12 | 2976 refusals in 2666 territory-years | ✅ meets |
-| Refusals by Do Business band (concentrated below 40) | concentrated in DB < 40 | <40: 21.38% (31/145) · 40-69: 3.05% (608/19960) · 70+: 0.76% (2337/305955) | refusals / eligible refusal checks by the loser's Do Business at the start of the week | ✅ meets |
-| Trustworthy wrestlers (DB ≥ 70): refusals per wrestler-decade | < 1 | 0.778 | 2337 refusals in 30031 wrestler-years at DB ≥ 70 | ✅ meets |
-| In-ring double-crosses per territory-year | once every 5–10 years (0.10–0.20 a year) | 0.171 | 455 double-crosses in 2666 territory-years | ✅ meets |
-| Double-crosses per called bluff | reported (almost all double-crosses follow a called bluff) | 21.1% | 455 / 2159 called bluffs | ℹ️ reported |
-| Unannounced double-crosses | essentially never | 0.0004% | 17 / 4056579 completed matches | ✅ meets |
-| Blown finishes (no contests) | reported | 0.0116% | 472 / 4057051 matches | ℹ️ reported |
+| Star distribution: median (ordinary cards) | 1.5–2.5★ | 2.00★ | 3933662 completed loop matches | ✅ meets |
+| Star distribution: ≥ 4★ share (ordinary cards) | 2–5% | 2.21% | 87119 / 3933662 | ✅ meets |
+| 5★ rate, territory-wide (all shows) | ≤ 0.5% | 0.004% | 147 / 4123297 completed matches | ✅ meets |
+| Tentpole peak: a 5★ match at an elite tentpole | 10–25% of eligible tentpoles (D111) | 20.0% | 46 / 230 eligible tentpoles (top decile of Prestige among seeds that year, year ≥ 5) | ✅ meets |
+| Tentpole peak: ordinary promotions | < 5% | 3.8% | 78 / 2063 other tentpoles, year ≥ 5 | ✅ meets |
+| Tentpole peak: a 5★ main event (elite · ordinary) | reported | 17.4% · 2.8% | 40 / 230 elite and 57 / 2063 ordinary tentpoles, year ≥ 5 | ℹ️ reported |
+| Perfect card: ≥ 2 five-star matches at an elite tentpole | a rare legend (reported) | 0.9% | 2 / 230 eligible tentpoles (top decile of Prestige among seeds that year, year ≥ 5) | ℹ️ reported |
+| Perfect card: ordinary promotions | < 2% | 0.1% | 2 / 2063 other tentpoles, year ≥ 5 | ✅ meets |
+| Concentration: 5★ main event when ≥ 80% of focus is on it (non-elite) | 5–15% of such big shows; undercard ≥ 0.5★ lower | 8.3%; undercard -0.17★ vs unconcentrated | 1 / 12 concentrated big shows; undercard compared on 12 | ⚪ unavailable: not comparable in live runs: under O98 the booker splits the tentpole 50/50, so the 12 big shows with ≥ 80% focus on the main event are exceptions (a headliner drops out), set against ordinary big shows; it needs a paired same-card experiment |
+| Backstage refusals per territory-year | a few per year | 1.39 | 3743 refusals in 2699 territory-years | ✅ meets |
+| Refusals by Do Business band (concentrated below 40) | concentrated in DB < 40 | <40: 21.71% (61/281) · 40-69: 3.60% (678/18852) · 70+: 0.96% (3004/311723) | refusals / eligible refusal checks by the loser's Do Business at the start of the week | ✅ meets |
+| Trustworthy wrestlers (DB ≥ 70): refusals per wrestler-decade | < 1 | 0.986 | 3004 refusals in 30467 wrestler-years at DB ≥ 70 | ✅ meets |
+| In-ring double-crosses per territory-year | once every 5–10 years (0.10–0.20 a year) | 0.203 | 548 double-crosses in 2699 territory-years | ❌ misses |
+| Double-crosses per called bluff | reported (almost all double-crosses follow a called bluff) | 20.5% | 548 / 2673 called bluffs | ℹ️ reported |
+| Unannounced double-crosses | essentially never | 0.0004% | 17 / 4123297 completed matches | ✅ meets |
+| Blown finishes (no contests) | reported | 0.0137% | 565 / 4123862 matches | ℹ️ reported |
 | Career length to retirement, school recruits (controlled aging test, median) | 14–22 years | 19.6 years | controlled aging test: 2000 school recruits, 5 nights a week of 12-minute matches, no departures, releases or folds | ✅ meets |
 | Career length to retirement, school recruits (controlled aging test, 90th percentile) | ≥ 25 years | 27.8 years | controlled aging test: 2000 school recruits, 5 nights a week of 12-minute matches, no departures, releases or folds | ✅ meets |
-| Live careers, school recruits: exits by kind, tenure to any exit (KM median), retired by 25 years (competing outcomes); appearances per wrestler-year | reported (D112) | 2.7 years to any exit; 12.1% retired by 25 years; 248 appearances a year | 5364 signed school recruits; exits: retirement 394 · release 263 · departure 3789 · fold 113 · censored 805; folds count as exits, careers still running at the horizon are censored | ℹ️ reported |
-| "Other" recruits reaching top-quartile Star Power (of signed) | ≈ 15% | 17.4% | 218 / 1253 signed "other" recruits; unsigned expiries 48384 of 55295 arrivals | ✅ meets |
-| Occupancy at launch (year 1), circuit-wide, owner pricing | 40–80% | 80.3% | attendance / capacity over every show in year 1, 100 runs | ❌ misses |
-| Occupancy after Prestige matures (year ≥ 5), owner pricing | 40–80% | 67.7% | by town over the whole run: T-A 92% · T-B 62% · T-C 52% · T-D 43% · T-E 34% | ✅ meets |
-| Occupancy at fixed prices ($1.50), years 1 and ≥ 5 | reported (the target is owner-priced occupancy, D101) | 82.9% → 81.6% | 20 fixed-price runs (same seeds, owner never reprices) | ℹ️ reported |
-| Heat: pre-blowoff lift at B ≈ 1.10 (quality / draw) | ≈ +25% quality / +45% draw | +28% / +51% (all blowoffs: +29% / +54%) | 28984 blowoffs with B in [1.08, 1.12] of 67689 | ✅ meets |
-| Heat: E falls ≥ 50% after a blowoff | E drops ≥ 50% | 99.8% of blowoffs spend ≥ 50% of E (median 50%) | 67689 blowoffs; measured against the E built up that week (buildup comes first, brief §3a); against the week's opening E the median after/before is 0.52 | ✅ meets |
-| Feuds: weeks from program start to blowoff (median) | 4–10 weeks | 8 weeks (p10 5, p90 9) | 67689 blowoffs; programs ending by staleness 3.4% of 168228 (apart before MAX_RUN 94799) | ✅ meets |
-| Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible) | ≥ 2× | 6.05× median (p10 3.38×); top main-eventer's share 60% | 2426 of 2458 territory-years had ≥ 10 active wrestlers | ✅ meets |
-| Town popularity stays within 35–75 (year-end, every town) | within 35–75 for a competent promotion | 100.0% within; median 48 (p10 45, p90 52) | 13290 town-years | ✅ meets |
-| Promotion reputation at year end (every town · the tentpole town) | reported (O103) | median 50 (p10 43, p90 54) · T-A median 50 (p10 42) | 13290 town-years | ℹ️ reported |
-| December event budgets committed (median overall and by archetype) | reported (O103) | 87.2% of years; median $8,501 (p90 $28,571); old_schooler $7,854 · money_man $6,491 · showman $16,101 · expansionist $6,258 | 2319 budgets in 2660 years that reached the commitment week; 2319 of those tentpoles ran | ℹ️ reported |
-| Promise gap: delivered − promised stars, by show kind and promotion spend (mean; share short; shows) | reported (O104) | big $300–1k: 0.10★ (37.4% short; 29325) · loop $300–1k: 0.08★ (40.0% short; 661097) · tentpole $1k–5k: 0.19★ (28.0% short; 1290) · tentpole $300–1k: 0.18★ (26.7% short; 820) · tentpole ≥$5k: 0.00★ (46.0% short; 548) | every show with a rated advertised match or a cancellation | ℹ️ reported |
-| Town popularity after a double-cross (52 weeks later vs before) | a mishandled one visibly dents a town for a year or more | median change 1.3 | 460 incidents with 52 weeks of follow-up | ℹ️ reported |
-| Survival to the horizon: competent owners (Business Sense ≥ 50) | most seeds survive 30 years | 95.1% | 58 / 61 runs; by archetype: old_schooler 17/28 · money_man 24/26 · showman 21/25 · expansionist 19/21 | ✅ meets |
-| Weak owners (Business Sense < 50): folds at launch (years 1–2) and in years 3–15 | ≤ 10% fold in years 1–2; 20–50% fold in years 3–15 (D112) | 16 of 39 folded: years 1–2 0 (0.0%) · 3–4 1 · 5–15 10 · 16+ 5; years 3–15 28.2% | weak owners' fold weeks: 1464, 682, 1462, 1156, 117, 1129, 266, 266, 590, 498, 267, 548, 1489, 386, 284, 752 | ✅ meets |
-| Roster shortages and emergency cards (reported apart from survival) | reported | 27 shortage cards, 0 cancelled shows | 2666 territory-years | ℹ️ reported |
+| Live careers, school recruits: exits by kind, tenure to any exit (KM median), retired by 25 years (competing outcomes); appearances per wrestler-year | reported (D112) | 2.8 years to any exit; 11.2% retired by 25 years; 248 appearances a year | 5315 signed school recruits; exits: retirement 345 · release 192 · departure 3846 · fold 99 · censored 833; folds count as exits, careers still running at the horizon are censored | ℹ️ reported |
+| "Other" recruits reaching top-quartile Star Power (of signed) | ≈ 15% | 17.3% | 223 / 1286 signed "other" recruits; unsigned expiries 48934 of 55824 arrivals | ✅ meets |
+| Occupancy at launch (year 1), circuit-wide, owner pricing | 40–80% | 80.2% | attendance / capacity over every show in year 1, 100 runs | ❌ misses |
+| Occupancy after Prestige matures (year ≥ 5), owner pricing | 40–80% | 68.1% | by town over the whole run: T-A 93% · T-B 63% · T-C 52% · T-D 43% · T-E 34% | ✅ meets |
+| Occupancy at fixed prices ($1.50), years 1 and ≥ 5 | reported (the target is owner-priced occupancy, D101) | 83.2% → 84.3% | 20 fixed-price runs (same seeds, owner never reprices) | ℹ️ reported |
+| Heat: pre-blowoff lift at B ≈ 1.10 (quality / draw) | ≈ +25% quality / +45% draw | +27% / +49% (all blowoffs: +28% / +52%) | 29451 blowoffs with B in [1.08, 1.12] of 68313 | ✅ meets |
+| Heat: E falls ≥ 50% after a blowoff | E drops ≥ 50% | 99.8% of blowoffs spend ≥ 50% of E (median 50%) | 68313 blowoffs; measured against the E built up that week (buildup comes first, brief §3a); against the week's opening E the median after/before is 0.52 | ✅ meets |
+| Feuds: weeks from program start to blowoff (median) | 4–10 weeks | 8 weeks (p10 5, p90 9) | 68313 blowoffs; programs ending by staleness 3.5% of 170560 (apart before MAX_RUN 96296) | ✅ meets |
+| Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible) | ≥ 2× | 3.34× median (p10 1.97×); top main-eventer's share 58% | 2461 of 2490 territory-years had ≥ 10 active wrestlers | ✅ meets |
+| Town popularity stays within 35–75 (year-end, every town) | within 35–75 for a competent promotion | 100.0% within; median 49 (p10 46, p90 54) | 13450 town-years | ✅ meets |
+| Promotion reputation at year end (every town · the tentpole town) | reported (O103) | median 50 (p10 43, p90 54) · T-A median 50 (p10 43) | 13450 town-years | ℹ️ reported |
+| December event budgets committed (median overall and by archetype) | reported (O103) | 89.6% of years; median $8,978 (p90 $30,623); old_schooler $7,200 · money_man $6,665 · showman $16,648 · expansionist $8,994 | 2416 budgets in 2695 years that reached the commitment week; 2416 of those tentpoles ran | ℹ️ reported |
+| Promise gap: delivered − promised stars, by show kind and promotion spend (mean; share short; shows) | reported (O104) | big $300–1k: 0.10★ (38.0% short; 29692) · loop $300–1k: 0.09★ (39.2% short; 669313) · tentpole $1k–5k: 0.16★ (32.9% short; 1290) · tentpole $300–1k: 0.20★ (23.8% short; 770) · tentpole ≥$5k: 0.05★ (42.7% short; 630) | every show with a rated advertised match or a cancellation | ℹ️ reported |
+| Town popularity after a double-cross (52 weeks later vs before) | a mishandled one visibly dents a town for a year or more | median change 1.5 | 557 incidents with 52 weeks of follow-up | ℹ️ reported |
+| Survival to the horizon: competent owners (Business Sense ≥ 50) | most seeds survive 30 years | 95.1% | 58 / 61 runs; by archetype: old_schooler 20/28 · money_man 24/26 · showman 21/25 · expansionist 19/21 | ✅ meets |
+| Weak owners (Business Sense < 50): folds at launch (years 1–2) and in years 3–15 | ≤ 10% fold in years 1–2; 20–50% fold in years 3–15 (D112) | 13 of 39 folded: years 1–2 0 (0.0%) · 3–4 1 · 5–15 8 · 16+ 4; years 3–15 23.1% | weak owners' fold weeks: 668, 440, 1033, 1231, 215, 1069, 466, 1200, 330, 636, 192, 229, 613 | ✅ meets |
+| Roster shortages and emergency cards (reported apart from survival) | reported | 20 shortage cards, 0 cancelled shows | 2699 territory-years | ℹ️ reported |
 
 ## Diagnosis of the misses
 
@@ -51,36 +51,59 @@ For each missed target: the evidence, which side of the target it misses on, and
 
 ### Occupancy at launch is too high
 
-- **Evidence.** Occupancy at launch (year 1), circuit-wide, owner pricing: 80.3% (attendance / capacity over every show in year 1, 100 runs; target 40–80%).
-- **Untested.** No controlled rerun in this report bears on these measures; the drivers above are hypotheses.
+- **Evidence.** Occupancy at launch (year 1), circuit-wide, owner pricing: 80.2% (attendance / capacity over every show in year 1, 100 runs; target 40–80%).
+- **Controlled rerun (causal for what it moves).** `LENGTH_RULE` 1 → 0 on the same seeds: Occupancy at launch (year 1), circuit-wide, owner pricing 80.2% → 79.7%.
+
+### double-crosses are too frequent
+
+- **Evidence.** In-ring double-crosses per territory-year: 0.203 (548 double-crosses in 2699 territory-years; target once every 5–10 years (0.10–0.20 a year)).
+- **Supporting series.** Refusal rate by Do Business band: <40: 21.71% (61/281) · 40-69: 3.60% (678/18852) · 70+: 0.96% (3004/311723). Roster median Do Business by year: y1 76, y5 85, y10 87, y20 90, y30 90.
+- **Candidate drivers.** The refusal chance falls steeply with Do Business (§4.12), so the roster's Do Business distribution (§6.3) sets the rate as much as the intercept does.
+- **Controlled rerun (causal for what it moves).** `LENGTH_RULE` 1 → 0 on the same seeds: In-ring double-crosses per territory-year 0.203 → 0.190.
 
 ### Other findings for tuning (not §11.2 targets)
 
-- **The year-1 peak (D78, O76).** Year 1 beats the mature territory: the announcer metric 5413 against 4371. Roster median career matches: y1 2805, y2 2510, y3 2080, y5 735, y10 770, y20 900, y30 830. Method B scores years against earlier ones, so a year-1 peak pushes owners' and announcers' scores down; the designer's ruling is to fix the starting world rather than the scoring rule.
+- **The year-1 peak (D78, O76).** Year 1 beats the mature territory: the announcer metric 5417 against 4573. Roster median career matches: y1 2789, y2 2450, y3 2030, y5 707, y10 853, y20 1055, y30 991. Method B scores years against earlier ones, so a year-1 peak pushes owners' and announcers' scores down; the designer's ruling is to fix the starting world rather than the scoring rule.
+
+## Controlled reruns
+
+Each rerun changes the constants listed, on the same seeds, everything else equal, and each row compares it with the baseline on those seeds. A row that changes one constant is causal for it; a row that changes several is a candidate setting.
+
+| Change | Measure | Baseline | Variant |
+|---|---|---|---|
+| `LENGTH_RULE` 1 → 0 | Town popularity stays within 35–75 (year-end, every town) | 100.0% within; median 49 (p10 46, p90 54) | 100.0% within; median 49 (p10 46, p90 53) |
+| `LENGTH_RULE` 1 → 0 | Occupancy at launch (year 1), circuit-wide, owner pricing | 80.2% | 79.7% |
+| `LENGTH_RULE` 1 → 0 | Backstage refusals per territory-year | 1.39 | 1.38 |
+| `LENGTH_RULE` 1 → 0 | In-ring double-crosses per territory-year | 0.203 | 0.190 |
+| `LENGTH_RULE` 1 → 0 | Career length to retirement, school recruits (controlled aging test, median) | 19.6 years | 19.6 years |
+| `LENGTH_RULE` 1 → 0 | Live careers, school recruits: exits by kind, tenure to any exit (KM median), retired by 25 years (competing outcomes); appearances per wrestler-year | 2.8 years to any exit; 11.2% retired by 25 years; 248 appearances a year | 2.8 years to any exit; 11.4% retired by 25 years; 248 appearances a year |
+| `LENGTH_RULE` 1 → 0 | Occupancy after Prestige matures (year ≥ 5), owner pricing | 68.1% | 68.3% |
+| `LENGTH_RULE` 1 → 0 | Star distribution: median (ordinary cards) | 2.00★ | 2.00★ |
+| `LENGTH_RULE` 1 → 0 | Top Star Power: top-1 / median of top-10 (year ≥ 3, ≥ 10 eligible) | 3.34× median (p10 1.97×); top main-eventer's share 58% | 3.39× median (p10 2.03×); top main-eventer's share 58% |
 
 ## Supporting series
 
-- **profitByYear:** `[{"year":1,"median":40673.12},{"year":2,"median":67103.26},{"year":3,"median":52343.59},{"year":5,"median":32007.33},{"year":10,"median":34379.48},{"year":20,"median":48487.19},{"year":30,"median":46025.07}]`
-- **announcerByYear:** `[{"year":1,"median":5413.373683918174},{"year":2,"median":4758.769799918216},{"year":3,"median":4379.295281030751},{"year":5,"median":4232.47329465502},{"year":10,"median":4119.594308399031},{"year":20,"median":4406.492450243355},{"year":30,"median":4370.943391746557}]`
-- **prestigeByYear:** `[{"year":1,"median":733.1141514621844},{"year":2,"median":1254.0714877287573},{"year":3,"median":1642.6849614904174},{"year":5,"median":2141.3355874622057},{"year":10,"median":2914.304683684337},{"year":20,"median":3525.5927737764528},{"year":30,"median":3638.3585193314957}]`
-- **doBusinessMedianByYear:** `[{"year":1,"median":76.36415042107875},{"year":5,"median":86.09381547668109},{"year":10,"median":86.5291702960563},{"year":20,"median":88.94367471946367},{"year":30,"median":87.12773302027226}]`
-- **loyaltyByYear:** `[{"year":1,"median":36.56616014574444,"p10":23.900360180853806},{"year":5,"median":36.01649797684678,"p10":24.118012562722495},{"year":10,"median":40.72354992136364,"p10":26.40294297851422},{"year":20,"median":40.13968217905128,"p10":25.814386147467328},{"year":30,"median":40.73039813410552,"p10":24.98189651212831}]`
-- **finalCashMedian:** `1184051.46`
-- **exitsOfSignedRecruits:** `{"retirement":441,"release":353,"departure":4683,"fold":136,"censored":1004}`
-- **loopStarsMedianByYear:** `[{"year":1,"median":2.25},{"year":2,"median":2},{"year":3,"median":2},{"year":5,"median":1.75},{"year":10,"median":1.75},{"year":20,"median":1.75},{"year":30,"median":1.75}]`
-- **rosterStorytellingByYear:** `[{"year":1,"median":46.239189312718366},{"year":2,"median":40.84283716776894},{"year":3,"median":35.84043561108412},{"year":5,"median":30.290960094199377},{"year":10,"median":27.827669300557194},{"year":20,"median":27.75916662826386},{"year":30,"median":27.75114028923721}]`
-- **rosterPersonaByYear:** `[{"year":1,"median":51.186710318829824},{"year":2,"median":48.71505710554677},{"year":3,"median":48.49750284637456},{"year":5,"median":48.08739447795319},{"year":10,"median":48.364620041459304},{"year":20,"median":50.016681910714624},{"year":30,"median":50.3437134129322}]`
-- **rosterCareerMatchesByYear:** `[{"year":1,"median":2805},{"year":2,"median":2510},{"year":3,"median":2080},{"year":5,"median":735},{"year":10,"median":770},{"year":20,"median":900},{"year":30,"median":830}]`
-- **buzzByYear:** `[{"year":1,"median":0.01922670055975679},{"year":2,"median":-0.013737353376854652},{"year":3,"median":-0.02274394829040149},{"year":5,"median":-0.034719451573432196},{"year":10,"median":-0.03725057234195053},{"year":20,"median":-0.025226460054414562},{"year":30,"median":-0.021076639913620965}]`
-- **popularityByYear:** `[{"year":1,"median":50.833784432787056},{"year":2,"median":50.037496514474846},{"year":3,"median":48.820633359042986},{"year":5,"median":47.447102305445256},{"year":10,"median":46.999262362085595},{"year":20,"median":47.62945541250342},{"year":30,"median":47.67517413938049}]`
-- **finishShares:** `{"clean":0.5148153178256818,"dirty":0.3272083589779867,"dq":0.1578599825341116,"no_contest":0.00011634066221992279}`
-- **fiveStarsByKind:** `{"loop":13,"big":3,"tentpole":107}`
-- **fiveStarsTopSeeds:** `[{"seed":38,"outsideTentpoles":11,"tentpole":2},{"seed":65,"outsideTentpoles":2,"tentpole":5},{"seed":16,"outsideTentpoles":1,"tentpole":2},{"seed":28,"outsideTentpoles":1,"tentpole":1},{"seed":62,"outsideTentpoles":1,"tentpole":3}]`
-- **byMonthPerTerritoryYear:** `[{"month":1,"blowoffs":2.624834073988573,"promos":46.392451087897506,"cleanProgram":41.420759508281876,"meanProgramE":4.460156964843482},{"month":2,"blowoffs":1.2732152132509955,"promos":50.06466785941017,"cleanProgram":32.78885554337162,"meanProgramE":4.338359607145605},{"month":3,"blowoffs":2.4245108789750103,"promos":60.622900675246726,"cleanProgram":40.32085762105385,"meanProgramE":4.579370239396467},{"month":4,"blowoffs":2.7973971258729153,"promos":45.73258498297455,"cleanProgram":41.84729035609165,"meanProgramE":4.696914350762991},{"month":5,"blowoffs":1.102902983782536,"promos":50.50807987533907,"cleanProgram":32.34394297916546,"meanProgramE":4.390718624877951},{"month":6,"blowoffs":2.564437005829053,"promos":59.757084319270504,"cleanProgram":40.59058117389046,"meanProgramE":4.6224616466262916},{"month":7,"blowoffs":2.7771397241299707,"promos":45.737836901944945,"cleanProgram":42.340970739308595,"meanProgramE":4.707413568317091},{"month":8,"blowoffs":1.1092803139608705,"promos":50.432677324406995,"cleanProgram":32.42234662665204,"meanProgramE":4.397375178571711},{"month":9,"blowoffs":2.561060772205229,"promos":59.64304265019911,"cleanProgram":40.77777457147804,"meanProgramE":4.6398307766141835},{"month":10,"blowoffs":2.7617591042881053,"promos":45.63730016736885,"cleanProgram":42.29107750908986,"meanProgramE":4.71785716848314},{"month":11,"blowoffs":0.680498643735211,"promos":52.03638829572344,"cleanProgram":32.94941420903792,"meanProgramE":4.464621318449972},{"month":12,"blowoffs":2.7156172447625093,"promos":58.648929416517575,"cleanProgram":43.02184452011312,"meanProgramE":4.7324003896526925}]`
-- **refusalChecksByBand:** `{"<40":145,"40-69":19960,"70+":305955}`
-- **refusalsByBand:** `{"<40":31,"40-69":608,"70+":2337}`
-- **wrestlerYearsByBand:** `{"<40":150.40384615384616,"40-69":2381.673076923077,"70+":30030.903846153848}`
+- **profitByYear:** `[{"year":1,"median":43683.1},{"year":2,"median":75758.61},{"year":3,"median":61990.09},{"year":5,"median":44058.28},{"year":10,"median":37672.03},{"year":20,"median":58577.56},{"year":30,"median":52923.91}]`
+- **announcerByYear:** `[{"year":1,"median":5416.555904048502},{"year":2,"median":4797.32564726326},{"year":3,"median":4343.04777906629},{"year":5,"median":4176.523901353823},{"year":10,"median":4122.027163045063},{"year":20,"median":4593.4435412532475},{"year":30,"median":4572.551418085971}]`
+- **prestigeByYear:** `[{"year":1,"median":734.6227936458228},{"year":2,"median":1249.4175232223408},{"year":3,"median":1657.3395174459795},{"year":5,"median":2219.20351455696},{"year":10,"median":2908.9220687161587},{"year":20,"median":3694.873116794492},{"year":30,"median":3847.085491235511}]`
+- **doBusinessMedianByYear:** `[{"year":1,"median":76.36894916346976},{"year":5,"median":85.4030457801738},{"year":10,"median":86.61810067868285},{"year":20,"median":89.92477321737093},{"year":30,"median":90.13357499952177}]`
+- **loyaltyByYear:** `[{"year":1,"median":36.339026115072826,"p10":23.932420509827264},{"year":5,"median":36.485765680208644,"p10":23.508753343298956},{"year":10,"median":39.28748887503752,"p10":24.094118590684825},{"year":20,"median":40.71556162577295,"p10":26.432870284545356},{"year":30,"median":41.16984149828069,"p10":25.626616462759518}]`
+- **finalCashMedian:** `1413968.11`
+- **exitsOfSignedRecruits:** `{"retirement":396,"release":255,"departure":4794,"fold":118,"censored":1038}`
+- **loopStarsMedianByYear:** `[{"year":1,"median":2.25},{"year":2,"median":2},{"year":3,"median":2},{"year":5,"median":1.75},{"year":10,"median":1.75},{"year":20,"median":2},{"year":30,"median":2}]`
+- **rosterStorytellingByYear:** `[{"year":1,"median":46.00683524547419},{"year":2,"median":41.46721595507937},{"year":3,"median":37.05107895287456},{"year":5,"median":30.660341531460098},{"year":10,"median":27.463019257196425},{"year":20,"median":29.60120628841203},{"year":30,"median":29.017898701438167}]`
+- **rosterPersonaByYear:** `[{"year":1,"median":51.16240651348507},{"year":2,"median":48.76540690326509},{"year":3,"median":47.80252929488877},{"year":5,"median":47.647537275610645},{"year":10,"median":48.367202187136975},{"year":20,"median":52.4284867946737},{"year":30,"median":52.38436324968494}]`
+- **rosterCareerMatchesByYear:** `[{"year":1,"median":2789},{"year":2,"median":2450},{"year":3,"median":2030},{"year":5,"median":707},{"year":10,"median":853},{"year":20,"median":1055},{"year":30,"median":991}]`
+- **buzzByYear:** `[{"year":1,"median":0.035264699745074},{"year":2,"median":0.005106850321300751},{"year":3,"median":-0.005534346037839302},{"year":5,"median":-0.02195696865656669},{"year":10,"median":-0.020727213565106716},{"year":20,"median":0.005376521936670256},{"year":30,"median":0.003454891110591729}]`
+- **popularityByYear:** `[{"year":1,"median":51.6297784900072},{"year":2,"median":51.05709812506769},{"year":3,"median":50.344682916369926},{"year":5,"median":48.76075254547513},{"year":10,"median":48.38958044550743},{"year":20,"median":49.69762271568236},{"year":30,"median":49.400961443345764}]`
+- **finishShares:** `{"clean":0.5890769380740675,"dirty":0.34138242259319057,"dq":0.06940363183831079,"no_contest":0.00013700749443119095}`
+- **fiveStarsByKind:** `{"loop":17,"big":2,"tentpole":128}`
+- **fiveStarsTopSeeds:** `[{"seed":47,"outsideTentpoles":9,"tentpole":10},{"seed":6,"outsideTentpoles":8,"tentpole":6},{"seed":21,"outsideTentpoles":1,"tentpole":5},{"seed":37,"outsideTentpoles":1,"tentpole":0},{"seed":1,"outsideTentpoles":0,"tentpole":8}]`
+- **byMonthPerTerritoryYear:** `[{"month":1,"blowoffs":2.622250407940772,"promos":46.31790165242734,"cleanProgram":51.56017928017159,"meanProgramE":4.414829868306473},{"month":2,"blowoffs":1.2383157924739383,"promos":50.164387661305845,"cleanProgram":42.73560450053086,"meanProgramE":4.2863040885307795},{"month":3,"blowoffs":2.4247571950776337,"promos":60.53556032179224,"cleanProgram":50.858763422854665,"meanProgramE":4.5159507712340785},{"month":4,"blowoffs":2.7789851716201484,"promos":45.79397031473789,"cleanProgram":52.286420738354984,"meanProgramE":4.6516274059048},{"month":5,"blowoffs":1.1219689466221079,"promos":50.42375961065706,"cleanProgram":42.37952386720727,"meanProgramE":4.337421977911748},{"month":6,"blowoffs":2.547773605341352,"promos":59.81191258310235,"cleanProgram":51.80287731849308,"meanProgramE":4.574906571717406},{"month":7,"blowoffs":2.7778735775515004,"promos":45.74246645622386,"cleanProgram":52.48317288850569,"meanProgramE":4.6588731689798255},{"month":8,"blowoffs":1.1127056627167076,"promos":50.38226009876086,"cleanProgram":42.173878964507374,"meanProgramE":4.352125755093325},{"month":9,"blowoffs":2.5537021070408086,"promos":59.7344715296532,"cleanProgram":51.05366291622429,"meanProgramE":4.563213293007565},{"month":10,"blowoffs":2.7611996665217795,"promos":45.68725728414768,"cleanProgram":52.80108879213904,"meanProgramE":4.636799104876904},{"month":11,"blowoffs":0.6621395335580273,"promos":52.11338259500211,"cleanProgram":34.56835234681735,"meanProgramE":4.392641523536503},{"month":12,"blowoffs":2.710436870720185,"promos":58.676604507656464,"cleanProgram":54.964991912440595,"meanProgramE":4.681804622569146}]`
+- **refusalChecksByBand:** `{"<40":281,"40-69":18852,"70+":311723}`
+- **refusalsByBand:** `{"<40":61,"40-69":678,"70+":3004}`
+- **wrestlerYearsByBand:** `{"<40":182.84615384615384,"40-69":2484.1923076923076,"70+":30467.46153846154}`
 
 ## Benchmark
 
-120 runs on 2 worker threads in 159 s wall time; median 2.89 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).
+220 runs on 4 worker threads in 214 s wall time; median 4.28 s per 30-year world per worker, summary mode (Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Node v22.23.5). Target: 1–2 s per 30-year world (brief §7).

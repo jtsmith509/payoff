@@ -11,7 +11,7 @@ import type { Constants } from '@payoff/constants';
 import { clamp } from '../core/numeric';
 import type { CardKind, DialLevel, FinishType } from '../model/types';
 import type { PositionLabel } from '../sim/card';
-import { alignMult, build, heatMult, qbasePair, starsFrom, tOpt, type WorkGrades } from '../match/quality';
+import { alignMult, build, heatMult, lengthRange, qbasePair, starsFrom, tOpt, type WorkGrades } from '../match/quality';
 import { defaultAllocation } from '../match/allocation';
 import { positionLabel } from '../sim/card';
 import { PHASE_WEIGHTS } from '../sim/phases';
@@ -69,9 +69,13 @@ export function estimatedStamina(x: BookerRosterEntry, y: BookerRosterEntry): nu
   return 10 + (25 * clamp((x.est.physicality + y.est.physicality) / 2, 0, 100)) / 100;
 }
 
-/** The booker's recommended length for a slot: its ideal length, no longer than the pair can work (whole minutes). */
-export function recommendedMinutes(x: BookerRosterEntry, y: BookerRosterEntry, label: PositionLabel): number {
-  return Math.max(1, Math.round(Math.min(tOpt(label), Math.floor(estimatedStamina(x, y)))));
+/**
+ * The booker's recommended length for a slot: its ideal length (under LENGTH_RULE 1, the middle of the pair's range by
+ * his estimates), no longer than the pair can work (whole minutes).
+ */
+export function recommendedMinutes(x: BookerRosterEntry, y: BookerRosterEntry, label: PositionLabel, c?: Constants): number {
+  const ideal = c?.LENGTH_RULE === 1 ? lengthRange(workOf(x), workOf(y), label).ideal : tOpt(label);
+  return Math.max(1, Math.round(Math.min(ideal, Math.floor(estimatedStamina(x, y)))));
 }
 
 function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry, i: BoutForecastInput, minutes: number, c: Constants): number {
@@ -87,6 +91,7 @@ function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry,
     minutes, label: i.label, meanPhysicality: (x.est.physicality + y.est.physicality) / 2,
     production: i.shares?.production ?? share.production, hype: i.shares?.hype ?? share.hype, matchCount: i.matchCount,
     dial: i.productionDial ?? 'normal', storyAngle: false,
+    ...(c.LENGTH_RULE === 1 ? { range: lengthRange(workOf(x), workOf(y), i.label) } : {}),
   });
   return raw * heatMult(heat, c) * alignMult(face.est.face * (face.turnShare ?? 1), heel.est.heel * (heel.turnShare ?? 1), same) * b * (i.occasion ?? 1);
 }
@@ -109,7 +114,7 @@ export function boutForecast(view: BookerView, i: BoutForecastInput, c: Constant
   const pair = view.pairs.get(pairKey(x.id, y.id));
   const heatErr = pair ? (c.HEAT_MULT_EXP * pair.exponent * 0.08 * (1.1 - clamp(view.booker.matchMaking, 0, 100) / 100)) / pair.estBase : 0;
   const low = starsFrom(M * (1 - Z80 * Math.hypot(down, estimate, work, heatErr)), c), high = starsFrom(M * (1 + Z80 * Math.hypot(up, estimate, work, heatErr)), c);
-  const recommended = recommendedMinutes(x, y, i.label);
+  const recommended = recommendedMinutes(x, y, i.label, c);
   const stamina = estimatedStamina(x, y), ideal = tOpt(i.label);
   const length = i.minutes > stamina + 2 ? 'long' : i.minutes < ideal * 0.6 ? 'short' : 'ok';
   return { stars: { low, mid: starsFrom(M, c), high }, recommended, stamina, ideal, atRecommended: starsFrom(expectedM(view, x, y, i, recommended, c), c), length };

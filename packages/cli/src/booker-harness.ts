@@ -72,13 +72,20 @@ const tally = (): BookerTally => ({
 /** Every bout at least as long as the bout below it (a card runs opener first, main event last). */
 const descending = (card: Card) => card.matches.every((m, k) => k === 0 || m.minutes >= card.matches[k - 1]!.minutes);
 
-export type BookerVariant = { name: string; hooks: SimHooks };
+/** A variant: other hooks, or other constants (a prototype rule behind a constant, e.g. LENGTH_RULE). */
+export type BookerVariant = { name: string; hooks: SimHooks; constants?: Partial<Constants> };
 export const CURRENT: BookerVariant = { name: 'current', hooks: DEFAULT_HOOKS };
+/** The length range (D165 step 3): bouts judged and booked by the pair's range instead of the slot's ladder (the default since 0.29.0). */
+export const RANGE: BookerVariant = { name: 'range', hooks: DEFAULT_HOOKS, constants: { LENGTH_RULE: 1 } };
+/** The slot's ladder (LENGTH_RULE 0), the rule before 0.29.0: for comparison. */
+export const LADDER: BookerVariant = { name: 'ladder', hooks: DEFAULT_HOOKS, constants: { LENGTH_RULE: 0 } };
+export const VARIANTS: Readonly<Record<string, BookerVariant>> = { current: CURRENT, range: RANGE, ladder: LADDER };
 
 export interface BookerSeed { seed: number; window: BookerTally; year: BookerTally; december: December }
 
 /** One stock territory, played a year by the office with the variant's hooks. */
-export function bookerSeed(seed: number, c: Constants, variant: BookerVariant = CURRENT, windowWeeks = 20): BookerSeed {
+export function bookerSeed(seed: number, base: Constants, variant: BookerVariant = CURRENT, windowWeeks = 20): BookerSeed {
+  const c: Constants = { ...base, ...variant.constants };
   let w: World = generateWorld(idOf(seed, c), c);
   const win = tally(), year = tally();
   let lastLoop = new Map<string, string>(); // pair → planned winner on last week's loop card
