@@ -161,7 +161,8 @@ export const FULL_WEEKS = 8;
  * A week older than the last FULL_WEEKS, as a scorecard run keeps it (D135 S3): every night's crowd, house and gate,
  * every bout's result line (so the year's best match can be a January undercard, and a wrestler's or a pair's history
  * still reads back), the money, the feuds it ended, the decisions and the plans. Its inbox and forecasts go, and the
- * bouts lose their card IDs, wrestler IDs and fatigue notes. Still a week report, so everything that reads reports reads it.
+ * bouts lose their card IDs and fatigue notes. The bouts' wrestler IDs and each night's town ID stay (D162), so a record
+ * still opens the wrestler behind it. Still a week report, so everything that reads reports reads it.
  */
 export type ArchivedWeek = WeekReport & { archived: true };
 /** A full week's report, archived. */
@@ -169,7 +170,7 @@ export function archiveWeek(rep: WeekReport): ArchivedWeek {
   const { items: _items, forecast: _forecast, ...rest } = rep;
   return {
     ...rest, items: [], archived: true,
-    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id: _id, tiredAfter: _t, ids: _ids, ...m }) => m) })),
+    nights: rep.nights.map((n) => ({ ...n, matches: n.matches.map(({ id: _id, tiredAfter: _t, ...m }) => m) })),
   };
 }
 /** The reports with all but the last FULL_WEEKS archived. */
@@ -188,27 +189,46 @@ export interface PackedWeek {
   cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title']; champ?: WeekReport['champ'];
   payroll?: WeekReport['payroll'];
   names: string[];
-  /** [day, town, kind, attendance, capacity, gate, bouts]; each bout [slot, a, b, winner (a name's index or -1), finish, minutes, blowoff, broken, critic, official]. */
-  nights: Array<[string, string, string, number, number, number, Array<[string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null]>]>;
+  /** The wrestler IDs the bouts name (D162; absent in weeks packed before it). */
+  ids?: string[];
+  /**
+   * [day, town, kind, attendance, capacity, gate, bouts, town ID?]; each bout [slot, a, b, winner (a name's index or -1),
+   * finish, minutes, blowoff, broken, critic, official, a's ID and b's ID (indexes into `ids`)?].
+   */
+  nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?]>;
 }
+type PackedBout = [string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null, number?, number?];
 export function packWeek(r: WeekReport): PackedWeek {
-  const names: string[] = [], at = new Map<string, number>();
+  const names: string[] = [], at = new Map<string, number>(), ids: string[] = [], idAt = new Map<string, number>();
   const ix = (n: string) => { let k = at.get(n); if (k === undefined) { k = names.length; names.push(n); at.set(n, k); } return k; };
-  const nights = r.nights.map((n): PackedWeek['nights'][number] => [n.day, n.town, n.kind, n.attendance, n.capacity, n.gate,
-    n.matches.map((m) => [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official])]);
+  const iy = (n: string) => { let k = idAt.get(n); if (k === undefined) { k = ids.length; ids.push(n); idAt.set(n, k); } return k; };
+  const nights = r.nights.map((n): PackedWeek['nights'][number] => {
+    const bouts = n.matches.map((m): PackedBout => {
+      const b: PackedBout = [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official];
+      if (m.ids) b.push(iy(m.ids[0]), iy(m.ids[1]));
+      return b;
+    });
+    const night: PackedWeek['nights'][number] = [n.day, n.town, n.kind, n.attendance, n.capacity, n.gate, bouts];
+    if (n.townId !== undefined) night.push(n.townId);
+    return night;
+  });
   return {
     packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
-    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), ...(r.payroll ? { payroll: r.payroll } : {}), names, nights,
+    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), ...(r.payroll ? { payroll: r.payroll } : {}), names, ...(ids.length ? { ids } : {}), nights,
   };
 }
 export function unpackWeek(p: PackedWeek): ArchivedWeek {
   const nm = (k: number) => { const n = p.names[k]; if (n === undefined) throw new Error('a packed week names someone it doesn\'t list'); return n; };
+  const id = (k: number) => { const n = p.ids?.[k]; if (n === undefined) throw new Error('a packed week names a wrestler it doesn\'t list'); return n; };
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
     feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), archived: true,
-    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts]) => ({
-      day, town, kind, attendance, capacity, gate,
-      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official]) => ({ slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official })),
+    nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId]) => ({
+      day, town, ...(townId !== undefined ? { townId } : {}), kind, attendance, capacity, gate,
+      matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib]) => ({
+        slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official,
+        ...(ia !== undefined && ib !== undefined ? { ids: [id(ia), id(ib)] as [string, string] } : {}),
+      })),
     })),
   };
 }
