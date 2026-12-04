@@ -84,7 +84,7 @@ export interface BookerView {
   readonly pairs: ReadonlyMap<string, BookerPair>;
   readonly booker: BookerGrades;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
-  readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[] };
+  readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[]; /** Its advertised crowning week (D168): not on the line before it. */ readonly crowning?: number };
 }
 
 export interface OwnerRosterEntry {

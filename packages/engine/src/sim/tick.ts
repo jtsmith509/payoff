@@ -42,7 +42,7 @@ import { byDelivery, deliveredByStartOf, routeFacts, type Recipient } from '../i
 import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, trulyReliable, unjustFiringLoyalty } from '../info/contacts';
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
-import { isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
+import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { attractionDone, attractionOpen, attractionWorked } from './attraction';
@@ -666,6 +666,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     title = vacateTitle(title, cal.week, why);
     emit('title_vacated', null, [holder], { titleId: titleIdOf(title), title: title.name, holder, reason: why });
   }
+  // The first championship (D168): commissioned by the owner, vacant until its crowning night.
+  if (decisions.commission) {
+    const problems = commissionProblems(decisions.commission, cal.week, title);
+    if (problems.length) throw new DecisionRejected('owner', 'owner', `tick: the owner can't commission that championship: ${problems[0]}`);
+    title = commissionTitle(decisions.commission);
+    emit('title_commissioned', null, [ownerId], { titleId: titleIdOf(title), title: title.name, crowning: title.crowning });
+  }
   const staffIds = employees({ roster, staff: promo0.staff });
   const employed = new Set(staffIds);
   // New pairs can only involve people not employed last week (a full pass if the world has none yet).
@@ -714,7 +721,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     })),
     pairs,
     booker: bookerGrades,
-    ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))) }) } : {}),
+    ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
   // and logged [override O74]. Bouts are made within a division (D144): Σ ⌊n ÷ 2⌋, which for one division is n < 2 × MIN.
@@ -1587,7 +1594,7 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     // Bouts and targeted promos stay within a division (D144).
     const crossed = divisionProblems(card, division);
     if (crossed.length) throw cardRejected(`tick: illegal card ${card.id}: ${crossed.join('; ')}`);
-    const titled = titleProblems(card, title, eligible);
+    const titled = titleProblems(card, title, eligible, cal.week);
     if (titled.length) throw cardRejected(`tick: ${titled.join('; ')}`);
     if (check.emergency && !shortage) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
     // The show's running time (D116) [override O105].

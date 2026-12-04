@@ -1,7 +1,9 @@
 # The First Champion: founding a championship as a scenario (plan, D168)
 
-**Status (2026-12-04):** planned. It's built before Wrestling on Channel 6 (D166), as a smaller test of the same idea:
-start with a familiar territory, introduce one big change, and make the player live with its consequences.
+**Status (2026-12-04):** steps 1–4 are built (I213), and the first defense is judged on its stars alone (D169, from
+the harness in `docs/CHAMPION-REPORT.md`). Step 5 (the qualifiers route, and Found a Championship in the sandbox) is
+later. It was built before Wrestling on Channel 6 (D166), as a smaller test of the same idea: start with a familiar
+territory, introduce one big change, and make the player live with its consequences.
 
 **The premise.** You inherit a territory that can sell tickets but has never crowned a champion. Over three big shows,
 you establish who belongs in the title picture, crown somebody, and find out whether the public will pay to see them

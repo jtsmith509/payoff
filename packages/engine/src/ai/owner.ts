@@ -8,6 +8,7 @@ import { calendarWeek, type CalendarWeek } from '../sim/calendar';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
 import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
+import type { TitleCommission } from '../sim/title';
 
 /**
  * The M1a owner (spec §7.1): one transparent budget rule, a pure function of
@@ -40,6 +41,11 @@ export interface OwnerDecisions {
    * weeks short cleared. Each must be paid under his worth, on a deal that isn't ending within the heads-up weeks.
    */
   readonly raises?: readonly string[];
+  /**
+   * The promotion's first championship (D168), commissioned this week: its name and its crowning night. Only a promotion
+   * without one; the AI owner never commissions.
+   */
+  readonly commission?: TitleCommission | null;
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {

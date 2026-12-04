@@ -6,7 +6,7 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   type DraftPool, type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 import { yearName } from './civil';
@@ -87,6 +87,31 @@ export const ROAD: ScenarioDef = {
 };
 
 /**
+ * The First Champion (D168, docs/CHAMPION-PLAN.md): Road to December's territory in April, before it has ever had a
+ * champion. Over three big Saturdays the player announces the belt, crowns its first champion and books the first
+ * defense; the verdict asks whether the crowd paid to see it.
+ */
+export const FIRST: ScenarioDef = {
+  id: FIRST_CHAMPION.id, title: FIRST_CHAMPION.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April to June, year one',
+  description: 'Take over a territory in April that sells tickets but has never had a champion. Announce a belt at the April Saturday, crown its first champion in May, and in June put it on the line in a first defense worth the name.',
+  pitch: 'Found a championship and crown its first champion.',
+  challenge: 'Announce the belt. Crown a champion. Deliver the first defense.',
+  startLabel: `Start ${FIRST_CHAMPION.title}`,
+  victory: [
+    'Crown the first champion. A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.',
+    `On the June Saturday (week ${FIRST_CHAMPION.defenseWeek}), put the title on the line in a match rated ${FIRST_CHAMPION.defenseStars}★ or better. A new champion that night counts, if the match delivers.`,
+    'End with more cash than you started with.',
+  ],
+  goals: 'verdict',
+  firstWeek: FIRST_CHAMPION.startWeek,
+  guide: true,
+  start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, opts?.economy ? { economy: opts.economy } : {}),
+  horizon: (scenario) => scenario.endWeek,
+  over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
+  judge: judgeFirstChampion,
+};
+
+/**
  * The scenarios New Game offers (D120), in order. One today; the screen lays out a list, so the sandbox (D135) slots in
  * without a redesign. A save names its scenario by `id`; only these load.
  */
@@ -161,7 +186,7 @@ export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy)
   return frozen;
 }
 
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD, SANDBOX];
+export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 

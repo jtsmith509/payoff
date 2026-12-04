@@ -667,6 +667,8 @@ export interface ArenaInsideInfo {
   capacity: number;
   /** What a screen reader hears. */
   label: string;
+  /** The belt on a table at ringside (D168): a vacant championship's crowning night. */
+  belt?: boolean;
 }
 /**
  * The Harbor City arena from inside on the night (D167 slice 1), in pixels (viewBox 200×90): one fixed shot from the
@@ -729,6 +731,9 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
   // two men in the ring, squared off
   const wrestler = (x: number, trunks: string, skin: string) => `<rect x="${x + 1}" y="42" width="2" height="2" fill="${skin}"/><rect x="${x}" y="44" width="4" height="3" fill="${skin}"/><rect x="${x}" y="47" width="4" height="2" fill="${trunks}"/><rect x="${x}" y="49" width="1" height="2" fill="${skin}"/><rect x="${x + 3}" y="49" width="1" height="2" fill="${skin}"/>`;
   s += wrestler(118, AI.trunks[0]!, AI.skin[1]!) + wrestler(136, AI.trunks[1]!, AI.skin[3]!);
+  // the belt on a draped table at ringside, on a crowning night (D168)
+  if (v.belt) s += '<g class="ai-belt"><rect x="176" y="60" width="14" height="1" fill="#6b4c35"/><rect x="176" y="61" width="14" height="4" fill="#7a1f24"/><rect x="177" y="65" width="1" height="1" fill="#3a2a1f"/><rect x="188" y="65" width="1" height="1" fill="#3a2a1f"/>'
+    + '<rect x="178" y="58" width="10" height="2" fill="#1c1612"/><rect x="181" y="57" width="4" height="3" fill="#d8b45a"/><rect x="182" y="57" width="2" height="1" fill="#f4dc94"/><rect x="179" y="58" width="1" height="1" fill="#d8b45a"/><rect x="186" y="58" width="1" height="1" fill="#d8b45a"/></g>';
   // the lighting truss over the ring, and the light it throws (the ring lights come up first in the reveal)
   s += `<rect x="78" y="2" width="104" height="1" fill="${AI.truss}"/>` + [98, 114, 130, 146, 162].map((x) => `<rect x="${x}" y="3" width="3" height="2" fill="${AI.can}"/>`).join('');
   s += `<g class="ai-ring">${[98, 114, 130, 146, 162].map((x) => `<rect x="${x + 1}" y="5" width="1" height="1" fill="${AI.lamp}"/>`).join('')}<path d="M92 5H170L176 64H80Z" fill="${AI.lamp}" opacity=".07" shape-rendering="auto"/></g>`;
@@ -981,6 +986,26 @@ export function championPhotoSvg(id: string, o: PortraitOptions, label: string):
   s += `<rect x="30" y="110" width="40" height="9" fill="${CH.brassLo}"/><rect x="30.5" y="110.5" width="39" height="8" fill="${CH.brass}"/><path d="M31 111h38" stroke="${CH.brassHi}" stroke-width=".8"/>`;
   s += `<path d="M36 114.5h28M40 116.6h20" stroke="${CH.brassLo}" stroke-width=".7"/>`;
   s += `</g><circle cx="50" cy="4" r="1.8" fill="${CH.nail}"/></svg>`;
+  return s;
+}
+
+/**
+ * The place on the office wall where the first champion's photograph will hang (D168), the photograph's size (viewBox
+ * 100×134) so it sits where the frame will: a nail, and a patch of wallpaper a shade paler than the rest. Once the belt
+ * is announced it hangs from the nail by its strap, the plate at the bottom of the loop, waiting for its first champion.
+ */
+export function wallPlaceSvg(belt: boolean, label: string): string {
+  let s = `<svg class="wall-place" viewBox="0 0 100 134" role="img" aria-label="${esc(label)}">`;
+  s += `<rect x="4" y="12" width="92" height="118" fill="#fff" opacity=".07"/><rect x="4.5" y="12.5" width="91" height="117" fill="none" stroke="#000" stroke-opacity=".1"/>`;
+  if (belt) {
+    const loop = 'M50 6C16 30 14 86 50 100C86 86 84 30 50 6';
+    s += `<path d="${loop}" fill="none" stroke="${CH.strap}" stroke-width="9"/><path d="${loop}" fill="none" stroke="${CH.frameHi}" stroke-width=".6" stroke-dasharray="1.6 1.4" opacity=".9"/>`;
+    for (const [x, y] of [[24, 62], [76, 62]] as const) s += `<circle cx="${x}" cy="${y}" r="5.2" fill="${CH.plateEdge}"/><circle cx="${x}" cy="${y - 0.4}" r="4.2" fill="${CH.plate}"/><circle cx="${x - 1}" cy="${y - 1.4}" r="1.6" fill="${CH.plateHi}"/>`;
+    s += `<ellipse cx="50" cy="99" rx="21" ry="15" fill="${CH.plateEdge}"/><ellipse cx="50" cy="98.4" rx="19" ry="13.2" fill="${CH.plate}"/><ellipse cx="50" cy="97" rx="12" ry="7.4" fill="${CH.plateHi}"/>`;
+    // the plate's crown, embossed
+    s += `<path d="M42 100v-6l4 3 4-5 4 5 4-3v6z" fill="${CH.brass}" stroke="${CH.plateEdge}" stroke-width=".6"/><rect x="42" y="100.6" width="16" height="2" fill="${CH.plateEdge}"/>`;
+  }
+  s += `<circle cx="50" cy="4" r="1.8" fill="${CH.nail}"/></svg>`;
   return s;
 }
 

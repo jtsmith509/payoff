@@ -2,7 +2,7 @@
  * The championship on the page (D138): which bout of a big card is for the title, and how its results read. Pure: no
  * DOM or storage. The engine's rules decide what counts; this only keeps the owner's cards legal and words the results.
  */
-import { isTitleBout, titleIdOf, type BookerView, type Card, type Championship, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
+import { calendarWeek, isTitleBout, titleIdOf, type BookerView, type Card, type Championship, type MatchBooking, type SimEvent, type World } from '@payoff/engine';
 import { nameIn, townIn, type WeekReport } from './report';
 
 /** The promotion's title, if it has one. */
@@ -14,8 +14,11 @@ export type BookingBelt = Championship & { eligible?: readonly string[] };
  * The title as the week's cards are booked: the world's belt with the holder from the booking-stage view (Codex R11). By
  * then the week has already vacated a champion released or fired at the Office, so the world before the week is stale.
  */
-export function bookingBelt(t: Championship | undefined, view: Pick<BookerView, 'title'> | null | undefined): BookingBelt | undefined {
+export function bookingBelt(t: Championship | undefined, view: (Pick<BookerView, 'title'> & { readonly calendar?: { readonly week: number } }) | null | undefined): BookingBelt | undefined {
   if (!t) return undefined;
+  // A commissioned belt isn't on the line before its crowning night (D168): this week's cards book as if there were none.
+  const crowning = view?.title?.crowning ?? t.crowning;
+  if (crowning !== undefined && view?.calendar && view.calendar.week < crowning) return undefined;
   if (!view?.title) return t;
   return { ...t, holder: view.title.holder, ...(view.title.eligible ? { eligible: view.title.eligible } : {}) };
 }
@@ -80,6 +83,10 @@ export function titleLine(w: World, e: SimEvent): string | null {
       return `${name(p.holder)} kept ${belt}, beating ${name(p.challenger)} ${HOW[p.finish ?? ''] ?? ''}${where}.`.replace(/ {2,}/g, ' ');
     case 'title_vacated':
       return `${name(p.holder)} ${LEFT[p.reason ?? ''] ?? 'left'}: ${belt} is vacant until it's won at a big show.`;
+    case 'title_commissioned': {
+      const c = (e.payload as { crowning?: number }).crowning;
+      return `The office announced ${belt}: its first champion is crowned ${c !== undefined ? `at the big show in week ${calendarWeek(c).weekOfYear}` : 'at a big show'}.`;
+    }
     default:
       return null;
   }

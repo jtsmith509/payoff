@@ -50,6 +50,8 @@ export type EventType =
   | 'title_change'
   | 'title_defense'
   | 'title_vacated'
+  /** The owner commissions the promotion's first championship and names its crowning night (D168). */
+  | 'title_commissioned'
   /** A loser-leaves-town loser leaves the territory (D150). */
   | 'left_town'
   /** He comes back from being away (D150). */
