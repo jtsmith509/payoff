@@ -30,7 +30,7 @@ import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from '
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { arenaInsideSvg, championPhotoSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -3057,8 +3057,10 @@ function nightScene(r: WeekReport): HTMLElement | null {
   const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
   const record = homeRecord(r, big), tall = big.kind === 'tentpole' || r.champ !== undefined || record;
   // Inside the arena (D167 slice 1): the house it drew, seat for seat against the hall; the outside stays the pre-show picture.
-  const svg = arenaInsideSvg({ key: `w${r.week}`, attendance: big.attendance, capacity: big.capacity,
-    label: `Inside the ${big.town} arena on the night${main ? `, ${main.a} against ${main.b} in the ring` : ''}: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
+  const t = titleOf(game?.world);
+  const crowning = !!t && (t.crowning === r.week || t.lineage.some((x) => x.won === r.week && x.from === null));
+  const svg = arenaInsideSvg({ key: `w${r.week}`, attendance: big.attendance, capacity: big.capacity, ...(crowning ? { belt: true } : {}),
+    label: `Inside the ${big.town} arena on the night${main ? `, ${main.a} against ${main.b} in the ring` : ''}${crowning ? `, the ${t!.name} on a table at ringside` : ''}: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
   return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
     raw(svg, `venue-pic${firstReveal(`inside:${r.week}`) ? ' pv-anim' : ''}`),
     h('figcaption', { class: 'ns-stats' },
@@ -4037,7 +4039,8 @@ function lineageTable(): HTMLElement | null {
     t.lineage.length ? h('div', { class: 'scroll' }, h('table', { id: 'lineage-table' },
       h('tr', {}, h('th', {}, 'Champion'), h('th', {}, 'Won'), h('th', {}, 'From'), h('th', { class: 'r' }, 'Defenses'), h('th', {}, 'Ended')),
       t.lineage.slice().reverse().map((r) => h('tr', {},
-        h('td', { class: 'lineage-who' }, championPhoto(r, false, 'lineage-pic'), nameOf(r.holder)), h('td', {}, `${Cap(dated(r.won))} in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
+        // The night it was won opens that week's Show File (D168): the bill, the house and the photograph.
+        h('td', { class: 'lineage-who' }, championPhoto(r, false, 'lineage-pic'), nameOf(r.holder)), h('td', {}, game!.reports.some((x) => x.week === r.won) ? h('button', { class: 'link', id: `lineage-night-${r.won}`, onclick: () => openShow(r.won, `lineage-night-${r.won}`) }, Cap(dated(r.won))) : Cap(dated(r.won)), ` in ${townIn(game!.world, r.townId)}, ${HOW[r.finish] ?? r.finish}${r.starsRaw !== null ? `, ${starText(q4(r.starsRaw))} official` : ''}`),
         h('td', {}, r.from ? nameOf(r.from) : 'vacant'), h('td', { class: 'r num' }, String(r.defenses)),
         h('td', {}, r.ended === undefined ? 'reigning' : `${ENDED[r.endedBy ?? ''] ?? r.endedBy}, ${dated(r.ended)}`))))) : null);
 }
@@ -4580,8 +4583,10 @@ function placeBigMain(a: string, b: string): void {
 function championPanel(): HTMLElement | null {
   const g = game!, now = g.world.week + 1, t = titleOf(g.world);
   if (screen !== 'play' || now > horizon()) return null;
-  if (!t) return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' }, h('b', { id: 'champion-title' }, 'The championship'),
-    h('p', { class: 'note', id: 'champion-none' }, `There's a bare place on the office wall where a champion's photograph would hang. Announce the belt at the Office${now < FIRST_CHAMPION.announceWeek ? ` by week ${wkNo(FIRST_CHAMPION.announceWeek)}` : ''}, and the men who could be its first champion are listed here.`));
+  if (!t) return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
+    h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', { class: 'tw-wall' }, raw(wallPlaceSvg(false, 'A bare place on the office wall, with a nail and a paler patch where a photograph would hang'), 'champ-pic tw-new')),
+      h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'On the office wall'), h('b', { id: 'champion-title' }, 'No champion, ever'),
+        h('span', { id: 'champion-none' }, `There's a bare place where a champion's photograph would hang. Announce the belt at the Office${now < FIRST_CHAMPION.announceWeek ? ` by week ${wkNo(FIRST_CHAMPION.announceWeek)}` : ''}, and the men who could be its first champion are listed here.`))));
   const holder = t.holder;
   const crowning = t.crowning ?? now;
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards' && !!step.decision.proposal.big;
@@ -4599,9 +4604,13 @@ function championPanel(): HTMLElement | null {
   const lead = holder ? (now <= FIRST_CHAMPION.defenseWeek ? `The first defense is at ${now === FIRST_CHAMPION.defenseWeek ? 'this Saturday\'s show' : `week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s show`}: the challengers.` : 'The challengers.')
     : failed ? `The crowning didn't produce a champion: a DQ, a draw or a no contest leaves the belt vacant. It can still be won at week ${wkNo(nextBigShow(now))}'s show${nextBigShow(now) >= FIRST_CHAMPION.defenseWeek ? ', though no defense would follow' : ''}.`
       : `${now === crowning ? 'Crowned this Saturday' : `Crowned at week ${wkNo(crowning)}'s show`}, in the main event. Any two of the men can meet for it; a clean or a dirty finish crowns the winner, and a DQ, a draw or a no contest leaves it vacant.`;
+  // While it waits for its first champion, the belt hangs on the office wall's nail (D168).
+  const waiting = !holder && !t.lineage.length;
   return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
-    h('div', { class: 'fp-head' }, holder ? face(holder, 26) : ic('trophy', 16), h('b', { id: 'champion-title' }, head)),
-    h('p', { class: failed ? 'warn-line' : 'note', id: 'champion-lead' }, lead),
+    waiting ? h('figure', { class: 'title-wall', id: 'champion-wall' }, h('div', { class: 'tw-wall' }, raw(wallPlaceSvg(true, `The ${t.name} hanging by its strap from the nail on the office wall, where its first champion's photograph will go`), 'champ-pic tw-new')),
+      h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, `On the office wall · ${t.name}`), h('b', { id: 'champion-title' }, head), h('span', { id: 'champion-lead', class: failed ? 'warn-line' : '' }, lead)))
+      : [h('div', { class: 'fp-head' }, holder ? face(holder, 26) : ic('trophy', 16), h('b', { id: 'champion-title' }, head)),
+        h('p', { class: failed ? 'warn-line' : 'note', id: 'champion-lead' }, lead)],
     list.length ? h('ul', { class: 'plain hl-list', id: 'champion-list' }, list.map((x) => h('li', { id: `tcand-${x.a}-${x.b}`, tabindex: -1 },
       h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((tg) => h('span', { class: `badge ${tg.startsWith('Best') ? 'tag-paper' : tg.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, tg))) : null,
@@ -6412,7 +6421,8 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number): Bill
     week, kind, townId: town.id, town: town.name, capacity: town.capacity, price,
     promotion: g.world.promotion?.name ?? 'Harbor City Wrestling', short: profile().shortName, ...(kind === 'tentpole' ? { event: classic() } : {}),
     name: (id) => nameIn(g.world, id),
-    title: (m) => (belt && carriesTitle(m, belt) ? `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}` : undefined),
+    // A belt that has never had a champion bills its crowning (D168).
+    title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
   };
 }

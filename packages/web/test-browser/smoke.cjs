@@ -5639,6 +5639,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-feuds');
     const bare = await page.textContent('#champion-none').catch(() => '');
+    const wall0 = await page.$eval('#champion-wall svg.wall-place', (s) => s.getAttribute('aria-label')).catch(() => '');
     await page.click('#tab-week');
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -5658,6 +5659,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     await page.waitForSelector('#champion-list');
     const cands = await page.$$eval('#champion-list > li', (ls) => ls.map((l) => l.textContent));
+    const wall1 = await page.$eval('#champion-wall svg.wall-place', (s) => s.getAttribute('aria-label')).catch(() => '');
     await page.click('#tab-week');
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
@@ -5685,6 +5687,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#title-wall', { timeout: 120000 });
     const champ = (await page.textContent('#tw-name')).replace(/, champion$/, '');
     await page.keyboard.press('Escape');
+    const inside = await page.$eval('#night-scene svg', (s) => s.getAttribute('aria-label')).catch(() => '');
+    await page.click('#results-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const bill = await page.textContent('#file-dialog');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    await page.click('#tw-lineage');
+    await page.waitForSelector('#lineage-table');
+    const lineageNight = !!(await page.$('#lineage-night-21'));
+    await page.click('#tab-week');
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
     await page.click('#play-go');
@@ -5700,12 +5712,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', pic: document.querySelector('#end-champion svg')?.getAttribute('aria-label') ?? '',
       goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent), crown: document.querySelector('#end-crowning')?.textContent ?? '', defense: document.querySelector('#end-defense')?.textContent ?? '' }));
     await ctx.close();
-    check(/never had a champion/.test(start.intro) && start.goals === 3 && start.form && start.on === false && start.prio === 'commission' && /bare place on the office wall/.test(bare)
+    check(/never had a champion/.test(start.intro) && start.goals === 3 && start.form && start.on === false && start.prio === 'commission' && /bare place where a champion's photograph would hang/.test(bare) && /bare place on the office wall/.test(wall0) && /hanging by its strap/.test(wall1)
       && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
       && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
-      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0
+      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && lineageNight
       && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
-      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, stop2, prio2, pair, titled, champ, end, errors })})`);
+      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   await browser.close();
   server.close();
