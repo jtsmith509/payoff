@@ -18,6 +18,8 @@ import {
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
+import type { Weekday } from '@payoff/engine';
+import { dateFull, dateLong, dateShort, dayName, morningAfter, nightDate, nightLabel, weekSpan, yearName } from './civil';
 import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -740,8 +742,8 @@ let discardStuck: string | null = null;
 let confirmPurge = false;
 const SAVE_ID = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: CONSTANTS_HASH, rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds(), mixed: MIXED_DEV };
 const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calendarWeek(w));
-/** A save's week in words (D135 S1): "Week 40" in a run's first year, "Year 2 · Week 3" after. */
-const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `${i.year !== null && i.year > 1 ? `Year ${i.year} · ` : ''}Week ${i.week}`);
+/** A save's week in words (D135 S1, I202): "Week 40, 1952". */
+const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `Week ${i.week}, ${yearName(i.year ?? 1)}`);
 /** The same for a file name: "week-40", "year-2-week-3". */
 const whenFile = (i: { year: number | null; week: number | null }): string => `${i.year !== null && i.year > 1 ? `year-${i.year}-` : ''}week-${i.week ?? 0}`;
 /** A run's record as it starts (D162): the world it opened on, its scenario, opening or draft, and difficulty. */
@@ -1201,11 +1203,11 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       ...(rep.title ?? []),
       ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
     ];
-    rows.push({ label: rep.label.replace(/^Year \d+ · /, ''), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
+    rows.push({ label: weekLabel(rep.week, false), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
     // A new champion or a vacancy is worth seeing as it happens, not found months later (Codex R11, D136).
     if (s.result.events.some((e) => e.type === 'title_change' || e.type === 'title_vacated')) { stop = `Paused after ${weekLabel(s.result.summary.calendar.week)}: ${titleOf(s.result.world)?.holder ? `${nameIn(s.result.world, titleOf(s.result.world)!.holder)} is the new champion` : `the ${titleOf(s.result.world)?.name ?? 'championship'} is vacant`}.`; break; }
     // The year's end is a checkpoint (D135 S3): playing stops at its review.
-    if (dueReview()) { stop = `Year ${dueReview()!.year} is over: its review is ready.`; break; }
+    if (dueReview()) { stop = `${yearName(dueReview()!.year)} is over: its review is ready.`; break; }
   }
   game.answers = a;
   recap = { rows, stop };
@@ -1979,7 +1981,7 @@ function masthead(): HTMLElement {
       p ? h('span', { class: 'crest', title: `${p.name} · ${profile().brand.label}`, style: `--brand-a: ${profile().brand.primary}; --brand-b: ${profile().brand.secondary}` }, profile().shortName) : null,
       h('span', { class: 'promo' }, p?.name ?? 'Out of business'), h('span', { class: 'note', id: 'mast-level' }, `Territory ${w.identity.seed}${level() === 'standard' ? '' : ` · ${level() === 'easy' ? 'Easy' : 'Hard'}`}`)),
     h('div', { class: 'ticker' },
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub' }, `${c.monthName}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
+      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub', id: 'mast-dates' }, `${weekSpan(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
       screen === 'play' ? nextShowLink(shown) : null,
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, classicWeek() - w.week)} wk`)),
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
@@ -2047,7 +2049,7 @@ function wkNo(wk: number): string {
   const c = calendarWeek(Math.max(1, wk));
   return game && c.year > calendarWeek(game.world.week + 1).year ? `${c.weekOfYear} next year` : String(c.weekOfYear);
 }
-const weekWords = (wk: number) => { const c = calendarWeek(wk); return `${c.monthName.slice(0, 3)} · wk ${c.weekOfYear}`; };
+const weekWords = (wk: number) => { const c = calendarWeek(wk); return `${dateShort(nightDate(wk, c.isBigShowWeek ? 'Sat' : 'Mon'))} · wk ${c.weekOfYear}`; };
 
 /** The shows a pairing's feud can end at if it's booked every week from now: big shows it will have run long enough for. */
 function endOptions(a: string, b: string): number[] {
@@ -2749,11 +2751,10 @@ function courierPhoto(r: WeekReport): HTMLElement | null {
   if (!big || !f) return null;
   const ids = f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)];
   if (!ids[0] || !ids[1]) return null;
-  const cal = calendarWeek(r.week);
   const day = big.day === 'Sat' ? 'Saturday' : big.day;
   const caption = f.stole
-    ? `${f.m.a} and ${f.m.b} stole the show on the undercard${f.m.critic !== null ? `, ${starText(f.m.critic)} by our critic` : ''}. ${day} in ${big.town}, ${cal.monthName} · week ${cal.weekOfYear}.`
-    : `${f.m.a} and ${f.m.b}${big.kind === 'tentpole' ? `, ${classicShort()}'s main event` : ', the main event'}. ${day} in ${big.town}, ${cal.monthName} · week ${cal.weekOfYear}.`;
+    ? `${f.m.a} and ${f.m.b} stole the show on the undercard${f.m.critic !== null ? `, ${starText(f.m.critic)} by our critic` : ''}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`
+    : `${f.m.a} and ${f.m.b}${big.kind === 'tentpole' ? `, ${classicShort()}'s main event` : ', the main event'}. ${day} in ${big.town}, ${dateLong(nightDate(r.week, big.day as Weekday))}.`;
   return h('figure', { class: `fp-photo${f.stole ? ' stole' : ''}${firstReveal(`photo:${r.week}`) ? ' settle' : ''}`, id: 'fp-photo' },
     raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f.m.a} and ${f.m.b}`), 'fp-photo-pic'),
     h('figcaption', {}, caption));
@@ -2797,8 +2798,8 @@ const factCrowd = (c: YearFacts['crowd']) => (c ? `${c.attendance.toLocaleString
 const factClassic = (k: YearFacts['classic']) => (k ? `${Math.round((100 * k.attendance) / Math.max(1, k.capacity))}% of the house${k.main ? `; ${k.main.a} vs ${k.main.b}, ${starText(k.main.official)} official` : ''}` : 'not run');
 const factPlans = (f: YearFacts) => (f.plans.length ? `${f.plans.filter((p) => p.met).length} of ${f.plans.length} kept` : 'none settled');
 const factTitle = (t: YearReview['title']) => (!t ? '—' : `${t.holder ? `${t.holder}, champion since ${dated(t.since ?? 0)}` : 'vacant'} · ${t.changes === 0 ? 'no reign began' : `${t.changes} reign${t.changes === 1 ? '' : 's'} began`} · Prestige ${Math.round(t.prestige)}`);
-/** A week with its year, for history that spans years (Codex R11): "year 1, week 4". */
-const dated = (week: number) => { const c = calendarWeek(Math.max(1, week)); return `year ${c.year}, week ${c.weekOfYear}`; };
+/** A week with its year, for history that spans years (Codex R11, I202): "week 4 of 1953". */
+const dated = (week: number) => { const c = calendarWeek(Math.max(1, week)); return `week ${c.weekOfYear} of ${yearName(c.year)}`; };
 /** The championship now (D138): who holds it and since when, and its Prestige. */
 function championLine(): string | null {
   const t = titleOf(game?.world);
@@ -2818,7 +2819,7 @@ function yearPanel(): HTMLElement {
   const g = game!, f = g.year, last = g.reviews?.at(-1);
   const year = calendarWeek(g.world.week + 1).year;
   const row = (k: string, v: string) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v));
-  return h('section', { class: 'book-panel', id: 'year-so-far' }, h('h3', { class: 'book-panel-head' }, ic('calendar', 16), `Year ${year} so far`),
+  return h('section', { class: 'book-panel', id: 'year-so-far' }, h('h3', { class: 'book-panel-head' }, ic('calendar', 16), `${yearName(year)} so far`),
     !f ? [h('p', { class: 'note' }, 'The year\'s best match, biggest crowd, feuds, plans and cash fill in as the weeks run; December closes it with a review against the year before.'),
       championLine() ? h('div', { class: 'goals' }, row(titleOf(g.world)!.name, championLine()!)) : null]
       : h('div', { class: 'goals' }, row('Best match', factMatch(f.best)), row('Biggest crowd', factCrowd(f.crowd)), row('Feuds blown off', String(f.blowoffs)), championLine() ? row(titleOf(g.world)!.name, championLine()!) : null, row('Your plans', factPlans(f)), f.payroll ? row('Payroll', `${factPayroll(f.payroll)}; renewals ${factRenewals(f.payroll)}`) : null, row('Cash', factCash(f))),
@@ -2844,7 +2845,7 @@ function payrollTable(): HTMLElement | null {
   return h('section', { class: 'stack', style: 'gap: 4px', id: 'books-payroll' },
     h('h3', {}, 'Payroll'),
     h('div', { class: 'scroll' }, h('table', { id: 'payroll-table' },
-      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `Year ${g.year?.year ?? '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
+      h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `${g.year ? yearName(g.year.year) : '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
       labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: money.has(i) ? 'r num' : 'r' }, a[i]!), h('td', { class: `${money.has(i) ? 'r num' : 'r'} note` }, b[i]!))))),
     dealsLine(now ?? prevYear),
     h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are his points\' share of each night\'s gate.'));
@@ -2890,13 +2891,13 @@ function reviewPanel(r: YearReview): HTMLElement {
   const next = yearEnd(g.world.week) + 1;
   return h('section', { class: 'panel desk year-review', id: 'year-review', 'aria-labelledby': 'desk-title' },
     h('p', { class: 'label' }, `${g.world.promotion?.name ?? ''} · the year's end`),
-    h('h2', { id: 'desk-title', tabindex: -1 }, `Year ${r.year} in review`),
-    h('p', { class: 'lead' }, prev ? `Against year ${prev.year}: the better side of each line is marked.` : 'Your first year. Next December, each line is set against this one.'),
+    h('h2', { id: 'desk-title', tabindex: -1 }, `${yearName(r.year)} in review`),
+    h('p', { class: 'lead' }, prev ? `Against ${yearName(prev.year)}: the better side of each line is marked.` : 'Your first year. Next December, each line is set against this one.'),
     h('div', { class: 'scroll' }, h('table', { class: 'review-table', id: 'review-table' },
-      h('tr', {}, h('th', {}, ''), h('th', {}, `Year ${r.year}`), h('th', {}, prev ? `Year ${prev.year}` : 'The year before')),
+      h('tr', {}, h('th', {}, ''), h('th', {}, yearName(r.year)), h('th', {}, prev ? yearName(prev.year) : 'The year before')),
       rows.map(([k, a, b, cls]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: cls }, a), h('td', { class: 'note' }, b))))),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'review-continue', onclick: () => { g.lastReviewedYear = r.year; introDismissed = true; focusDesk = true; save(); render(); } }, `Continue to year ${calendarWeek(next).year}`),
+      h('button', { class: 'primary', id: 'review-continue', onclick: () => { g.lastReviewedYear = r.year; introDismissed = true; focusDesk = true; save(); render(); } }, `Continue to ${yearName(calendarWeek(next).year)}`),
       h('button', { id: 'review-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run')));
 }
 
@@ -3041,7 +3042,7 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
     let last: FeudRow['last'] = null;
     const na = nameOf(r.a), nb = nameOf(r.b);
     outer: for (const rep of [...game!.reports].reverse()) for (const n of [...rep.nights].reverse()) for (const m of n.matches) if ((m.a === na && m.b === nb) || (m.a === nb && m.b === na)) {
-      last = { stars: m.critic, text: `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${rep.label.replace(/^Year \d+ · /, '')})`, short: `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}` };
+      last = { stars: m.critic, text: `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}` };
       break outer;
     }
     return { a: r.a, b: r.b, key, weeks, heat: bv?.view.pairs.get(key)?.estHeat ?? null, prev: prevHeat?.[key] ?? null, status, statusText, fresh: freshness(weeks, C), last, slot: slots.get(key)?.join(', ') ?? null };
@@ -3426,7 +3427,8 @@ function showInboxItem(itemId: string): void {
 /** Money (in cents) or counts in a few characters for a chart: $13.7k, 3.2k, 950. */
 const compact = (n0: number, money: boolean) => { const n = money ? n0 / 100 : n0; const a = Math.abs(n), sign = n < 0 ? '−' : ''; const v = a >= 1000 ? `${(a / 1000).toFixed(a >= 10000 ? 0 : 1)}k` : String(Math.round(a)); return `${sign}${money ? '$' : ''}${v}`; };
 /** A week's label for a chart's axis: "Oct wk 1". */
-const trendLabel = (label: string) => label.replace(/^Year \d+ · /, '').replace(/, week /, ' wk ').replace(/ · .*/, '');
+/** A week on a chart's axis: its Monday's date, "Nov. 17" (I202). */
+const trendLabel = (week: number) => dateShort(nightDate(week, 'Mon'));
 /** XML-escaped text for an SVG built as a string. */
 const svgText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /**
@@ -3481,22 +3483,21 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
   if (!towns.length) return null;
   const L = 112, W = 300, gap = 2, cw = Math.max(6, Math.min(24, (W - L) / reports.length - gap)), ch = 16;
   const H = towns.length * (ch + gap) + 14;
-  const short = (lb: string) => trendLabel(lb);
   const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Occupancy by town and week: the table below has every value" focusable="false">`
     + towns.map((t, i) => `<text x="0" y="${i * (ch + gap) + ch - 4}" class="tc-tick">${svgText(t.length > 22 ? `${t.slice(0, 21)}…` : t)}</text>`
       + reports.map((r, j) => {
         const c0 = cell.get(`${t}|${r.week}`);
         if (!c0) return '';
         const occ = Math.min(1, c0.att / c0.cap);
-        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.16 + 0.84 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
+        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.16 + 0.84 * occ).toFixed(2)}"><title>${svgText(`${t}, ${trendLabel(r.week)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
       }).join('')).join('')
-    + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(short(reports[0]!.label))}</text>${reports.length > 1 ? `<text x="${Math.max(L + 2 * (cw + gap) + 40, L + reports.length * (cw + gap) - gap)}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(short(reports.at(-1)!.label))}</text>` : ''}`
+    + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(trendLabel(reports[0]!.week))}</text>${reports.length > 1 ? `<text x="${Math.max(L + 2 * (cw + gap) + 40, L + reports.length * (cw + gap) - gap)}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(trendLabel(reports.at(-1)!.week))}</text>` : ''}`
     + '</svg>';
   // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled.
   const table = h('details', { class: 'occ-table', id: 'occupancy-table' }, h('summary', {}, 'Occupancy as a table'),
     h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Week'), h('th', { class: 'r' }, 'Seats filled'), h('th', { class: 'r' }, 'Full')),
       towns.flatMap((t) => reports.map((r) => ({ t, r, c0: cell.get(`${t}|${r.week}`) })).filter((x) => x.c0).map(({ t, r, c0 }) => h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `occ-${r.week}-${c0!.day}`, onclick: () => openWeekNight(r.week, c0!.day) }, t)), h('td', {}, short(r.label)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
+        h('td', {}, h('button', { class: 'link', id: `occ-${r.week}-${c0!.day}`, onclick: () => openWeekNight(r.week, c0!.day) }, t)), h('td', {}, trendLabel(r.week)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
   // A cell opens that town's night in that week's report (D159, flow pass 2); the table's town links do the same by keyboard.
   const pick = (e: Event) => { const c = (e.target as Element).closest?.('rect[data-week]'); if (c) openWeekNight(Number(c.getAttribute('data-week')), c.getAttribute('data-day') ?? ''); };
   return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
@@ -3523,24 +3524,24 @@ function booksFile(): HTMLElement {
   const charted = scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports;
   const last = g.reports.at(-1)!, lastNet = last.cashAfter - last.cashBefore;
   const fullest = last.nights.filter((n) => n.capacity > 0).reduce<WeekReport['nights'][number] | null>((b, n) => (!b || n.attendance / n.capacity > b.attendance / b.capacity ? n : b), null);
-  const lastLabel = last.label.replace(/^Year \d+ · /, '');
+  const lastLabel = weekLabel(last.week, false);
   const figures = h('div', { class: 'book-figures', id: 'books-summary' },
     figureTile('fig-cash', 'Cash', dollars(cash), `${signedDollars(change)} since you ${scorecard() ? 'opened' : 'took over'}${scorecard() ? '' : ` · you need more than ${dollars(g.scenario.startCash)} at the end`}`),
     figureTile('fig-last', 'Last week', signedDollars(lastNet), `${lastLabel} · gate ${dollars(weekGate(last))}`, lastNet >= 0 ? 'up' : 'down'),
-    figureTile('fig-gate', scorecard() ? `Year ${thisYear}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`),
+    figureTile('fig-gate', scorecard() ? `${yearName(thisYear)}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`),
     fullest ? figureTile('fig-fullest', 'Fullest house last week', `${fullest.town} ${Math.round(Math.min(1, fullest.attendance / fullest.capacity) * 100)}%`, `${fullest.attendance.toLocaleString('en-US')} of ${fullest.capacity.toLocaleString('en-US')} · ${fullest.day}`) : null);
   const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, r.label.replace(/^Year \d+ · /, ''))),
+        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, weekLabel(r.week, false))),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
     })));
   const weeksNote = h('p', { class: 'note' }, scorecard()
-    ? (yearReports.length ? `Year ${thisYear}'s weeks; open one for its night-by-night report.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}` : `Year ${thisYear}'s weeks fill in as they run.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}`)
+    ? (yearReports.length ? `${yearName(thisYear)}'s weeks; open one for its night-by-night report.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}` : `${yearName(thisYear)}'s weeks fill in as they run.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}`)
     : 'Open a week for its night-by-night report.');
-  const label = (r: WeekReport) => trendLabel(r.label);
+  const label = (r: WeekReport) => trendLabel(r.week);
   const two = charted.length >= 2;
   const lineage = lineageTable();
   return h('div', { class: 'books' },
@@ -3587,7 +3588,7 @@ function yearsTable(): HTMLElement | null {
   return h('div', { class: 'scroll' }, h('table', { id: 'years-table' },
     h('tr', {}, h('th', {}, 'Year'), h('th', { class: 'r' }, 'Weeks'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Cash at the end'), h('th', {}, 'Best match'), h('th', { class: 'r' }, 'Blown off')),
     rows.slice().reverse().map((f) => h('tr', {},
-      h('td', {}, `Year ${f.year}${g.year === f ? ' (so far)' : ''}`), h('td', { class: 'r num' }, String(f.weeks)), h('td', { class: 'r num' }, dollars(f.gate)),
+      h('td', {}, `${yearName(f.year)}${g.year === f ? ' (so far)' : ''}`), h('td', { class: 'r num' }, String(f.weeks)), h('td', { class: 'r num' }, dollars(f.gate)),
       h('td', { class: 'r num' }, dollars(f.cashEnd)), h('td', {}, f.best ? `${f.best.a} vs ${f.best.b}, ${starText(f.best.official)}` : '—'), h('td', { class: 'r num' }, String(f.blowoffs))))));
 }
 
@@ -5622,14 +5623,14 @@ function ledgerOf(id: string): LedgerRow[] {
 const showWord = (kind: string) => (kind === 'loop' ? 'Loop' : kind === 'tentpole' ? classic() : 'Big show');
 function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const g = game!, cal = calendarWeek(r.week), nowYear = calendarWeek(Math.max(1, g.world.week)).year;
-  const when = `${cal.year !== nowYear ? `Year ${cal.year} · ` : ''}${cal.monthName} · Week ${cal.weekOfMonth}`;
   const b = r.bouts, one = b.length === 1 ? b[0]! : null;
+  const when = one ? `${nightLabel(r.week, one.day as Weekday)}${cal.year !== nowYear ? `, ${yearName(cal.year)}` : ''}` : `Week ${cal.weekOfYear}${cal.year !== nowYear ? `, ${yearName(cal.year)}` : ''}`;
   const won = b.filter((x) => x.result === 'won').length, lost = b.filter((x) => x.result === 'lost').length, none = b.length - won - lost;
   const record = one ? (one.result === 'won' ? 'Won' : one.result === 'lost' ? 'Lost' : 'No result')
     : [won ? counted(won, 'win', 'wins') : '', lost ? counted(lost, 'loss', 'losses') : '', none ? counted(none, 'no result', 'no results') : ''].filter(Boolean).join(', ');
   const fins = [...new Set(b.map((x) => x.finish))];
   const finish = one ? FINISH_WORDS[one.finish] ?? one.finish : fins.length === 1 ? `all ${FINISH_WORDS[fins[0]!] ?? fins[0]}` : fins.map((f) => `${b.filter((x) => x.finish === f).length} ${FINISH_WORDS[f] ?? f}`).join(', ');
-  const where = one ? `${showWord(r.kind)} · ${one.day}, ${one.town}` : `${showWord(r.kind)} · ${b.length} nights`;
+  const where = one ? `${showWord(r.kind)} · ${one.town}` : `${showWord(r.kind)} · ${b.length} nights, ${weekSpan(r.week).replace(/, \d{4}$/, '')}`;
   const marks = [b.some((x) => x.title) ? h('span', { class: 'tf-mark' }, 'Title') : null, b.some((x) => x.blowoff) ? h('span', { class: 'tf-mark' }, 'Blowoff') : null].filter(Boolean);
   const line = [
     h('span', { class: 'tf-when' }, when, h('small', {}, where)),
@@ -5640,7 +5641,7 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
   const cls = `tf-row${r.kind !== 'loop' ? ' big' : ''}`;
   if (one) return h('li', { class: cls, id: `card-res-${k}` }, h('div', { class: 'tf-line' }, line));
   return h('li', { class: cls, id: `card-res-${k}` }, h('details', {}, h('summary', { class: 'tf-line' }, line),
-    h('ol', { class: 'tf-nights' }, b.map((x) => h('li', {}, h('span', {}, `${x.day}, ${x.town}`),
+    h('ol', { class: 'tf-nights' }, b.map((x) => h('li', {}, h('span', {}, `${nightLabel(r.week, x.day as Weekday)}, ${x.town}`),
       h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${FINISH_WORDS[x.finish] ?? x.finish} · ${x.minutes} min`),
       h('span', { class: 'num' }, x.critic === null ? 'unrated' : `${quarterStars(x.critic)}★`))))));
 }
@@ -6028,7 +6029,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     recapNow && recapNow.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
     h('div', { class: 'strip' },
-      h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, r.label.replace(/^Year \d+ · /, ''))),
+      h('div', { class: 'stat' }, h('span', { class: 'label', id: 'review-title' }, 'Week in review'), h('b', {}, weekLabel(r.week, false))),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('trend'), 'Net'), h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`)),
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), 'Gate'), h('b', {}, dollars(r.nights.reduce((x, n) => x + n.gate, 0))))),
     h('div', { class: 'review-grid' },
@@ -6129,7 +6130,7 @@ function nightLines(r: WeekReport): string[] {
   return groups.map((g) => {
     const n = g[0]!, m = n.matches.at(-1);
     if (!m) return `${n.day} · ${n.town}: no matches.`;
-    const where = g.length === 1 ? `${n.day} · ${n.town}${n.kind === 'tentpole' ? ` · ${classic()}` : n.kind !== 'loop' ? ' · big show' : ''}` : `${n.day}–${g.at(-1)!.day} · the loop`;
+    const where = g.length === 1 ? `${nightLabel(r.week, n.day as Weekday)} · ${n.town}${n.kind === 'tentpole' ? ` · ${classic()}` : n.kind !== 'loop' ? ' · big show' : ''}` : `${n.day}–${g.at(-1)!.day} · the loop`;
     const att = g.reduce((x, y) => x + y.attendance, 0), cap = g.reduce((x, y) => x + y.capacity, 0);
     const full = g.length > 1 ? g.filter((y) => y.attendance >= y.capacity).map((y) => y.town) : [];
     return `${where}: ${how(m)}${g.length > 1 ? ` all ${g.length} nights` : ''}${m.blowoff ? ', ending their feud' : ''}, before ${house(att, cap)}${full.length ? `; sold out in ${listNames(full)}` : ''}.`;
@@ -6161,12 +6162,11 @@ function showBout(r: WeekReport, id: string): void {
 }
 function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   const home = game!.world.towns[0]?.name ?? 'Harbor City';
-  const cal = calendarWeek(r.week);
   const big = r.nights.find((n) => n.kind !== 'loop');
   const papers = mailOf(r).filter((it) => it.channel === 'sports_page');
   const net = r.cashAfter - r.cashBefore;
   return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
-    h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${cal.monthName}, year ${cal.year}, week ${cal.weekOfYear} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
+    h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${dayName(morningAfter(r.week))}, ${dateFull(morningAfter(r.week))} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
     ((photo) => h('div', { class: `fp-lede${photo ? ' with-photo' : ''}` }, h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))), photo))(big ? courierPhoto(r) : null),
     // The owner's calls on the first screen of the paper (D159): what he decided, and what came of it.
@@ -6189,7 +6189,7 @@ const lastPaperDue = () => !!game && game.resultsDue !== undefined && game.repor
 /** Where Continue on a paper leads, in words: the finale, the year's review, or the next week. */
 function continueLabel(r: WeekReport): string {
   if (screen === 'end') return game!.world.status === 'folded' || !game!.world.promotion ? 'See how it ended' : 'See the season\'s verdict';
-  if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return `Review year ${calendarWeek(r.week).year}`;
+  if (game!.resultsDue === r.week && scorecard() && closesYear(r.week)) return `Review ${yearName(calendarWeek(r.week).year)}`;
   if (resultsOpen && game!.resultsDue !== r.week) return 'Back to this week';
   return `Continue to ${weekLabel(game!.world.week + 1).replace(/^Year \d+ · /, '')}`;
 }
@@ -6229,7 +6229,7 @@ function deskNote(r: WeekReport): HTMLElement {
 function lastWeekLine(r: WeekReport): HTMLElement {
   const broken = r.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => ({ n, m })));
   return h('section', { class: 'last-week-line', id: 'last-week-line', 'aria-label': 'Last week' },
-    h('p', {}, h('b', {}, `${r.label.replace(/^Year \d+ · /, '')}: `), frontHeadline(r), '. ', deskNote(r), h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, 'See the results')),
+    h('p', {}, h('b', {}, `${weekLabel(r.week, false)}: `), frontHeadline(r), '. ', deskNote(r), h('button', { class: 'link', id: 'see-results', onclick: () => { resultsOpen = true; render(); window.scrollTo({ top: 0 }); } }, 'See the results')),
     broken.map((x) => h('p', { class: 'msg bad' }, ic('alert'), h('b', {}, 'Broken finish: '), h('button', { class: 'link', onclick: () => { resultsOpen = true; render(); showNight(nightId(r, x.n.day)); } }, `${x.n.day} in ${x.n.town}, ${x.m.a} vs ${x.m.b}`), '. You decide what to do about it this week.')));
 }
 
@@ -6243,7 +6243,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
   const SLOTS: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
   return h('section', { class: 'panel report' },
     h('div', { class: 'section-head row', style: 'justify-content: space-between; align-items: baseline' },
-      h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, r.label.replace(/^Year \d+ · /, ''))),
+      h('div', {}, h('span', { class: 'label' }, heading), h('h3', prefix === 'night' ? {} : { id: 'dialog-title' }, weekLabel(r.week, false))),
       h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     // The week's championship news, in an older week's report too (Codex R11).
@@ -6253,7 +6253,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
       const broken = n.matches.some((m) => m.broken);
       const sold = n.capacity > 0 && n.attendance >= n.capacity;
       return h('details', { class: 'night', id: nightId(r, n.day, prefix), open: n.kind !== 'loop' || broken },
-        h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${n.day} · ${n.town}`), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
+        h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
           broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
           h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good sold' }, ic('check', 13), 'sold out') : null),
           h('span', { class: 'num' }, dollars(n.gate))),
@@ -6301,7 +6301,7 @@ function endScreen(): HTMLElement[] {
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
     h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, v.won ? 'You made it to December' : folded ? 'The promotion went out of business' : 'December got away from you'),
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
-    folded ? h('p', {}, `It ran out of money in ${last ? last.label.replace(/^Year \d+ · /, '') : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
+    folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
     // The poster bills the night's actual main event and its real result (D133 L3); the judged blowoff stands beside the goals.
     !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }), 'tall'), 'event-poster tall') : null,
     !folded && big ? h('div', { class: 'headline-stats' },
@@ -6335,7 +6335,7 @@ function sandboxEnd(): HTMLElement[] {
   const foldYear = calendarWeek(Math.max(1, g.world.week)).year;
   const f = g.year ?? g.reviews?.find((r) => r.year === foldYear);
   const before = (g.reviews ?? []).filter((r) => r.year < foldYear);
-  const at = last ? last.label : 'its first week';
+  const at = last ? weekLabel(last.week) : 'its first week';
   return [masthead(),
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
       h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
@@ -6343,9 +6343,9 @@ function sandboxEnd(): HTMLElement[] {
     h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
       h('h2', { id: 'desk-title', tabindex: -1, class: 'verdict lost' }, 'The promotion went out of business'),
       h('p', {}, `It ran out of money in ${at}. That ends the run.`),
-      f ? h('div', { class: 'goals', id: 'fold-year' }, h('p', { class: 'label' }, `Year ${f.year}, to the end`),
+      f ? h('div', { class: 'goals', id: 'fold-year' }, h('p', { class: 'label' }, `${yearName(f.year)}, to the end`),
         ...[['Best match', factMatch(f.best)], ['Biggest crowd', factCrowd(f.crowd)], ['Feuds blown off', String(f.blowoffs)], ['Your plans', factPlans(f)]].map(([k, v]) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v!)))) : null,
-      before.length ? h('p', { class: 'note' }, `Before it: ${before.map((r) => `year ${r.year}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
+      before.length ? h('p', { class: 'note' }, `Before it: ${before.map((r) => `${yearName(r.year)}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
       unsavedPanel(),
       h('div', { class: 'row' },
         h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; const eco = economyOf(g.world); game = null; begin(seed, eco); }) }, 'Draft this territory again'),

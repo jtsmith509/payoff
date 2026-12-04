@@ -5,6 +5,7 @@
 import { calendarWeek, deliveredByStartOf, divisionOf, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 import { titleLine } from './title';
+import { weekSpan } from './civil';
 
 export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
 export interface NightLine { day: string; town: string; /** The town's ID (D162; absent in older saves), beside its name as it was that night. */ townId?: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
@@ -57,9 +58,14 @@ export interface WeekForecast {
 
 export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.ringName ?? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
 export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id === id)?.name ?? id;
-export const weekLabel = (week: number): string => {
-  const cal = calendarWeek(week);
-  return `Year ${cal.year} · ${cal.monthName}, week ${cal.weekOfMonth}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
+/**
+ * A week as the desk names it (I202): its number in the year and its nights' civil dates, "Week 47 · Nov. 17–22, 1952 ·
+ * big show"; without the year where the year is plain. Always worked out from the week, so a report saved before the
+ * civil calendar reads the same as a new one.
+ */
+export const weekLabel = (week: number, withYear = true): string => {
+  const cal = calendarWeek(week), span = weekSpan(week);
+  return `Week ${cal.weekOfYear} · ${withYear ? span : span.replace(/, \d{4}$/, '')}${cal.isTentpole ? ' · the tentpole' : cal.isBigShowWeek ? ' · big show' : ''}`;
 };
 /** What the inbox's prose needs from the world; a mixed world gives each wrestler's division for the pronouns (backlog 34). */
 export const directory = (w: World): Directory => ({ townName: (id) => townIn(w, id), officeOf: (id) => w.contacts.find((x) => x.id === id)?.office, ...(w.divisions ? { divisionOf: (id: string) => divisionOf(w.characters[id]) } : {}) });

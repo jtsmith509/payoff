@@ -3,6 +3,7 @@
  * weekly reports, the verdict and the decision draft. Everything a screen reads is checked here, so a damaged save is
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */
+import { yearName } from './civil';
 import { validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
@@ -307,7 +308,7 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   let week: number | null = null, year: number | null = null;
   if (wk !== null) { try { const c = when(finished || reviewPending ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
-  const stage = reviewPending ? `Year ${lastReview!.year} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
+  const stage = reviewPending ? `${yearName(lastReview!.year)} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,

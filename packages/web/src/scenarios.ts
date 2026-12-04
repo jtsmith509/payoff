@@ -9,6 +9,7 @@ import {
   DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   type DraftPool, type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
+import { yearName } from './civil';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
 export interface Drafted { picks: string[]; poolVersion: number; fingerprint: string; /** The player changed Booker's picks. */ mine?: true; /** The run opened with a vacant championship (D138, engine 0.19.0); runs drafted before it rebuild without one. */ title?: true }
@@ -135,7 +136,7 @@ export const SANDBOX: ScenarioDef = {
   over: (_scenario, world) => world.status === 'folded' || !world.promotion,
   judge: (_scenario, world) => {
     const year = yearOf(Math.max(1, world.week));
-    return { finished: true, won: false, goals: [{ id: 'cash', label: 'Stay in business', met: false, detail: `the promotion folded in year ${year}, week ${calendarWeek(Math.max(1, world.week)).weekOfYear}` }] };
+    return { finished: true, won: false, goals: [{ id: 'cash', label: 'Stay in business', met: false, detail: `the promotion folded in week ${calendarWeek(Math.max(1, world.week)).weekOfYear} of ${yearName(year)}` }] };
   },
 };
 
