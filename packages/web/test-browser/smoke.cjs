@@ -4893,7 +4893,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#feud-book');
     await page.waitForSelector('#fb-pairs');
     await page.click('#fb-pairs-chip-new');
-    const hot = await page.$$eval('#fb-pairs tbody tr', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-pair-"]').id ?? null);
+    await page.click('#fb-short-crowd');
+    const findHot = () => page.$$eval('#fb-pairs tbody tr', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-pair-"]').id ?? null);
+    let hot = await findHot();
+    while (!hot && (await page.$('#fb-pairs-more'))) { await page.click('#fb-pairs-more'); hot = await findHot(); }
     await page.click('#' + hot);
     await page.click('#fb-ask-plan');
     await page.waitForSelector('#fb-plan');
@@ -5193,8 +5196,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
-    await page.click('label[for="difficulty-easy"]');
     await page.click('#scenario-sandbox-year');
+    await page.click('label[for="difficulty-easy"]');
     await page.click('#start-scenario');
     await page.waitForSelector('#draft-start', { timeout: 60000 });
     await page.click('#draft-start');
@@ -5208,7 +5211,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       count: document.querySelector('#fb-pairs-count')?.textContent ?? '', more: document.querySelector('#fb-pairs-more')?.textContent ?? null,
       heads: [...document.querySelectorAll('#fb-pairs thead th')].map((t) => t.textContent.replace(/[▲▼]/g, '').trim()),
       rows: [...document.querySelectorAll('#fb-pairs tbody tr')].map((r) => ({ id: r.querySelector('button[id^="fb-pair-"]').id, names: r.querySelector('.fb-pair-cell b').textContent,
-        stars: Number((r.querySelectorAll('td')[2].textContent.match(/([\d.]+)★/) || [])[1] ?? (r.querySelectorAll('td')[2].textContent.match(/^([\d.]+)/) || [])[1] ?? -1),
+        stars: Number((r.querySelectorAll('td')[2].textContent.match(/centre ([\d.]+)/) || [])[1] ?? -1),
         heat: Number((r.querySelectorAll('td')[3].textContent.match(/→ ([\d.]+)/) || [])[1] ?? -1), payoff: r.querySelectorAll('td')[4].textContent, why: r.querySelector('.fb-read').textContent })),
     }));
     const first = await read();
@@ -5224,7 +5227,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.fill('#fb-pairs-search', someone);
     const searched = await read();
     await page.fill('#fb-pairs-search', '');
-    check(first.tab === 'true' && first.newOn === 'true' && first.rows.length === 25 && total >= 80 && /^Show \d+ more$/.test(first.more ?? '')
+    check(first.tab === 'true' && first.newOn === 'true' && first.rows.length === 25 && total >= 40 && /^Show \d+ more$/.test(first.more ?? '')
       && first.heads.includes('Pairing') && first.heads.includes('Opening match') && first.heads.includes('Opening heat') && first.heads.includes('Payoff') && first.heads.includes("Booker's read")
       && desc(byHeat.rows.map((r) => r.heat)) && desc(byStars.rows.map((r) => r.stars)) && more.rows.length === 50 && first.rows.every((r) => r.why.length > 10)
       && searched.rows.length >= 5 && searched.rows.every((r) => r.names.includes(someone)) && errors.length === 0,

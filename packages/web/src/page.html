@@ -680,6 +680,29 @@ details[open] > summary.tf-line .tf-when::before { content: "▾"; }
 .fb-rec > .stack { flex: 1; min-width: 0; }
 .fb-context { margin: 0; }
 .fb-read { min-width: 200px; }
+#fb-pairs td.fb-act { width: 1%; min-width: 0; white-space: nowrap; }
+#fb-pairs td.fb-pair { min-width: 260px; }
+#fb-pairs td.fb-payoff { min-width: 170px; }
+/* On a phone each pairing is one block: the pair and its button, then the numbers, then the booker's read. */
+@media (max-width: 600px) {
+  #fb-pairs .scroll { overflow: visible; }
+  #fb-pairs .sim-table, #fb-pairs .sim-table tbody { display: block; width: 100%; }
+  #fb-pairs .sim-table thead { display: none; }
+  #fb-pairs .sim-table tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "pair pair pair act" "stars heat payoff payoff" "read read read read"; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #fb-pairs .sim-table td, #fb-pairs td.fb-pair, #fb-pairs td.fb-payoff { padding: 0; border: 0; min-width: 0; text-align: left; font-size: 12.5px; white-space: normal; }
+  #fb-pairs td.fb-pair { grid-area: pair; font-size: 13.5px; }
+  #fb-pairs td.fb-pair > .row, #fb-pairs td.fb-pair .stack { min-width: 0; }
+  #fb-pairs td.fb-pair, #fb-pairs td.fb-pair * { white-space: normal; }
+  #fb-pairs td.fb-pair .row .row { flex-wrap: wrap; }
+  #fb-pairs td.fb-pair b { overflow-wrap: anywhere; }
+  #fb-pairs td.fb-act { grid-area: act; align-self: start; justify-self: end; width: auto; }
+  #fb-pairs td.fb-stars { grid-area: stars; white-space: nowrap; }
+  #fb-pairs td.fb-heat { grid-area: heat; white-space: nowrap; }
+  #fb-pairs td.fb-heat::before { content: 'Heat '; color: var(--muted); }
+  #fb-pairs td.fb-payoff { grid-area: payoff; }
+  #fb-pairs td.fb-payoff * { white-space: normal; }
+  #fb-pairs td.fb-read { grid-area: read; min-width: 0; }
+}
 .fb-opp-name { min-width: 190px; }
 .fb-who { display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; }
 .fb-preview { display: flex; flex-direction: column; gap: 8px; }
