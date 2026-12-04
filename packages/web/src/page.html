@@ -549,6 +549,23 @@ legend { padding: 0 0 6px; }
 .sf-foot { display: grid; gap: 3px; padding-top: 8px; border-top: 4px double var(--sf-ink); font-weight: 700; font-size: 13px; letter-spacing: .08em; }
 .sf-price { color: var(--sf-red); font-weight: 900; }
 .sf-change { font-size: 11px; letter-spacing: .22em; }
+/* The Classic's deluxe bill (Show File slice 3): the poster's card in the Classic's livery, cream and gold on oxblood. */
+.sf-deluxe { --sf-ink: #f1e6cf; --sf-red: #c6a15b; --sf-paper: #582a33; gap: 7px; padding: 0 22px 11px; border: 3px solid var(--sf-ink); outline: 1px solid var(--sf-red); outline-offset: -9px;
+  background: radial-gradient(circle at 3.5px 3.5px, rgba(241, 230, 207, .1) .9px, transparent 1.2px) 0 0 / 7px 7px, var(--sf-paper); }
+.sf-d-band { margin: 14px -8px 4px !important; padding: 6px 8px; background: var(--sf-red); color: var(--sf-paper); font-weight: 800; font-size: 13px; letter-spacing: .24em; }
+.sf-d-town { font-weight: 800; font-size: clamp(22px, 5vw, 32px); letter-spacing: .12em; line-height: 1; }
+.sf-d-event { display: grid; font-weight: 900; font-size: clamp(46px, 11vw, 78px); line-height: .88; letter-spacing: .02em; overflow-wrap: anywhere; }
+.sf-d-event span:first-child { color: var(--sf-red); }
+.sf-deluxe .sf-when { padding-top: 6px; border-top: 2px solid var(--sf-ink); box-shadow: 0 -5px 0 -4px var(--sf-red); }
+.sf-deluxe .sf-where { border-bottom-color: var(--sf-red); }
+.sf-deluxe .sf-main { border-bottom-color: var(--sf-red); }
+.sf-deluxe .sf-main .sf-names { font-size: clamp(28px, 6.4vw, 46px); }
+.sf-deluxe .sf-main .sf-names em { padding: 5px 0; font-size: .46em; letter-spacing: .2em; }
+.sf-deluxe .sf-semi { border-bottom-color: var(--sf-red); }
+.sf-deluxe .sf-slot { color: var(--sf-red); }
+.sf-deluxe .sf-foot { border-top-color: var(--sf-red); }
+.sf-d-skyline { display: block; margin: 2px -12px 0; }
+.sf-d-skyline svg { display: block; width: 100%; height: auto; }
 .sf-handbill { display: grid; gap: 6px; width: min(100%, 380px); padding: 18px 18px 14px; border: 1px solid var(--sf-ink); }
 .sf-h-top { font-weight: 800; font-size: 12px; letter-spacing: .16em; }
 .sf-h-word { font-weight: 900; font-size: 46px; line-height: .9; letter-spacing: .05em; }
