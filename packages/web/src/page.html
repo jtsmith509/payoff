@@ -1478,12 +1478,35 @@ button:disabled .kbd-hint { opacity: .5; }
 .front-page .fp-photo figcaption { font-family: var(--serif, Georgia, serif); font-style: italic; font-size: 13px; line-height: 1.35; margin-top: 5px; color: var(--muted); }
 .front-page .fp-photo.stole figcaption::before { content: "Stole the show · "; font-style: normal; font-weight: 700; color: var(--ink); }
 @media (max-width: 560px) { .front-page .fp-lede.with-photo { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: no-preference) {
-  .pv-anim .pv-bulbs { animation: pv-bulbs .5s steps(4, end) both; }
-  .pv-anim .pv-walk { animation: pv-walk .5s steps(5, end) both; }
-  .show-bill.sb-fresh { animation: sb-stamp .45s ease-out; }
-  .fp-photo.settle { animation: settle .4s ease-out; }
-}
+/* The scenes move only with Motion on (D167): the page sets data-motion from the player's setting, which defaults to the
+   system's reduced-motion preference. With it off every scene is its still. */
+:root[data-motion="on"] .pv-anim .pv-bulbs { animation: pv-bulbs .5s steps(4, end) both; }
+:root[data-motion="on"] .pv-anim .pv-walk { animation: pv-walk .5s steps(5, end) both; }
+:root[data-motion="on"] .show-bill.sb-fresh { animation: sb-stamp .45s ease-out; }
+:root[data-motion="on"] .fp-photo.settle { animation: settle .4s ease-out; }
+/* The house you drew (D167 slice 1): inside the arena, about a second and a half, once. The house lights are down, the
+   ring lights come up, the sections fill ringside first and the back rows last, a few shift or cheer, and it settles.
+   A click or Escape skips to the still. */
+.venue-pic .arena-inside { width: 400px; height: 180px; margin-left: calc((100% - 400px) / 2); }
+@container (min-width: 600px) { .venue-pic .arena-inside { width: 600px; height: 270px; margin-left: calc((100% - 600px) / 2); } }
+/* In the short strip the inside keeps its 2× pixels and shows its top two thirds: the back rail, the stands and the ring. */
+.night-scene.ns-strip .venue-pic:has(.arena-inside) { max-height: 120px; }
+.night-scene.ns-strip .venue-pic .arena-inside { width: 400px; height: 180px; margin-left: calc((100% - 400px) / 2); }
+@media (max-width: 640px) { .night-scene.ns-strip { grid-template-columns: 1fr; gap: 8px; } }
+.night-scene .venue-pic.pv-anim { cursor: pointer; }
+:root[data-motion="on"] .pv-anim .ai-dim { animation: ai-dim .6s steps(4, end) both; }
+:root[data-motion="on"] .pv-anim .ai-ring { animation: ai-in .35s steps(3, end) .2s both; }
+:root[data-motion="on"] .pv-anim .ai-g0 { animation: ai-in .25s steps(3, end) .5s both; }
+:root[data-motion="on"] .pv-anim .ai-g1 { animation: ai-in .25s steps(3, end) .7s both; }
+:root[data-motion="on"] .pv-anim .ai-g2 { animation: ai-in .25s steps(3, end) .9s both; }
+:root[data-motion="on"] .pv-anim .ai-g3 { animation: ai-in .25s steps(3, end) 1.05s both; }
+:root[data-motion="on"] .pv-anim .ai-sro { animation: ai-in .2s steps(2, end) 1.2s both; }
+:root[data-motion="on"] .pv-anim .ai-cheer { animation: ai-cheer .3s steps(2, end) 1.2s both; }
+:root[data-motion="on"] .pv-anim .ai-flash { animation: ai-flash .3s steps(3, end) 1.25s both; }
+@keyframes ai-dim { from { opacity: .8; } to { opacity: 0; } }
+@keyframes ai-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ai-cheer { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }
+@keyframes ai-flash { 0% { opacity: 0; } 50% { opacity: 1; } 75% { opacity: .2; } 100% { opacity: 1; } }
 @keyframes pv-bulbs { from { opacity: .15; } to { opacity: 1; } }
 @keyframes pv-walk { from { transform: translateX(-10px); } to { transform: none; } }
 @keyframes sb-stamp { from { transform: scale(1.035); opacity: .55; } to { transform: none; opacity: 1; } }
@@ -1573,9 +1596,13 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
     .segmented { display: flex; width: auto; } .segmented .seg { flex: 1; text-align: center; padding: 8px 6px; }
 }
 /* Once, the first time a scene is drawn (D154): the bulbs come up (the D152 reveal) and the snow settles in five seconds. */
-@media (prefers-reduced-motion: no-preference) {
-  .feature-art.pv-anim .pv-snow { animation: pv-settle 5s cubic-bezier(.2, .6, .35, 1) both; }
-}
+:root[data-motion="on"] .feature-art.pv-anim .pv-snow { animation: pv-settle 5s cubic-bezier(.2, .6, .35, 1) both; }
+/* The arena preview (D167, ?arena): the same shot at three houses, the numbers hidden. */
+.arena-preview { display: grid; gap: 18px; }
+.arena-preview .ap-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.arena-preview .ap-row figure { width: 400px; max-width: 100%; }
+.arena-preview figure { margin: 0; display: grid; gap: 6px; }
+.arena-preview .venue-pic { background: #141a29; }
 @keyframes pv-settle { from { transform: translateY(-36px); } to { transform: none; } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>

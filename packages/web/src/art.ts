@@ -631,6 +631,113 @@ export function harborVenueSvg(v: VenueSceneInfo): string {
   return `${s}</svg>`;
 }
 
+/** The arena inside (D167 slice 1): a dark house, the ring lit, red seats that read as empty at a glance. */
+const AI = {
+  dark: '#070910', wall: '#121726', truss: '#2a2f3d', can: '#454b5b', lamp: '#ffe9b0', floor: '#181c29',
+  riser: '#202536', riserHi: '#2e3448', aisle: '#2a3043', rail: '#5a6072', seat: '#6a2d2e', seatTop: '#8a3d37', seatLeg: '#3c1c1e',
+  mat: '#ddd5c3', matShade: '#c3baa5', apron: '#24406a', apronHi: '#3a5f92', post: '#c9ccd3', ropes: ['#c0392f', '#ece7dc', '#3569a8'],
+  skin: ['#ecc39d', '#d9a274', '#c4885a', '#a56b43', '#7b4b2c'], hair: ['#231b16', '#3e2a1e', '#62432a', '#8c6136'], hat: '#0f0f15',
+  coats: ['#3b4c66', '#5d4b3b', '#6f6757', '#33433a', '#4d3240', '#7d6c53', '#3a4253', '#62606c', '#8d7d63', '#46586f', '#2b2b33', '#6b4a3a'],
+  trunks: ['#1d1d24', '#8a1f22'], flash: '#fffbe8',
+};
+/** One seat in the house: where it is, and when it fills (a lower rank fills first). */
+interface ArenaSeat { x: number; base: number; rank: number; group: number }
+/**
+ * Every seat the interior draws, in a fixed layout, ranked in the order a house fills: ringside first, then the side
+ * stand from its front row back, then the far stand from the floor up, the back rows last. Each seat's rank is jittered
+ * by the night's seed, and a few seats in every section are no-shows until late, so a good house still shows gaps.
+ */
+function arenaSeats(r: () => number): ArenaSeat[] {
+  const seats: ArenaSeat[] = [];
+  const add = (x: number, base: number, rank: number, group: number) => seats.push({ x, base, rank: rank + r() * 30 + (r() < 0.06 ? 90 : 0), group });
+  // Ringside: the floor rows in front of the ring, then the short rows at its sides.
+  [72, 77, 82, 87].forEach((base, k) => { for (let x = 58; x <= 194; x += 4) add(x, base, k * 6, 0); });
+  [46, 52, 58].forEach((base, k) => { for (let x = 58; x <= 80; x += 4) add(x, base, 6 + k * 6, 0); for (let x = 178; x <= 194; x += 4) add(x, base, 6 + k * 6, 0); });
+  // The side stand on the left, its front row (nearest the ring) first.
+  for (let k = 0; k < 8; k++) for (let x = 3; x <= 47; x += 4) add(x, 44 + 6 * k, 60 + k * 12, 1);
+  // The far stand across the ring, from the floor up: its top three rows are the back rows.
+  for (let k = 0; k < 5; k++) for (let x = 3; x <= 195; x += 4) if (!(x >= 62 && x < 70) && !(x >= 130 && x < 138)) add(x, 33 - 5 * k, 150 + k * 18, k < 2 ? 2 : 3);
+  return seats;
+}
+export interface ArenaInsideInfo {
+  /** Seeds the seats and the faces, so the same night always draws the same house. */
+  key: string;
+  /** Paid attendance and the hall's capacity: the house drawn is this share of the seats. */
+  attendance: number;
+  capacity: number;
+  /** What a screen reader hears. */
+  label: string;
+}
+/**
+ * The Harbor City arena from inside on the night (D167 slice 1), in pixels (viewBox 200×90): one fixed shot from the
+ * back corner, the ring lit in the middle, ringside rows in front of it, a raked side stand on the left and the far stand
+ * across the back. The house filled is the night's attendance over the hall's capacity, seat for seat in a stable order
+ * (ringside, the side stand front to back, the far stand from the floor up), so a light house leaves the back rows red
+ * and empty and a sellout fills every seat, puts a standing row along the back rail and gets the biggest reaction.
+ * Illustrative: the game doesn't track who sat where. The reveal's parts carry classes for the page to animate once
+ * (`ai-dim` the house lights, `ai-ring` the ring lights, `ai-g0`…`ai-g3` and `ai-sro` the sections filling,
+ * `ai-cheer` and `ai-flash` the reaction); the last frame is the still.
+ */
+export function arenaInsideSvg(v: ArenaInsideInfo): string {
+  const r = seeded(`inside:${v.key}`);
+  const fill = v.capacity > 0 ? Math.max(0, Math.min(1, v.attendance / v.capacity)) : 0;
+  const state = venueState(v.attendance, v.capacity);
+  const seats = arenaSeats(r);
+  const order = seats.map((s, i) => [i, s.rank] as const).sort((a, b) => a[1] - b[1]);
+  const filled = new Set(order.slice(0, state === 'sellout' ? seats.length : Math.min(seats.length - 1, Math.round(fill * seats.length))).map(([i]) => i));
+  let s = `<svg class="venue-scene arena-inside ai-${state}" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" role="img" aria-label="${esc(v.label)}">`;
+  // the hall: dark walls, the back rail, the floor
+  s += `<rect width="200" height="90" fill="${AI.wall}"/><rect width="200" height="7" fill="${AI.dark}"/><rect y="34" width="200" height="56" fill="${AI.floor}"/>`;
+  // the stands' risers, drawn before the seats: the far stand's five rows and its two aisles, the side stand's eight
+  for (let k = 0; k < 5; k++) { const b = 33 - 5 * k; s += `<rect y="${b - 5}" width="200" height="5" fill="${AI.riser}"/><rect y="${b}" width="200" height="1" fill="${AI.riserHi}"/>`; }
+  s += `<rect x="63" y="8" width="6" height="26" fill="${AI.aisle}"/><rect x="131" y="8" width="6" height="26" fill="${AI.aisle}"/>`;
+  for (let k = 0; k < 8; k++) { const b = 44 + 6 * k; s += `<rect x="1" y="${b - 5}" width="51" height="6" fill="${AI.riser}"/><rect x="1" y="${b}" width="51" height="1" fill="${AI.riserHi}"/>`; }
+  s += `<rect x="52" y="36" width="1" height="54" fill="${AI.rail}"/><rect x="0" y="7" width="200" height="1" fill="${AI.rail}"/><rect x="56" y="66" width="144" height="1" fill="${AI.rail}"/>`;
+  // the seats: an empty seat is a red block; a filled one, a head and a coat
+  const person = (x: number, base: number, cheer: boolean) => {
+    const coat = AI.coats[Math.floor(r() * AI.coats.length)]!, skin = AI.skin[Math.floor(r() * AI.skin.length)]!;
+    const hat = r() < 0.45;
+    const top = hat ? `<rect x="${x}" y="${base - 5}" width="3" height="1" fill="${AI.hat}"/>` : `<rect x="${x + 1}" y="${base - 5}" width="1" height="1" fill="${AI.hair[Math.floor(r() * AI.hair.length)]!}"/>`;
+    const arms = cheer ? `<g class="ai-cheer"><rect x="${x - 1}" y="${base - 6}" width="1" height="2" fill="${skin}"/><rect x="${x + 3}" y="${base - 6}" width="1" height="2" fill="${skin}"/></g>` : '';
+    return `${top}<rect x="${x + 1}" y="${base - 4}" width="1" height="1" fill="${skin}"/><rect x="${x}" y="${base - 3}" width="3" height="2" fill="${coat}"/>${arms}`;
+  };
+  const groups: string[] = ['', '', '', ''];
+  let empty = '', flashes = '';
+  const cheerOdds = state === 'sellout' ? 0.12 : state === 'strong' ? 0.03 : 0;
+  seats.forEach((seat, i) => {
+    empty += `<rect x="${seat.x}" y="${seat.base - 1}" width="3" height="1" fill="${AI.seatLeg}"/>`;
+    if (!filled.has(i)) { empty += `<rect x="${seat.x}" y="${seat.base - 3}" width="3" height="1" fill="${AI.seat}"/><rect x="${seat.x}" y="${seat.base - 2}" width="3" height="1" fill="${AI.seatTop}"/>`; return; }
+    groups[seat.group] += person(seat.x, seat.base, r() < cheerOdds);
+    if (state === 'sellout' && r() < 0.025) flashes += `<rect x="${seat.x + 1}" y="${seat.base - 6}" width="1" height="1"/>`;
+  });
+  s += `<g class="ai-seats">${empty}</g>`;
+  s += groups.map((g, k) => `<g class="ai-g${k}">${g}</g>`).join('');
+  // a sellout stands along the back rail, behind the last row
+  if (state === 'sellout') {
+    let sro = '';
+    for (let x = 1; x <= 197; x += 4) if (r() < 0.85) sro += person(x, 7, r() < 0.2);
+    s += `<g class="ai-sro">${sro}</g><rect y="7" width="200" height="1" fill="${AI.rail}"/>`;
+  }
+  // the ring: a lit mat in perspective, the apron, four posts and three ropes a side
+  s += `<path d="M96 42H160L170 58H86Z" fill="${AI.mat}"/><path d="M90 52H166L170 58H86Z" fill="${AI.matShade}"/>`;
+  s += `<rect x="86" y="58" width="85" height="6" fill="${AI.apron}"/><rect x="86" y="58" width="85" height="1" fill="${AI.apronHi}"/>`;
+  AI.ropes.forEach((c, j) => {
+    s += `<rect x="96" y="${35 + 2 * j}" width="64" height="1" fill="${c}"/><rect x="86" y="${51 + 2 * j}" width="85" height="1" fill="${c}"/>`;
+    for (let t = 0; t <= 10; t++) s += `<rect x="${95 - t}" y="${35 + 2 * j + Math.round(t * 1.6)}" width="1" height="1" fill="${c}"/><rect x="${160 + t}" y="${35 + 2 * j + Math.round(t * 1.6)}" width="1" height="1" fill="${c}"/>`;
+  });
+  s += [[95, 34], [159, 34], [85, 50], [169, 50]].map(([x, y]) => `<rect x="${x}" y="${y}" width="2" height="8" fill="${AI.post}"/>`).join('');
+  // two men in the ring, squared off
+  const wrestler = (x: number, trunks: string, skin: string) => `<rect x="${x + 1}" y="42" width="2" height="2" fill="${skin}"/><rect x="${x}" y="44" width="4" height="3" fill="${skin}"/><rect x="${x}" y="47" width="4" height="2" fill="${trunks}"/><rect x="${x}" y="49" width="1" height="2" fill="${skin}"/><rect x="${x + 3}" y="49" width="1" height="2" fill="${skin}"/>`;
+  s += wrestler(118, AI.trunks[0]!, AI.skin[1]!) + wrestler(136, AI.trunks[1]!, AI.skin[3]!);
+  // the lighting truss over the ring, and the light it throws (the ring lights come up first in the reveal)
+  s += `<rect x="78" y="2" width="104" height="1" fill="${AI.truss}"/>` + [98, 114, 130, 146, 162].map((x) => `<rect x="${x}" y="3" width="3" height="2" fill="${AI.can}"/>`).join('');
+  s += `<g class="ai-ring">${[98, 114, 130, 146, 162].map((x) => `<rect x="${x + 1}" y="5" width="1" height="1" fill="${AI.lamp}"/>`).join('')}<path d="M92 5H170L176 64H80Z" fill="${AI.lamp}" opacity=".07" shape-rendering="auto"/></g>`;
+  if (flashes) s += `<g class="ai-flash" fill="${AI.flash}">${flashes}</g>`;
+  // the house lights, down at the start of the reveal and gone in the still
+  s += `<rect class="ai-dim" width="200" height="90" fill="${AI.dark}" opacity="0"/>`;
+  return `${s}</svg>`;
+}
+
 /** The small hall's palette (D154): a cold dusk in steel and slate, one window lit. */
 const SH = {
   sky: ['#26344a', '#2f3f57', '#3b4d66'], star: '#c9d3e6', far: '#1d2735', ground: '#4b5563', road: '#323944', curb: '#6b7480',

@@ -50,7 +50,9 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
   run?: RunRecord;
   /** Each big night's bill as it was advertised (I202), kept as its week commits, oldest first. */
-  bills?: ShowBill[] }
+  bills?: ShowBill[];
+  /** The scenes already revealed (D167), by event key (`inside:47`): a reload shows them as stills. The latest few only. */
+  revealed?: string[] }
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
@@ -240,6 +242,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validStarBook(raw.stars) ? { stars: raw.stars } : {}),
       ...(validRunRecord(raw.run) ? { run: raw.run } : {}),
       ...(Array.isArray(raw.bills) && raw.bills.some(validShowBill) ? { bills: (raw.bills as unknown[]).filter(validShowBill) } : {}),
+      ...(isArr(raw.revealed) && raw.revealed.every(isStr) && raw.revealed.length ? { revealed: (raw.revealed as string[]).slice(-24) } : {}),
       ...(dropped.answers || dropped.draft || dropped.build || dropped.edit ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
