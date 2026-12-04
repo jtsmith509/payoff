@@ -1,6 +1,6 @@
 # Cards: wrestlers, the promotion, the circuit and its buildings (plan, D161)
 
-**Status (2026-12-04): the wrestler card is built (I196)**, from a hand-written phrase catalog, since Road's roster is generated per seed: Road's great talker and the specialists get their own lines. View profile in the draft and Book a Feud's comparison come with that step. The world cards are still planned.
+**Status (2026-12-04): the wrestler card is built (I196)**, from a hand-written phrase catalog, since Road's roster is generated per seed: Road's great talker and the specialists get their own lines. View profile in the draft and Book a Feud's comparison come with that step. The world cards are still planned. The wrestler card is now the promotion's **talent file** (I201): a printed sheet in a navy folder with an oxblood tab, the look the promotion, circuit and venue cards will share (a letterhead, an itinerary, a booking sheet).
 
 **Planned before that:** The wrestler card is built as the first step of Book a Feud (`docs/FEUD-PLAN.md`), after the salary review's fixes (D160). The promotion, circuit and venue cards are the second slice. This is page and catalog work. No simulation rule, draft, replay or simulated result changes, and opening a card never draws from a game stream.
 

@@ -3675,3 +3675,22 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - `test/art.test.ts`: an archived week keeps the bout IDs and drops only the card's own fields;
   - browser check 88: a run keeps its record, weeks, Star Power and each bout's IDs and night's town through a reload; an older save starts its record where it's opened; a new game on the same territory is a new run.
 - *Next:* part 2, the Records section in the Books, after Book a Feud and the cards (D161).
+
+**I201. The talent file (D161's wrestler card, redesigned).**
+
+- *What the designer asked* (2026-12-04): make the wrestler card a promotion talent file, an office folder with a printed wrestler card clipped inside. Keep the dark roster visible behind it, but give the open file its own paper, type and layout; the dossier before the other cards.
+- *The file:*
+  - **The folder:** a navy folder (#243248) with an oxblood tab (#742F35) reading the promotion's short name and "Talent File", and a visible Close. The sheet is warm paper (#E8DEC9) in near-black ink (#242323) in either theme, so it reads as a physical file over the desk.
+  - **The billing first:** the portrait in a square photo mount with a paper clip, the ring name large in the display face, style and role, then Billed from, Height and Weight as labelled fields. The ring name is the poster's; the legal name belongs to the office.
+  - **Office record:** legal name, age, alignment and record (and status when he's not active) in a compact ruled section.
+  - **Scouting estimates:** a strip of Ring, Talk, Look, Star Power and Potential, each label over a large value. The best of ring, talk and look is marked "his best" when one stands alone. The difficulty's potential line (range on Standard, exact progress on Easy, words on Hard) sits under it with where the numbers come from.
+  - **Current program:** his feud partner and completed weeks, with View feud, which opens the Feuds view on that feud.
+  - **From the program:** the profile passage in the serif.
+  - **Recent results:** a ledger, newest first. A week's loop nights against one opponent are one row (record, finishes, the critic's range in quarter stars) that opens to each night; a big night's bout keeps its own row, with Blowoff and Title marks. Each night's show type comes from that night, so a loop bout never reads as the week's big show. Four rows show; All results opens the rest.
+  - **Pin a plan** is a plain button at the foot of the sheet, not the first thing outlined.
+- *Leaving it:* the file opens with focus on its heading. Escape or Close goes back to the name that opened it, with the Roster's search and the page underneath as they were; from the feud planner or Book a Feud it goes back to View profile as before.
+- *Phones:* the folder fills the screen; the portrait and billing stay side by side, the scouting strip wraps to rows of three.
+- *Page only:* no engine, save or simulated result changes.
+- *Tests:* browser check 89 (opens on its heading; billing, office record and scouting strip; loop nights folded into one row; Escape back to the same name with the search kept; View feud; the phone sheet); checks 84, 87 and the Roster file check read the new fields.
+- *Next:* the same stationery for the promotion, circuit and venue cards (backlog 43).
+

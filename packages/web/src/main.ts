@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, billingLine, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout,
@@ -344,7 +344,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string; back?: string } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -1454,20 +1454,27 @@ function render(): void {
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
     const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' ? dialogFor.back : undefined;
-    const dlg = h('dialog', { class: 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
+    const file = dialogFor.kind === 'wrestler' ? dialogFor : null;
+    const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
       // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
-      // A wrestler card opened from the feud planner goes back to its View profile link (D161).
-      const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : null;
+      // A wrestler card opened from the feud planner goes back to its View profile link (D161); one opened from his
+      // name goes back to that name (I201).
+      const named = file && !back && file.at !== undefined ? document.querySelectorAll<HTMLElement>(`button.name[data-wrestler="${file.id}"]`)[file.at] ?? null : null;
+      const to = back ? document.getElementById(back) ?? document.getElementById('trend-occupancy') : named;
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       if (to) setTimeout(() => { to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
     } },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : dialogFor.kind === 'wrestler' ? 'Wrestler' : 'Your books'),
+      file ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · Talent File`),
+        h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : 'Close')),
       dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
+    // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
+    else if (file) document.getElementById('dialog-title')?.focus();
     if (dialogFor.kind === 'week' && dialogFor.night) {
       const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
       if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
@@ -4521,7 +4528,6 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
 }
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
 /** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
-const fileLine = (r: OwnerRosterEntry) => `ring ${grade(r.est.physicality)}, talk ${grade(r.est.storytelling)}, look ${grade(r.est.persona)} · star power ${Math.round(r.starPower)}${r.record ? ` · ${RECORD_SHORT[r.record] ?? r.record}` : ''}${r.age !== undefined ? ` · age ${r.age}` : ''}`;
 
 /**
  * The payroll receipt (D156, salary step 2), in a world with personal deals: the guarantees owed this week, whoever is
@@ -5559,7 +5565,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
 
 /** A wrestler's name that opens his file (D119 item 11). */
 function who(id: string): HTMLElement {
-  return h('button', { class: 'name', 'data-wrestler': id, onclick: () => { dialogFor = { kind: 'wrestler', id }; render(); } }, nameOf(id));
+  return h('button', { class: 'name', 'data-wrestler': id, onclick: (e: Event) => {
+    // Closing the file goes back to this same name (its place among the names for him on the page).
+    const at = [...document.querySelectorAll(`button.name[data-wrestler="${id}"]`)].indexOf(e.currentTarget as Element);
+    dialogFor = { kind: 'wrestler', id, ...(at >= 0 ? { at } : {}) }; render();
+  } }, nameOf(id));
 }
 /** A billed name from a report, opening his file when the office knows who it is. */
 function whoByName(name: string): Child {
@@ -5572,35 +5582,122 @@ function idByName(name: string): string | null {
   return null;
 }
 
+/** A critic's score as the programs printed it: 2¼★, ½★. */
+const quarterStars = (x: number): string => { const q = Math.round(x * 4), w = Math.floor(q / 4), f = q % 4; return `${w || !f ? w : ''}${['', '¼', '½', '¾'][f]}`; };
+const ledgerStars = (xs: Array<number | null>): string => {
+  const v = xs.filter((x): x is number => x !== null);
+  if (!v.length) return 'unrated';
+  const lo = Math.min(...v), hi = Math.max(...v);
+  return `${quarterStars(lo)}${hi > lo ? `–${quarterStars(hi)}` : ''}★ critic`;
+};
+const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const LETTER_RANK = (l: string) => 'FEDCBA'.indexOf(l[0]!) * 3 + (l[1] === '+' ? 1 : l[1] === '-' || l[1] === '−' ? -1 : 0);
+
+/** One row of a wrestler's results ledger: a week's loop bouts with one opponent, or one bout on a big night. */
+interface LedgerRow { key: string; week: number; kind: string; opp: string; bouts: Array<{ day: string; town: string; result: 'won' | 'lost' | 'none'; finish: string; minutes: number; critic: number | null; blowoff: boolean; title: boolean }> }
 /**
- * One wrestler's card (D161, D164 step 4): the program (portrait, ring name, style and billing, and a passage from the
- * profile catalog), then the office's file, what the office knows (D119 item 11). Never the truth behind the estimates.
+ * The results ledger on a wrestler's file (newest first): a week's loop nights against the same opponent fold into one
+ * row; a big night's bout keeps its own. Each night's show type is read from that night, not the week's label.
+ */
+function ledgerOf(id: string): LedgerRow[] {
+  const g = game!, name = nameOf(id), rows: LedgerRow[] = [], byKey = new Map<string, LedgerRow>();
+  for (const rep of g.reports.slice().reverse()) {
+    for (const n of rep.nights.slice().reverse()) {
+      for (const m of n.matches) {
+        const k = m.ids ? m.ids.indexOf(id) : m.a === name ? 0 : m.b === name ? 1 : -1;
+        if (k < 0) continue;
+        const me = k === 0 ? m.a : m.b, opp = k === 0 ? m.b : m.a;
+        const title = n.kind !== 'loop' && !!rep.title?.some((t) => t.includes(me) && t.includes(opp) && t.includes(n.town));
+        const bout = { day: n.day, town: n.town, result: m.winner === null ? 'none' as const : m.winner === me ? 'won' as const : 'lost' as const, finish: m.finish, minutes: m.minutes, critic: m.critic, blowoff: m.blowoff, title };
+        const key = n.kind === 'loop' ? `${rep.week}|loop|${opp}` : `${rep.week}|${n.day}|${opp}`;
+        const row = byKey.get(key);
+        if (row) row.bouts.push(bout);
+        else { const r: LedgerRow = { key, week: rep.week, kind: n.kind, opp, bouts: [bout] }; byKey.set(key, r); rows.push(r); }
+      }
+    }
+  }
+  for (const r of rows) r.bouts.reverse();
+  return rows;
+}
+const showWord = (kind: string) => (kind === 'loop' ? 'Loop' : kind === 'tentpole' ? classic() : 'Big show');
+function ledgerRow(r: LedgerRow, k: number): HTMLElement {
+  const g = game!, cal = calendarWeek(r.week), nowYear = calendarWeek(Math.max(1, g.world.week)).year;
+  const when = `${cal.year !== nowYear ? `Year ${cal.year} · ` : ''}${cal.monthName} · Week ${cal.weekOfMonth}`;
+  const b = r.bouts, one = b.length === 1 ? b[0]! : null;
+  const won = b.filter((x) => x.result === 'won').length, lost = b.filter((x) => x.result === 'lost').length, none = b.length - won - lost;
+  const record = one ? (one.result === 'won' ? 'Won' : one.result === 'lost' ? 'Lost' : 'No result')
+    : [won ? counted(won, 'win', 'wins') : '', lost ? counted(lost, 'loss', 'losses') : '', none ? counted(none, 'no result', 'no results') : ''].filter(Boolean).join(', ');
+  const fins = [...new Set(b.map((x) => x.finish))];
+  const finish = one ? FINISH_WORDS[one.finish] ?? one.finish : fins.length === 1 ? `all ${FINISH_WORDS[fins[0]!] ?? fins[0]}` : fins.map((f) => `${b.filter((x) => x.finish === f).length} ${FINISH_WORDS[f] ?? f}`).join(', ');
+  const where = one ? `${showWord(r.kind)} · ${one.day}, ${one.town}` : `${showWord(r.kind)} · ${b.length} nights`;
+  const marks = [b.some((x) => x.title) ? h('span', { class: 'tf-mark' }, 'Title') : null, b.some((x) => x.blowoff) ? h('span', { class: 'tf-mark' }, 'Blowoff') : null].filter(Boolean);
+  const line = [
+    h('span', { class: 'tf-when' }, when, h('small', {}, where)),
+    h('span', { class: 'tf-opp' }, 'vs. ', whoByName(r.opp), ...marks),
+    h('span', { class: 'tf-rec' }, record, h('small', {}, `${finish}${one ? ` · ${one.minutes} min` : ''}`)),
+    h('span', { class: 'tf-stars num' }, ledgerStars(b.map((x) => x.critic))),
+  ];
+  const cls = `tf-row${r.kind !== 'loop' ? ' big' : ''}`;
+  if (one) return h('li', { class: cls, id: `card-res-${k}` }, h('div', { class: 'tf-line' }, line));
+  return h('li', { class: cls, id: `card-res-${k}` }, h('details', {}, h('summary', { class: 'tf-line' }, line),
+    h('ol', { class: 'tf-nights' }, b.map((x) => h('li', {}, h('span', {}, `${x.day}, ${x.town}`),
+      h('span', {}, `${x.result === 'won' ? 'won' : x.result === 'lost' ? 'lost' : 'no result'} · ${FINISH_WORDS[x.finish] ?? x.finish} · ${x.minutes} min`),
+      h('span', { class: 'num' }, x.critic === null ? 'unrated' : `${quarterStars(x.critic)}★`))))));
+}
+
+/**
+ * One wrestler's talent file (D161, D164 step 4; I201): a printed sheet in the promotion's folder. The billing first,
+ * as the poster has it (portrait, ring name, style, billed from, height, weight), then the office's record, its scouting
+ * estimates, his program, a passage from the program and his results. What the office knows, never the truth.
  */
 function wrestlerFile(id: string): HTMLElement {
-  const g = game!, name = nameOf(id), pf = profileOf(id);
+  const g = game!, name = nameOf(id), pf = profileOf(id), he = pro(id);
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
   const feud = g.world.relationships.find((x) => x.program && (x.a === id || x.b === id));
-  const results = g.reports.slice().reverse().flatMap((rep) => rep.nights.flatMap((n) => n.matches.filter((m) => m.a === name || m.b === name).map((m) => ({ rep, n, m })))).slice(0, 8);
-  return h('div', { class: 'stack wcard' },
-    h('div', { class: 'file-head wcard-head' }, face(id, 88), h('div', { class: 'stack', style: 'gap: 3px' },
-      h('h3', { id: 'dialog-title', class: 'wcard-name' }, name),
-      pf ? h('p', { class: 'wcard-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'badge', id: 'card-role' }, pf.role) : null) : null,
-      pf ? h('p', { class: 'note', id: 'card-billing' }, billingLine(pf)) : null,
-      ((a) => (a ? h('p', { class: 'note', id: 'card-attraction' }, `${Cap(a.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `his tour is over (weeks ${a.from}–${a.to})` : attractionDates(a, Math.max(g.world.week + 1, a.from))}`) : null))(attractionOf(id)))),
-    pf ? h('section', { class: 'wcard-program', id: 'card-program', 'aria-label': 'From the program' }, h('span', { class: 'label' }, 'From the program'), h('p', {}, pf.blurb.join(' '))) : null,
-    h('span', { class: 'label', id: 'card-file' }, 'The office\'s file'),
-    r?.legalName && !name.includes(r.legalName) ? h('p', { class: 'note' }, `Real name ${r.legalName}`) : null,
-    r ? h('p', { class: 'note' }, [r.alignment ?? 'unsigned', r.status !== 'active' ? r.status : null].filter(Boolean).join(' · ')) : null,
-    r ? h('p', {}, fileLine(r)) : h('p', { class: 'note' }, `${pro(id).He} isn't on your books.`),
-    ((p) => (p ? h('p', { id: 'file-potential' }, ((t) => [h('b', {}, `Potential ${t.grade}`), ` · ${/^\d/.test(t.progress) ? `progress ${t.progress}` : t.progress} · ${p.pace}`])(potentialText(p, level(), divOfId(id)))) : null))(potentialFor(id)),
-    g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon() ? h('button', { class: 'link pin', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 12), `Pin a plan for ${pro(id).him}`) : null,
-    feud ? h('p', {}, `Feud with ${nameOf(feud.a === id ? feud.b : feud.a)}: ${feud.program!.weeks} completed week${feud.program!.weeks === 1 ? '' : 's'}.`) : null,
-    h('div', { class: 'stack', style: 'gap: 4px' }, h('span', { class: 'label' }, 'Recent results'),
-      results.length ? h('ul', { class: 'plain' }, results.map(({ rep, n, m }) => {
-        const other = m.a === name ? m.b : m.a, res = m.winner === null ? 'no result with' : m.winner === name ? 'beat' : 'lost to';
-        return h('li', {}, `${rep.label.replace(/^Year \d+ · /, '')}, ${n.day}: ${res} ${other}, ${FINISH_WORDS[m.finish] ?? m.finish}, ${m.minutes} min · `, h('span', { class: 'stars' }, `${starText(m.critic)} critic`));
-      })) : h('p', { class: 'note' }, 'No matches on your cards yet.')),
-    h('p', { class: 'note' }, 'Grades are your office\'s estimates, and stars the critic\'s.'));
+  const ledger = ledgerOf(id), SHOWN = 4;
+  const field = (label: string, value: Child, fid?: string) => h('div', { class: 'tf-field' }, h('dt', {}, label), h('dd', fid ? { id: fid } : {}, value));
+  const sec = (sid: string, title: string, ...body: Child[]) => h('section', { class: 'tf-sec', id: sid, 'aria-labelledby': `${sid}-h` }, h('h4', { class: 'tf-h', id: `${sid}-h` }, title), ...body);
+  const att = attractionOf(id);
+  const pot = potentialFor(id), potT = pot ? potentialText(pot, level(), divOfId(id)) : null;
+  const grades = r ? [['Ring', grade(r.est.physicality)], ['Talk', grade(r.est.storytelling)], ['Look', grade(r.est.persona)]] as Array<[string, string]> : [];
+  const top = grades.length ? Math.max(...grades.map(([, v]) => LETTER_RANK(v))) : -1;
+  const best = grades.filter(([, v]) => LETTER_RANK(v) === top).length === 1 ? grades.find(([, v]) => LETTER_RANK(v) === top)![0] : null;
+  const scout = (label: string, value: string, sid: string, isBest = false) => h('div', { class: `tf-grade${isBest ? ' best' : ''}`, id: sid }, h('span', { class: 'tf-k' }, label), h('b', { class: 'tf-v' }, value), isBest ? h('span', { class: 'tf-best' }, 'his best') : null);
+  return h('div', { class: 'tf-sheet' },
+    h('header', { class: 'tf-id' },
+      h('figure', { class: 'tf-photo' }, face(id, 128)),
+      h('div', { class: 'tf-billing' },
+        h('h3', { id: 'dialog-title', class: 'tf-name', tabindex: -1 }, name),
+        pf ? h('p', { class: 'tf-style', id: 'card-style' }, styleLine(pf), pf.role ? h('span', { class: 'tf-role', id: 'card-role' }, pf.role) : null) : null,
+        pf ? h('dl', { class: 'tf-fields', id: 'card-billing' },
+          field('Billed from', pf.billedFrom, 'card-from'), field('Height', heightText(pf.heightIn), 'card-height'), field('Weight', `${pf.weightLb} lb`, 'card-weight')) : null,
+        att ? h('p', { class: 'tf-att', id: 'card-attraction' }, `${Cap(att.hook)} · ${g.world.wrestlers[id]!.status === 'departed' ? `${he.his} tour is over (weeks ${att.from}–${att.to})` : attractionDates(att, Math.max(g.world.week + 1, att.from))}`) : null)),
+    r ? sec('card-file', 'Office record', h('dl', { class: 'tf-fields tf-record' },
+      field('Legal name', r.legalName ?? name, 'card-legal'), field('Age', r.age !== undefined ? String(r.age) : '—', 'card-age'),
+      field('Alignment', r.alignment ? Cap(r.alignment) : 'Unsigned', 'card-alignment'), field('Record', r.record ? Cap(r.record === 'doubts' ? 'mixed' : r.record) : '—', 'card-record'),
+      r.status !== 'active' ? field('Status', Cap(r.status), 'card-status') : null))
+      : sec('card-file', 'Office record', h('p', { class: 'tf-note' }, `${he.He} isn't on your books.`)),
+    r ? sec('card-scouting', 'Scouting estimates',
+      h('div', { class: 'tf-scout' },
+        grades.map(([k, v]) => scout(k, v, `card-${k.toLowerCase()}`, best === k)),
+        scout('Star Power', String(Math.round(r.starPower)), 'card-sp'),
+        potT ? scout('Potential', potT.grade, 'card-potential') : null),
+      potT ? h('p', { class: 'tf-note', id: 'file-potential' }, `Potential ${potT.grade} · ${/^\d/.test(potT.progress) ? `progress ${potT.progress}` : potT.progress} · ${pot!.pace}`) : null,
+      h('p', { class: 'tf-note' }, 'Ring, talk, look and potential are your office\'s estimates, not the truth. Star Power is the crowd\'s regard for him today.')) : null,
+    sec('card-feud', 'Current program', feud
+      ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, nameOf(feud.a === id ? feud.b : feud.a)), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
+        h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { view = 'feuds'; dialogFor = null; focusAfter = `feud-item-${pairKey(feud.a, feud.b)}`; render(); } }, 'View feud'))
+      : h('p', { class: 'tf-note' }, 'No running feud.')),
+    pf ? sec('card-program', 'From the program', h('p', { class: 'tf-blurb' }, pf.blurb.join(' '))) : null,
+    sec('card-results', 'Recent results',
+      ledger.length ? [
+        h('ol', { class: 'tf-ledger' }, ledger.slice(0, SHOWN).map((x, k) => ledgerRow(x, k))),
+        ledger.length > SHOWN ? h('details', { class: 'tf-all', id: 'card-all-results' }, h('summary', {}, `All results (${ledger.length - SHOWN} more)`),
+          h('ol', { class: 'tf-ledger' }, ledger.slice(SHOWN).map((x, k) => ledgerRow(x, k + SHOWN)))) : null,
+        h('p', { class: 'tf-note' }, 'Stars are the ringside critic\'s. A row with several nights opens to each.')]
+        : h('p', { class: 'tf-note' }, 'No matches on your cards yet.')),
+    g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon()
+      ? h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 13), 'Pin a plan')) : null);
 }
 
 /** A past week's report, opened from the Books (D119 item 11). */
