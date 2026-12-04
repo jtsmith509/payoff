@@ -33,7 +33,15 @@ export interface WeekReport {
 }
 
 /** A week's payroll under personal deals: cents paid in guarantees and in payoffs; renewals by outcome; who jumped (by name). */
-export interface WeekPayroll { guarantees: number; payoffs: number; renewed: number; countered: number; refused: number; letGo: number; jumped: string[] }
+export interface WeekPayroll {
+  guarantees: number; payoffs: number; renewed: number; countered: number; refused: number; letGo: number; jumped: string[];
+  /** Calibration round 2 (D160), absent in older saves: wrestler-weeks paid a guarantee, and wrestler-nights paid a payoff. */
+  paid?: number; nights?: number;
+  /** The deals signed: a renewal (the old guarantee beside the new) or a new signing, by name, in cents a week. */
+  deals?: DealLine[];
+}
+/** One deal signed in a week: a renewal kept (`from` is the old guarantee) or a new signing (no `from`). */
+export interface DealLine { name: string; to: number; from?: number }
 
 /** What the office and the booker forecast for a week: crowds by town name, and stars by match ID (I125). */
 export interface WeekForecast {
@@ -137,6 +145,16 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     guarantees: rec.guarantees ?? 0, payoffs: Object.values(rec.pay).reduce((a, x) => a + x, 0) - (rec.guarantees ?? 0),
     renewed: how('accepted'), countered: how('countered'), refused: how('refused'), letGo: how('let_go'),
     jumped: r.events.filter((e) => e.type === 'departure' && e.payload.reason === 'jumped').map((e) => nameIn(after, e.participants[0]!)),
+    paid: r.ledger.filter((e) => e.account === 'guarantee').length,
+    nights: r.ledger.filter((e) => e.account === 'payoff').length,
+    deals: r.events.flatMap((e): DealLine[] => {
+      if (e.type !== 'deal') return [];
+      const p = e.payload as { kind?: string; wrestlerId?: string; guarantee?: number; from?: number };
+      const id = p.wrestlerId ?? e.participants.at(-1);
+      if (p.kind === 'renewed' && typeof p.guarantee === 'number' && typeof p.from === 'number') return [{ name: nameIn(after, id), from: p.from, to: p.guarantee }];
+      if (p.kind === 'signed' && typeof p.guarantee === 'number') return [{ name: nameIn(after, id), to: p.guarantee }];
+      return [];
+    }),
   } : undefined;
   return {
     ...(title.length ? { title } : {}),

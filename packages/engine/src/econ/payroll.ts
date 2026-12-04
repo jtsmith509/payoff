@@ -62,6 +62,8 @@ export const PAYROLL = Object.freeze({
     AI_AFFORD_SHARE: 0.6,
     /** The Old-Schooler stretches to keep this many of the roster's top Star Powers. */
     AI_HEADLINERS: 3,
+    /** The Money Man signs an affordable ask that raises the deal by no more than this share (D160); he counters only a dearer one he'd get less from. */
+    AI_NEAR_RAISE: 0.25,
     // ---- underpay (step 3, D157) ----
     /** He is short when his worth is above his guarantee by more than this: u = ln(worth / guarantee) > U0 (about 16%). */
     UNDERPAY_U0: 0.15,

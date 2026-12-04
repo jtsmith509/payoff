@@ -2363,15 +2363,32 @@ const factJumped = (p: YearFacts['payroll']) => (p ? (p.jumped.length ? p.jumped
 function payrollTable(): HTMLElement | null {
   const g = game!, now = g.year?.payroll, prevYear = g.reviews?.find((x) => x.year === (g.year?.year ?? 0) - 1)?.payroll;
   if (!now && !prevYear) return null;
-  const col = (p: YearFacts['payroll'] | undefined) => p ? [dollars(p.guarantees), dollars(p.payoffs), dollars(p.guarantees + p.payoffs), factRenewals(p), factJumped(p)] : ['—', '—', '—', '—', '—'];
+  // Per paid week and per night worked (D160), from the weeks that recorded them; '—' for a year saved before they were.
+  const per = (sum: number | undefined, n: number | undefined) => (sum !== undefined && n ? dollars(Math.round(sum / n)) : '—');
+  const col = (p: YearFacts['payroll'] | undefined) => p ? [dollars(p.guarantees), per(p.countedGuarantees, p.paid), dollars(p.payoffs), per(p.countedPayoffs, p.nights), dollars(p.guarantees + p.payoffs), factRenewals(p), factJumped(p)] : ['—', '—', '—', '—', '—', '—', '—'];
   const a = col(now), b = col(prevYear);
-  const labels = ['Guarantees', 'Payoffs', 'Payroll', 'Renewals', 'Jumped for money'];
+  const labels = ['Guarantees', 'A guarantee per paid week', 'Payoffs', 'A payoff per night worked', 'Payroll', 'Renewals', 'Jumped for money'];
+  const money = new Set([0, 1, 2, 3, 4]);
   return h('section', { class: 'stack', style: 'gap: 4px', id: 'books-payroll' },
     h('h3', {}, 'Payroll'),
     h('div', { class: 'scroll' }, h('table', { id: 'payroll-table' },
       h('tr', {}, h('th', {}, ''), h('th', { class: 'r' }, `Year ${g.year?.year ?? '—'}${g.year ? ' so far' : ''}`), h('th', { class: 'r' }, 'Last year')),
-      labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: i < 3 ? 'r num' : 'r' }, a[i]!), h('td', { class: `${i < 3 ? 'r num' : 'r'} note` }, b[i]!))))),
+      labels.map((k, i) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', { class: money.has(i) ? 'r num' : 'r' }, a[i]!), h('td', { class: `${money.has(i) ? 'r num' : 'r'} note` }, b[i]!))))),
+    dealsLine(now ?? prevYear),
     h('p', { class: 'note' }, 'Guarantees are paid every week a wrestler works, booked or not; payoffs are his points\' share of each night\'s gate.'));
+}
+
+/** The year's biggest raise to someone already here, beside the newest signing's deal (D160): what keeping costs against what a newcomer costs. */
+function dealsLine(p: YearFacts['payroll'] | undefined): HTMLElement | null {
+  const deals = p?.deals ?? [];
+  const raises = deals.filter((d) => d.from !== undefined).sort((x, y) => (y.to - y.from!) - (x.to - x.from!));
+  const raise = raises[0], signing = deals.filter((d) => d.from === undefined).at(-1);
+  if (!raise && !signing) return null;
+  const pc = (d: typeof deals[number]) => (d.from! > 0 ? ` (${d.to >= d.from! ? '+' : '−'}${Math.abs(Math.round((100 * (d.to - d.from!)) / d.from!))}%)` : '');
+  return h('p', { class: 'note', id: 'payroll-deals' },
+    raise ? `Biggest raise: ${raise.name}, ${dollars(raise.from!)} to ${dollars(raise.to)} a week${pc(raise)}.` : 'No renewals yet.',
+    ' ',
+    signing ? `Newest signing: ${signing.name} at ${dollars(signing.to)} a week.` : 'No new signings yet.');
 }
 
 /** The year's review (D135 S3): this year against the one before, then Continue into the new year. */

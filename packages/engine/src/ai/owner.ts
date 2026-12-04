@@ -284,7 +284,9 @@ export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants
   const headliner = [...active].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, t.AI_HEADLINERS).some((r) => r.id === me.id);
   if (view.archetype === 'old_schooler' && headliner && (runway || !losing)) return accept;
   if (losing && view.cash < buffer && mine < median) return { kind: 'let_go' };
-  if (view.archetype === 'money_man' && mine < median) return counter;
+  // The Money Man haggles over a big raise he'd get less from than the roster's median, not a fair, affordable renewal (D160).
+  const near = change <= t.AI_NEAR_RAISE * s.deal.guarantee;
+  if (view.archetype === 'money_man' && mine < median && !(affordable && near)) return counter;
   return affordable ? accept : counter;
 }
 

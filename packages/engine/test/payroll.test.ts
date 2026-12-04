@@ -376,6 +376,14 @@ describe('the AI owner\'s renewal (D157)', () => {
     expect(ownerPolicy(short, c).hire).toBe('P1');
     expect(ownerPolicy({ ...short, roster: view().roster } as OwnerView, c).hire).toBeNull();
   });
+  it('the Money Man signs an affordable ask near the deal, and haggles only over a big raise (D160)', () => {
+    const mm = view({ archetype: 'money_man' });
+    // W0 is the roster's least value for money: a 10% raise he can afford is signed, an 80% raise is countered.
+    expect(renewalPolicy(mm, sit('W0', 5_500), c, t)).toEqual({ kind: 'accept' });
+    expect(renewalPolicy(mm, sit('W0', 9_000), c, t).kind).toBe('counter');
+    // The Showman signs the same 80% raise: it's affordable.
+    expect(renewalPolicy(view(), sit('W0', 9_000), c, t)).toEqual({ kind: 'accept' });
+  });
   it('the Old-Schooler keeps a headliner; a losing owner short of his buffer lets a cheap hand go', () => {
     expect(renewalPolicy(view({ archetype: 'old_schooler' }), sit('W11', 9_000_000), c, t)).toEqual({ kind: 'accept' });
     const broke = view({ cash: cents(100), history: view().history.map((wk) => ({ ...wk, net: cents(-500_000) })) });
