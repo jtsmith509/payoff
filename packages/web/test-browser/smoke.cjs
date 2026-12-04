@@ -4555,8 +4555,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     if (await page.$('#big-card.builder #use-proposal')) await page.click('#big-card.builder #use-proposal');
     await runCards(page);
-    await page.waitForSelector('#refusal-pay, #front-page', { timeout: 60000 });
-    if (await page.$('#refusal-pay')) { await page.click('#refusal-pay'); await page.waitForSelector('#run-week', { timeout: 60000 }); await page.click('#run-week'); }
+    // pay off any refusal, and run on past a plan check, until the paper (the booker's week can raise more than one)
+    for (let k = 0; k < 6 && !(await page.$('#front-page')); k++) {
+      await page.waitForSelector('#refusal-pay, #plan-anyway, #run-week, #front-page', { timeout: 60000 });
+      if (await page.$('#refusal-pay')) await page.click('#refusal-pay');
+      else if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+      await page.waitForTimeout(300);
+    }
     await page.waitForSelector('#front-page', { timeout: 60000 });
     const scene = await page.evaluate(() => ({ size: document.getElementById('night-scene')?.dataset.size ?? null, champ: !!document.getElementById('title-lines'), h: Math.round(document.getElementById('night-scene')?.getBoundingClientRect().height ?? 0) }));
     await ctx.close();
