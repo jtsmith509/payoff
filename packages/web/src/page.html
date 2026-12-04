@@ -642,6 +642,39 @@ legend { padding: 0 0 6px; }
   .sf-p-dl { justify-self: center; }
   .sf-ticket { grid-template-columns: minmax(0, 1fr) 92px; }
 }
+/* The Courier ad: a display ad in black ink, clipped from the paper with its name and date. */
+.sf-frame-ad { width: min(100%, 290px); background: transparent; box-shadow: none; }
+.sf-frame-ad:has(.classic) { width: min(100%, 520px); }
+.sf-ad-clip { display: grid; gap: 7px; margin: 0; padding: 10px 12px 12px; background: #f7f2e6; color: #1e1d1b; transform: rotate(.5deg); box-shadow: 0 1px 4px rgba(0, 0, 0, .22); }
+.sf-ad { display: grid; gap: 4px; padding: 10px 10px 8px; border: 3px solid #1e1d1b; outline: 1px solid #1e1d1b; outline-offset: -7px; }
+.sf-ad hr { width: 100%; margin: 4px 0; border: 0; border-top: 2px solid #1e1d1b; }
+.sf-ad-word { font-weight: 900; font-size: 44px; line-height: .9; letter-spacing: .02em; }
+.sf-ad-when { font-weight: 900; font-size: 17px; letter-spacing: .03em; }
+.sf-ad-date { font-weight: 800; font-size: 14px; letter-spacing: .1em; }
+.sf-ad-where { display: grid; font-weight: 800; font-size: 13px; letter-spacing: .06em; }
+.sf-ad-where span, .sf-ad-foot span { font-family: var(--serif); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.sf-ad-main { display: grid; gap: 2px; }
+.sf-ad-billing { font-weight: 800; font-size: 11.5px; letter-spacing: .12em; }
+.sf-ad-names { display: grid; font-weight: 900; font-size: 25px; line-height: 1; overflow-wrap: anywhere; }
+.sf-ad-names em { padding: 2px 0; font-family: var(--serif); font-style: italic; font-weight: 400; font-size: 15px; text-transform: none; }
+.sf-ad-semi { font-weight: 800; font-size: 15px; line-height: 1.1; }
+.sf-ad-semi em { font-family: var(--serif); font-weight: 400; text-transform: none; }
+.sf-ad-others { font-family: var(--serif); font-size: 13px; font-style: italic; text-transform: none; }
+.sf-ad-foot { display: grid; gap: 1px; }
+.sf-ad-foot b { font-weight: 900; font-size: 16px; }
+.sf-ad-sign { padding-top: 3px; font-size: 11px; font-weight: 800; letter-spacing: .2em; }
+.sf-ad-clip.classic .sf-ad { gap: 6px; }
+.sf-ad-presents { font-weight: 800; font-size: 12px; letter-spacing: .2em; }
+.sf-ad-band { padding: 6px 8px 4px; background: #1e1d1b; color: #f7f2e6; font-weight: 900; font-size: clamp(26px, 6vw, 38px); line-height: .95; letter-spacing: .03em; }
+.sf-ad-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 10px; align-items: center; }
+.sf-ad-col { display: grid; gap: 5px; }
+.sf-ad-cols .sf-ad-col:last-child { padding-left: 10px; border-left: 2px solid #1e1d1b; }
+.sf-ad-skyline { display: block; margin: 2px -4px -2px; filter: brightness(0); opacity: .82; }
+.sf-ad-skyline svg { display: block; width: 100%; height: auto; }
+@media (max-width: 600px) {
+  .sf-ad-cols { grid-template-columns: 1fr; }
+  .sf-ad-cols .sf-ad-col:last-child { padding: 8px 0 0; border-left: 0; border-top: 2px solid #1e1d1b; }
+}
 .sf-handbill { display: grid; gap: 6px; width: min(100%, 380px); padding: 18px 18px 14px; border: 1px solid var(--sf-ink); }
 .sf-h-top { font-weight: 800; font-size: 12px; letter-spacing: .16em; }
 .sf-h-word { font-weight: 900; font-size: 46px; line-height: .9; letter-spacing: .05em; }

@@ -366,7 +366,7 @@ function autoOpenBuilder(d: CardsDecision): void {
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
 let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | null = null;
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
-let showSheet: 'poster' | 'handbill' | 'ticket' | 'program' = 'poster';
+let showSheet: 'poster' | 'handbill' | 'ticket' | 'program' | 'ad' = 'poster';
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -6649,6 +6649,32 @@ function programSheet(b: ShowBill): HTMLElement {
       next ? h('p', { class: 'sf-p-next', id: 'sf-p-next' }, h('span', { class: 'sf-slot' }, 'Next big show'), h('b', {}, `${dayName(saturdayOf(next.week))}, ${dateFull(saturdayOf(next.week)).replace(/, \d{4}$/, '')}`), h('span', {}, next.town)) : null,
       h('p', { class: 'sf-p-thanks' }, `${b.promotion} thanks its patrons`)));
 }
+/**
+ * The Courier ad (Show File's newspaper ad): the display ad as it ran in the paper on the Thursday of the show's week,
+ * after the bill went to the printer, so it carries the bill as advertised. Black ink on newsprint: WRESTLING, the night,
+ * the hall, the main event with its billing, the semi-main and how many other bouts, admission and where to buy. The
+ * Classic's runs two columns wide, its name reverse-printed on a band, the skyline in halftone at the foot.
+ */
+function adSheet(b: ShowBill): HTMLElement {
+  const sat = fromIsoDay(b.date), thu = new Date(sat.getTime() - 2 * 86_400_000), classicNight = b.kind === 'tentpole';
+  const [main, semi] = b.bouts, others = Math.max(0, b.bouts.length - 2);
+  const night = [h('p', { class: 'sf-ad-when' }, `${dayName(sat)} night · ${b.venue.bell}`), h('p', { class: 'sf-ad-date' }, dateFull(sat).replace(/, \d{4}$/, '')),
+    h('p', { class: 'sf-ad-where' }, b.venue.name, h('span', {}, b.venue.street))];
+  const card = [main ? h('div', { class: 'sf-ad-main', id: 'sf-ad-main' }, billingOf(main) ? h('p', { class: 'sf-ad-billing' }, billingOf(main)) : null,
+      h('p', { class: 'sf-ad-names' }, h('span', {}, main.a), h('em', {}, 'vs'), h('span', {}, main.b))) : h('p', { class: 'sf-ad-names' }, 'Main event to be announced'),
+    semi ? h('p', { class: 'sf-ad-semi', id: 'sf-ad-semi' }, semi.a, h('em', {}, ' vs '), semi.b) : null,
+    others ? h('p', { class: 'sf-ad-others', id: 'sf-ad-others' }, `and ${countWord(others)} other ${others === 1 ? 'bout' : 'bouts'}`) : null,
+    main && b.bouts.length === 1 ? h('p', { class: 'sf-ad-others' }, 'Supporting bouts to be announced') : null];
+  const foot = h('p', { class: 'sf-ad-foot' }, h('b', {}, `Admission ${admission(b.price)}`), h('span', {}, `Tickets at the box office, ${b.venue.street}`));
+  return h('figure', { class: `sf-ad-clip${classicNight ? ' classic' : ''}`, id: 'sf-ad', 'aria-label': `${paperName(game!.world.towns[0]?.name ?? 'Harbor City')} ad, ${dayName(thu)}, ${dateFull(thu)}` },
+    h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? 'Harbor City'), h('span', { id: 'sf-ad-date' }, `${dayName(thu)}, ${dateFull(thu)}`)),
+    h('div', { class: 'sf-ad' },
+      classicNight
+        ? [h('p', { class: 'sf-ad-presents' }, `${b.promotion} presents`), h('p', { class: 'sf-ad-band' }, b.event ?? classic()),
+          h('div', { class: 'sf-ad-cols' }, h('div', { class: 'sf-ad-col' }, ...night, foot), h('div', { class: 'sf-ad-col' }, ...card)),
+          raw(classicSkylineSvg(), 'sf-ad-skyline')]
+        : [h('p', { class: 'sf-ad-word' }, 'Wrestling'), ...night, h('hr'), ...card, h('hr'), foot, h('p', { class: 'sf-ad-sign' }, b.promotion)]));
+}
 /** One change of bill on the night (I202): who came in for whom, by slot. */
 function changeLine(b: ShowBill, x: BillChange): string {
   const slot = slotName(b.bouts.findIndex((y) => y.id === x.id), b.bouts.length).toLowerCase();
@@ -6747,11 +6773,11 @@ function showFile(week: number): HTMLElement {
     h('header', { class: 'sf-head' },
       h('h2', { id: 'dialog-title', tabindex: -1 }, `${bill.event ?? (bill.kind === 'tentpole' ? 'The Classic' : 'Saturday night')} · ${dateLong(fromIsoDay(bill.date))}`),
       h('p', { class: 'note', id: 'sf-status' }, `${bill.venue.name}, ${bill.town} · ${status}`)),
-    h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', bill.kind === 'tentpole' ? 'Deluxe bill' : 'Wall poster'), sheetBtn('handbill', 'Handbill'), sheetBtn('ticket', 'Ticket'), sheetBtn('program', 'Program')),
-    // A ticket carries no change of bill: the other pieces are snipe'd across a corner.
-    h('div', { class: `sf-sheet sf-frame-${showSheet}${changes.length && showSheet !== 'ticket' ? ' sf-sniped' : ''}` },
-      showSheet === 'poster' ? (bill.kind === 'tentpole' ? deluxeSheet(bill) : posterSheet(bill)) : showSheet === 'handbill' ? handbillSheet(bill) : showSheet === 'ticket' ? ticketSheet(bill, night) : programSheet(bill),
-      changes.length && showSheet !== 'ticket' ? h('span', { class: 'sf-snipe', 'aria-hidden': 'true' }, 'Change of bill') : null),
+    h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', bill.kind === 'tentpole' ? 'Deluxe bill' : 'Wall poster'), sheetBtn('handbill', 'Handbill'), sheetBtn('ticket', 'Ticket'), sheetBtn('program', 'Program'), sheetBtn('ad', 'Courier ad')),
+    // A ticket and the Thursday ad carry no change of bill: the other pieces are snipe'd across a corner.
+    h('div', { class: `sf-sheet sf-frame-${showSheet}${changes.length && showSheet !== 'ticket' && showSheet !== 'ad' ? ' sf-sniped' : ''}` },
+      showSheet === 'poster' ? (bill.kind === 'tentpole' ? deluxeSheet(bill) : posterSheet(bill)) : showSheet === 'handbill' ? handbillSheet(bill) : showSheet === 'ticket' ? ticketSheet(bill, night) : showSheet === 'program' ? programSheet(bill) : adSheet(bill),
+      changes.length && showSheet !== 'ticket' && showSheet !== 'ad' ? h('span', { class: 'sf-snipe', 'aria-hidden': 'true' }, 'Change of bill') : null),
     showSheet === 'ticket' ? h('p', { class: 'note sf-t-note', id: 'sf-ticket-note' }, ticketNote(bill, night)) : null,
     changes.length ? h('section', { class: 'sf-changes sf-slip', id: 'sf-changes', 'aria-labelledby': 'sf-changes-title' },
       h('h3', { id: 'sf-changes-title' }, 'Change of bill'),
