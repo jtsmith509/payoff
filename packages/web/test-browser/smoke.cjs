@@ -4744,6 +4744,55 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 84. The wrestler card (D161, D164 step 4): a name on the Roster opens the card, its program first (style, billing and
+  // a passage from the profile catalog), then the office's file; Road's great talker carries his role; a masked man is
+  // billed from Parts Unknown; the same wrestler reads the same after a reload; the feud planner's picks show their style
+  // and open the card, and closing it goes back to the same pick.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const sc = (await saved(page)).scenario;
+    await page.click('#tab-roster');
+    const heads = await page.$$eval('#roster-board th', (ths) => ths.map((t) => t.textContent.trim()));
+    const styles = await page.$$eval('#roster-board .style-cell', (xs) => xs.map((x) => x.textContent));
+    const card = async (sel) => {
+      await page.click(sel);
+      await page.waitForSelector('#file-dialog[open]');
+      const r = await page.evaluate(() => ({ name: document.querySelector('#dialog-title').textContent, style: document.querySelector('#card-style')?.textContent ?? '', role: document.querySelector('#card-role')?.textContent ?? null,
+        billing: document.querySelector('#card-billing')?.textContent ?? '', program: document.querySelector('#card-program p')?.textContent ?? '', file: !!document.querySelector('#card-file'), label: document.querySelector('#file-dialog .label').textContent }));
+      await page.click('#dialog-close');
+      return r;
+    };
+    const talker = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
+    const masked = await page.$$eval('#roster-board button.name', (bs) => bs.find((b) => b.textContent === 'The Grim Spectre')?.dataset.wrestler ?? null);
+    const spectre = masked ? await card(`#roster-board button.name[data-wrestler="${masked}"]`) : null;
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-roster');
+    const again = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
+    check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?$/.test(x))
+      && talker.label === 'Wrestler' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
+      && /^Billed from [A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Harbor City/.test(talker.program) && talker.file
+      && spectre && /^Billed from Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
+      `the Roster's names open the wrestler card: style, billing and the program, then the office's file; the same after a reload (${JSON.stringify({ talker, spectre: spectre && spectre.billing })})`);
+    // the feud planner: each pick's style, and View profile there and back
+    await page.click('#tab-feuds');
+    await page.click('#planner-new');
+    const ids = await page.$$eval('#planner-a option', (os) => os.filter((o) => o.value && !o.disabled).map((o) => o.value));
+    await page.selectOption('#planner-a', ids[0]);
+    await page.selectOption('#planner-b', ids[1]);
+    const style = await page.textContent('#planner-a-style');
+    const name = await page.$eval('#planner-a', (s) => s.selectedOptions[0].textContent);
+    const opened = await card('#planner-a-profile');
+    await page.waitForFunction(() => document.activeElement?.id === 'planner-a-profile', null, { timeout: 5000 }).catch(() => {});
+    const back = await page.evaluate(() => ({ focus: document.activeElement?.id, a: document.querySelector('#planner-a').value, b: document.querySelector('#planner-b').value }));
+    check(/^(Technical|Brawler|Power|Aerial|All-rounder)/.test(style) && opened.name === name && opened.style.startsWith(style) && back.focus === 'planner-a-profile' && back.a === ids[0] && back.b === ids[1] && errors.length === 0,
+      `the feud planner's picks show their style, and View profile opens the card and comes back to the same picks (${style}; ${JSON.stringify(back)})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

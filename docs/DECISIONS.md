@@ -3529,3 +3529,38 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the sandbox registry test rebuilds recipe-2 and version-1 drafts;
   - the title-clipping test moves to seed 3, whose year still has a title change;
   - browser check 83: a new Road run opens with its great talker, and a save from before rebuilds on opening 1, without him.
+
+**I196. Ring style, billing and the wrestler card (D164 step 4, D161 slice 1).**
+
+- *The designer chose* (2026-12-04):
+  - every card is built from a hand-written phrase catalog (billing towns, blurb sentences, details), picked by the wrestler's traits, style and alignment, from his own seeded source. Road's roster is generated per seed, so it has no fixed people to write cards for. Road's great talker gets his own hand-written lines, and specialists get lines for their skill;
+  - the card comes first and Book a Feud next. This step covers ring style and billing, the profile catalog, pronouns in the profile, and the card in place of the old file wherever a name opens, with View profile beside the feud planner's picks. Book a Feud's roster picker, opponent comparison and first-match handoff are their own step.
+- *The profile catalog* (`gen/profile.ts`, `wrestlerProfile`, catalog version 1):
+  - **Its source.** It resolves from the world's seed and the character's id, on its own keyed source (`profile`, keyed by `v1/<id>`), never a game stream. Opening a card draws nothing. The same wrestler reads the same across reloads, signing, release and retirement. Nothing is stored, so worlds, saves and fingerprints are unchanged, and an older save gets its cards with no migration. No simulation rule reads it, and the engine stays 0.27.0.
+  - **Ring style.** One of five: Technical, Brawler, Power, Aerial or All-rounder. It comes from physical traits (athleticism, constitution, creativity, work ethic) and the billed weight, with seeded noise. Across 24 stock worlds (336 wrestlers): Technical 23%, Brawler 26%, Power 17%, Aerial 10%, All-rounder 24%.
+  - **Billing.**
+    - Billed height and weight come from constitution and athleticism.
+    - The men's size is the period's weight class: Giant (285 lb and up, about 2%), Heavyweight (200 lb and up), Light Heavyweight (about 31%). The women's division gets no weight class, since the period's programs gave none.
+    - The billed hometown is a real city, 60% from the territory's region. A masked wrestler is billed from Parts Unknown.
+  - **The blurb.** "From the program" is two sentences: his style's line, then a manner line that follows his side. Faces, heels and the unsigned each have their own lines, and a mask has its own. A role's line leads when he has one:
+    - Talker, Ring general or Showstopper for a specialist;
+    - Talker for Road's great talker, with his own Harbor City lines.
+  - **What stays out.** Hidden traits that matter to the office (ego, loyalty, business sense) never reach the program. Grades aren't restated, and nothing in the lines invents a history the record could contradict.
+  - **Pronouns** come from the profile (`pronounsOf`). Today it reads the division, as older saves need. The page's prose reads it.
+- *On the page:*
+  - **The wrestler card** replaces the file wherever a name opens. It shows the portrait, the ring name in the posters' type, style and size with the role's badge, and the billing line. Then comes "From the program", then the office's file as before (side, the booker's read at the reader's level, potential, the feud, recent results).
+  - **The Roster and Free agents** gain a Style column, with the size shown only for a giant.
+  - **The feud planner.** Each pick shows its style and a View profile link. Closing the card goes back to the link, with both picks kept.
+  - **The roles the run opened with** come from the save's scenario (Road's great talker) or from the sandbox pool, regenerated from the run's seed (recipe 4 on). Nothing is added to the save.
+- *Deferred to Book a Feud's step:* the booker's read worded by style, and View profile in the draft and the opponent comparison.
+- *Tests:*
+  - the catalog is the same every time and draws nothing from the world, and another world's wrestler with the same id reads differently;
+  - the style and size shares fall in their bands;
+  - a mask is billed from Parts Unknown;
+  - a turn changes only the manner line;
+  - role lines lead;
+  - the women's division reads in its own words, with no weight class;
+  - browser check 84: the Roster's Style column; the card for Road's great talker (Talker, Harbor City) and for a masked man (Parts Unknown), the same after a reload; the feud planner's style and View profile, and back to the same picks.
+- *Also recorded here:*
+  - browser checks 52 and 62 follow recipe 4 (fixed before step 3's merge). Check 62 expects the sandbox's new default. In check 52 the pinned wrestler now wins clean in week 2, and the rebuilt plans must match the saved ones, results included;
+  - the calibration report's version line reads 0.27.0. Step 3 left the stock world unchanged, so its numbers stand.
