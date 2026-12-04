@@ -896,12 +896,16 @@ function openFile(tab: View | 'calendar' | 'talent'): void {
 }
 
 /**
- * The pay rules a new game starts with (D156, D157). Legacy until the salary plan's renewals and screens are built;
- * Replay and Restart from the same draft pass the run's own instead.
+ * The pay rules a fresh New Game starts with (D156, D157): personal deals only under `?pay`. A run started from
+ * another (Replay, Draft this territory again, Restart from the same draft) inherits that run's rules instead, legacy
+ * included, whatever the page was opened with (Codex, D160): `null` is an explicit legacy run, `undefined` a fresh start.
  */
-const NEW_GAME_ECONOMY: Economy | undefined = PAY_DEV ? { version: 1 } : undefined;
+const NEW_GAME_ECONOMY: Economy | null = PAY_DEV ? { version: 1 } : null;
+/** A run's own pay rules, as a choice to inherit: its economy, or explicitly legacy. */
+const economyOf = (w: { economy?: Economy } | undefined): Economy | null => w?.economy ?? null;
 
-function newGame(seed: number, drafted?: Drafted, economy: Economy | undefined = NEW_GAME_ECONOMY): void {
+function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null): void {
+  const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit;
   screen = 'busy';
   startNotice = '';
   setupError = '';
@@ -1553,8 +1557,8 @@ function loadScreen(): HTMLElement[] {
         h('div', { class: 'stack slot-text', style: 'gap: 2px' }, h('b', {}, r.label), h('span', {}, infoLine(i)), r.when ? h('span', { class: 'note' }, `Saved ${r.when}`) : null, status ? h('span', { class: 'note' }, status) : null),
         h('div', { class: 'row slot-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
-          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; begin(i.territory!); } }, scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Draft this territory again' : 'Start again with these settings') : null,
-          i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!, (parsed as { world?: { economy?: Economy } }).world?.economy); } }, 'Restart from the same draft') : null,
+          i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; begin(i.territory!, economyOf((parsed as { world?: { economy?: Economy } }).world)); } }, scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Draft this territory again' : 'Start again with these settings') : null,
+          i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!, economyOf((parsed as { world?: { economy?: Economy } }).world)); } }, 'Restart from the same draft') : null,
           h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
@@ -1617,9 +1621,10 @@ function startScenario(): void {
   begin(n);
 }
 /** Start the chosen scenario: the draft first if it drafts (D135 S4), else straight into the run. */
-function begin(seed: number): void {
-  if (scenarioDef(setup.scenarioId)?.drafts) openDraft(seed);
-  else newGame(seed);
+/** Start a territory: the draft for a scenario that drafts, else the game. `inherit` is a run's own pay rules (D160). */
+function begin(seed: number, inherit?: Economy | null): void {
+  if (scenarioDef(setup.scenarioId)?.drafts) openDraft(seed, inherit);
+  else newGame(seed, undefined, inherit);
 }
 
 function replaceDialog(): HTMLElement {
@@ -1637,16 +1642,16 @@ function replaceDialog(): HTMLElement {
 
 type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'look' | 'pot' | 'age';
 /** The draft in progress: the territory, its frozen pool, the picks, and how the table is sorted. */
-let drafting: { seed: number; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean } | null = null;
+let drafting: { seed: number; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean; /** A redraft's inherited pay rules (D160); absent on a fresh draft. */ economy?: Economy | null } | null = null;
 
-function openDraft(seed: number): void {
+function openDraft(seed: number, inherit?: Economy | null): void {
   screen = 'busy';
   setupError = '';
   render();
   setTimeout(() => {
     try {
       const pool = generateDraftPool(runIdentity(seed, C), C, { recipe: MIXED_DEV ? 3 : DRAFT_POOL_VERSION });
-      drafting = { seed, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false };
+      drafting = { seed, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false, ...(inherit !== undefined ? { economy: inherit } : {}) };
       screen = 'draft';
       focusAfter = 'draft-title';
     } catch (e) {
@@ -1752,7 +1757,7 @@ function draftScreen(): HTMLElement[] {
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
       h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
-        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }); } }, 'Start the year', ic('forward'))))];
+        onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.economy); } }, 'Start the year', ic('forward'))))];
 }
 /** A candidate's age in whole years at week 0. */
 /** The booker's read of a draft candidate's potential: nothing seen on your cards yet. */
@@ -5604,7 +5609,7 @@ function endScreen(): HTMLElement[] {
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, g.world.economy); }) }, 'Replay this scenario'),
+      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, economyOf(g.world)); }) }, 'Replay this scenario'),
       h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
       // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
@@ -5635,7 +5640,7 @@ function sandboxEnd(): HTMLElement[] {
       before.length ? h('p', { class: 'note' }, `Before it: ${before.map((r) => `year ${r.year}, ${r.blowoffs} blown off and ${dollars(r.cashEnd)} at its end`).join('; ')}.`) : null,
       unsavedPanel(),
       h('div', { class: 'row' },
-        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; game = null; begin(seed); }) }, 'Draft this territory again'),
+        h('button', { class: 'primary', id: 'replay', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; const eco = economyOf(g.world); game = null; begin(seed, eco); }) }, 'Draft this territory again'),
         h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this run'),
         h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
       h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',

@@ -4528,6 +4528,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && (scene.size === 'strip' || (scene.size === 'tall' && scene.champ)) && errors.length === 0,
       `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, kind43: office43.kind, cards43: cards43.slice(0, 80), builder, cell, night, close, returned, heads, scene })})`);
   }
+  // 78. A run keeps its own economy (D160, Codex): Replay and Load Game's restart start the same economy the run had,
+  // whatever the page was opened with. Road under ?pay, finished and reopened from Load Game on a page without it, stays on personal deals; a legacy
+  // run replayed on a ?pay page stays legacy; and a legacy save from before decisions were recorded, restarted from
+  // Load Game on a ?pay page, starts legacy.
+  {
+    const toFinale = async (page) => {
+      for (let k = 0; k < 40 && !(await page.$('#replay')); k++) {
+        if (await page.$('#renewal-accept')) await page.click('#renewal-accept');
+        else if (await page.$('#play-ahead summary')) await playAheadTo(page, '', '#replay');
+        else if (await page.$('#run-week')) await page.click('#run-week');
+        else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+        else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+        else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+        else break;
+        await page.waitForTimeout(200);
+      }
+      await page.waitForSelector('#replay', { timeout: 60000 });
+    };
+    const economy = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.economy?.version ?? null);
+    const replayOn = async (page, query) => {
+      await page.goto(PAGE + query);
+      await page.waitForSelector('#load-game');
+      await page.click('#load-game');
+      await page.click('#load-auto');
+      await page.waitForSelector('#replay', { timeout: 60000 });
+      await page.click('#replay');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      return { week: Number(await page.textContent('.ticker b')), economy: await economy(page) };
+    };
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?pay');
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const payStart = await economy(page);
+    await toFinale(page);
+    const payReplay = await replayOn(page, '');
+    await ctx.close();
+    const b = await fresh(browser);
+    await newRun(b.page);
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const legacyStart = await economy(b.page);
+    await toFinale(b.page);
+    const legacyReplay = await replayOn(b.page, '?pay');
+    // The legacy run again, as a save from before decisions were recorded: Start again with these settings, on ?pay.
+    await b.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.15.0'; delete s.log; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await b.page.goto(PAGE + '?pay');
+    await b.page.waitForSelector('#new-game');
+    await b.page.click('#load-game');
+    await b.page.click('#restart-auto');
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const restarted = await economy(b.page);
+    check(payStart === 1 && payReplay.week === 40 && payReplay.economy === 1 && legacyStart === null && legacyReplay.week === 40 && legacyReplay.economy === null
+      && restarted === null && errors.length === 0 && b.errors.length === 0,
+      `a run keeps its own economy: Replay of a ?pay run without ?pay stays on deals, Replay of a legacy run on ?pay stays legacy, and an old legacy save restarted on ?pay starts legacy (${JSON.stringify({ payStart, payReplay, legacyStart, legacyReplay, restarted, errors: [...errors, ...b.errors] })})`);
+    await b.ctx.close();
+  }
+
   // 79. The Books (layout pass): four figures first, then each part in its own titled panel (Money, Crowds, the
   // championship; Past years only once a year has closed), money and crowds in different colours, a loss in red, the
   // title's rules folded away; on a phone the figures go two across and nothing runs off the side.

@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterProblem, marketOf, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
-  officeDraft, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
-  type Decision, type Economy, type OwnerView, type RenewalSituation, type TickResult, type WeekAnswers, type World,
+  officeDraft, ownerPolicy, DIVISION_DEPTH, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
+  type Decision, type Division, type Economy, type OwnerView, type RenewalSituation, type TickResult, type WeekAnswers, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -305,6 +305,32 @@ describe('renewals: the owner\'s decision (D156, D157; step 2)', () => {
     expect(same).toMatchObject({ kind: 'invalid', key });
     expect(counterProblem(situation.ask, { guarantee: 150, points: 1 })).toMatch(/whole number of dollars/);
   });
+  it('decides each renewal against next week\'s roster: one let go is leaving in the next ask\'s view and the owner\'s (D160)', () => {
+    // Four deals due in one week: the batch Codex found could each count the same opening roster.
+    const w = structuredClone(firstDue) as World;
+    const four = w.promotion!.roster.filter((x) => w.wrestlers[x]!.status === 'active').slice(0, 4);
+    for (const id of four) (w.wrestlers[id] as { deal?: unknown }).deal = { ...w.wrestlers[id]!.deal!, endsWeek: w.week + 1 };
+    const seen: Array<{ id: string; leaving: string[] }> = [];
+    let office: string[] = [];
+    let owed: Record<string, number> = {};
+    const { result } = playWeek(w, (d) => {
+      if (d.kind === 'renewal') {
+        seen.push({ id: d.situation.wrestlerId, leaving: d.view.roster.filter((r) => r.leaving).map((r) => r.id) });
+        return { renewals: { [d.key]: seen.length === 1 ? { kind: 'accept' } : { kind: 'let_go' } } };
+      }
+      if (d.kind === 'owner') { office = d.view.roster.filter((r) => r.leaving).map((r) => r.id); owed = Object.fromEntries(d.view.roster.map((r) => [r.id, r.deal?.guarantee ?? 0])); }
+      return null;
+    });
+    const order = seen.map((x) => x.id);
+    expect(order.length).toBeGreaterThanOrEqual(4);
+    // The first is accepted; each later ask sees every one let go before it as leaving, and the Office sees them all.
+    seen.forEach((x, k) => expect(x.leaving).toEqual(order.slice(1, k).sort()));
+    expect(office.sort()).toEqual(order.slice(1).sort());
+    // The Office's payroll is next week's paper: the accepted raise is in it (Codex P2).
+    expect(owed[order[0]!]).toBe(result.world.wrestlers[order[0]!]!.deal!.guarantee);
+    // They still work and are paid for the advertised week.
+    for (const id of order.slice(1)) expect(result.ledger.some((e) => e.account === 'guarantee' && e.party === id)).toBe(true);
+  });
   it('accepting every proposal plays exactly as the AI owner does', () => {
     let a = firstDue, b = firstDue;
     for (let i = 0; i < 6; i++) { a = playWeek(a).result.world; b = autoWeek(b, c).world; }
@@ -329,6 +355,26 @@ describe('the AI owner\'s renewal (D157)', () => {
     expect(r.kind).toBe('counter');
     if (r.kind === 'counter') { expect(r.guarantee).toBeLessThan(9_000_000); expect(r.guarantee % 100).toBe(0); expect(counterProblem(sit('W5', 9_000_000).ask, r)).toBeNull(); }
     expect(renewalPolicy(view(), sit('W5', 6000), c, t)).toEqual({ kind: 'accept' });
+  });
+  it('counts only next week\'s roster: with enough already leaving, he can\'t spare another, and he hires to cover (D160)', () => {
+    const broke = view({ cash: cents(100), history: view().history.map((wk) => ({ ...wk, net: cents(-500_000) })) });
+    expect(renewalPolicy(broke, sit('W0', 9_000), c, t).kind).toBe('let_go');
+    // Enough of the others leaving at the week's end that losing W0 too would leave next week under the floor.
+    const need = Math.max(c.ROSTER_FLOOR, 2 * c.MIN_CARD_MATCHES);
+    const going = new Set(broke.roster.slice(1, 1 + (broke.roster.length - 1) - need + 1).map((r) => r.id));
+    const thin: OwnerView = { ...broke, roster: broke.roster.map((r) => (going.has(r.id) ? { ...r, leaving: true as const } : r)) };
+    expect(renewalPolicy(thin, sit('W0', 9_000), c, t)).toEqual({ kind: 'accept' });
+    // Mixed: enough bodies in all, but the division he's in would fall to its depth with those leaving.
+    const mixedRoster = broke.roster.map((r, i) => ({ ...r, division: (i < 4 ? 'women' : 'men') as Division }));
+    const mixedView: OwnerView = { ...broke, roster: mixedRoster };
+    const womenGoing: OwnerView = { ...broke, roster: mixedRoster.map((r) => (r.id === 'W1' ? { ...r, leaving: true as const } : r)) };
+    expect(renewalPolicy(mixedView, sit('W0', 9_000), c, t).kind).toBe(mixedRoster.filter((r) => r.division === 'women').length > DIVISION_DEPTH ? 'let_go' : 'accept');
+    expect(renewalPolicy(womenGoing, sit('W0', 9_000), c, t)).toEqual({ kind: 'accept' });
+    // The owner's roster rule reads the same roster: those leaving don't count toward the floor, so he hires.
+    const pool = [{ id: 'P1', starPower: 50, status: 'active' as const, est: { physicality: 50, storytelling: 50, persona: 50 } }];
+    const short: OwnerView = { ...view(), roster: view().roster.map((r, i) => (i >= c.ROSTER_FLOOR - 1 ? { ...r, leaving: true as const } : r)), pool } as OwnerView;
+    expect(ownerPolicy(short, c).hire).toBe('P1');
+    expect(ownerPolicy({ ...short, roster: view().roster } as OwnerView, c).hire).toBeNull();
   });
   it('the Old-Schooler keeps a headliner; a losing owner short of his buffer lets a cheap hand go', () => {
     expect(renewalPolicy(view({ archetype: 'old_schooler' }), sit('W11', 9_000_000), c, t)).toEqual({ kind: 'accept' });
