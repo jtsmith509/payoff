@@ -11,6 +11,7 @@ import { attendanceModel } from '../econ/attendance-model';
 import { injuryChance, injuryDrop, longevityWeek, type LongevityMatch } from '../dev/ratings';
 import type { BookerView, OwnerView } from '../ai/view';
 import type { Attraction } from './attraction';
+import type { BroadcastPick, FrozenTv, Television } from './tv';
 import { greedyBooker, matchValue } from '../ai/booker';
 import { ownerPolicy, renewalPolicy, type OwnerDecisions } from '../ai/owner';
 import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
@@ -81,6 +82,8 @@ export interface FrozenWeek {
   readonly relationships: ReadonlyMap<string, FrozenRelationship>;
   /** Each stipulation's freshness this week (D150), 0–1; absent: all fresh. */
   readonly stipFresh?: Readonly<Partial<Record<StipulationKind, number>>>;
+  /** A television deal's recognition and recent episodes (D166), for the draw; absent without one. */
+  readonly tv?: FrozenTv;
 }
 
 export interface FrozenRelationship {
@@ -198,6 +201,11 @@ export interface SimHooks {
    * week (D156, D157), in deal-key order. Pure: no stream. Optional: a hook set without it uses the AI owner's policy.
    */
   renewalDecision?(input: { constants: Constants; view: OwnerView; situation: RenewalSituation }): RenewalAnswer;
+  /**
+   * A broadcast week (D166), once the cards are locked: the bout and the interview the station features from the loop
+   * card. Pure: no stream. Optional: a hook set without it, or an answer of null, leaves it to the booker.
+   */
+  chooseBroadcast?(input: { constants: Constants; calendar: CalendarWeek; card: Card; frozen: FrozenWeek; tv: Television }): BroadcastPick | null;
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: {
     constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource;

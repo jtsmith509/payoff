@@ -7,6 +7,7 @@ import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
 import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
 import { attractionHere, withAttraction } from '../sim/attraction';
+import { tvAppealMult } from '../sim/tv';
 
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
   /** Tonight's town, for a Special Attraction's market (D164 step 5); absent: only a circuit-wide attraction lifts. */
@@ -28,7 +29,8 @@ export function cardAppeals(ctx: CardInputs): number[] {
     const same = wi.alignment === wj.alignment;
     const face = wi.alignment === 'face' ? wi : wj, heel = wi.alignment === 'heel' ? wi : wj;
     // A stipulation (faded by how recently it ran) and a wrestler's return from being away lift the match's draw (D150).
-    const lift = stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0)));
+    // Television (D166): his recognition in this town, and the pairing's recent episodes.
+    const lift = stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId) : 1);
     return lift * matchAppeal({
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,

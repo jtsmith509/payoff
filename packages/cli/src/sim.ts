@@ -20,6 +20,7 @@ import { parseChoice, runIncident, type Decide } from './incident';
 import { runHarness } from './harness';
 import { runDraftHarness } from './draft-harness';
 import { runPayHarness } from './pay-harness';
+import { runTvHarness } from './tv-harness';
 import { runChampionHarness } from './champion-harness';
 import { runTalentHarness } from './talent-harness';
 import { VARIANTS, runBookerHarness } from './booker-harness';
@@ -110,6 +111,13 @@ function main(argv: readonly string[]): number | Promise<number> {
     const unknown = names.filter((n) => !VARIANTS[n]);
     if (unknown.length) { console.error(`unknown variant: ${unknown.join(', ')} (known: ${Object.keys(VARIANTS).join(', ')})`); return 2; }
     const { report } = runBookerHarness(seeds, c, arg(rest, 'out') ?? 'out/booker', names.map((n) => VARIANTS[n]!));
+    console.log(report);
+    return 0;
+  }
+  if (cmd === 'tv') {
+    const rest = args_(argv);
+    const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-40');
+    const { report } = runTvHarness(seeds, c, arg(rest, 'out') ?? 'out/tv');
     console.log(report);
     return 0;
   }

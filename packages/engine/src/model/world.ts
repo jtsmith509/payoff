@@ -5,6 +5,7 @@ import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promot
 import type { Disposition, OutsideContact } from '../info/contacts';
 import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
+import type { Television } from '../sim/tv';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -75,6 +76,11 @@ export interface World {
    * older world's hashes; version 1 gives each roster wrestler a personal deal.
    */
   readonly economy?: Economy;
+  /**
+   * A local television deal (D166): the station, its dates and money, its episodes and reviews, and local recognition
+   * by town. Absent in every world without one, which keeps its hashes.
+   */
+  readonly tv?: Television;
 }
 
 /** A world's economy version (D156). */

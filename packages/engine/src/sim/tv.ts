@@ -1,0 +1,314 @@
+/**
+ * Local television (D166, docs/TV-PLAN.md): a station carries one show night a week, and the office decides what to
+ * show people who've never bought a ticket.
+ *
+ * - **The station** reaches the towns unevenly (`reach`, 0–1 by town id): strong at home, usable in a stop or two,
+ *   absent in at least one. It offers a pilot, reviews it halfway and renews or passes at its end.
+ * - **The broadcast** is taped at the loop card's first night of the week: one bout and one interview chosen from that
+ *   card (`BroadcastPick`), by the owner or, when he leaves it, the booker. Nobody is paid, worn or booked twice: it's
+ *   the same match the house saw. It airs after the week's shows, so it sells the dates that follow.
+ * - **Local recognition**, by wrestler and town: a good featured bout or interview makes him familiar where the signal
+ *   reaches, with diminishing returns, fading off the air. It never feeds Star Power. When he's advertised in a town that
+ *   knows him, his match draws more (`RECOGNITION_APPEAL`).
+ * - **The free show and the paid one compete**, pair by pair, for two weeks after an episode: a pairing settled on the
+ *   air draws less at its paid dates in covered towns, much less if it ended clean (`SPEND`) than dirty (`SPEND_DIRTY`);
+ *   a disqualification, a draw or a no contest on the air builds the rematch instead (`BUILD`); an interview only builds,
+ *   selling the speaker's next paid matches (`SELL`).
+ * - **The deal's money:** the office pays production every week it's on the air, and the station pays a smaller fee for
+ *   the pilot, so television costs a little; a renewal raises the station's fee so it pays for itself; a pass ends both.
+ * - **The station's judgment:** its own audience figure per episode (from the bout's stars, a decisive result, the
+ *   interview's talk, how familiar the faces are, and whether it's a rerun of last week's); the gates don't decide it.
+ *   A halfway letter, and a renewal on the last six episodes of the pilot: one bad episode doesn't end it, one good one
+ *   doesn't save it.
+ *
+ * A world without a television deal (every world before 0.31.0, and every world that never takes one) is unchanged.
+ * The magnitudes here are the first pass, to be tuned by the harness (the plan's step 2).
+ */
+import type { Cents } from '../core/money';
+import type { Card, FinishType, MatchOutcome } from '../model/types';
+import type { FrozenWeek } from './hooks';
+import { pairKey } from '../rel/relationships';
+
+/** The station's terms and footprint (reusable: the scenario's dates are its own). */
+export interface Station {
+  /** "Channel 6". */
+  readonly name: string;
+  /** Its call letters: "WHCT". */
+  readonly callSign: string;
+  /** Signal strength by town id, 0–1; a town that isn't listed gets no signal. */
+  readonly reach: Readonly<Record<string, number>>;
+}
+
+/** One week's broadcast: the bout and the interview, by the loop card's match id and a wrestler on that card. */
+export interface BroadcastPick {
+  /** A match on the week's loop card, or null for no bout (an interview-only episode). */
+  readonly matchId: string | null;
+  /** A wrestler on the week's loop card, or null for no interview. */
+  readonly interview: string | null;
+}
+
+/** One episode as it aired (D166). */
+export interface Episode {
+  readonly week: number;
+  /** Where it was taped: the loop card's first night. */
+  readonly day: string;
+  readonly townId: string;
+  /** Who chose it: the owner or the booker. */
+  readonly pickedBy: 'owner' | 'booker';
+  /** The featured bout as it was wrestled that night, or null (none picked, or it didn't run). */
+  readonly bout: {
+    readonly matchId: string;
+    readonly wrestlers: readonly [string, string];
+    readonly winnerId: string | null;
+    readonly finish: FinishType | 'no_contest';
+    readonly starsRaw: number | null;
+    /** A winner by a clean or dirty finish: it settles the pairing on the air. */
+    readonly decisive: boolean;
+  } | null;
+  /** The interviewed wrestler, and how well he talks (0–1: Talk, with some charisma). */
+  readonly interview: { readonly wrestlerId: string; readonly talk: number } | null;
+  /** The station's audience figure, in rating points. */
+  readonly audience: number;
+}
+
+/** The station's halfway review and its renewal (D166). */
+export interface StationReview {
+  readonly week: number;
+  readonly kind: 'review' | 'renewal';
+  /** The episodes judged. */
+  readonly episodes: number;
+  /** The audience the station weighs (the later episodes count more), its first and last thirds, and its bar. */
+  readonly score: number;
+  readonly early: number;
+  readonly late: number;
+  readonly bar: number;
+  /** review: on course or not; renewal: renewed or passed. */
+  readonly ok: boolean;
+}
+
+/** A promotion's television deal (D166). */
+export interface Television {
+  readonly station: Station;
+  /** The week the station's offer comes (its letter, at the start of the week). */
+  readonly offered: number;
+  /** The first broadcast week. */
+  readonly from: number;
+  /** The halfway review, at the end of this week. */
+  readonly review: number;
+  /** The pilot's last week: the station renews or passes at its end. */
+  readonly decide: number;
+  /** Renewed, the last broadcast week. */
+  readonly until: number;
+  /** The office's production expense per broadcast week. */
+  readonly production: Cents;
+  /** What the station pays per pilot week (less than production: the pilot costs the office a little). */
+  readonly pilotFee: Cents;
+  /** Renewed, what the station pays per broadcast week (at least production). */
+  readonly fee: Cents;
+  readonly status: 'pilot' | 'renewed' | 'passed';
+  /** Every episode, oldest first. */
+  readonly episodes: readonly Episode[];
+  readonly reviews: readonly StationReview[];
+  /** Local recognition by wrestler id, then town id (0–1); only nonzero entries are kept. */
+  readonly recognition: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+/** The week's TV state as the attendance model reads it (frozen with the week). */
+export interface FrozenTv {
+  readonly reach: Readonly<Record<string, number>>;
+  readonly recognition: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** Episodes still selling or spending a pairing, newest first: how many weeks ago they aired (1 = last week). */
+  readonly aired: ReadonlyArray<{ readonly age: number; readonly pair: readonly [string, string] | null; readonly finish: FinishType | 'no_contest' | null; readonly interview: string | null; readonly talk: number }>;
+}
+
+// ---- magnitudes (first pass; the harness tunes them) ---------------------------------------------------------------
+
+/** A match's appeal in a town, × (1 + this × the sum of its two wrestlers' recognition there). */
+export const RECOGNITION_APPEAL = 0.2;
+/** Recognition a featured bout gives each wrestler in it, at full reach and a 4★ match: a share of what's left to 1. */
+export const GAIN_BOUT = 0.22;
+/** Recognition an interview gives at full reach and the best talk. */
+export const GAIN_TALK = 0.2;
+/** Recognition lost each week by everyone (off the air it only fades). */
+export const FADE = 0.05;
+/** How an episode's effect on a pairing's paid appeal lasts: weight by weeks since it aired (1, 2). */
+export const AFTERGLOW = [1, 0.6] as const;
+/** A clean result on the air spends this share of the pairing's paid appeal (at full reach, the week after). */
+export const SPEND = 0.5;
+/** A dirty result on the air spends this share: settled, but with a grievance left. */
+export const SPEND_DIRTY = 0.25;
+/** A disqualification, a draw or a no contest on the air builds the pairing's paid appeal by this share. */
+export const BUILD = 0.12;
+/** An interview sells the speaker's next paid matches by up to this share. */
+export const SELL = 0.1;
+/** The station's audience: a base, per star, for a decisive result, for the interview at best talk, for familiar faces. */
+export const AUDIENCE = { base: 8, perStar: 3, decisive: 2, talk: 6, familiar: 5, rerunPair: 2.5, rerunVoice: 1 } as const;
+/** How many of the pilot's last episodes the station judges it on. */
+export const JUDGED_EPISODES = 6;
+/** The renewal bar on the station's audience over the judged episodes. */
+export const RENEW_BAR = 20.5;
+/** Recognition below this is dropped (kept sparse). */
+const FLOOR = 0.005;
+
+/** The Channel 6 station: strong at home (town A), usable at B, weak at C, nothing at D and E. */
+export function channelSix(townIds: readonly string[]): Station {
+  const reach: Record<string, number> = {};
+  [1, 0.55, 0.3].forEach((r, k) => { if (townIds[k] !== undefined) reach[townIds[k]!] = r; });
+  return Object.freeze({ name: 'Channel 6', callSign: 'WHCT', reach: Object.freeze(reach) });
+}
+
+/** A new deal on these terms: a pilot with no episodes yet. */
+export function openTelevision(terms: Omit<Television, 'status' | 'episodes' | 'reviews' | 'recognition'>): Television {
+  const { offered, from, review, decide, until } = terms;
+  if (!(offered <= from && from <= review && review <= decide && decide <= until)) throw new Error('openTelevision: the dates must run offer ≤ first broadcast ≤ review ≤ decision ≤ last broadcast');
+  return Object.freeze({ ...terms, status: 'pilot', episodes: Object.freeze([]), reviews: Object.freeze([]), recognition: Object.freeze({}) });
+}
+
+/** Whether the station broadcasts in `week`. */
+export function onAir(tv: Television | undefined, week: number): boolean {
+  if (!tv || week < tv.from) return false;
+  if (week <= tv.decide) return true;
+  return tv.status === 'renewed' && week <= tv.until;
+}
+
+const reachOf = (reach: Readonly<Record<string, number>>, townId: string | undefined): number => (townId === undefined ? 0 : reach[townId] ?? 0);
+
+/** The week's frozen TV state, for the attendance model. */
+export function freezeTv(tv: Television, week: number): FrozenTv {
+  const aired = tv.episodes
+    .filter((e) => week - e.week >= 1 && week - e.week <= AFTERGLOW.length)
+    .map((e) => ({ age: week - e.week, pair: e.bout ? e.bout.wrestlers : null, finish: e.bout?.finish ?? null, interview: e.interview?.wrestlerId ?? null, talk: e.interview?.talk ?? 0 }))
+    .reverse();
+  return { reach: tv.station.reach, recognition: tv.recognition, aired };
+}
+
+/**
+ * What television does to one match's appeal in one town (D166): his recognition there, and the pairing's recent
+ * episodes (spent by a clean or dirty result, built by one left unsettled, sold by an interview). 1 where there's no signal and
+ * nobody knows them.
+ */
+export function tvAppealMult(tv: FrozenTv, i: string, j: string, townId: string | undefined): number {
+  if (townId === undefined) return 1;
+  const rec = (id: string) => tv.recognition[id]?.[townId] ?? 0;
+  const known = 1 + RECOGNITION_APPEAL * (rec(i) + rec(j));
+  const r = reachOf(tv.reach, townId);
+  if (r <= 0) return known;
+  let story = 0;
+  for (const e of tv.aired) {
+    const glow = AFTERGLOW[e.age - 1] ?? 0;
+    if (e.pair && e.finish && ((e.pair[0] === i && e.pair[1] === j) || (e.pair[0] === j && e.pair[1] === i))) story += (e.finish === 'clean' ? -SPEND : e.finish === 'dirty' ? -SPEND_DIRTY : BUILD) * r * glow;
+    if (e.interview === i || e.interview === j) story += SELL * e.talk * r * glow;
+  }
+  return known * Math.max(0.4, 1 + story);
+}
+
+/** How well a wrestler talks on the air, 0–1: his Talk, with some of his charisma. */
+export function talkOf(frozen: FrozenWeek, id: string): number {
+  const x = frozen.wrestlers[id];
+  if (!x) return 0;
+  return Math.min(1, Math.max(0, (0.7 * x.grades.storytelling.value + 0.3 * x.charisma) / 100));
+}
+
+/**
+ * The booker's pick when the owner leaves it (D166): the semi-main event (the main event's result is the house's to
+ * sell), and an interview with the best talker in the week's hottest pairing on the card (the best talker on the card
+ * when no pairing is hot). Pure: the frozen week and the card.
+ */
+export function bookerBroadcast(card: Card, frozen: FrozenWeek): BroadcastPick {
+  const ms = card.matches;
+  if (!ms.length) return { matchId: null, interview: null };
+  const bout = ms.length >= 2 ? ms[ms.length - 2]! : ms[0]!;
+  const heatOf = (a: string, b: string) => frozen.relationships.get(pairKey(a, b))?.heat ?? 0;
+  const hottest = [...ms].sort((x, y) => heatOf(...y.wrestlers) - heatOf(...x.wrestlers) || (x.id < y.id ? -1 : 1))[0]!;
+  const pool = heatOf(...hottest.wrestlers) > 1 ? [...hottest.wrestlers] : ms.flatMap((m) => [...m.wrestlers]);
+  const voice = [...pool].sort((a, b) => talkOf(frozen, b) - talkOf(frozen, a) || (a < b ? -1 : 1))[0] ?? null;
+  return { matchId: bout.id, interview: voice };
+}
+
+/** What's wrong with a pick against the week's loop card (empty: nothing). */
+export function broadcastProblems(pick: BroadcastPick, card: Card): string[] {
+  const out: string[] = [];
+  if (pick.matchId !== null && !card.matches.some((m) => m.id === pick.matchId)) out.push(`${pick.matchId} isn't on the week's loop card`);
+  if (pick.interview !== null && !card.matches.some((m) => m.wrestlers.includes(pick.interview!))) out.push(`${pick.interview} isn't on the week's loop card`);
+  return out;
+}
+
+/** The episode as it aired, from what was taped (the featured bout's outcome that night, if it ran) and the pick. */
+export function makeEpisode(input: {
+  week: number; day: string; townId: string; pickedBy: 'owner' | 'booker'; pick: BroadcastPick;
+  taped: { readonly wrestlers: readonly [string, string]; readonly outcome: MatchOutcome } | null;
+  frozen: FrozenWeek; tv: Television;
+}): Episode {
+  const { taped, pick, frozen, tv } = input;
+  const bout = taped && pick.matchId !== null ? {
+    matchId: pick.matchId, wrestlers: taped.wrestlers, winnerId: taped.outcome.winnerId, finish: taped.outcome.finish, starsRaw: taped.outcome.starsRaw,
+    decisive: taped.outcome.winnerId !== null && (taped.outcome.finish === 'clean' || taped.outcome.finish === 'dirty'),
+  } : null;
+  const interview = pick.interview !== null ? { wrestlerId: pick.interview, talk: talkOf(frozen, pick.interview) } : null;
+  // The faces' familiarity where the signal is strongest.
+  const home = Object.entries(tv.station.reach).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
+  const faces = [...(bout ? bout.wrestlers : []), ...(interview ? [interview.wrestlerId] : [])];
+  const familiar = faces.length && home ? faces.reduce((a, id) => a + (tv.recognition[id]?.[home] ?? 0), 0) / faces.length : 0;
+  const last = tv.episodes.at(-1);
+  const rerunPair = !!(bout && last?.bout && last.week === input.week - 1 && samePair(bout.wrestlers, last.bout.wrestlers));
+  const rerunVoice = !!(interview && last?.interview && last.week === input.week - 1 && last.interview.wrestlerId === interview.wrestlerId);
+  const audience = AUDIENCE.base
+    + (bout ? AUDIENCE.perStar * Math.max(0, bout.starsRaw ?? 0) + (bout.decisive ? AUDIENCE.decisive : 0) : 0)
+    + (interview ? AUDIENCE.talk * interview.talk : 0)
+    + AUDIENCE.familiar * familiar
+    - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0);
+  return Object.freeze({ week: input.week, day: input.day, townId: input.townId, pickedBy: input.pickedBy, bout: bout ? Object.freeze(bout) : null, interview: interview ? Object.freeze(interview) : null, audience: round2(audience) });
+}
+
+const samePair = (x: readonly [string, string], y: readonly [string, string]) => (x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]);
+const round2 = (x: number) => Math.round(x * 100) / 100;
+const round4 = (x: number) => Math.round(x * 10_000) / 10_000;
+
+/**
+ * Recognition after a week (D166): everyone fades by FADE, then the episode's faces gain where the signal reaches, a share
+ * of what's left to 1: a featured bout by its stars (the winner more, the loser less), an interview by the talk.
+ */
+export function nextRecognition(tv: Television, episode: Episode | null): Television['recognition'] {
+  const out: Record<string, Record<string, number>> = {};
+  for (const [id, byTown] of Object.entries(tv.recognition)) {
+    for (const [t, v] of Object.entries(byTown)) {
+      const f = v * (1 - FADE);
+      if (f >= FLOOR) (out[id] ??= {})[t] = f;
+    }
+  }
+  const gain = (id: string, g: number) => {
+    for (const [t, r] of Object.entries(tv.station.reach)) {
+      if (r <= 0) continue;
+      const v = out[id]?.[t] ?? 0;
+      (out[id] ??= {})[t] = v + (1 - v) * Math.min(1, g * r);
+    }
+  };
+  if (episode?.bout) {
+    const q = Math.min(1.25, Math.max(0, (episode.bout.starsRaw ?? 0) / 4));
+    for (const id of episode.bout.wrestlers) gain(id, GAIN_BOUT * q * (episode.bout.winnerId === null ? 1 : episode.bout.winnerId === id ? 1.25 : 0.75));
+  }
+  if (episode?.interview) gain(episode.interview.wrestlerId, GAIN_TALK * episode.interview.talk);
+  const sorted: Record<string, Readonly<Record<string, number>>> = {};
+  for (const id of Object.keys(out).sort()) {
+    const byTown: Record<string, number> = {};
+    for (const t of Object.keys(out[id]!).sort()) byTown[t] = round4(out[id]![t]!);
+    sorted[id] = Object.freeze(byTown);
+  }
+  return Object.freeze(sorted);
+}
+
+/**
+ * The station's read of the pilot so far (D166): its audience over the last JUDGED_EPISODES episodes, against RENEW_BAR,
+ * with the first episodes' for the trend (as many, or half the run while it's shorter than twice that).
+ */
+export function stationScore(episodes: readonly Episode[]): { score: number; early: number; late: number; episodes: number } {
+  const n = episodes.length;
+  if (!n) return { score: 0, early: 0, late: 0, episodes: 0 };
+  const mean = (xs: readonly Episode[]) => xs.reduce((a, e) => a + e.audience, 0) / xs.length;
+  const k = Math.min(JUDGED_EPISODES, Math.max(1, Math.floor(n / 2)));
+  const late = mean(episodes.slice(-JUDGED_EPISODES));
+  return { score: round2(late), early: round2(mean(episodes.slice(0, k))), late: round2(late), episodes: n };
+}
+
+/** The pilot's episodes: those aired from the first broadcast week through the decision week. */
+export const pilotEpisodes = (tv: Television): Episode[] => tv.episodes.filter((e) => e.week >= tv.from && e.week <= tv.decide);

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { criticStars, matchLine, nameIn, ownsMail, weekReport } from '../src/report';
 
 const C = loadPinnedConstants();
@@ -81,5 +81,28 @@ describe('the week\'s report', () => {
     const everyoneHurt: SimHooks = { ...DEFAULT_HOOKS, rollInjuries: (ctx) => (ctx.night.day === 'Mon' ? ctx.match.wrestlers.map((wrestlerId) => ({ wrestlerId, drop: 16 })) : []), chooseSubstitute: () => null };
     const rep = weekReport(start, play(start, everyoneHurt));
     expect(rep.cancelled.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Channel 6 in the week report (D172)', () => {
+  it('files the station\'s offer, review and renewal as letters, and a rundown for each episode', () => {
+    let { world } = startChannelSix({ seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
+    const letters: Record<string, number> = {};
+    const aired: number[] = [];
+    for (let k = 0; k < 26; k++) {
+      const r = play(world);
+      const rep = weekReport(world, r);
+      for (const it of rep.items) if (it.channel === 'tv_letter') letters[it.id!] = rep.week;
+      if (rep.tv?.episode) {
+        aired.push(rep.week);
+        expect(rep.tv.episode.audience).toBeGreaterThan(0);
+        expect(rep.tv.episode.pickedBy).toBe('booker');
+        expect(rep.tv.episode.town).not.toMatch(/^town/);
+      }
+      if (rep.week === 26) expect(rep.tv?.review).toMatchObject({ kind: 'renewal', bar: 20.5 });
+      world = r.world;
+    }
+    expect(letters).toEqual({ 'tv-offer': 12, 'tv-review': 20, 'tv-renewal': 26 });
+    expect(aired).toEqual(Array.from({ length: 13 }, (_, k) => 14 + k));
   });
 });

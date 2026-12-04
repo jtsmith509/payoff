@@ -4392,7 +4392,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 3
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 4
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
@@ -5788,6 +5788,79 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && lineageNight
       && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
       `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
+  }
+  // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
+  // intro, goals and masthead. Play ahead stops after the offer (a letter in the Inbox) and before the first episode;
+  // that week, after the cards, the desk has the Channel 6 step with the booker's pick ready. The owner's own pick airs:
+  // the receipt, the rundown and the Books show it. Played on, it stops for each letter and ends after September's big
+  // show with the station's decision, the house and the money.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const start = await page.evaluate(() => ({ intro: document.querySelector('#intro-tv')?.textContent ?? '', goals: [...document.querySelectorAll('#tv-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-tv')?.textContent ?? '' }));
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const ahead = async () => {
+      await page.click('#tab-week');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+      return page.textContent('#recap');
+    };
+    const stop1 = await ahead();
+    await page.click('#tab-inbox');
+    const letter = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    await page.click('#tab-feuds');
+    const station = await page.textContent('#station').catch(() => '');
+    const stop2 = await ahead();
+    const prio = await page.evaluate(() => document.querySelector('#office-priority')?.dataset.kind ?? null);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#broadcast', { timeout: 60000 });
+    const desk = await page.evaluate(() => ({ title: document.querySelector('#desk-title')?.textContent ?? '', lead: document.querySelector('#broadcast .lead')?.textContent ?? '',
+      bouts: document.querySelectorAll('#broadcast-bout input[type=radio]').length, voices: document.querySelectorAll('#bc-voice option').length, booker: document.querySelector('#broadcast-air')?.textContent ?? '',
+      step: [...document.querySelectorAll('.steps li')].map((l) => l.textContent).join(' › '), advice: document.querySelector('#broadcast .advice')?.textContent ?? '' }));
+    await page.click('#bc-bout-none');
+    const voice = await page.$$eval('#bc-voice option', (os) => os.at(-2).value);
+    await page.selectOption('#bc-voice', voice);
+    const mine = await page.textContent('#broadcast-air');
+    await page.click('#broadcast-air');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    const receipt = await page.textContent('#receipt');
+    await page.click('#run-week');
+    await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    if (await page.$('#see-results')) await page.click('#see-results');
+    const rundown = await page.$eval('[id$="tv-line"]', (e) => e.textContent).catch(() => '');
+    await page.click('#tab-books');
+    const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: document.querySelectorAll('#tv-table tr').length }));
+    const stops = [];
+    await page.click('#tab-week');
+    for (let k = 0; k < 6 && !(await page.$('.verdict')) && (await page.$('#play-ahead')); k++) stops.push(await ahead());
+    for (let k = 0; k < 10 && !(await page.$('.verdict')); k++) {
+      if (await page.$('#run-week')) await page.click('#run-week');
+      else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+      else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+      else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+      else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      await page.waitForSelector('.verdict, #run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
+    }
+    await page.waitForSelector('.verdict', { timeout: 120000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
+      station: document.querySelector('#end-station')?.textContent ?? '', house: document.querySelector('#end-house')?.textContent ?? '' }));
+    await ctx.close();
+    check(/Channel 6 is watching/.test(start.intro) && start.goals.length === 3 && /renewal at week 26/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /To the station's offer/.test(start.mast)
+      && /letter is in the Inbox/.test(stop1) && /offers a weekly pilot/.test(letter) && /pilot starts in week 14/.test(station)
+      && /tapes its first episode this week/.test(stop2) && prio === 'tv'
+      && desk.title === 'Channel 6\'s broadcast' && /tapes .+ for pilot episode 1/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
+      && /Air your pick/.test(mine) && /no bout/.test(receipt) && /Channel 6/.test(receipt) && /no bout/.test(rundown) && /Audience/.test(rundown) && !/booker's pick/.test(rundown)
+      && /1 episode/.test(books.money) && books.rows === 2
+      && stops.some((s) => /letter is in the Inbox/.test(s))
+      && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
+      `Wrestling on Channel 6: the offer, the first episode at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk, mine, receipt: receipt.slice(0, 300), rundown, books, stops, end, errors })})`);
   }
   await browser.close();
   server.close();
