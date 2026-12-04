@@ -1,7 +1,7 @@
 # Pixel art that shows time passing and decisions landing (plan, D167)
 
-**Status (2026-12-04):** planned. The first slice is the Harbor City arena's interior crowd reveal. It comes after the
-Books ledger (I208) and ahead of the other slices below.
+**Status (2026-12-04):** slice 1, the Harbor City arena's interior crowd reveal, is built (I209), with the reveal
+recorded in the save, the Motion setting and the `?arena` preview. The week turn is next.
 
 **The idea.** The snow on New Game works because it makes Harbor City feel like somewhere you're about to go. The next
 step is to make the same street, and the same room, look different because of what you did. A sold-out Saturday, a

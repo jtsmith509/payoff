@@ -30,7 +30,7 @@ import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from '
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -915,7 +915,8 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const sigs = (x: unknown): Record<string, string> => (rawFilled?.week === thisWeek && x && typeof x === 'object' ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string')) : {});
     const filledBouts = sigs(rawFilled?.bouts), ownedBouts = sigs((rawFilled as { owned?: unknown } | undefined)?.owned);
     const filled = Object.keys(filledBouts).length || Object.keys(ownedBouts).length ? { filled: { week: thisWeek, bouts: filledBouts, ...(Object.keys(ownedBouts).length ? { owned: ownedBouts } : {}) } } : {};
-    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
+    const reveals = Array.isArray(raw.revealed) ? { revealed: (raw.revealed as unknown[]).filter((x): x is string => typeof x === 'string').slice(-REVEALS_KEPT) } : {};
+    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -1513,6 +1514,8 @@ function render(): void {
     document.getElementById('stale-title')?.focus();
     return;
   }
+  applyMotion();
+  if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
   watchBar();
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
@@ -1620,6 +1623,8 @@ function titleScreen(): HTMLElement[] {
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
       h('p', { id: 'feedback-note' }, 'Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')),
       h('p', { id: 'privacy-note' }, 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
+        `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
       h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
         h('p', {}, 'Typefaces: Big Shoulders Display, Public Sans and IBM Plex Mono, each under the SIL Open Font License 1.1. Every name, promotion and event in the game is invented.'))))];
 }
@@ -2829,9 +2834,50 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
   return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
     date: `Saturday, ${end.monthName} · week ${end.weekOfYear}`, hall: `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
 }
-/** Each picture that reveals itself (D152) does it once: the first time it's drawn, not on every redraw. */
+/**
+ * Each picture that reveals itself (D152) does it once: the first time it's drawn, not on every redraw. The arena's
+ * interior (D167) is recorded in the save by its night, so a reload or a reopened report shows the still.
+ */
 const revealed = new Set<string>();
-function firstReveal(key: string): boolean { if (revealed.has(key)) return false; revealed.add(key); return true; }
+function firstReveal(key: string): boolean {
+  if (revealed.has(key)) return false;
+  revealed.add(key);
+  if (!key.startsWith('inside:') || !game) return true;
+  if (game.revealed?.includes(key)) return false;
+  game.revealed = [...(game.revealed ?? []), key].slice(-REVEALS_KEPT);
+  queueMicrotask(() => { if (game) save(); });
+  return true;
+}
+/** How many recorded reveals a save keeps: the latest nights are the only ones that could still be first seen. */
+const REVEALS_KEPT = 24;
+/**
+ * The one motion setting (D167): on or off, defaulting to the system's reduced-motion preference. With it off, every
+ * scene is drawn as its still. Kept in this browser, not in a save.
+ */
+const MOTION_KEY = 'payoff-motion';
+function motionOn(): boolean {
+  try { const v = localStorage.getItem(MOTION_KEY); if (v === 'on' || v === 'off') return v === 'on'; } catch { /* the default */ }
+  try { return !matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
+}
+function applyMotion(): void { document.documentElement.dataset.motion = motionOn() ? 'on' : 'off'; }
+function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
+try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
+/** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
+const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .arena-preview .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
+/** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
+const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
+function arenaPreview(): HTMLElement {
+  const cap = 4000, houses: ReadonlyArray<[string, number]> = [['a', 0.38], ['b', 0.78], ['c', 1]];
+  return h('section', { class: 'panel arena-preview', id: 'arena-preview', 'aria-labelledby': 'ap-title' },
+    h('h2', { id: 'ap-title' }, 'The house you drew'),
+    h('p', { class: 'note' }, 'The same shot of the Harbor City arena with three houses. Which is the sellout? (Each is labelled for a screen reader.)'),
+    h('div', { class: 'ap-row' }, houses.map(([k, f]) => h('figure', { id: `ap-${k}`, 'data-fill': String(f) },
+      raw(arenaInsideSvg({ key: `preview-${k}`, attendance: Math.round(cap * f), capacity: cap, label: `House ${k.toUpperCase()}: ${Math.round(f * 100)}% full` }), 'venue-pic pv-anim'),
+      h('figcaption', { class: 'note' }, `House ${k.toUpperCase()}`)))),
+    h('div', { class: 'row' }, h('button', { id: 'ap-replay', onclick: () => render() }, 'Play again'),
+      h('button', { class: 'ghost', id: 'ap-motion', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); render(); } }, `Motion: ${motionOn() ? 'on' : 'off'}`)));
+}
 /** The Saturday bill's main event as last drawn (D152): when it changes, the bill is stamped afresh, once. */
 let billKey: string | null = null, billFresh: string | null = null;
 function billChanged(key: string): boolean {
@@ -2885,10 +2931,11 @@ function nightScene(r: WeekReport): HTMLElement | null {
   const what = state === 'sellout' ? 'Sold out' : state === 'strong' ? 'A strong house' : 'Seats to spare';
   const title = big.kind === 'tentpole' ? classic() : `Saturday in ${big.town}`;
   const record = homeRecord(r, big), tall = big.kind === 'tentpole' || r.champ !== undefined || record;
-  const svg = harborVenueSvg({ key: `w${r.week}`, state, fill: big.attendance / big.capacity, width: VENUE_W, ...marqueeLines(main?.a, main?.b),
-    label: `The ${big.town} arena on the night: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
-  return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip' },
-    raw(svg, `venue-pic${firstReveal(`night:${r.week}`) ? ' pv-anim' : ''}`),
+  // Inside the arena (D167 slice 1): the house it drew, seat for seat against the hall; the outside stays the pre-show picture.
+  const svg = arenaInsideSvg({ key: `w${r.week}`, attendance: big.attendance, capacity: big.capacity,
+    label: `Inside the ${big.town} arena on the night${main ? `, ${main.a} against ${main.b} in the ring` : ''}: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
+  return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+    raw(svg, `venue-pic${firstReveal(`inside:${r.week}`) ? ' pv-anim' : ''}`),
     h('figcaption', { class: 'ns-stats' },
       h('span', { class: 'label' }, title),
       h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),

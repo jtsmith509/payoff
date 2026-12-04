@@ -4272,13 +4272,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#delegate-run');
     await page.waitForSelector('#night-scene', { timeout: 120000 });
     const night = await page.$eval('#night-scene', (e) => ({ state: e.dataset.state, text: e.textContent, label: e.querySelector('svg').getAttribute('aria-label'), anim: e.querySelector('.venue-pic').classList.contains('pv-anim'),
-      bulbs: window.getComputedStyle(e.querySelector('.pv-bulbs')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
+      inside: !!e.querySelector('svg.arena-inside.ai-sellout .ai-sro'), empty: e.querySelectorAll('.ai-seats rect[height="1"][fill="#6a2d2e"]').length,
+      ring: window.getComputedStyle(e.querySelector('.ai-ring')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
     const photo = await page.$eval('#fp-photo figcaption', (e) => e.textContent).catch(() => '');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const still = await page.$eval('#night-scene .pv-bulbs', (e) => window.getComputedStyle(e).animationName);
-    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /4,000 of 4,000/.test(night.label)
-      && night.anim && night.bulbs === 'pv-bulbs' && Number.isInteger(night.scale) && still === 'none' && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
-      `a Harbor City Saturday: the arena before the show beside a bill with both faces, a sold-out night against the hall's seats, a dated photo, and a still for reduced motion (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still })})`);
+    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
+    const still = await page.$eval('#night-scene .ai-ring', (e) => window.getComputedStyle(e).animationName);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // The reveal is recorded in the save (D167): after a reload the same night is its still.
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.waitForSelector('#continue');
+    await page.click('#continue');
+    await page.waitForSelector('#night-scene', { timeout: 60000 });
+    const again = await page.$eval('#night-scene .venue-pic', (e) => e.classList.contains('pv-anim'));
+    check(before.scene && Number.isInteger(before.scale) && before.faces === 2 && night.state === 'sellout' && /4,000 \/ 4,000/.test(night.text) && /Sold out/.test(night.text) && /^Inside the .+ arena on the night.*4,000 of 4,000/.test(night.label)
+      && night.inside && night.empty === 0 && night.anim && night.ring === 'ai-in' && Number.isInteger(night.scale) && still === 'none' && !again && /(Oct\.|October) 25, 1952\./.test(photo) && errors.length === 0,
+      `a Harbor City Saturday: the arena before the show beside a bill with both faces, then inside it a sold-out house, every seat filled and a row standing at the rail, against the hall's seats; a dated photo; a still for reduced motion, and a still after a reload (${JSON.stringify({ before, night: { ...night, text: night.text.slice(0, 60) }, photo: photo.slice(0, 80), still, again })})`);
     await ctx.close();
   }
   // 73. New Game (D154): each scenario shows its picture once, as one scene with its title over it; the challenge is up
@@ -4345,6 +4355,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       field.ok = field.focus === 'seed' && field.shown && field.seedClear && field.errorClear;
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
     const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 2
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
@@ -5449,6 +5460,37 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ drew (below|as|above) forecast/.test(first.said)
       && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /Against the visit before: .+ \d+% → \d+%/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
       `a thin crowd's takeaway explains it and opens the towns' visits in the Books; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
+  }
+  // 96. The house you drew (D167 slice 1): the arena preview draws one shot at three houses with the numbers hidden. The
+  // light house leaves the far stand's back rows empty and the sellout fills every seat and stands a row at the rail;
+  // the same house draws the same picture; Escape skips the reveal to its still. The title's Motion setting turns
+  // every scene to its still, and is kept through a reload.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(`${PAGE}?arena`);
+    await page.waitForSelector('#arena-preview');
+    const houses = await page.$$eval('#arena-preview figure', (fs) => fs.map((f) => ({ fill: Number(f.dataset.fill), back: f.querySelectorAll('.ai-g3 rect').length, empty: f.querySelectorAll('.ai-seats rect[fill="#6a2d2e"]').length, sro: !!f.querySelector('.ai-sro'),
+      text: f.textContent, scale: f.querySelector('svg').getBoundingClientRect().width / f.querySelector('svg').viewBox.baseVal.width })));
+    const first = await page.$eval('#ap-a svg', (s) => s.outerHTML);
+    await page.keyboard.press('Escape');
+    const skipped = await page.$$eval('#arena-preview .pv-anim', (e) => e.length);
+    await page.click('#ap-replay');
+    const same = (await page.$eval('#ap-a svg', (s) => s.outerHTML)) === first;
+    await page.goto(PAGE);
+    await page.waitForSelector('#motion-toggle');
+    const on = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle') };
+    await page.click('#motion-toggle');
+    await page.reload();
+    await page.waitForSelector('#motion-toggle');
+    const off = { motion: await page.evaluate(() => document.documentElement.dataset.motion), text: await page.textContent('#motion-toggle'), pressed: await page.getAttribute('#motion-toggle', 'aria-pressed') };
+    await page.goto(`${PAGE}?arena`);
+    await page.waitForSelector('#arena-preview');
+    const stillAnim = await page.$eval('#ap-c .ai-g3', (e) => window.getComputedStyle(e).animationName);
+    await ctx.close();
+    const [light, , sold] = houses;
+    check(houses.length === 3 && light.back === 0 && light.empty > 100 && !light.sro && sold.empty === 0 && sold.sro && sold.back > 0 && houses.every((x) => !/\d/.test(x.text) && Number.isInteger(x.scale))
+      && skipped === 0 && same && on.motion === 'on' && on.text === 'Motion: on' && off.motion === 'off' && off.text === 'Motion: off' && off.pressed === 'false' && stillAnim === 'none' && errors.length === 0,
+      `the arena's house: three houses in one shot with no numbers, the back rows empty when light and a standing row when sold out, the same each time; Escape skips; Motion off holds every scene still through a reload (${JSON.stringify({ houses: houses.map(({ text, ...x }) => x), skipped, same, on, off, stillAnim })})`);
   }
   await browser.close();
   server.close();
