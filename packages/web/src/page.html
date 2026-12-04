@@ -642,6 +642,15 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .fp-nights li { font-family: var(--serif); font-size: 15px; line-height: 1.4; padding: 3px 0; border-bottom: 1px dotted var(--line); }
 .fp-col .clip { margin-bottom: 8px; }
 /* Your calls (D159): the owner's decisions on the paper's first screen, set like a boxed notice. */
+.hl-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 1px 10px; font-size: 13px; line-height: 1.45; margin: 4px 0 6px; }
+.hl-rows .so-k { color: var(--muted); }
+.hl-rows .so-v { text-align: left; justify-self: start; }
+.hl-rows .so-v.warn { color: var(--warn); }
+.th-word { margin-left: 4px; }
+@media (max-width: 640px) { .th-word { display: none; } }
+.tc-link { cursor: pointer; }
+.tc-link:hover { stroke: currentColor; stroke-width: 1; }
+.planner-back { margin-bottom: 4px; }
 .fp-calls { border: 1px solid var(--line-2); border-left: 3px solid var(--accent); padding: 6px 10px 8px; background: var(--surface); }
 .fp-calls .decision-lines { font-family: var(--serif); font-size: 15px; line-height: 1.4; gap: 4px; }
 .night tr.flash td { animation: bout-flash 1.8s ease-out; }
@@ -805,8 +814,12 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .hl-steps { margin: 0; display: grid; gap: 2px; font-size: 13px; }
 .hl-steps li.now { font-weight: 600; }
 .badge.tag-draw { background: var(--accent-soft); color: var(--accent-text); }
-.december-nudge { margin: 6px 0; font-size: 13.5px; line-height: 1.5; }
-.december-nudge svg { vertical-align: -2px; margin-right: 4px; }
+/* The Office's one live decision (D159, flow pass 2): one line ahead of the desk, deadline first. */
+.office-priority { margin: 6px 0; padding: 6px 10px; font-size: 13.5px; line-height: 1.5; border-left: 3px solid var(--line); background: var(--sunken); border-radius: 0 6px 6px 0; }
+.office-priority svg { vertical-align: -2px; margin-right: 4px; }
+.office-priority.tier-1 { border-left-color: var(--accent); }
+.office-priority.tier-2 { border-left-color: var(--warn); }
+.office-priority.tier-3 { border-left-color: var(--bad); }
 /* Pinned plans (D132 K3) */
 .plans-strip { border-left: 3px solid var(--accent); padding: 6px 10px; margin: 8px 0; display: grid; gap: 4px; }
 .plans-strip ul { margin: 0; }
@@ -1155,6 +1168,11 @@ button:disabled .kbd-hint { opacity: .5; }
 .night-scene .ns-what { font-weight: 600; color: #ffd99c; }
 .night-scene .ns-what.good { color: #8fd6a2; }
 .night-scene .note { color: #a3b2c4; }
+/* An ordinary big week's short strip (D159): the street and the queue at the same 2× pixels, the house beside it. */
+.night-scene.ns-strip { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 14px; padding: 8px 12px; }
+.night-scene.ns-strip .venue-pic .venue-scene { width: 400px; height: 60px; }
+.night-scene.ns-strip .ns-stats { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+.night-scene.ns-strip .ns-house { font-size: 20px; }
 @media (max-width: 640px) { .night-scene { grid-template-columns: 1fr; gap: 10px; } }
 .front-page .fp-lede.with-photo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 18px; align-items: start; }
 .front-page .fp-photo { margin: 2px 0 0; }

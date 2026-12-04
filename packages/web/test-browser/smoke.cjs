@@ -1938,7 +1938,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // D146: the booker's Run gives way to Approve and run in the bar, still the one primary.
     const after = await page.evaluate(() => ({ booker: !!document.getElementById('run-booker'), primaries: [...document.querySelectorAll('#action-bar button.primary')].filter((x) => !x.hidden).length }))
       .then(async (x) => ({ ...x, run: (await page.isVisible('#approve-run')) ? (await page.textContent('#approve-run')).trim() : '' }));
-    check(/Run the booker's card/.test(before) && !after.booker && /Approve and run/.test(after.run) && after.primaries === 1, `the week's Run button follows an inline edit (${before.trim()} → ${after.run})`);
+    check(/Run the booker's card/.test(before) && !after.booker && /Run now/.test(after.run) && after.primaries === 1, `the week's Run button follows an inline edit (${before.trim()} → ${after.run})`);
     // territory 2, week 43: the booker plans a Saturday blowoff; build the loop, keep that feud going, complete and delegate
     await page.click('#reset-cards');
     await page.click('#delegate-run');
@@ -2301,21 +2301,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const introFirst = await page.evaluate(() => document.activeElement?.id === 'intro');
     const attendance = await page.textContent('#price-attendance').catch(() => '');
     await page.click('#intro-close');
-    const nudge = !!(await page.$('#december-nudge'));
-    await page.click('#plan-december');
+    // The Office's one line (D159, flow pass 2) names the most urgent thing; the shortlist is on Feuds.
+    const nudge = !!(await page.$('#office-priority'));
+    await page.click('#tab-feuds');
     await page.waitForSelector('#headliner-list');
     const cands = await page.$$eval('#headliner-list > li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
     const tags = await page.$$eval('#headliner-list .badge', (els) => els.map((e) => e.textContent));
     const best = await page.$eval('#headliner-list li:has(.tag-paper)', (e) => e.id).catch(() => null);
     const hot = await page.$eval('#headliner-list li:has(.tag-hot)', (e) => e.id).catch(() => null);
     check(introFirst && /over \d loop nights? at \$/.test(attendance) && nudge && cands.length >= 2 && cands.length <= 3 && tags.includes('Best shot at 4★') && tags.includes('Hottest going in') && best !== hot && errors.length === 0,
-      `a new game opens on the takeover; the Office nudges toward a headliner; Feuds offers ${cands.length} picked for different reasons, the best shot and the hottest kept apart (${tags.join(', ')})`);
+      `a new game opens on the takeover; the Office's top line names what needs the owner; Feuds offers ${cands.length} picked for different reasons, the best shot and the hottest kept apart (${tags.join(', ')})`);
     await page.click('#' + best.replace(/^cand-/, 'headline-'));
     await page.waitForSelector('#headliner-steps');
     const status = await page.textContent('#headliner');
     await toWeek(page);
     const strip = await page.textContent('#plans-strip');
-    const nudgeGone = !(await page.$('#december-nudge'));
+    const nudgeGone = (await page.getAttribute('#office-priority', 'data-kind').catch(() => null)) !== 'december';
     await page.click('#confirm-owner');
     await page.waitForSelector('#week-choice');
     await page.click('#tab-feuds');
@@ -2334,7 +2335,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#tab-feuds').catch(() => {});
-    if (!(await page.$('#headliner-list'))) { await page.click('#plan-december'); }
+    if (!(await page.$('#headliner-list'))) { await page.click('#december-early'); }
     await page.waitForSelector('#headliner-list');
     await page.click('#headline-C0004-C0011').catch(async () => { const id = await page.$eval('#headliner-list button[id^="headline-"]', (b) => b.id); await page.click('#' + id); });
     // the headliner is chosen on the Feuds tab; back to This week
@@ -2615,7 +2616,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const shortlist = async (page) => {
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
-      await page.click('#plan-december');
+      await page.click('#tab-feuds');
       await page.waitForSelector('#headliner-list');
       return (await page.textContent('#headliner-list')).replace(/\s+/g, ' ').trim();
     };
@@ -4460,6 +4461,71 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
       `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, pay, refusal, fin })})`);
+  }
+  // 77. Decision flow, pass 2 (D159), Road on Normal: the Office opens on one line, the most urgent thing first, and on a
+  // big week it's Saturday's main event with a way into it at the Cards; the bar says Review before running and Run now;
+  // a shortlisted feud has Rating outlook, Heat and Timing risk lined up, opens and comes back to the same candidate; an
+  // occupancy cell opens that town's night and Back returns to the week in the Books; the Roster's headers are words on a
+  // desktop with named sort buttons; an ordinary big Saturday's paper opens on the short strip.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const lines40 = await page.$$eval('#office-priority', (els) => els.map((e) => e.dataset.kind));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#approve-cards');
+    const bar = { review: (await page.textContent('#approve-cards')).trim(), run: (await page.textContent('#approve-run')).trim() };
+    // The shortlist: three aligned lines, and Open feud there and back.
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#headliner-list');
+    const rows = await page.$eval('#headliner-list li', (li) => ({ keys: [...li.querySelectorAll('.hl-rows .so-k')].map((k) => k.textContent), tops: [...li.querySelectorAll('.hl-rows .so-k')].map((k) => Math.round(k.getBoundingClientRect().left)) }));
+    const cand = await page.$eval('#headliner-list li', (li) => li.id);
+    await page.click(`#${cand} [id^="open-feud-"]`);
+    await page.waitForSelector('#shortlist-back');
+    await page.click('#shortlist-back');
+    const backTo = await page.evaluate(() => document.activeElement?.id);
+    await toWeek(page);
+    await runCards(page);
+    await page.waitForSelector('#front-page', { timeout: 60000 });
+    for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    // Week 43, a big Saturday: the line names the main event; at the Cards its button opens Saturday's builder.
+    const office43 = await page.$eval('#office-priority', (e) => ({ kind: e.dataset.kind, text: e.textContent }));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#priority-go');
+    const cards43 = await page.$eval('#office-priority', (e) => e.textContent);
+    await page.click('#priority-go');
+    const builder = !!(await page.waitForSelector('#big-card.builder', { timeout: 10000 }).catch(() => null));
+    // The Books: an occupancy cell opens its night; Back returns to that week.
+    await page.click('#tab-books');
+    await page.waitForSelector('#trend-occupancy rect[data-week]');
+    const cell = await page.$eval('#trend-occupancy rect[data-week]', (r) => ({ week: r.dataset.week, day: r.dataset.day }));
+    await page.click('#trend-occupancy rect[data-week]');
+    await page.waitForSelector('#file-dialog');
+    const night = await page.evaluate(() => [...document.querySelectorAll('#file-dialog details.night[open]')].map((d) => d.id));
+    const close = (await page.textContent('#dialog-close')).trim();
+    await page.click('#dialog-close');
+    const returned = await page.evaluate(() => document.activeElement?.id);
+    // The Roster's headers.
+    await page.click('#tab-roster');
+    const heads = await page.$$eval('#view-roster .th-word', (els) => els.filter((e) => e.offsetParent).map((e) => e.textContent));
+    const named = await page.$$eval('#view-roster .th-sort[aria-label]', (els) => els.map((e) => e.getAttribute('aria-label')));
+    // Run week 43 as the booker has it: the paper opens on the short strip (no title change, no record, not the Classic).
+    await toWeek(page);
+    if (await page.$('#big-card.builder #use-proposal')) await page.click('#big-card.builder #use-proposal');
+    await runCards(page);
+    await page.waitForSelector('#refusal-pay, #front-page', { timeout: 60000 });
+    if (await page.$('#refusal-pay')) { await page.click('#refusal-pay'); await page.waitForSelector('#run-week', { timeout: 60000 }); await page.click('#run-week'); }
+    await page.waitForSelector('#front-page', { timeout: 60000 });
+    const scene = await page.evaluate(() => ({ size: document.getElementById('night-scene')?.dataset.size ?? null, champ: !!document.getElementById('title-lines'), h: Math.round(document.getElementById('night-scene')?.getBoundingClientRect().height ?? 0) }));
+    await ctx.close();
+    check(lines40.length <= 1 && bar.review === 'Review before running' && bar.run === 'Run now'
+      && rows.keys.join('|') === 'Rating outlook|Heat|Timing risk' && new Set(rows.tops).size === 1 && backTo === cand
+      && office43.kind === 'main-event' && /This week · /.test(office43.text) && /Saturday's main event: .+ vs .+ is on the bill\./.test(cards43) && builder
+      && night.includes(`past-${cell.week}-${cell.day}`) && close === 'Back to the Books' && returned === `books-week-${cell.week}`
+      && ['Ring', 'Talk', 'Look', 'Star Power'].every((w) => heads.includes(w)) && named.includes('Sort by Ring') && named.includes('Sort by Star Power')
+      && (scene.size === 'strip' || (scene.size === 'tall' && scene.champ)) && errors.length === 0,
+      `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, cell, night, close, returned, heads, scene })})`);
   }
   await browser.close();
   server.close();

@@ -307,6 +307,6 @@ In that order. Create a Promotion: two tested starts (standard and lean), name, 
 ## 38. Promotion and circuit style (raised 2026-12-04, D158)
 A booking philosophy the booker actually follows (Ring-first, Feud-first, Attraction-led, Balanced; Veteran-led, Mixed, Develop prospects), a touring rhythm for the circuit, and a crowd taste per town (D110's Smart grade first). Planned in `docs/STYLE-PLAN.md`; built after the salary plan's step 3. Its acceptance test and second-scenario step meet item 37's hand-built scenario, and item 16's Mark grade comes after its first Smart towns.
 
-## 39. Decision flow, pass 2 (raised 2026-12-04, D159)
-One live decision at the top of the Office (deadline first), names and figures that open their evidence (the December shortlist's aligned outlook, heat and timing risk with Open feud; occupancy cells into the town's night; named Roster headers), and different pacing for ordinary and big weeks (a short attendance strip; Review before running / Run now). Planned in `docs/FLOW-PLAN.md`; pass 1 is built (I187).
+## 39. Decision flow, pass 2 (raised 2026-12-04, D159; built, I189)
+One live decision at the top of the Office (deadline first), names and figures that open their evidence (the December shortlist's aligned outlook, heat and timing risk with Open feud; occupancy cells into the town's night; named Roster headers), and different pacing for ordinary and big weeks (a short attendance strip; Review before running / Run now). Planned in `docs/FLOW-PLAN.md`; pass 1 is built (I187), and pass 2 (I189).
 
