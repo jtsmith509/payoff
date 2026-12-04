@@ -319,6 +319,9 @@ Click a name to open its card; close it to return exactly where you were. A wres
 ## 42. Records: the promotion's record book (raised 2026-12-04, D162)
 A Records section in the Books with This Season and All Time: Best Matches, Biggest Crowds and Peak Star Power, five each, every entry opening what's behind it. Planned in `docs/RECORDS-PLAN.md`: the facts are kept now (I200), and the page comes after items 40 and 41. A first slice of items 32 and 35; its run record is what item 37's start record and any later comparison of runs build on.
 
+## 43. Office stationery for the other cards (raised 2026-12-04, I201)
+The wrestler card is now a talent file: warm paper (#E8DEC9), near-black ink, a navy folder and an oxblood tab, the display face for names, the body face for fields, the serif for the program's words. Carry the same paper, ink and type to the other cards as they're built (item 41): the promotion's letterhead, the circuit's itinerary, a venue's booking sheet. Try one before redesigning the rest.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

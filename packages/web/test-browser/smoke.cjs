@@ -553,9 +553,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#roster-board tbody tr button.name');
     await page.waitForSelector('#file-dialog[open]');
     const file = await page.textContent('#file-dialog');
+    const scout = await page.textContent('#card-scouting');
     await page.keyboard.press('Escape');
     const closed = !(await page.$('#file-dialog[open]'));
-    check(/ring [A-F][+-]?, talk/.test(file) && /Recent results/.test(file) && closed, 'a name opens the wrestler\'s file, and Escape closes it');
+    check(/Ring[A-F][+-−]?/.test(scout) && /Talk[A-F]/.test(scout) && /Recent results/i.test(file) && closed, 'a name opens the wrestler\'s file, and Escape closes it');
     await toWeek(page);
     await page.click('#delegate-run');
     await page.waitForSelector('#confirm-owner');
@@ -4767,7 +4768,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click(sel);
       await page.waitForSelector('#file-dialog[open]');
       const r = await page.evaluate(() => ({ name: document.querySelector('#dialog-title').textContent, style: document.querySelector('#card-style')?.textContent ?? '', role: document.querySelector('#card-role')?.textContent ?? null,
-        billing: document.querySelector('#card-billing')?.textContent ?? '', program: document.querySelector('#card-program p')?.textContent ?? '', file: !!document.querySelector('#card-file'), label: document.querySelector('#file-dialog .label').textContent }));
+        billing: [...document.querySelectorAll('#card-billing dd')].map((d) => d.textContent).join(' · '), program: document.querySelector('#card-program p')?.textContent ?? '', file: !!document.querySelector('#card-file'), label: document.querySelector('#file-dialog .label').textContent }));
       await page.click('#dialog-close');
       return r;
     };
@@ -4780,9 +4781,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-roster');
     const again = await card(`#roster-board button.name[data-wrestler="${sc.specialist}"]`);
     check(heads.includes('Style') && styles.length > 8 && styles.every((x) => /^(Technical|Brawler|Power|Aerial|All-rounder)( · Giant)?$/.test(x))
-      && talker.label === 'Wrestler' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
-      && /^Billed from [A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Harbor City/.test(talker.program) && talker.file
-      && spectre && /^Billed from Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
+      && talker.label === 'HCW · Talent File' && /^(Technical|Brawler|Power|Aerial|All-rounder) · (Giant|Heavyweight|Light Heavyweight)Talker$/.test(talker.style) && talker.role === 'Talker'
+      && /^[A-Z][^·]+ · \d′\d+″ · \d{3} lb$/.test(talker.billing) && /Harbor City/.test(talker.program) && talker.file
+      && spectre && /^Parts Unknown · /.test(spectre.billing) && spectre.role === null && JSON.stringify(again) === JSON.stringify(talker) && errors.length === 0,
       `the Roster's names open the wrestler card: style, billing and the program, then the office's file; the same after a reload (${JSON.stringify({ talker, spectre: spectre && spectre.billing })})`);
     // the feud planner: each pick's style, and View profile there and back
     await page.click('#tab-feuds');
@@ -4950,8 +4951,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-roster');
     await page.click(`#roster-board button.name[data-wrestler="${g}"]`);
     await page.waitForSelector('#file-dialog[open]');
-    const card = await page.evaluate(() => ({ style: document.querySelector('#card-style').textContent, role: document.querySelector('#card-role')?.textContent ?? null, billing: document.querySelector('#card-billing').textContent, att: document.querySelector('#card-attraction')?.textContent ?? '' }));
-    check(/ · GiantSpecial attraction$/.test(card.style) && card.role === 'Special attraction' && /^Billed from [^·]+ · (6′1[01]″|7′[0-4]″) · \d{3} lb$/.test(card.billing)
+    const card = await page.evaluate(() => ({ style: document.querySelector('#card-style').textContent, role: document.querySelector('#card-role')?.textContent ?? null, billing: [...document.querySelectorAll('#card-billing dd')].map((d) => d.textContent).join(' · '), att: document.querySelector('#card-attraction')?.textContent ?? '' }));
+    check(/ · GiantSpecial attraction$/.test(card.style) && card.role === 'Special attraction' && /^[^·]+ · (6′1[01]″|7′[0-4]″) · \d{3} lb$/.test(card.billing)
       && card.att === 'A touring giant on a limited tour of the territory · weeks 40–49 · 3 of 3 dates left' && errors.length === 0,
       `his card bills him as a Giant, a special attraction, with his hook, window and dates (${JSON.stringify(card)})`);
     await ctx.close();
@@ -5025,6 +5026,60 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const b = (await saved(page)).run.id;
     check(a !== b && /^[0-9a-f]{32}$/.test(b), 'a new game on the same territory is a new run');
+    await ctx.close();
+  }
+
+  // 89. The talent file (I201): a name opens his file on its heading, the billing on top, the office record and a scouting
+  // strip with one value per grade; a week's loop nights against one opponent fold into one Loop row that opens to each
+  // night, and a big night keeps its own row; Escape goes back to the same name with the Roster's search kept; View feud
+  // opens his feud in the Feuds view; on a phone the folder fills the screen.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 42);
+    const s = await saved(page);
+    const loopIds = s.reports.flatMap((r) => r.nights.filter((n) => n.kind === 'loop').flatMap((n) => n.matches.flatMap((m) => m.ids ?? [])));
+    const feuding = new Set(s.world.relationships.filter((r) => r.program).flatMap((r) => [r.a, r.b]));
+    const id = loopIds.find((x) => feuding.has(x) && s.world.promotion.roster.includes(x)) ?? loopIds.find((x) => s.world.promotion.roster.includes(x));
+    await page.click('#tab-roster');
+    const name = await page.$eval(`#roster-board button.name[data-wrestler="${id}"]`, (b) => b.textContent);
+    await page.fill('#roster-board-search', name.slice(0, 5).toLowerCase());
+    await page.click(`#roster-board button.name[data-wrestler="${id}"]`);
+    await page.waitForSelector('#file-dialog.talent-file[open]');
+    const file = await page.evaluate(() => {
+      const q = (x) => document.querySelector(x);
+      const rows = [...document.querySelectorAll('#card-results .tf-row')];
+      const loop = rows.find((r) => r.querySelector('details') && /Loop · \d nights/.test(r.textContent));
+      return { focus: document.activeElement?.id, tab: q('#card-tab').textContent, name: q('#dialog-title').textContent,
+        fields: [...document.querySelectorAll('#card-billing dt')].map((d) => d.textContent), record: [...document.querySelectorAll('#card-file dt')].map((d) => d.textContent),
+        scout: [...document.querySelectorAll('#card-scouting .tf-grade')].map((g) => [g.querySelector('.tf-k').textContent, g.querySelector('.tf-v').textContent]),
+        loop: loop ? { text: loop.querySelector('summary').textContent, nights: loop.querySelectorAll('.tf-nights li').length } : null,
+        loopsSayBig: rows.filter((r) => /Loop ·/.test(r.textContent) && /Big show|Classic/.test(r.querySelector('.tf-when').textContent)).length };
+    });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
+    await page.waitForTimeout(50);
+    const back = await page.evaluate(() => ({ id: document.activeElement?.dataset?.wrestler ?? null, search: document.querySelector('#roster-board-search')?.value ?? null }));
+    check(file.focus === 'dialog-title' && file.tab === 'HCW · Talent File' && file.name === name && file.fields.join('|') === 'Billed from|Height|Weight'
+      && file.record.slice(0, 4).join('|') === 'Legal name|Age|Alignment|Record' && file.scout.map((x) => x[0]).slice(0, 4).join('|') === 'Ring|Talk|Look|Star Power'
+      && file.scout.every(([, v]) => /^([A-F][+−-]?( to [A-F][+−-]?)?|\d+)$/.test(v)) && file.loop && file.loop.nights >= 2 && new RegExp(`${file.loop.nights} nights`).test(file.loop.text) && file.loopsSayBig === 0
+      && back.id === id && back.search === name.slice(0, 5).toLowerCase() && errors.length === 0,
+      `a name opens his talent file on its heading: billing, office record, a scouting strip, the loop folded into one row; Escape goes back to the same name (${JSON.stringify({ file, back })})`);
+    if (feuding.has(id)) {
+      await page.click(`#roster-board button.name[data-wrestler="${id}"]`);
+      await page.click('#card-view-feud');
+      await page.waitForSelector('#view-feuds');
+      const at = await page.evaluate(() => document.activeElement?.id ?? '');
+      check(/^feud-item-/.test(at) && !(await page.$('#file-dialog[open]')), `View feud opens his feud in the Feuds view (${at})`);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#tab-roster');
+    await page.fill('#roster-board-search', '');
+    await page.click(`#roster-board button.name[data-wrestler="${id}"]`);
+    await page.waitForSelector('#file-dialog[open]');
+    const box = await page.$eval('#file-dialog', (d) => { const r = d.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), document.documentElement.scrollWidth]; });
+    check(box[0] === 390 && box[1] === 844 && box[2] <= 390, `on a phone the talent file fills the screen (${box})`);
     await ctx.close();
   }
 

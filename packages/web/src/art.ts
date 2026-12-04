@@ -74,6 +74,7 @@ const ICONS: Record<string, string> = {
   forward: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
   mask: '<path d="M4 9c0-3 3.6-5 8-5s8 2 8 5v3c0 5-3.6 8-8 8s-8-3-8-8z"/><path d="M7.5 11.5c1-.8 2.4-.8 3.4 0M13.1 11.5c1-.8 2.4-.8 3.4 0"/>',
 };
 export const ICON_NAMES = Object.keys(ICONS);
