@@ -144,6 +144,25 @@ export interface WrestlerState {
   readonly lifetimeAppearances: number;
   /** Nights worked in each of the last four completed weeks, oldest first (for the injury chance, spec §6.4). */
   readonly recentNights: readonly number[];
+  /** His deal (D156, D157): set on every roster wrestler of an economy-1 world, absent everywhere else. */
+  readonly deal?: Deal;
+}
+
+/**
+ * A wrestler's personal deal (D156, D157): a weekly guarantee in place of the flat retainer, and points, his negotiated
+ * share weight in the nightly payoff in place of (1 + ln(1 + Star Power)). Both are held for the deal's term.
+ */
+export interface Deal {
+  /** Stable: "<wrestler id>/<signing number>", for the decision log and the keyed draws. */
+  readonly key: string;
+  /** Per week, paid like the retainer (not while suspended or away). Positive, whole dollars. */
+  readonly guarantee: Cents;
+  /** His weight in the nightly split, finite and positive. */
+  readonly points: number;
+  /** The week it was signed (0 for a world's opening roster). */
+  readonly signedWeek: number;
+  /** The week it ends: its renewal is settled at the start of that week, before booking. */
+  readonly endsWeek: number;
 }
 
 // ---- staff (spec §2.4) ------------------------------------------------------

@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { ROAD, SANDBOX, coverLine, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -57,6 +57,20 @@ describe('the scenario registry and the calendar dates', () => {
     expect(() => SANDBOX.start(2, C, { drafted: { ...drafted, fingerprint: SANDBOX.start(2, C).drafted!.fingerprint } })).toThrow(/different pool/);
     // a new run is still recipe 2, with no divisions
     expect(SANDBOX.start(2, C).world.divisions).toBeUndefined();
+  });
+  it('carries the run\'s economy through both starts and a rebuild from the seed and draft; no economy is legacy (D157)', () => {
+    const E1 = { version: 1 } as const;
+    for (const def of [ROAD, SANDBOX]) {
+      const legacy = def.start(3, C);
+      expect(legacy.world.economy).toBeUndefined();
+      expect(Object.values(legacy.world.wrestlers).some((w) => w.deal)).toBe(false);
+      const a = def.start(3, C, undefined, { economy: E1 });
+      expect(a.world.economy).toEqual(E1);
+      expect(a.world.promotion!.roster.every((x) => a.world.wrestlers[x]!.deal)).toBe(true);
+      const again = def.start(3, C, a.drafted ? { drafted: a.drafted } : undefined, { economy: E1 });
+      expect(worldHash(again.world)).toBe(worldHash(a.world));
+      expect(worldHash(def.start(3, C, legacy.drafted ? { drafted: legacy.drafted } : undefined).world)).toBe(worldHash(legacy.world));
+    }
   });
   it('words the draft\'s injury cover by division (D143)', () => {
     const roster = (m: number, w: number) => [...Array<'men'>(m).fill('men'), ...Array<'women'>(w).fill('women')];

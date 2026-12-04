@@ -70,6 +70,16 @@ export interface World {
    * archived prospects').
    */
   readonly divisions?: Divisions;
+  /**
+   * The pay rules (D156, D157): absent is the legacy economy (a flat retainer, the split by Star Power), which keeps every
+   * older world's hashes; version 1 gives each roster wrestler a personal deal.
+   */
+  readonly economy?: Economy;
+}
+
+/** A world's economy version (D156). */
+export interface Economy {
+  readonly version: 1;
 }
 
 /** A mixed world's division setup (D143). `prospects`: a women's prospect arrives at absolute week `from`, then every `every` weeks. */

@@ -3222,3 +3222,42 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *The fix:* the charts sit side by side in columns 300 to 380 px wide (`.trends`, `auto-fill`), so they're drawn at no more than about 1.27× (1.19× on a phone). A wide screen fits more charts across instead of making them bigger.
 - *Test:* the Books check widens the window to 2,000 px and requires every chart to be drawn at no more than 1.3× its size.
 
+
+**I183. Salary step 1: versioned deals and settlement (D156, D157; docs/SALARY-PLAN.md).** Engine 0.23.0. The new rules exist behind an option; the page still starts every new game under the legacy economy (`NEW_GAME_ECONOMY` is undefined in `main.ts`) until step 2 gives the owner the renewal decision.
+- *The economy version:*
+  - `World.economy?: { version: 1 }`. A world without it is the legacy economy, exactly as before.
+  - It travels through every start path: `generateWorld` and `createDraftWorld` take `economy`, `startRoadToDecember` passes it on, and the page's `def.start` takes `{ economy }`.
+  - A rebuild by replay reads the save's own `world.economy`. A missing field is legacy; a version this build doesn't know is refused ("it was made with pay rules this version doesn't know"). Replay this scenario and Restart from the same draft repeat the run's economy.
+- *A deal* (`WrestlerState.deal`): a key (`<id>/<n>`, the signing number), a weekly guarantee in whole dollars, points, the week signed and the week it ends.
+- *Worth* (`econ/payroll.ts`, registry entries `econ.payroll.worth` and `econ.payroll.market`): guarantee = max(FLOOR, BASE × (1 + S/S_REF)^ALPHA × market × temperament), points = (1 + S/S_REF)^BETA × temperament.
+  - The market is the loop show's gate on the books against GATE_REF, with a Prestige premium capped at PRESTIGE_K, clamped to MARKET_MIN–MAX. With no loop shows on the books it is 1.
+  - Temperament reads Ego and Business Sense up and Loyalty down, plus a personal draw, clamped.
+  - The personal draw comes from the new `seedKeyedStream(seed, 'deal_personal', id)`, keyed by the seed and his ID. No global stream was added, so no legacy world's RNG snapshot moves.
+  - Division is never an input (tested).
+- *The numbers* (`PAYROLL[1]`, kept out of the pinned constants as `DRAFT` is, so the constants hash is unchanged):
+  - TERM 52, FIRST_TERM_MIN 8;
+  - BASE $15, FLOOR $15, S_REF 200, ALPHA 1.6, BETA 0.5;
+  - GATE_REF $2,200, GATE_EXP 1, PRESTIGE_REF 2,000, PRESTIGE_K 0.25, market 0.7–2.0;
+  - EGO_K 0.15, BIZ_K 0.1, LOYAL_K 0.1, personal sd 0.06 capped at ±0.12, temperament 0.7–1.4.
+  - The first tuning (BASE 30, ALPHA 1, FLOOR 20) gave only a 3–5× spread at the same total cost. Steeper growth with a lower base gives 6–10×.
+- *Settlement:*
+  - Each working roster wrestler is paid his guarantee each week, posted to the new ledger account `guarantee`. There is no retainer in an economy-1 week. The pay rank and the week's pay totals count it.
+  - The nightly pool is unchanged; its split weights card position × points instead of × (1 + ln(1 + Star Power)). The pool still reconciles to the cent.
+- *First deals:* `withEconomy` gives the opening roster their deals at worth, ending from week 8 to week 52 in roster ID order, so renewals don't fall at once. A hire signs at worth when he's hired.
+- *Renewal (placeholder):* a due deal renews at the start of its week, before booking, at his worth then, for another 52 weeks, recorded as a `deal` event (office audience). Step 2 replaces this with the owner's accept, counter or let go.
+- *Proof:*
+  - Legacy parity: 12 runs before and after the change are byte-identical in world, events and ledger: the stock world for 104 weeks, the draft for 60 weeks and Road to December for 12 weeks, on seeds 1, 2, 3 and 7, under the 0.22.0 identity.
+  - The 30-year calibration harness (100 seeds) on 0.23.0 measures exactly what it did on 0.22.0. The report changed only its version line; the controlled reruns weren't repeated.
+  - Because legacy worlds are unchanged, saves from 0.22.0 load as they are (`COMPATIBLE_ENGINES` gains '0.22.0').
+  - Tests: `payroll.test.ts` (14) and a page test that both scenarios' starts carry the economy and rebuild the same world from the seed and draft.
+- *The paired harness* (`sim pay`, docs/PAY-REPORT.md): 40 seeds × 5 years, the stock world and the sandbox's draft, each under legacy and economy 1. Every gate passes:
+  - Opening cost against legacy: stock −1.8% (weeks 1–12) and −2.3% (year one); sandbox +0.1% and −1.3%.
+  - The sandbox's D135 gates under economy 1: no folds, median closing cash $133,483, p10 lowest cash $80,179, Prestige 104% of stock.
+  - Opening guarantees: stock $15–$144 (median $65, 9.6×); sandbox $26–$151 (median $88, 5.6×).
+  - The year-one cohort's top earner over its median: 2.26× against legacy's 1.90× (stock).
+  - Over five years the same wrestlers' median guarantee went $79 → $116 (stock) and $91 → $150 (sandbox). Where the loop gate grew at least 10%, it went $77 → $133.
+- *For step 3's calibration:*
+  - The top star opens near $150 a week, under the plan's $250–$350. Reaching it within the ±5% opening-cost gate would mean moving part of the payoff share into guarantees.
+  - The sandbox under economy 1 closes five years with less cash than legacy (median $279k against $356k), and its last year's pay is 54.4% of revenue against 52.8%.
+  - Refusal payoffs ran higher in year one (stock 180 against 142).
+  - Renewals at worth never fall: the roster-wide median guarantee drops over five years ($73 → $30) only because prospects replace veterans.

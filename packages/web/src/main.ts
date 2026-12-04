@@ -12,7 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  DEFAULT_HOOKS, recoveryKey, refusalKey, type SimHooks,
+  DEFAULT_HOOKS, ECONOMY_VERSIONS, recoveryKey, refusalKey, type Economy, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, womenWarning } from './scenarios';
@@ -716,7 +716,10 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
   try {
     const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
     if (!def) throw new Error('its scenario isn\'t one this version knows');
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined });
+    // The run's own pay rules (D157): a save without them is the legacy economy, never the current default.
+    const economy = (raw.world as { economy?: unknown }).economy;
+    if (economy !== undefined && !(typeof economy === 'object' && economy !== null && (ECONOMY_VERSIONS as readonly unknown[]).includes((economy as { version?: unknown }).version))) throw new Error('it was made with pay rules this version doesn\'t know');
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, economy ? { economy: economy as Economy } : {});
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -884,7 +887,13 @@ function openFile(tab: View | 'calendar' | 'talent'): void {
   document.getElementById(`tab-${view}`)?.focus({ preventScroll: true });
 }
 
-function newGame(seed: number, drafted?: Drafted): void {
+/**
+ * The pay rules a new game starts with (D156, D157). Legacy until the salary plan's renewals and screens are built;
+ * Replay and Restart from the same draft pass the run's own instead.
+ */
+const NEW_GAME_ECONOMY: Economy | undefined = undefined;
+
+function newGame(seed: number, drafted?: Drafted, economy: Economy | undefined = NEW_GAME_ECONOMY): void {
   screen = 'busy';
   startNotice = '';
   setupError = '';
@@ -894,7 +903,7 @@ function newGame(seed: number, drafted?: Drafted): void {
   setTimeout(() => {
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined);
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, economy ? { economy } : {});
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -1521,7 +1530,7 @@ function loadScreen(): HTMLElement[] {
         h('div', { class: 'row slot-actions' },
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
           i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `Start again with these settings: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; begin(i.territory!); } }, scenarioDef(i.scenarioId ?? undefined)?.drafts ? 'Draft this territory again' : 'Start again with these settings') : null,
-          i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!); } }, 'Restart from the same draft') : null,
+          i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!, (parsed as { world?: { economy?: Economy } }).world?.economy); } }, 'Restart from the same draft') : null,
           h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
@@ -5291,7 +5300,7 @@ function endScreen(): HTMLElement[] {
     // Leaving tries the save again; if it still can't be kept, the campaign stays up with Export or an explicit leave (Codex R8).
     unsavedPanel(),
     h('div', { class: 'row' },
-      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed); }) }, 'Replay this scenario'),
+      h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, g.world.economy); }) }, 'Replay this scenario'),
       h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
       // The finished campaign stays as the autosave, listed in Load Game (Codex, I141).
       h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),

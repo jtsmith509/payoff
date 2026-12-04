@@ -102,18 +102,19 @@ export const payoffPoolEntry = defineEntry<{ gate: Cents; dial: DialLevel; negot
   ],
 });
 
-export interface PayoffRecipient { readonly id: string; readonly wPos: number; readonly starPower: number }
+/** One appearance in the night's split. `points`, set in an economy-1 world (D156), replaces the Star Power term. */
+export interface PayoffRecipient { readonly id: string; readonly wPos: number; readonly starPower: number; readonly points?: number }
 
-/** Payoff weight of one appearance: w_pos × (1 + ln(1 + S)) (spec §5.6). */
-export function payoffWeight(wPos: number, starPower: number): number {
-  return assertFinite(wPos, 'w_pos') * (1 + standingInput(starPower));
+/** Payoff weight of one appearance: w_pos × (1 + ln(1 + S)) (spec §5.6), or w_pos × his deal's points (D156). */
+export function payoffWeight(wPos: number, starPower: number, points?: number): number {
+  return assertFinite(wPos, 'w_pos') * (points === undefined ? 1 + standingInput(starPower) : assertFinite(points, 'points'));
 }
 
 /** Split the pool among that night's card. Recipients are sorted by ID first so exact ties are stable (I17). */
 export function splitPayoffs(pool: Cents, recipients: readonly PayoffRecipient[]): Array<{ id: string; amount: Cents }> {
   const sorted = [...recipients].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (let i = 1; i < sorted.length; i++) if (sorted[i]!.id === sorted[i - 1]!.id) throw new Error(`splitPayoffs: ${sorted[i]!.id} appears twice on one night`);
-  const parts = splitLargestRemainder(pool, sorted.map((r) => payoffWeight(r.wPos, r.starPower)));
+  const parts = splitLargestRemainder(pool, sorted.map((r) => payoffWeight(r.wPos, r.starPower, r.points)));
   return sorted.map((r, i) => ({ id: r.id, amount: parts[i]! }));
 }
 

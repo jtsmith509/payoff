@@ -149,6 +149,21 @@ export function seedIndexedStream(seed: number, name: string, n: number): RngStr
   return [words[0]!, words[1]!, words[2]!, words[3]!];
 }
 
+/**
+ * A stream for one draw keyed by a stable string (D157: a wrestler's personal pay factor by his ID, a counter's answer by
+ * its deal's key), fixed by the seed, the name and the key alone: "<seeding version>|seed=<seed>|stream=<name>|key=<key>".
+ * It touches no world stream, so drawing it never moves another draw.
+ */
+export function seedKeyedStream(seed: number, name: string, key: string): RngStreamState {
+  assertSeed(seed);
+  if (!/^[a-z_]+$/.test(name)) throw new Error(`RNG stream name must match [a-z_]+, got ${JSON.stringify(name)}`);
+  if (!/^[A-Za-z0-9_/.-]+$/.test(key)) throw new Error(`RNG stream key must match [A-Za-z0-9_/.-]+, got ${JSON.stringify(key)}`);
+  const hex = sha256Hex(`${RNG_SEEDING_VERSION}|seed=${seed}|stream=${name}|key=${key}`);
+  const words = [0, 1, 2, 3].map((i) => parseInt(hex.slice(i * 8, i * 8 + 8), 16) >>> 0);
+  if ((words[0]! | words[1]! | words[2]! | words[3]!) === 0) words[0] = 1;
+  return [words[0]!, words[1]!, words[2]!, words[3]!];
+}
+
 /** Initial states for every named stream of a world. */
 export function seedStreams(seed: number): RngStates {
   const out = {} as Record<StreamName, RngStreamState>;
