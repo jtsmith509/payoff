@@ -15,7 +15,7 @@ import { cents } from '../src/core/money';
 const c = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 const station = channelSix(['A', 'B', 'C', 'D', 'E']);
-const market = (next = OFFER.firstWeek): TvMarket => ({ station, production: cents(60_000), pilotFee: cents(40_000), fee: cents(90_000), next });
+const market = (next: number = OFFER.firstWeek): TvMarket => ({ station, production: cents(60_000), pilotFee: cents(40_000), fee: cents(90_000), next });
 const week = (shows: Array<[string, number, number]>) => ({ shows: shows.map(([townId, attendance, capacity]) => ({ townId, attendance, capacity })) });
 
 type Answer = OwnerDecisions['television'];
@@ -102,6 +102,13 @@ describe('a sandbox run with a station', () => {
     expect(tvEvents(events).filter((t) => !t.endsWith('tv_episode'))).toEqual(['11:tv_offer', '12:tv_answer', '16:tv_cancelled']);
     expect(events[15]!.find((e) => e.type === 'tv_cancelled')!.payload).toMatchObject({ episodes: 3 });
     expect(world.tvMarket!.next).toBe(16 + OFFER.retryWeeks);
+  });
+
+  it('takes it off in the station\'s review week without the station\'s letter', () => {
+    const { world, events } = run(sandbox(), 20, (wk) => (wk === 12 ? 'accept' : wk === 20 ? 'off' : null));
+    expect(world.tv!.status).toBe('cancelled');
+    expect(world.tv!.reviews).toEqual([]);
+    expect(tvEvents(events).filter((t) => !t.endsWith('tv_episode'))).toEqual(['11:tv_offer', '12:tv_answer', '20:tv_cancelled']);
   });
 
   it('refuses an answer with no offer, in the wrong week, or taking off a show that isn\'t on', () => {

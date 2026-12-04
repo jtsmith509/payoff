@@ -5931,6 +5931,78 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && tabs.length === 2 && tabs.every(ink) && errors.length === 0,
       `the Books are dated by their last closed week and lead the circuit with one observation; Book a Feud calls a just-ended feud a restart and names the common payoff once; the Show File's selected tab is dark ink on cream in both themes (${JSON.stringify({ books, feuds, preview, tabs })})`);
   }
+  // 103. The sandbox's station (D174): a new sandbox run hears from Channel 6 once Harbor City draws. Play ahead stops
+  // when its letter is in and won't answer for the owner; the Office asks Accept or Decline (no answer is a no) and the
+  // commit line says which. Accepted, Play ahead stops before the first episode; that week the Office can take the show
+  // off the air after its episode, with no fee. The Inbox has the letters, and the Books say when the station may write
+  // again.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const ahead = async () => {
+      await page.click('#tab-week');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 240000 });
+      return page.textContent('#recap');
+    };
+    // Play ahead also pauses for a new champion; on to the station's stop.
+    let stop1 = '';
+    for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop1); k++) stop1 = await ahead();
+    const again = await ahead();
+    const office = await page.evaluate(() => ({ prio: document.querySelector('#office-priority')?.dataset.kind ?? null, prioText: document.querySelector('#office-priority')?.textContent ?? '',
+      terms: document.querySelector('#tv-offer-terms')?.textContent ?? '', help: document.querySelector('#tv-offer-help')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '',
+      checked: [...document.querySelectorAll('#tv-answer input')].filter((i) => i.checked).length }));
+    await page.click('#tab-inbox');
+    const offerLetter = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    await page.click('#tab-week');
+    await page.click('#tv-accept');
+    const accepted = await page.textContent('#owner-commit-line');
+    // Through the rest of the week, whatever it asks (a big show's main event, the broadcast), to its results.
+    const finishWeek = async () => {
+      for (let k = 0; k < 12; k++) {
+        if (await page.$('#run-week')) { await page.click('#run-week'); break; }
+        if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+        else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+        else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+        await page.waitForSelector('#run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
+      }
+      await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      if (await page.$('#see-results')) await page.click('#see-results');
+    };
+    await page.click('#confirm-owner');
+    await finishWeek();
+    let stop2 = '';
+    for (let k = 0; k < 4 && !/first episode|Stopped at/.test(stop2); k++) stop2 = await ahead();
+    const air = await page.evaluate(() => ({ prio: document.querySelector('#office-priority')?.dataset.kind ?? null, box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer') }));
+    await page.click('#tv-off');
+    const off = await page.evaluate(() => ({ help: document.querySelector('#tv-off-help')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '' }));
+    await page.click('#confirm-owner');
+    await finishWeek();
+    const rundown = await page.$eval('[id$="tv-line"]', (e) => e.textContent).catch(() => '');
+    const nextOffice = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off') }));
+    await page.click('#tab-inbox');
+    const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    await page.click('#tab-books');
+    const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', status: document.querySelector('#tv-status')?.textContent ?? '' }));
+    await ctx.close();
+    check(/Stopped at .*offer is in the Inbox\. Answer it at the Office/.test(stop1) && /needs your answer at the Office first/.test(again)
+      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/.test(office.line)
+      && /caught our eye/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/.test(accepted)
+      && /tapes its first episode this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
+      && /No fee to leave/.test(off.help) && /take the show off the air after this week/.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
+      && /welcomes you aboard/.test(letters) && /takes the show off the air/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
+      && errors.length === 0,
+      `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -1329,11 +1329,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       reviews.push(r);
       return r;
     };
-    if (cal.week === tv0.review && tv0.status === 'pilot') {
+    if (cal.week === tv0.review && tv0.status === 'pilot' && tvAnswer !== 'off') {
       const r = judge('review');
       emit('tv_review', null, [promo0.staff.owner.id], { station: tv0.station.name, ...r });
     }
-    if (cal.week === tv0.decide && tv0.status === 'pilot') {
+    if (cal.week === tv0.decide && tv0.status === 'pilot' && tvAnswer !== 'off') {
       const r = judge('renewal');
       status = r.ok ? 'renewed' : 'passed';
       emit('tv_renewal', null, [promo0.staff.owner.id], { station: tv0.station.name, ...r, renewed: r.ok, until: r.ok ? tv0.until : null, fee: r.ok ? tv0.fee : 0 });
