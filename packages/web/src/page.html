@@ -862,15 +862,58 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .book-panel h3:not(.book-panel-head) { font-size: 14px; color: var(--ink-2); }
 /* A box's own heading where the part brings one (the planner, All feuds, Talent): the same face as the panels' titles. */
 .book-panel #planner-title, .book-panel #feuds-board-title, .book-panel #talent-title { font-family: var(--display); font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: .03em; }
+/* The Books as one open ledger (I208): a cream sheet in the promotion's navy, the same paper in either theme, with rules,
+   columns and type doing the separating instead of boxes. Ink is dark, red is kept for a loss or a missed forecast. */
+.books.ledger { padding: 8px; border-radius: 8px; background: #23344a linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(0, 0, 0, .14)); }
+.ledger-sheet {
+  --surface: #f3ead7; --sunken: #e2d6bd; --raised: #f6efe0; --hover: #e8dcc3; --ink: #22211f; --ink-2: #3b3833; --muted: #5d564b;
+  --line: #d3c4a6; --line-2: #a8977a; --accent: #742f35; --accent-text: #742f35; --focus: #742f35; --star: #6b4f0c;
+  --ok: #2a6340; --ok-bg: #d6dcc0; --bad: #9a2e27; --bad-bg: #e9cdbf; --chart-money: #742f35; --chart-crowd: #2f5f8a;
+  color-scheme: light; display: grid; gap: 22px; padding: 22px 26px 24px; border-radius: 3px; background: #ede3cf; color: var(--ink);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 10px 24px rgba(0, 0, 0, .22); min-width: 0;
+}
+.ledger-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding-bottom: 8px; border-bottom: 3px double var(--ink); }
+.ledger-head > div, .ledger-week { margin: 0; }
+.ledger-promo { margin: 0; font-family: var(--display); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.ledger-title { margin: 0; font-family: var(--display); font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: .03em; text-transform: uppercase; }
+.ledger-week { display: grid; justify-items: end; font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; }
+.ledger-week span + span { color: var(--muted); font-size: 13px; }
+.ledger-totals { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0; }
+.ledger-figure { display: grid; gap: 2px; align-content: start; padding: 0 16px; border-left: 1px solid var(--line-2); min-width: 0; }
+.ledger-figure:first-child { padding-left: 0; border-left: 0; }
+.ledger-figure .label { font-size: 12px; }
+.ledger-value { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.05; overflow-wrap: anywhere; }
+.ledger-figure.lead .ledger-value { font-size: 40px; }
+.ledger-figure.down .ledger-value { color: var(--bad); } .ledger-figure.up .ledger-value { color: var(--ok); }
+.ledger-sec { display: grid; gap: 10px; min-width: 0; padding-top: 8px; border-top: 2px solid var(--ink); }
+.ledger-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.ledger-sec-head h3 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 18px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+.ledger-sec-head h3:focus { outline: none; } .ledger-sec-head h3:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ledger-said { margin: 0; font-weight: 600; }
+.ledger-said .label { margin-right: 4px; }
+.ledger-table { width: 100%; max-width: 960px; font-variant-numeric: tabular-nums; }
+.ledger-table th { border-bottom: 1px solid var(--ink); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ledger-table td { border-bottom: 1px solid var(--line); }
+.ledger-table td.num, .ledger-table td.when, .ledger-table td.fc { white-space: nowrap; }
+.visits-table td.main { min-width: 11em; }
+.visits-table tr.history td { background: var(--sunken); font-size: 13.5px; }
+.visits-table .town { font-weight: 600; white-space: nowrap; }
 .books-weeks { max-width: 720px; }
 .books-weeks td.up { color: var(--ok); } .books-weeks td.down { color: var(--bad); }
-.books-weeks td.num { white-space: nowrap; }
-/* A town's recent visits (I207): the numbers and the night never wrap; the main event takes what width is left. */
-.visits-table { max-width: 960px; }
-.visits-table td.num, .visits-table td.when, .visits-table td.fc { white-space: nowrap; }
-.visits-table td.main { min-width: 11em; }
-.visits-line { margin: 4px 0 0; font-weight: 600; }
-@media (max-width: 520px) { .visits-table td, .visits-table th { padding: 5px 4px; font-size: 12.5px; } }
+.ledger .trend-chart { background: transparent; }
+@media (max-width: 640px) {
+  .books.ledger { padding: 5px; } .ledger-sheet { padding: 16px 14px 18px; gap: 18px; }
+  .ledger-title { font-size: 28px; }
+  .ledger-totals { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 12px; }
+  .ledger-figure.lead { grid-column: 1 / -1; padding: 0 0 10px; border-bottom: 1px solid var(--line-2); }
+  .ledger-figure:nth-child(2) { padding-left: 0; border-left: 0; }
+  .ledger-figure.lead .ledger-value { font-size: 34px; }
+}
+@media (max-width: 520px) {
+  .ledger-table td, .ledger-table th { padding: 5px 4px; font-size: 12.5px; }
+  /* On a phone the arrow alone says a town has earlier visits; the count stays for a screen reader. */
+  .visits-table .earlier-n { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 @media (max-width: 640px) { .book-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .figure-tile { padding: 10px 12px; } .figure-value { font-size: 22px; } .book-panel { padding: 12px 12px 14px; } }
 .book-panel #payroll-table, .book-panel #lineage-table { max-width: 720px; }
 .lineage-now { margin: 0; font-weight: 600; }
