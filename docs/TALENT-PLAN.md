@@ -60,6 +60,8 @@ The first run reproduces the audit's baseline before anything changes.
 
 ## Step 2: the speaker's promo (every world)
 
+*Built in engine 0.26.0 (I194).*
+
 - **The rule.** The chapter's promo term is scaled by the speaker's Storytelling: `0.3 × [segment] × framing_mult × speaker_mult`.
   - `speaker_mult` is 1 for an average speaker (grade 50, so today's bonus is unchanged there).
   - It is bounded: about 0.8 for a poor talker to about 1.25 for an A+, to be tuned in the harness.
@@ -71,6 +73,8 @@ The first run reproduces the audit's baseline before anything changes.
 - **Versions.** Engine version bump. Older versions leave the compatible list, so their saves rebuild. Rerun the calibration report and the pay harness.
 
 ## Step 3: specialist recipes (new recipe versions)
+
+*Built in engine 0.27.0 (I195): Road's opening 2 has a great talker lifted from its roster; the sandbox's recipe 4 lifts zero to two pool candidates. The floor sits at the grade, since the floor's push is soft.*
 
 - **A recipe** names one dominant skill (Ring, Talk or Look).
   - It sets that skill's current grade directly: usually A− or A, and A+ only for a marquee authored wrestler.

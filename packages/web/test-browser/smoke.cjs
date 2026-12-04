@@ -4719,6 +4719,31 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 83. Specialists (D164 step 3): a new Road run opens on opening 2, its great talker named in the save and graded
+  // Talk A on the Roster; a save from before it rebuilds on opening 1, with no specialist, so its decisions replay on the
+  // roster they were made on.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const sc = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening, who: s.scenario.specialist, talk: s.world.wrestlers[s.scenario.specialist]?.grades.storytelling.value }; });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // made before opening 2: no opening in its scenario, an older engine
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); delete s.scenario.opening; delete s.scenario.specialist; s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const re = await page.evaluate((who) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening ?? null, specialist: s.scenario.specialist ?? null, week: s.world.week, talk: s.world.wrestlers[who]?.grades.storytelling.value }; }, sc.who);
+    check(sc.opening === 2 && typeof sc.who === 'string' && sc.talk === 83 && re.opening === null && re.specialist === null && re.week === 40 && re.talk < 83 && errors.length === 0,
+      `a new Road run opens with its great talker; a save from before rebuilds on opening 1, without him (${JSON.stringify({ sc, re })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

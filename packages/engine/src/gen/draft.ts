@@ -44,17 +44,27 @@ import { billedName } from './ring';
 import { cardRankScore } from './rank';
 import { OWNER_ARCHETYPES, measureTypicalWeeklyGain, rankPercentiles } from './world';
 import { newTitle } from '../sim/title';
+import { SPECIALIST, SPECIALIST_SKILLS, makeSpecialist, type SpecialistSkill } from './specialist';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
-export const DRAFT_POOL_VERSION = 2; // 2: the fingerprint covers the whole starting recipe (Codex R9); 1: the candidates only
+export const DRAFT_POOL_VERSION = 4; // 4: zero to two seeded specialists (D164); 2: the fingerprint covers the whole starting recipe (Codex R9); 1: the candidates only
 /**
- * The recipes this engine can generate (D143). 2 is every ordinary sandbox run's; 3 is the mixed setup (22 men and
- * 6 women), gated to development in build 2's first cycle. A saved draft names its recipe, and a rebuild generates
- * that one, never the latest.
+ * The recipes this engine can generate (D143). 4 is every new ordinary sandbox run's: recipe 2's pool with zero to two
+ * seeded specialists (D164); 2 is the ordinary runs' before it; 3 is the mixed setup (22 men and 6 women), gated to
+ * development in build 2's first cycle. A saved draft names its recipe, and a rebuild generates that one, never the latest.
  */
-export const DRAFT_RECIPES: readonly number[] = [2, 3];
-export type DraftRecipe = 2 | 3;
-export const isDraftRecipe = (v: unknown): v is DraftRecipe => v === 2 || v === 3;
+export const DRAFT_RECIPES: readonly number[] = [2, 3, 4];
+export type DraftRecipe = 2 | 3 | 4;
+export const isDraftRecipe = (v: unknown): v is DraftRecipe => v === 2 || v === 3 || v === 4;
+
+/**
+ * Recipe 4's specialists (D164 step 3). How many a pool has (0, 1 or 2) by these chances; each one's skill is drawn
+ * evenly from Ring, Talk and Look, and he is one of the TOP candidates at it, not already a specialist; his grade is A−
+ * or, at A_CHANCE, A.
+ */
+export const DRAFT_SPECIALISTS = Object.freeze({ CHANCES: Object.freeze([0.25, 0.5, 0.25]), TOP: 6, A_CHANCE: 0.3 });
+/** One specialist in a pool: who, in what, at what grade. */
+export interface PoolSpecialist { readonly id: string; readonly skill: SpecialistSkill; readonly value: number }
 
 /**
  * The draft's numbers (D135). Kept here, not in the pinned constants, so adding the sandbox leaves Road to December's
@@ -140,6 +150,8 @@ export interface DraftPool {
   readonly reference?: readonly string[];
   /** A mixed pool's women placed by the closest-miss fallback rather than their band (Codex R15); 0 in every sampled pool. */
   readonly womenFallbacks?: number;
+  /** Recipe 4's specialists (D164), in the order they were placed; empty when the pool has none. */
+  readonly specialists?: readonly PoolSpecialist[];
 }
 
 export interface DraftOptions {
@@ -167,8 +179,13 @@ export function draftFingerprint(pool: Omit<DraftPool, 'fingerprint' | 'version'
   const v1 = poolFingerprint(pool.wrestlers, pool.candidates.map((x) => x.id));
   if (version === 1) return v1;
   if (version === 3) return mixedFingerprint(pool);
-  if (version !== 2) return null;
+  if (version !== 2 && version !== 4) return null;
   const recipe = { v1, staff: pool.staff, allowance: pool.allowance, gain: Math.round(pool.typicalWeeklyGain * 1e6), rng: pool.rng, estimates: pool.estimates, seq: pool.nextCharacterSeq, characters: pool.characters.map((c) => c.id) };
+  // Version 4 is version 2's print with the specialists (D164) and their grades' floors, which the candidates' row leaves out.
+  if (version === 4) {
+    const floors = (pool.specialists ?? []).map((x) => [x.id, x.skill, x.value, pool.wrestlers[x.id]!.grades[x.skill].floor]);
+    return sha256Hex(`4\n${JSON.stringify(canonical({ ...recipe, specialists: floors }))}`).slice(0, 16);
+  }
   return sha256Hex(`2\n${JSON.stringify(recipe)}`).slice(0, 16);
 }
 
@@ -266,9 +283,14 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
     return { ...x, ringName: ring };
   });
 
+  // 4a. recipe 4's specialists (D164): drawn from their own stream, so the rest of the pool is recipe 2's
+  const specialists: PoolSpecialist[] = [];
+  let placed: WrestlerState[] = men;
+  if (recipe === 4) ({ out: placed } = placeSpecialists(identity.seed, men, specialists));
+
   // 4b. a mixed pool's women: curated slots, drawn from their own numbered streams, then billed (D143)
   let estimates0 = book.snapshot();
-  let list = men;
+  let list = placed;
   let womenFallbacks = 0;
   if (mixed) {
     const { out: women, fallbacks } = drawWomen(identity.seed, c, men, seq, names, announcerCh.id, framing, opts.drawCap ?? MIXED.DRAW_CAP);
@@ -319,6 +341,7 @@ export function generateDraftPool(identity: RunIdentity, c: Constants, opts: Dra
     allowance,
     typicalWeeklyGain: g,
     ...(mixed ? { divisions: MIXED.DIVISIONS, reference: Object.freeze(reference) } : {}),
+    ...(recipe === 4 ? { specialists: Object.freeze(specialists.map((x) => Object.freeze(x))) } : {}),
   };
   // How many of a mixed pool's women the closest-miss fallback placed: a record for the harness, outside the print.
   const record = mixed ? { womenFallbacks } : {};
@@ -339,6 +362,30 @@ function veteranState(v: { ch: Character; age: number; entryAge: number; derived
     refusalPrecedent: 0, status: 'prospect' as const, suspendedWeeksLeft: 0, pendingRetirement: false, pendingDeparture: false, weeksUnbooked: 0,
     careerMatches: ff.careerMatches, lifetimeAppearances: ff.careerMatches, recentNights: [5, 5, 5, 5],
   };
+}
+
+/**
+ * Recipe 4's specialists (D164 step 3), from their own stream ("draft_specialists"), so the seed alone fixes them and no
+ * game stream moves: 0, 1 or 2 by DRAFT_SPECIALISTS.CHANCES; each in a skill drawn evenly, chosen among the TOP
+ * candidates at it who aren't specialists already, at A− or (A_CHANCE) A. Placed after the fast-forward and before the
+ * tiers, so card rank prices him and the warm-up's Star Power follows.
+ */
+function placeSpecialists(seed: number, men: readonly WrestlerState[], into: PoolSpecialist[]): { out: WrestlerState[] } {
+  const r = new RngStream(seedIndexedStream(seed, 'draft_specialists', 0));
+  const u = r.nextFloat();
+  const [p0, p1] = DRAFT_SPECIALISTS.CHANCES;
+  const n = u < p0! ? 0 : u < p0! + p1! ? 1 : 2;
+  const out = [...men];
+  for (let k = 0; k < n; k++) {
+    const skill = SPECIALIST_SKILLS[Math.min(SPECIALIST_SKILLS.length - 1, Math.floor(r.nextFloat() * SPECIALIST_SKILLS.length))]!;
+    const taken = new Set(into.map((x) => x.id));
+    const top = out.filter((x) => !taken.has(x.id)).sort((a, b) => b.grades[skill].value - a.grades[skill].value || (a.id < b.id ? -1 : 1)).slice(0, DRAFT_SPECIALISTS.TOP);
+    const who = top[Math.min(top.length - 1, Math.floor(r.nextFloat() * top.length))]!;
+    const value = r.nextFloat() < DRAFT_SPECIALISTS.A_CHANCE ? SPECIALIST.A : SPECIALIST.A_MINUS;
+    out[out.indexOf(who)] = makeSpecialist(who, skill, value);
+    into.push({ id: who.id, skill, value });
+  }
+  return { out };
 }
 
 /** Every other candidate by card rank within each side, faces and heels alternating, `n` in all (D143's reference). */

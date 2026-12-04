@@ -3486,3 +3486,45 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - the booker gives the promo to a face who talks far better, and to the heel when they're close;
   - the save test expects older saves to rebuild;
   - browser check 82: the loop card names each promo's speaker and Talk grade.
+
+**I195. Specialists (D164 step 3).**
+
+- *The designer chose* (2026-12-04): Road's specialist is a great talker; he is lifted from Road's own roster; the sandbox's specialists are lifted from its pool's candidates.
+- *A specialist* (`gen/specialist.ts`, `makeSpecialist`):
+  - his dominant skill is set to A− (83) or A (89), with its floor at the grade and its ceiling at least 2 above;
+  - his other two skills are held to C+ (58) at most, their own ceilings kept;
+  - Face and Heel, his crowd reads, are his own.
+- *Why the floor sits at the grade, not a few points under it.* The floor's push is soft: `K_FLOOR` is 0.2 a week per point under it. Much weaker opponents pull a grade down by up to about 0.4 a week on a full week of nights. So the grade settles about 2 points under its floor. With the floor at 80, the first trace dropped an 83 Talk to 78.9 by week 20, and the harness's Talk spells had a median of 2 weeks. With the floor at the grade, an A− specialist settles near 81, inside the A range. The development formula is unchanged.
+- *Road to December, opening 2* (`authorRoadSpecialist`, `ROAD_OPENING`):
+  - at the takeover, the roster's best talker becomes Talk A−. He is never the champion, and never the biggest draw (the star whose contract is the pay question under personal deals);
+  - his Star Power is raised to the roster's second-best, so the star stays the top;
+  - he is authored before the deals, so the office prices him as the proven name he is;
+  - the scenario records `opening: 2` and his id. A save without an opening is opening 1, and a rebuild passes the save's own opening, so its decisions replay on the roster they were made on.
+- *The sandbox, recipe 4* (`DRAFT_POOL_VERSION` 4):
+  - recipe 2's pool with 0, 1 or 2 specialists (chances 25%, 50% and 25%), drawn from their own stream (`draft_specialists`), so the seed alone fixes them and every other candidate is recipe 2's;
+  - each specialist's skill is Ring, Talk or Look with equal chances. He is one of the six best candidates at that skill, at A− or (30%) A;
+  - he is placed before the tiers and the warm-up, so card rank sets his charge and his Star Power;
+  - the fingerprint is version 2's with the specialists and their floors. Saved drafts keep their recipe, and a version-1 draft still rebuilds recipe 2's pool. The mixed recipe (3) is unchanged.
+- *The stock world is unchanged.* Engine 0.27.0. No started run changes, so 0.26.0's saves load as they are.
+- *Measured* (`sim talent`, 24 seeds, 5 years):
+  - **Opening rosters:**
+    - Road opens with one A-range grade in every run (Talk 83);
+    - the sandbox's whole pool has 25 specialists (7 Ring, 10 Talk, 8 Look), and 19 of 24 pools have at least one;
+    - the booker's draft takes 24 of them;
+    - the stock world still opens with none.
+  - **How long they stay elite** (sandbox, booker's draft):
+    - Talk spells have a median of 180 weeks, and all 10 last a year or more;
+    - Ring spells have a median of 52 weeks, as aging wears the Ring ceiling and the floor that follows it;
+    - at the end of year 1, 23 A-range grades remain of the 24 drafted; 14 remain at years 3 and 5, after departures and retirements.
+  - **The *Ready when* targets:** most starts open with zero to two A-range grades and some with none, and a specialist stays elite through a meaningful stretch of his prime.
+  - **The pay harness** (40 seeds × 5 years, the sandbox on recipe 4): every gate passes. Growth from worth at signing reads 1.89× (34 runs).
+- *The booker's bout forecast on Road:* main events ran 0.120★ over their forecast mid, against 0.102★ on opening 1. Main events without the specialist moved to 0.123★, and his own bouts read 0.129★. The rise comes from the new opening playing out differently, not from a miss on the great talker. The test holds main events to 0.15★, and every other group still to 0.12★.
+- *Tests:*
+  - `makeSpecialist`'s grades;
+  - recipe 4's count, grades, floors, print and its sameness to recipe 2 elsewhere;
+  - Road's opening 2 against opening 1 on the same seed: one great talker, never the champion or the star, his Star Power under the star's, nobody else changed;
+  - an unknown opening is refused;
+  - the draft tests pin recipe 2 where they test it;
+  - the sandbox registry test rebuilds recipe-2 and version-1 drafts;
+  - the title-clipping test moves to seed 3, whose year still has a title change;
+  - browser check 83: a new Road run opens with its great talker, and a save from before rebuilds on opening 1, without him.

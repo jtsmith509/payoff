@@ -53,7 +53,14 @@ export interface ScenarioDef {
  * How a run is set up beyond its territory (D157): `economy` is the run's pay rules, carried from the save on a rebuild,
  * Replay or Restart from the same draft, so a run never changes economy under the player. Omitted is the legacy economy.
  */
-export interface StartOptions { readonly economy?: Economy }
+export interface StartOptions {
+  readonly economy?: Economy;
+  /**
+   * Road to December's opening (D164), carried from the save on a rebuild so the run keeps its roster: a save without
+   * one opened before the specialist (opening 1). Omitted on a new run: the latest.
+   */
+  readonly opening?: number;
+}
 
 /** The identity a run is set up with on this build. */
 export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
@@ -72,7 +79,7 @@ export const ROAD: ScenarioDef = {
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
   guide: true,
-  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, opts?.economy ? { economy: opts.economy } : {}),
+  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeRoadToDecember,
@@ -106,9 +113,10 @@ export const SANDBOX: ScenarioDef = {
   drafts: true,
   start(seed, c, saved, opts) {
     const d = saved?.drafted;
-    // The saved recipe is generated, not the latest (D143): a mixed run (3) rebuilds its own pool; versions 1 and 2
-    // both draft from recipe 2's pool, a version 1 draft checked by its candidates-only print.
-    const recipe = d && isDraftRecipe(d.poolVersion) ? d.poolVersion : DRAFT_POOL_VERSION;
+    // The saved recipe is generated, not the latest (D143): a mixed run (3) rebuilds its own pool, a run with
+    // specialists (4) its own; versions 1 and 2 both draft from recipe 2's pool, a version 1 draft checked by its
+    // candidates-only print.
+    const recipe = !d ? DRAFT_POOL_VERSION : d.poolVersion === 1 ? 2 : isDraftRecipe(d.poolVersion) ? d.poolVersion : DRAFT_POOL_VERSION;
     const pool = generateDraftPool(runIdentity(seed, c), c, { recipe });
     // A rebuild must start from the run's own draft: without it, the roster can't be known, and Booker's picks would be a guess (Codex R9).
     if (saved && !d) throw new Error('its draft isn\'t recorded, so the roster it started with can\'t be rebuilt');

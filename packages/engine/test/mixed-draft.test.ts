@@ -88,7 +88,7 @@ describe('the mixed pool (recipe 3)', () => {
     expect(canonical([0.30000000000000004])).toEqual(canonical([0.3]));
   });
   it('leaves recipe 2 as it was: no divisions anywhere', () => {
-    const p2 = generateDraftPool(id(1), c);
+    const p2 = generateDraftPool(id(1), c, { recipe: 2 });
     expect(p2.version).toBe(2);
     expect(p2.divisions).toBeUndefined();
     expect(p2.characters.every((ch) => ch.division === undefined)).toBe(true);
