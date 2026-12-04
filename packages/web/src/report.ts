@@ -7,7 +7,7 @@ import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
 import { titleLine } from './title';
 
 export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
-export interface NightLine { day: string; town: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
+export interface NightLine { day: string; town: string; /** The town's ID (D162; absent in older saves), beside its name as it was that night. */ townId?: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
   budget: { production: number; promotion: number; /** The week changed a committed budget (D127 G4); the figures are the new totals. */ adjusted?: boolean } | null; folded: boolean;
@@ -124,7 +124,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     const show = r.events.find((e) => e.type === 'show' && e.day === n.day);
     const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
     return {
-      day: n.day, town: townIn(after, n.townId), kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate,
+      day: n.day, town: townIn(after, n.townId), townId: n.townId, kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate,
       matches: results.map((e) => matchLine(after, e, seed)),
     };
   });

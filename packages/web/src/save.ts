@@ -10,6 +10,7 @@ import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff
 import type { WeekReport } from './report';
 import { packReports, payrollOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
+import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
 
 /** An unsubmitted edit of one decision, bound to the week it belongs to (I114). */
 export interface Draft { key: string; week: number; value: unknown }
@@ -41,7 +42,11 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   /** Each wrestler's bouts on this run's cards, by ID, counted as weeks commit (D137; Codex R11): what the office has seen of him. */
   seen?: Record<string, number>;
   /** The week whose results screen is still to be read (D140): set when a week is run by hand, cleared by Continue. */
-  resultsDue?: number }
+  resultsDue?: number;
+  /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
+  stars?: StarBook;
+  /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
+  run?: RunRecord }
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
@@ -86,6 +91,7 @@ function checkReport(r: unknown, k: number): void {
   if (!isArr(r.nights) || !isArr(r.cancelled) || !isArr(r.items) || !isArr(r.feudsEnded ?? [])) throw bad('lists');
   for (const n of r.nights) {
     if (!isObj(n) || !isStr(n.day) || !isStr(n.town) || !isNum(n.attendance) || !isNum(n.capacity) || !isNum(n.gate) || !isArr(n.matches)) throw bad('a show night');
+    if (n.townId !== undefined && !isStr(n.townId)) throw bad('a show night\'s town');
     for (const m of n.matches) {
       if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
       if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');
@@ -225,6 +231,8 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       // Only a year the save has closed can have been read (Codex R9).
       ...(isInt(raw.lastReviewedYear) && validReviews(raw.reviews) && (raw.reviews as YearReview[]).some((x) => x.year === raw.lastReviewedYear) ? { lastReviewedYear: raw.lastReviewedYear } : {}),
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
+      ...(validStarBook(raw.stars) ? { stars: raw.stars } : {}),
+      ...(validRunRecord(raw.run) ? { run: raw.run } : {}),
       ...(dropped.answers || dropped.draft || dropped.build || dropped.edit ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {

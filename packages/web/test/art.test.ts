@@ -65,9 +65,10 @@ describe('the print objects', () => {
 });
 
 describe('an archived week', () => {
-  it('drops the wrestlers\' IDs with the other per-bout details', () => {
+  it('keeps the wrestlers\' IDs (D162), dropping the card\'s match ID and the other per-bout details', () => {
     const rep = { week: 1, label: 'w', nights: [{ day: 'Sat', town: 'T', kind: 'big', attendance: 1, capacity: 2, gate: 3, matches: [{ id: 'M1', slot: 'main', a: 'A', b: 'B', winner: 'A', finish: 'clean', minutes: 10, blowoff: false, critic: 3, official: 3, broken: false, ids: ['a', 'b'] }] }], cancelled: [], cashBefore: 0, cashAfter: 0, budget: null, folded: false, items: [], feudsEnded: [] } as unknown as WeekReport;
-    expect(archiveWeek(rep).nights[0]!.matches[0]).not.toHaveProperty('ids');
+    expect(archiveWeek(rep).nights[0]!.matches[0]).toMatchObject({ ids: ['a', 'b'] });
+    expect(archiveWeek(rep).nights[0]!.matches[0]).not.toHaveProperty('id');
   });
 });
 

@@ -3660,3 +3660,18 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Not yet:*
   - the booker's read worded by style;
   - repeat-date novelty, which waits for a world where attractions come back.
+
+**I200. The record book's facts (D162 part 1).**
+
+- *What's kept.* The facts under the Records page are now written at the weekly commit, beside the report and the year's facts, in `packages/web/src/records.ts`. Previewing a card, stepping through a decision or reopening a save adds nothing.
+  - **Occurrence keys:** a bout's key is its week, its night and its place on that night's card (`week.day.place`); with the run's ID in front it names the bout across runs. A loop card's match ID repeats night after night; no two keys do. The key reads the same from a full report, an archived one, a packed one and a reloaded save. A cancelled show has no bouts.
+  - **IDs in the archive:** an archived week now keeps each bout's wrestler IDs and each night's town ID (it used to drop the IDs). Packed weeks carry them too; a week packed before this version still reads, without them.
+  - **Star Power peaks:** one per wrestler per season (the calendar year of the checkpoint). The roster is sampled at the takeover or the end of the draft, then after each committed week. A peak moves only on a higher rounded score, so a tie keeps the earlier week and sampling the same checkpoint twice changes nothing. A wrestler's peak stays after he leaves; a folded promotion adds nothing. The book says the checkpoint it started from (`since`).
+  - **The run record:** a versioned record in the save: a random run ID (not drawn from any game stream), scenario, seed, Road's opening or the draft's pool version and fingerprint, difficulty, engine version and pay rules, constants and ruleset with a custom flag, the record rules' version (1), the first and last committed weeks, and its origin. Renaming, moving or exporting a save keeps the ID; a new game on the same seed is a new run.
+- *Older saves.* A save from before this version gets a record when it's opened: origin `older_save`, its weeks from its reports, and Star Power sampled from that checkpoint. A save rebuilt by replaying its log keeps its run ID, is marked with the version it came from, and takes its weeks and Star Power from the replay. A damaged record or book is dropped on load, not trusted.
+- *No simulation change.* Page and save work only; the engine, the constants and every simulated result are unchanged.
+- *Tests:*
+  - `test/records.test.ts`: keys unique across repeat loop bouts and stable through archive, pack, compaction and save text; IDs and towns kept, old packed weeks still read; a cancelled show; Star Power sampling, ties, a leaver, a new season, a folded promotion, validation; the run record's fields, a new ID per new game, the save round trip;
+  - `test/art.test.ts`: an archived week keeps the bout IDs and drops only the card's own fields;
+  - browser check 88: a run keeps its record, weeks, Star Power and each bout's IDs and night's town through a reload; an older save starts its record where it's opened; a new game on the same territory is a new run.
+- *Next:* part 2, the Records section in the Books, after Book a Feud and the cards (D161).

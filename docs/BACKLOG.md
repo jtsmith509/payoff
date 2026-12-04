@@ -317,7 +317,7 @@ Book a Feud opens on the roster: pick either wrestler, compare opponents the way
 Click a name to open its card; close it to return exactly where you were. A wrestler's card reads like a program over the office file; the promotion, the circuit and each of the five buildings share the same frame. Planned in `docs/PROFILES-PLAN.md`: the wrestler card with Book a Feud (item 40), the world cards second. Item 36's next venue art and item 38's style meet the circuit and venue cards.
 
 ## 42. Records: the promotion's record book (raised 2026-12-04, D162)
-A Records section in the Books with This Season and All Time: Best Matches, Biggest Crowds and Peak Star Power, five each, every entry opening what's behind it. Planned in `docs/RECORDS-PLAN.md`: the facts are kept from right after the salary fixes, the page comes after items 40 and 41. A first slice of items 32 and 35; its run record is what item 37's start record and any later comparison of runs build on.
+A Records section in the Books with This Season and All Time: Best Matches, Biggest Crowds and Peak Star Power, five each, every entry opening what's behind it. Planned in `docs/RECORDS-PLAN.md`: the facts are kept now (I200), and the page comes after items 40 and 41. A first slice of items 32 and 35; its run record is what item 37's start record and any later comparison of runs build on.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 

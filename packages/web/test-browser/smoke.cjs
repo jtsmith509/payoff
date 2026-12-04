@@ -4977,6 +4977,57 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 88. The record book's facts (D162 part 1): a new run carries its run record and the opening roster's Star Power; a
+  // played week adds its weeks and a checkpoint, and its bouts keep their wrestlers and its nights their towns; a reload
+  // keeps the run's ID, and a new game on the same seed is a new run. An older save without them starts tracking where
+  // it's opened.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const s0 = await saved(page);
+    await playTo(page, 41);
+    const s1 = await saved(page);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    const s2 = await saved(page);
+    const roster0 = s0.world.promotion.roster.length, season0 = Object.values(s0.stars?.seasons ?? {})[0] ?? {};
+    const rep = s1.reports.at(-1);
+    check(/^[0-9a-f]{32}$/.test(s0.run?.id ?? '') && s0.run.origin === 'new' && s0.run.seed === 24 && s0.run.opening === 3 && s0.run.first === null
+      && s0.stars?.since === s0.world.week && Object.keys(season0).length === roster0
+      && s1.run.id === s0.run.id && s1.run.first === 40 && s1.run.last === 40 && Object.values(s1.stars.seasons)[0][s0.scenario.attraction]?.sp > 0
+      && rep.nights.every((n) => typeof n.townId === 'string' && n.matches.every((m) => m.ids?.length === 2)) && s2.run.id === s0.run.id && errors.length === 0,
+      `a run keeps its record: its ID and start, its weeks, the roster's Star Power at each checkpoint, and each bout's wrestlers and night's town (${JSON.stringify({ run: s1.run, since: s1.stars?.since })})`);
+    // an older save: no run record, no Star Power book
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); delete s.run; delete s.stars; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    await playTo(page, 42);
+    const s3 = await saved(page);
+    check(s3.run?.origin === 'older_save' && s3.run.id !== s0.run.id && s3.run.first === 40 && s3.run.last === 41 && s3.stars?.since === 40 && errors.length === 0,
+      `an older save starts its record where it's opened: its weeks from its reports, Star Power from that checkpoint (${JSON.stringify({ run: s3.run, since: s3.stars?.since })})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const a = (await saved(page)).run.id;
+    await page.click('#to-menu');
+    await page.click('#new-game');
+    await page.evaluate(() => { document.querySelector('#advanced').open = true; });
+    await page.fill('#seed', '24');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-replace');
+    await page.click('#confirm-replace');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const b = (await saved(page)).run.id;
+    check(a !== b && /^[0-9a-f]{32}$/.test(b), 'a new game on the same territory is a new run');
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

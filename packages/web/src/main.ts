@@ -22,6 +22,7 @@ import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, dro
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
+import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
@@ -743,14 +744,30 @@ const infoOf = (raw: unknown): SaveInfo => saveInfo(raw, SAVE_ID, (w) => calenda
 const whenText = (i: { year: number | null; week: number | null }): string | null => (i.week === null ? null : `${i.year !== null && i.year > 1 ? `Year ${i.year} · ` : ''}Week ${i.week}`);
 /** The same for a file name: "week-40", "year-2-week-3". */
 const whenFile = (i: { year: number | null; week: number | null }): string => `${i.year !== null && i.year > 1 ? `year-${i.year}-` : ''}week-${i.week ?? 0}`;
+/** A run's record as it starts (D162): the world it opened on, its scenario, opening or draft, and difficulty. */
+function runRecordOf(g: Pick<Save, 'world' | 'scenario' | 'drafted' | 'difficulty'>, origin: RunRecord['origin'], engine: string = ENGINE_VERSION): RunRecord {
+  const road = g.scenario.id === ROAD.id;
+  return startRun({ world: g.world, scenarioId: g.scenario.id, ...(road ? { opening: g.scenario.opening ?? 1 } : {}), drafted: g.drafted, difficulty: g.difficulty ?? 'standard', engine, pinnedConstants: CONSTANTS_HASH, origin });
+}
+/**
+ * The record book's facts on a save made before they were kept (D162): the run record begins now, its weeks from the
+ * reports the save has, and Star Power tracking starts at this checkpoint (the boards say since when).
+ */
+function withRecords<T extends Save>(g: T): T {
+  if (g.run && g.stars) return g;
+  const run = g.run ?? (() => { const r = runRecordOf(g, 'older_save', g.engine); return g.reports.length ? { ...r, first: g.reports[0]!.week, last: g.reports.at(-1)!.week } : r; })();
+  return { ...g, run, stars: g.stars ?? sampleStars(undefined, g.world, g.world.week) };
+}
 /** A parsed save, ready to resume: as it is, or rebuilt by replaying its log if an older version made it (D132 K1). */
 function loadParsed(parsed: unknown): (Save & { dropped?: Dropped }) | string {
   // A mixed save outside the development setup isn't loaded by any path (D144).
   const status = infoOf(parsed);
   if (status.status === 'dev' || status.status === 'redraft') return status.reason!;
   const s = checkSave(parsed, SAVE_ID);
-  if (typeof s !== 'string') return s;
-  return status.status === 'rebuild' ? rebuildSave(parsed as Record<string, unknown>) : s;
+  if (typeof s !== 'string') return withRecords(s);
+  if (status.status !== 'rebuild') return s;
+  const r = rebuildSave(parsed as Record<string, unknown>);
+  return typeof r === 'string' ? r : withRecords(r);
 }
 /**
  * The plans and scripts in force for the week about to commit, for its log entry, each only when it differs from the
@@ -797,6 +814,11 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
     game = { v: 2, engine: ENGINE_VERSION, difficulty, log: [], ...(drafted ? { drafted } : {}), ...(plans.length ? { plans } : {}), ...(scripts.length ? { scripts } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+    // The record book's facts come from the rebuilt history (D162): the run keeps its ID and is marked rebuilt, and
+    // its weeks and Star Power peaks are recorded again as the replay commits each week.
+    const oldRun = validRunRecord(raw.run) ? raw.run : null;
+    game.run = { ...(oldRun ?? runRecordOf(game, 'older_save', String(raw.engine ?? 'an older version'))), first: null, last: null, rebuilt: String(raw.engine ?? 'an older version') };
+    game.stars = sampleStars(undefined, world, world.week);
     let fallbacks = 0;
     for (const entry of [...log].sort((x, y) => x.week - y.week)) {
       if (game.verdict || entry.week !== game.world.week + 1) break;
@@ -995,6 +1017,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null): voi
       }
       drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
+      // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
+      game.run = runRecordOf(game, 'new');
+      game.stars = sampleStars(undefined, world, world.week);
       savedWeek = null;
       otherTab = false;
       lastWritten = old;
@@ -1354,6 +1379,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     delete g.year;
   }
   g.world = result.world;
+  // The record book's facts at the same post-week checkpoint (D162): the roster's Star Power, and the run's weeks.
+  g.stars = sampleStars(g.stars, result.world, result.world.week);
+  if (g.run) g.run = runWeek(g.run, rep.week);
   g.answers = {};
   g.answersWeek = result.world.week + 1;
   g.draft = null;
