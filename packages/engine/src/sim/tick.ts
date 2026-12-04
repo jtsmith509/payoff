@@ -46,6 +46,7 @@ import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, ti
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { attractionDone, attractionOpen, attractionWorked } from './attraction';
+import { bookerBroadcast, broadcastProblems, freezeTv, makeEpisode, nextRecognition, onAir, pilotEpisodes, RENEW_BAR, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
 export const HISTORY_WEEKS = 8;
@@ -217,6 +218,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
 
   // ---- start of week ---------------------------------------------------------
   emit('week_start', null, [], { calendar: cal });
+  // Television (D166): the station's offer comes at the start of its week.
+  const tv0 = world.tv;
+  if (tv0 && cal.week === tv0.offered) {
+    emit('tv_offer', null, [promo0.staff.owner.id], { station: tv0.station.name, callSign: tv0.station.callSign, reach: tv0.station.reach, from: tv0.from, review: tv0.review, decide: tv0.decide, until: tv0.until, production: tv0.production, pilotFee: tv0.pilotFee, fee: tv0.fee });
+  }
   for (const id of roster) {
     const x = w(id);
     if (x.pendingRetirement) {
@@ -833,7 +839,21 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
+    ...(tv0 ? { tv: freezeTv(tv0, cal.week) } : {}),
   });
+
+  // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
+  let broadcast: { pick: BroadcastPick; pickedBy: 'owner' | 'booker' } | null = null;
+  if (tv0 && onAir(tv0, cal.week)) {
+    const chosen = hooks.chooseBroadcast?.({ constants: c, calendar: cal, card: cards.loop, frozen, tv: tv0 }) ?? null;
+    if (chosen) {
+      const problems = broadcastProblems(chosen, cards.loop);
+      if (problems.length) throw new DecisionRejected('owner', 'broadcast', `tick: the station can't feature that: ${problems[0]}`);
+    }
+    broadcast = chosen ? { pick: chosen, pickedBy: 'owner' } : { pick: bookerBroadcast(cards.loop, frozen), pickedBy: 'booker' };
+  }
+  let tapedAt: { day: Weekday; townId: string } | null = null;
+  let taped: { wrestlers: readonly [string, string]; outcome: MatchOutcome } | null = null;
 
   // The announcer's estimates of grades (§1.6), for his call/sell decisions.
   const annId = promo0.staff.announcer.id;
@@ -893,6 +913,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const locked = night.card === 'loop' ? cards.loop : cards.big!;
     const cardNight = cardNights.get(locked.id) ?? 0; // this card's night index this week, 0-based
     cardNights.set(locked.id, cardNight + 1);
+    if (broadcast && locked === cards.loop && cardNight === 0) tapedAt = { day: night.day, townId: town.id };
     const tonight = effectiveCard(locked, night);
     const card = tonight.map((x) => x.match);
     const labels = card.map((_, i) => positionLabel(i, card.length));
@@ -983,6 +1004,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       if (outcome.offenders && outcome.offenders.length > 0) incidents.push({ match: m, offenders: outcome.offenders });
       validateOutcome(m, outcome);
+      if (broadcast && locked === cards.loop && cardNight === 0 && m.id === broadcast.pick.matchId) taped = { wrestlers: m.wrestlers, outcome };
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
       if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
       starsTonight[i] = outcome.starsRaw;
@@ -1275,6 +1297,39 @@ export function tick(world: World, ctx: TickContext): TickResult {
   post('overhead', cents(-overhead(promo0.staff.owner.grades.financialMgmt, c)), null, null);
   for (const p of refusalPayoffs) post('refusal_payoff', cents(-p.cost), null, null, p.id);
   for (const m of makeItRightCosts) post('make_it_right', cents(-m.cost), null, m.townId);
+  // Television (D166): the episode as it aired, its money, recognition, and the station's review and renewal.
+  let tvNext: Television | undefined = tv0;
+  if (tv0) {
+    let episode: Episode | null = null;
+    if (broadcast) {
+      const at = tapedAt ?? (() => { const n = weekNights(cal).find((x) => x.card === 'loop')!; return { day: n.day, townId: world.towns[n.townIndex]!.id }; })();
+      episode = makeEpisode({ week: cal.week, day: at.day, townId: at.townId, pickedBy: broadcast.pickedBy, pick: broadcast.pick, taped, frozen, tv: tv0 });
+      post('tv_production', cents(-tv0.production), null, null);
+      const rights = tv0.status === 'renewed' ? tv0.fee : tv0.pilotFee;
+      if (rights > 0) post('tv_rights', cents(rights), null, null);
+      const faces = [...new Set([...(episode.bout?.wrestlers ?? []), ...(episode.interview ? [episode.interview.wrestlerId] : [])])];
+      emit('tv_episode', null, faces, { station: tv0.station.name, day: episode.day, townId: episode.townId, pickedBy: episode.pickedBy, bout: episode.bout, interview: episode.interview, audience: episode.audience, production: tv0.production, rights: tv0.status === 'renewed' ? tv0.fee : tv0.pilotFee });
+    }
+    const episodes = episode ? [...tv0.episodes, episode] : [...tv0.episodes];
+    let status = tv0.status;
+    const reviews: StationReview[] = [...tv0.reviews];
+    const judge = (kind: StationReview['kind']) => {
+      const s = stationScore(pilotEpisodes({ ...tv0, episodes }));
+      const r: StationReview = { week: cal.week, kind, episodes: s.episodes, score: s.score, early: s.early, late: s.late, bar: RENEW_BAR, ok: s.score >= RENEW_BAR };
+      reviews.push(r);
+      return r;
+    };
+    if (cal.week === tv0.review && tv0.status === 'pilot') {
+      const r = judge('review');
+      emit('tv_review', null, [promo0.staff.owner.id], { station: tv0.station.name, ...r });
+    }
+    if (cal.week === tv0.decide && tv0.status === 'pilot') {
+      const r = judge('renewal');
+      status = r.ok ? 'renewed' : 'passed';
+      emit('tv_renewal', null, [promo0.staff.owner.id], { station: tv0.station.name, ...r, renewed: r.ok, until: r.ok ? tv0.until : null, fee: r.ok ? tv0.fee : 0 });
+    }
+    tvNext = deepFreeze({ ...tv0, status, episodes, reviews, recognition: cal.week >= tv0.from ? nextRecognition(tv0, episode) : tv0.recognition });
+  }
   emit('week_settled', null, [], { openingCash, closingCash: cash });
 
   const folded = cash < 0;
@@ -1481,6 +1536,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     contacts: contacts === world.contacts ? world.contacts : deepFreeze(contacts),
     inbox: Object.freeze([...world.inbox.filter((it) => it.deliveredWeek > cal.week - INBOX_WEEKS || pendingNext.some((p) => p.incident === it.incident)), ...newItems].sort(byDelivery)),
     pendingRecoveries: Object.freeze(pendingNext.map((p) => Object.freeze(p))),
+    ...(tvNext ? { tv: tvNext } : {}),
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };

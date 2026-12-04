@@ -57,7 +57,12 @@ export type EventType =
   /** He comes back from being away (D150). */
   | 'returned'
   /** A wrestler signs a deal: on hiring, or a renewal (D156); economy-1 worlds only. */
-  | 'deal';
+  | 'deal'
+  /** A television deal (D166): the station's offer, an episode, its halfway review, and its renewal or pass. */
+  | 'tv_offer'
+  | 'tv_episode'
+  | 'tv_review'
+  | 'tv_renewal';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */
@@ -93,7 +98,10 @@ export type LedgerAccount =
   | 'event_budget'
   | 'overhead'
   | 'refusal_payoff'
-  | 'make_it_right';
+  | 'make_it_right'
+  /** A television deal (D166): the office's production expense, and the station's rights fee once renewed. */
+  | 'tv_production'
+  | 'tv_rights';
 
 /**
  * One cash movement, in cents: positive in, negative out. The ledger balances
