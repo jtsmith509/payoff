@@ -3124,7 +3124,7 @@ function goalsPanel(): HTMLElement {
   if (champRun()) return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'champion-goals' },
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Crown the first champion (week ${wkNo(FIRST_CHAMPION.crownWeek)}'s show, once the belt is announced)`)),
-      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(FIRST_CHAMPION.defenseWeek)}: a title match rated ${FIRST_CHAMPION.defenseStars}★ or better (official), before ${Math.round(100 * FIRST_CHAMPION.houseShare)}% of the house`)),
+      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(FIRST_CHAMPION.defenseWeek)}: a title match rated ${FIRST_CHAMPION.defenseStars}★ or better (official)`)),
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals' },

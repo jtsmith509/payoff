@@ -93,13 +93,13 @@ export const ROAD: ScenarioDef = {
  */
 export const FIRST: ScenarioDef = {
   id: FIRST_CHAMPION.id, title: FIRST_CHAMPION.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April to June, year one',
-  description: 'Take over a territory in April that sells tickets but has never had a champion. Announce a belt at the April Saturday, crown its first champion in May, and find out in June whether the crowd will pay to see the first defense.',
+  description: 'Take over a territory in April that sells tickets but has never had a champion. Announce a belt at the April Saturday, crown its first champion in May, and in June put it on the line in a first defense worth the name.',
   pitch: 'Found a championship and crown its first champion.',
-  challenge: 'Announce the belt. Crown a champion. Draw for the first defense.',
+  challenge: 'Announce the belt. Crown a champion. Deliver the first defense.',
   startLabel: `Start ${FIRST_CHAMPION.title}`,
   victory: [
     'Crown the first champion. A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.',
-    `On the June Saturday (week ${FIRST_CHAMPION.defenseWeek}), put the title on the line in a match rated ${FIRST_CHAMPION.defenseStars}★ or better, before ${Math.round(100 * FIRST_CHAMPION.houseShare)}% of the house. A new champion that night counts, if the match delivers.`,
+    `On the June Saturday (week ${FIRST_CHAMPION.defenseWeek}), put the title on the line in a match rated ${FIRST_CHAMPION.defenseStars}★ or better. A new champion that night counts, if the match delivers.`,
     'End with more cash than you started with.',
   ],
   goals: 'verdict',

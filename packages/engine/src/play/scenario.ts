@@ -262,8 +262,9 @@ export const FIRST_CHAMPION = {
   crownWeek: 21,
   defenseWeek: 25,
   endWeek: 25,
+  /** The first defense's bar (D168 step 4): a title match rated this or better, official. The harness (`sim champion`) found
+   *  Harbor City's hall sold out on nearly every defense night, so the house isn't judged; the finale shows it. */
   defenseStars: 3,
-  houseShare: 0.85,
   /** The belt's name as the office proposes it. */
   name: 'Heavyweight Championship',
 } as const;
@@ -298,12 +299,12 @@ export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWe
   const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const share = capacity > 0 ? attendance / capacity : 0;
-  const starsOk = stars !== null && stars >= FIRST_CHAMPION.defenseStars, houseOk = capacity > 0 && share >= FIRST_CHAMPION.houseShare;
+  const starsOk = stars !== null && stars >= FIRST_CHAMPION.defenseStars;
   const cash = world.promotion?.cash ?? 0;
   const goals: GoalResult[] = [
     { id: 'crowned', label: 'Crown the first champion', met: !!first, detail: first ? `${name(first.holder)} won it in week ${calendarWeek(first.won).weekOfYear}` : title ? `the ${title.name} is still vacant` : 'no championship was commissioned' },
     {
-      id: 'defense', label: `A title match on the third Saturday rated ${FIRST_CHAMPION.defenseStars}★ or better, before ${Math.round(100 * FIRST_CHAMPION.houseShare)}% of the house`, met: !!bout && starsOk && houseOk,
+      id: 'defense', label: `A title match on the third Saturday rated ${FIRST_CHAMPION.defenseStars}★ or better`, met: !!bout && starsOk,
       detail: !bout ? 'no champion defended the title on the third Saturday'
         : `${stars === null ? 'unrated' : `${stars}★`}, ${show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round(100 * share)}%)` : 'the show did not run'}`,
     },
