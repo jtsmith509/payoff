@@ -5,7 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { criticStars, matchLine, nameIn, ownsMail, weekReport } from '../src/report';
+import { criticStars, matchLine, nameIn, ownsMail, recoverTv, weekReport, type WeekReport } from '../src/report';
+import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
+import { checkSave, saveText, type Save } from '../src/save';
+import { CHANNEL_SIX } from '@payoff/engine';
 
 const C = loadPinnedConstants();
 const { world: start } = startRoadToDecember({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
@@ -106,3 +109,58 @@ describe('Channel 6 in the week report (D172)', () => {
     expect(aired).toEqual(Array.from({ length: 13 }, (_, k) => 14 + k));
   });
 });
+
+describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
+  // Seed 2 to week 25: eleven episodes aired (weeks 14-24), the three oldest of them archived by a long save.
+  const start = startChannelSix({ seed: 2, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
+  const scenario = start.scenario;
+  let world = start.world;
+  const reports: WeekReport[] = [];
+  while (world.week < 24) { const r = play(world); reports.push(weekReport(world, r)); world = r.world; }
+  const money = (rs: readonly WeekReport[]) => rs.filter((r) => r.tv?.episode).reduce((a, r) => ({ n: a.n + 1, net: a.net + r.tv!.episode!.rights - r.tv!.episode!.production }), { n: 0, net: 0 });
+  const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [CHANNEL_SIX.id as string] };
+  const saveOf = (rs: WeekReport[]): Save => ({ v: 2, engine: ENGINE_VERSION, world, scenario, answers: {}, answersWeek: world.week + 1, reports: rs, verdict: null, draft: null });
+
+  it('keeps every aired episode, its money and the station\'s review through packing and a reload', () => {
+    const all = money(reports);
+    expect(all.n).toBe(11);
+    expect(all.net).toBe(world.tv!.episodes.length * (world.tv!.pilotFee - world.tv!.production));
+    const packed = compactReports(reports);
+    expect(packed.filter((r) => r.archived && r.tv?.episode).length).toBeGreaterThanOrEqual(3);
+    const back = unpackReports(packReports(packed) as unknown[]) as WeekReport[];
+    expect(money(back)).toEqual(all);
+    expect(back.map((r) => r.tv)).toEqual(packed.map((r) => r.tv));
+    expect(back.find((r) => r.week === 20)?.tv?.review).toMatchObject({ kind: 'review', bar: 20.5 });
+    for (const r of back) if (r.tv) expect(tvOk(r.tv)).toBe(true);
+    const loaded = checkSave(JSON.parse(saveText(saveOf(packed))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(money(loaded.reports)).toEqual(all);
+    expect(loaded.reports.some((r) => r.tv?.episode?.recovered)).toBe(false);
+  });
+
+  it('rebuilds the episodes an older save dropped from the station\'s own record, the money exactly, marked recovered', () => {
+    const all = money(reports);
+    // As an older version saved it: archived weeks without their television.
+    const old = compactReports(reports).map((r) => { if (!r.archived) return r; const { tv: _tv, ...rest } = r; return rest as WeekReport; });
+    expect(money(old).n).toBeLessThan(11);
+    const loaded = checkSave(JSON.parse(saveText(saveOf(old))), id);
+    if (typeof loaded === 'string') throw new Error(loaded);
+    expect(money(loaded.reports)).toEqual(all);
+    const recovered = loaded.reports.filter((r) => r.tv?.episode?.recovered);
+    expect(recovered.length).toBe(11 - money(old).n);
+    for (const r of recovered) {
+      const was = reports.find((x) => x.week === r.week)!.tv!.episode!;
+      expect(r.tv!.episode).toEqual({ ...was, recovered: true });
+    }
+    // The review in week 20 comes back too; a week that kept its own is left alone.
+    expect(loaded.reports.find((r) => r.week === 20)?.tv?.review).toEqual(reports.find((r) => r.week === 20)?.tv?.review);
+    const again = [...loaded.reports];
+    expect(recoverTv(again, world)).toBe(0);
+  });
+
+  it('turns away a damaged broadcast', () => {
+    expect(tvOk({ station: 'Channel 6', episode: { day: 'Mon', town: 'Harbor City', pickedBy: 'owner', audience: 'x', production: 1, rights: 1, bout: null, interview: null } })).toBe(false);
+    expect(tvOk({ station: 'Channel 6', review: { kind: 'renewal', score: 20.48, bar: 20.5, ok: false, episodes: 13, early: 18, late: 20.48 } })).toBe(true);
+  });
+});
+

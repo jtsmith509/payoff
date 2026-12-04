@@ -5,7 +5,7 @@
  * has seen it (`lastReviewedYear`). Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type World } from '@payoff/engine';
-import { nameIn, type MatchLine, type WeekPayroll, type WeekReport } from './report';
+import { nameIn, type MatchLine, type WeekPayroll, type WeekReport, type WeekTv } from './report';
 
 /** A match worth remembering: who, the result and its official rating. */
 export interface FactMatch { week: number; a: string; b: string; winner: string | null; finish: string; official: number; blowoff: boolean }
@@ -128,6 +128,19 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const matchOk = (m: unknown) => m === null || (isObj(m) && isNum(m.week) && isStr(m.a) && isStr(m.b) && (m.winner === null || isStr(m.winner)) && isStr(m.finish) && isNum(m.official) && typeof m.blowoff === 'boolean');
 /** A week's or a year's payroll, kept only if whole. */
+/** A week's television (D166, D172), as a save stores it: the station, the episode's rundown and money, the station's judgement. */
+export function tvOk(t: unknown): t is WeekTv {
+  if (!isObj(t) || !isStr(t.station)) return false;
+  const e = t.episode, r = t.review;
+  if (e !== undefined) {
+    if (!isObj(e) || !isStr(e.day) || !isStr(e.town) || (e.pickedBy !== 'owner' && e.pickedBy !== 'booker') || !isNum(e.audience) || !isNum(e.production) || !isNum(e.rights)) return false;
+    const b = e.bout, i = e.interview;
+    if (!(b === null || (isObj(b) && isStr(b.a) && isStr(b.b) && (b.winner === null || isStr(b.winner)) && isStr(b.finish) && (b.stars === null || isNum(b.stars)) && typeof b.decisive === 'boolean'))) return false;
+    if (!(i === null || (isObj(i) && isStr(i.name) && isNum(i.talk)))) return false;
+  }
+  if (r !== undefined && !(isObj(r) && (r.kind === 'review' || r.kind === 'renewal') && ['score', 'bar', 'episodes', 'early', 'late'].every((k) => isNum(r[k])) && typeof r.ok === 'boolean')) return false;
+  return true;
+}
 export const payrollOk = (p: unknown, year = false): boolean => isObj(p) && ['guarantees', 'payoffs', 'renewed', 'countered', 'refused', 'letGo', ...(year ? ['weeks'] : [])].every((k) => isNum(p[k])) && Array.isArray(p.jumped) && p.jumped.every(isStr)
   && ['paid', 'nights', 'raised', 'counted', 'countedGuarantees', 'countedPayoffs'].every((k) => p[k] === undefined || isNum(p[k]))
   && (p.deals === undefined || (Array.isArray(p.deals) && p.deals.every((d) => isObj(d) && isStr(d.name) && isNum(d.to) && (d.from === undefined || isNum(d.from)))));
@@ -188,6 +201,8 @@ export interface PackedWeek {
   week: number; label: string; cashBefore: number; cashAfter: number; folded: boolean; budget: WeekReport['budget'];
   cancelled: string[]; feudsEnded: WeekReport['feudsEnded']; plans?: WeekReport['plans']; decisions?: WeekReport['decisions']; title?: WeekReport['title']; champ?: WeekReport['champ'];
   payroll?: WeekReport['payroll'];
+  /** The week's television (D166), kept whole: absent in weeks packed before the channel-6 review fix, which lost it. */
+  tv?: WeekTv;
   names: string[];
   /** The wrestler IDs the bouts name (D162; absent in weeks packed before it). */
   ids?: string[];
@@ -214,7 +229,7 @@ export function packWeek(r: WeekReport): PackedWeek {
   });
   return {
     packed: 1, week: r.week, label: r.label, cashBefore: r.cashBefore, cashAfter: r.cashAfter, folded: r.folded, budget: r.budget, cancelled: r.cancelled,
-    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), ...(r.payroll ? { payroll: r.payroll } : {}), names, ...(ids.length ? { ids } : {}), nights,
+    feudsEnded: r.feudsEnded, ...(r.plans ? { plans: r.plans } : {}), ...(r.decisions ? { decisions: r.decisions } : {}), ...(r.title ? { title: r.title } : {}), ...(r.champ ? { champ: r.champ } : {}), ...(r.payroll ? { payroll: r.payroll } : {}), ...(r.tv ? { tv: r.tv } : {}), names, ...(ids.length ? { ids } : {}), nights,
   };
 }
 export function unpackWeek(p: PackedWeek): ArchivedWeek {
@@ -222,7 +237,7 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
   const id = (k: number) => { const n = p.ids?.[k]; if (n === undefined) throw new Error('a packed week names a wrestler it doesn\'t list'); return n; };
   return {
     week: p.week, label: p.label, cashBefore: p.cashBefore, cashAfter: p.cashAfter, folded: p.folded, budget: p.budget, cancelled: p.cancelled, items: [],
-    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), archived: true,
+    feudsEnded: p.feudsEnded, ...(p.plans ? { plans: p.plans } : {}), ...(p.decisions ? { decisions: p.decisions } : {}), ...(p.title ? { title: p.title } : {}), ...(p.champ ? { champ: p.champ } : {}), ...(p.payroll ? { payroll: p.payroll } : {}), ...(p.tv ? { tv: p.tv } : {}), archived: true,
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId]) => ({
       day, town, ...(townId !== undefined ? { townId } : {}), kind, attendance, capacity, gate,
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib]) => ({

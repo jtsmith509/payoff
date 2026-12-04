@@ -43,6 +43,8 @@ export interface WeekTv {
     bout: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
     interview: { name: string; talk: number } | null;
     audience: number; production: number; rights: number;
+    /** Rebuilt from the station's own record of the deal, for a week an older save archived without it. */
+    recovered?: true;
   };
   review?: { kind: 'review' | 'renewal'; score: number; bar: number; ok: boolean; episodes: number; early: number; late: number };
 }
@@ -232,10 +234,10 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
     const trend = p.late > p.early + 0.5 ? 'and it has been growing' : p.late < p.early - 0.5 ? 'and it has been slipping' : 'and it has held steady';
     letters.push(kind === 'review'
       ? { id: 'tv-review', channel: 'tv_letter', masthead, headline: p.ok ? `${station}: the pilot is on course` : `${station}: the pilot is short of where we need it`,
-          body: `Halfway through the pilot, your last episodes have averaged an audience of ${p.score.toFixed(1)}, ${trend}. We renew at ${p.bar} or better over the last six episodes we judge. ${p.ok ? 'Keep it up.' : 'Better bouts and better talkers would help.'}` }
+          body: `After episode ${p.episodes} of the pilot, your last episodes have averaged an audience of ${p.score.toFixed(2)}, ${trend}. We renew at ${p.bar.toFixed(2)} or better over the last six episodes we judge. ${p.ok ? 'Keep it up.' : 'Better bouts and better talkers would help.'}` }
       : { id: 'tv-renewal', channel: 'tv_letter', masthead, headline: p.ok ? `${station} renews the show` : `${station} passes`,
-          body: p.ok ? `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We are renewing the show${p.until ? ` to ${lettered(p.until)}` : ''} at ${usd(p.fee ?? 0)} a week; you go on paying production.`
-            : `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We will not be renewing. The ${after.tv?.rolling && (after.tv.reviews.filter((r) => r.kind === 'renewal').length > 1) ? 'show' : 'pilot'} ends with this week's episode.` });
+          body: p.ok ? `Your last six episodes averaged ${p.score.toFixed(2)} against the ${p.bar.toFixed(2)} we asked for. We are renewing the show${p.until ? ` to ${lettered(p.until)}` : ''} at ${usd(p.fee ?? 0)} a week; you go on paying production.`
+            : `Your last six episodes averaged ${p.score.toFixed(2)} against the ${p.bar.toFixed(2)} we asked for. We will not be renewing. The ${after.tv?.rolling && (after.tv.reviews.filter((r) => r.kind === 'renewal').length > 1) ? 'show' : 'pilot'} ends with this week's episode.` });
   }
   if (answer) {
     const p = answer.payload as { accepted: boolean; answered: boolean; from: number };
@@ -248,5 +250,39 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
     letters.push({ id: 'tv-cancelled', channel: 'tv_letter', masthead, headline: `${station} takes the show off the air`, body: `As you asked, this week's episode was the last, after ${p.episodes} in all. There is nothing to pay. We will not be looking for wrestling for a year.` });
   }
   return { week, letters };
+}
+
+/**
+ * The current deal's broadcasts a save lost (Codex, channel-6 review): weeks archived by an older version dropped their
+ * television, though the station keeps every episode of its deal and every judgement. Each such week gets its episode
+ * and the station's review back from the world: the money exactly (production, and the pilot fee up to the pilot's last
+ * week, the full fee after), the names as the world bills them now, marked recovered. Weeks that kept theirs are left
+ * as they are. Episodes of an earlier deal aren't in the world any more, so they can't come back. Returns how many
+ * weeks were filled in.
+ */
+export function recoverTv(reports: WeekReport[], world: World): number {
+  const tv = world.tv;
+  if (!tv) return 0;
+  let filled = 0;
+  const at = new Map(reports.map((r, k) => [r.week, k]));
+  for (const e of tv.episodes) {
+    const k = at.get(e.week);
+    if (k === undefined || reports[k]!.tv?.episode) continue;
+    const r = reports[k]!;
+    reports[k] = { ...r, tv: { ...(r.tv ?? { station: tv.station.name }), episode: {
+      day: e.day, town: townIn(world, e.townId), pickedBy: e.pickedBy, audience: e.audience, production: tv.production, rights: e.week <= tv.decide ? tv.pilotFee : tv.fee,
+      bout: e.bout ? { a: nameIn(world, e.bout.wrestlers[0]), b: nameIn(world, e.bout.wrestlers[1]), winner: e.bout.winnerId ? nameIn(world, e.bout.winnerId) : null, finish: e.bout.finish, stars: e.bout.starsRaw, decisive: e.bout.decisive } : null,
+      interview: e.interview ? { name: nameIn(world, e.interview.wrestlerId), talk: e.interview.talk } : null,
+      recovered: true,
+    } } };
+    filled++;
+  }
+  for (const v of tv.reviews) {
+    const k = at.get(v.week);
+    if (k === undefined || reports[k]!.tv?.review) continue;
+    const r = reports[k]!;
+    reports[k] = { ...r, tv: { ...(r.tv ?? { station: tv.station.name }), review: { kind: v.kind, score: v.score, bar: v.bar, ok: v.ok, episodes: v.episodes, early: v.early, late: v.late } } };
+  }
+  return filled;
 }
 
