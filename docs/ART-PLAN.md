@@ -4,7 +4,8 @@
 recorded in the save, the Motion setting and the `?arena` preview. Slice 2's road scene and program page are built
 (I210); its office, paper and Saturday scenes are still to come. Slice 3's marquee substitution is built, with the
 Show File's Change of Bill slip (I211), and so is the title-change photo on the office wall, repeated in the lineage
-and the Show File (I212). The First Champion's wall, belt, crowning bill and ringside belt are built (I213).
+and the Show File (I212). The First Champion's wall, belt, crowning bill and ringside belt are built (I213), and so is the Show
+File's slice 3, the Classic's deluxe bill (I214).
 
 **The idea.** The snow on New Game works because it makes Harbor City feel like somewhere you're about to go. The next
 step is to make the same street, and the same room, look different because of what you did. A sold-out Saturday, a

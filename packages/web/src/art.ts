@@ -325,6 +325,14 @@ const halftone = (id: string) => `<defs><pattern id="${id}" width="7" height="7"
 const F = 'font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-weight="800"';
 
 /**
+ * The foot of the Classic's deluxe bill (Show File slice 3): Harbor City's skyline and harbour in cream and gold, on the
+ * sheet's own oxblood (viewBox 600×104). Decoration: the bill above it carries every fact.
+ */
+export function classicSkylineSvg(): string {
+  return `<svg class="sf-skyline" viewBox="0 0 600 104" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">${skyline(600, 78, 0.72)}${water(600, 78, 0.72)}</svg>`;
+}
+
+/**
  * The Lamplight Classic's poster (D131 J5, D151): a two-colour letterpress fight poster in cream and aged gold on oxblood, the
  * main event set in type, Harbor City's skyline and harbour, no faces. `wide` for the booking screen's header, `tall`
  * for the result (with a RESULT stamp when `result` is given), `tile` for a calendar cell.

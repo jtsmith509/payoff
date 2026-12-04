@@ -1605,6 +1605,28 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     check(!overlap, 'the wide Classic poster keeps its title and its main event apart');
     const banners = (await page.$$('.banner-svg')).length;
+    // The Classic's deluxe bill (Show File slice 3): the same bill as the wall poster, in the Classic's livery, with the
+    // civil date and the hall on it and on the desk's poster.
+    await page.click('#week-choice #view-bill');
+    await page.waitForSelector('#sf-poster');
+    const deluxe = await page.evaluate(() => {
+      const q = (s) => document.querySelector(s)?.textContent ?? '';
+      const sheet = document.querySelector('#sf-poster');
+      return { tab: q('#sf-poster-tab'), deluxe: sheet.classList.contains('sf-deluxe'), label: sheet.getAttribute('aria-label'), band: q('.sf-d-band'), event: q('#sf-event'),
+        when: q('.sf-when'), where: q('.sf-where'), main: q('#sf-main .sf-names'), foot: q('.sf-foot'), skyline: !!sheet.querySelector('.sf-d-skyline svg'),
+        paper: window.getComputedStyle(sheet).backgroundColor, faces: sheet.querySelectorAll('.sf-face').length, width: sheet.getBoundingClientRect().width };
+    });
+    await page.click('#sf-handbill-tab');
+    const deluxeHand = await page.evaluate(() => !!document.querySelector('#sf-handbill') && !document.querySelector('#sf-poster'));
+    await page.click('#sf-poster-tab');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#file-dialog[open]', { state: 'detached' });
+    check(deluxe.tab === 'Deluxe bill' && deluxe.deluxe && /Lamplight Classic bill$/.test(deluxe.label) && /presents$/i.test(deluxe.band) && /^Lamplight\s*Classic$/i.test(deluxe.event)
+      && /^Saturday night · December \d+$/.test(deluxe.when) && /Memorial Hall/.test(deluxe.where) && / vs /.test(deluxe.main) && /Admission/.test(deluxe.foot) && deluxe.skyline
+      && deluxe.paper === 'rgb(88, 42, 51)' && deluxe.faces === 0 && deluxeHand && /Lamplight Classic poster/.test(poster),
+      `the Classic's Show File opens on its deluxe bill: the card from the same bill in the Classic's livery, its date and hall, the skyline at the foot; the Handbill beside it (${JSON.stringify(deluxe)})`);
+    const posterDate = await page.$eval('#week-choice .event-poster svg', (svg) => [...svg.querySelectorAll('.poster-title')].map((t) => t.textContent).join(' | '));
+    check(/SATURDAY, DECEMBER \d+ · HARBOR CITY MEMORIAL HALL/.test(posterDate), `the desk's Classic poster prints the bill's civil date and hall (${posterDate})`);
     await runCards(page);
     for (let k = 0; k < 10 && !(await page.$('#replay')); k++) {
       await page.waitForTimeout(300);

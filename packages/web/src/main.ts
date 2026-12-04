@@ -30,7 +30,7 @@ import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from '
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { arenaInsideSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -2951,12 +2951,17 @@ function viewPanel(v: Exclude<View, 'week'>): HTMLElement {
 /** The engine's "the tentpole" in a goal's label, as the promotion calls it. */
 const tentpoleWords = (x: string) => x.replace(/\bThe tentpole\b/g, Cap(classicShort())).replace(/\bthe tentpole\b/g, classicShort());
 
-/** What the Classic's poster says (D131 J5): the promotion, the event, its date and hall, and the main event if booked. */
-function posterInfo(main?: readonly [string, string], result?: { line: string; stars: string }): PosterInfo {
+/**
+ * What the Classic's poster says (D131 J5): the promotion, the event, its date and hall, and the main event if booked.
+ * With the Classic's bill (Show File slice 3), the date and the hall are the bill's own: its civil date and its venue.
+ */
+function posterInfo(main?: readonly [string, string], result?: { line: string; stars: string }, bill?: ShowBill | null): PosterInfo {
   const p = profile(), end = calendarWeek(classicWeek());
   const home = game!.world.towns.find((t) => t.id === p.homeTownId);
+  const d = bill ? fromIsoDay(bill.date) : null;
   return { promotion: game!.world.promotion?.name ?? 'Harbor City Wrestling', short: p.shortName, town: homeTown(), event: classicShort().replace(/^the /, ''),
-    date: `Saturday, ${end.monthName} · week ${end.weekOfYear}`, hall: `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
+    date: d ? `${dayName(d)}, ${dateFull(d).replace(/, \d{4}$/, '')}` : `Saturday, ${end.monthName} · week ${end.weekOfYear}`,
+    hall: bill ? bill.venue.name : `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
 }
 /**
  * Each picture that reveals itself (D152) does it once: the first time it's drawn, not on every redraw. The arena's
@@ -3022,7 +3027,7 @@ function venueBefore(week: number, town: string, names?: readonly [string, strin
 function showArt(kind: Card['kind'], main: readonly [string, string] | null, where: 'card' | 'builder' | 'week' = 'card'): HTMLElement | null {
   if (kind === 'loop') return null;
   const names = main ? [nameOf(main[0]), nameOf(main[1])] as const : undefined;
-  if (kind === 'tentpole') return h('div', { class: 'stack sb-wrap' }, raw(classicPosterSvg(posterInfo(names), 'wide'), 'event-poster'), viewBillLink());
+  if (kind === 'tentpole') return h('div', { class: 'stack sb-wrap' }, raw(classicPosterSvg(posterInfo(names, undefined, billOfWeek(game!.world.week + 1)), 'wide'), 'event-poster'), viewBillLink());
   const c = calendarWeek(game!.world.week + 1), town = game!.world.towns[weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0];
   const atHome = !!town && town.id === profile().homeTownId;
   const face = (id: string) => raw(inkPortraitSvg(id, 64, portraitOpts(id), '#1f3a5f', '#efe6d2'), 'sb-face');
@@ -6492,6 +6497,38 @@ function posterSheet(b: ShowBill): HTMLElement {
       h('p', {}, h('b', { class: 'sf-price' }, `Admission ${admission(b.price)}`), ` · Doors open ${b.venue.doors} · First bout ${b.venue.bell}`),
       h('p', { class: 'sf-change' }, 'Card subject to change')));
 }
+/**
+ * The Classic's deluxe bill (Show File slice 3): the wall poster's card, from the same bill, in the Classic's livery
+ * (D151): cream type and aged gold on oxblood newsprint, the promotion on a gold band, the event's name in two lines,
+ * then the night, the hall and the card by size, admission at the foot over Harbor City's skyline. No faces: the
+ * Classic's paper is set in type.
+ */
+function deluxeSheet(b: ShowBill): HTMLElement {
+  const [main, semi, ...rest] = b.bouts;
+  const billing = (x: BillBout) => (billingOf(x) ? h('p', { class: 'sf-billing' }, billingOf(x)) : null);
+  const attraction = (x: BillBout) => (x.attraction ? h('p', { class: 'sf-attraction' }, 'Special attraction') : null);
+  const event = b.event ?? classic();
+  const own = event.startsWith(`${b.town} `) ? event.slice(b.town.length + 1) : event;
+  const [first, ...more] = own.split(' ');
+  return h('article', { class: 'sf-sheet sf-poster sf-deluxe', id: 'sf-poster', 'aria-label': `${event} bill` },
+    h('p', { class: 'sf-d-band' }, `${b.promotion} presents`),
+    own !== event ? h('p', { class: 'sf-d-town' }, b.town) : null,
+    h('p', { class: 'sf-d-event', id: 'sf-event' }, h('span', {}, first), more.length ? h('span', {}, more.join(' ')) : null),
+    h('p', { class: 'sf-when' }, posterDate(b)),
+    h('p', { class: 'sf-where' }, h('b', {}, b.venue.name), h('span', {}, b.venue.street)),
+    main
+      ? h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-slot' }, 'Main event'), attraction(main), billing(main),
+        h('p', { class: 'sf-names' }, h('span', {}, main.a), h('em', {}, '— vs —'), h('span', {}, main.b)))
+      : h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-names' }, 'Main event to be announced')),
+    semi ? h('section', { class: 'sf-semi' }, h('p', { class: 'sf-slot' }, 'Semi-main event'), attraction(semi), billing(semi), h('p', { class: 'sf-names' }, semi.a, h('em', {}, ' vs '), semi.b)) : null,
+    rest.length ? h('section', { class: 'sf-prelims' }, h('p', { class: 'sf-slot' }, 'Also on the card'),
+      h('ul', { class: 'plain' }, rest.map((x) => h('li', {}, x.attraction ? h('span', { class: 'sf-attraction' }, 'Special attraction ') : null, x.a, h('em', {}, ' vs '), x.b, billingOf(x) ? h('span', { class: 'sf-billing' }, ` · ${billingOf(x)}`) : null)))) : null,
+    main && b.bouts.length === 1 ? h('p', { class: 'sf-tba', id: 'sf-tba' }, 'Supporting bouts to be announced') : null,
+    h('footer', { class: 'sf-foot' },
+      h('p', {}, h('b', { class: 'sf-price' }, `Admission ${admission(b.price)}`), ` · Doors open ${b.venue.doors} · First bout ${b.venue.bell}`),
+      h('p', { class: 'sf-change' }, 'Card subject to change')),
+    raw(classicSkylineSvg(), 'sf-d-skyline'));
+}
 /** The handbill (I202): the same bill reflowed for a hand, in one ink: the date and hall, the card in order, the foot. */
 function handbillSheet(b: ShowBill): HTMLElement {
   const d = fromIsoDay(b.date);
@@ -6606,8 +6643,8 @@ function showFile(week: number): HTMLElement {
     h('header', { class: 'sf-head' },
       h('h2', { id: 'dialog-title', tabindex: -1 }, `${bill.event ?? (bill.kind === 'tentpole' ? 'The Classic' : 'Saturday night')} · ${dateLong(fromIsoDay(bill.date))}`),
       h('p', { class: 'note', id: 'sf-status' }, `${bill.venue.name}, ${bill.town} · ${status}`)),
-    h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', 'Wall poster'), sheetBtn('handbill', 'Handbill')),
-    h('div', { class: `sf-sheet${changes.length ? ' sf-sniped' : ''}` }, showSheet === 'poster' ? posterSheet(bill) : handbillSheet(bill),
+    h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', bill.kind === 'tentpole' ? 'Deluxe bill' : 'Wall poster'), sheetBtn('handbill', 'Handbill')),
+    h('div', { class: `sf-sheet${changes.length ? ' sf-sniped' : ''}` }, showSheet === 'poster' ? (bill.kind === 'tentpole' ? deluxeSheet(bill) : posterSheet(bill)) : handbillSheet(bill),
       changes.length ? h('span', { class: 'sf-snipe', 'aria-hidden': 'true' }, 'Change of bill') : null),
     changes.length ? h('section', { class: 'sf-changes sf-slip', id: 'sf-changes', 'aria-labelledby': 'sf-changes-title' },
       h('h3', { id: 'sf-changes-title' }, 'Change of bill'),
@@ -7255,7 +7292,7 @@ function endScreen(): HTMLElement[] {
     !folded && big ? h('p', { class: 'event-title', id: 'end-event' }, `${classic()}${big.town && !classic().startsWith(big.town) ? ` · ${big.town}` : ''} · ${g.world.promotion?.name ?? ''}`) : null,
     folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the autumn'}, before the tentpole. None of December's goals could be reached.`) : null,
     // The poster bills the night's actual main event and its real result (D133 L3); the judged blowoff stands beside the goals.
-    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }), 'tall'), 'event-poster tall') : null,
+    !folded && billed && big?.kind === 'tentpole' ? raw(classicPosterSvg(posterInfo([billed.a, billed.b], { line: billed.winner === null ? `${billed.a} and ${billed.b}: no contest` : `${billed.winner} beat ${billed.winner === billed.a ? billed.b : billed.a}${billed.finish === 'clean' ? '' : billed.finish === 'dq' ? ' by DQ' : ', dirty'}`, stars: `${starText(billed.official)} official` }, billOfWeek(last!.week)), 'tall'), 'event-poster tall') : null,
     !folded && big ? h('div', { class: 'headline-stats' },
       deciding ? h('div', { id: 'judged-match' }, h('span', { class: 'label' }, judged ? (blowoffs.length > 1 ? 'The best blowoff, as judged' : 'The blowoff, as judged') : 'The main event'), h('b', {}, `${deciding.a} vs ${deciding.b}`),
         h('span', {}, h('span', { class: 'stars' }, `${starText(deciding.official)} official`), h('span', { class: 'note' }, ` · ${starText(deciding.critic)} critic`)),
