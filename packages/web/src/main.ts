@@ -1000,6 +1000,7 @@ function resetViews(): void {
 function openFile(tab: View | 'calendar' | 'talent', towns: readonly string[] = []): void {
   view = tab === 'calendar' ? 'feuds' : tab === 'talent' ? 'roster' : tab;
   booksTowns = view === 'books' && towns.length ? [...new Set(towns)] : null;
+  openTowns.clear();
   dialogFor = null;
   render();
   window.scrollTo({ top: 0 });
@@ -3669,54 +3670,83 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
   return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
     h('div', { class: 'tc-scale', 'aria-hidden': 'true' }, h('span', { class: 'note' }, 'Empty'), h('span', { class: 'tc-ramp' }), h('span', { class: 'note' }, 'Full')), table);
 }
-/**
- * The towns the Books were opened for (I207): each town's last visits side by side, newest first, with what the crowd
- * paid, what the office forecast, and what topped the card, so a weak night reads against the town's others.
- */
-function visitsPanel(towns: readonly string[]): HTMLElement | null {
-  const g = game!;
-  const per = towns.map((t) => ({ t, visits: [...g.reports].reverse().flatMap((r) => r.nights.filter((n) => n.kind === 'loop' && n.town === t && n.capacity > 0).map((n) => ({ r, n }))).slice(0, 6) }))
-    .filter((x) => x.visits.length);
-  if (!per.length) return null;
-  const full = (n: WeekReport['nights'][number]) => Math.round(Math.min(1, n.attendance / n.capacity) * 100);
-  const forecasts = !blind() && per.some((x) => x.visits.some((v) => v.r.forecast?.towns?.[x.t]));
-  const panel = bookPanel('books-visits', 'seats', `Recent visits: ${listNames(per.map((x) => x.t))}`,
-    h('p', { class: 'note' }, 'Each town\'s last visits, newest first: the crowd, what a ticket cost, ', forecasts ? 'the office\'s forecast, ' : '', 'and the main event that headed the card. ',
-      h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; render(); document.getElementById('tab-books')?.focus(); } }, 'Show every town')),
-    per.map(({ t, visits }) => {
-      const [now, prior] = visits;
-      const best = visits.reduce((b, v) => (full(v.n) > full(b.n) ? v : b));
-      const line = `${t}: ${full(now!.n)}% full at ${price(visitPrice(now!.r, now!.n))} last time`
-        + (prior ? `; ${full(prior.n)}% at ${price(visitPrice(prior.r, prior.n))} the visit before` : '; no visit before it on file')
-        + (visits.length > 2 && best !== now && best !== prior ? `; the fullest of these, ${full(best.n)}% at ${price(visitPrice(best.r, best.n))} on ${nightLabel(best.r.week, best.n.day as Weekday)}` : '') + '.';
-      return h('div', { class: 'stack visits-town', style: 'gap: 4px', id: `visits-${t.replace(/[^A-Za-z0-9]+/g, '-')}` }, h('p', { class: 'visits-line' }, line),
-        h('div', { class: 'scroll' }, h('table', { class: 'visits-table' },
-          h('tr', {}, h('th', {}, 'Night'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Full'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, h('th', {}, 'Main event')),
-          visits.map(({ r, n }) => {
-            const f = forecasts ? r.forecast?.towns?.[t] : undefined;
-            const v = !f ? null : n.attendance < f.low ? 'below' : f.floorOnly || n.attendance <= f.high ? 'as forecast' : 'above';
-            const main = n.matches.find((m) => m.slot === 'main');
-            return h('tr', {},
-              h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${t.replace(/[^A-Za-z0-9]+/g, '-')}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday))),
-              h('td', { class: 'r num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`),
-              h('td', { class: 'r num' }, `${full(n)}%`),
-              h('td', { class: 'r num' }, price(visitPrice(r, n))),
-              forecasts ? h('td', { class: 'note fc' }, f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? '▼ below' : v === 'above' ? '▲ above' : '✓')] : '—') : null,
-              h('td', { class: 'main' }, main ? [`${main.a} vs ${main.b}`, main.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(main.critic))}`) : null] : h('span', { class: 'note' }, '—')));
-          }))));
-    }));
-  panel.querySelector('h3')?.setAttribute('tabindex', '-1');
-  return panel;
-}
 /** A headed panel of the Books: a titled box, so each part reads apart from the next. */
 const bookPanel = (id: string, icon: string, title: string, ...body: Child[]) =>
   h('section', { class: 'book-panel', id, 'aria-labelledby': `${id}-title` }, h('h3', { class: 'book-panel-head', id: `${id}-title` }, ic(icon, 16), title), ...body);
-/** One of the Books' figures across the top: a label, the number, and a line under it. */
-const figureTile = (id: string, label: string, value: Child, sub: Child, tone = '') =>
-  h('div', { class: `figure-tile${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'figure-value num' }, value), h('span', { class: 'note' }, sub));
 const signedDollars = (c: number) => `${c >= 0 ? '+' : '−'}${dollars(Math.abs(c))}`;
 const weekGate = (r: WeekReport) => r.nights.reduce((a, n) => a + n.gate, 0);
 const weekCrowd = (r: WeekReport) => r.nights.reduce((a, n) => a + n.attendance, 0);
+/** The towns whose histories are open in the Circuit returns (I208): a town with earlier visits opens them under its row. */
+const openTowns = new Set<string>();
+/** A town's loop visits, newest first, up to six. */
+const townVisits = (t: string): Array<{ r: WeekReport; n: WeekReport['nights'][number] }> =>
+  [...game!.reports].reverse().flatMap((r) => r.nights.filter((n) => n.kind === 'loop' && n.town === t && n.capacity > 0).map((n) => ({ r, n }))).slice(0, 6);
+const fullPct = (n: WeekReport['nights'][number]) => Math.round(Math.min(1, n.attendance / n.capacity) * 100);
+/** A visit against the office's forecast for it (none on Hard, or before forecasts were kept). */
+function townVerdict(r: WeekReport, t: string, n: WeekReport['nights'][number]): 'below' | 'as' | 'above' | null {
+  const f = blind() ? undefined : r.forecast?.towns?.[t];
+  return !f ? null : n.attendance < f.low ? 'below' : f.floorOnly || n.attendance <= f.high ? 'as' : 'above';
+}
+/** A ledger section: a strong rule, a small heading with anything that acts on the section beside it, then the body. */
+const ledgerSection = (id: string, title: string, aside: Child, ...body: Child[]) =>
+  h('section', { class: 'ledger-sec', id, 'aria-labelledby': `${id}-title` },
+    h('div', { class: 'ledger-sec-head' }, h('h3', { id: `${id}-title`, tabindex: '-1' }, title), aside), ...body);
+/**
+ * The circuit's returns for the towns the Books were opened for (I207, I208): one line saying what the figures say
+ * together (against the office's forecast, at what price, and against each town's visit before), then one table, a
+ * row a town at its last visit; a town with earlier visits opens them under its row.
+ */
+function circuitReturns(towns: readonly string[], picked: boolean): HTMLElement | null {
+  const per = towns.map((t) => ({ t, visits: townVisits(t) })).filter((x) => x.visits.length);
+  if (!per.length) return null;
+  const forecasts = per.some((x) => x.visits.some((v) => townVerdict(v.r, x.t, v.n) !== null));
+  const latest = per.map((x) => ({ t: x.t, ...x.visits[0]! }));
+  const prices = new Set(latest.map((v) => visitPrice(v.r, v.n)));
+  const at = prices.size === 1 ? ` at ${price([...prices][0]!)}` : '';
+  // What the figures say together, without claiming a cause (I208).
+  const WORD = { below: 'below forecast', as: 'as forecast', above: 'above forecast' } as const;
+  const groups = (['below', 'as', 'above'] as const).map((k) => ({ k, ts: latest.filter((v) => townVerdict(v.r, v.t, v.n) === k).map((v) => v.t) })).filter((x) => x.ts.length);
+  const said = forecasts && groups.length
+    ? `${groups.map((x) => `${listNames(x.ts)} ${x.ts.length > 2 ? 'all ' : x.ts.length === 2 ? 'both ' : ''}drew ${WORD[x.k]}`).join('; ')}${at}.`
+    : `${listNames(latest.map((v) => `${v.t} ${fullPct(v.n)}%`))} full${at}.`;
+  const before = per.filter((x) => x.visits.length > 1).map((x) => {
+    const [a, b] = x.visits as [typeof x.visits[number], typeof x.visits[number]];
+    const pa = visitPrice(a.r, a.n), pb = visitPrice(b.r, b.n);
+    return `${x.t} ${fullPct(b.n)}% → ${fullPct(a.n)}%${pa !== pb ? ` (${price(pb)} → ${price(pa)})` : ''}`;
+  });
+  // One main event over every night shown is said once, under the table; otherwise each row names its own.
+  const mainOf = (n: WeekReport['nights'][number]) => { const m = n.matches.find((x) => x.slot === 'main'); return m ? `${m.a} vs ${m.b}` : ''; };
+  const mains = latest.map((v) => mainOf(v.n));
+  const shared = latest.length > 1 && mains.every((m) => m && m === mains[0]);
+  const slug = (t: string) => t.replace(/[^A-Za-z0-9]+/g, '-');
+  const cells = (t: string, r: WeekReport, n: WeekReport['nights'][number]) => {
+    const f = forecasts ? r.forecast?.towns?.[t] : undefined, v = townVerdict(r, t, n);
+    const m = n.matches.find((x) => x.slot === 'main');
+    return [
+      h('td', { class: 'when' }, h('button', { class: 'link', id: `visit-${r.week}-${n.day}-${slug(t)}`, onclick: () => openWeekNight(r.week, n.day) }, nightLabel(r.week, n.day as Weekday))),
+      h('td', { class: 'r num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`),
+      h('td', { class: 'r num' }, `${fullPct(n)}%`),
+      h('td', { class: 'r num' }, price(visitPrice(r, n))),
+      forecasts ? h('td', { class: 'fc num' }, f ? [f.floorOnly ? `${f.low.toLocaleString('en-US')}+` : countRange(f.low, f.high), ' · ', h('span', { class: v === 'below' ? 'bad' : v === 'above' ? 'good' : '' }, v === 'below' ? 'Below' : v === 'above' ? 'Above' : 'As forecast')] : '—') : null,
+      shared ? null : h('td', { class: 'main' }, m ? [`${m.a} vs ${m.b}`, m.critic !== null ? h('span', { class: 'note' }, ` · ${starText(q4(m.critic))}`) : null] : h('span', { class: 'note' }, '—')),
+    ];
+  };
+  const history = per.some((x) => x.visits.length > 1);
+  const nights = ['', 'one', 'both', 'all three', 'all four', 'all five', 'all six'][latest.length] ?? `all ${latest.length}`;
+  return ledgerSection('books-visits', 'Circuit returns', picked ? h('button', { class: 'link', id: 'books-visits-all', onclick: () => { booksTowns = null; openTowns.clear(); focusAfter = 'books-visits-title'; render(); } }, 'Show all the circuit') : null,
+    h('p', { class: 'ledger-said', id: 'books-visits-said' }, said, before.length ? ` Against the visit before: ${listNames(before)}.` : ''),
+    h('div', { class: 'scroll' }, h('table', { class: 'visits-table ledger-table' },
+      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Night'), h('th', { class: 'r' }, 'Paid / capacity'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Ticket'), forecasts ? h('th', {}, 'Office forecast') : null, shared ? null : h('th', {}, 'Main event')),
+      per.flatMap(({ t, visits }) => {
+        const open = openTowns.has(t), earlier = visits.length - 1;
+        const name = earlier ? h('button', { class: 'link town-toggle', id: `visits-town-${slug(t)}`, 'aria-expanded': String(open), onclick: () => { if (open) openTowns.delete(t); else openTowns.add(t); focusAfter = `visits-town-${slug(t)}`; render(); } },
+          t, h('span', { class: 'note' }, ` ${open ? '▾' : '▸'}`, h('span', { class: 'earlier-n' }, ` ${earlier} earlier`))) : t;
+        return [h('tr', { class: 'town-row' }, h('td', { class: 'town' }, name), ...cells(t, visits[0]!.r, visits[0]!.n)),
+          ...(open ? visits.slice(1).map(({ r, n }) => h('tr', { class: 'history' }, h('td', { class: 'town note' }, 'earlier'), ...cells(t, r, n))) : [])];
+      }))),
+    h('p', { class: 'note' }, shared ? [h('span', { class: 'label' }, `Main event on ${nights} nights `), mains[0]!, '. '] : null,
+      `Open a night for its card${history ? '; a town with earlier visits opens its history' : ''}.`));
+}
 function booksFile(): HTMLElement {
   const g = game!;
   if (!g.reports.length) return h('p', { class: 'note' }, 'Your books fill in as the weeks run.');
@@ -3729,13 +3759,18 @@ function booksFile(): HTMLElement {
   const charted = scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports;
   const last = g.reports.at(-1)!, lastNet = last.cashAfter - last.cashBefore;
   const fullest = last.nights.filter((n) => n.capacity > 0).reduce<WeekReport['nights'][number] | null>((b, n) => (!b || n.attendance / n.capacity > b.attendance / b.capacity ? n : b), null);
-  const lastLabel = weekLabel(last.week, false);
-  const figures = h('div', { class: 'book-figures', id: 'books-summary' },
-    figureTile('fig-cash', 'Cash', dollars(cash), `${signedDollars(change)} since you ${scorecard() ? 'opened' : 'took over'}${scorecard() ? '' : ` · you need more than ${dollars(g.scenario.startCash)} at the end`}`),
-    figureTile('fig-last', 'Last week', signedDollars(lastNet), `${lastLabel} · gate ${dollars(weekGate(last))}`, lastNet >= 0 ? 'up' : 'down'),
-    figureTile('fig-gate', scorecard() ? `${yearName(thisYear)}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`),
-    fullest ? figureTile('fig-fullest', 'Fullest house last week', `${fullest.town} ${Math.round(Math.min(1, fullest.attendance / fullest.capacity) * 100)}%`, `${fullest.attendance.toLocaleString('en-US')} of ${fullest.capacity.toLocaleString('en-US')} · ${fullest.day}`) : null);
-  const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
+  // One open ledger (I208): the promotion and the week at its head, the cash first, then the sections under rules.
+  const head = h('header', { class: 'ledger-head' },
+    h('div', {}, h('p', { class: 'ledger-promo' }, g.world.promotion?.name ?? 'Harbor City Wrestling'), h('h2', { class: 'ledger-title' }, 'The Books')),
+    h('p', { class: 'ledger-week' }, h('span', {}, `Week ${calendarWeek(last.week).weekOfYear}`), h('span', {}, weekSpan(last.week))));
+  const behind = scorecard() ? 'where you opened' : 'where you took over';
+  const figure = (id: string, label: string, value: Child, sub: Child, tone = '') =>
+    h('div', { class: `ledger-figure${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'ledger-value num' }, value), h('span', { class: 'note' }, sub));
+  const totals = h('div', { class: 'ledger-totals', id: 'books-summary' },
+    figure('fig-cash', 'Cash on hand', dollars(cash), `${change >= 0 ? `${dollars(change)} ahead of` : `${dollars(-change)} behind`} ${behind}${scorecard() ? '' : ` · you need more than ${dollars(g.scenario.startCash)} at the end`}`, 'lead'),
+    figure('fig-last', 'Week\'s net', signedDollars(lastNet), `Gate ${dollars(weekGate(last))} · ${weekCrowd(last).toLocaleString('en-US')} paid`, lastNet >= 0 ? 'up' : 'down'),
+    figure('fig-gate', scorecard() ? `${yearName(thisYear)}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`));
+  const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table', class: 'ledger-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Paid'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
@@ -3750,22 +3785,25 @@ function booksFile(): HTMLElement {
   const label = (r: WeekReport) => trendLabel(r.week);
   const two = charted.length >= 2;
   const lineage = lineageTable();
-  return h('div', { class: 'books' },
-    figures,
-    booksTowns?.length ? visitsPanel(booksTowns) : null,
-    bookPanel('books-money', 'cash', 'Money',
+  return h('div', { class: 'books ledger' }, h('div', { class: 'ledger-sheet' },
+    head, totals,
+    // The towns the Books were opened for, or else last week's whole circuit (I208).
+    booksTowns?.length ? circuitReturns(booksTowns, true) : circuitReturns([...new Set(last.nights.filter((n) => n.kind === 'loop').map((n) => n.town))], false),
+    ledgerSection('books-money', 'Weekly accounts', null,
+      weeks, weeksNote,
+      budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
       two ? h('div', { class: 'trends', id: 'trends-money' },
         columnChart('trend-gate', 'Gate by week', charted.map((r) => ({ label: label(r), v: weekGate(r) })), true, 'money'),
         columnChart('trend-net', 'Net by week', charted.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true, 'net')) : null,
-      budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
-      weeks, weeksNote,
       payrollTable()),
-    two ? bookPanel('books-crowds', 'seats', 'Crowds',
-      h('div', { class: 'trends', id: 'trends-crowd' },
+    ledgerSection('books-crowds', 'Crowds', null,
+      fullest ? h('p', { class: 'ledger-said', id: 'fig-fullest' }, h('span', { class: 'label' }, 'Fullest house last week '), `${fullest.town}, ${fullPct(fullest)}%`,
+        h('span', { class: 'note' }, ` · ${fullest.attendance.toLocaleString('en-US')} of ${fullest.capacity.toLocaleString('en-US')} · ${nightLabel(last.week, fullest.day as Weekday)}`)) : null,
+      two ? h('div', { class: 'trends', id: 'trends-crowd' },
         columnChart('trend-crowd', 'Crowd by week', charted.map((r) => ({ label: label(r), v: weekCrowd(r) })), false, 'crowd'),
-        occupancyGrid(charted))) : null,
-    lineage ? bookPanel('books-title', 'trophy', titleOf(game?.world)!.name, lineage) : null,
-    scorecard() && g.reviews?.length ? bookPanel('books-years', 'calendar', 'Past years', yearsTable()) : null);
+        occupancyGrid(charted)) : null),
+    lineage ? ledgerSection('books-title', titleOf(game?.world)!.name, null, lineage) : null,
+    scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null));
 }
 
 /** The championship's lineage (D138): every reign, newest first, dated, with how it began and ended. */

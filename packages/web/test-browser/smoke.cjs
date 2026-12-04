@@ -4631,10 +4631,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await b.ctx.close();
   }
 
-  // 79. The Books (layout pass): four figures first, then each part in its own titled panel (Money, Crowds, the
-  // championship; Past years only once a year has closed), money and crowds in different colours, a loss in red, the
-  // title's rules folded away; the Feuds in three boxes (the planner, running feuds, all feuds); on a phone the figures
-  // go two across and nothing runs off the side.
+  // 79. The Books as one ledger (I208): a cream sheet with cash on hand first and the week's net and the gate beside it,
+  // then Weekly accounts, Crowds (with the fullest house) and the championship under rules (Past years only once a year
+  // has closed), money and crowds in different colours, a loss in red, the title's rules folded away; the Feuds in three
+  // boxes (the planner, running feuds, all feuds); on a phone the cash spans the sheet and nothing runs off the side.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -4647,8 +4647,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await playAheadTo(page, 'Week 5', '#recap');
     await page.click('#tab-books');
     await page.waitForSelector('#books-summary');
-    const tiles = await page.$$eval('#books-summary .figure-tile', (els) => els.map((e) => e.querySelector('.label').textContent));
-    const panels = await page.$$eval('#view-books .book-panel', (els) => els.map((e) => [e.id, e.querySelector('.book-panel-head').textContent.trim()]));
+    const tiles = await page.$$eval('#books-summary .ledger-figure', (els) => els.map((e) => e.querySelector('.label').textContent));
+    const panels = await page.$$eval('#view-books .ledger-sec', (els) => els.map((e) => [e.id, e.querySelector('.ledger-sec-head h3').textContent.trim()]));
+    const fullest = await page.textContent('#books-crowds #fig-fullest').catch(() => '');
+    const sheet = await page.$eval('#view-books .ledger-sheet', (e) => window.getComputedStyle(e).backgroundColor);
     const fill = (sel) => page.$eval(sel, (e) => window.getComputedStyle(e).fill);
     const colours = { gate: await fill('#trend-gate .tc-bar'), crowd: await fill('#trend-crowd .tc-bar') };
     const rulesOpen = await page.$eval('#title-rules', (d) => d.open);
@@ -4658,12 +4660,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const feudBoxes = await page.$$eval('#view-feuds > .book-panel', (els) => els.map((e) => e.id));
     await page.click('#tab-books');
     await page.setViewportSize({ width: 390, height: 844 });
-    const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .figure-tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
-    const ids = panels.map((x) => x[0]).join();
-    check(tiles.join('|') === 'Cash|Last week|1952\'s gate|Fullest house last week' && ids === 'books-money,books-crowds,books-title'
-      && /^MONEY$|^Money$/i.test(panels[0][1]) && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
-      && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[0] === phone.tops[1] && phone.tops[2] === phone.tops[3] && phone.tops[2] > phone.tops[0] && errors.length === 0,
-      `the Books open on four figures, then Money, Crowds and the championship in their own panels, money and crowds apart in colour, the title's rules folded; two figures across on a phone (${JSON.stringify({ tiles, panels, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
+    const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .ledger-figure')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
+    const ids = panels.map((x) => x[0]).filter((x) => x !== 'books-visits').join(), money = panels.find((x) => x[0] === 'books-money') ?? ['', ''];
+    check(tiles.join('|') === 'Cash on hand|Week\'s net|1952\'s gate' && ids === 'books-money,books-crowds,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
+      && /^Weekly accounts$/i.test(money[1]) && (panels[0][0] === 'books-visits' || panels[0][0] === 'books-money') && sheet === 'rgb(237, 227, 207)' && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
+      && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[1] === phone.tops[2] && phone.tops[1] > phone.tops[0] && errors.length === 0,
+      `the Books are one ledger: cash on hand first, the week's net and the gate beside it, then Weekly accounts, Crowds (with the fullest house) and the championship under rules, money and crowds apart in colour, the title's rules folded; on a phone the cash spans the sheet (${JSON.stringify({ tiles, panels, fullest, sheet, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
     await ctx.close();
   }
 
@@ -5395,7 +5397,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 95. Results that teach (D166 polish 3, I207). At a top ticket price the loop runs thin: the takeaway says why as far as
   // the office's forecast can tell, and offers the price and the towns' visits; the review names whose stars are whose and
   // sets them on one basis. Compare their visits opens the Books on those towns, focused, with a row a visit; a second thin
-  // week's Office priority lands there too, with the visit before beside it; Show every town lets them go.
+  // week's Office priority lands there too, with the visit before beside it; Show all the circuit widens to last week's towns.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -5414,7 +5416,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const first = {
       take: take.trim(), key: key.trim(), row: rows.find((t) => /booker's range/.test(t)) ?? null,
       panel: (await page.textContent('#books-visits').catch(() => '')).slice(0, 300), focus: await page.evaluate(() => document.activeElement?.id),
-      rows: (await page.$$('#books-visits .visits-table tr')).length,
+      rows: (await page.$$('#books-visits .visits-table tr.town-row')).length, said: await page.textContent('#books-visits-said').catch(() => ''),
     };
     // Back to the week, and a second week at the same price: the Office's priority points at the visits.
     await page.click('#tab-week');
@@ -5431,16 +5433,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#take-visits-lead')) {
       await page.click('#take-visits-lead');
       await page.waitForSelector('#books-visits');
-      second.line = await page.textContent('#books-visits .visits-line');
+      second.line = await page.textContent('#books-visits-said');
+      await page.click('#books-visits .town-toggle');
+      second.history = (await page.$$('#books-visits tr.history')).length;
+      second.expanded = await page.getAttribute('#books-visits .town-toggle', 'aria-expanded');
+      second.picked = (await page.$$('#books-visits tr.town-row')).length;
       await page.click('#books-visits-all');
-      second.gone = !(await page.$('#books-visits')) && !!(await page.$('#books-summary'));
+      second.all = (await page.$$('#books-visits tr.town-row')).length;
+      second.gone = !(await page.$('#books-visits-all')) && second.all > second.picked && !!(await page.$('#books-summary'));
     }
     await ctx.close();
     check(/ran under a third full at \$[\d.]+\. (The office forecast about that crowd|That's under the office's forecast|Some of that the office foresaw|Compare the town)/.test(first.take)
       && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
       && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
-      && /^Recent visits: /.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2
-      && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /% full at \$[\d.]+ last time; \d+% at \$[\d.]+ the visit before\./.test(second.line ?? '') && second.gone && errors.length === 0,
+      && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ drew (below|as|above) forecast/.test(first.said)
+      && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /Against the visit before: .+ \d+% → \d+%/.test(second.line ?? '') && second.history >= 1 && second.expanded === 'true' && second.gone && errors.length === 0,
       `a thin crowd's takeaway explains it and opens the towns' visits in the Books; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
   }
   await browser.close();
