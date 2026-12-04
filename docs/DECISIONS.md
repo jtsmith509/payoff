@@ -3518,6 +3518,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
     - at the end of year 1, 23 A-range grades remain of the 24 drafted; 14 remain at years 3 and 5, after departures and retirements.
   - **The *Ready when* targets:** most starts open with zero to two A-range grades and some with none, and a specialist stays elite through a meaningful stretch of his prime.
   - **The pay harness** (40 seeds × 5 years, the sandbox on recipe 4): every gate passes. Growth from worth at signing reads 1.89× (34 runs).
+  - **Road, played by the office's proposals** (24 seeds): it wins 13 of 24 on either opening, with the same goals met (the blowoff 13, the house 23, the cash 23) and a median best blowoff of 4★. The great talker is in the tentpole's last match in 7 of 24 runs. He gives the player a lever without making the scenario easier for an office that doesn't use him.
 - *The booker's bout forecast on Road:* main events ran 0.120★ over their forecast mid, against 0.102★ on opening 1. Main events without the specialist moved to 0.123★, and his own bouts read 0.129★. The rise comes from the new opening playing out differently, not from a miss on the great talker. The test holds main events to 0.15★, and every other group still to 0.12★.
 - *Tests:*
   - `makeSpecialist`'s grades;
