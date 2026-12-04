@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, autoWeek, bookingWarnings, startRoadToDecember, stepWeek, type BookerView, type CheckedBout, type WeekAnswers } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, autoWeek, bookingWarnings, lengthRange, startRoadToDecember, stepWeek, type BookerView, type CheckedBout, type WeekAnswers } from '../src';
 
 const C = loadPinnedConstants();
 
@@ -34,14 +34,21 @@ describe('the booker\'s booking warnings', () => {
 
   it('flags two of a side, a soft blowoff and a short main event', () => {
     const bouts: CheckedBout[] = [
-      { wrestlers: [faces[0]!.id, faces[1]!.id], plannedWinner: faces[0]!.id, finish: 'dq', minutes: 12, blowoff: true },
+      // On the pair's range (the default) the main event is short below what the pair's work suits.
+      { wrestlers: [faces[0]!.id, faces[1]!.id], plannedWinner: faces[0]!.id, finish: 'dq', minutes: Math.min(12, Math.round(lengthRange(faces[0]!.est, faces[1]!.est, 'main').low) - 1), blowoff: true },
       { wrestlers: fh(2), plannedWinner: heels[2]!.id, finish: 'dq', minutes: 18 },
     ];
     const ws = bookingWarnings(view, 'tentpole', bouts, C);
     const kinds = ws.map((w) => w.kind).sort();
     expect(kinds).toEqual(['main-short', 'same-side', 'soft-blowoff']);
     expect(ws.find((w) => w.kind === 'soft-blowoff')!.text).toMatch(/30% of what a clean one would/);
-    expect(ws.find((w) => w.kind === 'main-short')!.text).toMatch(/\(12 min\) runs shorter than the opener \(18 min\)/);
+    expect(ws.find((w) => w.kind === 'main-short')!.text).toMatch(/\(\d+ min\) is short for .+ and .+: their work suits \d+–\d+ minutes/);
+    // On the slot's ladder (LENGTH_RULE 0) the warning is about the main event running shorter than another bout.
+    const ladder = bookingWarnings(view, 'tentpole', bouts, { ...C, LENGTH_RULE: 0 });
+    expect(ladder.find((w) => w.kind === 'main-short')!.text).toMatch(/\(\d+ min\) runs shorter than the opener \(18 min\)/);
+    // A main event shorter than the semi-main but within the pair's range draws no warning on the range.
+    const within = bookingWarnings(view, 'tentpole', [{ ...bouts[0]!, minutes: Math.round(lengthRange(faces[0]!.est, faces[1]!.est, 'main').ideal) }, { ...bouts[1]!, minutes: 30 }], C);
+    expect(within.some((w) => w.kind === 'main-short')).toBe(false);
   });
 
   it('warns, by his record\'s band and never its number, when a wrestler with trouble doing business is booked to lose a big match', () => {

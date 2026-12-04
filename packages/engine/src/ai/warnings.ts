@@ -5,7 +5,7 @@
  */
 import type { Constants } from '@payoff/constants';
 import { pronouns, type CardKind, type FinishType } from '../model/types';
-import { tOpt } from '../match/quality';
+import { lengthRange, tOpt } from '../match/quality';
 import { positionLabel } from '../sim/card';
 import { finishFactor } from '../rel/relationships';
 import { reliabilityBand } from './backstage';
@@ -55,11 +55,21 @@ export function bookingWarnings(view: BookerView, kind: CardKind, bouts: readonl
     }
   });
   const main = bouts[0];
-  if (main?.minutes !== undefined && Number.isFinite(main.minutes)) {
+  if (c.LENGTH_RULE === 1) {
+    // On the pair's range (D165 step 3) a main event needn't be the longest bout; it loses only below what the pair's
+    // work suits, by the booker's estimates.
+    const x = main?.wrestlers ? byId.get(main.wrestlers[0]) : undefined, y = main?.wrestlers ? byId.get(main.wrestlers[1]) : undefined;
+    if (x && y && main?.minutes !== undefined && Number.isFinite(main.minutes)) {
+      const work = (r: typeof x) => ({ physicality: r.est.physicality, storytelling: r.est.storytelling, persona: r.est.persona });
+      const r = lengthRange(work(x), work(y), 'main');
+      const lo = Math.round(r.low), hi = Math.round(r.high);
+      if (main.minutes < lo) out.push({ index: 0, kind: 'main-short', text: `The main event (${main.minutes} min) is short for ${x.name} and ${y.name}: their work suits ${lo}–${hi} minutes, and below that the bout loses some of its rating.` });
+    }
+  } else if (main?.minutes !== undefined && Number.isFinite(main.minutes)) {
     const longer = bouts.map((b, k) => ({ b, k })).filter(({ b, k }) => k > 0 && b?.minutes !== undefined && Number.isFinite(b.minutes) && b.minutes > main.minutes!);
     if (longer.length) {
       const top = longer.sort((p, q) => q.b!.minutes! - p.b!.minutes!)[0]!;
-      out.push({ index: 0, kind: 'main-short', text: `The main event (${main.minutes} min) runs shorter than the ${title(top.k)} (${top.b!.minutes} min); a main event plays best near ${tOpt('main')}.` });
+      out.push({ index: 0, kind: 'main-short', text: `The main event (${main.minutes} min) runs shorter than the ${title(top.k)} (${top.b!.minutes} min); a main event plays best near ${tOpt('main')} (the slot's ladder, LENGTH_RULE 0).` });
     }
   }
   return out;

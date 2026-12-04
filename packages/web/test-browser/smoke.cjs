@@ -185,6 +185,23 @@ async function playTo(page, week) {
   throw new Error(`playTo: never reached week ${week}`);
 }
 /** The loop card's bouts in running order (opener first), by stable match ID, from the editor's minutes fields. */
+/**
+ * Book the loop's main event by hand: `winner` over `loser` with `finish`, the booker filling the rest. The booker's own
+ * judgment (D165) no longer books Road's week 43 with Calder losing to The Weasel, so the checks of his refusal book it.
+ */
+async function bookLoopMain(page, winner, loser, finish) {
+  if (await page.$('#card-tab-loop')) await page.click('#card-tab-loop');
+  await buildLoop(page);
+  await page.click(`#match-${winner}-${loser}, #match-${loser}-${winner}`);
+  await page.click(`#winner-${winner}`);
+  if (await page.$('#change-finish')) await page.click('#change-finish');
+  await page.click(`#finish-${finish}`);
+  if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+  await callFeud(page);
+  await page.click('#lock-bout');
+  await page.click('#complete-card');
+  await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
+}
 const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id))).reverse().map((id) => id.replace(/^loop-/, '').replace(/-minutes$/, ''));
 
 (async () => {
@@ -420,7 +437,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const items = await page.$$eval('#view-feuds .item', (els) => els.map((e) => e.textContent));
     const row = items.find((t) => /Grim Spectre vs \S+ Mike Zeller|Mike Zeller vs The Grim Spectre/.test(t)) ?? '';
-    check(/2\d wk built/.test(row) && /Booker: .*(Lamplight Classic)/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.slice(0, 120)})`);
+    check(/1\d wk built/.test(row) && /Booker: Can end tonight at the Lamplight Classic/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.replace(/^.*?heat/, 'heat').slice(0, 140)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('#roster-board tbody tr', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t.trim())) ?? '';
     check(/Otis Jansen/.test(roster), `week 51, territory 24: the Roster bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
@@ -701,7 +718,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const [clean, dq] = [await heatOf('clean'), await heatOf('dq')];
     if (await page.$('#change-finish')) await page.click('#change-finish');
     await page.click('#' + finishWas);
-    check(clean > 0 && dq > clean, `the semi-main's continuing feud forecasts more heat after a DQ than after a clean finish (clean ${clean}, DQ ${dq})`);
+    // A feud near the end of its run builds little either way, and the two can round alike (D165: the booker's semi-main
+    // here is such a feud); a DQ never forecasts less.
+    check(clean > 0 && dq >= clean, `the semi-main's continuing feud forecasts no less heat after a DQ than after a clean finish (clean ${clean}, DQ ${dq})`);
     const semi = await page.textContent('.bout-editor .versus');
     await page.click('#lock-bout');
     const nextStep = await page.textContent('#next-step');
@@ -724,8 +743,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const warned = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
     await page.fill('#' + mainField, '24');
     const cleared = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
-    check(warned.some((t) => /The main event \(9 min\) runs shorter than the semi-main/.test(t)) && !cleared.some((t) => /runs shorter/.test(t)),
-      `a contradiction in the lineup is flagged while it can be fixed, and clears when fixed (${warned.find((t) => /shorter/.test(t))?.trim()})`);
+    check(warned.some((t) => /The main event \(9 min\) is short for .+: their work suits \d+–\d+ minutes/.test(t)) && !cleared.some((t) => /is short for/.test(t)),
+      `a main event below its pair's range is flagged while it can be fixed, and clears when fixed (${warned.find((t) => /short/.test(t))?.trim()})`);
     await page.click('#approve-cards');
     await page.waitForSelector('#desk-title');
     check(!/won't work/.test(await title(page)) && errors.length === 0, `the built card is accepted by the engine (${(await title(page)).trim()})`);
@@ -1244,15 +1263,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     const heads = await page.$$eval('#matchups thead th', (els) => els.map((e) => e.textContent.trim()));
-    const first = await page.$eval('#matchups tbody tr', (r) => ({ id: r.querySelector('button[id^="match-"]').id, text: r.textContent }));
+    const first = await page.$eval('#matchups tbody tr', (r) => ({ id: r.querySelector('button[id^="match-"]').id, text: r.textContent, centre: r.querySelector('.mu-stars [title]')?.getAttribute('title') ?? '' }));
     await page.click('#' + first.id);
     const forecast = await page.textContent('#bout-forecast');
     if (lvl === 'hard') {
       check(/Hard/.test(mast) && /doesn't guess the crowd/.test(price) && !/\d,\d{3}–/.test(price) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
         `Hard: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
     } else {
-      check(/Easy/.test(mast) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /\(centre \d\.\d\d\)/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
-        `Easy: a central planning range for the crowd with its centre and the gate; matchups and the forecast show their centre (${price.trim().slice(0, 90)})`);
+      check(/Easy/.test(mast) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
+        `Easy: a central planning range for the crowd with its centre and the gate; the matchup's centre in its cell's title (the range alone fits the column), the forecast's in words (${price.trim().slice(0, 90)})`);
     }
     await ctx.close();
   }
@@ -2051,7 +2070,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 41. The remaining exact paths from the Codex review of D131–D132 (I141, I142).
-  // Week 40: Calder (C0011) loses the loop main event to The Weasel (C0004). Protecting both names the tradeoff; then
+  // Week 40: Otto Rourke (C0012) loses the loop main event to Lefty Logan (C0008) by DQ (the booker's judgment, D165).
+  // Protecting both names the tradeoff; then
   // Complete my card and play ahead stops at the plan check like every other way of running the week.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -2060,7 +2080,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    for (const id of ['C0004', 'C0011']) {
+    for (const id of ['C0008', 'C0012']) {
       await page.click(`[data-wrestler="${id}"]`);
       await page.click(`#pin-${id}`);
       await page.waitForSelector('#plan-kind-protect');
@@ -2096,8 +2116,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#approve-cards');
     await page.waitForSelector('#run-week');
     await page.click('#tab-roster');
-    await page.click('#roster-board [data-wrestler="C0011"]');
-    await page.click('#pin-C0011');
+    await page.click('#roster-board [data-wrestler="C0012"]');
+    await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
     await toWeek(page);
@@ -2122,8 +2142,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
     await lineup(page);
-    await page.click('[data-wrestler="C0011"]');
-    await page.click('#pin-C0011');
+    await page.click('[data-wrestler="C0012"]');
+    await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
     const semiMin = (await page.$$eval('[id^="loop-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[1];
@@ -2134,9 +2154,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#plan-ask', { timeout: 60000 });
     await page.click('#plan-ask button[id^="plan-askfix-"]');
     const cards = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).answers.cards.loop.matches);
-    const semi = cards.find((m) => m.id === semiId), main = cards.find((m) => m.wrestlers.includes('C0011'));
-    check(semi?.minutes === was - 1 && main?.plannedWinner === 'C0011' && !(await page.$('#plan-ask')) && errors.length === 0,
-      `the fix inside the question changes only its bout: the semi-main stays at ${was - 1} minutes and Calder goes over`);
+    const semi = cards.find((m) => m.id === semiId), main = cards.find((m) => m.wrestlers.includes('C0012'));
+    check(semi?.minutes === was - 1 && main?.plannedWinner === 'C0012' && !(await page.$('#plan-ask')) && errors.length === 0,
+      `the fix inside the question changes only its bout: the semi-main stays at ${was - 1} minutes and Rourke goes over`);
     await ctx.close();
   }
   // Loading another save when there's no room to back up the current game: nothing is loaded.
@@ -2185,9 +2205,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a replay that ends short of the saved week is refused; the original stays and can be exported (${why.trim().slice(0, 120)})`);
     await ctx.close();
   }
-  // Week 43: Calder refuses his DQ loss in the loop main event, and he also loses Saturday's main event. With him
-  // protected, delegating from the refusal stops at the plan check (no dead button), naming both losses; answering the
-  // refusal with "Change the finish" changes the loop's result, and the check then names only Saturday's.
+  // Week 43: Calder refuses his DQ loss in the loop main event (booked by hand), and he also loses Saturday's main
+  // event. With him protected, delegating from the refusal stops at the plan check (no dead button), naming both losses;
+  // answering the refusal with "Change the finish" changes the loop's result, and the check then names only Saturday's.
   {
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
@@ -2196,8 +2216,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     // a big-show week opens on Saturday's card; the refusal is on the loop's
     await page.waitForSelector('#card-tab-loop');
-    await page.click('#card-tab-loop');
-    await lineup(page);
+    await bookLoopMain(page, 'C0004', 'C0011', 'dq');
     await page.click('#loop-card [data-wrestler="C0011"]');
     await page.click('#pin-C0011');
     await page.waitForSelector('#plan-kind-protect');
@@ -2215,6 +2234,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#restart-week');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop');
+    await bookLoopMain(page, 'C0004', 'C0011', 'dq');
     await runCards(page);
     await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
     await page.click('#refusal-change_finish');
@@ -2387,6 +2408,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const mine = await page.textContent('#decision-lines').catch(() => '');
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop');
+    await bookLoopMain(page, 'C0004', 'C0011', 'dq');
     await runCards(page);
     await page.waitForSelector('#refusal-change_finish', { timeout: 60000 });
     await page.click('#refusal-change_finish');
@@ -2410,8 +2433,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#save-confirm');
     await page.click('#confirm-owner');
     await lineup(page);
-    await page.click('#loop-card [data-wrestler="C0011"]');
-    await page.click('#pin-C0011');
+    // Rourke loses week 40's loop main event (D165)
+    await page.click('#loop-card [data-wrestler="C0012"]');
+    await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
     await runCards(page);
@@ -2678,8 +2702,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const was = Number(await page.inputValue('#' + main));
     await page.fill('#' + main, String(was - 1));
     await page.press('#' + main, 'Tab');
-    await page.click('[data-wrestler="C0011"]');
-    await page.click('#pin-C0011');
+    // Rourke loses week 40's loop main event (D165)
+    await page.click('[data-wrestler="C0012"]');
+    await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
     await page.click('#play-ahead summary');
@@ -3091,6 +3116,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'payoff-road-to-december') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
     await page.click('#delegate-run');
+    // the booker doesn't book the kept pair together in week 40 (D165), so the plan check asks first: run anyway
+    await page.waitForSelector('#confirm-owner, #plan-anyway', { timeout: 60000 });
+    if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const title = await page.$eval('#to-menu', (b) => b.title);
     await page.click('#to-menu');
@@ -4445,6 +4473,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const landed = await page.evaluate(() => { const row = document.querySelector('tr.flash'); return !!row && !!row.closest('details[open]') && row.getBoundingClientRect().top < window.innerHeight; });
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop');
+    await bookLoopMain(page, 'C0004', 'C0011', 'dq');
     await runCards(page);
     await page.waitForSelector('#refusal-pay', { timeout: 60000 });
     const pay = await page.textContent('#refusal-pay');
@@ -4525,8 +4555,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     if (await page.$('#big-card.builder #use-proposal')) await page.click('#big-card.builder #use-proposal');
     await runCards(page);
-    await page.waitForSelector('#refusal-pay, #front-page', { timeout: 60000 });
-    if (await page.$('#refusal-pay')) { await page.click('#refusal-pay'); await page.waitForSelector('#run-week', { timeout: 60000 }); await page.click('#run-week'); }
+    // pay off any refusal, and run on past a plan check, until the paper (the booker's week can raise more than one)
+    for (let k = 0; k < 6 && !(await page.$('#front-page')); k++) {
+      await page.waitForSelector('#refusal-pay, #plan-anyway, #run-week, #front-page', { timeout: 60000 });
+      if (await page.$('#refusal-pay')) await page.click('#refusal-pay');
+      else if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
+      else if (await page.$('#run-week')) await page.click('#run-week');
+      await page.waitForTimeout(300);
+    }
     await page.waitForSelector('#front-page', { timeout: 60000 });
     const scene = await page.evaluate(() => ({ size: document.getElementById('night-scene')?.dataset.size ?? null, champ: !!document.getElementById('title-lines'), h: Math.round(document.getElementById('night-scene')?.getBoundingClientRect().height ?? 0) }));
     await ctx.close();
@@ -5278,6 +5314,33 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const summary = await page.textContent('#builder-bar, .action-bar').catch(() => '');
     check(on[0] === b1.winner && on[1] === b1.finish && (minutes === String(b1.minutes) || summary.includes(`${b1.minutes} min`)) && errors.length === 0,
       `choosing his other idea fills the winner, finish and time (${JSON.stringify({ on, minutes, b1 })})`);
+    await ctx.close();
+  }
+
+  // 93. The matchup table at desktop widths (D166 polish): in a fresh sandbox with no running feud, the Feud and Fresh
+  // columns and their filters are gone; every projected range fits its cell whole, with Easy's centre in the cell's title.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
+    const t = await page.evaluate(() => ({
+      heads: [...document.querySelectorAll('#matchups thead th')].map((x) => x.textContent.replace(/[▲▼]/g, '').trim()),
+      chips: [...document.querySelectorAll('#matchups .sim-tools .chip')].map((x) => x.id),
+      cells: [...document.querySelectorAll('#matchups td.mu-stars')].map((td) => ({ text: td.textContent, fits: td.scrollWidth <= td.clientWidth + 1, title: td.querySelector('[title]')?.getAttribute('title') ?? '' })),
+    }));
+    check(t.heads.includes('Proj. stars') && !t.heads.includes('Feud') && !t.heads.includes('Fresh') && !t.chips.some((c) => /chip-(feuds|end|new)$/.test(c))
+      && t.cells.length > 5 && t.cells.every((c) => c.fits && /★$/.test(c.text.trim()) && /^Centre \d\.\d\d★$/.test(c.title)) && errors.length === 0,
+      `a fresh sandbox's matchups drop the empty Feud and Fresh columns, and every range fits its cell (${JSON.stringify({ heads: t.heads, chips: t.chips, cell: t.cells[0], unfit: t.cells.filter((c) => !c.fits).length })})`);
     await ctx.close();
   }
 
