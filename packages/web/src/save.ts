@@ -9,8 +9,8 @@ import { validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import type { WeekReport } from './report';
-import { packReports, payrollOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
+import { recoverTv, type WeekReport } from './report';
+import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
 import { validRunRecord, validStarBook, type RunRecord, type StarBook } from './records';
 
@@ -97,6 +97,14 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const isStr = (x: unknown): x is string => typeof x === 'string';
 const isArr = Array.isArray;
 
+/**
+ * The current deal's broadcasts an older save lost when it archived their weeks, filled back in from the station's own
+ * record (Codex, channel-6 review). A world whose television can't be read leaves the reports as they are.
+ */
+function withTv(reports: WeekReport[], world: World): WeekReport[] {
+  try { if (isObj(world.tv) && isArr((world.tv as { episodes?: unknown }).episodes)) recoverTv(reports, world); } catch { /* left as saved */ }
+  return reports;
+}
 function checkReport(r: unknown, k: number): void {
   const bad = (what: string) => new Error(`week report ${k + 1} is damaged (${what})`);
   if (!isObj(r)) throw bad('not a report');
@@ -120,6 +128,7 @@ function checkReport(r: unknown, k: number): void {
   if (c !== undefined && !(isObj(c) && (c.kind === 'new' || c.kind === 'vacant') && (c.name === null || isStr(c.name)) && isStr(c.title))) throw bad('the championship\'s news');
   if (!(r.budget === null || r.budget === undefined || (isObj(r.budget) && isNum(r.budget.production) && isNum(r.budget.promotion)))) throw bad('the December budget');
   if (r.payroll !== undefined && !payrollOk(r.payroll)) throw bad('the payroll');
+  if (r.tv !== undefined && !tvOk(r.tv)) throw bad('the broadcast');
 }
 
 function checkVerdict(v: unknown): void {
@@ -227,7 +236,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     return {
       v: 2, engine: id.engine, world: w as unknown as World, scenario: sc as unknown as ScenarioState,
       answers: answersFit ? raw.answers as WeekAnswers : {}, answersWeek: thisWeek,
-      reports: (reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
+      reports: withTv((reports as WeekReport[]).map((r) => ({ ...r, feudsEnded: r.feudsEnded ?? [] })), w as unknown as World), verdict: (raw.verdict ?? null) as ScenarioVerdict | null,
       draft: draftFits ? draft as unknown as Draft : null,
       ...(built.build ? { build: built.build } : {}),
       ...(raw.difficulty === 'easy' || raw.difficulty === 'hard' ? { difficulty: raw.difficulty } : {}),

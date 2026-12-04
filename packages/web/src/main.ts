@@ -13,7 +13,7 @@ import {
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
-  CHANNEL_SIX, JUDGED_EPISODES, RENEW_BAR, SEASON_WEEKS, onAir, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Television,
+  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
@@ -401,7 +401,7 @@ const badMinutes = new Map<string, string>();
 /** Move keyboard focus to the desk's heading after the next render (a new decision is on the desk). */
 let focusDesk = false;
 /** What "Play to week…" did, shown above the desk until dismissed or the next week is run (D119 item 5). */
-interface Recap { rows: Array<{ label: string; gate: number; net: number; notes: string[] }>; stop: string }
+interface Recap { rows: Array<{ label: string; gate: number; net: number; notes: string[] }>; stop: string; /** Stopped for the station's offer (D174, Codex): where Play ahead was going, to carry on after an answer. */ offer?: { target: number; pause: boolean } }
 let recap: Recap | null = null;
 /** The player reopened last week's results screen from the desk (D140); not saved. */
 let resultsOpen = false;
@@ -919,6 +919,9 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
         refusalResponse: (i) => { reached.add(refusalKey(i.situation)); return DEFAULT_HOOKS.refusalResponse(i); },
         recoveryDecision: (i) => { reached.add(recoveryKey(i.incident)); return DEFAULT_HOOKS.recoveryDecision(i); },
         renewalDecision: (i) => { reached.add(renewalKey(i.situation)); return DEFAULT_HOOKS.renewalDecision!(i); },
+        // The week's broadcast pick (Codex, channel-6 review): reached once the cards lock in an airing week. The pick
+        // itself is checked against the locked card by the engine (a bout or interview no longer on it is turned away).
+        chooseBroadcast: (i) => { reached.add('broadcast'); return DEFAULT_HOOKS.chooseBroadcast ? DEFAULT_HOOKS.chooseBroadcast(i) : null; },
       };
       for (let k = 0; k < 12; k++) {
         reached.clear();
@@ -968,7 +971,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
 }
 
 /** A decision the player must make again after an upgrade, in words. */
-const reentryWord = (key: string) => (key === 'owner' ? 'the office decisions' : key === 'cards' ? 'the cards' : key.startsWith('refusal') ? 'a refusal answer' : 'a broken-finish answer');
+const reentryWord = (key: string) => (key === 'owner' ? 'the office decisions' : key === 'cards' ? 'the cards' : key === 'broadcast' ? 'this week\'s broadcast pick' : key.startsWith('renewal') ? 'a contract renewal' : key.startsWith('refusal') ? 'a refusal answer' : 'a broken-finish answer');
 /** Resume a save; if anything in it breaks the first screen, turn it away and go back to the picker (I111). */
 function resume(saved: Save & { dropped?: Dropped }): void {
   try {
@@ -1256,10 +1259,10 @@ function answerAndRun(update: (a: WeekAnswers) => WeekAnswers): void {
  * Play ahead to the first decision of week `target` (absolute), the office deciding everything between with the normal
  * simulation (D119 item 5). Stops early at a fold, the end, a rejected answer, or (with `pause`) a refusal or broken finish.
  */
-function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => WeekAnswers): void {
+function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => WeekAnswers, tvAnswer?: 'accept' | 'decline'): void {
   if (!game) return;
   const rows: Recap['rows'] = [];
-  let a = prep(game.answers), stop = '';
+  let a = prep(game.answers), stop = '', offer: Recap['offer'];
   // Edits kept for this week's cards are the owner's, as if approved (Codex R8).
   noteMine(step, a.cards);
   snapshotForecast(a);
@@ -1289,7 +1292,23 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     // The sandbox's station (D174): its offer is answered at the Office (a week whose Office is already confirmed plays
     // on with that answer), so Play ahead never answers it for the owner; it stops for the
     // offer, the first episode and each of the station's letters.
-    if (tvOfferDue(game.world) && !a.owner) { stop = rows.length ? `Stopped at ${weekLabel(game.world.week + 1)}: ${game.world.tv!.station.name}'s offer is in the Inbox. Answer it at the Office.` : `${game.world.tv!.station.name}'s offer needs your answer at the Office first.`; break; }
+    if (tvOfferDue(game.world) && !a.owner) {
+      // Answered in Play ahead's stop (Codex, channel-6 review): the office's other decisions as proposed, with the
+      // owner's answer to the station, then on toward the week he was playing to.
+      if (tvAnswer) {
+        let b = a, owner: OwnerDecisions | null = null;
+        for (let k = 0; k < 12 && !owner; k++) {
+          const s0 = stepScripted(game.world, b);
+          if (s0.kind !== 'decision') break;
+          if (s0.decision.kind === 'owner') owner = s0.decision.proposal;
+          else b = withProposal(b, s0.decision);
+        }
+        if (owner) { a = { ...b, owner: { ...owner, television: tvAnswer } }; tvAnswer = undefined; continue; }
+      }
+      stop = rows.length ? `Stopped at ${weekLabel(game.world.week + 1)}: ${game.world.tv!.station.name}'s offer is in the Inbox.` : `${game.world.tv!.station.name}'s offer needs your answer first.`;
+      offer = { target, pause };
+      break;
+    }
     if (rows.length && tvMarketRun() && game.world.tv && ((t, wk) => (wk === t.from && onAir(t, wk)) || t.reviews.at(-1)?.week === wk - 1)(game.world.tv, game.world.week + 1)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: ${game.world.week + 1 === game.world.tv.from ? `${game.world.tv.station.name} tapes its first episode this week.` : `${game.world.tv.station.name}'s letter is in the Inbox.`}`; break; }
     if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the championship is announced this week.`; break; }
     if (rows.length && champRun() && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
@@ -1318,7 +1337,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     if (dueReview()) { stop = `${yearName(dueReview()!.year)} is over: its review is ready.`; break; }
   }
   game.answers = a;
-  recap = { rows, stop };
+  recap = { rows, stop, ...(offer ? { offer } : {}) };
   if (rows.length && screen !== 'end' && !dueReview()) { turnFor = { week: game.world.week + 1, kind: 'road' }; game.turns = [...(game.turns ?? []).filter((t) => t.week !== turnFor!.week), { week: turnFor.week, kind: 'road' as const }].slice(-12); }
   afterChange();
   save();
@@ -3244,7 +3263,7 @@ function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
   if (tvRun()) {
     const tv = game!.world.tv, s = tv ? stationScore(tv.episodes) : null;
-    const status = !tv || tv.status === 'pilot' ? (s && s.episodes ? `: the last ${Math.min(JUDGED_EPISODES, s.episodes)} average ${s.score.toFixed(1)}, against ${RENEW_BAR}` : '') : tv.status === 'renewed' ? ': renewed ✓' : ': it passed ✗';
+    const status = !tv || tv.status === 'pilot' ? (s && s.episodes ? `: the last ${Math.min(JUDGED_EPISODES, s.episodes)} average ${score2(s.score)}, against ${score2(RENEW_BAR)}` : '') : tv.status === 'renewed' ? ': renewed ✓' : ': it passed ✗';
     return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
       h('div', { class: 'goals', id: 'tv-goals' },
         h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Earn Channel 6's renewal at week ${wkNo(CHANNEL_SIX.decideWeek)}${status}`)),
@@ -4875,7 +4894,8 @@ function stationPanel(): HTMLElement | null {
 /** Who television has made known, most first (D166): by the reach-weighted recognition across the station's towns. */
 function knownOnAir(tv: Television): Array<{ id: string; v: number; where: string }> {
   const g = game!, by = new Map<string, Array<{ town: string; v: number }>>();
-  for (const [townId, rec] of Object.entries(tv.recognition)) for (const [id, v] of Object.entries(rec)) if (v >= 0.05) {
+  // The engine keeps recognition by wrestler, then town (Codex, channel-6 review: it was read the other way round).
+  for (const [id, rec] of Object.entries(tv.recognition)) for (const [townId, v] of Object.entries(rec)) if (v >= 0.05) {
     const list = by.get(id) ?? []; list.push({ town: g.world.towns.find((t) => t.id === townId)?.name ?? townId, v }); by.set(id, list);
   }
   const word = (v: number) => v >= 0.5 ? 'well known' : v >= 0.25 ? 'known' : 'a familiar face';
@@ -4913,24 +4933,144 @@ function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
     h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)} · production −${dollars(e.production)}, fee +${dollars(e.rights)}`), e.pickedBy === 'booker' ? h('span', { class: 'note' }, ' · the booker\'s pick') : null);
 }
 
-/** The station in the Books (D172): the deal's money, the episodes and their audiences, and the towns it reaches. */
+/** A week in text with its year, "week 14 of 1953" (Codex, channel-6 review: a future week's number alone read as this year's). */
+const wkDated = (wk: number): string => { const c = calendarWeek(Math.max(1, wk)); return `week ${c.weekOfYear} of ${yearName(c.year)}`; };
+/** A station score or its bar, to two decimals wherever the two are compared (Codex: 20.48 printed as 20.5 against a 20.5 bar). */
+const score2 = (x: number): string => x.toFixed(2);
+/** The loop card's first night in a week: where the station tapes. */
+const firstLoopNight = (wk: number): Weekday => (weekNights(calendarWeek(wk)).find((n) => n.card === 'loop')?.day ?? 'Mon') as Weekday;
+/** The pilot's episodes, first broadcast to the decision. */
+const pilotWeeks = (tv: Television): number => tv.decide - tv.from + 1;
+/** What the whole pilot costs the office if it runs every episode: production less the pilot fee, each week (cents). */
+const pilotNet = (tv: Television): number => pilotWeeks(tv) * (tv.production - tv.pilotFee);
+/** What this week's episode costs or earns, net, in words. */
+const episodeNetText = (tv: Television): string => { const net = tv.production - (tv.status === 'renewed' ? tv.fee : tv.pilotFee); return net > 0 ? `costs ${dollars(net)} net` : `earns ${dollars(-net)} net`; };
+const samePairs = (x: readonly [string, string], y: readonly [string, string]) => (x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]);
+
+/**
+ * What a pairing's broadcast does to it on this loop card (Codex, channel-6 review): the station aired it in the last two
+ * weeks, so in the towns it reaches the bout draws less (settled on the air) or more (left unsettled) than the office's
+ * forecast, which reads only recent crowds, can tell. The bout's own appeal, by town; the whole gate depends on the rest
+ * of the card and the building. On Hard, the booker's word instead of the figure. Page only: nothing simulated reads it.
+ */
+function tvRematchLine(card: Card, week: number): string {
+  const g = game!, tv = g.world.tv;
+  if (!tv || !card.matches.length) return '';
+  const fr = freezeTv(tv, week);
+  if (!fr.aired.length) return '';
+  const covered = loopTowns(calendarWeek(week)).filter((id) => (tv.station.reach[id] ?? 0) > 0);
+  const town = (id: string) => g.world.towns.find((t) => t.id === id)?.name ?? id;
+  const out: string[] = [];
+  for (const m of card.matches) {
+    const eps = fr.aired.filter((e) => e.pair && e.finish && samePairs(e.pair, m.wrestlers));
+    if (!eps.length || !covered.length) continue;
+    const e = eps[0]!, who = `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`;
+    const said = e.finish === 'clean' ? 'settled it clean' : e.finish === 'dirty' ? 'settled it with a dirty finish' : 'left it unsettled';
+    const when = e.age === 1 ? 'last week' : 'two weeks ago';
+    if (blind()) { out.push(`The booker: "${town(covered[0]!)} saw ${who} ${e.finish === 'clean' || e.finish === 'dirty' ? 'settle it' : 'leave it unsettled'} on ${tv.station.name} ${when}."`); continue; }
+    const by = covered.map((t) => {
+      const r = tv.station.reach[t]!;
+      const story = eps.reduce((a, x) => a + (x.finish === 'clean' ? -SPEND : x.finish === 'dirty' ? -SPEND_DIRTY : BUILD) * r * (AFTERGLOW[x.age - 1] ?? 0), 0);
+      return { t, pct: Math.round((Math.max(0.4, 1 + story) - 1) * 100) };
+    }).filter((x) => x.pct !== 0);
+    if (!by.length) continue;
+    out.push(`${who}: ${tv.station.name} ${said} ${when}, so this bout draws ${by.map((x) => `${x.pct > 0 ? '+' : '−'}${Math.abs(x.pct)}% in ${town(x.t)}`).join(', ')} against what the office's range assumes.`);
+  }
+  return out.join(' ');
+}
+
+/** What made an episode's audience (D166's figure, taken apart): the bout's stars, a result, the interview, repeats, known faces. */
+function episodeParts(e: Episode, prev: Episode | undefined): Array<{ what: string; v: number }> {
+  const parts: Array<{ what: string; v: number }> = [];
+  if (e.bout) {
+    parts.push({ what: starText(e.bout.starsRaw), v: AUDIENCE.perStar * Math.max(0, e.bout.starsRaw ?? 0) });
+    if (e.bout.decisive) parts.push({ what: 'a result', v: AUDIENCE.decisive });
+  }
+  if (e.interview) parts.push({ what: `${nameOf(e.interview.wrestlerId)} talking`, v: AUDIENCE.talk * e.interview.talk });
+  const rerunPair = !!(e.bout && prev?.bout && prev.week === e.week - 1 && samePairs(e.bout.wrestlers, prev.bout.wrestlers));
+  const rerunVoice = !!(e.interview && prev?.interview && prev.week === e.week - 1 && prev.interview.wrestlerId === e.interview.wrestlerId);
+  if (rerunPair) parts.push({ what: 'the same pairing as the week before', v: -AUDIENCE.rerunPair });
+  if (rerunVoice) parts.push({ what: 'the same speaker as the week before', v: -AUDIENCE.rerunVoice });
+  const familiar = e.audience - AUDIENCE.base - parts.reduce((a, p) => a + p.v, 0);
+  if (familiar >= 0.05) parts.push({ what: 'known faces', v: familiar });
+  return parts;
+}
+
+/**
+ * The episodes the station will judge next (Codex, channel-6 review): the last six of the pilot or this season, each with
+ * what made its audience, their average against the bar, the decision's date, what the episodes still to come must
+ * average, and advice from what actually aired.
+ */
+function tvJudged(tv: Television, now: number): HTMLElement | null {
+  const season = !!tv.rolling && tv.status === 'renewed';
+  const by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
+  if (by === null) return null;
+  const window = season ? seasonEpisodes(tv) : pilotEpisodes(tv), judged = window.slice(-JUDGED_EPISODES), s = stationScore(window);
+  const prevOf = (e: Episode) => tv.episodes.find((x) => x.week === e.week - 1);
+  // Episodes still to air before the decision, this week's included (none before the first broadcast has aired).
+  const left = Math.max(0, by - Math.max(now, tv.from) + 1);
+  const most = AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar;
+  const keep = left >= JUDGED_EPISODES ? [] : window.slice(-(JUDGED_EPISODES - left));
+  const need = left ? (JUDGED_EPISODES * RENEW_BAR - keep.reduce((a, e) => a + e.audience, 0)) / left : null;
+  const advice: string[] = [];
+  const recent = judged.slice(-3);
+  if (recent.some((e) => episodeParts(e, prevOf(e)).some((p) => p.what.startsWith('the same pairing')))) advice.push(`Featuring the same pairing two weeks running cost ${AUDIENCE.rerunPair} points: rotate the bout.`);
+  if (recent.some((e) => !e.interview)) advice.push(`An episode without an interview gives up to ${AUDIENCE.talk} points: a natural on the microphone is worth nearly all of them.`);
+  else if (recent.some((e) => e.interview && e.interview.talk < 0.45)) advice.push(`A stiff talker adds little: ${AUDIENCE.talk} points go to the best talk. Put your best talker on.`);
+  if (recent.length && recent.reduce((a, e) => a + (e.bout?.starsRaw ?? 0), 0) / recent.length < 2.5) advice.push(`Each star the featured bout earns adds ${AUDIENCE.perStar} points: feature the card's best match, not its biggest.`);
+  if (recent.some((e) => e.bout && !e.bout.decisive)) advice.push(`A result on the air adds ${AUDIENCE.decisive} points, but a settled pairing sells fewer tickets in the station's towns for two weeks.`);
+  return h('div', { class: 'stack', id: 'tv-judged' },
+    h('span', { class: 'label' }, `What the station judges${season ? ' this season' : ''}: the last ${JUDGED_EPISODES} episodes at the end of ${wkDated(by)}`),
+    judged.length ? h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'tv-judged-table' },
+      h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Audience'), h('th', {}, 'What made it')),
+      judged.map((e) => h('tr', {}, h('td', {}, weekLabel(e.week, false)), h('td', { class: 'r num' }, e.audience.toFixed(2)),
+        h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${p.v >= 0 ? '+' : '−'}${Math.abs(p.v).toFixed(1)} ${p.what}`)].join(' · ')))),
+      h('tr', { class: 'ledger-total' }, h('th', { scope: 'row' }, `Average of ${judged.length}`), h('td', { class: 'r num', id: 'tv-judged-mean' }, score2(s.score)), h('td', { class: 'note' }, `the station wants ${score2(RENEW_BAR)}`)))) : h('p', { class: 'note' }, 'No episodes yet.'),
+    need !== null ? h('p', { class: 'note', id: 'tv-need' }, left >= JUDGED_EPISODES ? `All ${JUDGED_EPISODES} judged episodes are still to come: they need to average ${score2(RENEW_BAR)}.`
+      : `${left === 1 ? 'The last episode' : `The ${countWord(left)} episodes`} still to come before the decision need ${left === 1 ? '' : 'to average '}${score2(Math.max(0, need))} for the six to reach ${score2(RENEW_BAR)}${need > most ? ': out of reach' : need <= AUDIENCE.base ? ': it would take a collapse to miss' : ''}.`) : null,
+    advice.length ? h('ul', { class: 'plain', id: 'tv-advice' }, advice.map((x) => h('li', { class: 'note' }, x))) : null);
+}
+
+/**
+ * The station in the Books (D172; Codex's channel-6 review): this deal first, its money, what the station will judge and
+ * who it has made known; every broadcast the run has had, earlier deals included, in an archive of its own.
+ */
 function tvBooks(): HTMLElement | null {
   const g = game!, tv = g.world.tv;
   if (!tv) return null;
+  const now = g.world.week + 1;
   const aired = g.reports.filter((r) => r.tv?.episode);
-  const spent = aired.reduce((a, r) => a + r.tv!.episode!.production, 0), fees = aired.reduce((a, r) => a + r.tv!.episode!.rights, 0);
+  // This deal's broadcasts: from its first week (a new offer starts a fresh deal; an earlier one's stay in the archive).
+  const hasDeal = tv.status !== 'offered' && tv.status !== 'declined';
+  const deal = hasDeal ? aired.filter((r) => r.week >= tv.from) : [];
+  const earlier = aired.filter((r) => !deal.includes(r));
+  const live = tv.status === 'pilot' || tv.status === 'renewed';
+  const sums = (rs: readonly WeekReport[]) => ({ spent: rs.reduce((a, r) => a + r.tv!.episode!.production, 0), fees: rs.reduce((a, r) => a + r.tv!.episode!.rights, 0) });
+  const { spent, fees } = sums(deal), all = sums(aired);
+  const recovered = deal.filter((r) => r.tv!.episode!.recovered).length;
+  // An earlier deal the owner accepted whose broadcasts an older version didn't keep: said, not guessed at.
+  const lost = !earlier.length && (g.log ?? []).some((e) => e.answers.owner?.television === 'accept' && e.week < tv.offered);
   const reach = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]);
+  const known = knownOnAir(tv);
+  const rows = (rs: readonly WeekReport[], withYear: boolean) => rs.slice().reverse().map((r) => { const e = r.tv!.episode!; return h('tr', {}, h('td', {}, weekLabel(r.week, withYear)),
+    h('td', { class: 'note' }, [e.bout ? `${e.bout.a} vs ${e.bout.b} (${FINISH_TEXT[e.bout.finish] ?? e.bout.finish})` : 'no bout', e.interview ? `${e.interview.name} talks` : null].filter(Boolean).join(' · ')),
+    h('td', { class: 'r num' }, e.audience.toFixed(1)), h('td', { class: 'r num' }, signedDollars(e.rights - e.production))); });
+  const head = h('tr', {}, h('th', {}, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience'), h('th', { class: 'r' }, 'Net'));
   return h('div', { class: 'stack', id: 'books-tv-body' },
-    h('p', { class: 'ledger-said', id: 'tv-money' }, h('span', { class: 'label' }, 'The deal so far '), `${aired.length} episode${aired.length === 1 ? '' : 's'}: production −${dollars(spent)}, fees +${dollars(fees)}, `, h('b', { class: fees - spent >= 0 ? 'up' : 'down' }, signedDollars(fees - spent)),
-      h('span', { class: 'note' }, ` · ${tv.status === 'renewed' ? `renewed at ${dollars(tv.fee)} a week` : tv.status === 'passed' ? 'it passed' : tv.status === 'declined' ? 'you declined its offer' : tv.status === 'cancelled' ? 'you took it off the air' : `pilot fee ${dollars(tv.pilotFee)} against ${dollars(tv.production)} production a week`}`)),
+    hasDeal ? h('p', { class: 'ledger-said', id: 'tv-money' }, h('span', { class: 'label' }, live ? 'This deal so far ' : 'The last deal '), `${deal.length} episode${deal.length === 1 ? '' : 's'}: production −${dollars(spent)}, fees +${dollars(fees)}, `, h('b', { class: fees - spent >= 0 ? 'up' : 'down' }, signedDollars(fees - spent)),
+      h('span', { class: 'note' }, ` · ${tv.status === 'renewed' ? `renewed at ${dollars(tv.fee)} a week` : tv.status === 'passed' ? 'it passed' : tv.status === 'cancelled' ? 'you took it off the air' : `pilot fee ${dollars(tv.pilotFee)} against ${dollars(tv.production)} production a week`}`)) : null,
     g.world.tvMarket ? h('p', { class: 'note', id: 'tv-status' }, stationStatus(tv)) : null,
     h('p', { class: 'note', id: 'tv-reach' }, `Its signal: ${reach.map(([id, r]) => `${g.world.towns.find((t) => t.id === id)?.name ?? id} ${r >= 0.9 ? 'clear' : r >= 0.5 ? 'fair' : 'faint'}`).join(' · ')}. Seen free on the air, a settled pairing sells fewer tickets there for two weeks; its known faces sell more.`),
-    aired.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' },
-      h('tr', {}, h('th', {}, 'Week'), h('th', {}, 'Aired'), h('th', { class: 'r' }, 'Audience')),
-      aired.slice().reverse().map((r) => { const e = r.tv!.episode!; return h('tr', {}, h('td', {}, weekLabel(r.week, false)),
-        h('td', { class: 'note' }, [e.bout ? `${e.bout.a} vs ${e.bout.b} (${FINISH_TEXT[e.bout.finish] ?? e.bout.finish})` : 'no bout', e.interview ? `${e.interview.name} talks` : null].filter(Boolean).join(' · ')),
-        h('td', { class: 'r num' }, e.audience.toFixed(1))); }))) : null,
-    aired.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by episode', aired.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null);
+    live ? tvJudged(tv, now) : null,
+    known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'),
+      h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ` · ${k.where}`))))) : null,
+    deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head, rows(deal, false))) : null,
+    recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's episodes ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
+    deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by episode', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
+    earlier.length || lost ? h('details', { class: 'files', id: 'tv-archive' }, h('summary', {}, `All ${tv.station.name} broadcasts`),
+      h('p', { class: 'ledger-said', id: 'tv-all-money' }, `${aired.length} episode${aired.length === 1 ? '' : 's'} across every deal: production −${dollars(all.spent)}, fees +${dollars(all.fees)}, `, h('b', { class: all.fees - all.spent >= 0 ? 'up' : 'down' }, signedDollars(all.fees - all.spent))),
+      lost ? h('p', { class: 'note', id: 'tv-lost' }, 'An earlier deal\'s broadcasts were saved by an older version that didn\'t keep them: they aren\'t listed or counted here.') : null,
+      aired.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-all', class: 'ledger-table' }, head, rows(aired, true))) : null) : null);
 }
 
 /** The First Champion's line at the Office (D168): the announcement, the crowning and the defense, as each comes due. */
@@ -5324,7 +5464,23 @@ function recapPanel(r: Recap): HTMLElement {
       h('button', { class: 'ghost', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')),
     r.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       r.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
-    h('p', { class: 'note' }, r.stop));
+    h('p', { class: 'note' }, r.stop), recapOffer(r));
+}
+/**
+ * The station's offer in Play ahead's stop (D174, Codex): accept or decline it here and Play ahead carries on toward the
+ * week it was going to, or open the Office to read the terms first. No answer is still a no only when the week is run.
+ */
+function recapOffer(r: Recap): HTMLElement | null {
+  const tv = game?.world.tv;
+  if (!r.offer || !tv || !tvOfferDue(game!.world)) return null;
+  const { target, pause } = r.offer;
+  const go = (x: 'accept' | 'decline') => () => { recap = null; playAhead(target, pause, (a) => a, x); };
+  return h('div', { class: 'stack', id: 'recap-offer' },
+    h('p', { class: 'note' }, `${tv.station.name} offers a weekly pilot from ${wkDated(tv.from)}: ${dollars(pilotNet(tv))} net over its ${pilotWeeks(tv)} episodes if it runs them all, and its decision at the end of ${wkDated(tv.decide)}.`),
+    h('div', { class: 'row' },
+      h('button', { class: 'primary', id: 'recap-accept', onclick: go('accept') }, 'Accept the pilot and play on'),
+      h('button', { id: 'recap-decline', onclick: go('decline') }, 'Decline and play on'),
+      h('button', { class: 'ghost', id: 'recap-office', onclick: () => { recap = null; openFile('week'); render(); const el = document.getElementById('tv-offer'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('tv-accept') as HTMLElement | null)?.focus({ preventScroll: true }); } }, 'Open the Office')));
 }
 
 function deskTitle(s: StepResult): string {
@@ -5477,6 +5633,10 @@ function tvOfficeSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerend
       h('input', { type: 'radio', name: 'tv-answer', id: `tv-${x}`, checked: o.television === x, onchange: () => set({ television: x }) }), h('span', {}, label));
     return h('div', { class: 'form-sub', id: 'tv-offer' }, h('h3', {}, `${tv.station.name}'s offer`),
       h('p', { class: 'note', id: 'tv-offer-terms' }, `A weekly pilot from week ${wkNo(tv.from)}: one bout and one interview from the loop card, aired free across ${reached.join(', ')}. You pay ${dollars(tv.production)} a week to produce it; the station pays ${dollars(tv.pilotFee)} a week, and ${dollars(tv.fee)} once renewed. It decides at the end of week ${wkNo(tv.decide)} on the last ${JUDGED_EPISODES} episodes; renewed, it runs in ${SEASON_WEEKS}-week seasons, each judged the same way.`),
+      h('ul', { class: 'plain tv-dates', id: 'tv-offer-dates' },
+        h('li', {}, h('span', { class: 'label' }, 'First taping '), `${nightLabel(tv.from, firstLoopNight(tv.from))}, ${yearName(calendarWeek(tv.from).year)} (${wkDated(tv.from)})`),
+        h('li', {}, h('span', { class: 'label' }, 'The whole pilot '), `${pilotWeeks(tv)} episodes, ${dollars(pilotNet(tv))} net to you if it runs them all (production less the pilot fee)`),
+        h('li', {}, h('span', { class: 'label' }, 'Its decision '), `at the end of ${wkDated(tv.decide)}`)),
       h('fieldset', { class: 'stack', id: 'tv-answer' }, h('legend', { class: 'label' }, 'Your answer'),
         choice('accept', `Accept: the first episode is taped in week ${wkNo(tv.from)}`),
         choice('decline', `Decline: the station won't ask again for a year`)),
@@ -5487,7 +5647,8 @@ function tvOfficeSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerend
     h('p', { class: 'note' }, stationLine(tv)),
     h('label', { class: 'check-row', for: 'tv-off' }, h('input', { type: 'checkbox', id: 'tv-off', checked: o.television === 'off', onchange: (e: Event) => set({ television: (e.target as HTMLInputElement).checked ? 'off' : null }) }),
       h('span', {}, 'Take the show off the air after this week\'s episode')),
-    o.television === 'off' ? h('p', { class: 'help warn', id: 'tv-off-help' }, `No fee to leave. This week's episode is the last, and ${tv.station.name} won't come back for a year.`) : null);
+    h('p', { class: 'help', id: 'tv-off-cost' }, `This week's episode still airs and ${episodeNetText(tv)}${o.television === 'off' ? '' : ', whether or not you leave'}.`),
+    o.television === 'off' ? h('p', { class: 'help warn', id: 'tv-off-help' }, `No fee to leave. This week's episode is the last, and ${tv.station.name} won't write again before ${wkDated(now + OFFER.retryWeeks)}.`) : null);
 }
 /** The names the office offers for the First Champion's belt (D168). */
 const beltNames = (): string[] => [...new Set([FIRST_CHAMPION.name, `${homeTown()} Heavyweight Championship`, `${profile().shortName} Heavyweight Championship`])];
@@ -5731,6 +5892,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     // The crowd this loop card should draw, live as it's edited (D125 E2 card level).
     const crowd = which === 'loop' ? document.getElementById('loop-crowd') : null;
     if (crowd) crowd.textContent = cardCrowdLine(d, cardOf('loop'));
+    const aired = which === 'loop' ? document.getElementById('loop-tv') : null;
+    if (aired) aired.textContent = tvRematchLine(cardOf('loop'), d.view.calendar.week);
   };
   /**
    * The week's bar before any build (D146, Codex review): with the booker's cards untouched, his run is offered (the
@@ -5861,6 +6024,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         h('div', { class: 'stack', style: 'gap: 2px; justify-items: end' },
           h('p', { id: `${which}-time`, class: `runtime num ${t.over ? 'error' : 'note'}`, 'aria-live': 'polite' }, t.text),
           h('p', { id: `${which}-forecast`, class: 'note num' }, cardForecast(which)), which === 'loop' ? h('p', { id: 'loop-crowd', class: 'note num' }, cardCrowdLine(d, cardOf('loop'))) : null,
+          which === 'loop' ? h('p', { id: 'loop-tv', class: 'note' }, tvRematchLine(cardOf('loop'), d.view.calendar.week)) : null,
           h('p', { id: `${which}-attraction`, class: 'note attraction-line' }, attractionLine(cardOf(which), d.view.calendar.week)),
           promosLine(which))),
       h('div', { class: `lineup${big ? '' : ' loop'}` },
@@ -7395,18 +7559,18 @@ const airedFinish = (f: FinishType) => f === 'clean' ? 'Settles it on the air. T
 function stationLine(tv: Television): string {
   const eps = tv.episodes, last = eps.at(-1), season = tv.rolling && tv.status === 'renewed';
   const s = stationScore(season ? seasonEpisodes(tv) : eps), by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
-  if (!last) return `No episodes yet. ${tv.station.name} judges the pilot's last ${JUDGED_EPISODES} episodes at the end of week ${wkNo(tv.decide)}: an average audience of ${RENEW_BAR} or better renews it.`;
-  if (season && !s.episodes) return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. This season is judged on its last ${JUDGED_EPISODES} episodes at the end of week ${wkNo(tv.until)}: ${RENEW_BAR} or better renews it.`;
-  return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. The last ${Math.min(JUDGED_EPISODES, season ? s.episodes : eps.length)}${season ? ' this season' : ''} average ${s.score.toFixed(1)}${by !== null ? `, against the ${RENEW_BAR} the station wants by week ${wkNo(by)}` : ''}.`;
+  if (!last) return `No episodes yet. ${tv.station.name} judges the pilot's last ${JUDGED_EPISODES} episodes at the end of ${wkDated(tv.decide)}: an average audience of ${score2(RENEW_BAR)} or better renews it.`;
+  if (season && !s.episodes) return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. This season is judged on its last ${JUDGED_EPISODES} episodes at the end of ${wkDated(tv.until)}: ${score2(RENEW_BAR)} or better renews it.`;
+  return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. The last ${Math.min(JUDGED_EPISODES, season ? s.episodes : eps.length)}${season ? ' this season' : ''} average ${score2(s.score)}${by !== null ? `, against the ${score2(RENEW_BAR)} the station wants by the end of ${wkDated(by)}` : ''}.`;
 }
 /** Where the sandbox's station stands (D174), for the Books: the deal, or when it might write again. */
 function stationStatus(tv: Television): string {
   const g = game!, now = g.world.week + 1, m = g.world.tvMarket, home = g.world.towns.find((t) => t.id === Object.entries(tv.station.reach).sort((a, b) => b[1] - a[1])[0]?.[0])?.name ?? 'the home town';
-  const again = m && !tvActive(tv, now) ? ` It may write again from week ${wkNo(Math.max(m.next, now))} if ${home} keeps drawing.` : '';
+  const again = m && !tvActive(tv, now) ? ` It may write again from ${wkDated(Math.max(m.next, now))} if ${home} keeps drawing.` : '';
   switch (tv.status) {
-    case 'offered': return `Its offer is waiting for your answer at week ${wkNo(tv.offered)}'s Office: a pilot from week ${wkNo(tv.from)}.`;
-    case 'pilot': return now < tv.from ? `The pilot starts in week ${wkNo(tv.from)}; the station decides at the end of week ${wkNo(tv.decide)}.` : `The pilot: the station decides at the end of week ${wkNo(tv.decide)}. You can take it off the air at the Office.`;
-    case 'renewed': return `Renewed to the end of week ${wkNo(tv.until)}, when it judges the season's last ${JUDGED_EPISODES} episodes and renews for another ${SEASON_WEEKS} weeks or passes.`;
+    case 'offered': return `Its offer is waiting for your answer at the Office in ${wkDated(tv.offered)}: a pilot from ${wkDated(tv.from)}.`;
+    case 'pilot': return now < tv.from ? `The pilot starts in ${wkDated(tv.from)}; the station decides at the end of ${wkDated(tv.decide)}.` : `The pilot: the station decides at the end of ${wkDated(tv.decide)}. You can take it off the air at the Office.`;
+    case 'renewed': return `Renewed to the end of ${wkDated(tv.until)}, when it judges the season's last ${JUDGED_EPISODES} episodes and renews for another ${SEASON_WEEKS} weeks or passes.`;
     case 'passed': return `It passed on the show.${again}`;
     case 'declined': return `You declined its offer.${again}`;
     case 'cancelled': return `You took the show off the air.${again}`;
@@ -7689,7 +7853,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     takeaways[0] ? h('p', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].text, takeLinks(takeaways[0].links, 'lead')) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
-      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss')) : null,
+      h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), recapOffer(recapNow)) : null,
     h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),
     recapNow && recapNow.rows.length ? h('div', { class: 'scroll' }, h('table', {}, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net'), h('th', {}, 'What happened')),
       recapNow.rows.map((x) => h('tr', {}, h('td', {}, x.label), h('td', { class: 'r num' }, dollars(x.gate)), h('td', { class: 'r num' }, `${x.net >= 0 ? '+' : '−'}${dollars(Math.abs(x.net))}`), h('td', { class: 'note' }, x.notes.join('; ') || '—'))))) : null,
@@ -8065,7 +8229,7 @@ function tvEnd(): HTMLElement[] {
       h('p', { class: 'event-title', id: 'end-event' }, `${CHANNEL_SIX.title} · ${g.world.promotion?.name ?? ''}`),
       folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the year'}.`) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-station' }, h('span', { class: 'label' }, 'The station'), h('b', {}, tv?.status === 'renewed' ? 'Renewed' : 'Passed'), h('span', { class: 'note num' }, renewal ? `${renewal.score.toFixed(1)} against ${renewal.bar}` : '—')),
+        h('div', { id: 'end-station' }, h('span', { class: 'label' }, 'The station'), h('b', {}, tv?.status === 'renewed' ? 'Renewed' : 'Passed'), h('span', { class: 'note num' }, renewal ? `${score2(renewal.score)} against ${score2(renewal.bar)}` : '—')),
         h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'September\'s big show'), show ? [h('b', { class: 'num' }, dollars(show.gate)), h('span', { class: 'note num' }, `${show.attendance.toLocaleString('en-US')} of ${show.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
