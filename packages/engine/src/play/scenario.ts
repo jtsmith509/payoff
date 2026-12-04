@@ -16,7 +16,7 @@ import { billedName } from '../gen/ring';
 import { generateProspect } from '../sim/talent';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
 import type { Attraction } from '../sim/attraction';
-import { channelSix, openTelevision } from '../sim/tv';
+import { channelSix, OFFER, openTelevision } from '../sim/tv';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -302,6 +302,15 @@ export const CHANNEL_SIX = {
   /** The strong paid house (D172): the September big show grossing at least this (the building sells out too often for its share to judge). */
   houseGate: cents(700_000),
 } as const;
+
+/**
+ * The sandbox's station (D174): Channel 6 on the scenario's money, its home the territory's first town, writing from
+ * OFFER.firstWeek when the home town draws. Only a new sandbox run gets it; a world without one never hears from it.
+ */
+export function withTvMarket(world: World): World {
+  const x = CHANNEL_SIX;
+  return Object.freeze({ ...world, tvMarket: Object.freeze({ station: channelSix(world.towns.map((t) => t.id)), production: x.production, pilotFee: x.pilotFee, fee: x.fee, next: OFFER.firstWeek }) });
+}
 
 /** A fresh territory at week 1, its Channel 6 deal on the scenario's dates (taking the pilot is part of the setup). */
 export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy } = {}): { world: World; scenario: ScenarioState } {

@@ -6,7 +6,7 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix,
+  CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   type DraftPool, type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
@@ -67,6 +67,11 @@ export interface StartOptions {
    * one opened before the specialist (opening 1). Omitted on a new run: the latest.
    */
   readonly opening?: number;
+  /**
+   * The sandbox's station (D174): a run started on this version hears from it; a rebuild keeps what its save had, so an
+   * older run never gets an offer. Omitted: no station.
+   */
+  readonly tvOffers?: boolean;
 }
 
 /** The identity a run is set up with on this build. */
@@ -173,7 +178,8 @@ export const SANDBOX: ScenarioDef = {
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     // A new run opens with a vacant championship (D138); a rebuild follows its own record.
     const title = d ? d.title === true : true;
-    const world = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}) });
+    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}) });
+    const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },
       drafted: { picks, poolVersion: pool.version, fingerprint: pool.fingerprint, ...(d?.mine ? { mine: true as const } : {}), ...(title ? { title: true as const } : {}) },

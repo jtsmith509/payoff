@@ -46,6 +46,11 @@ export interface OwnerDecisions {
    * without one; the AI owner never commissions.
    */
   readonly commission?: TitleCommission | null;
+  /**
+   * Television in the sandbox (D174): the answer to a station's offer in its letter's week (accept or decline; no answer
+   * declines), or `off` to take a show on the air off after this week's episode. The AI owner never answers.
+   */
+  readonly television?: 'accept' | 'decline' | 'off' | null;
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {

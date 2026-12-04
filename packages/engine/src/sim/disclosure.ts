@@ -97,6 +97,8 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   tv_episode: NONE,
   tv_review: NONE,
   tv_renewal: NONE,
+  tv_answer: NONE,
+  tv_cancelled: NONE,
   retirement: (e) => [{ claim: 'retirement', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // The office knows he left and how long he had gone unbooked; his Promoter Loyalty is hidden.
   departure: (e, p) => [

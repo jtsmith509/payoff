@@ -5,7 +5,7 @@ import type { Character, PastProspect, PoolEntry, YearRecord, YearToDate, Promot
 import type { Disposition, OutsideContact } from '../info/contacts';
 import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
-import type { Television } from '../sim/tv';
+import type { Television, TvMarket } from '../sim/tv';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -81,6 +81,11 @@ export interface World {
    * by town. Absent in every world without one, which keeps its hashes.
    */
   readonly tv?: Television;
+  /**
+   * The station that would take the promotion on (the sandbox, D174): it makes an offer when the home town draws. Absent
+   * in every world started without it (scenarios, older sandbox runs), which keeps their hashes and their play.
+   */
+  readonly tvMarket?: TvMarket;
 }
 
 /** A world's economy version (D156). */
