@@ -4793,6 +4793,76 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 85. Book a Feud (D160, FEUD-PLAN build step 1): the Feuds tab's Book a feud opens the roster; Ask the Booker gives a
+  // short list of different reasons; a picked wrestler's opponents compare by the booker's forecast, with his picks first;
+  // the preview at the Office holds the pair, and the Cards open with it in the loop's main event. On Hard the comparison
+  // has no projected stars and runs by the heat you can see, then by name; Lay it out myself opens the planner on the pair.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-feuds');
+    await page.click('#feud-book');
+    await page.waitForSelector('#fb-roster');
+    const roster = await page.$$eval('#fb-roster button[id^="fb-pick-"]', (bs) => bs.map((b) => b.id.slice(8)));
+    await page.click('#fb-ask');
+    const asked = await page.$$eval('#fb-asked .fb-rec', (rs) => rs.map((r) => ({ tags: [...r.querySelectorAll('.badge')].map((b) => b.textContent), why: r.querySelector('.note').textContent })));
+    await page.click(`#fb-pick-${roster[0]}`);
+    await page.waitForSelector('#fb-pinned');
+    const heads = await page.$$eval('#fb-opponents thead th', (ths) => ths.map((t) => t.textContent.replace(/[▲▼]/g, '').trim()));
+    const opps = await page.$$eval('#fb-opponents tbody tr', (rs) => rs.map((r) => ({ id: r.querySelector('button[id^="fb-opp-"]').id, on: !r.querySelector('button[id^="fb-opp-"]').disabled, stars: /★/.test(r.textContent) })));
+    const recs = await page.$$eval('#fb-recs .fb-rec', (rs) => rs.length);
+    const pick = opps.find((o) => o.on);
+    await page.click('#' + pick.id);
+    await page.waitForSelector('#fb-preview');
+    const pair = (await page.textContent('#fb-preview-title')).split(' vs ');
+    const preview = { forecast: (await page.$('#fb-preview-forecast')) ? await page.textContent('#fb-preview-forecast') : '', read: await page.textContent('#fb-preview-read'), book: (await page.textContent('#fb-book-first')).trim() };
+    await page.click('#fb-book-first');
+    await page.waitForSelector('#fb-held');
+    const heldText = await page.textContent('#fb-held');
+    check(roster.length > 8 && asked.length >= 2 && new Set(asked.map((x) => x.tags.join('+'))).size === asked.length && asked.every((x) => x.why.length > 10)
+      && heads.includes('First match') && heads.includes('Heat after') && heads.includes("Booker's read") && opps.length === roster.length - 1 && opps.every((o) => o.stars) && recs >= 1
+      && pair.length === 2 && /^The booker's forecast for a first match on this week's loop: .*★ at \d+ minutes/.test(preview.forecast) && /^Booker: /.test(preview.read) && preview.book === "Book at this week's Cards"
+      && heldText.includes(pair[0]) && heldText.includes(pair[1]) && /When you settle the Office, the Cards open with it/.test(heldText) && errors.length === 0,
+      `Book a feud: the roster, the booker's picks for different reasons, the opponents by his forecast, and the preview held for the Cards (${JSON.stringify({ asked: asked.map((x) => x.tags), heads, n: opps.length, preview })})`);
+    await page.click('#tab-week');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#bout-title', { timeout: 60000 });
+    const cards = await page.evaluate(() => ({ title: document.querySelector('#bout-title').textContent, winner: document.querySelector('#step-winner')?.textContent ?? '', notice: document.querySelector('#cards-notice')?.textContent ?? '' }));
+    check(cards.title === 'Main event' && cards.winner.includes(pair[0]) && cards.winner.includes(pair[1]) && /is on the loop card, as you held it/.test(cards.notice) && errors.length === 0,
+      `settling the Office opens the Cards with the held pair in the loop's main event, ready for its winner (${JSON.stringify(cards)})`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('label[for="difficulty-hard"]');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '24');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#tab-feuds');
+    await page.click('#feud-book');
+    const first = await page.$eval('#fb-roster button[id^="fb-pick-"]', (b) => b.id.slice(8));
+    await page.click(`#fb-pick-${first}`);
+    await page.waitForSelector('#fb-opponents');
+    const heads = await page.$$eval('#fb-opponents thead th', (ths) => ths.map((t) => t.textContent.replace(/[▲▼]/g, '').trim()));
+    const rows = await page.$$eval('#fb-opponents tbody tr', (rs) => rs.map((r) => ({ name: r.querySelector('.fb-opp-name b').textContent, heat: r.querySelectorAll('td')[2].textContent.trim(), id: r.querySelector('button[id^="fb-opp-"]').id })));
+    const text = await page.textContent('#feud-booker');
+    const fresh0 = rows.filter((r) => r.heat === 'new').map((r) => r.name);
+    const firstNew = rows.findIndex((r) => r.heat === 'new');
+    await page.click('#' + rows.find((r) => r.heat === 'new').id);
+    const opp = rows.find((r) => r.heat === 'new').id.slice(7);
+    await page.click('#fb-lay-out');
+    await page.waitForSelector('#planner-a');
+    const form = await page.evaluate(() => ({ a: document.querySelector('#planner-a').value, b: document.querySelector('#planner-b').value }));
+    check(!heads.includes('First match') && heads.includes('Heat') && !/★|\d\.\d\d/.test(text) && fresh0.length > 3 && fresh0.every((n, k) => k === 0 || fresh0[k - 1] < n)
+      && rows.slice(0, firstNew).every((r) => r.heat !== 'new') && rows.slice(firstNew).every((r) => r.heat === 'new')
+      && form.a === first && form.b === opp && errors.length === 0,
+      `Hard: the comparison has no projected stars and runs by the heat you can see, then by name; Lay it out myself opens the planner on the pair (${JSON.stringify({ heads, rows: rows.map((r) => r.heat).join(','), form })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
