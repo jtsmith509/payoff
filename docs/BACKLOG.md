@@ -310,3 +310,11 @@ A booking philosophy the booker actually follows (Ring-first, Feud-first, Attrac
 ## 39. Decision flow, pass 2 (raised 2026-12-04, D159; built, I189)
 One live decision at the top of the Office (deadline first), names and figures that open their evidence (the December shortlist's aligned outlook, heat and timing risk with Open feud; occupancy cells into the town's night; named Roster headers), and different pacing for ordinary and big weeks (a short attendance strip; Review before running / Run now). Planned in `docs/FLOW-PLAN.md`; pass 1 is built (I187), and pass 2 (I189).
 
+## 40. Book a Feud: from a wrestler to a first match (raised 2026-12-04, D160)
+Book a Feud opens on the roster: pick either wrestler, compare opponents the way the card builder does, or Ask the Booker for a few ideas for different reasons. Book the First Match is the primary action; Ask the Booker to Lay It Out and Lay It Out Myself are the full-plan options. Planned in `docs/FEUD-PLAN.md`; built after the salary review's fixes, with the wrestler card (item 41).
+
+## 41. Cards for wrestlers, the promotion, the circuit and its buildings (raised 2026-12-04, D161)
+Click a name to open its card; close it to return exactly where you were. A wrestler's card reads like a program over the office file; the promotion, the circuit and each of the five buildings share the same frame. Planned in `docs/PROFILES-PLAN.md`: the wrestler card with Book a Feud (item 40), the world cards second. Item 36's next venue art and item 38's style meet the circuit and venue cards.
+
+## 42. Records: the promotion's record book (raised 2026-12-04, D162)
+A Records section in the Books with This Season and All Time: Best Matches, Biggest Crowds and Peak Star Power, five each, every entry opening what's behind it. Planned in `docs/RECORDS-PLAN.md`: the facts are kept from right after the salary fixes, the page comes after items 40 and 41. A first slice of items 32 and 35; its run record is what item 37's start record and any later comparison of runs build on.

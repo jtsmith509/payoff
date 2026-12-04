@@ -442,6 +442,33 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D162. Records: the promotion's record book** (the designer, 2026-12-04, after a proposal for a Records page; the plan is `docs/RECORDS-PLAN.md`).
+
+**The proposal.** Each save gets a record book with This Season and All Time and three boards of five: Best Matches (by official rating), Biggest Crowds (by paid attendance, capacity beside it) and Peak Star Power (one entry per wrestler, kept after he leaves). Each entry opens the match, show or wrestler behind it. The boards are views over durable facts kept at the weekly commit: occurrence keys that survive repeat loop bouts, wrestler and town IDs kept in archived reports, a Star Power peak per wrestler per season, and a small versioned run record for comparing runs later. Older saves backfill what their reports hold and say where Star Power tracking starts; Road's AI weeks before the takeover stay out; a rebuilt save is labelled rebuilt.
+
+**The designer chose:**
+- *Facts now, boards later.* The save starts keeping the facts right after the salary review's fixes; the Records page comes after Book a Feud and the cards, so its rows open them.
+- *Under the Books,* with a quiet "New promotion record" line on the morning-after paper once the results under it are reliable.
+
+**D161. Cards for wrestlers, the promotion, the circuit and its buildings** (the designer, 2026-12-04, after a proposal to add wrestler cards with the feud-builder revamp; the plan is `docs/PROFILES-PLAN.md`).
+
+**The proposal.** Clicking a name opens a card, and closing it returns exactly where the owner was. A wrestler's card reads like a program (portrait, billed-from line, height and weight, a one- or two-sentence blurb with a detail to remember) over the office file the game already has (availability, feud, deal, the booker's read, recent results). The same card frame carries the promotion (crest, history, Known for), the circuit (the route in order, its nights and crowds) and each of the five buildings (a name, one memorable detail, capacity, the next show and its record). Permanent identity resolves from a catalog keyed by the character, with its own seeded source, so opening a card never changes a draft, a replay or a result. The live record comes from the game under the disclosure rules.
+
+**The designer chose:**
+- *Build the wrestler card with Book a Feud,* as the revamp's first step after the salary fixes, with View Profile beside Select Wrestler. The promotion, circuit and venue cards are the second slice.
+- *A from-scratch sandbox is a new company:* founded that run, no past, on the Harbor Circuit with its five buildings. Road to December keeps Harbor City Wrestling's 1946 history.
+- *Road's opening roster and the curated sandbox veterans are hand-written;* prospects and arrivals get generated billing and blurbs that repeat for the same wrestler.
+- *Readable profiles now; editing and gameplay effects later.* Known for and a crowd's character are descriptions until the simulation uses them.
+
+**D160. Personal deals after Codex's review; Book a Feud** (the designer, 2026-12-04, after Codex's review of the salary steps on `a6e7607` and a proposal for the feud planner; the feud plan is `docs/FEUD-PLAN.md`).
+
+**The review.** Steps 1–3 hold up: every test and browser check passed, the five-year harness reproduced byte for byte, and 52 weeks of legacy output matched the prior build across 12 runs. The week-45 negotiation gives the owner a real decision before the Classic. Two faults block the default: a replay, a redraft or a restart from the same draft can switch a run's economy (the launch flag fills in for a legacy run), and several renewals in one week each judge depth against the same opening roster, so the AI can let enough go to leave fewer than a legal card. Behind them: the Office's payroll misses the week's raises, the sandbox's draft still estimates the old $75 retainer, the first tap on a counter can be lost to the field's blur, the harness's bounds are p10 and p90 and individual seeds spread widely, and the Underpaid mark's detail is in hover text.
+
+**The designer chose:**
+- *Keep personal deals, behind `?pay` for now.* Deals, guarantees, points and the moderate pay pressure stay as built while the fixes and calibration come in.
+- *Salary fixes first, in Codex's order:* economy inheritance and same-week roster depth; then the Office's payroll, the draft's preview and the one-tap counter (with the harness's labels and the Underpaid detail); then calibration: the Money Man renews affordable, near-market asks; Road opens with one conspicuously stale contract rather than half the roster sore; below market and sore are counted apart; the weak- and competent-owner long-run checks; Prestige before and after the first renewal wave; the Books show guarantees and payoffs per paid week and an incumbent's raise beside a prospect's deal. The global threshold and grace period stay until that breakdown shows where the problem is.
+- *Book a Feud starts with its first match.* The planner becomes a roster picker: pick either wrestler, compare opponents the way the card builder does, or Ask the Booker for a few different ideas. Book the First Match is the primary action; Ask the Booker to Lay It Out and Lay It Out Myself are the full-plan options. Planned now, built after the salary fixes.
+
 **D159. Decision flow: from recommendation to result** (the designer, 2026-12-04, after a playtest review of the live build; the plan is `docs/FLOW-PLAN.md`).
 
 **The problem.** Booking one main event, delegating the rest, changing a finish when a wrestler refuses and reading Saturday's paper already plays like a management game. The rough parts are the handoffs: what explains why to make a call and what shows what came of it sit in different places, at different levels of detail. Paying a refuser promised "He does the job as booked" though it works 90% of the time. The finish options put their figures in different places. The owner's calls sat below the paper.
