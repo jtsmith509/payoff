@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { ROAD, SANDBOX, coverLine, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { FIRST, ROAD, SANDBOX, coverLine, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -17,10 +17,20 @@ const when = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: (
 
 describe('the scenario registry and the calendar dates', () => {
   it('registers Road to December, which starts in week 40 and runs to the Classic', () => {
-    expect(scenarioIds()).toEqual([ROAD.id, SANDBOX.id]);
+    expect(scenarioIds()).toEqual([ROAD.id, FIRST.id, SANDBOX.id]);
     expect(scenarioDef(ROAD.id)).toBe(ROAD);
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
+  });
+  it('registers the First Champion (D168): Road\'s territory in April with no belt, judged by a verdict at its third Saturday', () => {
+    const a = FIRST.start(2, C);
+    expect(a.world.week).toBe(13);
+    expect(a.world.promotion!.title).toBeUndefined();
+    expect(a.scenario).toMatchObject({ id: 'first-champion', startWeek: 14, endWeek: 25, startCash: a.world.promotion!.cash });
+    expect(FIRST).toMatchObject({ goals: 'verdict', firstWeek: 14, guide: true });
+    expect(FIRST.horizon(a.scenario, 14)).toBe(25);
+    expect([FIRST.over(a.scenario, a.world), FIRST.over(a.scenario, { ...a.world, week: 25 } as World), FIRST.over(a.scenario, { ...a.world, status: 'folded' } as World)]).toEqual([false, true, true]);
+    expect(scenarioDef(FIRST.id)).toBe(FIRST);
   });
   it('registers the sandbox: week 1 on Booker\'s picks, a scorecard, the year\'s end as its horizon, over only by a fold', () => {
     const a = SANDBOX.start(2, C);

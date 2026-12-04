@@ -6,7 +6,7 @@
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, FIRST_CHAMPION, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -86,6 +86,10 @@ function classicWeek(): number {
 const horizon = (): number => runDef().horizon(game!.scenario, game!.world.week + 1);
 /** A run judged by a yearly scorecard, not a verdict: the sandbox (D135). */
 const scorecard = (): boolean => runDef().goals === 'scorecard';
+/** The First Champion (D168): a run that announces, crowns and defends its promotion's first belt. */
+const champRun = (): boolean => game?.scenario.id === FIRST_CHAMPION.id;
+/** The office's proposed commission this week (D168): the First Champion's announcement, at the April Saturday, while there's no belt. */
+const commissionDue = (world: World): boolean => champRun() && !world.promotion?.title && world.week + 1 === FIRST_CHAMPION.announceWeek;
 /** The year's review still to read, if one closed and the player hasn't continued past it (D135 S3). */
 const dueReview = (): YearReview | null => (game ? reviewDue(game.reviews, game.lastReviewedYear) : null);
 /**
@@ -199,6 +203,8 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
 /** The engine's next step, with a cards decision's proposal following the owner's scripts (D134 M2). */
 function stepScripted(world: World, answers: WeekAnswers): StepResult {
   const s = stepWeek(world, C, answers);
+  // The First Champion's office proposes the belt at the April Saturday (D168), so Delegate and Play ahead announce it too.
+  if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: firstChampionCommission() } } };
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
   const p = scriptedProposal(s.decision);
   if (!p) return s;
@@ -1241,6 +1247,9 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
     // December's budget is committed in its own week: Play ahead stops for it rather than let the office decide it (Codex R10).
     if (rows.length && isEventBudgetWeek(calendarWeek(game.world.week + 1), C)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: December's budget is committed this week.`; break; }
+    // The First Champion's three Saturdays are the player's (D168): Play ahead stops for the announcement and the crowning.
+    if (rows.length && commissionDue(game.world)) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the championship is announced this week.`; break; }
+    if (rows.length && champRun() && ((t) => t?.holder === null && t.crowning !== undefined && game!.world.week + 1 >= t.crowning && calendarWeek(game!.world.week + 1).isBigShowWeek)(titleOf(game.world))) { stop = `Stopped at ${weekLabel(game.world.week + 1)}: the first champion is crowned this Saturday.`; break; }
     const s = stepScripted(game.world, a);
     if (s.kind === 'decision') {
       if (pause && (s.decision.kind === 'refusal' || s.decision.kind === 'recovery')) { stop = `Paused in ${weekLabel(game.world.week + 1)}: ${s.decision.kind === 'refusal' ? 'a wrestler refuses' : 'a broken finish'} for you to decide.`; break; }
@@ -2047,6 +2056,7 @@ const VENUE_W = 200;
 
 /** A scenario's scene on New Game (D154): the Harbor City arena with the Classic on its marquee, or an empty small hall. Snow on both. */
 function scenarioScene(sc: ScenarioDef): string {
+  if (sc.id === FIRST_CHAMPION.id) return harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'TITLE NIGHT', bill: 'CHAMPION CROWNED', sign: true, width: 400, label: 'The Harbor City arena on a spring evening, its marquee promising a champion crowned' });
   return sc.drafts
     ? smallHallSvg({ key: sc.id, width: 400, snow: true, label: 'A small cinder-block hall at dusk, one window lit, a board out front saying Opening Night' })
     : harborVenueSvg({ key: sc.id, state: 'before', fill: 0, top: 'LAMPLIGHT', bill: 'CLASSIC', sign: true, width: 400, snow: true, label: 'The Harbor City arena on a snowy night, the Lamplight Classic on its marquee' });
@@ -2065,7 +2075,10 @@ function masthead(): HTMLElement {
     h('div', { class: 'ticker' },
       h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('calendar'), 'Week'), h('b', {}, `${c.weekOfYear}`), h('span', { class: 'sub', id: 'mast-dates' }, `${weekSpan(c.week).replace(/, \d{4}$/, '')}, ${yearName(c.year)}${c.isTentpole ? ` · ${classicShort()}` : c.isBigShowWeek ? ' · big show week' : ''}`)),
       screen === 'play' ? nextShowLink(shown) : null,
-      h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, classicWeek() - w.week)} wk`)),
+      // The First Champion counts to its next Saturday for the belt (D168), not to a Classic past the run's end.
+      champRun() ? ((next) => h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), next.label), h('b', {}, `${Math.max(0, next.week - w.week)} wk`)))(
+        !titleOf(w) ? { label: 'To the announcement', week: Math.max(w.week, FIRST_CHAMPION.announceWeek) } : !titleOf(w)!.lineage.length && w.week < (titleOf(w)!.crowning ?? FIRST_CHAMPION.crownWeek) ? { label: 'To the crowning', week: titleOf(w)!.crowning ?? FIRST_CHAMPION.crownWeek } : { label: 'To the first defense', week: FIRST_CHAMPION.defenseWeek })
+        : h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('flag'), `To ${classicShort()}`), h('b', {}, `${Math.max(0, classicWeek() - w.week)} wk`)),
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
     screen === 'play' || screen === 'end' ? h('div', { class: 'row mast-actions' },
       h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
@@ -3100,11 +3113,17 @@ function introPanel(): HTMLElement {
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
       h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
     h('p', {}, p.history),
-    h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}. The ${classic()} is in week ${wkNo(classicWeek())}.`));
+    champRun() ? h('p', { id: 'intro-champion' }, `In all that time it has never had a champion. Three Saturdays decide whether it gets one people will pay to see: announce the belt at week ${wkNo(FIRST_CHAMPION.announceWeek)}'s show, crown its first champion at week ${wkNo(FIRST_CHAMPION.crownWeek)}'s, and put it on the line at week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s.`) : null,
+    h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}.${champRun() ? '' : ` The ${classic()} is in week ${wkNo(classicWeek())}.`}`));
 }
 
 function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
+  if (champRun()) return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
+    h('div', { class: 'goals', id: 'champion-goals' },
+      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Crown the first champion (week ${wkNo(FIRST_CHAMPION.crownWeek)}'s show, once the belt is announced)`)),
+      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Week ${wkNo(FIRST_CHAMPION.defenseWeek)}: a title match rated ${FIRST_CHAMPION.defenseStars}★ or better (official), before ${Math.round(100 * FIRST_CHAMPION.houseShare)}% of the house`)),
+      h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `End with more than ${dollars(game!.scenario.startCash)}`))));
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals' },
       h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `A blowoff of a feud at ${classicShort()} rated 4★ or better (the official rating, not the critic's)`)),
@@ -4430,6 +4449,7 @@ function openShortlistFeud(a: string, b: string, running: boolean): void {
 /** The link back to the shortlist, where a shortlisted feud was opened from. */
 const shortlistBackLink = () => (shortlistBack ? h('button', { class: 'link', id: 'shortlist-back', onclick: () => { const to = shortlistBack!; shortlistBack = null; plannerForm = null; focusAfter = document.getElementById(to) ? to : 'headliner'; render(); } }, ic('back', 13), 'Back to the shortlist') : null);
 function headlinerPanel(): HTMLElement | null {
+  if (champRun()) return championPanel();
   const g = game!, now = g.world.week + 1, end = classicWeek();
   if (now > end || screen !== 'play') return null;
   if (!headlinerPlan() && !decemberOpen()) return h('section', { class: 'panel headliner', id: 'headliner' },
@@ -4487,6 +4507,137 @@ function headlinerPanel(): HTMLElement | null {
         h('button', { class: 'link', id: `open-feud-${x.a}-${x.b}`, onclick: () => openShortlistFeud(x.a, x.b, x.running) }, x.running ? 'Open feud' : 'Lay it out'))))));
 }
 
+/** A pairing for the First Champion's belt (D168): to crown its first champion, or to challenge him at the first defense. */
+interface TitleCandidate { a: string; b: string; running: boolean; weeks: number; stars: number | null; heat: number; draw: number; tags: string[] }
+let titleCandMemo: { key: string; view: BookerView; list: TitleCandidate[] } | null = null;
+/**
+ * The First Champion's shortlist (D168), as December's is drawn (D133 L1) but for this Saturday's show: complete pairings
+ * the belt's division can put on the line, with the booker's stars as a big show's main event, the heat and the draw,
+ * picked for different reasons. With a holder, only his challengers.
+ */
+function titleCandidates(holder: string | null): TitleCandidate[] {
+  const g = game!, pv = plannerView(), t = titleOf(g.world);
+  if (!pv || !t) return [];
+  const key = `${g.world.identity.seed}|${g.world.week}|${step?.kind === 'decision' ? step.decision.key : step?.kind}|${level()}|${holder}|${JSON.stringify(g.answers.owner ?? null)}`;
+  if (titleCandMemo?.key === key && titleCandMemo.view === pv) return titleCandMemo.list;
+  const mainLabel = positionLabel(5, 6), mainHype = defaultAllocation(Array.from({ length: 6 }, (_, k) => positionLabel(k, 6)), C)[5]!.hype;
+  const desk = deskRoster();
+  const ok = new Set(pv.roster.filter((r) => (!desk || desk.available.has(r.id)) && (t.division === 'open' || divOfId(r.id) === 'men')).map((r) => r.id));
+  const pool: TitleCandidate[] = [];
+  for (const pair of pv.pairs.values()) {
+    if (!ok.has(pair.a) || !ok.has(pair.b) || !canMeet(pair.a, pair.b)) continue;
+    if (holder && pair.a !== holder && pair.b !== holder) continue;
+    const f0 = forecastBout({ view: pv }, 'big', [pair.a, pair.b], 0, 6, 20);
+    const stars = f0 ? forecastBout({ view: pv }, 'big', [pair.a, pair.b], 0, 6, f0.recommended)?.stars.mid ?? null : null;
+    const draw = boutDrawEstimate(pv, [pair.a, pair.b], mainLabel, fHype(mainHype, 6, pair.storyAngle === true), C);
+    pool.push({ a: pair.a, b: pair.b, running: !!pair.program, weeks: pair.program?.weeks ?? 0, stars, heat: pair.estHeat, draw, tags: [] });
+  }
+  const picked: TitleCandidate[] = [];
+  const add = (x: TitleCandidate | undefined, tag: string) => {
+    if (!x) return;
+    const had = picked.find((y) => y.a === x.a && y.b === x.b);
+    if (had) had.tags.push(tag); else picked.push({ ...x, tags: [tag] });
+  };
+  const byStars = pool.filter((x) => x.stars !== null).sort((x, y) => y.stars! - x.stars! || y.draw - x.draw);
+  if (!blind()) add(byStars[0], 'Best match on paper');
+  add(pool.filter((x) => x.running).sort((x, y) => y.heat - x.heat)[0], 'Hottest rivalry');
+  add([...pool].sort((x, y) => y.draw - x.draw)[0], 'Biggest draw');
+  for (const x of blind() ? [...pool].sort((x, y) => y.draw - x.draw) : byStars) { if (picked.length >= 3) break; if (!picked.some((y) => y.a === x.a && y.b === x.b)) picked.push({ ...x, tags: [] }); }
+  titleCandMemo = { key, view: pv, list: picked.slice(0, 3) };
+  return titleCandMemo.list;
+}
+/** Saturday's main event as the cards stand this week (the builder's, else the booker's), as a pair key; null with no big card. */
+function bigMainKey(): string | null {
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards') return null;
+  const b = builds.big?.slots[0]?.wrestlers;
+  if (touched(builds.big) && b) return pairKeyOf(b[0], b[1]);
+  const cards = game!.draft?.key === step.decision.key ? game!.draft.value as WeekCards : step.decision.proposal as WeekCards;
+  const m = cards.big?.matches.at(-1);
+  return m ? pairKeyOf(m.wrestlers[0], m.wrestlers[1]) : null;
+}
+/**
+ * Put a pairing in Saturday's main event (D168): slot 0 of the big card's builder, the title bout once the belt is open,
+ * clearing any other bout on that card either man was in. The player then chooses the winner, finish and length.
+ */
+function placeBigMain(a: string, b: string): void {
+  if (!game || step?.kind !== 'decision' || step.decision.kind !== 'cards' || !step.decision.proposal.big) return;
+  const n = step.decision.proposal.big.matches.length;
+  const cur = touched(builds.big) ? builds.big! : null;
+  const slots = cur ? [...cur.slots] : new Array<BoutPlan | null>(n).fill(null);
+  for (let i = 0; i < slots.length; i++) { const w = slots[i]?.wrestlers; if (w && (w.includes(a) || w.includes(b))) slots[i] = null; }
+  slots[0] = { wrestlers: [a, b] };
+  builds = { ...builds, week: game.world.week + 1, started: true, big: { ...(cur ?? { pick: 'feuds' as const, problems: [], fixes: [] }), slots, active: 0, listOpen: false, problems: [], fixes: [] } };
+  cardTab = 'big';
+  view = 'week';
+  focusAfter = 'step-winner';
+  save(); render();
+}
+/**
+ * The championship at the head of the Feuds tab in the First Champion (D168), in December's headliner's place: a bare
+ * wall before the belt is announced; then the pairings that could crown its first champion, each with what it sets up,
+ * bookable as Saturday's main event on the night; then the champion and his challengers for the first defense.
+ */
+function championPanel(): HTMLElement | null {
+  const g = game!, now = g.world.week + 1, t = titleOf(g.world);
+  if (screen !== 'play' || now > horizon()) return null;
+  if (!t) return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' }, h('b', { id: 'champion-title' }, 'The championship'),
+    h('p', { class: 'note', id: 'champion-none' }, `There's a bare place on the office wall where a champion's photograph would hang. Announce the belt at the Office${now < FIRST_CHAMPION.announceWeek ? ` by week ${wkNo(FIRST_CHAMPION.announceWeek)}` : ''}, and the men who could be its first champion are listed here.`));
+  const holder = t.holder;
+  const crowning = t.crowning ?? now;
+  const atCards = step?.kind === 'decision' && step.decision.kind === 'cards' && !!step.decision.proposal.big;
+  const open = now >= crowning && calendarWeek(now).isBigShowWeek;
+  const mainKey = atCards ? bigMainKey() : null;
+  const failed = !holder && now > crowning;
+  const names = (a: string, b: string) => `${nameOf(a)} vs ${nameOf(b)}`;
+  const sets = (x: TitleCandidate): string => holder
+    ? (x.running ? `A feud ${x.weeks} week${x.weeks === 1 ? '' : 's'} built: the crowd already wants to see it settled.` : 'No feud between them yet: book them together before the defense to build some heat.')
+    : x.running ? `A feud ${x.weeks} week${x.weeks === 1 ? '' : 's'} built: whoever loses is a ready-made first challenger, the rematch coming with its heat.`
+      : 'A fresh pairing: whoever wins, the first defense needs a challenger built in the weeks after.';
+  const list = titleCandidates(holder);
+  const head = holder ? `${nameOf(holder)} holds the ${t.name}`
+    : failed ? `The ${t.name} is still vacant` : `Who will be the first ${t.name.replace(/ Championship$/, '')} champion?`;
+  const lead = holder ? (now <= FIRST_CHAMPION.defenseWeek ? `The first defense is at ${now === FIRST_CHAMPION.defenseWeek ? 'this Saturday\'s show' : `week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s show`}: the challengers.` : 'The challengers.')
+    : failed ? `The crowning didn't produce a champion: a DQ, a draw or a no contest leaves the belt vacant. It can still be won at week ${wkNo(nextBigShow(now))}'s show${nextBigShow(now) >= FIRST_CHAMPION.defenseWeek ? ', though no defense would follow' : ''}.`
+      : `${now === crowning ? 'Crowned this Saturday' : `Crowned at week ${wkNo(crowning)}'s show`}, in the main event. Any two of the men can meet for it; a clean or a dirty finish crowns the winner, and a DQ, a draw or a no contest leaves it vacant.`;
+  return h('section', { class: 'headliner', id: 'champion', tabindex: -1, 'aria-labelledby': 'champion-title' },
+    h('div', { class: 'fp-head' }, holder ? face(holder, 26) : ic('trophy', 16), h('b', { id: 'champion-title' }, head)),
+    h('p', { class: failed ? 'warn-line' : 'note', id: 'champion-lead' }, lead),
+    list.length ? h('ul', { class: 'plain hl-list', id: 'champion-list' }, list.map((x) => h('li', { id: `tcand-${x.a}-${x.b}`, tabindex: -1 },
+      h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
+      x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((tg) => h('span', { class: `badge ${tg.startsWith('Best') ? 'tag-paper' : tg.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, tg))) : null,
+      h('div', { class: 'hl-rows num' },
+        blind() ? null : [h('span', { class: 'so-k' }, 'Rating outlook'), h('span', { class: 'so-v' }, x.stars !== null ? `about ${starText(q4(x.stars))} on paper as a big show's main event` : '—')],
+        h('span', { class: 'so-k' }, 'Heat'), h('span', { class: 'so-v' }, x.running ? (blind() ? `${feudGrade(x.heat)} now` : `about ${x.heat.toFixed(2)} now`) : 'none yet: no feud between them'),
+        h('span', { class: 'so-k' }, holder ? 'The defense' : 'What it sets up'), h('span', { class: 'so-v' }, sets(x))),
+      atCards && open ? (mainKey === pairKeyOf(x.a, x.b) ? h('p', { class: 'note good', id: `tbooked-${x.a}-${x.b}` }, ic('check', 13), ' Saturday\'s main event: choose its winner and finish at the Cards.')
+        : h('div', { class: 'row' }, h('button', { id: `book-title-${x.a}-${x.b}`, onclick: () => placeBigMain(x.a, x.b) }, ic('edit', 13), 'Book this pairing')))
+        : null))) : h('p', { class: 'note' }, holder ? `No one on the roster can challenge ${nameOf(holder)} for it right now.` : 'No two men on the roster can meet for it right now.'));
+}
+/** The First Champion's line at the Office (D168): the announcement, the crowning and the defense, as each comes due. */
+function championPriorities(): Priority[] {
+  const g = game!, now = g.world.week + 1, t = titleOf(g.world), out: Priority[] = [];
+  const toCommission = { id: 'priority-go', label: 'Announce it', to: () => { const el = document.getElementById('commission'); el?.scrollIntoView({ block: 'center' }); (document.getElementById('commission-on') as HTMLElement | null)?.focus({ preventScroll: true }); } };
+  const toChampion = (label: string) => ({ id: 'priority-go', label, to: () => { openFile('feuds'); const el = document.getElementById('champion'); el?.scrollIntoView({ block: 'start' }); el?.focus({ preventScroll: true }); } });
+  if (!t) {
+    if (officeStep()) out.push(now >= FIRST_CHAMPION.announceWeek
+      ? { tier: 1, kind: 'commission', icon: 'trophy', text: 'The championship is announced this week: name the belt and set its crowning night.', go: toCommission }
+      : { tier: 4, kind: 'commission', icon: 'trophy', text: `The territory has never had a champion: the office proposes announcing one at week ${wkNo(FIRST_CHAMPION.announceWeek)}'s show. You can announce it sooner.`, go: toCommission });
+    else if (now >= FIRST_CHAMPION.announceWeek) out.push({ tier: 2, kind: 'commission', icon: 'trophy', text: 'There\'s still no championship: announce it at next week\'s Office.' });
+    return out;
+  }
+  const crowning = t.crowning ?? now;
+  if (!t.holder) {
+    if (now === crowning) out.push({ tier: 1, kind: 'crowning', icon: 'trophy', text: `Crowning night: choose who meets for the ${t.name} in Saturday's main event.`, go: toChampion('See the candidates') });
+    else if (now < crowning && crowning - now <= 4) out.push({ tier: 2, kind: 'crowning', icon: 'trophy', text: `The ${t.name}'s first champion is crowned at week ${wkNo(crowning)}'s show, ${crowning - now === 1 ? 'next week' : `in ${crowning - now} weeks`}.`, go: toChampion('See the candidates') });
+    else if (now > crowning) out.push({ tier: calendarWeek(now).isBigShowWeek ? 1 : 2, kind: 'crowning', icon: 'alert', text: `The ${t.name} is ${t.lineage.length ? 'vacant again' : 'still vacant'}: it can be won at week ${wkNo(nextBigShow(now))}'s show.`, go: toChampion('See the candidates') });
+    return out;
+  }
+  const d = FIRST_CHAMPION.defenseWeek;
+  if (now === d) out.push({ tier: 1, kind: 'defense', icon: 'trophy', text: `The first defense: ${nameOf(t.holder)} puts the ${t.name} on the line this Saturday.`, go: toChampion('See the challengers') });
+  else if (now < d && d - now <= 4) out.push({ tier: 2, kind: 'defense', icon: 'trophy', text: `${nameOf(t.holder)}'s first defense is at week ${wkNo(d)}'s show, ${d - now === 1 ? 'next week' : `in ${d - now} weeks`}: build a challenger.`, go: toChampion('See the challengers') });
+  return out;
+}
+
 /**
  * The Office's one live decision (D159, flow pass 2), ahead of the rest of the desk at the Office and the Cards, with a
  * way into it. Deadline first: this week's decision, then a deadline within four weeks, then a warning from last week,
@@ -4498,6 +4649,7 @@ function officePriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, cal = calendarWeek(now), end = classicWeek();
   const out: Priority[] = [];
   const atCards = step?.kind === 'decision' && step.decision.kind === 'cards';
+  if (champRun()) out.push(...championPriorities());
   // 1. This week's decision: Saturday's main event on a big week.
   if (cal.isBigShowWeek) {
     const show = cal.isTentpole ? `${Cap(classicShort())}'s main event` : 'Saturday\'s main event';
@@ -4558,7 +4710,7 @@ function officePriority(): HTMLElement | null {
 /** The big shows from this week to the end: the shows a plan can run to. */
 function planShows(): number[] {
   const g = game!, out: number[] = [];
-  for (let wk = g.world.week + 1, end = classicWeek(); wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk);
+  for (let wk = g.world.week + 1, end = Math.min(classicWeek(), horizon()); wk <= end; wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk);
   return out;
 }
 let planForm: { kind: PlanKind; until: number } | null = null;
@@ -4672,7 +4824,7 @@ function guideCoach(): HTMLElement | null {
     title = 'Step 1 of 4 · The office';
     text = scorecard() && !game!.reports.length
       ? 'Your office has filled in a ticket price. It has no crowds to go on yet, so this first one is the standard price: a higher one earns more a seat but draws fewer people. Keep it and confirm.'
-      : 'Your office has filled in a ticket price and a December budget. A higher price earns more a seat but draws fewer people. Keep the suggestions and confirm.';
+      : `Your office has filled in a ticket price${champRun() ? '' : ' and a December budget'}. A higher price earns more a seat but draws fewer people. Keep the suggestion${champRun() ? '' : 's'} and confirm.`;
     why = scorecard() && !game!.reports.length ? 'After a month of crowds the office starts setting its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'book' && at === 'cards') {
     const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
@@ -4690,7 +4842,7 @@ function guideCoach(): HTMLElement | null {
     why = 'The booker fills the undercard to his own plan, keeping running feuds on the card so they don\'t end.';
   } else if (g.step === 'result' && at === 'owner') {
     title = 'Step 4 of 4 · How it went';
-    text = `That's the weekly loop: the office, the cards, the run. The headline sums up the week, with the numbers a click away. From here it's yours: ${scorecard() ? 'lay out a feud from the Feuds tab, and play ahead to the next big show when the week looks after itself' : 'plan December from the Feuds tab'}.`;
+    text = `That's the weekly loop: the office, the cards, the run. The headline sums up the week, with the numbers a click away. From here it's yours: ${champRun() ? `announce the championship at the Office in week ${wkNo(FIRST_CHAMPION.announceWeek)}, and see who could be its first champion in the Feuds tab` : scorecard() ? 'lay out a feud from the Feuds tab, and play ahead to the next big show when the week looks after itself' : 'plan December from the Feuds tab'}.`;
     action = h('button', { class: 'primary', id: 'guide-done', onclick: guideEnd }, 'Got it');
   } else return null;
   return h('aside', { class: 'coach', id: 'guide-coach', 'aria-label': 'Guide' },
@@ -4914,7 +5066,7 @@ function receipt(): ReceiptRow[] {
   }
   if (a.owner) {
     const o = a.owner, b = o.eventBudget;
-    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null].filter(Boolean).join(' · ') });
+    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null, o.commission ? `announce the ${o.commission.name}` : null].filter(Boolean).join(' · ') });
   }
   // Whose each main event is (D166 polish 2): the owner's when he booked it, the booker's when he approved it as it stood.
   const ownIds = g.mine?.week === g.world.week + 1 ? g.mine.ids : null;
@@ -4950,9 +5102,9 @@ function decisionPanel(d: Decision): Child {
 
 // ---- the office ---------------------------------------------------------------------
 
-interface OwnerDraft { price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[] }
+interface OwnerDraft { /** The First Champion's belt, announced this week (D168), or null. */ commission?: { name: string; crowning: number } | null; price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[] }
 
-const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
+const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ ...(p.commission ? { commission: { name: p.commission.name, crowning: p.commission.crowning } } : {}), price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
 /** The committed event budget for this year, in cents (from the promotion's record), or zeros. */
 const committedBudget = (cal: OwnerView['calendar']) => { const eb = game?.world.promotion?.eventBudget; return eb && eb.year === cal.year ? { production: eb.production as number, promotion: eb.promotion as number } : { production: 0, promotion: 0 }; };
@@ -4973,7 +5125,37 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
     ...(eventAdjustRates(d.view.calendar, C).raise > 0 && ((o.prodChange ?? 0) !== 0 || (o.promoChange ?? 0) !== 0) ? { eventBudgetChange: { production: Math.round(o.prodChange ?? 0) * 100, promotion: Math.round(o.promoChange ?? 0) * 100 } } : {}),
     ...(o.turns?.filter((t) => t !== o.release).length ? { turns: o.turns.filter((t) => t !== o.release) } : {}),
     ...(o.raises?.filter((t) => t !== o.release).length ? { raises: o.raises.filter((t) => t !== o.release) } : {}),
+    ...(o.commission ? { commission: { name: o.commission.name, crowning: o.commission.crowning } } : {}),
   };
+}
+/** The names the office offers for the First Champion's belt (D168). */
+const beltNames = (): string[] => [...new Set([FIRST_CHAMPION.name, `${homeTown()} Heavyweight Championship`, `${profile().shortName} Heavyweight Championship`])];
+/** The big shows a belt announced in week `now` can be crowned at, through the run's end. */
+const crowningDates = (now: number): number[] => { const out: number[] = []; for (let wk = now + 1; wk <= Math.min(horizon(), now + 20); wk++) if (calendarWeek(wk).isBigShowWeek) out.push(wk); return out; };
+/**
+ * The First Champion's announcement at the Office (D168): the belt's name and its crowning night, proposed by the office
+ * at the April Saturday; it can be announced sooner. Once announced it's done: the belt is the promotion's from then on.
+ */
+function commissionSection(v: OwnerView, o: OwnerDraft, p: OwnerDecisions, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement {
+  const now = v.calendar.week, dates = crowningDates(now);
+  const pick = o.commission ?? { name: FIRST_CHAMPION.name, crowning: dates.find((wk) => wk >= FIRST_CHAMPION.crownWeek) ?? dates[0] ?? now + 1 };
+  const last = pick.crowning >= FIRST_CHAMPION.endWeek;
+  return h('div', { class: 'form-sub', id: 'commission' }, h('h3', {}, 'The championship'),
+    h('p', { class: 'note' }, p.commission
+      ? `The territory has never had a champion. The office proposes announcing the belt at this Saturday's show, with its first champion crowned at the next one.`
+      : `The territory has never had a champion. The office proposes announcing one at the April Saturday (week ${wkNo(FIRST_CHAMPION.announceWeek)}); you can announce it sooner.`),
+    h('label', { class: 'check-row', for: 'commission-on' }, h('input', { type: 'checkbox', id: 'commission-on', checked: !!o.commission, disabled: !dates.length, onchange: (e: Event) => set({ commission: (e.target as HTMLInputElement).checked ? pick : null }) }),
+      h('span', {}, 'Announce the belt this week')),
+    o.commission ? [
+      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'commission-name' }, 'Its name'),
+        h('select', { id: 'commission-name', onchange: (e: Event) => set({ commission: { ...o.commission!, name: (e.target as HTMLSelectElement).value } }) }, beltNames().map((x) => h('option', { value: x, selected: x === o.commission!.name }, x))),
+        h('span', { class: 'help' }, 'Printed on the bills and in the lineage for good.')),
+      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'commission-crowning' }, 'Crowned at'),
+        h('select', { id: 'commission-crowning', onchange: (e: Event) => set({ commission: { ...o.commission!, crowning: Number((e.target as HTMLSelectElement).value) } }) },
+          dates.map((wk) => h('option', { value: wk, selected: wk === o.commission!.crowning }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)}`))),
+        h('span', { class: `help${last ? ' warn' : ''}`, id: 'commission-when' }, last ? 'The last Saturday of the run: there\'s no first defense after it.'
+          : 'Until then it can\'t be put on the line. Any two of the men can meet for it; the winner of a clean or a dirty finish is the first champion.')),
+    ] : null);
 }
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
 /** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
@@ -5029,6 +5211,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
     o.raises?.filter((id) => id !== o.release).length ? `raise ${listNames(o.raises.filter((id) => id !== o.release).map((id) => nameOf(id)))}` : null,
     budgetWeek ? `December budget ${dollars(ownerTotal(o) * 100)}` : (o.prodChange ?? 0) || (o.promoChange ?? 0) ? 'a change to the December budget' : null,
+    o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
   ].filter(Boolean).join(' · ');
   const commitLine = () => h('p', { class: 'ab-next', id: 'owner-commit-line' }, over()
     ? h('span', { class: 'error' }, `The budget is more than the ${dollars(v.cash)} you have.`)
@@ -5052,6 +5235,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
         h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
           h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`))),
+      champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       budgetWeek ? [
         h('div', { class: 'form-sub' }, h('h3', {}, 'December event budget'),
           h('p', { class: 'note' }, p.eventBudget ? `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less.` : `Paid now for ${classicShort()} in week 51. You can change it later, but late money buys less. The office suggests none: an owner like yours keeps ${bufferWeeks(v.archetype, C)} weeks of costs in reserve. You can still spend what you choose.`)),
@@ -6995,7 +7179,7 @@ function titleLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.title) && r.title.length ? h('p', { class: 'title-line', id }, ic('trophy', 14), ' ', r.title.map((t) => legacyDqLine(r, t)).join(' ')) : null;
 }
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLElement {
-  const heading = final ? (r.folded ? 'The week it ended' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
+  const heading = final ? (r.folded ? 'The week it ended' : champRun() ? 'The last week, with the official ratings' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
   const net = r.cashAfter - r.cashBefore;
   const SLOTS: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
   return h('section', { class: 'panel report' },
@@ -7032,6 +7216,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
 function endScreen(): HTMLElement[] {
   if (scorecard()) return sandboxEnd();
+  if (champRun()) return championEnd();
   const g = game!, v = g.verdict!;
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
@@ -7083,6 +7268,47 @@ function endScreen(): HTMLElement[] {
     h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
       feedbackLink('feedback-end', `Payoff feedback: territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
   last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
+}
+
+/**
+ * The First Champion's finale (D168): the verdict, the first champion's photograph from the office wall, the crowning's
+ * house and the defense's, the money, the goals; then the last week night by night.
+ */
+function championEnd(): HTMLElement[] {
+  const g = game!, v = g.verdict!, seed = g.world.identity.seed;
+  const folded = g.world.status === 'folded' || !g.world.promotion;
+  const t = titleOf(g.world), first = t?.lineage[0], last = g.reports.at(-1);
+  const house = (wk: number | undefined) => { const n = wk === undefined ? undefined : g.reports.find((r) => r.week === wk)?.nights.find((x) => x.kind !== 'loop'); return n && n.capacity > 0 ? n : undefined; };
+  const crownHouse = house(first?.won), defenseHouse = house(FIRST_CHAMPION.defenseWeek);
+  const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - g.scenario.startCash;
+  const pct = (n: { attendance: number; capacity: number }) => `${Math.round((100 * n.attendance) / Math.max(1, n.capacity))}%`;
+  const heading = v.won ? 'The territory has its champion' : folded ? 'The promotion went out of business'
+    : !t ? 'The territory never had a champion' : !first ? 'The belt never found its champion' : 'The first defense fell short';
+  return [masthead(),
+    storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
+      h('button', { id: 'finale-warning-export', onclick: (e: Event) => exportFinale(e.currentTarget as HTMLButtonElement) }, 'Export it')) : null,
+    storageWarning && !finaleLeave ? h('p', { class: 'note', id: 'finale-export-status', role: 'status' }) : null,
+    h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' },
+      h('h2', { id: 'desk-title', tabindex: -1, class: `verdict ${v.won ? 'won' : 'lost'}` }, heading),
+      t ? h('p', { class: 'event-title', id: 'end-event' }, `${t.name} · ${g.world.promotion?.name ?? ''}`) : null,
+      folded ? h('p', {}, `It ran out of money in ${last ? weekLabel(last.week, false) : 'the spring'}.`) : null,
+      first ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', { class: 'tw-wall' }, championPhoto(first, false, 'tw-new')),
+        h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The first photograph on the office wall'), h('b', {}, `${nameOf(first.holder)}, the first champion`), h('span', {}, wonLine(first)),
+          t!.holder && t!.holder !== first.holder ? h('span', { class: 'note' }, `${nameOf(t!.holder)} holds it now.`) : !t!.holder ? h('span', { class: 'note' }, 'It\'s vacant now.') : null)) : null,
+      !folded ? h('div', { class: 'headline-stats' },
+        h('div', { id: 'end-crowning' }, h('span', { class: 'label' }, 'The crowning'), crownHouse ? [h('b', { class: 'num' }, pct(crownHouse)), h('span', { class: 'note num' }, `${crownHouse.attendance.toLocaleString('en-US')} of ${crownHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'no champion crowned')),
+        h('div', { id: 'end-defense' }, h('span', { class: 'label' }, 'The third Saturday'), defenseHouse ? [h('b', { class: 'num' }, pct(defenseHouse)), h('span', { class: 'note num' }, `${defenseHouse.attendance.toLocaleString('en-US')} of ${defenseHouse.capacity.toLocaleString('en-US')}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
+        h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(g.scenario.startCash)}`))) : null,
+      h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded && x.id !== 'cash' ? 'never reached' : x.detail}`)))),
+      unsavedPanel(),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', id: 'replay', 'aria-describedby': 'replay-detail', onclick: () => leaveFinale(() => { setup.difficulty = level(); setup.scenarioId = g.scenario.id; newGame(seed, undefined, economyOf(g.world)); }) }, 'Replay this scenario'),
+        h('button', { id: 'end-save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save or export this campaign'),
+        h('button', { class: 'ghost', id: 'main-menu', onclick: () => leaveFinale(() => { game = null; goTitle('new-game'); }) }, 'Main menu')),
+      h('p', { class: 'note', id: 'replay-detail' }, `Same settings: ${scenarioTitle(g.scenario.id) ?? 'this scenario'}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title ?? 'Normal'} difficulty.`),
+      h('p', { class: 'note', id: 'end-feedback' }, 'How did that feel? Send what worked, what confused you, and whether you\'d play again: ',
+        feedbackLink('feedback-end', `Payoff feedback: ${FIRST_CHAMPION.title}, territory ${seed}, ${DIFFICULTIES.find((x) => x.id === level())?.title.split(' · ')[0] ?? 'Normal'}, ${v.won ? 'won' : folded ? 'folded' : 'lost'}`), '.')),
+    last ? weekReportPanel(last, true) : null].filter((x): x is HTMLElement => x !== null);
 }
 
 /** A sandbox run ends only by folding (D135): when, the year so far, the years before, and a new run. */

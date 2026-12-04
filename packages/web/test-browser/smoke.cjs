@@ -5622,6 +5622,91 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && sf.label === wall.label && sf.text.includes(champ) && !sf.anim && books.focus === 'lineage' && books.pics.length === 1 && books.pics[0] === wall.label && errors.length === 0,
       `the title changes hands: ${champ}'s photograph goes up on the office wall once, skippable, a still after a reload, the same in the Show File and the lineage (${JSON.stringify({ wall: { ...wall, lines: wall.lines.slice(0, 80) }, skipped, again, rec, sf, books })})`);
   }
+  // 100. The First Champion (D168): New Game offers it; it opens in April with no belt, the intro and goals name its three
+  // Saturdays and the Office has the championship form, unticked. Play ahead stops at the April Saturday, where the office
+  // proposes the belt (its name and a crowning night, week 25's warned of); announced, the Feuds tab lists the pairings to
+  // crown its first champion. Play ahead stops again on crowning night: Book this pairing puts one in Saturday's main
+  // event, the title bout; a clean finish crowns the champion on the office wall. Played to the end, the finale shows the
+  // first champion's photograph, both houses and the three goals.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-first-champion');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const start = await page.evaluate(() => ({ intro: document.querySelector('#intro-champion')?.textContent ?? '', goals: document.querySelectorAll('#champion-goals .goal').length,
+      form: !!document.querySelector('#commission'), on: document.querySelector('#commission-on')?.checked, prio: document.querySelector('#office-priority')?.dataset.kind ?? null, week: document.querySelector('.ticker b')?.textContent }));
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds');
+    const bare = await page.textContent('#champion-none').catch(() => '');
+    await page.click('#tab-week');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const stop1 = await page.textContent('#recap');
+    const office = await page.evaluate(() => ({ on: document.querySelector('#commission-on')?.checked, name: document.querySelector('#commission-name')?.value,
+      dates: [...document.querySelectorAll('#commission-crowning option')].map((o) => o.textContent), when: document.querySelector('#commission-crowning')?.value, prio: document.querySelector('#office-priority')?.dataset.kind ?? null }));
+    const last = await page.$$eval('#commission-crowning option', (os) => os.at(-1).value);
+    await page.selectOption('#commission-crowning', last);
+    const warn = await page.textContent('#commission-when');
+    await page.selectOption('#commission-crowning', office.when);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner, #results-continue', { timeout: 60000 });
+    const announced = await page.evaluate(() => document.querySelector('#title-lines, [id$="-title-lines"]')?.textContent ?? '');
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#champion-list');
+    const cands = await page.$$eval('#champion-list > li', (ls) => ls.map((l) => l.textContent));
+    await page.click('#tab-week');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    const stop2 = await page.textContent('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    const prio2 = await page.evaluate(() => document.querySelector('#office-priority')?.dataset.kind ?? null);
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#champion-list [id^="book-title-"]');
+    const pair = await page.$eval('#champion-list [id^="book-title-"]', (b) => b.id.replace('book-title-', '').split('-'));
+    await page.click('#champion-list [id^="book-title-"]');
+    await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
+    await page.click(`#winner-${pair[0]}`);
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    await page.click('#finish-clean');
+    await page.click('#step-minutes .step-opt:has(.booker-call)');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    const titled = await page.evaluate(() => document.querySelector('#big-card [id$="title-badge"]')?.textContent ?? '');
+    await runCards(page);
+    await page.waitForSelector('#title-wall', { timeout: 120000 });
+    const champ = (await page.textContent('#tw-name')).replace(/, champion$/, '');
+    await page.keyboard.press('Escape');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    // The third Saturday is the player's own week: delegate it, as a player handing it to the office would.
+    for (let k = 0; k < 8 && !(await page.$('.verdict')); k++) {
+      if (await page.$('#run-week')) await page.click('#run-week');
+      else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+      else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+      await page.waitForSelector('.verdict, #run-week, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
+    }
+    await page.waitForSelector('.verdict', { timeout: 120000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', pic: document.querySelector('#end-champion svg')?.getAttribute('aria-label') ?? '',
+      goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent), crown: document.querySelector('#end-crowning')?.textContent ?? '', defense: document.querySelector('#end-defense')?.textContent ?? '' }));
+    await ctx.close();
+    check(/never had a champion/.test(start.intro) && start.goals === 3 && start.form && start.on === false && start.prio === 'commission' && /bare place on the office wall/.test(bare)
+      && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
+      && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
+      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0
+      && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
+      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, stop2, prio2, pair, titled, champ, end, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
