@@ -1760,7 +1760,6 @@ function setupScreen(): HTMLElement[] {
   };
   const useSeed = (v: string) => () => { setup.seedText = v; setupError = ''; focusAfter = 'seed'; render(); };
   const keepOpen = (k: string) => (e: Event) => { if ((e.target as HTMLDetailsElement).open) setup.open.add(k); else setup.open.delete(k); };
-  const lvl = DIFFICULTIES.find((x) => x.id === setup.difficulty) ?? DIFFICULTIES[1]!;
   return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
     h('div', { class: 'setup-head' },
       h('span', { class: 'wordmark' }, 'Payoff'), h('h2', { id: 'setup-title', tabindex: -1 }, 'New game'),
@@ -1786,13 +1785,12 @@ function setupScreen(): HTMLElement[] {
           h('p', { class: 'lead' }, sc.description),
           h('p', { class: 'note span' }, Cap(sc.span)),
           h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
-        // The setup beside Start (D154): the level in one row with what it means under it, the guide, the territory.
+        // The setup beside Start (D154): the level in one row (its meaning for screen readers only), the guide, the territory.
         h('div', { class: 'setup-strip' },
           h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
             h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
               h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
               h('span', {}, x.title.split(' · ')[0]!)))),
-            h('p', { class: 'note', id: 'difficulty-note' }, h('b', {}, lvl.title), ` · ${lvl.description} Fixed for the run; the game underneath is the same.`),
             DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
           h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
             h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),

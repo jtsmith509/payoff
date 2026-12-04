@@ -4282,7 +4282,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { pictures: document.querySelectorAll('.setup svg[role="img"]').length, listArt: document.querySelectorAll('.scenario-list svg').length,
         title: title.textContent, challenge: document.querySelector('.feature-copy .challenge')?.textContent, start: start.textContent,
         overlap: r(title).top < r(art).bottom && r(title).bottom > r(art).top, startInView: sr.top >= 0 && sr.bottom <= window.innerHeight && !!hit && start.contains(hit),
-        pitches: [...document.querySelectorAll('.scenario-item .pitch')].map((e) => e.textContent), note: document.getElementById('difficulty-note').textContent,
+        pitches: [...document.querySelectorAll('.scenario-item .pitch')].map((e) => e.textContent), note: !!document.getElementById('difficulty-note'), level: document.querySelector('#difficulty input:checked')?.value,
         described: [...document.querySelectorAll('#difficulty input')].map((i) => document.getElementById(i.getAttribute('aria-describedby'))?.textContent ?? ''),
         segRows: new Set([...document.querySelectorAll('#difficulty .seg')].map((e) => Math.round(r(e).top))).size, scale: r(art).width / art.viewBox.baseVal.width, artH: r(art).height,
         snow: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationName, snowRuns: window.getComputedStyle(document.querySelector('.feature .pv-snow')).animationIterationCount,
@@ -4292,7 +4292,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const road = { ...(await look()), contrast: await contrast(), bulbs: await page.$eval('.feature .pv-bulbs', (e) => window.getComputedStyle(e).animationName) };
     await page.click('.victory summary');
     await page.click('#difficulty-hard');
-    const redraw = { hard: await page.textContent('#difficulty-note'), victoryOpen: await page.$eval('.victory', (d) => d.open), snow: await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName) };
+    const redraw = { hard: await page.$eval('#difficulty input:checked', (i) => i.value), victoryOpen: await page.$eval('.victory', (d) => d.open), snow: await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName) };
     await page.click('#scenario-sandbox-year');
     const sandbox = { ...(await look()), contrast: await contrast(), focus: await page.evaluate(() => document.activeElement?.id), hall: !!(await page.$('.feature .hall-scene')) };
     // On a phone: the territory field and its error stay clear of the bar.
@@ -4313,10 +4313,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
-      && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && /^Normal/.test(road.note) && /^Hard/.test(redraw.hard) && redraw.victoryOpen && redraw.snow === 'none'
+      && (tag === 'phone' || road.overlap) && road.bulbs === 'pv-bulbs' && !road.note && !sandbox.note && road.level === 'standard' && redraw.hard === 'hard' && redraw.victoryOpen && redraw.snow === 'none'
       && sandbox.title === 'A year from scratch' && /Go to the draft/.test(sandbox.start) && sandbox.hall && sandbox.focus === 'scenario-sandbox-year' && /December closing in/.test(road.pitches[0])
       && field.ok && still === 'none' && errors.length === 0,
-      `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, described levels in one row, motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
+      `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
   }
   await browser.close();
