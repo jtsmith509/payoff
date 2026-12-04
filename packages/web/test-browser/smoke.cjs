@@ -89,6 +89,13 @@ async function fresh(browser, init, opts = {}) {
 const title = (page) => page.textContent('#desk-title');
 /** The tabs across the top (D134 M1): open a view and read its text, or go back to This week's desk. */
 async function viewText(page, v) { await page.click(`#tab-${v}`); return page.textContent(`#view-${v}`); }
+/** On personal deals (D175) a week can open on a contract renewal before the Office: each taken at the ask. */
+async function takeRenewals(page) {
+  for (let k = 0; k < 6 && (await page.$('#renewal-accept')); k++) {
+    await page.click('#renewal-accept');
+    await page.waitForSelector('#renewal-accept, #confirm-owner', { timeout: 60000 });
+  }
+}
 async function toWeek(page) { if (await page.$('#tab-week[aria-pressed="false"]')) await page.click('#tab-week'); }
 /**
  * Play ahead to a week picked by its label's start ('' = the last option: through the year's end), carrying on past the
@@ -1341,7 +1348,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const feuds = await page.$$eval('.feud-plan', (els) => els.map((e) => ({ weeks: [...e.querySelectorAll('.ftl-num')].map((x) => x.textContent), bars: e.querySelectorAll('.ftl-bar i').length, classic: !!e.querySelector('.ftl-wk.classic'), plan: e.querySelector('.fp-plan').textContent })));
     await toWeek(page);
     // On personal deals (D175) the week can open on Road's week-45 renewal: taken at the ask, then the Office.
-    if (await page.$('#renewal-accept')) await page.click('#renewal-accept');
+    await takeRenewals(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#confirm-owner');
     await page.waitForSelector('#loop-card', { timeout: 60000 });
@@ -6067,6 +6074,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await finishWeek();
     let stop2 = '';
     for (let k = 0; k < 4 && !/first episode|Stopped at/.test(stop2); k++) stop2 = await ahead();
+    await takeRenewals(page);
     const air = await page.evaluate(() => ({ prio: document.querySelector('#office-priority')?.dataset.kind ?? null, box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer') }));
     await page.click('#tv-off');
     const off = await page.evaluate(() => ({ help: document.querySelector('#tv-off-help')?.textContent ?? '', cost: document.querySelector('#tv-off-cost')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '' }));
@@ -6204,6 +6212,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#recap-accept');
     await page.waitForFunction(() => /first episode/.test(document.querySelector('#recap')?.textContent ?? ''), null, { timeout: 240000 });
     const stop2 = await page.textContent('#recap');
+    await takeRenewals(page);
     const air = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer'), cost: document.querySelector('#tv-off-cost')?.textContent ?? '' }));
     await page.click('#tab-inbox');
     const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
