@@ -4381,7 +4381,7 @@ function playAheadBox(edit: ReturnType<typeof pendingEdit> = null, build?: { fin
   if (now >= end) return null;
   const weeks = Array.from({ length: end - now }, (_, k) => now + 1 + k);
   const nextBig = weeks.find((wk) => calendarWeek(wk).isBigShowWeek) ?? end;
-  const label = (wk: number) => { if (scorecard() && wk > yearEnd(now)) return 'Through the year\'s end, to its review'; const c = calendarWeek(wk); return `Week ${c.weekOfYear} · ${c.monthName}${c.isTentpole ? ` · ${classic()}` : c.isBigShowWeek ? ' · big show' : ''}`; };
+  const label = (wk: number) => { if (scorecard() && wk > yearEnd(now)) return 'Through the year\'s end, to its review'; const c = calendarWeek(wk); return `Week ${c.weekOfYear} · ${weekSpan(wk).replace(/, \d{4}$/, '')}${c.isTentpole ? ` · ${classic()}` : c.isBigShowWeek ? ' · big show' : ''}`; };
   const go = (prep: (a: WeekAnswers) => WeekAnswers) => () => {
     const target = Number((document.getElementById('play-target') as HTMLSelectElement).value);
     const pause = (document.getElementById('play-pause') as HTMLInputElement).checked;
