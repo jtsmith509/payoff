@@ -629,7 +629,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#advanced summary');
     await page.fill('#seed', '5');
     await page.click('#start-scenario');
-    const asked = await page.isVisible('#replace-dialog') && /Week 40 · (.+ · )?Territory 2/.test(await page.textContent("#replace-dialog")) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
+    const asked = await page.isVisible('#replace-dialog') && /Week 40, 1952 · (.+ · )?Territory 2/.test(await page.textContent("#replace-dialog")) && /kept as a backup/.test(await page.textContent('#replace-dialog'));
     await page.click('#cancel-replace');
     const keptSave = (await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.identity.seed)) === 2;
     const backOnStart = await page.evaluate(() => document.activeElement?.id);
