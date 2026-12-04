@@ -3781,3 +3781,14 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The mixed pool's fingerprint fixture moved (its warm-up's bouts are judged on the range).
   - The save tests compare the 0.17.1 fixture against the rules it was made under. The constants changed for the first time since that fixture, so such a save rebuilds by replaying its log even from a compatible engine.
 - *Saves.* `COMPATIBLE_ENGINES` is empty: every older save rebuilds.
+
+**I205. The matchup table at desktop widths, the range's short-main warning, and the browser checks after the booker (D166 polish 1, D165).**
+- *The matchup table.*
+  - The stars cell shows the range only. On Easy, the centre moves to the cell's tooltip ("Centre 2.38★"), so no cell clips at 1280 px.
+  - The Feud and Fresh columns, and the Feuds, New and End filters, appear only when some pairing has a running feud. Without one, the table opens sorted by pairing.
+  - On a short desktop window (760 px tall or less), the bar is slimmer. A chosen option comes into view above the bar only when it fits in 60% of the window; otherwise focus moves without a jump.
+- *The short-main warning.* Under `LENGTH_RULE` 1, the main event is called short only below the pair's own range, and the warning names that range ("their work suits 14–22 minutes"). The ladder's wording is kept for `LENGTH_RULE` 0.
+- *The browser checks after the booker.*
+  - The booker's judgment no longer books Road's week 43 with Calder losing the loop main event, and nobody refuses that week. The checks of his refusal now book that main event by hand (The Weasel over Calder by DQ, `bookLoopMain`), and the refusal comes on the same draw as before.
+  - Checks that protected Calder in week 40 now protect Otto Rourke, who loses that week's loop main event.
+  - Check 93 covers the table at 1280 × 720.

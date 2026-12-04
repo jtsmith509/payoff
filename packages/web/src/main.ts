@@ -227,6 +227,13 @@ function starRange(f: BoutForecast): string {
   const lo = q4(f.stars.low), hi = q4(f.stars.high);
   return lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`;
 }
+/**
+ * The range alone, for a table cell (D166 polish): the full range always fits its column; Easy's centre goes in the
+ * cell's title and the picked bout's forecast instead.
+ */
+function starRangeShort(f: BoutForecast): string {
+  return level() === 'easy' ? starRange(f).replace(/ \(centre [\d.]+\)$/, '') : starRange(f);
+}
 /** Hard (D128 H3): the booker's view of a pairing in words, not stars. */
 function bookerWords(f: BoutForecast): string {
   return f.stars.mid >= 3.25 ? 'he likes this one a lot' : f.stars.mid >= 2.5 ? 'he thinks it can work' : f.stars.mid >= 1.75 ? 'he calls it an ordinary bout' : 'he isn\'t sold on it';
@@ -1460,6 +1467,9 @@ function render(): void {
     // A step or the feud call is a fieldset: focus lands on its first option, so the next choice is one key away (D133 L2).
     const el = at && at.matches('fieldset, .bout-step') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
     focusAfter = null;
+    // A whole step comes into view above the bar where it fits (the page's scroll padding is the bar's height), so its
+    // options aren't cut off under the bar on a phone; anything else is centred on its focus.
+    if (el && at && at !== el && at.getBoundingClientRect().height <= window.innerHeight * 0.6) { el.focus({ preventScroll: true }); at.scrollIntoView({ block: 'nearest' }); return; }
     el?.focus();
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
@@ -5246,6 +5256,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         hot ? [h('b', {}, 'Hottest feud: '), `${name(hot.a)} vs ${name(hot.b)}${blind() ? '' : ` (heat ${hot.hf!.now.toFixed(2)})`}. `] : null,
         base.kind !== 'loop' ? [h('b', {}, 'Can end tonight: '), canEnd.length ? canEnd.map((m) => `${name(m.a)} vs ${name(m.b)}`).join(', ') : 'none', '. '] : null,
         top && hot && pairKeyOf(top.a, top.b) !== pairKeyOf(hot.a, hot.b) ? 'Stars win the rating; heat fills the house and is what a blowoff pays off.' : null) : null;
+      // With no running feud among them (a fresh save), the Feud and Fresh columns and their filters would be all dashes.
+      const anyFeud = all.some((m) => m.prog);
       return h('div', { class: 'matchups' }, explain,
         simTable<MatchupRow>('matchups', shown, [
           { key: 'act', label: '', cls: 'mu-act', cell: (m) => {
@@ -5254,18 +5266,18 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           } },
           { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: (m) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
             h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''))) },
-          ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num mu-stars', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => starRange(m.f) }]),
+          ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num mu-stars', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => h('span', { title: level() === 'easy' ? `Centre ${m.f.stars.mid.toFixed(2)}★` : undefined }, starRangeShort(m.f)) }]),
           { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now, and after this week if booked here with a clean finish (this card only), by the booker\'s estimate', cls: 'r mu-heat', sort: (p, q) => (blind() ? (p.prog ? p.hf?.now ?? 0 : 0) - (q.prog ? q.hf?.now ?? 0 : 0) : (p.hf?.after ?? 0) - (q.hf?.after ?? 0)), cell: heatCell },
-          { key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
-          { key: 'fresh', label: 'Fresh', cls: 'wide-only mu-fresh', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) },
+          ...(!anyFeud ? [] : [{ key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
+          { key: 'fresh', label: 'Fresh', cls: 'wide-only mu-fresh', cell: (m) => (m.prog ? h('span', { class: `fresh ${freshness(m.prog.weeks, C)}` }, FRESHNESS_WORDS[freshness(m.prog.weeks, C)]) : h('span', { class: 'note' }, '—')) }] as Array<SimCol<MatchupRow>>),
           { key: 'mins', label: 'Min', title: 'The length the booker would book', cls: 'r num wide-only mu-mins', sort: (p, q) => p.minutes - q.minutes, cell: (m) => String(m.minutes) },
         ], {
-          sort: blind() ? 'feud' : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
+          sort: blind() ? (anyFeud ? 'feud' : 'pair') : 'stars', caption: `Matchups for the ${slotTitle(b.active, size).toLowerCase()}`, empty: 'No matchup fits these filters.',
           search: (m) => `${name(m.a)} ${name(m.b)}`,
           filters: [
-            { key: 'feuds', label: 'Feuds', group: 'kind', test: (m) => m.prog !== null },
-            { key: 'new', label: 'New pairs', group: 'kind', test: (m) => m.prog === null },
-            { key: 'end', label: 'Can end tonight', test: (m) => m.prog?.canBlowoff === true },
+            ...(!anyFeud ? [] : [{ key: 'feuds', label: 'Feuds', group: 'kind', test: (m: MatchupRow) => m.prog !== null },
+              { key: 'new', label: 'New pairs', group: 'kind', test: (m: MatchupRow) => m.prog === null },
+              { key: 'end', label: 'Can end tonight', test: (m: MatchupRow) => m.prog?.canBlowoff === true }]),
             { key: 'same', label: 'Same side', test: (m) => m.same },
           ],
         }),
