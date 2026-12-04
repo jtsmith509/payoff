@@ -15,7 +15,7 @@ import {
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
-import { coverLine, womenWarning } from './scenarios';
+import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -1716,7 +1716,10 @@ function draftScreen(): HTMLElement[] {
       short ? [h('span', { class: 'wide-only' }, label), h('span', { class: 'narrow-only' }, short)] : label, d.sort === k ? (d.desc ? ' ↑' : ' ↓') : ''));
   const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); focusAfter = `draft-pick-${id}`; render(); };
   const n = picks.length;
-  const retainers = n * C.RETAINER_WEEKLY;
+  // Under personal deals the running cost is the picks' own opening guarantees, not the flat retainer (salary review P2).
+  const eco = d.economy === undefined ? NEW_GAME_ECONOMY : d.economy;
+  const opening = eco ? draftOpeningPay(pool, C, eco) : null;
+  const weekly = opening ? picks.reduce((sum, id) => sum + (opening[id] ?? 0), 0) : n * C.RETAINER_WEEKLY * 100;
   const pct = (x: number) => `${Math.max(0, Math.min(100, Math.round((100 * x) / Math.max(1, total))))}%`;
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `A year from scratch · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
@@ -1729,8 +1732,10 @@ function draftScreen(): HTMLElement[] {
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Roster'),
         h('b', { class: `num ${n < DRAFT.MIN || n > DRAFT.MAX ? 'bad' : ''}`, id: 'draft-count' }, `${n}`), h('span', { class: 'note' }, ` of ${DRAFT.MIN}–${DRAFT.MAX} · ${DRAFT.RECOMMENDED} recommended`)),
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Running cost'),
-        h('b', { class: 'num', id: 'draft-cost' }, `about ${dollars(retainers * 100)} a week`),
-        h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
+        h('b', { class: 'num', id: 'draft-cost' }, `${opening ? '' : 'about '}${dollars(weekly)} a week`),
+        opening
+          ? h('span', { class: 'note' }, ` in guarantees, each pick's own opening deal, plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, split by each deal's points among whoever works it, so it doesn't grow with the roster.`)
+          : h('span', { class: 'note' }, ` in retainers ($${C.RETAINER_WEEKLY} each), plus the payoff: ${Math.round(C.PAYOFF_PCT_NORMAL * 100)}% of each night's gate, shared by whoever works it, so it doesn't grow with the roster.`))),
     setupError ? h('p', { class: 'msg bad', id: 'draft-error', role: 'alert', tabindex: -1 }, setupError) : null,
     mixed ? h('p', { class: 'note', id: 'draft-cover' }, coverLine(picks.map((id) => draftDivision(pool, id)), C.MAX_CARD_MATCHES)) : null,
     problem || warnings.length ? h('div', { class: 'stack', id: 'draft-warnings', role: 'status' },
@@ -3977,10 +3982,13 @@ function payrollReceipt(v: OwnerView): HTMLElement | null {
   const last = v.history.at(-1);
   const paid = last ? Object.values(last.pay).reduce((a, x) => a + x, 0) : 0;
   const g = last?.guarantees ?? 0;
-  const soon = dealt.filter((r) => r.deal!.endsWeek <= v.calendar.week + 4).length;
+  const soon = dealt.filter((r) => !r.leaving && r.deal!.endsWeek <= v.calendar.week + 4).length;
+  // This week's renewals are already in the guarantees (D160); the ones not renewed are paid this week and gone after it.
+  const going = dealt.filter((r) => r.leaving).length;
   return h('div', { class: 'payroll', id: 'payroll-receipt' },
     h('p', {}, h('b', {}, 'Payroll · '), `${dollars(owed)} in guarantees this week, ${working.length} wrestler${working.length === 1 ? '' : 's'} working${working.length < dealt.length ? ` (${dealt.length - working.length} sidelined, unpaid)` : ''}.`),
     last ? h('p', { class: 'note' }, `Last week: ${dollars(paid)} in all, ${dollars(g)} guaranteed and ${dollars(paid - g)} in payoffs.`) : null,
+    going ? h('p', { class: 'note', id: 'payroll-leaving' }, `${going} not renewed: paid this week as advertised, then off the payroll.`) : null,
     soon ? h('p', { class: 'note' }, `${soon} deal${soon === 1 ? '' : 's'} end${soon === 1 ? 's' : ''} within four weeks.`) : null);
 }
 
@@ -5067,7 +5075,10 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   const dl = r.deal;
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
-  const mark = sh === 'no' ? null : h('span', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}`, id: `short-${r.id}`, title: `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid');
+  // A fold, not hover text, so a tap opens the why on a phone (Codex P3).
+  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
+  const mark = sh === 'no' ? null : h('details', { class: 'short-mark', id: `short-${r.id}` },
+    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`), mark);
 }
@@ -5080,22 +5091,41 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
 function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const s = d.situation, id = s.wrestlerId, x = pro(id), t = PAYROLL[1];
   const p0 = d.proposal;
-  const draft = draftFor<{ guarantee: number; points: number }>(d.key, () => p0.kind === 'counter'
+  type Counter = { guarantee: number; points: number };
+  const current = () => draftFor<Counter>(d.key, () => p0.kind === 'counter'
     ? { guarantee: p0.guarantee / 100, points: p0.points }
     : { guarantee: Math.max(t.FLOOR, Math.round((s.ask.guarantee * 0.9) / 100)), points: Math.round(s.ask.points * 0.95 * 100) / 100 });
-  const offer = { guarantee: Math.round(draft.guarantee * 100), points: draft.points };
-  const problem = counterProblem(s.ask, offer);
-  const est = problem ? null : counterEstimate(s.ask, offer as never, s.mood, t);
+  const draft = current();
   const pct = (v: number) => `${Math.round(v * 100)}%`;
-  const read = !est ? null
-    : level() === 'easy' ? `The office reckons ${x.he}'d take it about ${pct(est.mid)} of the time.`
-    : level() === 'standard' ? `The office reckons ${x.he}'d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
-    : `${bookerName()}: “${est.mid >= 0.7 ? `${x.He}'ll take that.` : est.mid >= 0.4 ? `${x.He} might take that. ${x.He} might not.` : `${x.He} won't take that.`}”`;
+  // The offer, its problem and the office's read, for whatever is in the fields now.
+  const assess = (c: Counter) => {
+    const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points };
+    const problem = counterProblem(s.ask, offer);
+    const est = problem ? null : counterEstimate(s.ask, offer as never, s.mood, t);
+    const read = !est ? null
+      : level() === 'easy' ? `The office reckons ${x.he}'d take it about ${pct(est.mid)} of the time.`
+      : level() === 'standard' ? `The office reckons ${x.he}'d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
+      : `${bookerName()}: “${est.mid >= 0.7 ? `${x.He}'ll take that.` : est.mid >= 0.4 ? `${x.He} might take that. ${x.He} might not.` : `${x.He} won't take that.`}”`;
+    return { offer, problem, read };
+  };
+  const now = assess(draft);
+  const lineOf = (a: ReturnType<typeof assess>) => a.problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(a.problem)}.`) : h('p', { class: 'note', id: 'counter-read' }, a.read);
+  const offerLabel = (a: ReturnType<typeof assess>) => `Offer ${dollars(a.offer.guarantee)} a week and ${pointsText(a.offer.points)} points`;
   const title = game!.world.promotion?.title?.name ?? 'championship';
   const gone = `${x.He} works this week as advertised, on ${x.his} old deal, and leaves at the end of it.${s.holdsTitle ? ` The ${title} is vacated when ${x.he} goes.` : ''}`;
   const change = s.ask.guarantee - s.deal.guarantee;
   const advice = p0.kind === 'accept' ? `Sign ${x.him}. We can carry it.` : p0.kind === 'let_go' ? `Let ${x.him} go. We can't carry what ${x.he}'s asking, and the card can spare ${x.him}.` : `Offer ${x.him} less: ${dollars(p0.guarantee)} a week and ${pointsText(p0.points)} points.`;
-  const set = (patch: Partial<typeof draft>) => setDraft(d.key, { ...draft, ...patch });
+  // Typing keeps the draft and patches the read and the offer button in place, with no re-render: the next tap lands
+  // on the same button, so one tap sends the offer (salary review P2; a re-render on blur used to eat the first tap).
+  const set = (patch: Partial<Counter>) => {
+    const next = { ...current(), ...patch };
+    setDraft(d.key, next, false);
+    const a = assess(next);
+    document.getElementById('counter-line')?.replaceChildren(lineOf(a));
+    const btn = document.getElementById('renewal-counter') as HTMLButtonElement | null;
+    if (btn) { btn.textContent = offerLabel(a); btn.disabled = a.problem !== null; }
+  };
+  const sendCounter = () => { const a = assess(current()); if (!a.problem) choose({ kind: 'counter', guarantee: a.offer.guarantee as never, points: a.offer.points })(); };
   const choose = (r: RenewalAnswer) => () => answer((a) => ({ ...a, renewals: { ...a.renewals, [d.key]: r } }));
   return h('div', { class: 'stack', id: 'renewal' },
     h('p', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(id, 48), who(id))),
@@ -5113,11 +5143,11 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
         h('b', {}, `Let ${x.him} go`), p0.kind === 'let_go' ? h('span', { class: 'badge' }, 'Booker\'s advice') : h('span', {}), h('span', { class: 'note' }, gone))),
     h('fieldset', { class: `stack counter${p0.kind === 'counter' ? ' suggested' : ''}`, id: 'renewal-counter-box' }, h('legend', { class: 'label' }, `Or offer ${x.him} less${p0.kind === 'counter' ? ' · the booker\'s advice' : ''}`),
       h('div', { class: 'row' },
-        h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), onchange: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
-        h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: s.ask.points, value: String(draft.points), onchange: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
-      problem ? h('p', { class: 'error', id: 'counter-problem' }, `${Cap(problem)}.`) : h('p', { class: 'note', id: 'counter-read' }, read),
+        h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
+        h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: s.ask.points, value: String(draft.points), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
+      h('div', { id: 'counter-line', 'aria-live': 'polite' }, lineOf(now)),
       h('p', { class: 'note' }, `If ${x.he} turns it down: ${gone.charAt(0).toLowerCase()}${gone.slice(1)}`),
-      h('button', { class: 'primary', id: 'renewal-counter', disabled: problem !== null, onclick: choose({ kind: 'counter', guarantee: offer.guarantee as never, points: offer.points }) }, `Offer ${dollars(offer.guarantee)} a week and ${pointsText(offer.points)} points`)),
+      h('button', { class: 'primary', id: 'renewal-counter', disabled: now.problem !== null, onclick: sendCounter }, offerLabel(now))),
     h('details', { class: 'files' }, h('summary', {}, `Your file on ${x.him}`), fileOn(d.view, id)));
 }
 

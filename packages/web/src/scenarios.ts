@@ -6,8 +6,8 @@
  */
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember,
-  type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
+  type DraftPool, type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 
 /** A sandbox run's draft, kept in its save (D135 S2). */
@@ -130,6 +130,27 @@ export const SANDBOX: ScenarioDef = {
     return { finished: true, won: false, goals: [{ id: 'cash', label: 'Stay in business', met: false, detail: `the promotion folded in year ${year}, week ${calendarWeek(Math.max(1, world.week)).weekOfYear}` }] };
   },
 };
+
+/**
+ * Each candidate's opening guarantee in cents under `economy`: what his first deal pays a week if he's drafted (the
+ * salary review, P2). A pick's deal doesn't depend on who else is picked (the market is the empty loop gate and the
+ * promotion's Prestige, the same for any roster), so the market is read once off the booker's roster.
+ */
+const openingPayCache = new Map<string, Readonly<Record<string, number>>>();
+export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy): Readonly<Record<string, number>> {
+  const key = `${pool.fingerprint}|${economy.version}`;
+  const hit = openingPayCache.get(key);
+  if (hit) return hit;
+  const t = payrollOf(economy);
+  const world = createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true });
+  const market = marketOf(world, t);
+  const chars = new Map(pool.characters.map((ch) => [ch.id, ch]));
+  const out: Record<string, number> = {};
+  for (const cand of pool.candidates) out[cand.id] = worthOf(world.identity.seed, pool.wrestlers[cand.id]!, chars.get(cand.id)!, market, t).guarantee;
+  const frozen = Object.freeze(out);
+  openingPayCache.set(key, frozen);
+  return frozen;
+}
 
 export const SCENARIOS: readonly ScenarioDef[] = [ROAD, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);

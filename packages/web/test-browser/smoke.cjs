@@ -4338,12 +4338,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ask = await page.$eval('#counter-guarantee', (e) => Number(e.max));
     const offer = Math.max(15, Math.round(ask * 0.85));
     await page.fill('#counter-guarantee', String(offer));
-    await page.press('#counter-guarantee', 'Tab');
+    // Typing alone updates the offer button, with no blur (salary review P2).
     await page.waitForFunction((v) => (document.getElementById('renewal-counter')?.textContent ?? '').includes(`$${v.toLocaleString('en-US')} a week`), offer);
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#renewal', { timeout: 60000 });
     const kept = await page.$eval('#counter-guarantee', (e) => Number(e.value));
+    // One tap: with the cursor still in the field, a single click on the offer sends it (salary review P2).
+    await page.fill('#counter-guarantee', String(offer));
     await page.click('#renewal-counter');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const stepsAfter = await page.textContent('.steps');
@@ -4603,11 +4605,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#books-summary');
     const tiles = await page.$$eval('#books-summary .figure-tile', (els) => els.map((e) => e.querySelector('.label').textContent));
     const panels = await page.$$eval('#view-books .book-panel', (els) => els.map((e) => [e.id, e.querySelector('.book-panel-head').textContent.trim()]));
-    const fill = (sel) => page.$eval(sel, (e) => getComputedStyle(e).fill);
+    const fill = (sel) => page.$eval(sel, (e) => window.getComputedStyle(e).fill);
     const colours = { gate: await fill('#trend-gate .tc-bar'), crowd: await fill('#trend-crowd .tc-bar') };
     const rulesOpen = await page.$eval('#title-rules', (d) => d.open);
-    const loss = await page.$$eval('#books-table td.down', (els) => els.map((e) => [e.textContent, getComputedStyle(e).color]));
-    const bad = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bad').trim());
+    const loss = await page.$$eval('#books-table td.down', (els) => els.map((e) => [e.textContent, window.getComputedStyle(e).color]));
+    const bad = await page.evaluate(() => window.getComputedStyle(document.documentElement).getPropertyValue('--bad').trim());
     await page.click('#tab-feuds');
     const feudBoxes = await page.$$eval('#view-feuds > .book-panel', (els) => els.map((e) => e.id));
     await page.click('#tab-books');
@@ -4619,6 +4621,52 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[0] === phone.tops[1] && phone.tops[2] === phone.tops[3] && phone.tops[2] > phone.tops[0] && errors.length === 0,
       `the Books open on four figures, then Money, Crowds and the championship in their own panels, money and crowds apart in colour, the title's rules folded; two figures across on a phone (${JSON.stringify({ tiles, panels, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
     await ctx.close();
+  }
+
+  // 80. Salary review P2s: under personal deals the draft's running cost is the picks' own opening guarantees, the
+  // figure the Office's payroll shows in week 1 (a legacy draft keeps the retainer estimate); the Roster's Underpaid
+  // mark opens its why on a tap, on a phone.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const draftCost = async (url) => {
+      await page.goto(url);
+      await page.click('#new-game');
+      await page.click('#scenario-sandbox-year');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#draft-start', { timeout: 60000 });
+      return { cost: await page.textContent('#draft-cost'), note: await page.textContent('#draft-cost + .note'), n: Number(await page.textContent('#draft-count')) };
+    };
+    const legacy = await draftCost(PAGE);
+    const pay = await draftCost(PAGE + '?pay');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const receipt = await page.textContent('#payroll-receipt');
+    const money = (t) => Number((/\$([\d,]+)/.exec(t) ?? [])[1]?.replace(/,/g, ''));
+    await ctx.close();
+    // Road to December on deals, in a fresh browser, on a phone.
+    const road = await fresh(browser);
+    const page2 = road.page;
+    await page2.goto(PAGE + '?pay');
+    await newRun(page2);
+    await page2.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page2.setViewportSize({ width: 390, height: 844 });
+    await page2.click('#tab-roster');
+    await page2.click('#talent-tab-roster');
+    const marks = await page2.$$('#view-roster details.short-mark');
+    let opened = null;
+    if (marks.length) {
+      const summary = await marks[0].$('summary');
+      await summary.scrollIntoViewIfNeeded();
+      await summary.click();
+      opened = await marks[0].evaluate((d) => ({ open: d.open, why: d.querySelector('p').textContent, shown: d.querySelector('p').getBoundingClientRect().height > 0 }));
+    }
+    check(/^about \$[\d,]+ a week$/.test(legacy.cost) && money(legacy.cost) === legacy.n * 75 && /retainers/.test(legacy.note)
+      && /^\$[\d,]+ a week$/.test(pay.cost) && /guarantees/.test(pay.note) && money(pay.cost) !== pay.n * 75 && money(receipt) === money(pay.cost)
+      && marks.length > 0 && opened?.open && opened.shown && /^Paid well under/.test(opened.why),
+      `the draft's running cost is the picks' opening guarantees under deals (${pay.cost}; week 1's payroll: ${money(receipt)}), the retainer estimate without (${legacy.cost}); Underpaid opens on a tap (${marks.length} marks; ${JSON.stringify(opened)})`);
+    check(errors.length + road.errors.length === 0, `no page errors (${[...errors, ...road.errors].join(' | ')})`);
+    await road.ctx.close();
   }
 
   await browser.close();
