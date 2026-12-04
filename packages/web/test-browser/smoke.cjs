@@ -2433,8 +2433,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#save-confirm');
     await page.click('#confirm-owner');
     await lineup(page);
-    await page.click('#loop-card [data-wrestler="C0011"]');
-    await page.click('#pin-C0011');
+    // Rourke loses week 40's loop main event (D165)
+    await page.click('#loop-card [data-wrestler="C0012"]');
+    await page.click('#pin-C0012');
     await page.waitForSelector('#plan-kind-protect');
     await page.click('#plan-pin');
     await runCards(page);
