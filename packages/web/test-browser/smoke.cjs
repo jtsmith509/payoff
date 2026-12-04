@@ -4276,6 +4276,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       ring: window.getComputedStyle(e.querySelector('.ai-ring')).animationName, scale: e.querySelector('svg').getBoundingClientRect().width / e.querySelector('svg').viewBox.baseVal.width }));
     const photo = await page.$eval('#fp-photo figcaption', (e) => e.textContent).catch(() => '');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('#night-scene .ai-ring', (e) => window.getComputedStyle(e).animationName);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     // The reveal is recorded in the save (D167): after a reload the same night is its still.
@@ -4354,6 +4355,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       field.ok = field.focus === 'seed' && field.shown && field.seedClear && field.errorClear;
     }
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
     const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 2
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
