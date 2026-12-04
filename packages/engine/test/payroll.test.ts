@@ -309,7 +309,7 @@ describe('renewals: the owner\'s decision (D156, D157; step 2)', () => {
     // Four deals due in one week: the batch Codex found could each count the same opening roster.
     const w = structuredClone(firstDue) as World;
     const four = w.promotion!.roster.filter((x) => w.wrestlers[x]!.status === 'active').slice(0, 4);
-    for (const id of four) w.wrestlers[id]!.deal = { ...w.wrestlers[id]!.deal!, endsWeek: w.week + 1 };
+    for (const id of four) (w.wrestlers[id] as { deal?: unknown }).deal = { ...w.wrestlers[id]!.deal!, endsWeek: w.week + 1 };
     const seen: Array<{ id: string; leaving: string[] }> = [];
     let office: string[] = [];
     let owed: Record<string, number> = {};
