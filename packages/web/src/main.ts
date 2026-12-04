@@ -2957,7 +2957,7 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
         const c0 = cell.get(`${t}|${r.week}`);
         if (!c0) return '';
         const occ = Math.min(1, c0.att / c0.cap);
-        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.12 + 0.88 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')}): open the night`)}</title></rect>`;
+        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.12 + 0.88 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
       }).join('')).join('')
     + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(short(reports[0]!.label))}</text><text x="${W}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(short(reports.at(-1)!.label))}</text>`
     + '</svg>';
@@ -3442,7 +3442,7 @@ function headlinerPanel(): HTMLElement | null {
       x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, t))) : null,
       // Three aligned lines (D159, flow pass 2), so a rating outlook and a timing risk read as the trade-off they are.
       h('div', { class: 'hl-rows num' },
-        blind() ? null : [h('span', { class: 'so-k' }, 'Rating outlook'), h('span', { class: 'so-v' }, x.stars !== null ? `about ${starText(q4(x.stars))} on paper as ${classicShort()}'s main event` : '—')],
+        blind() ? null : [h('span', { class: 'so-k' }, 'Rating outlook'), h('span', { class: 'so-v' }, x.stars !== null ? `about ${starText(q4(x.stars))} on paper as ${classicShort()}'s main event, with that heat` : '—')],
         h('span', { class: 'so-k' }, 'Heat'), h('span', { class: 'so-v' }, blind() ? (x.heatNow !== null ? `${feudGrade(x.heatNow)} now` : 'none yet: a new pairing') : `about ${x.heatIn.toFixed(2)} going in${x.running ? '' : ', if it starts on time'}`),
         h('span', { class: 'so-k' }, 'Timing risk'), h('span', { class: `so-v${x.stale || x.breaks?.length ? ' warn' : ''}` }, x.running
           ? (x.stale ? `stale by ${classicShort()}: ${x.weeks + end - now} weeks built by then, its heat draining` : `none: fresh at ${classicShort()}, ${x.weeks + end - now} weeks built by then`)

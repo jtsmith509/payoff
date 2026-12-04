@@ -2632,7 +2632,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await newRun(b.page, 24);
     const t24 = await shortlist(b.page);
     // Stars and heat read the same projected heat: the line says "with that heat".
-    check(after === t24 && after !== t2 && /with that heat/.test(t24) && /(best start|A running feud)/.test(t24) && a.errors.length === 0 && b.errors.length === 0,
+    check(after === t24 && after !== t2 && /with that heat/.test(t24) && /Rating outlook.+Heat.+Timing risk/.test(t24) && /(best start|weeks built by then)/.test(t24) && a.errors.length === 0 && b.errors.length === 0,
       `the December shortlist is worked out for each campaign (territory 24 after 2: ${after.slice(0, 100)})`);
     await a.ctx.close();
     await b.ctx.close();
