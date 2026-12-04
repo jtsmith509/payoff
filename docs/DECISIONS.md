@@ -442,6 +442,30 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D166. Local television as a scenario, and the commercial polish order** (the designer, 2026-12-04, after a review of the live build against commercial management sims and a proposal for a local-television scenario; plan in `docs/TV-PLAN.md`).
+
+**The finding.** Payoff looks like a commercial indie sim in its best moments (the marquee, the talent file, the Courier) and like a beta in the transitions between them. The gap shows in the work that repeats: comparing options, knowing what was handed to the booker, and using results for next week's decision.
+- *The table.* At an ordinary desktop width the matchup table clipped the centre estimate after a star range, and in a fresh save the Feud and Fresh columns were mostly dashes.
+- *The handoff.* The opening week's unlocked main event, finished by the booker, was called "Your loop main event" by the Courier.
+- *The stars.* A 2.25★ critic average beside a 2.75★ booker expectation can read as a plain forecast miss.
+
+**The designer chose:**
+- *Polish in this order, after the booker (D165) ships:*
+  - the matchup table: the full range always visible, the centre estimate in the selected row's detail, empty columns collapsed, room above the sticky bar;
+  - the booker handoff as the routine week's default: Run the booker's card or Book the main event, "your main event is locked; the booker fills five bouts", and "you booked" kept apart from "you approved" through to the Courier;
+  - results that teach: what each rating is, what's compared, and Books links that land on the relevant towns;
+  - then the Show File's slices 2–3.
+- *Reopen D88 for a scenario:* Wrestling on Channel 6.
+  - Three quarters: before television, a pilot, then the renewal.
+  - The pilot is part of the setup.
+  - One featured bout and one interview are chosen from a card already running.
+  - Recognition is kept by town.
+  - The free show competes with the paid one through the advertised pairing and its timing.
+  - The deal and the station's reviews go in the Books.
+  - A three-policy harness on the same seeds.
+  - *Plan now, build after the polish passes.* The sandbox gets the offer only once the scenario changes how you book.
+- Kept: the 1950s pixel venues and portraits with period print. Future eras change the promotion's public face, not the navigation or the booking controls. D88's footprint for outside wrestlers stays.
+
 **D165. The booker: a reason for each match, then a length range** (the designer, 2026-12-04, after measuring the booker's patterns on eight stock territories; plan in `docs/BOOKER-PLAN.md`).
 
 **The finding.** In weeks 1–20 of eight stock territories: every loop card ran longest at the top (160 of 160), loop main events were booked to end by DQ (158 of 160), Saturday cards ran in descending lengths (23 of 32), returning loop pairings got last week's planned winner (636 of 655) and Saturday blowoffs were booked clean (54 of 54). The slot ladder (8 to 20 minutes) and the match formula's reward for reaching the slot's ideal length explain the lengths; the booker's fixed rules (DQ main, dirty below for a program, the better prospect wins) explain the rest. The harness (`pnpm sim booker`) reproduces each number.
@@ -3734,3 +3758,26 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Phones:* each pairing is one block: the pair and its button, then stars, heat and payoff, then the read. Nothing runs off the side at 390 px.
 - *Page only:* no engine, save or simulated result changes; the list's sort, filters and search are kept per browser like Matchups.
 - *Tests:* browser check 91 (the acceptance test: a new sandbox on Easy opens on the pairings tab with New pairs on, 25 rows, Show more, the five columns; sorted by heat and by stars; search by a name; any row opens its preview with the three ways on; Back returns to that row; Pick wrestlers is the second tab); checks 85 and 86 now read the booker's picks from the table's badges and use the crowd shortcut.
+
+**I204. The booker's judgment and the length range, on by default (D165, engine 0.29.0).**
+- *The judgment.* `ai/judgment.ts` gives each bout a job (settle, build, over) from the pair's last three meetings (`Relationship.meetings`, `BookerPair.recent`), the feud's stage and the show. It returns two ideas that differ in winner or kind of finish, each with a reason.
+  - The greedy booker, the assistant's details and the page's two ideas call it.
+  - A feud's turn is clean below the main event, dirty in the loop's main event (the designer's choice over a clean or a DQ turn there), and by DQ when the feud is held for the Classic.
+- *The length range.* `LENGTH_RULE` 1 is the default; the ladder stays as 0.
+  - `lengthRange` reads the pair's Story, Persona and weaker Physicality.
+  - `fTime` doesn't penalise a bout within its range.
+  - The booker books the range's ideal and lets the job pull it.
+- *The page.*
+  - The winner-and-finish step shows the two ideas with their jobs and reasons, and choosing one fills the bout.
+  - The Office's card says each bout's job.
+  - Browser check 92 covers both.
+- *Measured.* `docs/BOOKER-REPORT.md`.
+  - Every acceptance target on the plan's eight seeds is met.
+  - In the calibration, double-crosses are 0.203 a year against a 0.20 ceiling, a marginal miss on the record. The launch occupancy miss is carried from 0.28.0.
+  - The tired escape wasn't needed (a program's DQ after a DQ fell from 67% to 14%) and wasn't built.
+- *Fixed on the way.*
+  - The tick looks up a promo's speaker in the frozen roster when he left that week (a crash the range's harness found).
+  - The forecast's overlong-coverage test allows 0.96 below 50 samples.
+  - The mixed pool's fingerprint fixture moved (its warm-up's bouts are judged on the range).
+  - The save tests compare the 0.17.1 fixture against the rules it was made under. The constants changed for the first time since that fixture, so such a save rebuilds by replaying its log even from a compatible engine.
+- *Saves.* `COMPATIBLE_ENGINES` is empty: every older save rebuilds.

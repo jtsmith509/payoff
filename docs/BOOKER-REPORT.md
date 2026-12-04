@@ -90,7 +90,19 @@ So the condition wasn't met, and the variant wasn't built.
 
 `pnpm sim harness --seeds 1-100 --rerun LENGTH_RULE=0`. The figures are in `docs/CALIBRATION-REPORT.md`.
 
-CALIBRATION_TABLE
+| Measure | Target | Ladder (`LENGTH_RULE` 0) | Range (default) | |
+|---|---|---:|---:|---|
+| Ordinary loop matches, median | 1.5–2.5★ | 2.00★ | 2.00★ | met |
+| Ordinary loop matches reaching 4★ | 2–5% | 1.83% | 2.21% | met (the ladder misses) |
+| A 5★ match at an elite tentpole | 10–25% | — | 20.0% | met |
+| Backstage refusals a territory-year | a few | 1.38 | 1.39 | met |
+| Trustworthy wrestlers' refusals a decade | under 1 | — | 0.986 | met |
+| In-ring double-crosses a territory-year | 0.10–0.20 | 0.190 | 0.203 | marginal miss |
+| Occupancy at launch | 40–80% | 79.7% | 80.2% | miss (0.28.0: 80.3%) |
+| Occupancy once Prestige matures | 40–80% | 68.3% | 68.1% | met |
+
+21 measures meet their targets and 2 miss. Both misses are within a hair of their bounds. The launch occupancy miss
+predates this change. The ladder column's ≥ 4★ figure comes from the same code's base run before the default changed.
 
 ### How the main event's turn was chosen
 
