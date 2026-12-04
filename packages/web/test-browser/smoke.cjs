@@ -4909,9 +4909,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#feud-book');
     await page.waitForSelector('#fb-pairs');
     // I203: the first screen is every pairing; the booker's picks are badges in it, and Pick wrestlers is the second tab.
+    // Both default kinds off (New pairs; Restarts and rematches, D173) shows every pairing.
     await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-pairs-chip-past');
     const asked = await page.$$eval('#fb-pairs tbody tr', (rs) => rs.map((r) => ({ tags: [...r.querySelectorAll('.badge')].map((b) => b.textContent), why: r.querySelector('.fb-read').textContent })).filter((x) => x.tags.length));
     await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-pairs-chip-past');
     await page.click('#fb-tab-pick');
     await page.waitForSelector('#fb-roster');
     const roster = await page.$$eval('#fb-roster button[id^="fb-pick-"]', (bs) => bs.map((b) => b.id.slice(8)));
@@ -4989,6 +4992,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#feud-book');
     await page.waitForSelector('#fb-pairs');
     await page.click('#fb-pairs-chip-new');
+    await page.click('#fb-pairs-chip-past');
     await page.click('#fb-short-crowd');
     const findHot = () => page.$$eval('#fb-pairs tbody tr', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-pair-"]').id ?? null);
     let hot = await findHot();
