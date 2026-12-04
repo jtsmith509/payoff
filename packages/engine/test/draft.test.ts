@@ -12,15 +12,15 @@ import {
 
 const c = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
-const pool2 = generateDraftPool(id(2), c);
+const pool2 = generateDraftPool(id(2), c, { recipe: 2 });
 
 describe('the draft pool', () => {
   it('is deterministic: the same seed makes the same people, the same Star Power and the same fingerprint', () => {
-    const again = generateDraftPool(id(2), c);
+    const again = generateDraftPool(id(2), c, { recipe: 2 });
     expect(again.fingerprint).toBe(pool2.fingerprint);
     expect(again.wrestlers).toEqual(pool2.wrestlers);
     expect(again.candidates).toEqual(pool2.candidates);
-    expect(generateDraftPool(id(3), c).fingerprint).not.toBe(pool2.fingerprint);
+    expect(generateDraftPool(id(3), c, { recipe: 2 }).fingerprint).not.toBe(pool2.fingerprint);
   });
   it('has POOL_SIZE candidates, tiered by card rank: STARS stars, REGULARS regulars, the rest prospects, each with its charge', () => {
     expect(pool2.candidates).toHaveLength(DRAFT.POOL_SIZE);
@@ -46,7 +46,7 @@ describe('the draft pool', () => {
     expect(draftFingerprint(staff, 2)).not.toBe(pool2.fingerprint);
     expect(draftFingerprint(staff, 1)).toBe(v1);
     expect(draftFingerprint({ ...pool2, allowance: { ...pool2.allowance, left: 1 as never } }, 2)).not.toBe(pool2.fingerprint);
-    expect(draftFingerprint(pool2, 4)).toBeNull();
+    expect(draftFingerprint(pool2, 5)).toBeNull();
   });
   it('refuses a fingerprint that doesn\'t match its people', () => {
     const tampered: DraftPool = { ...pool2, wrestlers: { ...pool2.wrestlers, [pool2.candidates[0]!.id]: { ...pool2.wrestlers[pool2.candidates[0]!.id]!, name: 'Someone Else' } } };

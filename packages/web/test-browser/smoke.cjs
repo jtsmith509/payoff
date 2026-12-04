@@ -3153,7 +3153,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const intro = await page.textContent('#intro');
     check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
       `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start can't back up, and credits the player's draft`);
-    // the log keeps the plans in force when they change; a rebuild replays them week by week
+    // the log keeps the plans in force when they change; a rebuild replays them week by week, to the same plans and results
     const roster = (await saved(page)).world.promotion.roster;
     const pinAs = async (who) => {
       await page.evaluate((w) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.plans = [{ id: `clean-win-${w}-30`, kind: 'clean-win', who: [w], until: 30, made: s.world.week + 1 }]; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, who);
@@ -3173,7 +3173,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await saved(page);
     const relogged = rebuilt.log.map((e) => (e.plans ? e.plans.map((p) => p.who[0]).join() : '-'));
-    check(logged.join('|') === `${roster[0]}|${roster[1]}` && relogged.join('|') === logged.join('|') && rebuilt.plans.some((p) => p.who[0] === roster[1] && !p.result) && rebuilt.engine !== '0.16.0' && errors.length === 0,
+    check(logged.join('|') === `${roster[0]}|${roster[1]}` && relogged.join('|') === logged.join('|') && rebuilt.plans.some((p) => p.who[0] === roster[1]) && JSON.stringify(rebuilt.plans) === JSON.stringify(before.plans) && rebuilt.engine !== '0.16.0' && errors.length === 0,
       `the log keeps the plans in force when they change, and a rebuild replays them week by week (${logged.join(' → ')})`);
     // without its draft, a sandbox save isn't rebuilt from a guess
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; delete s.drafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -3766,7 +3766,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const s = await saved(page);
-    check(!mixed && s.drafted.poolVersion === 2 && s.world.divisions === undefined && errors.length === 0, `without the flag the sandbox drafts recipe 2, as before (${s.drafted.poolVersion})`);
+    check(!mixed && s.drafted.poolVersion === 4 && s.world.divisions === undefined && errors.length === 0, `without the flag the sandbox drafts the men's recipe, 4 since the specialists (${s.drafted.poolVersion})`);
     await ctx.close();
   }
 
@@ -4716,6 +4716,31 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/^On the microphone: /.test(line) && promos.length >= 1 && promos.every((m) => m && m[1] !== m[3]),
       `the loop card names each promo's speaker and his Talk grade (${line})`);
     check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
+    await ctx.close();
+  }
+
+  // 83. Specialists (D164 step 3): a new Road run opens on opening 2, its great talker named in the save and graded
+  // Talk A on the Roster; a save from before it rebuilds on opening 1, with no specialist, so its decisions replay on the
+  // roster they were made on.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const sc = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening, who: s.scenario.specialist, talk: s.world.wrestlers[s.scenario.specialist]?.grades.storytelling.value }; });
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // made before opening 2: no opening in its scenario, an older engine
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); delete s.scenario.opening; delete s.scenario.specialist; s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const re = await page.evaluate((who) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { opening: s.scenario.opening ?? null, specialist: s.scenario.specialist ?? null, week: s.world.week, talk: s.world.wrestlers[who]?.grades.storytelling.value }; }, sc.who);
+    check(sc.opening === 2 && typeof sc.who === 'string' && sc.talk === 83 && re.opening === null && re.specialist === null && re.week === 40 && re.talk < 83 && errors.length === 0,
+      `a new Road run opens with its great talker; a save from before rebuilds on opening 1, without him (${JSON.stringify({ sc, re })})`);
     await ctx.close();
   }
 

@@ -732,7 +732,9 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     // The run's own pay rules (D157): a save without them is the legacy economy, never the current default.
     const economy = (raw.world as { economy?: unknown }).economy;
     if (economy !== undefined && !(typeof economy === 'object' && economy !== null && (ECONOMY_VERSIONS as readonly unknown[]).includes((economy as { version?: unknown }).version))) throw new Error('it was made with pay rules this version doesn\'t know');
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, economy ? { economy: economy as Economy } : {});
+    // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
+    const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1 });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];

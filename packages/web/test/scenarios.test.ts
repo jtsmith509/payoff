@@ -38,9 +38,14 @@ describe('the scenario registry and the calendar dates', () => {
     const other = { ...a.drafted!, picks: a.drafted!.picks.slice(0, 12) };
     expect(SANDBOX.start(2, C, { drafted: other }).world.promotion!.roster).toHaveLength(12);
     expect(() => SANDBOX.start(2, C, { drafted: { ...a.drafted!, fingerprint: 'nope' } })).toThrow(/different pool/);
-    // a version-1 draft is checked by version 1's print; a rebuild without a draft is refused, not guessed (Codex R9)
-    const v1 = { ...a.drafted!, poolVersion: 1, fingerprint: draftFingerprint(generateDraftPool(runIdentity(2, C), C), 1)! };
-    expect(SANDBOX.start(2, C, { drafted: v1 }).world).toEqual(a.world);
+    // a new run drafts from recipe 4 (D164); a recipe-2 draft rebuilds recipe 2's pool, and a version-1 draft is checked by
+    // version 1's print on that pool; a rebuild without a draft is refused, not guessed (Codex R9)
+    expect(a.drafted!.poolVersion).toBe(4);
+    const p2 = generateDraftPool(runIdentity(2, C), C, { recipe: 2 });
+    const d2 = { picks: officeDraft(p2, 'booker'), poolVersion: 2, fingerprint: p2.fingerprint, title: true as const };
+    const w2 = SANDBOX.start(2, C, { drafted: d2 }).world;
+    const v1 = { ...d2, poolVersion: 1, fingerprint: draftFingerprint(p2, 1)! };
+    expect(SANDBOX.start(2, C, { drafted: v1 }).world).toEqual(w2);
     expect(() => SANDBOX.start(2, C, {})).toThrow(/draft isn't recorded/);
   });
   it('rebuilds a mixed run (recipe 3) from its own recipe, not the latest, and keeps its divisions (D143)', () => {
@@ -114,10 +119,10 @@ describe('the save identity (D135 S1)', () => {
     expect(saveInfo(raw, id('0.18.0', ['0.17.1']), when).status).toBe('ok');
     expect(checkSave(raw, id('0.18.0'))).toMatch(/older version/);
   });
-  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the speaker's promo changes every run (D164)`, () => {
+  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the speaker's promo changed every run (D164)`, () => {
     const raw = fixture();
     const live = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
-    expect(COMPATIBLE_ENGINES).toEqual([]);
+    expect(COMPATIBLE_ENGINES).toEqual(['0.26.0']);
     expect(saveInfo(raw, live, when).status).toBe('rebuild');
     expect(checkSave(raw, live)).toMatch(/older version/);
   });

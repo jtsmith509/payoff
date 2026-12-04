@@ -79,7 +79,8 @@ function play(w: World, to: number): { world: World; results: ReturnType<typeof 
 }
 
 describe('the results and the review', () => {
-  const start = SANDBOX.start(2, C).world;
+  // Seed 3: its year has a title change whose clipping is still in the inbox at week 52 (recipe 4, D164).
+  const start = SANDBOX.start(3, C).world;
   const { world, results } = play(start, 52);
   it('the week of the crowning says who won the vacant title, and how', () => {
     const r = results[3]!;

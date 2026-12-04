@@ -33,6 +33,7 @@ export * from './gen/towns';
 export * from './gen/veteran';
 export * from './gen/world';
 export * from './gen/draft';
+export * from './gen/specialist';
 export * from './gen/women-ring';
 export { cardRankScore } from './gen/rank';
 export * from './dev/development';
