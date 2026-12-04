@@ -3116,6 +3116,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await page.evaluate(() => { window.__orig = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'payoff-road-to-december') throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return window.__orig.call(this, k, v); }; });
     await page.click('#delegate-run');
+    // the booker doesn't book the kept pair together in week 40 (D165), so the plan check asks first: run anyway
+    await page.waitForSelector('#confirm-owner, #plan-anyway', { timeout: 60000 });
+    if (await page.$('#plan-anyway')) await page.click('#plan-anyway');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const title = await page.$eval('#to-menu', (b) => b.title);
     await page.click('#to-menu');
