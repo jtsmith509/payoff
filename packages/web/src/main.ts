@@ -4936,7 +4936,8 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
   const mark = sh === 'no' ? null : h('span', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}`, id: `short-${r.id}`, title: `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid');
-  return h('span', { class: 'stack', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`, mark ? ' ' : null, mark));
+  // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
+  return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`), mark);
 }
 
 /**
