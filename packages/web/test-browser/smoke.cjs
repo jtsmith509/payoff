@@ -1618,6 +1618,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     await page.click('#sf-handbill-tab');
     const deluxeHand = await page.evaluate(() => !!document.querySelector('#sf-handbill') && !document.querySelector('#sf-poster'));
+    // The Classic's ticket and souvenir program are in its livery too (Show File slice 2).
+    await page.click('#sf-ticket-tab');
+    const cTicket = await page.evaluate(() => ({ livery: !!document.querySelector('#sf-ticket.sf-livery'), word: document.querySelector('.sf-t-word')?.textContent ?? '' }));
+    await page.click('#sf-program-tab');
+    const cProg = await page.evaluate(() => ({ livery: !!document.querySelector('#sf-program.sf-livery'), title: document.querySelector('.sf-p-title')?.textContent ?? '', price: document.querySelector('#sf-p-price')?.textContent ?? '',
+      skyline: !!document.querySelector('#sf-p-cover .sf-d-skyline svg') }));
+    check(cTicket.livery && /Lamplight Classic$/.test(cTicket.word) && cProg.livery && cProg.title === 'Souvenir program' && cProg.price === '25¢' && cProg.skyline,
+      `the Classic's ticket and souvenir program are in its livery (${JSON.stringify({ cTicket, cProg })})`);
     await page.click('#sf-poster-tab');
     await page.keyboard.press('Escape');
     await page.waitForSelector('#file-dialog[open]', { state: 'detached' });
@@ -5186,6 +5194,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     await page.click('#sf-handbill-tab');
     const hand = await page.evaluate(() => ({ items: [...document.querySelectorAll('.sf-h-card li')].map((l) => l.textContent), poster: !!document.querySelector('#sf-poster'), focus: document.activeElement?.id }));
+    // Show File slice 2: the ticket, unsold and unnumbered before the night, and the folded program as it goes to press.
+    await page.click('#sf-ticket-tab');
+    const ticket0 = await page.evaluate(() => ({ label: document.querySelector('#sf-ticket')?.getAttribute('aria-label') ?? '', torn: !!document.querySelector('#sf-ticket.torn'), no: document.querySelector('#sf-ticket-no')?.textContent ?? '',
+      text: document.querySelector('#sf-ticket')?.textContent ?? '', note: document.querySelector('#sf-ticket-note')?.textContent ?? '' }));
+    await page.click('#sf-program-tab');
+    const prog0 = await page.evaluate(() => {
+      const q = (x) => document.querySelector(x)?.textContent ?? '';
+      return { cover: q('#sf-p-cover'), price: q('#sf-p-price'), items: [...document.querySelectorAll('.sf-p-bouts li')].map((l) => l.textContent), tapes: document.querySelectorAll('.sf-p-card .sf-p-tape').length,
+        corners: [...document.querySelectorAll('.sf-p-corner')].map((c) => ({ dl: [...c.querySelectorAll('dt')].map((d) => d.textContent).join('|'), face: !!c.querySelector('svg'), rec: c.querySelector('.sf-p-rec')?.textContent ?? '' })),
+        next: q('#sf-p-next'), back: q('#sf-p-back') };
+    });
+    check(/^Ticket, unsold/.test(ticket0.label) && !ticket0.torn && /No\._+/.test(ticket0.no) && /General admission/.test(ticket0.text) && /Saturday, November 22, 1952/.test(ticket0.text) && /^Unsold/.test(ticket0.note)
+      && /Official program/i.test(prog0.cover) && prog0.price === '10¢' && /Saturday, November 22, 1952/.test(prog0.cover) && prog0.items.length >= 4 && /^First bout/.test(prog0.items[0]) && /^Main event.+See opposite/.test(prog0.items.at(-1))
+      && /^Semi-main event/.test(prog0.items.at(-2)) && prog0.tapes >= 2 * (prog0.items.length - 1) && prog0.corners.length === 2 && prog0.corners.every((c) => c.dl === 'Billed from|Height|Weight|Style' && c.face && /on our cards$/.test(c.rec))
+      && /^Next big show/.test(prog0.next) && /thanks its patrons/.test(prog0.back),
+      `the proof's ticket is unsold and unnumbered; the program runs from the first bout to the main event across the spread, each man with his tale of the tape and record, the next big show on the back (${JSON.stringify({ ticket0, prog0 })})`);
     await page.click('#sf-poster-tab');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));
@@ -5228,6 +5252,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { status: q('#sf-status'), main: q('#sf-main .sf-names'), house: q('#sf-house td'), price: q('#sf-admission td'), gate: q('#sf-gate td'), last: q('#sf-last td'), record: q('#sf-record td'),
         clip: q('.sf-clip-head'), date: q('.sf-clip-mast span'), changes: !!document.querySelector('#sf-changes') };
     });
+    // After the night the ticket is torn at the door, numbered with the last ticket sold (the paid house); the program is as printed.
+    await page.click('#sf-ticket-tab');
+    const ticket1 = await page.evaluate(() => ({ torn: !!document.querySelector('#sf-ticket.torn'), no: document.querySelector('#sf-ticket-no b')?.textContent ?? '', note: document.querySelector('#sf-ticket-note')?.textContent ?? '',
+      house: document.querySelector('#sf-house td')?.textContent ?? '' }));
+    await page.click('#sf-program-tab');
+    const prog1 = await page.evaluate(() => ({ items: document.querySelectorAll('.sf-p-bouts li').length, text: document.querySelector('#sf-program')?.textContent ?? '' }));
+    await page.click('#sf-poster-tab');
+    check(ticket1.torn && ticket1.house.startsWith(`${ticket1.no} of`) && new RegExp(`last ticket sold that night was No\\. ${ticket1.no}`).test(ticket1.note) && prog1.items >= 4 && !/\b(beat|won by|def\.)\b/i.test(prog1.text),
+      `after the night the ticket is torn and numbered with the paid house, and the program stays as printed (${JSON.stringify({ ticket1, items: prog1.items })})`);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(50);
     const back2 = await page.evaluate(() => document.activeElement?.id);
