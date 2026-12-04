@@ -19,7 +19,8 @@ import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import type { Weekday } from '@payoff/engine';
-import { dateFull, dateLong, dateShort, dayName, morningAfter, nightDate, nightLabel, weekSpan, yearName } from './civil';
+import { dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
+import { admission, billChanges, billFromReport, billOf, type BillBout, type BillSource, type ShowBill } from './bill';
 import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -346,7 +347,9 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | null = null;
+let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | null = null;
+/** The Show File's printed piece on view (I202): the wall poster or the handbill. */
+let showSheet: 'poster' | 'handbill' = 'poster';
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -1367,6 +1370,11 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     if (g.scripts?.length) g.scripts = settleScripts(g.scripts, g.world.week + 1, played, ended, (id) => roster.has(id), { name: (id) => nameIn(result.world, id) });
     if (out.settled.length) rep.plans = out.settled.map((p) => ({ text: planText(p, { name: (id) => nameIn(result.world, id) }, showName), met: p.result!.met, why: p.result!.why }));
   }
+  // The Saturday's bill as it was advertised (I202): the approved card, the names as billed that week, the week's price.
+  if (used.cards?.big) {
+    const big = used.cards.big, price = used.owner?.ticketPrice ?? g.world.promotion?.ticketPrice ?? result.world.promotion?.ticketPrice ?? 0;
+    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price))];
+  }
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   g.reports.push(rep);
   // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
@@ -1455,9 +1463,9 @@ function render(): void {
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' ? dialogFor.back : undefined;
-    const file = dialogFor.kind === 'wrestler' ? dialogFor : null;
-    const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
+    const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' ? dialogFor.back : undefined;
+    const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null;
+    const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
       // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
       // A wrestler card opened from the feud planner goes back to its View profile link (D161); one opened from his
@@ -1467,16 +1475,16 @@ function render(): void {
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       if (to) setTimeout(() => { to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
     } },
-      file ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · Talent File`),
+      file || show ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : 'Close')),
-      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : weekFile(dialogFor.week)) as HTMLDialogElement;
+      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : weekFile(dialogFor.week)) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
-    else if (file) document.getElementById('dialog-title')?.focus();
+    else if (file || show) document.getElementById('dialog-title')?.focus();
     if (dialogFor.kind === 'week' && dialogFor.night) {
       const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
       if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
@@ -1997,7 +2005,8 @@ function nextShowLink(now: number): HTMLElement | null {
   if (wk > horizon()) return null;
   const c = calendarWeek(wk), town = game!.world.towns[0]?.name;
   return h('div', { class: 'stat' }, h('span', { class: 'label' }, ic('ticket'), c.isTentpole ? Cap(classicShort().replace(/^the /, '')) : 'Next big show'),
-    h('button', { class: 'link next-show', id: 'next-show', onclick: () => openFile('calendar') }, `${wk === now ? 'This Saturday' : `Sat, week ${c.weekOfYear}`}${town ? ` · ${town}` : ''}`));
+    h('button', { class: 'link next-show', id: 'next-show', onclick: () => openFile('calendar') }, `${wk === now ? 'This Saturday' : nightLabel(wk, 'Sat')}${town ? ` · ${town}` : ''}`),
+    wk === now ? h('button', { class: 'link sub next-bill', id: 'next-bill', onclick: () => openShow(wk, 'next-bill') }, ic('ticket', 12), 'Show bill') : null);
 }
 
 /** This week's steps: Office › Cards › Run, with any refusal or broken finish (D119 item 13), at the head of the desk. */
@@ -2690,19 +2699,20 @@ function venueBefore(week: number, town: string, names?: readonly [string, strin
 function showArt(kind: Card['kind'], main: readonly [string, string] | null, where: 'card' | 'builder' | 'week' = 'card'): HTMLElement | null {
   if (kind === 'loop') return null;
   const names = main ? [nameOf(main[0]), nameOf(main[1])] as const : undefined;
-  if (kind === 'tentpole') return raw(classicPosterSvg(posterInfo(names), 'wide'), 'event-poster');
+  if (kind === 'tentpole') return h('div', { class: 'stack sb-wrap' }, raw(classicPosterSvg(posterInfo(names), 'wide'), 'event-poster'), viewBillLink());
   const c = calendarWeek(game!.world.week + 1), town = game!.world.towns[weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0];
   const atHome = !!town && town.id === profile().homeTownId;
   const face = (id: string) => raw(inkPortraitSvg(id, 64, portraitOpts(id), '#1f3a5f', '#efe6d2'), 'sb-face');
   const fresh = billChanged(`${game!.world.week + 1}:${main ? main.join('|') : ''}`);
+  const viewBill = viewBillLink();
   const bill = h('div', { class: `show-bill${fresh ? ' sb-fresh' : ''}`, id: 'show-bill' },
     h('span', { class: 'sb-top' }, `${profile().shortName} presents · Saturday night in ${town?.name ?? homeTown()}`),
     h('div', { class: 'sb-match' }, main ? face(main[0]) : null,
       h('span', { class: 'sb-main' }, names ? [names[0], h('em', {}, ' vs '), names[1]] : 'Main event to be announced'),
       main ? face(main[1]) : null),
-    h('span', { class: 'sb-foot' }, `${c.monthName} · week ${c.weekOfYear}${town ? ` · ${town.capacity.toLocaleString('en-US')} seats` : ''}`));
-  if (!atHome) return bill;
-  return h('div', { class: `show-stage in-${where}` }, venueBefore(c.week, town.name, names), bill);
+    h('span', { class: 'sb-foot' }, `${dayName(nightDate(c.week, 'Sat'))}, ${dateShort(nightDate(c.week, 'Sat'))} · week ${c.weekOfYear}${town ? ` · ${town.capacity.toLocaleString('en-US')} seats` : ''}`));
+  if (!atHome) return h('div', { class: 'stack sb-wrap' }, bill, viewBill);
+  return h('div', { class: `show-stage in-${where}` }, venueBefore(c.week, town.name, names), bill, viewBill);
 }
 /**
  * The big night at the home arena, after it (D152): the crowd it drew against its own seats, from a light crowd to a
@@ -3534,7 +3544,8 @@ function booksFile(): HTMLElement {
     yearReports.slice().reverse().map((r) => {
       const net = r.cashAfter - r.cashBefore;
       return h('tr', {},
-        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, weekLabel(r.week, false))),
+        h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, weekLabel(r.week, false)),
+          r.nights.some((n) => n.kind !== 'loop') ? h('button', { class: 'link books-bill', id: `books-bill-${r.week}`, 'aria-label': `Show File, ${weekLabel(r.week, false)}`, onclick: () => openShow(r.week, `books-bill-${r.week}`) }, ic('ticket', 12), 'Show File') : null),
         h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
         h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
     })));
@@ -5708,6 +5719,171 @@ function weekFile(week: number): HTMLElement {
   return r.archived ? h('div', { class: 'stack' }, weekReportPanel(r, false, 'past'), h('p', { class: 'note', id: 'archived-note' }, 'An older week: its results and money are kept; its inbox and forecasts aren\'t.')) : weekReportPanel(r, false, 'past');
 }
 
+// ---- the Show File (I202) ------------------------------------------------------------
+
+/** The poster's two inks on its warm paper: navy for the card, red for the headlines. */
+const SF_INK = '#1f3a5f', SF_PAPER = '#efe6d2';
+/** What a week's bill is set from: the Saturday's town and hall, the office's names for things, the week's price. */
+function billSource(week: number, kind: 'big' | 'tentpole', price: number): BillSource {
+  const g = game!, c = calendarWeek(week);
+  const town = g.world.towns[weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0]!;
+  const belt = titleOf(g.world);
+  return {
+    week, kind, townId: town.id, town: town.name, capacity: town.capacity, price,
+    promotion: g.world.promotion?.name ?? 'Harbor City Wrestling', short: profile().shortName, ...(kind === 'tentpole' ? { event: classic() } : {}),
+    name: (id) => nameIn(g.world, id),
+    title: (m) => (belt && carriesTitle(m, belt) ? `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}` : undefined),
+    attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
+  };
+}
+/**
+ * This week's bill as the card stands (I202): a proof before the week commits. The bout builder's booked slots while
+ * the Saturday is being built bout by bout (with the booker's title match), else the card as drafted or proposed.
+ */
+function proofBill(): ShowBill | null {
+  const g = game!, wk = g.world.week + 1, c = calendarWeek(wk);
+  if (!c.isBigShowWeek) return null;
+  const kind = c.isTentpole ? 'tentpole' : 'big';
+  const price = g.answers.owner?.ticketPrice ?? g.world.promotion?.ticketPrice ?? 0;
+  const b = builds.week === wk ? builds.big : undefined;
+  const ms: readonly MatchBooking[] = b
+    ? withTitleMatch({ id: 'proof', kind, matches: b.slots.flatMap((x, i) => (x?.wrestlers ? [{ id: `proof-${i}`, wrestlers: x.wrestlers, plannedWinner: x.wrestlers[0], finish: 'clean' as const, minutes: 10 }] : [])).reverse() }, bookingBelt(titleOf(g.world), null)).matches
+    : weekCardsNow()?.big?.matches ?? [];
+  return billOf(ms, billSource(wk, kind, price));
+}
+/** A week's bill: as advertised when its week committed, set from the night for an older save, or this week's proof. */
+function billOfWeek(week: number): ShowBill | null {
+  const g = game!, r = g.reports.find((x) => x.week === week);
+  if (!r) return week === g.world.week + 1 ? proofBill() : null;
+  const kept = g.bills?.find((b) => b.week === week);
+  if (kept) return kept;
+  const night = r.nights.find((n) => n.kind !== 'loop');
+  // An older save kept no price with the week: the night's gate over its house, to the nickel.
+  const price = night && night.attendance > 0 ? Math.round(night.gate / night.attendance / 5) * 5 : g.world.promotion?.ticketPrice ?? 0;
+  return billFromReport(r, { date: isoDay(saturdayOf(week)), price, promotion: g.world.promotion?.name ?? 'Harbor City Wrestling', short: profile().shortName, ...(night?.kind === 'tentpole' ? { event: classic() } : {}) });
+}
+function openShow(week: number, back: string): void {
+  dialogFor = { kind: 'show', week, back };
+  render();
+}
+/** The way to the week's Show File beside its bill on the desk. */
+const viewBillLink = () => h('button', { class: 'link sb-view', id: 'view-bill', onclick: () => openShow(game!.world.week + 1, 'view-bill') }, ic('ticket', 13), 'View Show Bill');
+
+/** A bout's billing above its names: the title, then the stipulation. */
+const billingOf = (x: BillBout) => [x.title, x.stip].filter(Boolean).join(' · ');
+/** The night's date as the poster prints it: "Saturday night · November 22". */
+const posterDate = (b: ShowBill) => ((d) => `${dayName(d)} night · ${dateFull(d).replace(/, \d{4}$/, '')}`)(fromIsoDay(b.date));
+const slotName = (k: number, n: number) => (k === 0 ? 'Main event' : k === 1 ? 'Semi-main event' : k === n - 1 ? 'Opener' : 'Preliminary');
+
+/**
+ * The wall poster (I202): two inks on warm paper. WRESTLING, the night and the hall lead; the card runs by size from
+ * the main event (its two faces beside the names) to the preliminaries; admission, doors and bell at the foot.
+ */
+function posterSheet(b: ShowBill): HTMLElement {
+  const [main, semi, ...rest] = b.bouts;
+  const billing = (x: BillBout) => (billingOf(x) ? h('p', { class: 'sf-billing' }, billingOf(x)) : null);
+  const attraction = (x: BillBout) => (x.attraction ? h('p', { class: 'sf-attraction' }, 'Special attraction') : null);
+  const portrait = (id: string) => (id ? raw(inkPortraitSvg(id, 88, portraitOpts(id), SF_INK, SF_PAPER), 'sf-face') : null);
+  return h('article', { class: 'sf-sheet sf-poster', id: 'sf-poster', 'aria-label': 'Wall poster' },
+    h('p', { class: 'sf-presents' }, `${b.promotion} presents`),
+    b.event ? h('p', { class: 'sf-event' }, b.event) : null,
+    h('p', { class: 'sf-word' }, 'Wrestling'),
+    h('p', { class: 'sf-when' }, posterDate(b)),
+    h('p', { class: 'sf-where' }, h('b', {}, b.venue.name), h('span', {}, b.venue.street)),
+    main
+      ? h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-slot' }, 'Main event'), attraction(main), billing(main),
+        h('div', { class: 'sf-pair' }, portrait(main.ids[0]), h('p', { class: 'sf-names' }, h('span', {}, main.a), h('em', {}, 'vs'), h('span', {}, main.b)), portrait(main.ids[1])))
+      : h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-names' }, 'Main event to be announced')),
+    semi ? h('section', { class: 'sf-semi' }, h('p', { class: 'sf-slot' }, 'Semi-main event'), attraction(semi), billing(semi), h('p', { class: 'sf-names' }, semi.a, h('em', {}, ' vs '), semi.b)) : null,
+    rest.length ? h('section', { class: 'sf-prelims' }, h('p', { class: 'sf-slot' }, 'Preliminaries'),
+      h('ul', { class: 'plain' }, rest.map((x) => h('li', {}, x.attraction ? h('span', { class: 'sf-attraction' }, 'Special attraction ') : null, x.a, h('em', {}, ' vs '), x.b, billingOf(x) ? h('span', { class: 'sf-billing' }, ` · ${billingOf(x)}`) : null)))) : null,
+    main && b.bouts.length === 1 ? h('p', { class: 'sf-tba', id: 'sf-tba' }, 'Supporting bouts to be announced') : null,
+    h('footer', { class: 'sf-foot' },
+      h('p', {}, h('b', { class: 'sf-price' }, `Admission ${admission(b.price)}`), ` · Doors open ${b.venue.doors} · First bout ${b.venue.bell}`),
+      h('p', { class: 'sf-change' }, 'Card subject to change')));
+}
+/** The handbill (I202): the same bill reflowed for a hand, in one ink: the date and hall, the card in order, the foot. */
+function handbillSheet(b: ShowBill): HTMLElement {
+  const d = fromIsoDay(b.date);
+  return h('article', { class: 'sf-sheet sf-handbill', id: 'sf-handbill', 'aria-label': 'Handbill' },
+    h('p', { class: 'sf-h-top' }, b.promotion, b.event ? ` · ${b.event}` : ''),
+    h('p', { class: 'sf-h-word' }, 'Wrestling'),
+    h('p', { class: 'sf-h-when' }, `${dayName(d)}, ${dateFull(d)} · ${b.venue.bell}`),
+    h('p', { class: 'sf-h-where' }, `${b.venue.name}, ${b.venue.street}, ${b.town}`),
+    b.bouts.length
+      ? h('ol', { class: 'plain sf-h-card' }, b.bouts.map((x, k) => h('li', {},
+        h('span', { class: 'sf-slot' }, x.attraction ? `${slotName(k, b.bouts.length)} · special attraction` : slotName(k, b.bouts.length)),
+        h('b', {}, `${x.a} vs ${x.b}`), billingOf(x) ? h('span', { class: 'sf-billing' }, billingOf(x)) : null)))
+      : h('p', { class: 'sf-h-card' }, 'Main event to be announced'),
+    b.bouts.length === 1 ? h('p', { class: 'sf-tba' }, 'Supporting bouts to be announced') : null,
+    h('p', { class: 'sf-h-foot' }, `Admission ${admission(b.price)} · Doors ${b.venue.doors} · Card subject to change`));
+}
+/** The change of bill on the night (I202): who came in for whom, by slot. */
+function changeLines(b: ShowBill, r: WeekReport): string[] {
+  return billChanges(b, r).map((x) => {
+    const slot = slotName(b.bouts.findIndex((y) => y.id === x.id), b.bouts.length).toLowerCase();
+    if (!x.now) return `${x.was[0]} vs ${x.was[1]}, the ${slot}, did not take place.`;
+    const gone = x.was.filter((n) => !x.now!.includes(n)), came = x.now.filter((n) => !x.was.includes(n));
+    return gone.length === 1 && came.length === 1 ? `${came[0]} replaced ${gone[0]} in the ${slot}, against ${x.now.find((n) => n !== came[0])}.` : `${x.now[0]} vs ${x.now[1]} in place of ${x.was[0]} vs ${x.was[1]}, the ${slot}.`;
+  });
+}
+/**
+ * The box office's tally for the night (I202): the paid house against the seats, the price and the gate, set against
+ * the last show in the same hall and its best house before tonight.
+ */
+function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
+  const here = (n: Night) => (night.townId && n.townId ? n.townId === night.townId : n.town === night.town);
+  const earlier = game!.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.filter(here).map((n) => ({ week: x.week, n })));
+  const last = earlier.at(-1);
+  const best = earlier.reduce<(typeof earlier)[number] | null>((b, x) => (!b || x.n.attendance > b.n.attendance ? x : b), null);
+  const record = best !== null && night.attendance > best.n.attendance;
+  const when = (x: { week: number; n: Night }) => nightLabel(x.week, x.n.day as Weekday);
+  const pct = night.capacity > 0 ? Math.round((100 * night.attendance) / night.capacity) : 0;
+  const diff = last ? night.attendance - last.n.attendance : 0;
+  const row = (k: string, v: HTMLElement | string, id?: string) => h('tr', id ? { id } : {}, h('th', { scope: 'row' }, k), h('td', { class: 'num' }, v));
+  return h('section', { class: 'sf-tally', id: 'sf-tally', 'aria-labelledby': 'sf-tally-title' },
+    h('h3', { id: 'sf-tally-title' }, ic('ticket', 14), 'Box office'),
+    h('table', {},
+      row('Paid attendance', `${night.attendance.toLocaleString('en-US')} of ${night.capacity.toLocaleString('en-US')} · ${pct}%`, 'sf-house'),
+      row('Admission', admission(b.price), 'sf-admission'),
+      row('Gate', dollars(night.gate), 'sf-gate'),
+      last ? row('Last visit', `${when(last)}: ${last.n.attendance.toLocaleString('en-US')} (${diff === 0 ? 'even' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')}`})`, 'sf-last') : null,
+      record ? row('House record', h('b', { class: 'good' }, ic('star', 12), 'A new house record'), 'sf-record')
+        : best ? row('House record', `${best.n.attendance.toLocaleString('en-US')}, ${when(best)}`, 'sf-record') : null));
+}
+/** The Courier's clipping of the night (I202): the morning's headline and lead, with its photograph. */
+function clipping(r: WeekReport, night: Night): HTMLElement {
+  const f = featuredBout(night);
+  const ids = f ? f.m.ids ?? [idByName(f.m.a), idByName(f.m.b)] : null;
+  const sun = morningAfter(r.week);
+  return h('figure', { class: 'sf-clip', id: 'sf-clip' },
+    h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? 'Harbor City'), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
+    h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
+    ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
+    h('figcaption', {}, weekHeadline(r, forecastMisses(r))));
+}
+/**
+ * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any
+ * change of bill, the box office's tally and the Courier's clipping. Before the week runs, the bill is a proof.
+ */
+function showFile(week: number): HTMLElement {
+  const r = game!.reports.find((x) => x.week === week), bill = billOfWeek(week);
+  if (!bill) return h('p', { id: 'dialog-title', tabindex: -1 }, 'There\'s no big show that week.');
+  const night = r?.nights.find((n) => n.kind !== 'loop');
+  const changes = r ? changeLines(bill, r) : [];
+  const status = !r ? 'Proof: the card as it stands. It goes to the printer when you run the week.'
+    : !bill.advertised ? 'Set from the night\'s card: this week ran before bills were kept.' : 'As advertised.';
+  const sheetBtn = (k: typeof showSheet, label: string) => h('button', { class: 'tab', id: `sf-${k}-tab`, 'aria-pressed': String(showSheet === k), onclick: () => { showSheet = k; dialogFocus = `sf-${k}-tab`; render(); } }, label);
+  return h('div', { class: 'sf' },
+    h('header', { class: 'sf-head' },
+      h('h2', { id: 'dialog-title', tabindex: -1 }, `${bill.event ?? (bill.kind === 'tentpole' ? 'The Classic' : 'Saturday night')} · ${dateLong(fromIsoDay(bill.date))}`),
+      h('p', { class: 'note', id: 'sf-status' }, `${bill.venue.name}, ${bill.town} · ${status}`)),
+    h('div', { class: 'tabs sf-tabs', role: 'group', 'aria-label': 'Printed piece' }, sheetBtn('poster', 'Wall poster'), sheetBtn('handbill', 'Handbill')),
+    showSheet === 'poster' ? posterSheet(bill) : handbillSheet(bill),
+    changes.length ? h('section', { class: 'sf-changes', id: 'sf-changes', 'aria-labelledby': 'sf-changes-title' }, h('h3', { id: 'sf-changes-title' }, 'Change of bill'), h('ul', { class: 'plain' }, changes.map((x) => h('li', {}, x)))) : null,
+    r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), clipping(r, night)) : null);
+}
+
 const listNames = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 
 function withBlowoff(m: MatchBooking, on: boolean): MatchBooking {
@@ -6171,6 +6347,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     ((photo) => h('div', { class: `fp-lede${photo ? ' with-photo' : ''}` }, h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))), photo))(big ? courierPhoto(r) : null),
     // The owner's calls on the first screen of the paper (D159): what he decided, and what came of it.
     callLines(r, true),
+    big ? h('p', { class: 'fp-bill' }, h('button', { class: 'link', id: 'results-bill', onclick: () => openShow(r.week, 'results-bill') }, ic('ticket', 13), 'Show File: the bill, the house and the clipping')) : null,
     // The money and the way on sit with the headline, so an ordinary week is read at a glance (Codex R12).
     h('div', { class: 'row fp-money' },
       h('p', { class: 'num results-money', id: 'results-money' }, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`), ` this week · cash ${dollars(r.cashAfter)} · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))}`),

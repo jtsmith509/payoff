@@ -58,5 +58,9 @@ export function weekSpan(week: number): string {
   const end = a.getUTCMonth() === b.getUTCMonth() ? String(b.getUTCDate()) : dateShort(b);
   return a.getUTCFullYear() === b.getUTCFullYear() ? `${dateShort(a)}–${end}, ${b.getUTCFullYear()}` : `${dateLong(a)}–${dateLong(b)}`;
 }
+/** A date as the save keeps it: "1952-11-22". */
+export const isoDay = (d: Date): string => d.toISOString().slice(0, 10);
+/** A kept date back as a date (UTC midnight). */
+export const fromIsoDay = (s: string): Date => new Date(`${s}T00:00:00Z`);
 /** The night's date beside its weekday in a report: "Sat., Nov. 22". */
 export const nightLabel = (week: number, day: Weekday): string => dayDate(nightDate(week, day));
