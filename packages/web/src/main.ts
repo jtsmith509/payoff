@@ -2167,7 +2167,7 @@ const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B
  * Book a Feud's place in the Feuds tab (page only, never saved): the wrestler picked, the opponent chosen for the
  * pairing preview, and whether the booker's short list is open. Choosing a pair leaves the world and the cards untouched.
  */
-let feudBook: { pick: string | null; opp: string | null; ask: boolean } | null = null;
+let feudBook: { pick: string | null; opp: string | null; ask: boolean; /** The booker's laid-out plan, open in the preview, and the show it ends at (null: his pick). */ plan?: { end: number | null } } | null = null;
 /** A first match held at the Office for this week's Cards (the designer's choice): it goes on the loop card when they open. Page only. */
 let heldPair: { a: string; b: string; week: number } | null = null;
 
@@ -2295,6 +2295,74 @@ function fbRecommend(pv: BookerView, pairs: readonly FbPair[]): FbRec[] {
   return out;
 }
 
+/** A show a pairing could end at, booked every week from now: the heat going in by the booker's path, and whether it'd be stale by then. */
+interface FbPlanShow { wk: number; heatIn: number; stale: boolean }
+/** The shows the pair could end at (`endOptions`), each with the booker's heat going in (heatPath, his first-match stars every loop night). */
+function fbPlanShows(pv: BookerView, a: string, b: string): FbPlanShow[] {
+  const now = game!.world.week + 1, ends = endOptions(a, b);
+  if (!ends.length) return [];
+  const p = fbPair(pv, a, b), running = !!pv.pairs.get(pairKeyOf(a, b))?.program;
+  const path = running ? heatPath(pv, a, b, pv.calendar.week, ends.at(-1)!, p.f?.stars.mid ?? 2.25, C, loopNightsOf)
+    : heatPath(startedView(pv, a, b, now), a, b, now, ends.at(-1)!, p.f?.stars.mid ?? 2.25, C, loopNightsOf);
+  return ends.map((wk) => ({ wk, heatIn: path.find((q) => q.week === wk)?.heatIn ?? 0, stale: path.find((q) => q.week === wk - 1)?.stale ?? false }));
+}
+/** The booker's payoff show (the designer's choice): the most heat going in before it goes stale; ties go to the sooner show. */
+function fbBookerEnd(shows: readonly FbPlanShow[]): number | null {
+  const fresh = shows.filter((x) => !x.stale), pool = fresh.length ? fresh : shows.slice(0, 1);
+  return pool.reduce<FbPlanShow | null>((best, x) => (!best || x.heatIn > best.heatIn + 1e-9 ? x : best), null)?.wk ?? null;
+}
+/** Why the booker's plan can't be written, or null: the same rules as laying one out by hand. */
+function fbPlanWhy(a: string, b: string, end: number | null): string | null {
+  const block = fbBlock(a, b);
+  if (block) return `They can't meet: ${block}.`;
+  if (end === null) return 'There\'s no big show left that this feud would be ready for.';
+  const now = game!.world.week + 1, clash = scriptClash([a, b], now, end, (game!.scripts ?? []).find((x) => pairKey(x.who[0], x.who[1]) === pairKey(a, b))?.id);
+  return clash ? `${nameOf(clash.who.find((x) => x === a || x === b)!)} is already in your ${nameOf(clash.who[0])} vs ${nameOf(clash.who[1])} plan those weeks.` : null;
+}
+/** A laid-out plan's weeks, read only (the booker's plan before it's accepted): each week's beat, heat and stars. */
+function planStripStatic(sc: FeudScript, pv: BookerView, id: string): HTMLElement {
+  const [a, b] = sc.who, now = game!.world.week + 1;
+  const weeks = plannedWeeks(sc, pv);
+  const path = scriptedHeatPath(pv, a, b, weeks.map((x) => ({ week: x.wk, nights: x.nights, finish: x.beat.finish, blowoff: x.blowoff, stars: x.f?.stars.mid ?? 2.25 })), C);
+  const heatWord = (v: number) => (blind() ? feudGrade(v) : v.toFixed(2));
+  return h('ol', { class: 'plan-strip', id, 'aria-label': `The booker's plan for ${nameOf(a)} vs ${nameOf(b)}, week by week` }, weeks.map((x) => {
+    const q = path.find((y) => y.week === x.wk), c = calendarWeek(x.wk);
+    return h('li', { class: `plan-wk${x.blowoff ? ' end' : ''}${c.isBigShowWeek ? ' big' : ''}` },
+      h('div', { class: 'pw-card' },
+        h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
+        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${x.beat.finish === 'dq' ? 'DQ' : x.beat.finish}`),
+        q ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(q.heatIn)} paid off` : `heat ${heatWord(q.heatIn)} → ${heatWord(q.heat)}`) : null,
+        !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null));
+  }));
+}
+/** The booker's laid-out plan in the preview (FEUD-PLAN step 4): his payoff show and why, the weeks, a show picker, and Accept. */
+function fbPlanPanel(pv: BookerView, a: string, b: string, plan: { end: number | null }): HTMLElement {
+  const g = game!, now = g.world.week + 1, shows = fbPlanShows(pv, a, b), pick = fbBookerEnd(shows);
+  const end = plan.end !== null && shows.some((x) => x.wk === plan.end) ? plan.end : pick;
+  const at = shows.find((x) => x.wk === end), mine = (g.scripts ?? []).find((x) => pairKey(x.who[0], x.who[1]) === pairKey(a, b) && scriptActive(x) && x.end >= now);
+  const why = fbPlanWhy(a, b, end);
+  const close = () => { delete feudBook!.plan; focusAfter = 'fb-ask-plan'; render(); };
+  const heatWord = (v: number) => (blind() ? '' : ` (heat about ${v.toFixed(2)} going in)`);
+  const reason = !at ? 'There\'s no big show left that this feud would be ready for.'
+    : end === pick ? (shows.length === 1 ? `It ends at ${showWords(at.wk)} (week ${wkNo(at.wk)}), the only big show it can reach${heatWord(at.heatIn)}.`
+      : at.stale ? `It ends at ${showWords(at.wk)} (week ${wkNo(at.wk)}), the soonest show it can reach: it would be stale by any of them.`
+      : `It ends at ${showWords(at.wk)} (week ${wkNo(at.wk)}), where he expects it hottest going in before it goes stale${heatWord(at.heatIn)}.`)
+    : `You moved the payoff to ${showWords(at.wk)} (week ${wkNo(at.wk)})${heatWord(at.heatIn)}${at.stale ? ': it would be stale by then, its heat draining' : ''}. The booker would end it at ${pick !== null ? `${showWords(pick)} (week ${wkNo(pick)})` : 'no show'}.`;
+  const sc: FeudScript | null = end !== null ? { id: 'booker-plan', who: [a, b], start: now, end, beats: defaultBeats(a, b, now, end) } : null;
+  return h('section', { class: 'fb-plan', id: 'fb-plan', 'aria-labelledby': 'fb-plan-title' },
+    h('h4', { id: 'fb-plan-title', tabindex: -1 }, 'The booker\'s plan'),
+    h('p', { id: 'fb-plan-why' }, reason, end !== null ? ' Booked every week from now, the bigger draw goes over dirty to keep it building, and the blowoff is clean, the face winning when there is one.' : ''),
+    sc ? planStripStatic(sc, pv, 'fb-plan-strip') : null,
+    shows.length > 1 ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'fb-plan-end', onchange: (e: Event) => { plan.end = Number((e.target as HTMLSelectElement).value); focusAfter = 'fb-plan-end'; render(); } },
+      shows.map((x) => h('option', { value: x.wk, selected: x.wk === end }, `${Cap(showWords(x.wk))} (week ${wkNo(x.wk)})${x.wk === pick ? ' · the booker\'s pick' : ''}${x.stale ? ' · stale by then' : ''}`)))) : null,
+    mine ? h('p', { class: 'note', id: 'fb-plan-replaces' }, `Accepting replaces your plan ending at ${showWords(mine.end)} (week ${wkNo(mine.end)}).`) : null,
+    h('div', { class: 'row fb-handoff' },
+      h('button', { class: 'primary', id: 'fb-plan-accept', disabled: why !== null, onclick: () => { if (end === null || why) return; feudBook = null; focusAfter = `plan-wk-${now}`; addScript(a, b, now, end); } }, 'Accept the booker\'s plan'),
+      h('button', { id: 'fb-plan-edit', disabled: end === null, onclick: () => { plannerForm = { a, b, end }; feudBook = null; focusAfter = 'planner-end'; render(); } }, 'Change it myself'),
+      h('button', { class: 'ghost', id: 'fb-plan-close', onclick: close }, 'Never mind')),
+    why ? h('p', { class: 'note', id: 'fb-plan-block' }, why) : h('p', { class: 'note' }, 'Nothing is saved until you accept. Then the plan opens below, where any week can still be changed, and the booker books it every week.'));
+}
+
 /** Where the week is for a first match: at the Cards (book it now), before them (hold it), or past them. */
 function fbStage(): 'cards' | 'before' | 'past' {
   if (step?.kind !== 'decision') return 'past';
@@ -2343,7 +2411,7 @@ function feudBooker(): HTMLElement {
     const label = stage === 'before' ? 'Book at this week\'s Cards' : running ? 'Book the next match' : 'Book the first match';
     const isHeld = heldPair && pairKey(heldPair.a, heldPair.b) === pairKey(a, b) && heldPair.week === g.world.week + 1;
     return h('div', { class: 'fb', id: 'feud-booker' },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, h('button', { class: 'link', id: 'fb-back', onclick: () => { fb.opp = null; focusAfter = `fb-opp-${b}`; render(); } }, ic('back', 13), 'Choose another opponent'), close),
+      h('div', { class: 'row', style: 'justify-content: space-between' }, h('button', { class: 'link', id: 'fb-back', onclick: () => { fb.opp = null; delete fb.plan; focusAfter = `fb-opp-${b}`; render(); } }, ic('back', 13), 'Choose another opponent'), close),
       h('div', { class: 'fb-preview', id: 'fb-preview' },
         h('div', { class: 'fp-head' }, pairFaces(a, b, 40), h('h3', { id: 'fb-preview-title', tabindex: -1 }, `${nameOf(a)} vs ${nameOf(b)}`)),
         h('p', { class: 'note' }, ...[a, b].flatMap((x, k) => [k ? h('br') : null, `${nameOf(x)}: ${pv.roster.find((r) => r.id === x)?.alignment ?? '—'}${profileOf(x) ? `, ${styleLine(profileOf(x)!)}` : ''}`])),
@@ -2352,10 +2420,12 @@ function feudBooker(): HTMLElement {
         h('p', { id: 'fb-preview-read' }, h('b', {}, 'Booker: '), readText(read)),
         isHeld ? null : h('div', { class: 'row fb-handoff' },
           h('button', { class: 'primary', id: 'fb-book-first', disabled: why !== null, onclick: () => fbBookFirst(a, b) }, ic('edit', 13), label),
-          h('button', { id: 'fb-lay-out', onclick: () => { const ends = endOptions(a, b); plannerForm = { a, b, end: ends[0] ?? null }; feudBook = null; focusAfter = ends.length ? 'planner-end' : 'planner-a'; render(); } }, running ? 'Plan the payoff' : 'Lay it out myself')),
+          h('button', { id: 'fb-ask-plan', 'aria-pressed': String(!!fb.plan), onclick: () => { if (fb.plan) delete fb.plan; else fb.plan = { end: null }; focusAfter = fb.plan ? 'fb-plan-title' : 'fb-ask-plan'; render(); } }, ic('spark', 13), running ? 'Ask the booker to plan the payoff' : 'Ask the booker to lay it out'),
+          h('button', { class: 'ghost', id: 'fb-lay-out', onclick: () => { const ends = endOptions(a, b); plannerForm = { a, b, end: ends[0] ?? null }; feudBook = null; focusAfter = ends.length ? 'planner-end' : 'planner-a'; render(); } }, running ? 'Plan it myself' : 'Lay it out myself')),
         why && !isHeld ? h('p', { class: 'note', id: 'fb-book-why' }, why) : null,
         held,
-        h('p', { class: 'note' }, stage === 'before' ? 'Nothing is booked yet: the pair is held on this page, and you choose the winner, finish and time at the Cards. Future weeks stay open.' : 'The card builder opens with the pair in place: choose the winner, finish and time there, then lock it. Future weeks stay open.')));
+        h('p', { class: 'note' }, stage === 'before' ? 'Nothing is booked yet: the pair is held on this page, and you choose the winner, finish and time at the Cards. Future weeks stay open.' : 'The card builder opens with the pair in place: choose the winner, finish and time there, then lock it. Future weeks stay open.'),
+        fb.plan && !isHeld ? fbPlanPanel(pv, a, b, fb.plan) : null));
   }
 
   // a wrestler picked: pinned above the opponent comparison, with the booker's picks first
@@ -2374,7 +2444,7 @@ function feudBooker(): HTMLElement {
       const before = x.p.heat !== null ? (level() === 'easy' ? hf.now.toFixed(2) : feudGrade(hf.now)) : 'new', after = level() === 'easy' ? hf.after.toFixed(2) : feudGrade(hf.after);
       return h('span', { class: 'num' }, `${before} → ${after}`);
     };
-    const choose = (id: string) => { fb.opp = id; focusAfter = 'fb-preview-title'; render(); };
+    const choose = (id: string) => { fb.opp = id; delete fb.plan; focusAfter = 'fb-preview-title'; render(); };
     return h('div', { class: 'fb', id: 'feud-booker' },
       h('div', { class: 'fb-pinned', id: 'fb-pinned' }, face(me, 48),
         h('div', { class: 'stack', style: 'gap: 2px' }, h('b', { class: 'fb-pinned-name' }, nameOf(me)),

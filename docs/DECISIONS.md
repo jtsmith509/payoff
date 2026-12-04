@@ -3580,3 +3580,19 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Not yet* (FEUD-PLAN build-order 2): Ask the Booker to Lay It Out, and the full-plan preview. An existing feud's preview shows its weeks and heat, with Book the next match and Plan the payoff (the planner form).
 - *Also in this step:* the bar at the Cards names its notice (`#cards-notice`) and shows it while a bout is being built, so the held pair's note is seen.
 - *Tests:* browser check 85: from a Road run, Book a feud opens the roster; Ask the booker gives three picks for different reasons; a picked wrestler's comparison has First match, Heat after and the booker's read for every opponent, with his picks first; the preview's forecast and read; Book at this week's Cards holds the pair; settling the Office opens the Cards with it in the loop's main event, on its winner step. On Hard: no First match column and no projected numbers, the list by visible heat then by name, and Lay it out myself opens the planner on the pair. A blocked pairing (different divisions) is covered only where a mixed sandbox roster exists; no browser check reaches it yet.
+
+**I198. Book a Feud, step 2: Ask the booker to lay it out (D160, FEUD-PLAN build-order 2).**
+
+- *The designer chose* (2026-12-04):
+  - **The booker's payoff show is the one with the most heat going in**: among the big shows the pair can end at if booked every week from now (`endOptions`), the one where his heat path (`heatPath`, his first-match stars every loop night) puts the most heat going in, before the feud goes stale. Ties go to the sooner show. If it would be stale by every one, he picks the soonest.
+  - **Preview, then Accept.** Ask the booker shows his plan in the pairing preview: the payoff show and why, the weeks to it (winner and finish each week, heat, stars), and a show picker that marks his pick and the shows it would be stale by. Nothing is saved until Accept. Accept writes the plan and its End plan (`addScript`, as Lay it out does) for the show chosen, closes Book a Feud and opens the plan in the planner below, on this week, where any week can still be changed.
+- *How the booker lays it out:* booked every week from now, the bigger draw goes over dirty to keep it building, and the blowoff is clean, the face winning when there is one. These are the same beats as laying one out by hand (`defaultBeats`).
+- *On the page:*
+  - The preview's handoff reads: Book the first match (or Book at this week's Cards); Ask the booker to lay it out; Lay it out myself. For a running feud it reads Book the next match; Ask the booker to plan the payoff; Plan it myself.
+  - The plan panel has Accept the booker's plan, Change it myself (the week-by-week form, on the show chosen) and Never mind.
+  - Moving the payoff says so, with the booker's own show beside it, and warns when the feud would be stale by then.
+  - Accepting replaces the pair's earlier plan, and the panel says so first. A wrestler laid out in another plan in those weeks blocks Accept and is named, as in the form.
+  - On Hard the panel has no numbers: no heat values and no stars, only grades in the weeks. The booker still picks his show by his own projection, as his proposed cards do on every level.
+- *Also in this step:* the planner's week buttons are stacked again. Since the controls pass (D146) the generic button rule had laid their lines out in a row. The booker's read-only weeks share their look.
+- *Tests:* browser check 86: from a Road run, the hottest running feud's plan names the booker's show and why, with the weeks to it, and saves nothing. Moving the payoff says so. Accept writes the plan and its End plan for the show chosen and opens it in the planner, focus on this week. Check 85's Hard part: the booker's plan has no numbers.
+- *Not yet:* the booker's read worded by style in the card builder, and View profile in the draft (PROFILES-PLAN).

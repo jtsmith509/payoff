@@ -524,6 +524,10 @@ legend { padding: 0 0 6px; }
 .fb-preview h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 24px; line-height: 1.05; }
 .fb-preview p { margin: 0; }
 .fb-handoff { gap: 10px; }
+.fb-plan { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); }
+.fb-plan h4 { margin: 0; }
+.fb-plan p { margin: 0; }
+.fb-plan .field { max-width: 440px; }
 .fb-held { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fb-held p { margin: 0; }
 .event-banner { display: block; line-height: 0; border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
@@ -892,9 +896,9 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .script { display: grid; gap: 10px; }
 .plan-strip { list-style: none; margin: 0; padding: 2px 2px 6px; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; }
 .plan-wk { flex: 0 0 148px; scroll-snap-align: start; }
-.plan-wk > button { width: 100%; height: 100%; display: grid; gap: 3px; align-content: start; text-align: left; padding: 8px 10px; border: 1px solid var(--line-2); border-top: 3px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12.5px; }
-.plan-wk.big > button { border-top-color: var(--accent); }
-.plan-wk.end > button { border-top-color: #7a2430; background: var(--accent-soft); }
+.plan-strip .plan-wk > button, .plan-wk > .pw-card { width: 100%; height: 100%; display: grid; gap: 3px; align-content: start; text-align: left; padding: 8px 10px; border: 1px solid var(--line-2); border-top: 3px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12.5px; }
+.plan-wk.big > button, .plan-wk.big > .pw-card { border-top-color: var(--accent); }
+.plan-wk.end > button, .plan-wk.end > .pw-card { border-top-color: #7a2430; background: var(--accent-soft); }
 .plan-wk.open > button { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pw-date { color: var(--muted); font-size: 11.5px; }
 .pw-beat { font-weight: 600; }
