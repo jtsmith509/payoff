@@ -92,7 +92,8 @@ async function viewText(page, v) { await page.click(`#tab-${v}`); return page.te
 async function toWeek(page) { if (await page.$('#tab-week[aria-pressed="false"]')) await page.click('#tab-week'); }
 /**
  * Play ahead to a week picked by its label's start ('' = the last option: through the year's end), carrying on past the
- * stops for December's budget (Codex R10) and for a new champion or a vacancy (Codex R11), as a player would. Returns when `until` shows, or a recap that isn't that stop.
+ * stops for December's budget (Codex R10), for a new champion or a vacancy (Codex R11), and for the sandbox station's
+ * offer (declined at the Office, D174), as a player would. Returns when `until` shows, or a recap that isn't that stop.
  */
 async function playAheadTo(page, label = '', until = '#year-review') {
   for (let k = 0; k < 24; k++) {
@@ -104,7 +105,10 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     await page.click('#play-go');
     await page.waitForSelector(`${until}, #recap`, { timeout: 120000 });
     if (await page.$(until) && until !== '#recap') return;
-    if (!/December's budget is committed|is the new champion|is vacant/.test(await page.textContent('#recap'))) return;
+    const recap = await page.textContent('#recap');
+    // The sandbox's station (D174): its offer is answered at the Office; decline it and play on.
+    if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(recap)) { await toWeek(page); await page.click('#tv-decline'); await page.click('#confirm-owner'); continue; }
+    if (!/December's budget is committed|is the new champion|is vacant/.test(recap)) return;
   }
 }
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Advanced setup. */
