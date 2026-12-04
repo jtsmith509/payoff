@@ -2444,13 +2444,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#' + mm[0].replace(/-minutes$/, '-down'));
     const moved = await page.textContent('#loop-crowd');
     await page.click('#tab-books');
-    await page.waitForSelector('#trends');
+    await page.waitForSelector('#trend-gate');
     // On a wide screen the charts stay close to their drawn size, so their type and columns don't grow with the window.
     const vp0 = page.viewportSize();
     await page.setViewportSize({ width: 2000, height: 1000 });
-    const chartScale = await page.$$eval('#trends .tc-svg svg', (ss) => Math.max(...ss.map((x) => x.getBoundingClientRect().width / x.viewBox.baseVal.width)));
+    const chartScale = await page.$$eval('#view-books .trend-chart .tc-svg svg', (ss) => Math.max(...ss.map((x) => x.getBoundingClientRect().width / x.viewBox.baseVal.width)));
     await page.setViewportSize(vp0);
-    const figs = await page.$$eval('#trends figure', (els) => els.map((e) => e.id));
+    const figs = await page.$$eval('#view-books figure.trend-chart', (els) => els.map((e) => e.id));
     const gateTop = await page.$eval('#trend-gate .tc-tick', (e) => e.textContent);
     const cells = (await page.$$('#trend-occupancy .tc-cell')).length;
     const tip = await page.$eval('#trend-occupancy .tc-cell title', (e) => e.textContent);
@@ -2462,7 +2462,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(booksHead === 'Week,Crowd,Gate,Net' && /^[\d,]+$/.test(crowdCell) && occRows.length === cells && occRows.every((t) => /[\d,]+ of [\d,]+\d+%$/.test(t)) && /table below/.test(svgName),
       `the Books table has the crowd, and the heatmap's values are a table too (${occRows.length} rows: ${occRows[0]})`);
     check(/^Expected crowd with this card: about [\d,]+–[\d,]+ on the loop\. Ranges are based on recent weeks' cards\.$/.test(stock.trim()) && /the same draw as the booker's card/.test(lengthOnly) && /against [\d,]+–[\d,]+ with the booker's \((about the same|[+−]\d+%)\)/.test(moved)
-      && figs.join() === 'trend-gate,trend-crowd,trend-net,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
+      && figs.join() === 'trend-gate,trend-net,trend-crowd,trend-occupancy' && /^\$\d+(\.\d)?k$/.test(gateTop) && Number(gateTop.replace(/[$k]/g, '')) < 100 && cells >= 10 && /: \d+% \([\d,]+ of [\d,]+\)$/.test(tip) && chartScale <= 1.3 && errors.length === 0,
       `the loop card's crowd follows what draws (${moved.trim().slice(0, 110)}); the Books chart gate, crowd, net and occupancy (${gateTop}, ${cells} cells), at most ${chartScale.toFixed(2)}× their drawn size on a wide screen`);
     await ctx.close();
     // Hard: the office says it in words.
@@ -4585,6 +4585,42 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && restarted === null && errors.length === 0 && b.errors.length === 0,
       `a run keeps its own economy: Replay of a ?pay run without ?pay stays on deals, Replay of a legacy run on ?pay stays legacy, and an old legacy save restarted on ?pay starts legacy (${JSON.stringify({ payStart, payReplay, legacyStart, legacyReplay, restarted, errors: [...errors, ...b.errors] })})`);
     await b.ctx.close();
+  }
+
+  // 79. The Books (layout pass): four figures first, then each part in its own titled panel (Money, Crowds, the
+  // championship; Past years only once a year has closed), money and crowds in different colours, a loss in red, the
+  // title's rules folded away; the Feuds in three boxes (the planner, running feuds, all feuds); on a phone the figures
+  // go two across and nothing runs off the side.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 5', '#recap');
+    await page.click('#tab-books');
+    await page.waitForSelector('#books-summary');
+    const tiles = await page.$$eval('#books-summary .figure-tile', (els) => els.map((e) => e.querySelector('.label').textContent));
+    const panels = await page.$$eval('#view-books .book-panel', (els) => els.map((e) => [e.id, e.querySelector('.book-panel-head').textContent.trim()]));
+    const fill = (sel) => page.$eval(sel, (e) => getComputedStyle(e).fill);
+    const colours = { gate: await fill('#trend-gate .tc-bar'), crowd: await fill('#trend-crowd .tc-bar') };
+    const rulesOpen = await page.$eval('#title-rules', (d) => d.open);
+    const loss = await page.$$eval('#books-table td.down', (els) => els.map((e) => [e.textContent, getComputedStyle(e).color]));
+    const bad = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bad').trim());
+    await page.click('#tab-feuds');
+    const feudBoxes = await page.$$eval('#view-feuds > .book-panel', (els) => els.map((e) => e.id));
+    await page.click('#tab-books');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .figure-tile')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
+    const ids = panels.map((x) => x[0]).join();
+    check(tiles.join('|') === 'Cash|Last week|Year 1\'s gate|Fullest house last week' && ids === 'books-money,books-crowds,books-title'
+      && /^MONEY$|^Money$/i.test(panels[0][1]) && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
+      && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[0] === phone.tops[1] && phone.tops[2] === phone.tops[3] && phone.tops[2] > phone.tops[0] && errors.length === 0,
+      `the Books open on four figures, then Money, Crowds and the championship in their own panels, money and crowds apart in colour, the title's rules folded; two figures across on a phone (${JSON.stringify({ tiles, panels, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
+    await ctx.close();
   }
 
   await browser.close();

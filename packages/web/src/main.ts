@@ -2177,8 +2177,10 @@ function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, 
  */
 function viewPanel(v: Exclude<View, 'week'>): HTMLElement {
   const title = VIEWS.find((x) => x[0] === v)![1];
-  const body = v === 'feuds' ? [feudPlanner(), feudsFile(), feudsBoard()]
-    : v === 'roster' ? [talentScreen()] : v === 'inbox' ? [inboxFile()] : [booksFile()];
+  // Each part in its own titled box (layout pass), as the Books are.
+  const boxed = (id: string, el: HTMLElement) => h('section', { class: 'book-panel', id }, el);
+  const body = v === 'feuds' ? [boxed('feuds-planner-panel', feudPlanner()), bookPanel('feuds-running', 'feuds', 'Running feuds', feudsFile()), boxed('feuds-board-panel', feudsBoard())]
+    : v === 'roster' ? [boxed('talent-panel', talentScreen())] : v === 'inbox' ? [inboxFile()] : [booksFile()];
   return h('section', { class: `view-panel view-${v}`, id: `view-${v}`, 'aria-label': title }, ...body);
 }
 
@@ -2344,7 +2346,7 @@ function yearPanel(): HTMLElement {
   const g = game!, f = g.year, last = g.reviews?.at(-1);
   const year = calendarWeek(g.world.week + 1).year;
   const row = (k: string, v: string) => h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, h('b', {}, `${k}: `), v));
-  return h('section', { class: 'panel', id: 'year-so-far' }, h('h3', {}, `Year ${year} so far`),
+  return h('section', { class: 'book-panel', id: 'year-so-far' }, h('h3', { class: 'book-panel-head' }, ic('calendar', 16), `Year ${year} so far`),
     !f ? [h('p', { class: 'note' }, 'The year\'s best match, biggest crowd, feuds, plans and cash fill in as the weeks run; December closes it with a review against the year before.'),
       championLine() ? h('div', { class: 'goals' }, row(titleOf(g.world)!.name, championLine()!)) : null]
       : h('div', { class: 'goals' }, row('Best match', factMatch(f.best)), row('Biggest crowd', factCrowd(f.crowd)), row('Feuds blown off', String(f.blowoffs)), championLine() ? row(titleOf(g.world)!.name, championLine()!) : null, row('Your plans', factPlans(f)), f.payroll ? row('Payroll', `${factPayroll(f.payroll)}; renewals ${factRenewals(f.payroll)}`) : null, row('Cash', factCash(f))),
@@ -2913,7 +2915,7 @@ const svgText = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
  * most 24px with a 4px rounded data end, square at a zero baseline (net can go below it); the latest value labelled;
  * every column titled for hover. The Books table below is the table view.
  */
-function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: string; v: number }>, money: boolean): HTMLElement {
+function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: string; v: number }>, money: boolean, tone: 'money' | 'crowd' | 'net'): HTMLElement {
   const W = 300, H = 92, top = 16, bottom = 16, side = 2;
   const max = Math.max(0, ...rows.map((r) => r.v)), min = Math.min(0, ...rows.map((r) => r.v));
   const span = max - min || 1, plot = H - top - bottom;
@@ -2935,7 +2937,7 @@ function columnChart(id: string, title: string, rows: ReadonlyArray<{ label: str
     + `<text x="${Math.min(W - 2, lx + bw / 2 + 2)}" y="${Math.max(10, y(Math.max(0, last.v)) - 4)}" text-anchor="end" class="tc-value">${svgText(compact(last.v, money))}</text>`
     + `<text x="0" y="${H - 3}" class="tc-tick">${svgText(rows[0]!.label)}</text><text x="${W}" y="${H - 3}" text-anchor="end" class="tc-tick">${svgText(last.label)}</text>`
     + '</svg>';
-  return h('figure', { class: 'trend-chart', id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
+  return h('figure', { class: `trend-chart tone-${tone}`, id }, h('figcaption', { class: 'label' }, title), raw(svg, 'tc-svg'));
 }
 /** Open a week's report at one night, from the Books (D159, flow pass 2); Back returns to that week in the Books. */
 function openWeekNight(week: number, day: string): void {
@@ -2958,18 +2960,18 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
     cell.set(k, { att: c0.att + n.attendance, cap: c0.cap + n.capacity, day: c0.day });
   }
   if (!towns.length) return null;
-  const L = 92, W = 300, gap = 2, cw = Math.max(6, Math.min(22, (W - L) / reports.length - gap)), ch = 14;
+  const L = 112, W = 300, gap = 2, cw = Math.max(6, Math.min(24, (W - L) / reports.length - gap)), ch = 16;
   const H = towns.length * (ch + gap) + 14;
   const short = (lb: string) => trendLabel(lb);
   const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Occupancy by town and week: the table below has every value" focusable="false">`
-    + towns.map((t, i) => `<text x="0" y="${i * (ch + gap) + ch - 3}" class="tc-tick">${svgText(t.length > 18 ? `${t.slice(0, 17)}…` : t)}</text>`
+    + towns.map((t, i) => `<text x="0" y="${i * (ch + gap) + ch - 4}" class="tc-tick">${svgText(t.length > 22 ? `${t.slice(0, 21)}…` : t)}</text>`
       + reports.map((r, j) => {
         const c0 = cell.get(`${t}|${r.week}`);
         if (!c0) return '';
         const occ = Math.min(1, c0.att / c0.cap);
-        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.12 + 0.88 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
+        return `<rect class="tc-cell tc-link" data-week="${r.week}" data-day="${svgText(c0.day)}" x="${L + j * (cw + gap)}" y="${i * (ch + gap)}" width="${cw}" height="${ch}" rx="2" fill-opacity="${(0.16 + 0.84 * occ).toFixed(2)}"><title>${svgText(`${t}, ${short(r.label)}: ${Math.round(occ * 100)}% (${c0.att.toLocaleString('en-US')} of ${c0.cap.toLocaleString('en-US')})`)}</title></rect>`;
       }).join('')).join('')
-    + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(short(reports[0]!.label))}</text><text x="${W}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(short(reports.at(-1)!.label))}</text>`
+    + `<text x="${L}" y="${H - 2}" class="tc-tick">${svgText(short(reports[0]!.label))}</text>${reports.length > 1 ? `<text x="${Math.max(L + 2 * (cw + gap) + 40, L + reports.length * (cw + gap) - gap)}" y="${H - 2}" text-anchor="end" class="tc-tick">${svgText(short(reports.at(-1)!.label))}</text>` : ''}`
     + '</svg>';
   // The same values as a table, folded away (Codex R8): town (Saturday apart), week, seats filled.
   const table = h('details', { class: 'occ-table', id: 'occupancy-table' }, h('summary', {}, 'Occupancy as a table'),
@@ -2978,19 +2980,18 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
         h('td', {}, h('button', { class: 'link', id: `occ-${r.week}-${c0!.day}`, onclick: () => openWeekNight(r.week, c0!.day) }, t)), h('td', {}, short(r.label)), h('td', { class: 'r num' }, `${c0!.att.toLocaleString('en-US')} of ${c0!.cap.toLocaleString('en-US')}`), h('td', { class: 'r num' }, `${Math.round(Math.min(1, c0!.att / c0!.cap) * 100)}%`)))))));
   // A cell opens that town's night in that week's report (D159, flow pass 2); the table's town links do the same by keyboard.
   const pick = (e: Event) => { const c = (e.target as Element).closest?.('rect[data-week]'); if (c) openWeekNight(Number(c.getAttribute('data-week')), c.getAttribute('data-day') ?? ''); };
-  return h('figure', { class: 'trend-chart', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
+  return h('figure', { class: 'trend-chart tone-crowd', id: 'trend-occupancy', onclick: pick }, h('figcaption', { class: 'label' }, 'Occupancy by town: open a cell for its night'), raw(svg, 'tc-svg'),
     h('div', { class: 'tc-scale', 'aria-hidden': 'true' }, h('span', { class: 'note' }, 'Empty'), h('span', { class: 'tc-ramp' }), h('span', { class: 'note' }, 'Full')), table);
 }
-/** The Books' trends (D125 E5): the week's gate, crowd and net, and occupancy by town, from the second week on. */
-function trendCharts(reports: readonly WeekReport[]): HTMLElement | null {
-  if (reports.length < 2) return null;
-  const label = (r: WeekReport) => trendLabel(r.label);
-  return h('div', { class: 'trends', id: 'trends' },
-    columnChart('trend-gate', 'Gate by week', reports.map((r) => ({ label: label(r), v: r.nights.reduce((a, n) => a + n.gate, 0) })), true),
-    columnChart('trend-crowd', 'Crowd by week', reports.map((r) => ({ label: label(r), v: r.nights.reduce((a, n) => a + n.attendance, 0) })), false),
-    columnChart('trend-net', 'Net by week', reports.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true),
-    occupancyGrid(reports));
-}
+/** A headed panel of the Books: a titled box, so each part reads apart from the next. */
+const bookPanel = (id: string, icon: string, title: string, ...body: Child[]) =>
+  h('section', { class: 'book-panel', id, 'aria-labelledby': `${id}-title` }, h('h3', { class: 'book-panel-head', id: `${id}-title` }, ic(icon, 16), title), ...body);
+/** One of the Books' figures across the top: a label, the number, and a line under it. */
+const figureTile = (id: string, label: string, value: Child, sub: Child, tone = '') =>
+  h('div', { class: `figure-tile${tone ? ` ${tone}` : ''}`, id }, h('span', { class: 'label' }, label), h('b', { class: 'figure-value num' }, value), h('span', { class: 'note' }, sub));
+const signedDollars = (c: number) => `${c >= 0 ? '+' : '−'}${dollars(Math.abs(c))}`;
+const weekGate = (r: WeekReport) => r.nights.reduce((a, n) => a + n.gate, 0);
+const weekCrowd = (r: WeekReport) => r.nights.reduce((a, n) => a + n.attendance, 0);
 function booksFile(): HTMLElement {
   const g = game!;
   if (!g.reports.length) return h('p', { class: 'note' }, 'Your books fill in as the weeks run.');
@@ -2998,23 +2999,46 @@ function booksFile(): HTMLElement {
   // This year's December budget only: last year's is in its review (D135 S5).
   const thisYear = calendarWeek(g.world.week + 1).year;
   const budget = [...g.reports].reverse().find((r) => r.budget && calendarWeek(r.week).year === thisYear)?.budget;
-  return h('div', { class: 'stack' },
-    h('div', { class: 'books-summary' },
-      h('p', { class: 'num' }, `Cash ${dollars(cash)} · ${change >= 0 ? '+' : '−'}${dollars(Math.abs(change))} since you ${scorecard() ? 'opened' : 'took over'}`),
-      h('p', { class: 'note' }, `${scorecard() ? '' : `You need more than ${dollars(g.scenario.startCash)} at the end.`}${budget ? ` December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.` : ''}`)),
-    // A long run charts its recent half-year, and keeps a line a year (D135 S3).
-    scorecard() ? yearsTable() : null,
-    payrollTable(),
-    lineageTable(),
-    trendCharts(scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports),
-    h('div', { class: 'scroll' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
-      (scorecard() ? g.reports.filter((r) => calendarWeek(r.week).year === thisYear) : g.reports).slice().reverse().map((r) => h('tr', {},
+  const yearReports = scorecard() ? g.reports.filter((r) => calendarWeek(r.week).year === thisYear) : g.reports;
+  // A long run charts its recent half-year, and keeps a line a year (D135 S3).
+  const charted = scorecard() ? g.reports.slice(-RECENT_WEEKS) : g.reports;
+  const last = g.reports.at(-1)!, lastNet = last.cashAfter - last.cashBefore;
+  const fullest = last.nights.filter((n) => n.capacity > 0).reduce<WeekReport['nights'][number] | null>((b, n) => (!b || n.attendance / n.capacity > b.attendance / b.capacity ? n : b), null);
+  const lastLabel = last.label.replace(/^Year \d+ · /, '');
+  const figures = h('div', { class: 'book-figures', id: 'books-summary' },
+    figureTile('fig-cash', 'Cash', dollars(cash), `${signedDollars(change)} since you ${scorecard() ? 'opened' : 'took over'}${scorecard() ? '' : ` · you need more than ${dollars(g.scenario.startCash)} at the end`}`),
+    figureTile('fig-last', 'Last week', signedDollars(lastNet), `${lastLabel} · gate ${dollars(weekGate(last))}`, lastNet >= 0 ? 'up' : 'down'),
+    figureTile('fig-gate', scorecard() ? `Year ${thisYear}'s gate` : 'Gate so far', dollars(yearReports.reduce((a, r) => a + weekGate(r), 0)), `${yearReports.length} week${yearReports.length === 1 ? '' : 's'}`),
+    fullest ? figureTile('fig-fullest', 'Fullest house last week', `${fullest.town} ${Math.round(Math.min(1, fullest.attendance / fullest.capacity) * 100)}%`, `${fullest.attendance.toLocaleString('en-US')} of ${fullest.capacity.toLocaleString('en-US')} · ${fullest.day}`) : null);
+  const weeks = h('div', { class: 'scroll books-weeks' }, h('table', { id: 'books-table' }, h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Crowd'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'Net')),
+    yearReports.slice().reverse().map((r) => {
+      const net = r.cashAfter - r.cashBefore;
+      return h('tr', {},
         h('td', {}, h('button', { class: 'link', id: `books-week-${r.week}`, onclick: () => { dialogFor = { kind: 'week', week: r.week }; render(); } }, r.label.replace(/^Year \d+ · /, ''))),
-        h('td', { class: 'r num' }, r.nights.reduce((a, n) => a + n.attendance, 0).toLocaleString('en-US')),
-        h('td', { class: 'r num' }, dollars(r.nights.reduce((a, n) => a + n.gate, 0))), h('td', { class: 'r num' }, `${r.cashAfter >= r.cashBefore ? '+' : '−'}${dollars(Math.abs(r.cashAfter - r.cashBefore))}`))))),
-    h('p', { class: 'note' }, scorecard()
-      ? (g.reports.some((r) => calendarWeek(r.week).year === thisYear) ? `Year ${thisYear}'s weeks; open one for its night-by-night report. Earlier years are summed up above.` : `Year ${thisYear}'s weeks fill in as they run. Earlier years are summed up above.`)
-      : 'Open a week for its night-by-night report.'));
+        h('td', { class: 'r num' }, weekCrowd(r).toLocaleString('en-US')),
+        h('td', { class: 'r num' }, dollars(weekGate(r))), h('td', { class: `r num ${net >= 0 ? 'up' : 'down'}` }, signedDollars(net)));
+    })));
+  const weeksNote = h('p', { class: 'note' }, scorecard()
+    ? (yearReports.length ? `Year ${thisYear}'s weeks; open one for its night-by-night report.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}` : `Year ${thisYear}'s weeks fill in as they run.${g.reviews?.length ? ' Earlier years are under Past years.' : ''}`)
+    : 'Open a week for its night-by-night report.');
+  const label = (r: WeekReport) => trendLabel(r.label);
+  const two = charted.length >= 2;
+  const lineage = lineageTable();
+  return h('div', { class: 'books' },
+    figures,
+    bookPanel('books-money', 'cash', 'Money',
+      two ? h('div', { class: 'trends', id: 'trends-money' },
+        columnChart('trend-gate', 'Gate by week', charted.map((r) => ({ label: label(r), v: weekGate(r) })), true, 'money'),
+        columnChart('trend-net', 'Net by week', charted.map((r) => ({ label: label(r), v: r.cashAfter - r.cashBefore })), true, 'net')) : null,
+      budget ? h('p', { class: 'note', id: 'books-budget' }, `December budget: ${dollars(budget.production)} production, ${dollars(budget.promotion)} promotion.`) : null,
+      weeks, weeksNote,
+      payrollTable()),
+    two ? bookPanel('books-crowds', 'seats', 'Crowds',
+      h('div', { class: 'trends', id: 'trends-crowd' },
+        columnChart('trend-crowd', 'Crowd by week', charted.map((r) => ({ label: label(r), v: weekCrowd(r) })), false, 'crowd'),
+        occupancyGrid(charted))) : null,
+    lineage ? bookPanel('books-title', 'trophy', titleOf(game?.world)!.name, lineage) : null,
+    scorecard() && g.reviews?.length ? bookPanel('books-years', 'calendar', 'Past years', yearsTable()) : null);
 }
 
 /** The championship's lineage (D138): every reign, newest first, dated, with how it began and ended. */
@@ -3023,9 +3047,10 @@ function lineageTable(): HTMLElement | null {
   if (!t) return null;
   const ENDED: Record<string, string> = { lost: 'lost it', retired: 'retired', departed: 'left', released: 'released' };
   const HOW: Record<string, string> = { clean: 'clean', dirty: 'dirty' };
-  return h('section', { class: 'stack', style: 'gap: 4px', id: 'lineage' },
-    h('h3', {}, ic('trophy', 16), ` ${t.name}`),
-    h('p', { class: 'note' }, `${championLine()}. A title changes hands only on a clean or a dirty win in a title match at a big show; a DQ or a no contest leaves it where it is, and the champion's leaving vacates it. Prestige follows the title matches' official ratings.`),
+  return h('div', { class: 'stack', style: 'gap: 6px', id: 'lineage' },
+    h('p', { class: 'lineage-now' }, `${championLine()}.`),
+    h('details', { class: 'fold-note', id: 'title-rules' }, h('summary', {}, 'How the title changes hands'),
+      h('p', { class: 'note' }, 'Only on a clean or a dirty win in a title match at a big show; a DQ or a no contest leaves it where it is, and the champion\'s leaving vacates it. Prestige follows the title matches\' official ratings.')),
     t.lineage.length ? h('div', { class: 'scroll' }, h('table', { id: 'lineage-table' },
       h('tr', {}, h('th', {}, 'Champion'), h('th', {}, 'Won'), h('th', {}, 'From'), h('th', { class: 'r' }, 'Defenses'), h('th', {}, 'Ended')),
       t.lineage.slice().reverse().map((r) => h('tr', {},
