@@ -3982,10 +3982,13 @@ function payrollReceipt(v: OwnerView): HTMLElement | null {
   const last = v.history.at(-1);
   const paid = last ? Object.values(last.pay).reduce((a, x) => a + x, 0) : 0;
   const g = last?.guarantees ?? 0;
-  const soon = dealt.filter((r) => r.deal!.endsWeek <= v.calendar.week + 4).length;
+  const soon = dealt.filter((r) => !r.leaving && r.deal!.endsWeek <= v.calendar.week + 4).length;
+  // This week's renewals are already in the guarantees (D160); the ones not renewed are paid this week and gone after it.
+  const going = dealt.filter((r) => r.leaving).length;
   return h('div', { class: 'payroll', id: 'payroll-receipt' },
     h('p', {}, h('b', {}, 'Payroll · '), `${dollars(owed)} in guarantees this week, ${working.length} wrestler${working.length === 1 ? '' : 's'} working${working.length < dealt.length ? ` (${dealt.length - working.length} sidelined, unpaid)` : ''}.`),
     last ? h('p', { class: 'note' }, `Last week: ${dollars(paid)} in all, ${dollars(g)} guaranteed and ${dollars(paid - g)} in payoffs.`) : null,
+    going ? h('p', { class: 'note', id: 'payroll-leaving' }, `${going} not renewed: paid this week as advertised, then off the payroll.`) : null,
     soon ? h('p', { class: 'note' }, `${soon} deal${soon === 1 ? '' : 's'} end${soon === 1 ? 's' : ''} within four weeks.`) : null);
 }
 
@@ -5072,7 +5075,10 @@ function dealCell(r: OwnerRosterEntry): HTMLElement | string {
   const dl = r.deal;
   if (!dl) return '—';
   const sh = shortOf(dl), x = pro(r.id);
-  const mark = sh === 'no' ? null : h('span', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}`, id: `short-${r.id}`, title: `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid');
+  // A fold, not hover text, so a tap opens the why on a phone (Codex P3).
+  const why = `Paid well under ${x.his} worth for ${dl.weeksShort} week${dl.weeksShort === 1 ? '' : 's'}${sh === 'sore' ? `: it's telling on ${x.his} loyalty to the promotion` : `; after ${PAYROLL[1].UNDERPAY_GRACE} weeks it starts to tell on ${x.his} loyalty`}. ${Cap(worthText(dl, r.id))}.`;
+  const mark = sh === 'no' ? null : h('details', { class: 'short-mark', id: `short-${r.id}` },
+    h('summary', { class: `badge ${sh === 'sore' ? 'bad' : 'warn'}` }, sh === 'sore' ? 'Underpaid, sore' : 'Underpaid'), h('p', { class: 'note' }, why));
   // The mark on its own line, so it never runs into the next column (salary step 4's screenshots).
   return h('span', { class: 'stack deal-cell', style: 'gap: 0' }, h('span', { class: 'num' }, `${dollars(dl.guarantee)} · ${pointsText(dl.points)} pts`), h('span', { class: 'note', title: Cap(worthText(dl, r.id)) }, `to week ${wkNo(dl.endsWeek)}`), mark);
 }

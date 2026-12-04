@@ -163,14 +163,15 @@ export function renderPayReport(runs: readonly PayRun[], seeds: readonly number[
   lines.push(`# Salary plan: paired harness (D156, D157)`, '');
   lines.push(`Engine ${ENGINE_VERSION}. Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}), ${years} year${years === 1 ? '' : 's'} each, the AI office playing. Each seed is played four ways: the stock world and the sandbox's Booker's draft (with its vacant championship), each under the legacy economy and under economy 1 (personal deals, renewed by the AI owner's policy: accept, counter or let go). Money in dollars; operating revenue is the gate plus concessions.`, '');
   const gates: Array<[string, string, string, boolean | null]> = [];
-  lines.push('## Opening cost', '', '| World | Weeks | Legacy pay | Economy 1 pay | Change | Seeds within ±5% |', '|---|---|---|---|---|---|');
+  lines.push('## Opening cost', '', 'The change is the pooled total across seeds; individual seeds spread widely around it, so the last column gives each world\'s 10th and 90th percentile seed and its full range.', '', '| World | Weeks | Legacy pay | Economy 1 pay | Change | Seeds within ±5% |', '|---|---|---|---|---|---|');
   for (const world of ['stock', 'sandbox'] as const) {
     const L = of(world, 'legacy'), D = of(world, 'deals');
     for (const [label, k] of [['1–12', 'pay12'], ['year one', 'payY1']] as const) {
       const l = sum(L, k), d = sum(D, k), ch = d / l - 1;
       const per = D.map((r, i) => r[k] / L[i]![k] - 1);
       const within = per.filter((x) => Math.abs(x) <= 0.05).length;
-      lines.push(`| ${world} | ${label} | ${fmt(l)} | ${fmt(d)} | ${pct(ch)} | ${within} of ${per.length} (per-seed ${pct(quantile(per, 0.1))} to ${pct(quantile(per, 0.9))}) |`);
+      // Codex P2: the per-seed bounds are the 10th and 90th percentiles, labelled so, beside the full spread.
+      lines.push(`| ${world} | ${label} | ${fmt(l)} | ${fmt(d)} | ${pct(ch)} | ${within} of ${per.length} (p10 ${pct(quantile(per, 0.1))} to p90 ${pct(quantile(per, 0.9))}; every seed ${pct(Math.min(...per))} to ${pct(Math.max(...per))}) |`);
       gates.push([`${world}: talent cost over weeks ${label} within ±5% of legacy`, '±5%', pct(ch), Math.abs(ch) <= 0.05]);
     }
   }

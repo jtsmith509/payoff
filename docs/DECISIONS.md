@@ -3401,3 +3401,11 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Colour:* money and crowds have their own colours (copper and blue, `--chart-money` and `--chart-crowd`, checked for colour blindness and contrast in both themes); net is green above zero and red below. Occupancy is in the crowd colour, with a wider range between empty and full.
 - *The other tabs:* the Feuds are three boxes (the planner, Running feuds, All feuds); the Roster's Talent screen and the week's Year so far get the same box and title face. Book a Feud (D160) will rebuild the Feuds' contents.
 - *Browser check 79;* check 43 reads the charts from the panels.
+
+**I192. Salary review, the P2s and the P3 (D160).** The rest of Codex's review of the personal deals, after the P1s (I190).
+- *The Office's payroll:* the accepted raises were already in it once the P1 fix rebuilt the Office's view after each renewal (the P1 test asserts it). The receipt now also counts the wrestlers not renewed: paid this week as advertised, then off the payroll. They no longer count among the deals ending within four weeks.
+- *The draft's running cost:* under personal deals it is the picks' own opening guarantees (`draftOpeningPay`, the deal each candidate's first week pays, the same whoever else is picked), not the $75 retainer estimate. Week 1's payroll shows the same figure. A legacy draft keeps the retainer estimate.
+- *A counter is one tap:* typing in the counter's fields updates the office's read, the problem line and the offer button in place, with no re-render, so the first tap on the offer is no longer lost to the field's blur.
+- *The harness's labels:* the opening-cost table names its per-seed bounds as the 10th and 90th percentiles and gives the full spread across seeds beside them.
+- *The Underpaid mark (P3)* opens on a tap: a fold with its why (weeks short, whether it is telling on his loyalty, his worth by level) in place of hover text.
+- *Tests:* a unit test that each candidate's opening pay is the drafted world's deal for two different rosters; browser check 75 types a counter and sends it with one click, with the cursor still in the field; browser check 80 (the draft's cost in both economies against week 1's payroll; the Underpaid fold on a phone). Check 79's computed-style reads now go through `window`, for lint.
