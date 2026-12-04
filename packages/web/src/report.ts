@@ -20,7 +20,8 @@ export interface WeekReport {
   /** The owner's plans this week settled (D132 K3). */
   plans?: Array<{ text: string; met: boolean; why: string }>;
   /** What the owner's decisions changed this week (D133 L3), each with a file worth opening, if any. */
-  decisions?: Array<{ text: string; go?: 'books' | 'inbox' }>;
+  /** `bout` is the match the line is about, for Open bout on the paper (D159); absent on older reports. */
+  decisions?: Array<{ text: string; go?: 'books' | 'inbox'; bout?: string }>;
   /** An older week, kept without its inbox and forecasts (D135 S3). */
   archived?: true;
   /** What happened to the championship this week (D138), a line each. */

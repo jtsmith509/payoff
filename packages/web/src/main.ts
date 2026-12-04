@@ -12,7 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYROLL, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, womenWarning } from './scenarios';
@@ -1121,14 +1121,18 @@ function withProposal(a: WeekAnswers, d: Decision): WeekAnswers {
 }
 
 /** How a bout came out across its nights, from the report: "Calder beat The Weasel by DQ on all four nights (3★ critic)". */
-function boutOutcome(rep: WeekReport, id: string): string | null {
+function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = nameOf): string | null {
   const ms = rep.nights.flatMap((n) => n.matches.filter((m) => m.id === id));
   if (!ms.length) return null;
   const words = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
   const by = new Map<string, number>();
   for (const m of ms) by.set(m.winner ?? '', (by.get(m.winner ?? '') ?? 0) + 1);
   const crit = ms.map((m) => m.critic).filter((x): x is number => x !== null);
-  const stars = crit.length ? ` (${starText(q4(crit.reduce((x, y) => x + y, 0) / crit.length))} critic${crit.length > 1 ? ', average' : ''})` : '';
+  // The critic's stars and the booker's forecast, each named, so the two sources don't read as one (D159).
+  const fc = rep.forecast?.bouts?.[id], m1 = ms[0]!;
+  const sameBout = !!fc && (!fc.pair || [nm(fc.pair[0]), nm(fc.pair[1])].sort().join('|') === [m1.a, m1.b].sort().join('|'));
+  const expected = !fc || !sameBout || blind() ? '' : level() === 'easy' ? ` · Booker expected about ${starText(q4(fc.mid))}` : ((lo, hi) => ` · Booker expected ${lo === hi ? `about ${starText(lo)}` : `${starText(lo).replace('★', '')}–${starText(hi)}`}`)(q4(fc.low), q4(fc.high));
+  const stars = crit.length ? `. Critic${crit.length > 1 ? ' average' : ''} ${starText(q4(crit.reduce((x, y) => x + y, 0) / crit.length))}${expected}` : '';
   const m0 = ms[0]!;
   const all = ms.length > 1 ? ` on all ${words[ms.length] ?? ms.length} nights` : '';
   if (by.size === 1) {
@@ -1158,12 +1162,12 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   const STANDING = (x: Pronouns): Record<string, string> => ({ pay: ', but the money didn\'t settle it: it came down to one night', threaten: `, but ${x.he} didn't back down: it came down to one night`, call_bluff: ': it came down to one night' });
   for (const e of result.events.filter((x) => x.type === 'refusal')) {
     const p = e.payload as { matchId: string; wrestlerId: string; response: string; outcome: string; cost?: number };
-    const res = boutOutcome(rep, p.matchId);
+    const res = boutOutcome(rep, p.matchId, name);
     const cost = p.response === 'pay' && p.cost ? ` ${dollars(p.cost)}` : '';
     const broke = rep.nights.some((n) => n.matches.some((m) => m.id === p.matchId && m.broken));
     const x = pronouns(divisionOf(result.world.characters[p.wrestlerId]));
     const ended = p.outcome !== 'bluff_called' ? '' : broke ? ` ${x.He} went into business for ${x.himself} and broke the finish.` : ` In the end ${x.he} did the job.`;
-    out.push({ text: `${name(p.wrestlerId)} refused ${x.his} loss: ${RESPONSE(x)[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING(x)[p.response] ?? '' : OUTCOME(x)[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
+    out.push({ bout: p.matchId, text: `${name(p.wrestlerId)} refused ${x.his} loss: ${RESPONSE(x)[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING(x)[p.response] ?? '' : OUTCOME(x)[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
     // the same wrestler elsewhere on the week's cards, as booked
     const elsewhere = rep.nights.flatMap((n) => n.matches.filter((m) => m.id !== p.matchId && (m.a === name(p.wrestlerId) || m.b === name(p.wrestlerId))).map((m) => ({ n, m })));
     told.add(p.matchId);
@@ -1173,15 +1177,15 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
       const bk = used.cards?.big?.matches.find((m) => m.id === sat.m.id);
       const asBooked = !!bk && !sat.m.broken && sat.m.winner === name(bk.plannedWinner) && sat.m.finish === bk.finish
         && !result.events.some((x) => x.type === 'refusal' && (x.payload as { matchId?: string }).matchId === sat.m.id);
-      out[out.length - 1]!.text += ` ${sat.n.kind === 'tentpole' ? 'At the Classic' : 'On Saturday'}${asBooked ? ', as booked' : ''}: ${boutOutcome(rep, sat.m.id) ?? ''}.`;
+      out[out.length - 1]!.text += ` ${sat.n.kind === 'tentpole' ? 'At the Classic' : 'On Saturday'}${asBooked ? ', as booked' : ''}: ${boutOutcome(rep, sat.m.id, name) ?? ''}.`;
       told.add(sat.m.id);
     }
   }
   // the main events the owner booked (changed from the booker's), each said once
   for (const m of mains.filter((x) => mine.includes(x.id) && !told.has(x.id))) {
-    const res = boutOutcome(rep, m.id);
+    const res = boutOutcome(rep, m.id, name);
     const where = used.cards?.big && m === used.cards.big.matches.at(-1) ? (used.cards.big.kind === 'tentpole' ? 'Your Classic main event' : 'Your Saturday main event') : 'Your loop main event';
-    if (res) { out.push({ text: `${where}${m.blowoff ? ', a blowoff' : ''}: ${res}.` }); told.add(m.id); }
+    if (res) { out.push({ bout: m.id, text: `${where}${m.blowoff ? ', a blowoff' : ''}: ${res}.` }); told.add(m.id); }
   }
   // a cash swing worth a look in the Books
   const net = rep.cashAfter - rep.cashBefore;
@@ -4482,10 +4486,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
       const swing = (winner: string, finish: FinishType) => nights * starPowerTransfer(sp.get(winner) ?? 0, sp.get(pair[0] === winner ? pair[1] : pair[0]) ?? 0, finish, base.kind, C);
       const spText = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
-      const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true) =>
+      const opt = (id: string, on: boolean, booker: boolean, label: string, detail: string | null, pick: () => void, enabled = true, body?: HTMLElement) =>
         h('button', { class: `step-opt${on ? ' on' : ''}`, id, 'aria-pressed': String(on), disabled: !enabled, onclick: pick, title: detail ? `${label}: ${detail}` : undefined },
           h('span', { class: 'so-top' }, h('b', {}, label), booker ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null),
-          h('span', { class: 'note so-detail' }, detail ?? ''));
+          body ?? h('span', { class: 'note so-detail' }, detail ?? ''));
       const step = (n: number, id: string, title: string, open: boolean, waiting: string, body: Array<HTMLElement | null>, why: string | null) =>
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
           open ? h('div', { class: 'step-options', style: `--cols: ${body.filter(Boolean).length}` }, body) : h('p', { class: 'note' }, waiting),
@@ -4501,14 +4505,25 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       });
       const winWhy = call?.plannedWinner ? `He'd put ${name(call.plannedWinner)} over${(sp.get(call.plannedWinner) ?? 0) >= (sp.get(pair[0] === call.plannedWinner ? pair[1] : pair[0]) ?? 0) ? ': the bigger draw' : `: it builds ${pro(call.plannedWinner).him}`}.` : null;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
-      // 2. Finish: the heat it leaves, the share of the swing, and the crowd's view.
-      const finishOpts = (['clean', 'dirty', 'dq'] as const).map((f) => {
-        const hf = pairHeat(s.blowoff === true, f);
+      // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
+      // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
+      const FINS = ['clean', 'dirty', 'dq'] as const;
+      const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
+      const CROWD: Record<(typeof FINS)[number], string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more' };
+      const finishOpts = FINS.map((f) => {
+        const hf = heats.get(f) ?? null;
         const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : 'a fifth of the swing';
-        const crowd = f === 'dirty' ? 'the crowd minds a little' : f === 'dq' ? 'the crowd minds more' : null;
-        const heat = blind() || !hf ? null : hf.ends ? 'ends the feud' : `heat ${hf.now.toFixed(2)} → ${hf.after.toFixed(2)}`;
-        const detail = blind() ? [f === 'clean' ? 'settles it' : 'leaves it unresolved', crowd].filter(Boolean).join('; ') : [heat, s.plannedWinner ? `${spText(swing(s.plannedWinner, f))} star power` : share, crowd].filter(Boolean).join(' · ');
-        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); });
+        const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
+        const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
+        const near = hf && !hf.ends ? FINS.filter((g) => { const o = heats.get(g); return g !== f && !!o && !o.ends && Math.abs(o.after - hf.after) < 0.05; }) : [];
+        const rows: Array<[string, string]> = blind()
+          ? [['Feud', f === 'clean' ? 'settles it' : 'leaves it unresolved'], ['Crowd', CROWD[f]]]
+          : [['Heat', heat], ['Star Power', s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]]];
+        const tie = near.length === FINS.length - 1 ? 'about the same heat as the others' : near.length ? `about the same heat as ${near.map((g) => FINISH_WORDS[g]).join(' and ')}` : null;
+        const detail = [...rows.map(([k, v]) => `${k} ${v}`), tie].filter(Boolean).join(' · ');
+        const body = h('span', { class: 'note so-detail so-rows' }, rows.map(([k, v]) => h('span', { class: 'so-row' }, h('span', { class: 'so-k' }, k), h('span', { class: 'so-v num' }, v))),
+          h('span', { class: 'so-tie' }, tie ? `≈ ${tie}` : ''));
+        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); }, true, body);
       });
       const finWhy = call?.finish ? (call.finish === 'clean' ? 'He\'d go clean: it settles who\'s better.' : 'He\'d keep it unresolved, so the feud has somewhere to go.') : null;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
@@ -4991,7 +5006,8 @@ function refusalPanel(d: Extract<Decision, { kind: 'refusal' }>): HTMLElement {
   const share = s.expectedGate > 0 ? Math.round((100 * s.payoffCost) / s.expectedGate) : null;
   const x = pro(s.wrestlerId);
   const options: Array<[RefusalResponse, string, string]> = [
-    ['pay', `Pay ${x.him} ${dollars(s.payoffCost)}`, `${x.He} does the job as booked.${share !== null && !blind() ? ` That's ${share}% of the ${dollars(s.expectedGate)} the card should draw.` : ''}`],
+    // Paying settles it most of the time, not always (PAYOFF_RESOLVES; D159): Easy gives the figure, Normal and Hard the word.
+    ['pay', `Pay ${x.him} ${dollars(s.payoffCost)}`, `${level() === 'easy' ? `${x.He} does the job about ${Math.round(PAYOFF_RESOLVES * 100)}% of the time. Otherwise it comes down to one night.` : `Usually keeps the booked finish. ${x.He} can still go off-script.`}${share !== null && !blind() ? ` That's ${share}% of the ${dollars(s.expectedGate)} the card should draw.` : ''}`],
     ['change_finish', 'Change the finish', `${x.He} won't take this loss; the result changes.${blowoff ? ' This calls off the blowoff, and the feud goes on.' : ''}`],
     ['threaten', `Lean on ${x.him}`, `Whether ${x.he} folds depends on your standing in the dressing room and ${x.his} pride.`],
     ['call_bluff', `Call ${x.his} bluff`, `Keep the finish. ${x.He} may double-cross you in the ring.`],
@@ -5163,8 +5179,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   const headline = weekHeadline(r, blind() || !fcTowns ? null : misses);
   return h('section', { class: 'summary review week-head', id: 'week-review', 'aria-labelledby': 'review-title' },
     opts.headline === false ? null : h('p', { class: 'headline', id: 'week-headline' }, headline),
-    Array.isArray(r.decisions) && r.decisions.length ? h('ul', { class: 'plain decision-lines', id: 'decision-lines' }, r.decisions.map((x) => h('li', {}, x.text,
-      x.go ? [' ', h('button', { class: 'link', onclick: () => openFile(x.go === 'books' ? 'books' : 'inbox') }, x.go === 'books' ? 'Open the Books' : 'Open the Inbox')] : null))) : null,
+    opts.headline === false ? null : callLines(r),
     opts.headline === false ? null : titleLines(r, 'title-lines'),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     takeaways[0] ? h('p', { class: 'note lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].text, takeaways[0].go ? [' ', h('button', { class: 'link', onclick: go(takeaways[0].go.to) }, takeaways[0].go.label)] : null) : null,
@@ -5282,6 +5297,29 @@ function nightLines(r: WeekReport): string[] {
   });
 }
 /** The morning-after front page (D140): the banner, the week in a paragraph, the money and the way on, the title news, the nights, and the papers that came in. */
+/**
+ * The owner's decision lines (D133 L3): a refusal first, then the bouts he booked, then pointers to the Books or the
+ * Inbox. On the paper they're "Your calls" (D159), and a line about a bout opens it in the night-by-night report.
+ */
+function callLines(r: WeekReport, paper = false): HTMLElement | null {
+  if (!Array.isArray(r.decisions) || !r.decisions.length) return null;
+  const list = h('ul', { class: 'plain decision-lines', id: 'decision-lines' }, r.decisions.map((x) => h('li', {}, x.text,
+    typeof x.bout === 'string' && nightOfBout(r, x.bout) ? [' ', h('button', { class: 'link open-bout', onclick: () => showBout(r, x.bout!) }, 'Open bout')] : null,
+    x.go ? [' ', h('button', { class: 'link', onclick: () => openFile(x.go === 'books' ? 'books' : 'inbox') }, x.go === 'books' ? 'Open the Books' : 'Open the Inbox')] : null)));
+  return paper ? h('section', { class: 'fp-calls', id: 'fp-calls', 'aria-label': 'Your calls' }, h('h3', { class: 'fp-kicker' }, 'Your calls'), list) : list;
+}
+/** The first night a bout was on, in the week's report. */
+const nightOfBout = (r: WeekReport, id: string) => r.nights.find((n) => n.matches.some((m) => m.id === id));
+/** Open the night a bout was on and bring its row into view, marked for a moment (D159). */
+function showBout(r: WeekReport, id: string): void {
+  const n = nightOfBout(r, id);
+  if (!n) return;
+  showNight(nightId(r, n.day));
+  const row = document.querySelector<HTMLElement>(`#${nightId(r, n.day)} tr[data-bout="${CSS.escape(id)}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'center' });
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
 function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   const home = game!.world.towns[0]?.name ?? 'Harbor City';
   const cal = calendarWeek(r.week);
@@ -5292,6 +5330,8 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${cal.monthName}, year ${cal.year}, week ${cal.weekOfYear} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
     ((photo) => h('div', { class: `fp-lede${photo ? ' with-photo' : ''}` }, h('p', { class: 'fp-lead headline', id: 'week-headline' }, weekHeadline(r, forecastMisses(r))), photo))(big ? courierPhoto(r) : null),
+    // The owner's calls on the first screen of the paper (D159): what he decided, and what came of it.
+    callLines(r, true),
     // The money and the way on sit with the headline, so an ordinary week is read at a glance (Codex R12).
     h('div', { class: 'row fp-money' },
       h('p', { class: 'num results-money', id: 'results-money' }, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`), ` this week · cash ${dollars(r.cashAfter)} · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))}`),
@@ -5380,7 +5420,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
           h('span', { class: 'num' }, dollars(n.gate))),
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
-          n.matches.slice().reverse().map((m) => h('tr', {},
+          n.matches.slice().reverse().map((m) => h('tr', m.id ? { 'data-bout': m.id } : {},
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
             h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,

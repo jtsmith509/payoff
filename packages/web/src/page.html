@@ -641,6 +641,12 @@ tr.picked .cal-day .cal-cell { border-color: var(--ink-2); }
 .fp-kicker { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
 .fp-nights li { font-family: var(--serif); font-size: 15px; line-height: 1.4; padding: 3px 0; border-bottom: 1px dotted var(--line); }
 .fp-col .clip { margin-bottom: 8px; }
+/* Your calls (D159): the owner's decisions on the paper's first screen, set like a boxed notice. */
+.fp-calls { border: 1px solid var(--line-2); border-left: 3px solid var(--accent); padding: 6px 10px 8px; background: var(--surface); }
+.fp-calls .decision-lines { font-family: var(--serif); font-size: 15px; line-height: 1.4; gap: 4px; }
+.night tr.flash td { animation: bout-flash 1.8s ease-out; }
+@keyframes bout-flash { 0%, 35% { background: var(--ok-bg); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .night tr.flash td { animation: none; background: var(--ok-bg); } }
 .results-foot { gap: 14px; align-items: center; }
 .results-money { margin: 0; } .fp-money { justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); padding: 8px 0; }
 .last-week-line { margin-bottom: 12px; } .last-week-line p { margin: 0 0 4px; }
@@ -926,6 +932,12 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px);
 .step-options { display: flex; flex-wrap: wrap; gap: 6px; clear: both; }
 .step-opt { flex: 1 1 120px; max-width: 260px; min-width: 0; padding: 6px 9px; border-radius: 3px; border: 1px solid var(--ink-line); background: var(--raised); box-shadow: 0 1px 0 var(--line-2); gap: 1px; }
 #step-winner .step-opt { flex-basis: 200px; max-width: none; }
+/* The finish options' labelled lines, in the same places on every option (D159). */
+#step-finish .step-opt { flex-basis: 170px; }
+.so-row { display: contents; }
+.so-k { color: var(--ink-2); }
+.so-v { text-align: right; overflow-wrap: anywhere; }
+.so-tie { grid-column: 1 / -1; min-height: 1.3em; color: var(--ink-2); font-style: italic; }
 .step-opt:hover:not(:disabled) { background: var(--hover); border-color: var(--ink); }
 .step-opt:active:not(:disabled) { background: var(--pressed); transform: translateY(1px); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .18); }
 .step-opt.on, .step-opt[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
@@ -967,6 +979,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .step-other { display: grid; align-content: start; gap: 3px; min-width: 0; }
 .step-other input { width: 100%; }
 #step-minutes .step-opt .so-detail { -webkit-line-clamp: 1; min-height: 1.3em; }
+.step-opt .so-detail.so-rows { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; width: 100%; -webkit-line-clamp: none; overflow: visible; min-height: 0; }
 /* The face-off: one wrestler left, one right, "vs" between, each name clipped to its half. */
 .versus.face-off { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; max-width: 480px; }
 .versus.face-off .fo-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
