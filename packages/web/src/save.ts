@@ -3,6 +3,8 @@
  * weekly reports, the verdict and the decision draft. Everything a screen reads is checked here, so a damaged save is
  * turned away with a reason instead of breaking the page. Pure: no DOM or storage, tested directly.
  */
+import { yearName } from './civil';
+import { validShowBill, type ShowBill } from './bill';
 import { validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
@@ -46,7 +48,9 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
   stars?: StarBook;
   /** The run record (D162): its ID, what it started from, its rules and the weeks it covers. */
-  run?: RunRecord }
+  run?: RunRecord;
+  /** Each big night's bill as it was advertised (I202), kept as its week commits, oldest first. */
+  bills?: ShowBill[] }
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
@@ -233,6 +237,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validDrafted(raw.drafted) ? { drafted: raw.drafted } : {}),
       ...(validStarBook(raw.stars) ? { stars: raw.stars } : {}),
       ...(validRunRecord(raw.run) ? { run: raw.run } : {}),
+      ...(Array.isArray(raw.bills) && raw.bills.some(validShowBill) ? { bills: (raw.bills as unknown[]).filter(validShowBill) } : {}),
       ...(dropped.answers || dropped.draft || dropped.build || dropped.edit ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
@@ -307,7 +312,7 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   let week: number | null = null, year: number | null = null;
   if (wk !== null) { try { const c = when(finished || reviewPending ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
-  const stage = reviewPending ? `Year ${lastReview!.year} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
+  const stage = reviewPending ? `${yearName(lastReview!.year)} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
