@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { CHANNEL6, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -42,6 +42,14 @@ describe('the scenario registry and the calendar dates', () => {
     expect([CHANNEL6.over(a.scenario, a.world), CHANNEL6.over(a.scenario, { ...a.world, week: 38 } as World), CHANNEL6.over(a.scenario, { ...a.world, status: 'folded' } as World)]).toEqual([false, true, true]);
     expect(CHANNEL6.victory.join(' ')).toMatch(/\$7,000/);
     expect(scenarioDef(CHANNEL6.id)).toBe(CHANNEL6);
+  });
+  it('gives a new sandbox run Channel 6 as its station (D174); a rebuild keeps what its save had', () => {
+    const plain = SANDBOX.start(2, C), mine = SANDBOX.start(2, C, undefined, { tvOffers: true });
+    expect(plain.world.tvMarket).toBeUndefined();
+    expect(mine.world.tvMarket).toMatchObject({ next: 12, production: CHANNEL_SIX.production, fee: CHANNEL_SIX.fee });
+    expect(mine.world.tvMarket!.station.reach[mine.world.towns[0]!.id]).toBe(1);
+    expect(SANDBOX.start(2, C, { drafted: mine.drafted }, { tvOffers: true }).world).toEqual(mine.world);
+    expect(SANDBOX.start(2, C, { drafted: mine.drafted }).world).toEqual(plain.world);
   });
   it('registers the sandbox: week 1 on Booker\'s picks, a scorecard, the year\'s end as its horizon, over only by a fold', () => {
     const a = SANDBOX.start(2, C);

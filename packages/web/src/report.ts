@@ -201,17 +201,20 @@ export const FINISH_TEXT: Record<string, string> = { clean: 'clean', dirty: 'dir
 export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv; letters: WeekReport['items'] } | null {
   const offer = events.find((e) => e.type === 'tv_offer'), ep = events.find((e) => e.type === 'tv_episode');
   const judged = events.find((e) => e.type === 'tv_review' || e.type === 'tv_renewal');
-  if (!offer && !ep && !judged) return null;
-  const station = String((offer ?? ep ?? judged)!.payload.station);
+  const answer = events.find((e) => e.type === 'tv_answer'), off = events.find((e) => e.type === 'tv_cancelled');
+  if (!offer && !ep && !judged && !answer && !off) return null;
+  const station = String((offer ?? ep ?? judged ?? answer ?? off)!.payload.station);
   const call = after.tv?.station.callSign ?? '';
   const masthead = `${station}${call ? ` · ${call}` : ''}`;
   const letters: WeekReport['items'] = [];
   const week: WeekTv = { station };
   if (offer) {
-    const p = offer.payload as { reach: Record<string, number>; from: number; review: number; decide: number; until: number; production: number; pilotFee: number };
+    const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
+    // The sandbox's offer (D174) asks for an answer at the next Office and runs on in seasons.
+    const asked = p.offered !== undefined;
     letters.push({ id: 'tv-offer', channel: 'tv_letter', masthead, headline: `${station} offers a weekly pilot`,
-      body: `Starting ${lettered(p.from)}, we will tape one bout and one interview from the first night of your loop card each week and air them free across ${towns.join(', ')}. You pay production, ${usd(p.production)} a week; we pay a pilot fee of ${usd(p.pilotFee)}. We will write in ${lettered(p.review)} with our view so far, and decide at the end of ${lettered(p.decide)} on the audience of your last six episodes. Renewed, the fee rises and the show runs to ${lettered(p.until)}.` });
+      body: `${asked ? `Your crowds in ${towns[0] ?? 'town'} have caught our eye. ` : ''}Starting ${lettered(p.from)}, we will tape one bout and one interview from the first night of your loop card each week and air them free across ${towns.join(', ')}. You pay production, ${usd(p.production)} a week; we pay a pilot fee of ${usd(p.pilotFee)}. We will write in ${lettered(p.review)} with our view so far, and decide at the end of ${lettered(p.decide)} on the audience of your last six episodes. ${asked ? `Renewed, we pay ${usd(p.fee)} a week and the show runs in 13-week seasons, each judged the same way. We need your answer this week; you are free to take the show off the air whenever you like.` : `Renewed, the fee rises and the show runs to ${lettered(p.until)}.`}` });
   }
   if (ep) {
     const p = ep.payload as { day: string; townId: string; pickedBy: 'owner' | 'booker'; audience: number; production: number; rights: number;
@@ -232,7 +235,17 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
           body: `Halfway through the pilot, your last episodes have averaged an audience of ${p.score.toFixed(1)}, ${trend}. We renew at ${p.bar} or better over the last six episodes we judge. ${p.ok ? 'Keep it up.' : 'Better bouts and better talkers would help.'}` }
       : { id: 'tv-renewal', channel: 'tv_letter', masthead, headline: p.ok ? `${station} renews the show` : `${station} passes`,
           body: p.ok ? `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We are renewing the show${p.until ? ` to ${lettered(p.until)}` : ''} at ${usd(p.fee ?? 0)} a week; you go on paying production.`
-            : `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We will not be renewing. The pilot ends with this week's episode.` });
+            : `Your last six episodes averaged ${p.score.toFixed(1)} against the ${p.bar} we asked for. We will not be renewing. The ${after.tv?.rolling && (after.tv.reviews.filter((r) => r.kind === 'renewal').length > 1) ? 'show' : 'pilot'} ends with this week's episode.` });
+  }
+  if (answer) {
+    const p = answer.payload as { accepted: boolean; answered: boolean; from: number };
+    letters.push(p.accepted
+      ? { id: 'tv-answer', channel: 'tv_letter', masthead, headline: `${station} welcomes you aboard`, body: `We are glad to have you. Our crew tapes the first episode ${lettered(p.from)}, at the first night of your loop card.` }
+      : { id: 'tv-answer', channel: 'tv_letter', masthead, headline: `${station} withdraws its offer`, body: `${p.answered ? 'Thank you for your answer.' : 'We did not hear from you, so we take it the answer is no.'} We will look at your crowds again in a year.` });
+  }
+  if (off) {
+    const p = off.payload as { episodes: number };
+    letters.push({ id: 'tv-cancelled', channel: 'tv_letter', masthead, headline: `${station} takes the show off the air`, body: `As you asked, this week's episode was the last, after ${p.episodes} in all. There is nothing to pay. We will not be looking for wrestling for a year.` });
   }
   return { week, letters };
 }

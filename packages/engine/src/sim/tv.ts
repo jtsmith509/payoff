@@ -105,7 +105,16 @@ export interface Television {
   readonly pilotFee: Cents;
   /** Renewed, what the station pays per broadcast week (at least production). */
   readonly fee: Cents;
-  readonly status: 'pilot' | 'renewed' | 'passed';
+  /**
+   * offered: the letter is in, awaiting the owner's answer in week `offered` (the sandbox's offer, D174); pilot; renewed;
+   * passed (the station's verdict); declined (the owner said no to the offer); cancelled (the owner took it off the air).
+   */
+  readonly status: 'offered' | 'pilot' | 'renewed' | 'passed' | 'declined' | 'cancelled';
+  /**
+   * Renewed seasons roll on (the sandbox, D174): a renewal runs to `until`, where the station judges that season's last
+   * JUDGED_EPISODES episodes and renews for another SEASON_WEEKS or passes. Absent: the renewal runs to `until` and ends.
+   */
+  readonly rolling?: true;
   /** Every episode, oldest first. */
   readonly episodes: readonly Episode[];
   readonly reviews: readonly StationReview[];
@@ -147,6 +156,10 @@ export const AUDIENCE = { base: 8, perStar: 3, decisive: 2, talk: 6, familiar: 5
 export const JUDGED_EPISODES = 6;
 /** The renewal bar on the station's audience over the judged episodes. */
 export const RENEW_BAR = 20.5;
+/** A renewed season in the sandbox (D174): weeks on the air before the station judges it again. */
+export const SEASON_WEEKS = 13;
+/** The sandbox's offer (D174): the earliest week, the home town's crowd it wants over HISTORY weeks, the cash it wants in production weeks, and the wait after a no. */
+export const OFFER = { firstWeek: 12, homeShare: 0.6, cashWeeks: 13, retryWeeks: 52, minHomeShows: 2, leadWeeks: 2, reviewAfter: 6, decideAfter: 12 } as const;
 /** Recognition below this is dropped (kept sparse). */
 const FLOOR = 0.005;
 
@@ -166,7 +179,7 @@ export function openTelevision(terms: Omit<Television, 'status' | 'episodes' | '
 
 /** Whether the station broadcasts in `week`. */
 export function onAir(tv: Television | undefined, week: number): boolean {
-  if (!tv || week < tv.from) return false;
+  if (!tv || week < tv.from || (tv.status !== 'pilot' && tv.status !== 'renewed')) return false;
   if (week <= tv.decide) return true;
   return tv.status === 'renewed' && week <= tv.until;
 }
@@ -312,3 +325,56 @@ export function stationScore(episodes: readonly Episode[]): { score: number; ear
 
 /** The pilot's episodes: those aired from the first broadcast week through the decision week. */
 export const pilotEpisodes = (tv: Television): Episode[] => tv.episodes.filter((e) => e.week >= tv.from && e.week <= tv.decide);
+/** A renewed season's episodes (D174): those aired since the station's last renewal verdict. */
+export const seasonEpisodes = (tv: Television): Episode[] => {
+  const last = tv.reviews.filter((r) => r.kind === 'renewal').at(-1)?.week ?? tv.decide;
+  return tv.episodes.filter((e) => e.week > last);
+};
+
+/**
+ * A station that would take a promotion on (the sandbox, D174): its footprint and terms, and the earliest week it can
+ * make an offer. It offers when the promotion draws at home (the town the signal reaches best) and can carry production
+ * for a season; a no, a pass or a show taken off the air puts the next offer a year off.
+ */
+export interface TvMarket {
+  readonly station: Station;
+  readonly production: Cents;
+  readonly pilotFee: Cents;
+  readonly fee: Cents;
+  /** The earliest absolute week its next offer can arrive. */
+  readonly next: number;
+}
+
+/** The town the station reaches best: its home. */
+export const homeTown = (station: Station): string | undefined => Object.entries(station.reach).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
+
+/** The home town's crowd over these weeks' shows, as a share of its seats, and how many shows it had (D174). */
+export function homeShare(history: readonly { readonly shows: readonly { readonly townId: string; readonly attendance: number; readonly capacity: number }[] }[], station: Station): { share: number; shows: number } {
+  const home = homeTown(station);
+  let att = 0, cap = 0, n = 0;
+  for (const w of history) for (const s of w.shows) if (s.townId === home && s.capacity > 0) { att += s.attendance; cap += s.capacity; n++; }
+  return { share: cap > 0 ? att / cap : 0, shows: n };
+}
+
+/** Whether a deal is still running or waiting on an answer (no new offer while it is). */
+export const tvActive = (tv: Television | undefined, week: number): boolean =>
+  !!tv && (tv.status === 'offered' || tv.status === 'pilot' || (tv.status === 'renewed' && week <= tv.until));
+
+/**
+ * Whether the station makes an offer for week `week` (D174): from the market's next week, with no deal running, the home
+ * town at least OFFER.homeShare full over the given weeks' shows (at least OFFER.minHomeShows of them), and cash for
+ * OFFER.cashWeeks weeks of production.
+ */
+export function offerDue(market: TvMarket, tv: Television | undefined, week: number, history: Parameters<typeof homeShare>[0], cash: number): boolean {
+  if (week < market.next || tvActive(tv, week)) return false;
+  const h = homeShare(history, market.station);
+  return h.shows >= OFFER.minHomeShows && h.share >= OFFER.homeShare && cash >= OFFER.cashWeeks * market.production;
+}
+
+/** The offer's deal (D174): its letter in `week`, the first broadcast OFFER.leadWeeks later, a 13-week pilot, rolling seasons. */
+export function offerFor(market: TvMarket, week: number, before?: Television): Television {
+  const from = week + OFFER.leadWeeks, decide = from + OFFER.decideAfter;
+  const deal = openTelevision({ station: market.station, offered: week, from, review: from + OFFER.reviewAfter, decide, until: decide + SEASON_WEEKS, production: market.production, pilotFee: market.pilotFee, fee: market.fee });
+  // What the signal made familiar before still fades from where it was.
+  return Object.freeze({ ...deal, status: 'offered' as const, rolling: true as const, recognition: before?.recognition ?? deal.recognition });
+}

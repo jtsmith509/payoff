@@ -62,7 +62,9 @@ export type EventType =
   | 'tv_offer'
   | 'tv_episode'
   | 'tv_review'
-  | 'tv_renewal';
+  | 'tv_renewal'
+  | 'tv_answer'
+  | 'tv_cancelled';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */
