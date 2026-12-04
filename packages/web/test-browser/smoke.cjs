@@ -4741,10 +4741,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .ledger-figure')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
     const ids = panels.map((x) => x[0]).filter((x) => x !== 'books-visits' && x !== 'books-tv').join(), money = panels.find((x) => x[0] === 'books-money') ?? ['', ''];
-    check(tiles.join('|') === 'Cash on hand|Week\'s net|1952\'s gate' && ids === 'books-money,books-crowds,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
+    check(tiles.join('|') === 'Cash on hand|Week\'s net|1952\'s gate' && ids === 'books-money,books-crowds,books-records,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
       && /^Weekly accounts$/i.test(money[1]) && (panels[0][0] === 'books-visits' || panels[0][0] === 'books-money') && sheet === 'rgb(237, 227, 207)' && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
       && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[1] === phone.tops[2] && phone.tops[1] > phone.tops[0] && errors.length === 0,
-      `the Books are one ledger: cash on hand first, the week's net and the gate beside it, then Weekly accounts, Crowds (with the fullest house) and the championship under rules, money and crowds apart in colour, the title's rules folded; on a phone the cash spans the sheet (${JSON.stringify({ tiles, panels, fullest, sheet, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
+      `the Books are one ledger: cash on hand first, the week's net and the gate beside it, then Weekly accounts, Crowds (with the fullest house), the Records and the championship under rules, money and crowds apart in colour, the title's rules folded; on a phone the cash spans the sheet (${JSON.stringify({ tiles, panels, fullest, sheet, colours, rulesOpen, loss, bad, feudBoxes, phone })})`);
     await ctx.close();
   }
 
