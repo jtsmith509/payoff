@@ -1036,3 +1036,115 @@ export function courierPhotoSvg(subjects: ReadonlyArray<{ id: string } & Portrai
     + (a ? face(a, 10, false) : '') + (b ? face(b, 126, true) : '')
     + `<rect width="240" height="140" fill="url(#${pat})" opacity=".18"/><rect x=".5" y=".5" width="239" height="139" fill="none" stroke="${INK}"/></svg>`;
 }
+
+// ---- the circuit's buildings (D161 world cards) ------------------------------------
+
+/** The buildings' dusk (D161): the small hall's sky and street, and each building's own materials. */
+const BD = {
+  brick: '#7d4a3a', brickLo: '#5e3529', stone: '#a59c8c', stoneLo: '#7f776a', tin: '#8b98a6', tinLo: '#6a7684', tinHi: '#b5c0cb',
+  clap: '#c9c2b2', clapLo: '#a39c8c', white: '#e4e0d4', whiteLo: '#bdb8aa', shingle: '#4a3a32', red: '#9c3b30', blue: '#2f4a6e',
+  smoke: '#9aa5b4', lamp: '#ffe3a3',
+};
+/** The sky, the far hills and firs, the lot and the road behind every building but Harbor City's (as the small hall's). */
+function duskStreet(r: () => number, W: number): string {
+  let s = `<rect width="${W}" height="90" fill="${SH.sky[0]}"/><rect y="26" width="${W}" height="20" fill="${SH.sky[1]}"/><rect y="46" width="${W}" height="26" fill="${SH.sky[2]}"/>`;
+  for (let k = 0; k < Math.round((8 * W) / 160); k++) s += `<rect x="${Math.floor(r() * W)}" y="${Math.floor(r() * 24)}" width="1" height="1" fill="${SH.star}" opacity="${(0.3 + r() * 0.4).toFixed(2)}"/>`;
+  let fx = 0;
+  while (fx < W) { const w = 10 + Math.floor(r() * 18), hgt = 4 + Math.floor(r() * 8); s += `<rect x="${fx}" y="${72 - hgt}" width="${w}" height="${hgt}" fill="${SH.far}"/>`; fx += w; }
+  return s + `<rect y="72" width="${W}" height="10" fill="${SH.ground}"/><rect y="81" width="${W}" height="1" fill="${SH.curb}"/><rect y="82" width="${W}" height="8" fill="${SH.road}"/>`;
+}
+/** A lit or dark window `w`×`h` with a mullion and a sill. */
+const win = (x: number, y: number, w: number, h: number, lit: boolean) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${lit ? SH.lit : SH.dark}"/><rect x="${x + Math.floor(w / 2)}" y="${y}" width="1" height="${h}" fill="${SH.mortar}"/><rect x="${x - 1}" y="${y + h}" width="${w + 2}" height="1" fill="${SH.trim}"/>`;
+/** A board with a line or two of the pixel font, centred. */
+function board(x: number, y: number, w: number, lines: readonly string[], fill: string, ink: string): string {
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${lines.length * 6 + 3}" fill="${fill}"/>`;
+  lines.forEach((t, k) => { s += pixelText(t, x + Math.floor((w - pixelWidth(t)) / 2), y + 2 + k * 6, ink); });
+  return s;
+}
+
+/**
+ * One of the circuit's buildings at dusk (D161 world cards), in the pixel world's frame (viewBox 160×90): each a
+ * different silhouette and one detail to remember. The Millbrook Armory's crenellated towers and its drill-hall arch;
+ * the Fairview Sports Arena's Quonset roof and its roller-skating board; the Cedar Falls Legion Hall's long low siding
+ * and the flag out front; the Lone Pine Grange Hall's gable and the wood stove's smoke. Harbor City's arena has its own
+ * scene (`harborVenueSvg`); any other town gets the small hall.
+ */
+export function buildingSvg(townId: string, label: string, width = 160): string {
+  const W = Math.max(160, width), dx = Math.floor((W - 160) / 2), r = seeded(`building:${townId}`);
+  if (!['T-B', 'T-C', 'T-D', 'T-E'].includes(townId)) return smallHallSvg({ key: townId, label, width: W });
+  let s = `<svg class="venue-scene building-scene b-${townId}" viewBox="0 0 ${W} 90" preserveAspectRatio="xMidYMax meet" shape-rendering="crispEdges" role="img" aria-label="${esc(label)}">` + duskStreet(r, W) + `<g transform="translate(${dx} 0)">`;
+  const course = (x: number, y0: number, w: number, y1: number, fill: string, line: string, step: number, bond: number) => {
+    let t = `<rect x="${x}" y="${y0}" width="${w}" height="${y1 - y0}" fill="${fill}"/>`;
+    for (let y = y0 + step; y < y1; y += step) {
+      t += `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${line}"/>`;
+      if (bond) for (let xx = x + ((y / step) % 2 ? 2 : bond / 2 + 2); xx < x + w; xx += bond) t += `<rect x="${xx}" y="${y - step + 1}" width="1" height="${step - 1}" fill="${line}"/>`;
+    }
+    return t;
+  };
+  if (townId === 'T-B') {
+    // The Millbrook Armory: a brick drill hall between two squat towers, crenellated, a round-arched door under ARMORY.
+    s += course(46, 30, 68, 72, BD.brick, BD.brickLo, 3, 8);
+    for (const tx of [32, 112]) {
+      s += course(tx, 22, 16, 72, BD.brick, BD.brickLo, 3, 8);
+      for (let x = tx; x < tx + 16; x += 4) s += `<rect x="${x}" y="19" width="2" height="3" fill="${BD.brick}"/>`;
+      s += `<rect x="${tx}" y="22" width="16" height="1" fill="${BD.stone}"/>`;
+      for (const y of [30, 44, 58]) s += `<rect x="${tx + 7}" y="${y}" width="2" height="6" fill="${SH.dark}"/>`;
+    }
+    for (let x = 46; x < 114; x += 4) s += `<rect x="${x}" y="27" width="2" height="3" fill="${BD.brick}"/>`;
+    s += `<rect x="46" y="30" width="68" height="1" fill="${BD.stone}"/><rect x="46" y="36" width="68" height="2" fill="${BD.stone}"/>`;
+    s += board(62, 39, 36, ['ARMORY'], BD.stone, SH.boardInk);
+    // the arch: a stepped half-round over the double door, lamplight inside
+    s += `<rect x="70" y="56" width="20" height="16" fill="${BD.stoneLo}"/><rect x="72" y="52" width="16" height="4" fill="${BD.stoneLo}"/><rect x="75" y="50" width="10" height="2" fill="${BD.stoneLo}"/>`;
+    s += `<rect x="72" y="57" width="16" height="15" fill="${SH.door}"/><rect x="74" y="54" width="12" height="3" fill="${SH.door}"/><rect x="77" y="52" width="6" height="2" fill="${SH.door}"/><rect x="79" y="54" width="2" height="18" fill="${SH.lit}" opacity=".7"/>`;
+    s += win(52, 52, 10, 9, true) + win(98, 52, 10, 9, false);
+    // a flag on the right tower's pole
+    s += `<rect x="123" y="8" width="1" height="11" fill="${SH.pole}"/><rect x="124" y="8" width="7" height="2" fill="${BD.red}"/><rect x="124" y="10" width="7" height="2" fill="${BD.white}"/><rect x="124" y="8" width="3" height="2" fill="${BD.blue}"/>`;
+  } else if (townId === 'T-C') {
+    // The Fairview Sports Arena: a Quonset hut, corrugated tin in a half-round, a plank front and the skating board.
+    const cx = 80, rad = 44, base = 72;
+    for (let x = cx - rad; x < cx + rad; x++) {
+      const dy = Math.round(Math.sqrt(rad * rad - (x + 0.5 - cx) ** 2) * 0.82);
+      s += `<rect x="${x}" y="${base - dy}" width="1" height="${dy}" fill="${(x - cx + rad) % 4 === 0 ? BD.tinLo : (x - cx + rad) % 4 === 1 ? BD.tinHi : BD.tin}"/>`;
+    }
+    s += `<rect x="52" y="44" width="56" height="28" fill="${BD.clap}"/>`;
+    for (let y = 47; y < 72; y += 3) s += `<rect x="52" y="${y}" width="56" height="1" fill="${BD.clapLo}"/>`;
+    s += board(56, 46, 48, ['SPORTS', 'ARENA'], SH.board, SH.boardInk);
+    s += `<rect x="70" y="60" width="20" height="12" fill="${SH.door}"/><rect x="79" y="60" width="2" height="12" fill="${SH.mortar}"/>` + win(56, 61, 9, 7, true) + win(95, 61, 9, 7, false);
+    // the ticket window's lamp, and the letter board out front: roller skating on the off nights
+    s += `<rect x="66" y="58" width="2" height="1" fill="${BD.lamp}"/><path d="M60 72h22l6 9H54z" fill="${SH.lit}" opacity=".1" shape-rendering="auto"/>`;
+    s += board(126, 52, 31, ['SKATING', 'SUN 2PM'], SH.board, SH.boardInk) + `<rect x="129" y="67" width="1" height="5" fill="${SH.pole}"/><rect x="153" y="67" width="1" height="5" fill="${SH.pole}"/>`;
+  } else if (townId === 'T-D') {
+    // The Cedar Falls Legion Hall: long and low under a flat roof, clapboard, the flag on its pole by the walk.
+    s += `<rect x="30" y="44" width="100" height="28" fill="${BD.clap}"/>`;
+    for (let y = 47; y < 72; y += 3) s += `<rect x="30" y="${y}" width="100" height="1" fill="${BD.clapLo}"/>`;
+    s += `<rect x="28" y="41" width="104" height="3" fill="${BD.shingle}"/><rect x="28" y="41" width="104" height="1" fill="${SH.trim}"/>`;
+    s += board(56, 46, 48, ['LEGION HALL'], BD.blue, SH.board);
+    s += win(35, 55, 9, 8, true) + win(48, 55, 9, 8, true) + win(103, 55, 9, 8, false) + win(116, 55, 9, 8, true);
+    s += `<rect x="72" y="56" width="16" height="16" fill="${SH.door}"/><rect x="79" y="56" width="2" height="16" fill="${SH.mortar}"/><rect x="70" y="54" width="20" height="2" fill="${BD.shingle}"/><rect x="79" y="53" width="2" height="1" fill="${BD.lamp}"/>`;
+    s += `<path d="M70 72h20l5 9H65z" fill="${SH.lit}" opacity=".12" shape-rendering="auto"/>`;
+    s += `<rect x="14" y="20" width="1" height="52" fill="${BD.whiteLo}"/><rect x="13" y="19" width="3" height="1" fill="${SH.trim}"/>`;
+    for (let k = 0; k < 7; k++) s += `<rect x="15" y="${21 + k}" width="11" height="1" fill="${k % 2 ? BD.white : BD.red}"/>`;
+    s += `<rect x="15" y="21" width="5" height="4" fill="${BD.blue}"/><rect x="11" y="71" width="7" height="1" fill="${SH.curb}"/>`;
+  } else {
+    // The Lone Pine Grange Hall: a timber gable on a fieldstone footing, GRANGE in the peak, smoke from the stove pipe.
+    s += `<rect x="52" y="44" width="56" height="28" fill="${BD.white}"/>`;
+    for (let x = 52; x < 108; x += 4) s += `<rect x="${x}" y="44" width="1" height="28" fill="${BD.whiteLo}"/>`;
+    for (let k = 0; k <= 22; k++) s += `<rect x="${80 - k - 1}" y="${21 + k}" width="${2 * k + 2}" height="1" fill="${BD.white}"/>`;
+    for (let k = 0; k <= 24; k++) { s += `<rect x="${79 - k - 1}" y="${20 + k}" width="2" height="1" fill="${BD.shingle}"/><rect x="${81 + k - 1}" y="${20 + k}" width="2" height="1" fill="${BD.shingle}"/>`; }
+    s += board(66, 32, 28, ['GRANGE'], BD.red, SH.board);
+    s += `<rect x="52" y="68" width="56" height="4" fill="${BD.stoneLo}"/>`;
+    for (let x = 53; x < 108; x += 5) s += `<rect x="${x}" y="69" width="3" height="2" fill="${BD.stone}"/>`;
+    s += `<rect x="74" y="50" width="12" height="18" fill="${SH.door}"/><rect x="79" y="50" width="2" height="18" fill="${SH.mortar}"/><rect x="72" y="66" width="16" height="2" fill="${BD.stoneLo}"/>`;
+    s += `<rect x="88" y="52" width="2" height="2" fill="${BD.lamp}"/>` + win(57, 50, 9, 10, true) + win(94, 50, 9, 10, false);
+    // the stove pipe and its smoke drifting off
+    s += `<rect x="96" y="28" width="3" height="10" fill="${SH.pole}"/>`;
+    for (let k = 0; k < 6; k++) s += `<rect x="${97 + k * 3 + Math.floor(r() * 2)}" y="${25 - k * 3}" width="${2 + (k > 2 ? 1 : 0)}" height="2" fill="${BD.smoke}" opacity="${(0.55 - k * 0.07).toFixed(2)}"/>`;
+    // a pickup in the lot
+    s += `<rect x="118" y="66" width="22" height="5" fill="${BD.red}"/><rect x="118" y="61" width="9" height="5" fill="${BD.red}"/><rect x="119" y="62" width="6" height="3" fill="${SH.dark}"/><rect x="120" y="71" width="4" height="2" fill="${SH.pole}"/><rect x="134" y="71" width="4" height="2" fill="${SH.pole}"/>`;
+  }
+  // the utility pole and its wire, at the frame's right
+  const px = W - 8;
+  s += `</g><rect x="${px}" y="18" width="2" height="54" fill="${SH.pole}"/><rect x="${px - 4}" y="20" width="10" height="1" fill="${SH.pole}"/><path d="M0 26Q${Math.round(W / 2)} 34 ${px + 1} 20.5" stroke="${SH.pole}" stroke-width=".6" fill="none" shape-rendering="auto"/>`;
+  return `${s}</svg>`;
+}

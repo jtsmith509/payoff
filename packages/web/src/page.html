@@ -798,6 +798,46 @@ summary.tf-line::-webkit-details-marker { display: none; }
 summary.tf-line .tf-when::before { content: "▸"; display: inline-block; width: 1em; color: var(--tf-ox); }
 details[open] > summary.tf-line .tf-when::before { content: "▾"; }
 .tf-row > .tf-line .tf-when::before { content: ""; display: inline-block; width: 1em; }
+/* ---- the world cards (D161 second slice): the letterhead, the itinerary, the booking sheet ---- */
+.wc-letterhead { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: start; padding-bottom: 16px; border-bottom: 3px double var(--tf-ink); }
+.wc-letterhead .crest.big { min-width: 76px; height: 50px; font-size: 22px; margin-top: 4px; }
+.wc-itinerary, .wc-booking { padding-bottom: 14px; border-bottom: 2px solid var(--tf-ink); }
+.wc-tagline { margin: 0 0 10px; font-family: var(--serif); font-style: italic; font-size: 15px; color: var(--ink-2); }
+.wc-known { margin: 0; font-size: 16px; font-weight: 650; }
+.wc-route { margin: 0; padding: 0; list-style: none; counter-reset: stop; }
+.wc-stop { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 8px 0; border-bottom: 1px dotted var(--tf-rule); font-size: 14px; }
+.wc-stop small { display: block; font-size: 12px; font-weight: 400; color: var(--tf-muted); }
+.wc-day { font-family: var(--display); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.wc-seats { text-align: right; white-space: nowrap; font-weight: 650; }
+.wc-building { margin: -6px -10px 0; padding: 0; line-height: 0; }
+.wc-building .wc-pic svg { display: block; width: 100%; height: auto; aspect-ratio: 280 / 90; border: 1px solid var(--tf-rule); image-rendering: pixelated; }
+.wc-building figcaption { line-height: 1.4; padding: 6px 10px 0; font-style: italic; }
+.wc-houses { margin: 6px 0 0; padding: 0; list-style: none; }
+.wc-houses li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dotted var(--tf-rule); font-size: 13.5px; }
+.venue-link.small { font-size: 12.5px; font-weight: 500; }
+button.crest { border: 0; cursor: pointer; }
+button.crest:hover { filter: brightness(1.12); }
+button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .wc-stop { grid-template-columns: minmax(0, 1fr) auto; } .wc-day { grid-column: 1 / -1; }
+  .wc-letterhead { grid-template-columns: minmax(0, 1fr); }
+}
+/* ---- the Records (D162 part 2) ---- */
+.rec-tabs { display: flex; gap: 4px; }
+.rec-boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px 24px; }
+.rec-board { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.rec-h { margin: 0; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; }
+.rec-board > .rec-what { margin: 0 0 4px; font-size: 12px; }
+.rec-list { margin: 0; padding: 0; list-style: none; }
+.rec-row { display: grid; grid-template-columns: 2.2em 4.2em minmax(0, 1fr); grid-template-areas: "rank value what" ". . when"; gap: 0 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.rec-rank { grid-area: rank; color: var(--muted); font-weight: 700; }
+.rec-value { grid-area: value; font-size: 16px; }
+.rec-row .rec-what { grid-area: what; min-width: 0; overflow-wrap: anywhere; }
+.rec-row .rec-what small { display: block; font-size: 12px; color: var(--muted); }
+.rec-who { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; } .rec-who small { flex-basis: 100%; }
+.rec-when { grid-area: when; font-size: 12.5px; }
+.fp-record { margin: 0; padding: 6px 10px; border-left: 3px solid var(--accent); font-size: 14px; }
+.fp-record .link { display: inline-flex; align-items: center; gap: 4px; }
 .tf-row.big .tf-when { color: var(--tf-ox); }
 .tf-mark { margin-left: 6px; padding: 0 4px; border: 1px solid var(--tf-ox); border-radius: 2px; color: var(--tf-ox); font-family: var(--display); font-weight: 800; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; vertical-align: 1px; }
 .tf-nights { display: grid; gap: 0; margin: 0 0 8px 1em; padding: 0; list-style: none; font-size: 13px; }

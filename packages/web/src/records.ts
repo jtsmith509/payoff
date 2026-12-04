@@ -1,8 +1,8 @@
 /**
  * The facts under the promotion's record book (D162 part 1, `docs/RECORDS-PLAN.md`): occurrence keys for every bout,
  * each wrestler's Star Power peak per season, and the run record. They're kept at the weekly commit, beside the report
- * and the year's facts, so previewing, stepping through a decision or reopening a save adds nothing. The boards that
- * read them come later (part 2). Pure: no DOM or storage, tested directly.
+ * and the year's facts, so previewing, stepping through a decision or reopening a save adds nothing. The boards read
+ * them (part 2, below): Best Matches, Biggest Crowds and Peak Star Power. Pure: no DOM or storage, tested directly.
  */
 import { calendarWeek, type World } from '@payoff/engine';
 import { nameIn, type WeekReport } from './report';
@@ -141,4 +141,101 @@ export function validRunRecord(x: unknown): x is RunRecord {
   if (!(x.first === null || Number.isInteger(x.first)) || !(x.last === null || Number.isInteger(x.last))) return false;
   if (x.origin !== 'new' && x.origin !== 'older_save') return false;
   return x.rebuilt === undefined || isStr(x.rebuilt);
+}
+
+// ---- the boards (D162 part 2) ------------------------------------------------------
+
+/** How many entries a board shows. */
+export const BOARD_SIZE = 5;
+/** A board's view: one season (a calendar year), or every season of the run. */
+export type RecordScope = { season: number } | 'all';
+/** A checkpoint's or a show's season. */
+export const seasonOfWeek = (week: number): number => seasonOf(week);
+const inScope = (week: number, scope: RecordScope) => scope === 'all' || seasonOf(week) === scope.season;
+
+/** One entry on a board, with its rank: entries with the same value share it (1, 1, 3), the earliest listed first. */
+export interface Ranked { rank: number }
+/** A bout on Best Matches: the official rating, the names as billed that night, where and when. */
+export interface MatchRecord extends Ranked {
+  key: string; week: number; day: string; town: string; townId?: string; kind: string;
+  official: number; a: string; b: string; ids?: [string, string]; winner: string | null; finish: string;
+}
+/** A show on Biggest Crowds: the paid house beside the building's capacity. */
+export interface CrowdRecord extends Ranked { key: string; week: number; day: string; town: string; townId?: string; kind: string; attendance: number; capacity: number }
+/** A wrestler on Peak Star Power: his highest score in the view, the checkpoint, and his billed name then. */
+export interface StarRecord extends Ranked { id: string; sp: number; week: number; name: string }
+
+/** The top `n` of a list already in board order (best first, earliest first on a tie), ranked; ties share a rank. */
+function ranked<T>(xs: readonly T[], value: (x: T) => number, n: number): Array<T & Ranked> {
+  const out: Array<T & Ranked> = [];
+  for (let k = 0; k < xs.length && out.length < n; k++) {
+    const prev = out.at(-1);
+    out.push({ ...xs[k]!, rank: prev && value(prev) === value(xs[k]!) ? prev.rank : k + 1 });
+  }
+  return out;
+}
+/** Every rated bout in the reports, in the order it happened (week, then night, then its place on the card). */
+function allBouts(reports: readonly WeekReport[], scope: RecordScope): Array<Omit<MatchRecord, 'rank'>> {
+  const out: Array<Omit<MatchRecord, 'rank'>> = [];
+  for (const rep of reports) {
+    if (!inScope(rep.week, scope)) continue;
+    for (const n of rep.nights) n.matches.forEach((m, place) => {
+      if (m.official === null) return;
+      out.push({ key: boutKey(rep.week, n.day, place), week: rep.week, day: n.day, town: n.town, ...(n.townId ? { townId: n.townId } : {}), kind: n.kind,
+        official: m.official, a: m.a, b: m.b, ...(m.ids ? { ids: m.ids } : {}), winner: m.winner, finish: m.finish });
+    });
+  }
+  return out;
+}
+/**
+ * Best Matches: bouts with an official rating, ranked by it (the year review's measure), the earliest first on a tie.
+ * The same pairing on two nights is two performances.
+ */
+export function bestMatches(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): MatchRecord[] {
+  const xs = allBouts(reports, scope);
+  // A stable sort keeps the order they happened in among equals.
+  return ranked([...xs].sort((x, y) => y.official - x.official), (x) => x.official, n);
+}
+/** Biggest Crowds: completed shows (a paid house), ranked by attendance, the earliest first on a tie. */
+export function biggestCrowds(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): CrowdRecord[] {
+  const xs: Array<Omit<CrowdRecord, 'rank'>> = [];
+  for (const rep of reports) {
+    if (!inScope(rep.week, scope)) continue;
+    for (const nt of rep.nights) if (nt.attendance > 0) xs.push({ key: `${rep.week}.${nt.day}`, week: rep.week, day: nt.day, town: nt.town, ...(nt.townId ? { townId: nt.townId } : {}), kind: nt.kind, attendance: nt.attendance, capacity: nt.capacity });
+  }
+  return ranked([...xs].sort((x, y) => y.attendance - x.attendance), (x) => x.attendance, n);
+}
+/** Peak Star Power: one entry per wrestler, his highest in the view (a season's, or All Time's), the earliest on a tie. */
+export function peakStars(book: StarBook | undefined, scope: RecordScope = 'all', n = BOARD_SIZE): StarRecord[] {
+  if (!book) return [];
+  const peaks = scope === 'all' ? allTimePeaks(book) : book.seasons[String(scope.season)] ?? {};
+  const xs = Object.entries(peaks).map(([id, p]) => ({ id, ...p }))
+    .sort((x, y) => y.sp - x.sp || x.week - y.week || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
+  return ranked(xs, (x) => x.sp, n);
+}
+/** The seasons the run's records cover, oldest first: every season a report or a Star Power sample falls in. */
+export function recordSeasons(reports: readonly WeekReport[], book: StarBook | undefined): number[] {
+  const s = new Set<number>(reports.map((r) => seasonOf(r.week)));
+  for (const k of Object.keys(book?.seasons ?? {})) s.add(Number(k));
+  return [...s].sort((a, b) => a - b);
+}
+
+/** A new promotion record set this week: the board, the new holder and the one it displaced. */
+export type NewRecord = { board: 'match'; now: MatchRecord; was: MatchRecord } | { board: 'crowd'; now: CrowdRecord; was: CrowdRecord };
+/**
+ * The promotion records week `week` set (D162 part 2's morning-after line): an all-time first place it took outright
+ * from an earlier week. A tie doesn't displace the record (the earliest keeps first place), and a run's first weeks
+ * set nothing: a record needs `RECORD_AFTER` earlier weeks behind it to beat.
+ */
+export const RECORD_AFTER = 4;
+export function newRecords(reports: readonly WeekReport[], week: number): NewRecord[] {
+  const before = reports.filter((r) => r.week < week);
+  const upto = reports.filter((r) => r.week <= week);
+  if (before.length < RECORD_AFTER) return [];
+  const out: NewRecord[] = [];
+  const m0 = bestMatches(before, 'all', 1)[0], m1 = bestMatches(upto, 'all', 1)[0];
+  if (m0 && m1 && m1.week === week && m1.official > m0.official) out.push({ board: 'match', now: m1, was: m0 });
+  const c0 = biggestCrowds(before, 'all', 1)[0], c1 = biggestCrowds(upto, 'all', 1)[0];
+  if (c0 && c1 && c1.week === week && c1.attendance > c0.attendance) out.push({ board: 'crowd', now: c1, was: c0 });
+  return out;
 }
