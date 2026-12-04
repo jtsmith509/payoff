@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, boutDrawEstimate, cardDrawEstimate, drawFactor, fHype, priceForecast, startRoadToDecember, stepWeek, type Card, type OwnerView, type BookerView, type WeekAnswers, type World } from '../src';
+import { ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, boutDrawEstimate, cardDrawEstimate, drawFactor, fHype, priceForecast, startRoadToDecember, stepWeek, takeProposal, type Card, type OwnerView, type BookerView, type WeekAnswers, type World } from '../src';
 
 const C = loadPinnedConstants();
 
@@ -18,7 +18,7 @@ function week42(): { world: World; owner: OwnerView; booker: BookerView; loop: C
       if (s.kind === 'done') { w = s.result.world; break; }
       if (s.kind !== 'decision') throw new Error(s.kind);
       const d = s.decision;
-      a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal } : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } } : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+      a = takeProposal(a, d);
     }
   }
   const o = stepWeek(w, C, {});

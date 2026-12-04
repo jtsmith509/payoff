@@ -6,6 +6,8 @@ import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
 import { calendarWeek, type CalendarWeek } from '../sim/calendar';
 import { isEventBudgetWeek } from '../econ/event';
+import { cents } from '../core/money';
+import type { PayrollTable, RenewalAnswer, RenewalSituation } from '../econ/payroll';
 
 /**
  * The M1a owner (spec §7.1): one transparent budget rule, a pure function of
@@ -221,6 +223,67 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
     return { ticketPrice, release: null, hire: bestProspect().id };
   }
   return { ticketPrice, release: null, hire: null };
+}
+
+/**
+ * The AI owner's renewal (D156, D157; the plan's step 2), decided by archetype within two hard limits:
+ * - he never lets a wrestler go (or risks a counter) when losing him would leave fewer than a legal card, or a division at
+ *   or below its depth, or the roster at its floor: he signs him at his ask;
+ * - he judges what he can afford from recurring cash flow and runway, never from one week's profit.
+ * Within those:
+ * - his projected pay is the trailing mean weekly pay, plus the guarantees already added this week, plus this renewal's
+ *   change; affordable while it stays inside AI_AFFORD_SHARE of trailing recurring revenue (gate + concessions);
+ * - value per cost: the wrestler's share of revenue by Star Power over the offered guarantee plus the payoffs his new points
+ *   would earn, scaled from his recent payoffs;
+ * - the Old-Schooler keeps a headliner (one of the top AI_HEADLINERS by Star Power) at his ask whenever he has the runway;
+ * - the Money Man counters anyone whose value per cost is under the roster's median;
+ * - a losing owner short of his buffer lets go a wrestler under the median he can spare;
+ * - otherwise he accepts when affordable and counters (AI_COUNTER_G, AI_COUNTER_P of the ask) when not.
+ */
+export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants, t: PayrollTable): RenewalAnswer {
+  const accept: RenewalAnswer = { kind: 'accept' };
+  const recent = view.history.slice(-4);
+  const active = view.roster.filter((r) => r.status === 'active');
+  const mixed = view.roster.some((r) => r.division !== undefined);
+  const div = (r: OwnerRosterEntry): Division => r.division ?? 'men';
+  const me = view.roster.find((r) => r.id === s.wrestlerId);
+  if (!me) return accept;
+  // The hard limit: can he be spared?
+  const others = active.filter((r) => r.id !== s.wrestlerId);
+  const spare = others.length >= Math.max(c.ROSTER_FLOOR, 2 * c.MIN_CARD_MATCHES)
+    && legalPairCount(others.map((r) => (mixed ? div(r) : undefined))) >= c.MIN_CARD_MATCHES
+    && (!mixed || view.roster.filter((r) => div(r) === div(me)).length > DIVISION_DEPTH);
+  if (!spare || recent.length < 4) return accept;
+  const outflow = mean(recent.map(recurringOutflow));
+  const losing = mean(recent.map(recurringNet)) < 0;
+  const runway = view.cash >= c.FLOOR_RUNWAY_WEEKS * outflow;
+  const buffer = bufferWeeks(view.archetype, c) * outflow;
+  const revenue = mean(recent.map((wk) => wk.shows.reduce((x, sh) => x + sh.gate + sh.concessions, 0)));
+  const pay = mean(recent.map((wk) => Object.values(wk.pay).reduce((x, v) => x + v, 0)));
+  const change = s.ask.guarantee - s.deal.guarantee;
+  const affordable = revenue > 0 && (pay + s.committed + change) / revenue <= t.AI_AFFORD_SHARE;
+  // Value per cost at his ask, against the roster's.
+  const total = active.reduce((x, r) => x + r.starPower + 1, 0);
+  const vpc = (r: OwnerRosterEntry, guarantee: number, points: number | null): number => {
+    const value = total > 0 ? (revenue * (r.starPower + 1)) / total : 0;
+    const paid = mean(recent.map((wk) => wk.pay[r.id] ?? 0));
+    const g0 = r.deal?.guarantee ?? 0;
+    const payoffs = Math.max(0, paid - g0) * (points !== null && r.deal ? points / r.deal.points : 1);
+    return value / Math.max(1, guarantee + payoffs);
+  };
+  const mine = vpc(me, s.ask.guarantee, s.ask.points);
+  const all = active.map((r) => (r.id === me.id ? mine : vpc(r, r.deal?.guarantee ?? 0, null))).sort((a, b) => a - b);
+  const median = all[Math.floor(all.length / 2)] ?? mine;
+  const counter: RenewalAnswer = {
+    kind: 'counter',
+    guarantee: cents(Math.max(t.FLOOR * 100, Math.round((s.ask.guarantee * t.AI_COUNTER_G) / 100) * 100)),
+    points: Math.round(s.ask.points * t.AI_COUNTER_P * 1000) / 1000,
+  };
+  const headliner = [...active].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, t.AI_HEADLINERS).some((r) => r.id === me.id);
+  if (view.archetype === 'old_schooler' && headliner && (runway || !losing)) return accept;
+  if (losing && view.cash < buffer && mine < median) return { kind: 'let_go' };
+  if (view.archetype === 'money_man' && mine < median) return counter;
+  return affordable ? accept : counter;
 }
 
 // ---- registry ----------------------------------------------------------------

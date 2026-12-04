@@ -1,5 +1,5 @@
 import type { Constants } from '@payoff/constants';
-import type { OwnerDecisions } from '../ai/owner';
+import { renewalPolicy, type OwnerDecisions } from '../ai/owner';
 import type { BookerView, OwnerView } from '../ai/view';
 import type { Incident } from '../ai/backstage';
 import type { InboxItem } from '../info/channels';
@@ -10,6 +10,7 @@ import type { RecoveryPlan, RefusalResponse } from '../sim/refusal';
 import { DEFAULT_HOOKS, type SimHooks } from '../sim/hooks';
 import { tick, type TickResult } from '../sim/tick';
 import { DecisionRejected } from '../sim/errors';
+import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 
 /**
  * The playable owner (D102): one week per turn. The player owns the owner's decisions; the AI booker proposes every
@@ -26,7 +27,9 @@ export type Decision =
   | { readonly kind: 'owner'; readonly key: 'owner'; readonly view: OwnerView; readonly proposal: OwnerDecisions }
   | { readonly kind: 'cards'; readonly key: 'cards'; readonly view: BookerView; readonly proposal: WeekCards }
   | { readonly kind: 'refusal'; readonly key: string; readonly view: OwnerView; readonly situation: RefusalSituation; readonly proposal: RefusalResponse }
-  | { readonly kind: 'recovery'; readonly key: string; readonly view: OwnerView; readonly incident: Incident; readonly items: readonly InboxItem[]; readonly proposal: RecoveryPlan };
+  | { readonly kind: 'recovery'; readonly key: string; readonly view: OwnerView; readonly incident: Incident; readonly items: readonly InboxItem[]; readonly proposal: RecoveryPlan }
+  /** A deal that ends this week (D156, D157): accept his ask, counter or let him go. Keyed by the expiring deal's key. */
+  | { readonly kind: 'renewal'; readonly key: string; readonly view: OwnerView; readonly situation: RenewalSituation; readonly proposal: RenewalAnswer };
 
 /** The player's answers for one week, by decision key. */
 export interface WeekAnswers {
@@ -34,6 +37,8 @@ export interface WeekAnswers {
   readonly cards?: WeekCards;
   readonly refusals?: Readonly<Record<string, RefusalResponse>>;
   readonly recoveries?: Readonly<Record<string, RecoveryPlan>>;
+  /** Renewals by `renewalKey` (D157). */
+  readonly renewals?: Readonly<Record<string, RenewalAnswer>>;
 }
 
 export type StepResult =
@@ -46,6 +51,7 @@ export type StepResult =
 
 export const refusalKey = (s: RefusalSituation): string => `refusal:${s.matchId}:${s.wrestlerId}`;
 export const recoveryKey = (i: Incident): string => `recovery:${i.id}:${i.phase}`;
+export const renewalKey = (s: Pick<RenewalSituation, 'deal'>): string => `renewal:${s.deal.key}`;
 
 /** A proposal from the AI that the rules reject: reported as a simulation fault (I116). */
 class ProposalFault extends Error {}
@@ -65,6 +71,13 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       const key = recoveryKey(input.incident);
       const a = answers.recoveries?.[key];
       if (!a) throw new NeedDecision({ kind: 'recovery', key, view: input.view, incident: input.incident, items: input.items, proposal });
+      return a;
+    },
+    renewalDecision: (input) => {
+      const proposal = base.renewalDecision ? base.renewalDecision(input) : renewalPolicy(input.view, input.situation, input.constants, PAYROLL[1]);
+      const key = renewalKey(input.situation);
+      const a = answers.renewals?.[key];
+      if (!a) throw new NeedDecision({ kind: 'renewal', key, view: input.view, situation: input.situation, proposal });
       return a;
     },
     ownerDecisions: (input) => {
@@ -112,6 +125,17 @@ export function stepWeek(world: World, c: Constants, answers: WeekAnswers, base:
 }
 
 /** Plays a whole week with the AI's proposal for every decision (skip-ahead, E3). */
+/** The answers with a decision's proposal taken as it stands (what delegating that decision does). */
+export function takeProposal(a: WeekAnswers, d: Decision): WeekAnswers {
+  switch (d.kind) {
+    case 'owner': return { ...a, owner: d.proposal };
+    case 'cards': return { ...a, cards: d.proposal };
+    case 'refusal': return { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } };
+    case 'recovery': return { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+    case 'renewal': return { ...a, renewals: { ...a.renewals, [d.key]: d.proposal } };
+  }
+}
+
 export function autoWeek(world: World, c: Constants, base: SimHooks = DEFAULT_HOOKS): TickResult {
   return tick(world, { constants: c, hooks: base });
 }

@@ -3265,3 +3265,31 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 **I184. New Game: no visible description of the levels.** The designer asked for the line under Easy · Normal · Hard ("Easy · open books · Every projection…") to go.
 - New Game shows the three levels with no text under them. Each level's radio keeps its hidden description (`difficulty-desc-*`), so a screen reader still says what it means, and hovering shows its full name.
 - Browser check 73 now requires no visible description, still requires each level to be described for screen readers, and checks the chosen level through a redraw by the checked radio.
+
+**I185. Salary step 2: renewals decided by the owner (D156, D157).** The plan's step 2, one complete renewal path, behind the same option as step 1.
+- *The engine (0.24.0):*
+  - Under economy 1 a deal that ends this week comes to the owner right after the office's view is built and before booking, one decision per due deal in key order (`renewal:<deal key>`, `WeekAnswers.renewals`).
+  - The wrestler asks his worth. The owner may accept, counter with a lower guarantee or fewer points, or let him go.
+  - A counter is taken by a seeded draw (`deal_counter`, keyed by the deal) against a logistic chance (`econ.payroll.counter`): how far the offer falls below the ask, and his mood from Promoter Loyalty (content, steady or sour). An offer that isn't below the ask, isn't positive or isn't whole dollars is rejected as invalid.
+  - Refused or let go, he works the advertised week on his old deal and leaves at the start of the next (`reason: 'not_renewed'`); a champion's belt is vacated then, as for any departure.
+  - Deal events record each outcome, and the week record carries the guarantees paid.
+  - Legacy worlds and events are byte-for-byte the same as 0.23.0's, so 0.23.0's saves load as they are (`COMPATIBLE_ENGINES` gains '0.23.0').
+- *The AI owner* (`renewalPolicy`, also the delegated proposal):
+  - accepts anyone it needs for the roster floor, legal pairs or division depth, and everyone before it has four weeks of books;
+  - as an Old-Schooler, keeps its top three by Star Power unless it is losing money without runway;
+  - when losing money below its buffer, lets go anyone under the roster's median value per cost;
+  - otherwise accepts if the payroll stays within 60% of revenue, and counters (85% of the guarantee, 92% of the points) when it doesn't or, as Money Man, for anyone under the median.
+- *Road to December* under economy 1 holds one authored renewal: the top active non-champion's deal ends in week 45, and other deals that would end before the finale move past it.
+- *The page* (behind `?pay`, or `payoff-dev = 'pay'`; new games otherwise start under the legacy economy):
+  - The renewal comes first in its week as a "Deals" step: his deal now, his ask for 52 weeks, the change to the weekly payroll, the booker's read and advice, and what happens if he goes.
+  - A counter form with the office's read of the chance (Easy about N%, Normal a range, Hard the booker's word) and the problem if the offer is invalid.
+  - A counter typed in survives a reload as a draft; the answer is logged and survives a reload, and a rebuild replays it.
+  - The Office shows a payroll receipt: this week's guarantees, last week's pay split, and the deals ending within four weeks.
+  - Browser check 74 plays Road under `?pay` to week 45, counters at 85% of the ask through two reloads, runs the week on it, and rebuilds to the same wrestlers, roster and cash with no fallbacks.
+- *Tests:* `payroll.test.ts` (25), and `takeProposal` for tests that accept every proposal.
+- *The paired harness* (`sim pay`, docs/PAY-REPORT.md), 40 seeds × 5 years with the AI owner renewing. Every gate passes:
+  - Opening cost against legacy: stock −1.8% (weeks 1–12) and −3.7% (year one); sandbox +0.1% and −3.6%. Year one is cheaper than step 1's because counters land below worth.
+  - The sandbox's D135 gates: no folds, median closing cash $132,205, p10 lowest cash $80,179, Prestige 106.9% of stock.
+  - Renewals: stock 1,778 accepted, 159 countered and taken, 141 countered and refused, none let go; sandbox 1,805, 146, 147 and 2. About 7% of due deals end with the wrestler leaving.
+  - Over five years the same wrestlers' median guarantee went $73 → $116 (stock) and $86 → $141 (sandbox).
+- *For step 3:* stock Prestige in year one is lower under economy 1 (693 against legacy's 753), and refusal payoffs are higher (293 against 142); both are worth watching once underpay moves Promoter Loyalty.

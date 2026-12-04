@@ -37,6 +37,8 @@ export interface PayRun {
   revenueLast: number; payLast: number; loopGateY1: number; loopGateLast: number; closingCash: number; prestige: number;
   /** The median guarantee on the roster at the end of year one and of the last year, roster-wide and for those on both. */
   gMedianEndY1: number; gMedianEnd: number; gFixedY1: number; gFixedEnd: number; fixedCount: number;
+  /** Renewals over the whole run (economy 1): accepted at the ask, countered and taken, countered and refused, let go. */
+  renewAccepted: number; renewCountered: number; renewRefused: number; renewLetGo: number;
 }
 
 const median = (xs: readonly number[]): number => quantile(xs, 0.5);
@@ -60,6 +62,7 @@ export function playPay(start: World, years: number, c: Constants): Omit<PayRun,
   const earn: Record<string, { pay: number; weeks: number; nights: number; available: number }> = {};
   const opening = guaranteesOf(start);
   let endY1: Record<string, number> = {};
+  const renew = { accepted: 0, countered: 0, refused: 0, let_go: 0 };
   for (let i = 0; i < weeks && w.status === 'running'; i++) {
     const roster = new Set(w.promotion!.roster);
     const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
@@ -80,6 +83,7 @@ export function playPay(start: World, years: number, c: Constants): Omit<PayRun,
       if (e.account === 'refusal_payoff' && year === 0) refusalY1 -= e.amount;
     }
     if (year === 0) for (const id of roster) { const x = (earn[id] ??= { pay: 0, weeks: 0, nights: 0, available: 0 }); x.weeks++; x.available += nightsThisWeek; }
+    for (const e of r.events) if (e.type === 'deal') { const how = (e.payload as { how?: keyof typeof renew }).how; if (how && how in renew) renew[how]++; }
     for (const s of r.world.history.at(-1)?.shows ?? []) if (s.kind === 'loop') (loopGates[year] ??= []).push(s.gate / 100);
     if (i < 12) { revenue12 += rev; pay12 += pay; }
     if (year === 0) { revenueY1 += rev; payY1 += pay; }
@@ -106,6 +110,7 @@ export function playPay(start: World, years: number, c: Constants): Omit<PayRun,
     closingCash: dollars(w.promotion?.cash ?? 0), prestige: Math.round(w.promotion?.prestige ?? 0),
     gMedianEndY1: Object.keys(endY1).length ? median(Object.values(endY1)) : 0, gMedianEnd: Object.keys(end).length ? median(Object.values(end)) : 0,
     gFixedY1: fixed.length ? median(fixed.map((id) => endY1[id]!)) : 0, gFixedEnd: fixed.length ? median(fixed.map((id) => end[id]!)) : 0, fixedCount: fixed.length,
+    renewAccepted: renew.accepted, renewCountered: renew.countered, renewRefused: renew.refused, renewLetGo: renew.let_go,
   };
 }
 
@@ -130,7 +135,7 @@ export function renderPayReport(runs: readonly PayRun[], seeds: readonly number[
   const sum = (rs: readonly PayRun[], k: keyof PayRun) => rs.reduce((a, r) => a + (r[k] as number), 0);
   const lines: string[] = [];
   lines.push(`# Salary plan: paired harness (D156, D157)`, '');
-  lines.push(`Engine ${ENGINE_VERSION}. Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}), ${years} year${years === 1 ? '' : 's'} each, the AI office playing. Each seed is played four ways: the stock world and the sandbox's Booker's draft (with its vacant championship), each under the legacy economy and under economy 1 (personal deals; renewals at worth until step 2). Money in dollars; operating revenue is the gate plus concessions.`, '');
+  lines.push(`Engine ${ENGINE_VERSION}. Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}), ${years} year${years === 1 ? '' : 's'} each, the AI office playing. Each seed is played four ways: the stock world and the sandbox's Booker's draft (with its vacant championship), each under the legacy economy and under economy 1 (personal deals, renewed by the AI owner's policy: accept, counter or let go). Money in dollars; operating revenue is the gate plus concessions.`, '');
   const gates: Array<[string, string, string, boolean | null]> = [];
   lines.push('## Opening cost', '', '| World | Weeks | Legacy pay | Economy 1 pay | Change | Seeds within ±5% |', '|---|---|---|---|---|---|');
   for (const world of ['stock', 'sandbox'] as const) {
@@ -173,8 +178,14 @@ export function renderPayReport(runs: readonly PayRun[], seeds: readonly number[
       lines.push(`| ${world} | ${economy === 'deals' ? 'economy 1' : 'legacy'} | ${rs.filter((r) => r.folded).length} of ${rs.length} | ${fmt(median(alive.map((r) => r.closingCash)))} | ${pct(sum(alive, 'payLast') / sum(alive, 'revenueLast'))} | ${fmt(median(alive.map((r) => r.loopGateY1)))} → ${fmt(median(alive.map((r) => r.loopGateLast)))} | ${economy === 'deals' ? `${fmt(median(alive.map((r) => r.gMedianEndY1)))} → ${fmt(median(alive.map((r) => r.gMedianEnd)))}` : '—'} | ${economy === 'deals' ? `${fmt(median(alive.filter((r) => r.fixedCount).map((r) => r.gFixedY1)))} → ${fmt(median(alive.filter((r) => r.fixedCount).map((r) => r.gFixedEnd)))}` : '—'} |`);
     }
     const grew = of('stock', 'deals').concat(of('sandbox', 'deals')).filter((r) => !r.folded && r.loopGateLast >= 1.1 * r.loopGateY1);
-    lines.push('', `Runs whose loop gate grew at least 10% from year one to year ${years}: ${grew.length}. Their median guarantee (same wrestlers) went from ${fmt(median(grew.map((r) => r.gFixedY1)))} to ${fmt(median(grew.map((r) => r.gFixedEnd)))}. The growth gate (≥ 1.5× where gates grew) is step 3's; renewals here are at worth, with no owner decision yet.`, '');
+    lines.push('', `Runs whose loop gate grew at least 10% from year one to year ${years}: ${grew.length}. Their median guarantee (same wrestlers) went from ${fmt(median(grew.map((r) => r.gFixedY1)))} to ${fmt(median(grew.map((r) => r.gFixedEnd)))}. The growth gate (≥ 1.5× where gates grew) is step 3's.`, '');
   }
+  lines.push('## Renewals (economy 1, the AI owner)', '', '| World | Accepted at the ask | Countered, taken | Countered, refused | Let go | Refused or let go, share |', '|---|---|---|---|---|---|');
+  for (const world of ['stock', 'sandbox'] as const) {
+    const rs = of(world, 'deals'), a = sum(rs, 'renewAccepted'), ct = sum(rs, 'renewCountered'), rf = sum(rs, 'renewRefused'), lg = sum(rs, 'renewLetGo'), all = a + ct + rf + lg;
+    lines.push(`| ${world} | ${fmt(a)} | ${fmt(ct)} | ${fmt(rf)} | ${fmt(lg)} | ${all ? pct((rf + lg) / all) : '—'} |`);
+  }
+  lines.push('');
   lines.push('## Gates', '', '| Gate | Target | Result | |', '|---|---|---|---|');
   for (const [name, target, result, ok] of gates) lines.push(`| ${name} | ${target} | ${result} | ${ok === null ? 'ℹ️' : ok ? '✅' : '❌'} |`);
   lines.push('');
@@ -186,7 +197,7 @@ export function runPayHarness(seeds: readonly number[], years: number, out: stri
   const dir = ensureDir(out);
   const cols = ['seed', 'world', 'economy', 'archetype', 'weeks', 'folded', 'foldWeek', 'revenue12', 'pay12', 'revenueY1', 'payY1', 'refusalY1', 'guaranteeY1', 'payoffY1', 'closingCashY1', 'lowestCashY1', 'prestigeY1',
     'cohort', 'cohortMedian', 'cohortTop', 'topOverMedian', 'gMin', 'gMedian', 'gMax', 'gTotal', 'revenueLast', 'payLast', 'loopGateY1', 'loopGateLast', 'closingCash', 'prestige',
-    'gMedianEndY1', 'gMedianEnd', 'gFixedY1', 'gFixedEnd', 'fixedCount'] as const;
+    'gMedianEndY1', 'gMedianEnd', 'gFixedY1', 'gFixedEnd', 'fixedCount', 'renewAccepted', 'renewCountered', 'renewRefused', 'renewLetGo'] as const;
   const csv = new CsvWriter(dir, 'pay.csv', [...cols], `pay harness: one row per run; engine ${ENGINE_VERSION}`);
   const runs: PayRun[] = [];
   for (const seed of seeds) for (const r of paySeed(seed, years, c)) { runs.push(r); csv.row(r as unknown as Record<string, unknown>); }

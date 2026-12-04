@@ -138,6 +138,8 @@ export interface WrestlerState {
   readonly pendingRetirement: boolean;
   /** Set by the weekly off-map departure roll (spec §9); takes effect at the start of next week. */
   readonly pendingDeparture: boolean;
+  /** He wasn't renewed (D157): he works out this week and leaves at its end. Absent otherwise. */
+  readonly leaving?: 'not_renewed';
   /** Consecutive weeks on neither card (suspension weeks neither count nor reset it), for §9 departures. */
   readonly weeksUnbooked: number;
   readonly careerMatches: number;
@@ -457,6 +459,8 @@ export interface WeekRecord {
   readonly oneTimeIn?: Cents;
   /** Payoffs plus retainer per wrestler this week. */
   readonly pay: Readonly<Record<string, Cents>>;
+  /** In an economy-1 world (D156): the week's guarantees, all included in `pay`; the rest of `pay` is payoffs. */
+  readonly guarantees?: Cents;
 }
 
 // ---- relationships (spec §3) -----------------------------------------------

@@ -4319,6 +4319,59 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
   }
+  // 74. Personal deals (D156, D157; salary step 2), opened with ?pay: Road to December under economy 1 holds one authored
+  // renewal, in week 45. The Office shows the payroll; the renewal comes first in its week, with the deal, the ask, the
+  // change to the payroll, the office's read on a counter and what happens if he goes; a counter typed into the form
+  // survives a reload, the answered counter survives another, the week runs on it, and a rebuild that replays the log
+  // reaches the same roster, deals and cash.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?pay');
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const receipt0 = await page.textContent('#payroll-receipt');
+    await playTo(page, 45);
+    await page.waitForSelector('#renewal', { timeout: 60000 });
+    const steps = await page.textContent('.steps');
+    const panel = { title: await title(page), terms: await page.textContent('#deal-terms'), change: await page.textContent('#deal-change'), read: await page.textContent('#counter-read'), letGo: await page.textContent('#renewal-let-go') };
+    const ask = await page.$eval('#counter-guarantee', (e) => Number(e.max));
+    const offer = Math.max(15, Math.round(ask * 0.85));
+    await page.fill('#counter-guarantee', String(offer));
+    await page.press('#counter-guarantee', 'Tab');
+    await page.waitForFunction((v) => (document.getElementById('renewal-counter')?.textContent ?? '').includes(`$${v.toLocaleString('en-US')} a week`), offer);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#renewal', { timeout: 60000 });
+    const kept = await page.$eval('#counter-guarantee', (e) => Number(e.value));
+    await page.click('#renewal-counter');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const stepsAfter = await page.textContent('.steps');
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const answered = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).answers.renewals ?? {});
+    const [key, ans] = Object.entries(answered)[0] ?? [];
+    const star = key ? key.slice('renewal:'.length).split('/')[0] : null;
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const after = await page.evaluate((id) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const w = s.world.wrestlers[id]; return { deal: w.deal, leaving: w.leaving ?? null, logged: s.log.find((e) => e.week === 45)?.answers.renewals ?? null, state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }) }; }, star);
+    const outcome = after.leaving === 'not_renewed' ? 'refused' : after.deal && after.deal.key === `${star}/${Number(key.split('/')[1]) + 1}` && after.deal.guarantee === offer * 100 ? 'taken' : 'wrong';
+    // A rebuild replays the logged weeks, the counter with them, to the same place.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.waitForSelector('#new-game');
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
+    check(/Payroll · \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+      && /changes the weekly payroll by [+−]\$/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
+      && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
+      && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
+      `personal deals (?pay): the Office's payroll, Road's renewal in week 45 with its terms, read and consequences, a counter kept through two reloads, the week run on it (${outcome}), and a rebuild to the same deals (${JSON.stringify({ receipt0, steps, panel, ask, offer, kept, stepsAfter, answered, outcome, fallbacks: rebuilt.fallbacks, same: rebuilt.state === after.state, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { criticStars, matchLine, nameIn, ownsMail, weekReport } from '../src/report';
 
 const C = loadPinnedConstants();
@@ -17,8 +17,7 @@ function play(world: World, base: SimHooks = DEFAULT_HOOKS, owner?: (p: import('
     if (s.kind === 'done') return s.result;
     if (s.kind !== 'decision') throw new Error(s.message);
     const d = s.decision;
-    a = d.kind === 'owner' ? { ...a, owner: owner ? owner(d.proposal) : d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
-      : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } } : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+    a = d.kind === 'owner' ? { ...a, owner: owner ? owner(d.proposal) : d.proposal } : takeProposal(a, d);
   }
   throw new Error('too many decisions');
 }

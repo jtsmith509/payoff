@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { ROAD, SANDBOX, coverLine, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -234,8 +234,7 @@ function play(world: World): TickResult {
     if (s.kind === 'done') return s.result;
     if (s.kind !== 'decision') throw new Error(s.message);
     const d = s.decision;
-    a = d.kind === 'owner' ? { ...a, owner: d.proposal } : d.kind === 'cards' ? { ...a, cards: d.proposal }
-      : d.kind === 'refusal' ? { ...a, refusals: { ...a.refusals, [d.key]: d.proposal } } : { ...a, recoveries: { ...a.recoveries, [d.key]: d.proposal } };
+    a = takeProposal(a, d);
   }
   throw new Error('too many decisions');
 }

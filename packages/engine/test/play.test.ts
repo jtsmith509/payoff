@@ -23,10 +23,7 @@ function playAccepting(world: World, edit?: (d: Decision, a: WeekAnswers) => Wee
     if (step.kind === 'invalid' || step.kind === 'error') throw new Error(step.message);
     const d = step.decision;
     decisions.push(d);
-    const accept: WeekAnswers = d.kind === 'owner' ? { ...answers, owner: d.proposal }
-      : d.kind === 'cards' ? { ...answers, cards: d.proposal }
-      : d.kind === 'refusal' ? { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } }
-      : { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+    const accept: WeekAnswers = takeProposal(answers, d);
     answers = edit ? edit(d, accept) : accept;
   }
   throw new Error('too many decisions');
@@ -94,7 +91,7 @@ describe('Road to December', () => {
 
 // ---- Codex review of the playable owner (D114) ----
 
-import { bookerRecoveryAdvice, bookerRefusalAdvice, DEFAULT_HOOKS, resolveMatchModel, type SimHooks } from '../src';
+import { bookerRecoveryAdvice, bookerRefusalAdvice, DEFAULT_HOOKS, resolveMatchModel, takeProposal, type SimHooks } from '../src';
 
 /** Answers for every decision but cards, accepting proposals; the cards come from `cards`. */
 function untilCards(world: World, edit: (p: import('../src').WeekCards) => import('../src').WeekCards, base: SimHooks = DEFAULT_HOOKS) {
@@ -103,8 +100,7 @@ function untilCards(world: World, edit: (p: import('../src').WeekCards) => impor
     const s = stepWeek(world, C, answers, base);
     if (s.kind !== 'decision') return s;
     const d = s.decision;
-    answers = d.kind === 'cards' ? { ...answers, cards: edit(d.proposal) } : d.kind === 'owner' ? { ...answers, owner: d.proposal }
-      : d.kind === 'refusal' ? { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } } : { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+    answers = d.kind === 'cards' ? { ...answers, cards: edit(d.proposal) } : takeProposal(answers, d);
   }
   throw new Error('too many decisions');
 }
@@ -162,7 +158,7 @@ describe('a broken finish reaches the owner the next week, and his answer replay
         const again = stepWeek(w41, C, { ...answers, recoveries: { ...answers.recoveries, [d.key]: advice.plan } });
         expect(again.kind === 'invalid').toBe(false);
         answers = { ...answers, recoveries: { ...answers.recoveries, [d.key]: advice.plan } };
-      } else answers = d.kind === 'owner' ? { ...answers, owner: d.proposal } : d.kind === 'cards' ? { ...answers, cards: d.proposal } : { ...answers, refusals: { ...answers.refusals, [d.key]: d.proposal } };
+      } else answers = takeProposal(answers, d);
     }
     expect(forced).toBe(true);
     expect(saw).toBe(true);
