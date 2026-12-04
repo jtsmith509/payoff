@@ -16,6 +16,7 @@ import { billedName } from '../gen/ring';
 import { generateProspect } from '../sim/talent';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
 import type { Attraction } from '../sim/attraction';
+import { channelSix, openTelevision } from '../sim/tv';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -277,6 +278,38 @@ export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { 
   if (world.promotion.title) throw new Error('startFirstChampion: the territory already has a championship');
   if (world.economy) world = squareDeals(world, FIRST_CHAMPION.endWeek);
   return { world, scenario: { id: FIRST_CHAMPION.id, seed: identity.seed, startWeek: FIRST_CHAMPION.startWeek, endWeek: FIRST_CHAMPION.endWeek, startCash: world.promotion!.cash } };
+}
+
+/**
+ * "Wrestling on Channel 6" (D166, docs/TV-PLAN.md): three quarters on Harbor City's circuit from a fresh territory. The
+ * first runs on live gates; Channel 6 offers a pilot late in it (`offerWeek`), broadcasts weekly from `pilotWeek`, writes
+ * at `reviewWeek` and renews or passes at the end of `decideWeek`; renewed, it broadcasts to the end. The scenario ends
+ * with the September big show (`endWeek`). The station's dates are the scenario's; the deal's rules are the engine's.
+ */
+export const CHANNEL_SIX = {
+  id: 'channel-6',
+  title: 'Wrestling on Channel 6',
+  startWeek: 1,
+  offerWeek: 12,
+  pilotWeek: 14,
+  reviewWeek: 20,
+  decideWeek: 26,
+  endWeek: 38,
+  /** The deal's money per broadcast week: the office's production, the station's pilot fee and its fee once renewed. */
+  production: cents(60_000),
+  pilotFee: cents(40_000),
+  fee: cents(90_000),
+} as const;
+
+/** A fresh territory at week 1, its Channel 6 deal on the scenario's dates (taking the pilot is part of the setup). */
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy } = {}): { world: World; scenario: ScenarioState } {
+  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  if (!world.promotion) throw new Error('startChannelSix: no promotion');
+  if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
+  const x = CHANNEL_SIX;
+  const tv = openTelevision({ station: channelSix(world.towns.map((t) => t.id)), offered: x.offerWeek, from: x.pilotWeek, review: x.reviewWeek, decide: x.decideWeek, until: x.endWeek, production: x.production, pilotFee: x.pilotFee, fee: x.fee });
+  world = Object.freeze({ ...world, tv });
+  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash } };
 }
 
 /** The office's proposed commission at the announcement (D168): the Heavyweight Championship, crowned on the next Saturday but one. */

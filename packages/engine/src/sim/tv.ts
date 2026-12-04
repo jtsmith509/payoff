@@ -124,7 +124,7 @@ export interface FrozenTv {
 // ---- magnitudes (first pass; the harness tunes them) ---------------------------------------------------------------
 
 /** A match's appeal in a town, × (1 + this × the sum of its two wrestlers' recognition there). */
-export const RECOGNITION_APPEAL = 0.3;
+export const RECOGNITION_APPEAL = 0.2;
 /** Recognition a featured bout gives each wrestler in it, at full reach and a 4★ match: a share of what's left to 1. */
 export const GAIN_BOUT = 0.22;
 /** Recognition an interview gives at full reach and the best talk. */
@@ -134,9 +134,9 @@ export const FADE = 0.05;
 /** How an episode's effect on a pairing's paid appeal lasts: weight by weeks since it aired (1, 2). */
 export const AFTERGLOW = [1, 0.6] as const;
 /** A clean result on the air spends this share of the pairing's paid appeal (at full reach, the week after). */
-export const SPEND = 0.35;
+export const SPEND = 0.5;
 /** A dirty result on the air spends this share: settled, but with a grievance left. */
-export const SPEND_DIRTY = 0.15;
+export const SPEND_DIRTY = 0.25;
 /** A disqualification, a draw or a no contest on the air builds the pairing's paid appeal by this share. */
 export const BUILD = 0.12;
 /** An interview sells the speaker's next paid matches by up to this share. */
@@ -146,7 +146,7 @@ export const AUDIENCE = { base: 8, perStar: 3, decisive: 2, talk: 6, familiar: 5
 /** How many of the pilot's last episodes the station judges it on. */
 export const JUDGED_EPISODES = 6;
 /** The renewal bar on the station's audience over the judged episodes. */
-export const RENEW_BAR = 19;
+export const RENEW_BAR = 20.5;
 /** Recognition below this is dropped (kept sparse). */
 const FLOOR = 0.005;
 

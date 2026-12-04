@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   AFTERGLOW, BUILD, SPEND_DIRTY, DEFAULT_HOOKS, DecisionRejected, ENGINE_VERSION, FADE, RECOGNITION_APPEAL, RENEW_BAR, RULESET_VERSION, SELL, SPEND, STANDARD_SCENARIO,
-  channelSix, generateWorld, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
+  CHANNEL_SIX, channelSix, generateWorld, startChannelSix, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
   type Episode, type FrozenTv, type SimHooks, type Television, type World,
 } from '../src/index';
 import { cents } from '../src/core/money';
@@ -164,5 +164,17 @@ describe('a world with a deal', () => {
 
   it('runs the same twice', () => {
     expect(worldHash(run(withTv(base, deal(2)), 6).world)).toBe(worldHash(run(withTv(base, deal(2)), 6).world));
+  });
+});
+
+describe('Wrestling on Channel 6', () => {
+  it('starts a fresh territory at week 1 with the deal on the scenario\'s dates', () => {
+    const { world, scenario } = startChannelSix(id(4), c, { economy: { version: 1 } });
+    expect(world.week).toBe(0);
+    expect(scenario).toMatchObject({ id: 'channel-6', startWeek: 1, endWeek: CHANNEL_SIX.endWeek, startCash: world.promotion!.cash });
+    expect(world.tv).toMatchObject({ offered: 12, from: 14, review: 20, decide: 26, until: 38, status: 'pilot', episodes: [], reviews: [] });
+    expect(world.tv!.station.reach).toEqual({ [world.towns[0]!.id]: 1, [world.towns[1]!.id]: 0.55, [world.towns[2]!.id]: 0.3 });
+    expect(CHANNEL_SIX.pilotFee).toBeLessThan(CHANNEL_SIX.production);
+    expect(CHANNEL_SIX.fee).toBeGreaterThanOrEqual(CHANNEL_SIX.production);
   });
 });
