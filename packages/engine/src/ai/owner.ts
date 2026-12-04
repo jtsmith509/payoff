@@ -110,7 +110,8 @@ export function valuePerCost(view: OwnerView): Array<{ id: string; vpc: number }
   const revenue = mean(recent.map((wk) => wk.shows.reduce((x, s) => x + s.gate + s.concessions, 0)));
   const active = view.roster.filter((r) => r.status === 'active');
   const total = active.reduce((x, r) => x + r.starPower + 1, 0);
-  return active.map((r) => {
+  // One leaving at the week's end (D160) still earns this week, but isn't a candidate for release.
+  return active.filter((r) => !r.leaving).map((r) => {
     const value = total > 0 ? (revenue * (r.starPower + 1)) / total : 0;
     const cost = Math.max(1, mean(recent.map((wk) => wk.pay[r.id] ?? 0)));
     return { id: r.id, vpc: value / cost };
@@ -190,14 +191,15 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
   const al = view0.allowance;
   const view: OwnerView = al ? { ...view0, pool: view0.pool.filter((p) => (al.charges[p.id] ?? Infinity) <= al.left) } : view0;
   const forecast = view.cash + 4 * mean(recent.map(recurringNet));
-  const active = view.roster.filter((r) => r.status === 'active');
+  // Next week's roster (D160): a wrestler leaving at the week's end, his deal not renewed, doesn't count toward a floor.
+  const active = view.roster.filter((r) => r.status === 'active' && !r.leaving);
   const losing = mean(recent.map(recurringNet)) < 0;
   const best = (xs: readonly OwnerRosterEntry[]) => [...xs].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0];
   // In a mixed world (D144): a division below DIVISION_DEPTH on the roster is short, thinnest first. When he hires, a
   // short division's best prospect comes first; and he may hire one to restore cover when he can afford it.
   const mixed = view.roster.some((r) => r.division !== undefined);
   const div = (r: OwnerRosterEntry): Division => r.division ?? 'men';
-  const depth = (d: Division) => view.roster.filter((r) => div(r) === d).length;
+  const depth = (d: Division) => view.roster.filter((r) => div(r) === d && !r.leaving).length;
   const short = mixed ? (['men', 'women'] as const).filter((d) => depth(d) < DIVISION_DEPTH).sort((x, y) => depth(x) - depth(y)) : [];
   const shortHire = short.map((d) => best(view.pool.filter((p) => div(p) === d))).find((p) => p !== undefined);
   const bestProspect = () => (shortHire ?? best(view.pool)!);
@@ -248,11 +250,11 @@ export function renewalPolicy(view: OwnerView, s: RenewalSituation, c: Constants
   const div = (r: OwnerRosterEntry): Division => r.division ?? 'men';
   const me = view.roster.find((r) => r.id === s.wrestlerId);
   if (!me) return accept;
-  // The hard limit: can he be spared?
-  const others = active.filter((r) => r.id !== s.wrestlerId);
+  // The hard limit: can he be spared from next week's roster? Those already leaving this week don't count (D160).
+  const others = active.filter((r) => r.id !== s.wrestlerId && !r.leaving);
   const spare = others.length >= Math.max(c.ROSTER_FLOOR, 2 * c.MIN_CARD_MATCHES)
     && legalPairCount(others.map((r) => (mixed ? div(r) : undefined))) >= c.MIN_CARD_MATCHES
-    && (!mixed || view.roster.filter((r) => div(r) === div(me)).length > DIVISION_DEPTH);
+    && (!mixed || view.roster.filter((r) => div(r) === div(me) && !r.leaving).length > DIVISION_DEPTH);
   if (!spare || recent.length < 4) return accept;
   const outflow = mean(recent.map(recurringOutflow));
   const losing = mean(recent.map(recurringNet)) < 0;
