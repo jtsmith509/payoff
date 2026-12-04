@@ -52,7 +52,9 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   /** Each big night's bill as it was advertised (I202), kept as its week commits, oldest first. */
   bills?: ShowBill[];
   /** The scenes already revealed (D167), by event key (`inside:47`): a reload shows them as stills. The latest few only. */
-  revealed?: string[] }
+  revealed?: string[];
+  /** The week turns shown (D167 slice 2), the latest twelve: the program's rotation reads it. */
+  turns?: Array<{ week: number; kind: 'road' | 'program'; who?: string }> }
 
 /** A save as text, as it's stored and exported: a long run's archived weeks packed (D135 S3). */
 export const saveText = (g: Save): string => JSON.stringify(g.reports.some((r) => r.archived) ? { ...g, reports: packReports(g.reports) } : g);
@@ -243,6 +245,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validRunRecord(raw.run) ? { run: raw.run } : {}),
       ...(Array.isArray(raw.bills) && raw.bills.some(validShowBill) ? { bills: (raw.bills as unknown[]).filter(validShowBill) } : {}),
       ...(isArr(raw.revealed) && raw.revealed.every(isStr) && raw.revealed.length ? { revealed: (raw.revealed as string[]).slice(-24) } : {}),
+      ...(isArr(raw.turns) && raw.turns.some(validTurn) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) } : {}),
       ...(dropped.answers || dropped.draft || dropped.build || dropped.edit ? { dropped } : {}),
     } as Save & { dropped?: Dropped };
   } catch (e) {
@@ -250,6 +253,8 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
   }
 }
 
+/** One logged week turn (D167 slice 2). */
+export const validTurn = (x: unknown): x is NonNullable<Save['turns']>[number] => isObj(x) && isInt(x.week) && (x.kind === 'road' || x.kind === 'program') && (x.who === undefined || isStr(x.who));
 /** A sandbox draft's shape (D135 S2). Whether its pool still matches is checked when the run is rebuilt. */
 const validDrafted = (x: unknown): x is Drafted => isObj(x) && isArr(x.picks) && x.picks.every(isStr) && isInt(x.poolVersion) && isStr(x.fingerprint) && (x.title === undefined || x.title === true);
 const validLog = (x: unknown): boolean => isArr(x) && x.every((e) => isObj(e) && isNum(e.week) && isObj(e.answers));

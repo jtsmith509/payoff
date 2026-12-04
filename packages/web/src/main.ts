@@ -21,8 +21,8 @@ import { ideaReason, jobTitle, type IdeaLevel } from './ideas';
 import { directory, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport } from './report';
 import type { Weekday } from '@payoff/engine';
 import { dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
-import { admission, billChanges, billFromReport, billOf, type BillBout, type BillSource, type ShowBill } from './bill';
-import { checkBuild, checkSave, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { admission, billChanges, billFromReport, billOf, type BillBout, type BillSource, type ShowBill, venueOf } from './bill';
+import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -30,7 +30,7 @@ import { runWeek, sampleStars, startRun, validRunRecord, type RunRecord } from '
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
-import { arenaInsideSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
+import { arenaInsideSvg, roadSceneSvg, classicPosterSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
 /**
@@ -915,8 +915,9 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const sigs = (x: unknown): Record<string, string> => (rawFilled?.week === thisWeek && x && typeof x === 'object' ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter((e): e is [string, string] => typeof e[1] === 'string')) : {});
     const filledBouts = sigs(rawFilled?.bouts), ownedBouts = sigs((rawFilled as { owned?: unknown } | undefined)?.owned);
     const filled = Object.keys(filledBouts).length || Object.keys(ownedBouts).length ? { filled: { week: thisWeek, bouts: filledBouts, ...(Object.keys(ownedBouts).length ? { owned: ownedBouts } : {}) } } : {};
+    const turnsLog = Array.isArray(raw.turns) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) as NonNullable<Save['turns']> } : {};
     const reveals = Array.isArray(raw.revealed) ? { revealed: (raw.revealed as unknown[]).filter((x): x is string => typeof x === 'string').slice(-REVEALS_KEPT) } : {};
-    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
+    const out: Save & { dropped?: Dropped } = { ...game, ...seen, ...due, ...reveals, ...turnsLog, answers, answersWeek: thisWeek, ...draft, ...build, ...mine, ...filled, ...(built.damaged || editDamaged ? { dropped: { answers: false, draft: false, keptAnswers: kept > 0, ...(built.damaged ? { build: true } : {}), ...(editDamaged ? { edit: true } : {}) } } : {}), rebuilt: { from: String(raw.engine ?? 'an older version'), fallbacks, ...(kept ? { kept } : {}), ...(reentry.length ? { reentry: [...new Set(reentry)] } : {}) } };
     return out;
   } catch (e) {
     return `it was made on an older version and couldn't be rebuilt (${e instanceof Error ? e.message : String(e)})`;
@@ -1266,6 +1267,7 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   }
   game.answers = a;
   recap = { rows, stop };
+  if (rows.length && screen !== 'end' && !dueReview()) { turnFor = { week: game.world.week + 1, kind: 'road' }; game.turns = [...(game.turns ?? []).filter((t) => t.week !== turnFor!.week), { week: turnFor.week, kind: 'road' as const }].slice(-12); }
   afterChange();
   save();
   render();
@@ -2108,10 +2110,119 @@ function playScreen(): HTMLElement[] {
       // The week's results screen (D140) comes before the next week's desk, and before the year's review.
       : last && (resultsOpen || game!.resultsDue === last.week) ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, resultsScreen(last)))
       : dueReview() ? h('div', { class: 'layout', 'data-view': 'week' }, h('main', {}, reviewPanel(dueReview()!))) : h('div', { class: 'layout', 'data-view': 'week' },
-      h('main', {}, !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
+      h('main', {}, weekTurn(), !introDismissed && !game!.reports.length ? introPanel() : null, recap ? recapPanel(recap) : null,
         // While the first-week guide shows how it went, the full review stays on the desk; otherwise one line (D140).
         last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : lastWeekLine(last)) : null, desk(), goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
+}
+
+// ---- the week turn (D167 slice 2) -------------------------------------------------------------------------------------
+
+/** What the week turn showed: the road to the week's first stop, or a page from the program about one wrestler. */
+interface TurnEntry { week: number; kind: 'road' | 'program'; who?: string }
+/** The turn on screen: set by Continue and Play ahead, shown at the top of the Office until its decisions are made. */
+let turnFor: (TurnEntry & { line?: string }) | null = null;
+/** How many weeks back a program page keeps its wrestler from coming round again, and how often a page may appear. */
+const PROGRAM_REPEAT = 6, PROGRAM_GAP = 2;
+
+/** A wrestler's bouts and wins on this run's cards, from the reports (bouts with IDs only). */
+function cardRecord(id: string): { bouts: number; wins: number } {
+  let bouts = 0, wins = 0;
+  for (const r of game!.reports) for (const n of r.nights) for (const m of n.matches) {
+    if (!m.ids || !m.ids.includes(id)) continue;
+    bouts++;
+    if (m.winner !== null && m.winner === (m.ids[0] === id ? m.a : m.b)) wins++;
+  }
+  return { bouts, wins };
+}
+/**
+ * The program's subject after week `r` (D167 slice 2): a wrestler worth thinking about next week, from facts in the save
+ * only, in this order: a new champion, the winner of a blowoff, a first appearance on the cards, the week's best match
+ * (3½★ or better from the critic). Anyone the program covered in the last few weeks, or no longer active, is passed over.
+ */
+function programSubject(r: WeekReport, skip: ReadonlySet<string>): { id: string; line: string } | null {
+  const g = game!;
+  const ok = (id: string | null): id is string => !!id && !skip.has(id) && g.world.wrestlers[id]?.status === 'active';
+  const at = (n: WeekReport['nights'][number]) => `${n.town}, ${nightLabel(r.week, n.day as Weekday)}`;
+  const winnerOf = (m: WeekReport['nights'][number]['matches'][number]) => (!m.ids || m.winner === null ? null : m.winner === m.a ? m.ids[0] : m.winner === m.b ? m.ids[1] : null);
+  // a new champion
+  if (r.champ?.kind === 'new' && r.champ.name) {
+    const id = idByName(r.champ.name);
+    if (ok(id)) return { id, line: `Won the ${r.champ.title} last week.` };
+  }
+  // a blowoff's winner
+  for (const n of [...r.nights].reverse()) for (const m of n.matches) {
+    if (!m.blowoff) continue;
+    const id = winnerOf(m);
+    if (ok(id)) return { id, line: `Won the blowoff against ${m.winner === m.a ? m.b : m.a} in ${at(n)}, ending their feud.` };
+  }
+  // a first appearance on this run's cards (after the first week)
+  if (g.reports.length > 1) {
+    const before = new Set(g.reports.filter((x) => x.week < r.week).flatMap((x) => x.nights.flatMap((n) => n.matches.flatMap((m) => m.ids ?? []))));
+    if (before.size) for (const n of r.nights) for (const m of n.matches) for (const id of m.ids ?? []) {
+      if (before.has(id) || !ok(id)) continue;
+      return { id, line: n.kind !== 'loop' && n.town === homeTown() ? `First ${homeTown()} appearance last week: ${at(n)}.` : `First appearance on our cards last week: ${at(n)}.` };
+    }
+  }
+  // the week's best match
+  const best = r.nights.flatMap((n) => n.matches.map((m) => ({ n, m }))).filter((x) => x.m.critic !== null && x.m.critic >= 3.5).sort((a, b) => b.m.critic! - a.m.critic!)[0];
+  if (best) {
+    const id = winnerOf(best.m) ?? best.m.ids?.[0] ?? null;
+    if (ok(id)) return { id, line: `Had the week's best match: ${starText(q4(best.m.critic!))} by our critic against ${nameOf(id) === best.m.a ? best.m.b : best.m.a}, ${at(best.n)}.` };
+  }
+  return null;
+}
+/**
+ * Pick the turn into the coming week and log it in the save: a page from the program when there's a subject and no page
+ * in the last two weeks, otherwise the road. The log keeps the latest twelve.
+ */
+function pickTurn(): void {
+  const g = game!, week = g.world.week + 1, r = g.reports.at(-1);
+  const log = g.turns ?? [];
+  const recent = new Set(log.filter((t) => t.week > week - PROGRAM_REPEAT && t.who).map((t) => t.who!));
+  const lastPage = log.filter((t) => t.kind === 'program').at(-1);
+  const sub = r && (!lastPage || lastPage.week <= week - PROGRAM_GAP - 1) ? programSubject(r, recent) : null;
+  const entry: TurnEntry = sub ? { week, kind: 'program', who: sub.id } : { week, kind: 'road' };
+  g.turns = [...log.filter((t) => t.week !== week), entry].slice(-12);
+  turnFor = { ...entry, ...(sub ? { line: sub.line } : {}) };
+}
+/** The week's first stop, for the road sign and its caption. */
+function firstStop(week: number): { day: Weekday; town: string; venue: string; rest: string[]; big: { day: Weekday; town: string } | null } | null {
+  const g = game!, nights = weekNights(calendarWeek(week));
+  const town = (i: number) => g.world.towns[i];
+  const first = nights[0], t0 = first ? town(first.townIndex) : undefined;
+  if (!first || !t0) return null;
+  const bigN = nights.find((n) => n.card === 'big'), bt = bigN ? town(bigN.townIndex) : undefined;
+  return { day: first.day as Weekday, town: t0.name, venue: venueOf(t0.id, t0.name).name, rest: nights.slice(1).filter((n) => n.card === 'loop').map((n) => town(n.townIndex)?.name ?? ''),
+    big: bigN && bt ? { day: bigN.day as Weekday, town: bt.name } : null };
+}
+/** The turn at the top of the Office: the road, or the program's page. Skipped by a click or Escape; it never blocks. */
+function weekTurn(): HTMLElement | null {
+  const g = game!, t = turnFor;
+  if (!t || t.week !== g.world.week + 1 || step?.kind !== 'decision' || step.decision.kind !== 'owner') return null;
+  const anim = firstReveal(`turn:${t.week}`) ? ' pv-anim' : '';
+  const wk = `Week ${calendarWeek(t.week).weekOfYear}`;
+  if (t.kind === 'program' && t.who && g.world.wrestlers[t.who]) {
+    const id = t.who, rec = cardRecord(id);
+    return h('aside', { class: `week-turn turn-program${anim}`, id: 'week-turn', 'data-kind': 'program', 'aria-labelledby': 'turn-title', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+      raw(portraitSvg(id, 72, portraitOpts(id), `Portrait of ${nameOf(id)}`), 'tp-face'),
+      h('div', { class: 'tp-copy' },
+        h('p', { class: 'tp-kicker' }, `From the program · ${wk}`),
+        h('h3', { class: 'tp-name', id: 'turn-title' }, nameOf(id)),
+        h('p', { class: 'tp-line' }, t.line ?? ''),
+        h('p', { class: 'note tp-record' }, `On our cards: ${rec.bouts} bout${rec.bouts === 1 ? '' : 's'}, ${rec.wins} win${rec.wins === 1 ? '' : 's'}. `,
+          h('button', { class: 'link', id: 'turn-profile', onclick: () => { dialogFor = { kind: 'wrestler', id, back: 'turn-profile' }; render(); } }, 'Open the file'))));
+  }
+  const stop = firstStop(t.week);
+  if (!stop) return null;
+  const label = `On the road: ${dayName(nightDate(t.week, stop.day))} in ${stop.town}`;
+  const svg = roadSceneSvg({ key: `w${t.week}`, day: dayName(nightDate(t.week, stop.day)), town: stop.town, label, snow: nightDate(t.week, stop.day).getUTCMonth() === 11 });
+  return h('figure', { class: `week-turn turn-road`, id: 'week-turn', 'data-kind': 'road', onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+    raw(svg, `venue-pic${anim}`),
+    h('figcaption', {},
+      h('span', { class: 'label' }, `On the road · ${wk} · ${weekSpan(t.week)}`),
+      h('b', {}, `${nightLabel(t.week, stop.day)}: ${stop.venue}`),
+      h('span', { class: 'note' }, [stop.rest.length ? `Then ${listNames(stop.rest)}` : '', stop.big ? `${stop.rest.length ? '; ' : ''}${dayName(nightDate(t.week, stop.big.day))} in ${stop.big.town}` : ''].join('') + '.')));
 }
 
 // ---- the feud planner (D134 M2, M3) ----------------------------------------------------------------------------------
@@ -2863,7 +2974,7 @@ function applyMotion(): void { document.documentElement.dataset.motion = motionO
 function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
-const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .arena-preview .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
 try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
 /** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
 const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
@@ -6757,6 +6868,7 @@ function continueFromResults(): void {
   delete game.resultsDue;
   resultsOpen = false;
   if (!wasOpen) commitNote(`Results filed. ${weekLabel(game.world.week + 1).replace(/^Year \d+ · /, '')} opens on the office.`, 'owner');
+  if (!wasOpen && !dueReview() && screen !== 'end') pickTurn();
   focusDesk = true;
   save();
   render();
