@@ -325,3 +325,4 @@ A Records section in the Books with This Season and All Time: Best Matches, Bigg
 - **Novelty for repeat attraction dates:** once a world lets attractions come back, test whether a repeat appearance loses its premium (a visitor's tour) or keeps it (a true giant).
 - **Weight-limited championships:** a cruiserweight or light heavyweight belt's limit belongs to the belt's eligibility, not the wrestler's style.
 - **Specialists in other eras and promotions:** the talent mix by scenario is a design choice for each era as it's authored.
+- **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
