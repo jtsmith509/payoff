@@ -3153,7 +3153,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const intro = await page.textContent('#intro');
     check(heads.includes('Look') && heads.includes('Talk') && !heads.includes('Story') && /^\d+$/.test(ring) && kept === 13 && /You drafted 13 wrestlers/.test(intro) && (await saved(page)).drafted.mine === true && errors.length === 0,
       `the draft reads the new game's difficulty (Easy: ${ring}), shows Ring, Talk and Look, keeps its picks when the start can't back up, and credits the player's draft`);
-    // the log keeps the plans in force when they change; a rebuild replays them week by week
+    // the log keeps the plans in force when they change; a rebuild replays them week by week, to the same plans and results
     const roster = (await saved(page)).world.promotion.roster;
     const pinAs = async (who) => {
       await page.evaluate((w) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.plans = [{ id: `clean-win-${w}-30`, kind: 'clean-win', who: [w], until: 30, made: s.world.week + 1 }]; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); }, who);
@@ -3173,7 +3173,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await saved(page);
     const relogged = rebuilt.log.map((e) => (e.plans ? e.plans.map((p) => p.who[0]).join() : '-'));
-    check(logged.join('|') === `${roster[0]}|${roster[1]}` && relogged.join('|') === logged.join('|') && rebuilt.plans.some((p) => p.who[0] === roster[1] && !p.result) && rebuilt.engine !== '0.16.0' && errors.length === 0,
+    check(logged.join('|') === `${roster[0]}|${roster[1]}` && relogged.join('|') === logged.join('|') && rebuilt.plans.some((p) => p.who[0] === roster[1]) && JSON.stringify(rebuilt.plans) === JSON.stringify(before.plans) && rebuilt.engine !== '0.16.0' && errors.length === 0,
       `the log keeps the plans in force when they change, and a rebuild replays them week by week (${logged.join(' → ')})`);
     // without its draft, a sandbox save isn't rebuilt from a guess
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; delete s.drafted; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -3766,7 +3766,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const s = await saved(page);
-    check(!mixed && s.drafted.poolVersion === 2 && s.world.divisions === undefined && errors.length === 0, `without the flag the sandbox drafts recipe 2, as before (${s.drafted.poolVersion})`);
+    check(!mixed && s.drafted.poolVersion === 4 && s.world.divisions === undefined && errors.length === 0, `without the flag the sandbox drafts the men's recipe, 4 since the specialists (${s.drafted.poolVersion})`);
     await ctx.close();
   }
 
