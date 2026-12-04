@@ -4505,6 +4505,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const night = await page.evaluate(() => [...document.querySelectorAll('#file-dialog details.night[open]')].map((d) => d.id));
     const close = (await page.textContent('#dialog-close')).trim();
     await page.click('#dialog-close');
+    await page.waitForFunction(() => /^books-week-/.test(document.activeElement?.id ?? ''), null, { timeout: 3000 }).catch(() => {});
     const returned = await page.evaluate(() => document.activeElement?.id);
     // The Roster's headers.
     await page.click('#tab-roster');
@@ -4525,7 +4526,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && night.includes(`past-${cell.week}-${cell.day}`) && close === 'Back to the Books' && returned === `books-week-${cell.week}`
       && ['Ring', 'Talk', 'Look', 'Star Power'].every((w) => heads.includes(w)) && named.includes('Sort by Ring') && named.includes('Sort by Star Power')
       && (scene.size === 'strip' || (scene.size === 'tall' && scene.champ)) && errors.length === 0,
-      `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, cell, night, close, returned, heads, scene })})`);
+      `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, kind43: office43.kind, cards43: cards43.slice(0, 80), builder, cell, night, close, returned, heads, scene })})`);
   }
   await browser.close();
   server.close();

@@ -2240,7 +2240,7 @@ function nightScene(r: WeekReport): HTMLElement | null {
   const svg = harborVenueSvg({ key: `w${r.week}`, state, fill: big.attendance / big.capacity, width: VENUE_W, ...marqueeLines(main?.a, main?.b),
     label: `The ${big.town} arena on the night: ${what.toLowerCase()}, ${big.attendance.toLocaleString('en-US')} of ${big.capacity.toLocaleString('en-US')}` });
   return h('figure', { class: `night-scene ns-${state}${tall ? '' : ' ns-strip'}`, id: 'night-scene', 'data-state': state, 'data-size': tall ? 'tall' : 'strip' },
-    raw(svg, `venue-pic${tall && firstReveal(`night:${r.week}`) ? ' pv-anim' : ''}`),
+    raw(svg, `venue-pic${firstReveal(`night:${r.week}`) ? ' pv-anim' : ''}`),
     h('figcaption', { class: 'ns-stats' },
       h('span', { class: 'label' }, title),
       h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),
