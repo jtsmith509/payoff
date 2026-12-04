@@ -3624,7 +3624,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
     await page.click('#continue');
     await page.waitForSelector('#results-screen', { timeout: 60000 });
-    const takeaway = /The price is yours to weigh/.test(await page.textContent('#results-screen'));
+    const takeaway = /ran under a third full at \$[\d.]+\./.test(await page.textContent('#results-screen'));
     const links = (await page.$$('#results-screen button.link:text-is("Ticket price")')).length;
     const onward = await page.textContent('#results-continue');
     await page.click('#results-continue');
