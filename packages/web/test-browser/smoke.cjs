@@ -4338,12 +4338,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ask = await page.$eval('#counter-guarantee', (e) => Number(e.max));
     const offer = Math.max(15, Math.round(ask * 0.85));
     await page.fill('#counter-guarantee', String(offer));
-    await page.press('#counter-guarantee', 'Tab');
+    // Typing alone updates the offer button, with no blur (salary review P2).
     await page.waitForFunction((v) => (document.getElementById('renewal-counter')?.textContent ?? '').includes(`$${v.toLocaleString('en-US')} a week`), offer);
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#renewal', { timeout: 60000 });
     const kept = await page.$eval('#counter-guarantee', (e) => Number(e.value));
+    // One tap: with the cursor still in the field, a single click on the offer sends it (salary review P2).
+    await page.fill('#counter-guarantee', String(offer));
     await page.click('#renewal-counter');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const stepsAfter = await page.textContent('.steps');

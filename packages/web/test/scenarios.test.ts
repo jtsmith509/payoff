@@ -6,8 +6,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, draftFingerprint, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { ROAD, SANDBOX, coverLine, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { ENGINE_VERSION, RULESET_VERSION, createDraftWorld, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { ROAD, SANDBOX, coverLine, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -238,3 +238,21 @@ function play(world: World): TickResult {
   }
   throw new Error('too many decisions');
 }
+
+describe('the draft\'s opening payroll (salary review P2)', () => {
+  it('each pick\'s guarantee is the deal the drafted world opens with, whoever else is picked', () => {
+    const pool = generateDraftPool(runIdentity(4, C), C);
+    const pay = draftOpeningPay(pool, C, { version: 1 });
+    const booker = officeDraft(pool, 'booker');
+    // Another legal roster: the booker's, its dearest pick swapped for the cheapest candidate he passed on.
+    const charge = (id: string) => pool.candidates.find((c) => c.id === id)!.charge;
+    const dearest = [...booker].sort((a, b) => charge(b) - charge(a))[0]!;
+    const cheapest = pool.candidates.filter((c) => !booker.includes(c.id)).sort((a, b) => a.charge - b.charge)[0]!.id;
+    const other = [...booker.filter((id) => id !== dearest), cheapest].sort();
+    for (const picks of [booker, other]) {
+      const world = createDraftWorld(pool, picks, C, { economy: { version: 1 } });
+      for (const id of picks) expect(pay[id], id).toBe(world.wrestlers[id]!.deal!.guarantee);
+    }
+    expect(draftOpeningPay(pool, C, { version: 1 })).toBe(pay);
+  });
+});
