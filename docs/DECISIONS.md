@@ -442,6 +442,15 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D159. Decision flow: from recommendation to result** (the designer, 2026-12-04, after a playtest review of the live build; the plan is `docs/FLOW-PLAN.md`).
+
+**The problem.** Booking one main event, delegating the rest, changing a finish when a wrestler refuses and reading Saturday's paper already plays like a management game. The rough parts are the handoffs: what explains why to make a call and what shows what came of it sit in different places, at different levels of detail. Paying a refuser promised "He does the job as booked" though it works 90% of the time. The finish options put their figures in different places. The owner's calls sat below the paper.
+
+**The designer chose:**
+- *Plan all five of the review's changes; build pass 1 now:* the refusal copy, the finish comparison and the Courier's decision line, one complete sequence. Pass 2 is the Office's one priority, links between files, and the pacing of ordinary and big weeks.
+- *The Office's priority is deadline first:* this week's decision, then a deadline within four weeks, then a warning from last week's results.
+- All of it is page work: no engine rule, save format or simulated result changes, and every level keeps what it reveals.
+
 **D158. Promotion and circuit style** (the designer, 2026-12-04, after a proposal reviewed against `a423bc9`; the plan is `docs/STYLE-PLAN.md`).
 
 **The problem.** Payoff has promotion identity and a working circuit, but almost no style. Harbor City's written booking identity is text only: changing it changed none of 360 simulated shows. Every promotion books and hires by the same game-wide priorities, and every town answers a finish the same way.
@@ -3331,3 +3340,9 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - Growth gate: where the loop gate grew at least 10% over five years (32 runs), the same wrestlers' median guarantee rose 1.76× (target ≥ 1.5×); where it didn't (46 runs), 1.45×.
   - Year one under economy 1 against step 2: stock Prestige 681 (step 2 693, legacy 753); refusal payoffs unchanged at 293.
 - *Left for step 4 and later:* the direct departure multiplier (Left for later in the plan) isn't needed yet; jumps are rare by design and the loyalty pull carries the pressure. The roster-wide median guarantee still falls over five years (67 → 32), as in step 2, because cheap prospects replace leavers.
+
+**I187. Decision flow, pass 1 (D159).** The plan's first pass (`docs/FLOW-PLAN.md`), page only.
+- *Refusals:* paying a refuser no longer promises the booked finish. Easy says he does the job about 90% of the time (`PAYOFF_RESOLVES`) and that otherwise it comes down to one night; Normal and Hard say it usually keeps the booked finish and he can still go off-script.
+- *Finish options:* every option carries the same labelled lines in the same places: Heat (the level after and the change, or "ends the feud"), Star Power (the swing with the chosen winner, or its share before one), Crowd (on Clean too). Options within 0.05 of each other's heat say so, and when all three are, each says "about the same heat as the others". Hard shows Feud and Crowd in words.
+- *The Courier:* the owner's decision lines are on the paper's first screen as Your calls, after the lead and before the money; they no longer repeat below it. A line about a bout carries its match ID and an Open bout link that opens the night and marks the row. The result names its sources: "Critic average 3★ · Booker expected 3–3.75★" (Easy the booker's likeliest figure, Hard no forecast; a substitute's bout gets none). Older reports show their lines without links.
+- *Browser check 76:* Road on Normal: the loop main event in Your calls ahead of the nights, Open bout landing on its row, the payoff's wording, the week-43 refusal first in Your calls after changing the finish, and the finish options' rows at the same heights. Check 29's finish assertion reads the new rows.

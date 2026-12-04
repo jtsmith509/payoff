@@ -1284,7 +1284,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
         `Hard: the three steps show no projections, only the booker's call and his reasons (${[...new Set(whys)].join(' | ').slice(0, 120)})`);
     } else {
-      check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /heat|ends the feud/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /heat \d\.\d\d → \d\.\d\d/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
+      check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat\d\.\d\d \([+−]\d\.\d\d\)|Heatends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
@@ -4407,6 +4407,57 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
       && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
       `pay pressure (?pay): the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it without ?pay (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
+  }
+  // 76. From the choice to the paper (D159, flow pass 1), Road on Normal: the owner's loop main event is on the paper's
+  // first screen as Your calls, before the nights, with the critic and the booker named apart and Open bout landing on
+  // its row; paying Calder's week-43 refusal says it usually works, not always; changing the finish puts the refusal
+  // first in Your calls; the finish options carry the same labelled lines in the same places.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await lineup(page);
+    const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
+    const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
+    await page.selectOption('#' + win, other);
+    await runCards(page);
+    await page.waitForSelector('#fp-calls', { timeout: 60000 });
+    const first = await page.evaluate(() => {
+      const calls = document.getElementById('fp-calls'), nights = document.getElementById('fp-nights');
+      return { text: calls.textContent, before: !!nights && !!(calls.compareDocumentPosition(nights) & 4 /* following */), lists: document.querySelectorAll('#decision-lines').length };
+    });
+    await page.click('#fp-calls .open-bout');
+    const landed = await page.evaluate(() => { const row = document.querySelector('tr.flash'); return !!row && !!row.closest('details[open]') && row.getBoundingClientRect().top < window.innerHeight; });
+    for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#refusal-pay', { timeout: 60000 });
+    const pay = await page.textContent('#refusal-pay');
+    await page.click('#refusal-change_finish');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    await page.click('#run-week');
+    await page.waitForSelector('#fp-calls', { timeout: 60000 });
+    const refusal = await page.$$eval('#fp-calls li', (els) => els.map((e) => e.textContent));
+    await ctx.close();
+    // The finish step: Heat, Star Power and Crowd on every option, at the same heights.
+    const b = await fresh(browser);
+    await newRun(b.page);
+    await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await b.page.$('#intro-close')) await b.page.click('#intro-close');
+    await b.page.click('#confirm-owner');
+    await b.page.click('#book-main');
+    await b.page.waitForSelector('#loop-card.builder');
+    await b.page.click('#loop-card button[id^="quick-book-"]');
+    await b.page.waitForSelector('#step-finish .step-opt');
+    const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent), tops: [...e.querySelectorAll('.so-k')].map((k) => Math.round(k.getBoundingClientRect().top)) })));
+    await b.ctx.close();
+    const sameRows = fin.length === 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+\. Critic average [\d.]+★ · Booker expected /.test(first.text) && first.before && first.lists === 1 && landed
+      && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
+      && sameRows && errors.length === 0 && b.errors.length === 0,
+      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, pay, refusal, fin })})`);
   }
   await browser.close();
   server.close();
