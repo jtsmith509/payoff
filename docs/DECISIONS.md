@@ -442,6 +442,37 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D168. The First Champion: founding a championship as a scenario** (the designer, 2026-12-04, after a proposal to make founding a title a short storyline; plan in `docs/CHAMPION-PLAN.md`).
+- *The premise.* A territory that sells tickets but has never crowned a champion. Over three big shows the owner announces a belt, crowns its first champion, and books the first defense. The scenario ends on the first evidence of a championship people care about.
+- *One new state:* a promotion with no title yet. Commissioning the title (its name, the crowning date, how contenders earn their places) is the owner's decision and a public occasion. From then on, the local championship's rules (D138) carry the vacant belt, the crowning, defenses and vacancies. In the sandbox, the opening state is optional.
+- *The first route* is two named contenders, offered as complete pairings with the booker's case for each. Qualifiers (four wrestlers, two bouts, a final) come later. No hidden Prestige gate.
+- *A failed crowning* (a DQ, a draw, a no contest, a finalist backing out) leaves the title vacant. It brings a real choice at the next Office meeting: rebook, substitute or move the date. The Courier reports it, and the finale judges the recovery.
+- *The finale* judges a champion crowned, a credible first defense, and sound finances across the big shows. Its thresholds are calibrated from harness runs with several booking policies.
+- *The unlock is staged with D167's art:* the wall, the belt on the bill and beside the ring, the champion's portrait, and a lineage entry that opens the night's bill and clipping.
+- *Order:* built before Wrestling on Channel 6 (D166). Found a Championship comes to the sandbox afterward.
+
+**D167. Pixel art that shows time passing and decisions landing** (the designer, 2026-12-04, after a proposal to use the pixel scenes for consequences; plan in `docs/ART-PLAN.md`).
+- *Rules for every scene:*
+  - the exact numbers are always beside it, never hidden behind it;
+  - it draws real totals in a stable pattern and claims nothing it didn't track;
+  - it plays once, when the event happens, recorded in the save. A reopened report, a reload or the Show File shows the finished still;
+  - it can be skipped and never blocks play;
+  - one Motion setting, defaulting to the system's reduced-motion preference. With Motion off, the scenes stay as stills.
+- *The first slice:* one fixed interior shot of the Harbor City arena, from the back corner. It's filled from the actual attendance over capacity, in a stable seating order (ringside first, the back rows last). It shows light, strong and sold out, with the biggest reaction kept for a real sellout. It goes on the results screen of Harbor City's Saturdays and the Classic, beside the attendance and the gate. Only the Harbor City arena for now; small-hall silhouettes later.
+- *Then:*
+  - the week turn: a short, skippable scene at the top of the Office, under about a second for an ordinary week. It's the road with the next town on a sign, or, some weeks, a program insert about a wrestler worth watching, built only from save facts, with a show line only for a confirmed bout;
+  - the marquee substitution (with the Show File's Change of Bill) and the title-change photo;
+  - the rest: a feud payoff, an attraction's arrival, the Classic's snow returning with the owner's main event and gate, and television's ON AIR light.
+- *The order of builds from here:*
+  1. the Books ledger (the designer's ledger note, I208);
+  2. the arena interior;
+  3. the week turn;
+  4. the Show File's slice 2 with the marquee substitution;
+  5. the title-change photo;
+  6. The First Champion (D168);
+  7. the Show File's slice 3;
+  8. Wrestling on Channel 6 (D166).
+
 **D166. Local television as a scenario, and the commercial polish order** (the designer, 2026-12-04, after a review of the live build against commercial management sims and a proposal for a local-television scenario; plan in `docs/TV-PLAN.md`).
 
 **The finding.** Payoff looks like a commercial indie sim in its best moments (the marquee, the talent file, the Courier) and like a beta in the transitions between them. The gap shows in the work that repeats: comparing options, knowing what was handed to the booker, and using results for next week's decision.

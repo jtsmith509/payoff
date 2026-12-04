@@ -337,6 +337,14 @@ Local television as a three-quarter scenario: a pilot on one show night, one fea
 
 Keep navigation, hierarchy and booking controls recognizable across eras; change the promotion's public face as the business changes. A television-led era: studio portraits, station cards, taped promos, a broadcast rundown. A cable or national era: livelier show graphics, larger venue profiles, regional comparisons. A modern era: cleaner photography or illustration, event stills, contemporary media. Define the shared interface now; produce each era's art with its scenario.
 
+## 48. Pixel art for consequences and the passage of time (raised 2026-12-04, D167)
+
+The Harbor City arena's interior crowd reveal (light, strong, sold out), then a short week turn (the road, a program insert), then punctuation for the biggest events (a marquee substitution, the title-change photo, a feud payoff, an attraction's arrival, the Classic's return, television's ON AIR light). Every scene plays once, can be skipped, sits beside the exact numbers, and obeys one Motion setting. Planned in `docs/ART-PLAN.md`.
+
+## 49. The First Champion (raised 2026-12-04, D168)
+
+A one-quarter scenario: a territory that has never crowned a champion announces a belt, crowns its first champion, and books the first defense, with a recovery path for a failed crowning. Then Found a Championship in the sandbox. Planned in `docs/CHAMPION-PLAN.md`; built before Wrestling on Channel 6.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
