@@ -1626,6 +1626,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       skyline: !!document.querySelector('#sf-p-cover .sf-d-skyline svg') }));
     check(cTicket.livery && /Lamplight Classic$/.test(cTicket.word) && cProg.livery && cProg.title === 'Souvenir program' && cProg.price === '25¢' && cProg.skyline,
       `the Classic's ticket and souvenir program are in its livery (${JSON.stringify({ cTicket, cProg })})`);
+    await page.click('#sf-ad-tab');
+    const cAd = await page.evaluate(() => ({ classic: !!document.querySelector('.sf-ad-clip.classic'), band: document.querySelector('.sf-ad-band')?.textContent ?? '', cols: document.querySelectorAll('.sf-ad-col').length,
+      skyline: !!document.querySelector('.sf-ad-skyline svg'), date: document.querySelector('#sf-ad-date')?.textContent ?? '' }));
+    check(cAd.classic && /Lamplight Classic$/.test(cAd.band) && cAd.cols === 2 && cAd.skyline && /^Thursday, December 18, 1952$/.test(cAd.date),
+      `the Classic's Courier ad runs two columns wide, its name on a band and the skyline at the foot (${JSON.stringify(cAd)})`);
     await page.click('#sf-poster-tab');
     await page.keyboard.press('Escape');
     await page.waitForSelector('#file-dialog[open]', { state: 'detached' });
@@ -5210,6 +5215,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /^Semi-main event/.test(prog0.items.at(-2)) && prog0.tapes >= 2 * (prog0.items.length - 1) && prog0.corners.length === 2 && prog0.corners.every((c) => c.dl === 'Billed from|Height|Weight|Style' && c.face && /on our cards$/.test(c.rec))
       && /^Next big show/.test(prog0.next) && /thanks its patrons/.test(prog0.back),
       `the proof's ticket is unsold and unnumbered; the program runs from the first bout to the main event across the spread, each man with his tale of the tape and record, the next big show on the back (${JSON.stringify({ ticket0, prog0 })})`);
+    // The Courier ad, as it ran on the Thursday: the night, the hall, the main event, the semi-main and the other bouts counted.
+    await page.click('#sf-ad-tab');
+    const ad0 = await page.evaluate(() => {
+      const q = (x) => document.querySelector(x)?.textContent ?? '';
+      return { date: q('#sf-ad-date'), word: q('.sf-ad-word'), when: q('.sf-ad-when'), where: q('.sf-ad-where'), main: q('#sf-ad-main .sf-ad-names'), semi: q('#sf-ad-semi'), others: q('#sf-ad-others'), foot: q('.sf-ad-foot'),
+        classic: !!document.querySelector('.sf-ad-clip.classic'), snipe: !!document.querySelector('.sf-snipe') };
+    });
+    check(ad0.date === 'Thursday, November 20, 1952' && ad0.word === 'Wrestling' && /^Saturday night · 8:30 P\.M\.$/.test(ad0.when) && /Memorial Hall/.test(ad0.where) && /vs/.test(ad0.main) && / vs /.test(ad0.semi)
+      && new RegExp(`^and ${['two', 'three', 'four', 'five', 'six'][prog0.items.length - 4]} other bouts$`).test(ad0.others) && /Admission \$\d+\.\d\d/.test(ad0.foot) && /box office/.test(ad0.foot) && !ad0.classic && !ad0.snipe,
+      `the Courier ad ran the Thursday before: the night, the hall, the main event, the semi-main and the other bouts counted, admission and the box office (${JSON.stringify(ad0)})`);
     await page.click('#sf-poster-tab');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#file-dialog[open]'));

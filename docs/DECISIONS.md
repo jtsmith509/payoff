@@ -442,6 +442,12 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D171. The Show File's newspaper ad** (the designer, 2026-12-04, the last of backlog 44's printed pieces).
+- *Where:* a fifth printed piece in the Show File, the Courier ad, clipped with the paper's name and date. Not on the results page.
+- *When it ran:* the Thursday of the show's week, after the bill went to the printer at the week's commit, so it carries the bill as advertised.
+- *What it carries:* WRESTLING, the night and bell, the date, the hall, the main event with its billing, the semi-main and "and four other bouts", admission and "Tickets at the box office". Black ink on newsprint.
+- *The Classic:* a bigger ad, two columns wide, its name reverse-printed on a band, the skyline in halftone at the foot.
+
 **D170. The Show File's ticket and folded program** (the designer, 2026-12-04, backlog 44's slice 2).
 - *The program:* the card and the tale of the tape. A cover (the promotion, "Official program", the night, the hall, 10¢); inside, the evening in running order from the first bout, each wrestler with where he's billed from, his height and weight; the main event across the facing page with both faces; on the back, the champion as the program went to press and the next big show's date, with no card promised for it. Every fact comes from the save.
 - *After the night:* the ticket is torn at the perforation; the program stays as printed. Results stay in the clipping and the box office.
@@ -3936,4 +3942,11 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *Also:* the handbill now sits on the folder without the poster's wider sheet behind it.
 - *Tests:* browser check 90 reads the proof's ticket (unsold, unnumbered, general admission, the civil date) and program (its cover and 10¢, the bouts from the first to the main event, a tale of the tape for each man, both corners with their fields, faces and records, the next big show and the thanks), then after the night the torn ticket numbered with the box office's house and the program unchanged. Check 36 reads the Classic's ticket and souvenir program in its livery.
 - *Next in backlog 44:* a newspaper ad.
+
+**I216. The Courier ad (D171, backlog 44).**
+- *What:* the Show File's fifth tab, Courier ad: the paper's name and "Thursday, November 20, 1952" over a ruled display ad in black ink, one column wide: WRESTLING, "Saturday night · 8:30 P.M.", the date, the hall and its street; the main event with its title or stipulation billing and the names around an italic "vs"; the semi-main; "and four other bouts" (or "Supporting bouts to be announced" while only the main event is set); admission and "Tickets at the box office" with the street; the promotion's name at the foot. Before the week runs it's a proof like the rest of the file.
+- *The Classic:* two columns wide: the promotion presents, the event's name reverse-printed on a black band, then the night, the hall and admission on the left and the card on the right, Harbor City's skyline in black halftone at the foot. On a phone the columns stack.
+- *No snipe:* the ad ran before the night, so a change of bill doesn't stamp it, as with the ticket.
+- *Tests:* browser check 90 reads the Saturday ad (the Thursday's date, WRESTLING, the night, the hall, the main event, the semi-main, the other bouts counted, admission and the box office, no snipe); check 36 reads the Classic's (two columns, the band, the skyline, "Thursday, December 18, 1952").
+- *Backlog 44:* the printed pieces are done. Later: the office paperwork around a show (the booking wire, the deal memo, the itinerary and the scrapbook).
 
