@@ -729,7 +729,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await openList(page);
     const offered = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
     const busy = offered.filter((t) => /Grim Spectre/.test(t) || /Mike Zeller/.test(t)).length === 0 && offered.length > 0 ? ['is in the main event'] : [];
-    check(/let the booker finish the card/.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
+    check(/The booker fills \w+ bouts?\./.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
       `the matchups leave out wrestlers already booked; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
     await page.click('#complete-card');
     await page.waitForSelector('#big-card .bout');
