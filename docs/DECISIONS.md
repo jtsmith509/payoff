@@ -3804,3 +3804,22 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
 - *The review and the paper.* The Ready screen says of each main event "you booked it" or "the booker's, approved". The Courier's Your calls says "Your loop main event: …" for a main event the owner booked, and "You approved the booker's loop main event: …" when he approved the cards himself (Run the booker's card, Run now, Review before running). A delegated or played-ahead week has no approval line.
 - *Saves.* `mine.approved` and `filled` are optional; older saves load without them.
 - *Tests:* browser check 94 (the week's two ways; the locked main event's line in the builder and the bar; the review and the paper for a locked main event, an unlocked suggestion, and the booker's card as it stands).
+
+**I207. Results that teach: each rating named, one basis for the comparison, and an explanation that leads to a choice (D166 polish 3).**
+- *The critic's stars against the booker's forecast.* A main event's line on the paper used to read "Critic average 2.25★ · Booker expected about 2.75★", which a new player could take for a straight forecast miss. It now names each rating and sets them on one basis: "The critic gave it 2.25★, the average of four nights. The booker's pre-show range, allowing for how a critic's stars vary, was 2–3.5★ (his best guess 2.75★): within it."
+  - The range is the one the week's review already used (`criticRange`): the booker's 80% range widened by the critic's error, averaged over the nights the bout ran.
+  - The verdict is "within it", "under it" or "over it". Only Easy shows his best guess.
+  - Hard still shows the critic's stars alone.
+- *The review's bouts.* A key under "Bouts against the booker's forecast" says what each figure is. Each row reads "booker's range 2–3★: within" (or under, or over).
+- *A weak crowd.* The takeaway for towns under a third full now says what the office's forecast lets the game stand behind:
+  - If the office saw that crowd coming, "it isn't bad luck: at this price and with this card, that's what the town draws. The price is the lever, or a stronger card there."
+  - If the crowd came in under the forecast, "a worse night than the price and the card called for. One visit isn't a trend". If the town also came in under the forecast on its last visit, the line says instead that the office may be reading the town high at this price.
+  - If the towns were mixed, or on Hard, it says to compare the visits before moving the price.
+  - If the price has changed since the town's last visit, the line gives that visit's price and how full it was.
+  - The takeaway offers Ticket price (when the Office is next, as before) and Compare their visits.
+  - A sold-out town keeps its own takeaway.
+- *The Books open on those towns.*
+  - These links open the Books with a Recent visits panel for the weak towns: Compare their visits, the Office priority for a thin week (relabelled Compare X's visits), the paper's Open the Books, and the results screen's Open the Books.
+  - For each town, the panel shows a line comparing its last visit with the one before (and the fullest of the rest). Below it, a table of up to six visits, newest first, gives the night (which opens it), crowd, how full, the ticket price (gate over crowd), the office's forecast with its verdict, and the main event with its stars.
+  - The panel's heading takes focus. Show every town dismisses it, and opening any file clears it.
+- *Tests:* browser check 95 (at the top price: the takeaway's explanation and links; the stars key and a row's range and verdict; Compare their visits lands focused on the towns; a second week's line compares with the visit before; Show every town). Check 76 reads the new wording on the paper.

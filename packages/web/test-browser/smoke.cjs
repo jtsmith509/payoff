@@ -3624,7 +3624,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
     await page.click('#continue');
     await page.waitForSelector('#results-screen', { timeout: 60000 });
-    const takeaway = /The price is yours to weigh/.test(await page.textContent('#results-screen'));
+    const takeaway = /ran under a third full at \$[\d.]+\./.test(await page.textContent('#results-screen'));
     const links = (await page.$$('#results-screen button.link:text-is("Ticket price")')).length;
     const onward = await page.textContent('#results-continue');
     await page.click('#results-continue');
@@ -4497,7 +4497,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent), tops: [...e.querySelectorAll('.so-k')].map((k) => Math.round(k.getBoundingClientRect().top)) })));
     await b.ctx.close();
     const sameRows = fin.length === 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
-    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+\. Critic average [\d.]+★ · Booker expected /.test(first.text) && first.before && first.lists === 1 && landed
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+\. The critic gave it [\d.]+★, the average of \w+ nights\. The booker's pre-show range, allowing for how a critic's stars vary, was [\d.–]+★( \(his best guess [\d.]+★\))?: (within|under|over) it\./.test(first.text) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
       `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, pay, refusal, fin })})`);
@@ -5391,6 +5391,57 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /on top \(the booker's, approved\)/.test(took.receipt) && /^You approved the booker's loop main event: /.test(took.calls[0] ?? '') && !took.calls.some((t) => /^Your loop main event/.test(t))
       && /^You approved the booker's loop main event: /.test(booker.calls[0] ?? '') && lock.errors + took.errors + booker.errors === 0,
       `the hand-off is the routine week's default, and the paper tells booked from approved (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls }, booker: booker.calls })})`);
+  }
+  // 95. Results that teach (D166 polish 3, I207). At a top ticket price the loop runs thin: the takeaway says why as far as
+  // the office's forecast can tell, and offers the price and the towns' visits; the review names whose stars are whose and
+  // sets them on one basis. Compare their visits opens the Books on those towns, focused, with a row a visit; a second thin
+  // week's Office priority lands there too, with the visit before beside it; Show every town lets them go.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const top = await page.$eval('#price', (s) => s.options[s.options.length - 1].value);
+    await page.selectOption('#price', top);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const take = await page.textContent('#lead-take').catch(() => '');
+    const key = await page.textContent('#review-stars-key').catch(() => '');
+    const rows = await page.$$eval('.review-bouts li', (els) => els.map((e) => e.textContent));
+    const visits = await page.$('#take-visits-lead');
+    if (visits) await visits.click();
+    await page.waitForSelector('#books-visits', { timeout: 10000 }).catch(() => {});
+    const first = {
+      take: take.trim(), key: key.trim(), row: rows.find((t) => /booker's range/.test(t)) ?? null,
+      panel: (await page.textContent('#books-visits').catch(() => '')).slice(0, 300), focus: await page.evaluate(() => document.activeElement?.id),
+      rows: (await page.$$('#books-visits .visits-table tr')).length,
+    };
+    // Back to the week, and a second week at the same price: the Office's priority points at the visits.
+    await page.click('#tab-week');
+    await page.waitForSelector('#results-continue');
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.selectOption('#price', top);
+    // Only the Office's first priority shows: when it is the thin towns, its link compares their visits.
+    const prio = await page.$eval('#office-priority', (e) => ({ kind: e.getAttribute('data-kind'), go: e.querySelector('#priority-go')?.textContent ?? '' })).catch(() => ({ kind: null, go: '' }));
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-screen', { timeout: 60000 });
+    const second = { prio, take: (await page.textContent('#lead-take').catch(() => '')).trim() };
+    if (await page.$('#take-visits-lead')) {
+      await page.click('#take-visits-lead');
+      await page.waitForSelector('#books-visits');
+      second.line = await page.textContent('#books-visits .visits-line');
+      await page.click('#books-visits-all');
+      second.gone = !(await page.$('#books-visits')) && !!(await page.$('#books-summary'));
+    }
+    await ctx.close();
+    check(/ran under a third full at \$[\d.]+\. (The office forecast about that crowd|That's under the office's forecast|Some of that the office foresaw|Compare the town)/.test(first.take)
+      && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
+      && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
+      && /^Recent visits: /.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2
+      && (second.prio.kind !== 'thin' || /^Compare (.+'s|their) visits$/.test(second.prio.go)) && /% full at \$[\d.]+ last time; \d+% at \$[\d.]+ the visit before\./.test(second.line ?? '') && second.gone && errors.length === 0,
+      `a thin crowd's takeaway explains it and opens the towns' visits in the Books; the stars are labelled on one basis (${JSON.stringify({ first, second })})`);
   }
   await browser.close();
   server.close();
