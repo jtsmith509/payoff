@@ -174,15 +174,23 @@ export const ROAD_STALE = 1.5;
  * 1/ROAD_STALE of his worth, short at least as long as the grace period, so his renewal is the scenario's pay question.
  */
 export function authorRoadDeals(world: World): World {
+  return squareDeals(world, ROAD_TO_DECEMBER.endWeek, roadStar(world));
+}
+
+/**
+ * The office squares its contracts before the sale (D160): everyone materially short is re-signed at his worth now,
+ * and every deal that would end by `endWeek` is moved past it, one a week from the week after, by roster order. `star`,
+ * Road's renewal star, is left conspicuously stale with his deal ending in ROAD_RENEWAL_WEEK.
+ */
+export function squareDeals(world: World, endWeek: number, star?: string): World {
   const promo = world.promotion!;
   const t = payrollOf(world.economy!);
   const market = marketOf(world, t), seed = world.identity.seed;
-  const star = roadStar(world);
   const wrestlers = { ...world.wrestlers };
   let k = 0;
   for (const id of [...promo.roster].sort()) {
     const w = world.wrestlers[id]!, deal = w.deal!, ch = world.characters[id]!;
-    const endsWeek = id === star ? ROAD_RENEWAL_WEEK : deal.endsWeek <= ROAD_TO_DECEMBER.endWeek ? ROAD_TO_DECEMBER.endWeek + 1 + k++ : deal.endsWeek;
+    const endsWeek = id === star ? ROAD_RENEWAL_WEEK : deal.endsWeek <= endWeek ? endWeek + 1 + k++ : deal.endsWeek;
     const worth = worthOf(seed, w, ch, market, t).guarantee;
     if (id === star) {
       const guarantee = Math.min(deal.guarantee, Math.max(t.FLOOR * 100, Math.floor(worth / ROAD_STALE / 100) * 100));
@@ -197,7 +205,7 @@ export function authorRoadDeals(world: World): World {
 }
 
 export interface GoalResult {
-  readonly id: 'blowoff' | 'house' | 'cash';
+  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense';
   readonly label: string;
   readonly met: boolean;
   readonly detail: string;
@@ -232,4 +240,74 @@ export function judgeRoadToDecember(scenario: ScenarioState, world: World, tentp
 /** True once the world has played the tentpole week of the scenario's year. */
 export function scenarioOver(scenario: ScenarioState, world: World): boolean {
   return world.status === 'folded' || world.week >= scenario.endWeek || calendarWeek(Math.max(1, world.week)).weekOfYear > scenario.endWeek;
+}
+
+/**
+ * "The First Champion" (D168, docs/CHAMPION-PLAN.md): the player takes over Road to December's territory in April,
+ * before it has ever had a champion, and over three big Saturdays announces the belt (week 17), crowns its first
+ * champion (week 21) and books the first defense (week 25). The territory runs on the real AI until then and never
+ * commissions a belt itself.
+ *
+ * Goals, judged once the third Saturday has run:
+ * - a champion was crowned;
+ * - the third Saturday had a title match with a champion in it (a defense, or a change that delivered) rated
+ *   DEFENSE_STARS or better, before a house of at least HOUSE_SHARE of the building;
+ * - the promotion ends the run with more cash than it had at the takeover.
+ */
+export const FIRST_CHAMPION = {
+  id: 'first-champion',
+  title: 'The First Champion',
+  startWeek: 14,
+  announceWeek: 17,
+  crownWeek: 21,
+  defenseWeek: 25,
+  endWeek: 25,
+  defenseStars: 3,
+  houseShare: 0.85,
+  /** The belt's name as the office proposes it. */
+  name: 'Heavyweight Championship',
+} as const;
+
+/** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy } = {}): { world: World; scenario: ScenarioState } {
+  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+  if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
+  if (world.promotion.title) throw new Error('startFirstChampion: the territory already has a championship');
+  if (world.economy) world = squareDeals(world, FIRST_CHAMPION.endWeek);
+  return { world, scenario: { id: FIRST_CHAMPION.id, seed: identity.seed, startWeek: FIRST_CHAMPION.startWeek, endWeek: FIRST_CHAMPION.endWeek, startCash: world.promotion!.cash } };
+}
+
+/** The office's proposed commission at the announcement (D168): the Heavyweight Championship, crowned on the next Saturday but one. */
+export const firstChampionCommission = (): { name: string; crowning: number } => ({ name: FIRST_CHAMPION.name, crowning: FIRST_CHAMPION.crownWeek });
+
+/**
+ * The First Champion's verdict from the third Saturday's events and the world after it. Before that week has run (or
+ * if the promotion folded), `finished` tells the caller; a fold is a loss.
+ */
+export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const folded = world.status === 'folded' || !world.promotion;
+  const finished = folded || world.week >= scenario.endWeek;
+  const title = world.promotion?.title;
+  const first = title?.lineage[0];
+  const name = (id: string) => world.wrestlers[id]?.ringName ?? world.wrestlers[id]?.name ?? id;
+  const titled = lastWeekEvents.filter((e) => (e.type === 'title_defense' && e.payload.holder != null) || (e.type === 'title_change' && e.payload.from != null));
+  const bout = titled.at(-1);
+  const result = bout ? lastWeekEvents.find((e) => e.type === 'match_result' && e.payload.matchId === bout.payload.matchId && e.day === bout.day) : undefined;
+  const stars = (result?.payload.starsDisplay as number | null | undefined) ?? null;
+  const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+  const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
+  const share = capacity > 0 ? attendance / capacity : 0;
+  const starsOk = stars !== null && stars >= FIRST_CHAMPION.defenseStars, houseOk = capacity > 0 && share >= FIRST_CHAMPION.houseShare;
+  const cash = world.promotion?.cash ?? 0;
+  const goals: GoalResult[] = [
+    { id: 'crowned', label: 'Crown the first champion', met: !!first, detail: first ? `${name(first.holder)} won it in week ${calendarWeek(first.won).weekOfYear}` : title ? `the ${title.name} is still vacant` : 'no championship was commissioned' },
+    {
+      id: 'defense', label: `A title match on the third Saturday rated ${FIRST_CHAMPION.defenseStars}★ or better, before ${Math.round(100 * FIRST_CHAMPION.houseShare)}% of the house`, met: !!bout && starsOk && houseOk,
+      detail: !bout ? 'no champion defended the title on the third Saturday'
+        : `${stars === null ? 'unrated' : `${stars}★`}, ${show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round(100 * share)}%)` : 'the show did not run'}`,
+    },
+    { id: 'cash', label: 'More cash than at the takeover', met: !folded && cash > scenario.startCash, detail: `$${Math.round(cash / 100).toLocaleString('en-US')} vs $${Math.round(scenario.startCash / 100).toLocaleString('en-US')}` },
+  ];
+  return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
 }

@@ -12,6 +12,7 @@
  * Its numbers live here, not in the constants, so runs without a title keep their constants hash.
  */
 import { clamp } from '../core/numeric';
+import { calendarWeek } from './calendar';
 import { divisionOf, type Card, type Championship, type Character, type FinishType, type MatchBooking, type MatchOutcome, type TitleDivision, type TitleReign, type Weekday } from '../model/types';
 
 /** A new title's Prestige. */
@@ -29,6 +30,39 @@ export const DEFAULT_TITLE_ID = 'heavyweight';
 export function newTitle(name: string = DEFAULT_TITLE_NAME, id: string = DEFAULT_TITLE_ID, division: TitleDivision = 'men'): Championship {
   return Object.freeze({ id, name, division, holder: null, prestige: TITLE_PRESTIGE_START, lineage: Object.freeze([]) });
 }
+
+/** The longest name a commissioned title may have. */
+export const TITLE_NAME_MAX = 48;
+
+/**
+ * The owner commissions a promotion's first championship (D168): its name and the big show where it's first contested.
+ * Until that week it's vacant and can't be booked; from then on the ordinary rules carry it (D138).
+ */
+export interface TitleCommission {
+  readonly name: string;
+  /** The absolute week of the crowning show: a big-show week after this one. */
+  readonly crowning: number;
+  /** Who may hold it. Absent: the men's title. */
+  readonly division?: TitleDivision;
+}
+
+/** What's wrong with commissioning `x` in absolute week `week` when the promotion holds `existing` (empty: nothing). */
+export function commissionProblems(x: TitleCommission, week: number, existing: Championship | undefined): string[] {
+  if (existing) return [`the promotion already has the ${existing.name}`];
+  const name = typeof x.name === 'string' ? x.name.trim() : '';
+  if (!name || name.length > TITLE_NAME_MAX) return [`a championship needs a name of 1 to ${TITLE_NAME_MAX} characters`];
+  if (!Number.isSafeInteger(x.crowning) || x.crowning <= week) return [`the crowning must be a big show after week ${week}`];
+  if (!calendarWeek(x.crowning).isBigShowWeek) return [`week ${x.crowning} has no big show to crown a champion at`];
+  if (x.division !== undefined && x.division !== 'men' && x.division !== 'open') return [`no division "${String(x.division)}"`];
+  return [];
+}
+
+/** The commissioned title: vacant, at the starting Prestige, first contested on its crowning night. */
+export const commissionTitle = (x: TitleCommission): Championship =>
+  Object.freeze({ ...newTitle(x.name.trim(), DEFAULT_TITLE_ID, x.division ?? 'men'), crowning: x.crowning });
+
+/** Whether `t` can be put on the line in absolute week `week`: not before its crowning night (D168). */
+export const titleOpen = (t: Pick<Championship, 'crowning'>, week: number): boolean => t.crowning === undefined || week >= t.crowning;
 
 /** A belt's stable ID; a 0.19.0 belt, made before IDs, is the default one. */
 export const titleIdOf = (t: Pick<Championship, 'id'>): string => t.id ?? DEFAULT_TITLE_ID;
@@ -109,13 +143,14 @@ export function vacateTitle(title: Championship, week: number, why: 'retired' | 
 }
 
 /** What's wrong with a card's title matches, given the title as it stands (empty: nothing). */
-export function titleProblems(card: Card, title: Championship | undefined, eligible: (id: string) => boolean = () => true): string[] {
+export function titleProblems(card: Card, title: Championship | undefined, eligible: (id: string) => boolean = () => true, week?: number): string[] {
   const flagged = card.matches.filter((m) => m.title);
   if (!flagged.length) return [];
   if (!title) return [`${flagged[0]!.id}: this promotion has no championship to put on the line`];
   const other = flagged.find((m) => !isTitleBout(m, title));
   if (other) return [`${other.id}: this promotion has no championship "${String(other.title)}"`];
   if (card.kind === 'loop') return [`${flagged[0]!.id}: the championship is defended at a big show, not on the loop`];
+  if (week !== undefined && !titleOpen(title, week)) return [`${flagged[0]!.id}: the ${title.name} is first contested in week ${title.crowning}`];
   if (flagged.length > 1) return [`card ${card.id} puts the championship on the line ${flagged.length} times; one title match a card`];
   const m = flagged[0]!;
   if (title.holder !== null && !m.wrestlers.includes(title.holder)) return [`${m.id}: the champion isn't in this match, so the championship can't be on the line`];

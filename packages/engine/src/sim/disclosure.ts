@@ -32,7 +32,7 @@ export type FactClaim =
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
   | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
-  | 'title_change' | 'title_defense' | 'title_vacated' | 'left_town' | 'returned' | 'deal' | 'jumped';
+  | 'title_change' | 'title_defense' | 'title_vacated' | 'title_commissioned' | 'left_town' | 'returned' | 'deal' | 'jumped';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -158,6 +158,8 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   title_change: (e, p) => [{ claim: 'title_change', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'from', 'to', 'winnerId', 'finish']) }],
   title_defense: (e, p) => [{ claim: 'title_defense', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'titleId', 'title', 'holder', 'challenger', 'winnerId', 'finish']) }],
   title_vacated: (e, p) => [{ claim: 'title_vacated', audience: 'public', inCharacter: false, subjects: e.participants, content: pick(p, ['titleId', 'title', 'holder', 'reason']) }],
+  // The promotion announces its new belt and the night it will be won (D168).
+  title_commissioned: (_e, p) => [{ claim: 'title_commissioned', audience: 'public', inCharacter: false, basis: 'announced', content: pick(p, ['titleId', 'title', 'crowning']) }],
   // Leaving town is the angle itself: the crowd saw him lose, and everyone knows when he's due back (D150).
   left_town: (e, p) => [{ claim: 'left_town', audience: 'public', inCharacter: true, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['matchId', 'winnerId', 'weeks', 'returnWeek']) }],
   returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],

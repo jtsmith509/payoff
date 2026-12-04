@@ -262,6 +262,12 @@ export interface Championship {
   readonly prestige: number;
   /** Every reign, oldest first; while the title is held, the last is the current one (no `ended`). */
   readonly lineage: readonly TitleReign[];
+  /**
+   * The advertised crowning night (D168): the absolute week of the big show where a commissioned belt is first put on
+   * the line. Until then it can't be booked. Absent on a belt a promotion opened with (the sandbox's), which can be
+   * contested at once.
+   */
+  readonly crowning?: number;
 }
 
 /** A title's division. A women's title comes once that division can sustain defenses (D138 build 2). */

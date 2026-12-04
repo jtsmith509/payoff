@@ -121,10 +121,10 @@ describe('the save identity (D135 S1)', () => {
     expect(saveInfo(raw, id('0.18.0', ['0.17.1']), when).status).toBe('ok');
     expect(checkSave(raw, id('0.18.0'))).toMatch(/older version/);
   });
-  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the booker's judgment and the length range changed every run (D165)`, () => {
+  it(`on this build (engine ${ENGINE_VERSION}), a 0.17.1 save rebuilds by replaying its decisions: the booker's judgment and the length range changed every run (D165); 0.29.0's load as they are (D168)`, () => {
     const raw = fixture();
     const live = { engine: ENGINE_VERSION, compatible: COMPATIBLE_ENGINES, constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
-    expect(COMPATIBLE_ENGINES).toEqual([]);
+    expect(COMPATIBLE_ENGINES).not.toContain('0.17.1');
     expect(saveInfo(raw, live, when).status).toBe('rebuild');
     expect(checkSave(raw, live)).toMatch(/older version/);
     // Its engine declared compatible, the constants still differ (LENGTH_RULE): it rebuilds all the same.
