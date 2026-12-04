@@ -5574,6 +5574,54 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Billed Man/.test(sf.poster) && back === 'mc-file' && again === 0 && rec.includes('marquee:47') && errors.length === 0,
       `the marquee substitution: the name changed on the marquee once, skippable, with the Show File's slip, snipe and still, and a still after a reload (${JSON.stringify({ plain, mc, skipped, sf: { ...sf, slip: sf.slip.slice(0, 160) }, back, again, rec })})`);
   }
+  // 99. The title changes hands (D167 slice 3): the new champion's photograph goes up on the office wall on the week's
+  // results, once (Escape skips it), with how the title was won; a reload shows the still and the save records it; the
+  // night's Show File and the Books' lineage carry the same photograph, and the wall's link lands on the lineage.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await runCards(page);
+    await page.waitForSelector('#title-wall', { timeout: 120000 });
+    const wall = await page.evaluate(() => ({
+      anim: !!document.querySelector('#title-wall .tw-new.pv-anim'), name: document.querySelector('#tw-name')?.textContent ?? '', line: document.querySelector('#tw-line')?.textContent ?? '',
+      first: /first photograph/.test(document.querySelector('#title-wall')?.textContent ?? ''), label: document.querySelector('#title-wall .tw-new svg')?.getAttribute('aria-label') ?? '',
+      lines: document.querySelector('#title-lines')?.textContent ?? '' }));
+    await page.keyboard.press('Escape');
+    const skipped = await page.$$eval('#title-wall .pv-anim', (e) => e.length);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#title-wall', { timeout: 60000 });
+    const again = await page.$$eval('#title-wall .pv-anim', (e) => e.length);
+    const rec = (await saved(page)).revealed ?? [];
+    await page.click('#results-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const sf = await page.evaluate(() => ({ text: document.querySelector('#sf-champ')?.textContent ?? '', label: document.querySelector('#sf-champ svg')?.getAttribute('aria-label') ?? '', anim: !!document.querySelector('#sf-champ .pv-anim') }));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(100);
+    await page.click('#tw-lineage');
+    await page.waitForSelector('#lineage-table');
+    const books = await page.evaluate(() => ({ focus: document.activeElement?.id, pics: [...document.querySelectorAll('#lineage-table .lineage-pic > svg')].map((s) => s.getAttribute('aria-label')) }));
+    await ctx.close();
+    const champ = wall.name.replace(/, champion$/, '');
+    check(wall.anim && champ && wall.lines.includes(champ) && /^Won it (Mon|Tues|Wed|Thurs|Fri|Sat)\. \w+\.? \d+ in .+, when it was vacant, clean(, [\d.]+★ official)?\.$/.test(wall.line) && wall.first
+      && wall.label === `Photograph: ${champ}, Heavyweight Championship, from ${wall.line.match(/^Won it (.+?) in /)[1]}` && skipped === 0 && again === 0 && rec.some((k) => /^champ:\d+$/.test(k))
+      && sf.label === wall.label && sf.text.includes(champ) && !sf.anim && books.focus === 'lineage' && books.pics.length === 1 && books.pics[0] === wall.label && errors.length === 0,
+      `the title changes hands: ${champ}'s photograph goes up on the office wall once, skippable, a still after a reload, the same in the Show File and the lineage (${JSON.stringify({ wall: { ...wall, lines: wall.lines.slice(0, 80) }, skipped, again, rec, sf, books })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
