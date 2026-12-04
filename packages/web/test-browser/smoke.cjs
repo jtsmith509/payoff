@@ -4853,13 +4853,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const firstNew = rows.findIndex((r) => r.heat === 'new');
     await page.click('#' + rows.find((r) => r.heat === 'new').id);
     const opp = rows.find((r) => r.heat === 'new').id.slice(7);
+    await page.click('#fb-ask-plan');
+    const hardPlan = await page.textContent('#fb-plan');
     await page.click('#fb-lay-out');
     await page.waitForSelector('#planner-a');
     const form = await page.evaluate(() => ({ a: document.querySelector('#planner-a').value, b: document.querySelector('#planner-b').value }));
-    check(!heads.includes('First match') && heads.includes('Heat') && !/★|\d\.\d\d/.test(text) && fresh0.length > 3 && fresh0.every((n, k) => k === 0 || fresh0[k - 1] < n)
+    check(!heads.includes('First match') && heads.includes('Heat') && !/★|\d\.\d\d/.test(text) && /The booker's plan/.test(hardPlan) && !/★|\d\.\d\d/.test(hardPlan) && fresh0.length > 3 && fresh0.every((n, k) => k === 0 || fresh0[k - 1] < n)
       && rows.slice(0, firstNew).every((r) => r.heat !== 'new') && rows.slice(firstNew).every((r) => r.heat === 'new')
       && form.a === first && form.b === opp && errors.length === 0,
-      `Hard: the comparison has no projected stars and runs by the heat you can see, then by name; Lay it out myself opens the planner on the pair (${JSON.stringify({ heads, rows: rows.map((r) => r.heat).join(','), form })})`);
+      `Hard: the comparison has no projected stars and runs by the heat you can see, then by name; the booker's plan has no numbers; Lay it out myself opens the planner on the pair (${JSON.stringify({ heads, rows: rows.map((r) => r.heat).join(','), form })})`);
+    await ctx.close();
+  }
+
+  // 86. Book a Feud, step 2 (I198): Ask the booker to lay it out shows his plan in the preview: the payoff show with the
+  // most heat going in before it goes stale, the weeks to it, and a show picker; nothing is saved until Accept, which
+  // writes the plan (and its End plan) for the show chosen and opens it in the planner.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 24);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const before = await saved(page);
+    const now = before.world.week + 1;
+    await page.click('#tab-feuds');
+    await page.click('#feud-book');
+    await page.click('#fb-ask');
+    const hot = await page.$$eval('#fb-asked .fb-rec', (rs) => rs.find((r) => /Most crowd interest/.test(r.textContent))?.querySelector('button[id^="fb-rec-pick-"]').id ?? null);
+    await page.click('#' + hot);
+    await page.click('#fb-ask-plan');
+    await page.waitForSelector('#fb-plan');
+    const pair = (await page.textContent('#fb-preview-title')).split(' vs ');
+    const plan = await page.evaluate(() => ({
+      why: document.querySelector('#fb-plan-why').textContent, focus: document.activeElement?.id,
+      weeks: [...document.querySelectorAll('#fb-plan-strip li')].map((li) => ({ end: li.classList.contains('end'), text: li.textContent })),
+      ends: [...document.querySelectorAll('#fb-plan-end option')].map((o) => ({ wk: Number(o.value), text: o.textContent, on: o.selected })),
+    }));
+    const pick = plan.ends.find((o) => o.on);
+    const untouched = await saved(page);
+    check(/where he expects it hottest going in before it goes stale \(heat about \d\.\d\d going in\)/.test(plan.why) && plan.focus === 'fb-plan-title'
+      && pick && /the booker's pick/.test(pick.text) && plan.ends.filter((o) => /the booker's pick/.test(o.text)).length === 1
+      && plan.weeks.length === pick.wk - now + 1 && plan.weeks.at(-1).end && /Blowoff/.test(plan.weeks.at(-1).text) && plan.weeks.slice(0, -1).every((w) => / wins, dirty/.test(w.text) && /★/.test(w.text))
+      && JSON.stringify(untouched.scripts ?? []) === JSON.stringify(before.scripts ?? []) && JSON.stringify(untouched.plans ?? []) === JSON.stringify(before.plans ?? []) && errors.length === 0,
+      `Ask the booker to lay it out: his payoff show and why, the weeks to it, and nothing saved yet (${JSON.stringify({ why: plan.why.slice(0, 120), ends: plan.ends.map((o) => o.text), n: plan.weeks.length })})`);
+    // move the payoff, then accept: the plan is written for the show chosen and opens in the planner
+    const other = plan.ends.find((o) => !o.on);
+    await page.selectOption('#fb-plan-end', String(other.wk));
+    const moved = await page.textContent('#fb-plan-why');
+    const n2 = await page.$$eval('#fb-plan-strip li', (ls) => ls.length);
+    await page.click('#fb-plan-accept');
+    await page.waitForSelector('#plan-strip');
+    await page.waitForFunction((id) => document.activeElement?.id === id, `plan-wk-${now}`, { timeout: 5000 }).catch(() => {});
+    const after = await saved(page);
+    const focus = await page.evaluate(() => document.activeElement?.id);
+    const nm = (id) => after.world.wrestlers[id]?.ringName ?? after.world.characters[id]?.name;
+    const sc = (after.scripts ?? []).find((x) => x.who.map(nm).sort().join('|') === [...pair].sort().join('|'));
+    check(/^You moved the payoff to /.test(moved) && /The booker would end it at /.test(moved) && n2 === other.wk - now + 1
+      && sc && sc.end === other.wk && sc.start === now && (after.plans ?? []).some((x) => x.id === `script-${sc.id}` && x.kind === 'end' && x.until === other.wk)
+      && !(await page.$('#feud-booker')) && focus === `plan-wk-${now}` && errors.length === 0,
+      `Accept writes the booker's plan for the show chosen, with its End plan, and opens it in the planner (${JSON.stringify({ moved: moved.slice(0, 100), end: sc?.end, focus })})`);
     await ctx.close();
   }
 
