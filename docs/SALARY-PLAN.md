@@ -1,6 +1,6 @@
 # Salaries: personal deals, yearly renewals and the market (audit and plan, D156, D157)
 
-**Status (2026-12-04): steps 1–3 built (I183, I185, I186), behind an option: the page starts new games under the legacy economy unless opened with `?pay`. Step 4: the review packet is with Codex (I188).**
+**Status (2026-12-04): built and on by default (D175, I223).** Steps 1–3 are built (I183, I185, I186), Codex's review (step 4, D160) and its fixes are in (I190, I192), and calibration round 2 added raises mid-term (I193). Every new game starts on personal deals; the legacy retainer is a development option, `?legacy`.
 - The audit was measured on `main` at `e431def` and reproduced by Codex at `8abddc9`.
 - The designer's first choices are D156; the choices after Codex's review are D157.
 - Nothing here changes an existing save. The new pay rules belong to an economy version that only new starts write, and a save made before it rebuilds under the old rules (see *Saves and versions*).

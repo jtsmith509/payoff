@@ -44,11 +44,12 @@ const MIXED_DEV = (() => {
   try { return new URLSearchParams(location.search).has('mixed') || localStorage.getItem('payoff-dev') === 'mixed'; } catch { return false; }
 })();
 /**
- * Personal deals (D156, D157; salary step 2) are for development and review until step 3 calibrates and shows them: a
- * new game starts under economy 1 only when the page is opened with `?pay` or the browser holds `payoff-dev = pay`.
+ * Personal deals (D156, D157) are the game's pay rules (D175): every new game starts under economy 1. The legacy flat
+ * retainer stays for development and testing only: a new game starts under it when the page is opened with `?legacy`
+ * or the browser holds `payoff-dev = legacy`. (`?pay`, the old way in, is now the default and changes nothing.)
  */
-const PAY_DEV = (() => {
-  try { return new URLSearchParams(location.search).has('pay') || localStorage.getItem('payoff-dev') === 'pay'; } catch { return false; }
+const LEGACY_DEV = (() => {
+  try { return new URLSearchParams(location.search).has('legacy') || localStorage.getItem('payoff-dev') === 'legacy'; } catch { return false; }
 })();
 /**
  * Road's opening for a new run, for development and review (D164): `?opening=N` or `payoff-opening = N` starts a new
@@ -1058,11 +1059,11 @@ let recordScope: 'season' | 'all' = 'season';
 const thinTowns = (r: WeekReport): string[] => [...new Set(r.nights.filter((n) => n.kind === 'loop' && n.capacity > 0 && n.attendance * 3 < n.capacity).map((n) => n.town))];
 
 /**
- * The pay rules a fresh New Game starts with (D156, D157): personal deals only under `?pay`. A run started from
+ * The pay rules a fresh New Game starts with (D175): personal deals, or the legacy retainer under `?legacy`. A run started from
  * another (Replay, Draft this territory again, Restart from the same draft) inherits that run's rules instead, legacy
  * included, whatever the page was opened with (Codex, D160): `null` is an explicit legacy run, `undefined` a fresh start.
  */
-const NEW_GAME_ECONOMY: Economy | null = PAY_DEV ? { version: 1 } : null;
+const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
 /** A run's own pay rules, as a choice to inherit: its economy, or explicitly legacy. */
 const economyOf = (w: { economy?: Economy } | undefined): Economy | null => w?.economy ?? null;
 

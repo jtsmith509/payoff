@@ -4435,14 +4435,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `${tag}: New Game shows one scene per scenario, title over it in readable contrast, the challenge up front, Start in view and named for where it goes, levels in one row with no visible description (described for screen readers), motion that settles once, and sections that stay open (${JSON.stringify({ road, redraw, sandbox, field, still })})`);
     await ctx.close();
   }
-  // 74. Personal deals (D156, D157; salary step 2), opened with ?pay: Road to December under economy 1 holds one authored
+  // 74. Personal deals (D156, D157; salary step 2), on personal deals (the default since D175): Road to December under economy 1 holds one authored
   // renewal, in week 45. The Office shows the payroll; the renewal comes first in its week, with the deal, the ask, the
   // change to the payroll, the office's read on a counter and what happens if he goes; a counter typed into the form
   // survives a reload, the answered counter survives another, the week runs on it, and a rebuild that replays the log
   // reaches the same roster, deals and cash.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.goto(PAGE + '?pay');
+    await page.goto(PAGE);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const receipt0 = await page.textContent('#payroll-receipt');
@@ -4487,15 +4487,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /changes the weekly payroll by [+−]\$/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
-      `personal deals (?pay): the Office's payroll, Road's renewal in week 45 with its terms, read and consequences, a counter kept through two reloads, the week run on it (${outcome}), and a rebuild to the same deals (${JSON.stringify({ receipt0, steps, panel, ask, offer, kept, stepsAfter, answered, outcome, fallbacks: rebuilt.fallbacks, same: rebuilt.state === after.state, errors })})`);
+      `personal deals: the Office's payroll, Road's renewal in week 45 with its terms, read and consequences, a counter kept through two reloads, the week run on it (${outcome}), and a rebuild to the same deals (${JSON.stringify({ receipt0, steps, panel, ask, offer, kept, stepsAfter, answered, outcome, fallbacks: rebuilt.fallbacks, same: rebuilt.state === after.state, errors })})`);
     await ctx.close();
   }
-  // 75. Pay pressure (D157; salary step 3), opened with ?pay: the Roster shows each deal (guarantee, points, the week it
+  // 75. Pay pressure (D157; salary step 3), on personal deals (the default since D175): the Roster shows each deal (guarantee, points, the week it
   // ends) with his worth read as a range on Normal; the booker's heads-up on Road's week-45 renewal is in the Inbox
-  // weeks ahead of it; the Books carry the payroll for the year so far. A legacy run shows none of it.
+  // weeks ahead of it; the Books carry the payroll for the year so far. A legacy run (?legacy) shows none of it.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.goto(PAGE + '?pay');
+    await page.goto(PAGE);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page.click('#tab-roster');
@@ -4512,9 +4512,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#books-payroll');
     const books = await page.textContent('#payroll-table');
     await ctx.close();
-    // The same run without ?pay: no deal column, no payroll in the Books.
+    // The same run on ?legacy: no deal column, no payroll in the Books.
     const legacy = await fresh(browser);
-    await legacy.page.goto(PAGE);
+    await legacy.page.goto(PAGE + '?legacy');
     await newRun(legacy.page);
     await legacy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     await legacy.page.click('#tab-roster');
@@ -4526,7 +4526,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /deal runs out in week \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
       && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
       && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
-      `pay pressure (?pay): the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it without ?pay (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
+      `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
   }
   // 76. From the choice to the paper (D159, flow pass 1), Road on Normal: the owner's loop main event is on the paper's
   // first screen as Your calls, before the nights, with the critic and the booker named apart and Open bout landing on
@@ -4654,9 +4654,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `pass 2: one Office line (week 43: ${office43.text.trim().slice(0, 80)}), the bar's new names, the shortlist's lined-up rows and the way back, an occupancy cell to its night and back, named Roster headers, and the short strip (${JSON.stringify({ lines40, bar, rows, backTo, kind43: office43.kind, cards43: cards43.slice(0, 80), builder, cell, night, close, returned, heads, scene })})`);
   }
   // 78. A run keeps its own economy (D160, Codex): Replay and Load Game's restart start the same economy the run had,
-  // whatever the page was opened with. Road under ?pay, finished and reopened from Load Game on a page without it, stays on personal deals; a legacy
-  // run replayed on a ?pay page stays legacy; and a legacy save from before decisions were recorded, restarted from
-  // Load Game on a ?pay page, starts legacy.
+  // whatever the page was opened with. Road on personal deals (the default, D175), finished and reopened from Load Game on a ?legacy page, stays on
+  // deals; a legacy run (started on ?legacy) replayed on the default page stays legacy; and a legacy save from before
+  // decisions were recorded, restarted from Load Game on the default page, starts legacy.
   {
     const toFinale = async (page) => {
       for (let k = 0; k < 40 && !(await page.$('#replay')); k++) {
@@ -4683,22 +4683,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { week: Number(await page.textContent('.ticker b')), economy: await economy(page) };
     };
     const { ctx, page, errors } = await fresh(browser);
-    await page.goto(PAGE + '?pay');
+    await page.goto(PAGE);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const payStart = await economy(page);
     await toFinale(page);
-    const payReplay = await replayOn(page, '');
+    const payReplay = await replayOn(page, '?legacy');
     await ctx.close();
     const b = await fresh(browser);
+    await b.page.goto(PAGE + '?legacy');
     await newRun(b.page);
     await b.page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const legacyStart = await economy(b.page);
     await toFinale(b.page);
-    const legacyReplay = await replayOn(b.page, '?pay');
-    // The legacy run again, as a save from before decisions were recorded: Start again with these settings, on ?pay.
+    const legacyReplay = await replayOn(b.page, '');
+    // The legacy run again, as a save from before decisions were recorded: Start again with these settings, on the default page.
     await b.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.15.0'; delete s.log; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
-    await b.page.goto(PAGE + '?pay');
+    await b.page.goto(PAGE);
     await b.page.waitForSelector('#new-game');
     await b.page.click('#load-game');
     await b.page.click('#restart-auto');
@@ -4706,7 +4707,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const restarted = await economy(b.page);
     check(payStart === 1 && payReplay.week === 40 && payReplay.economy === 1 && legacyStart === null && legacyReplay.week === 40 && legacyReplay.economy === null
       && restarted === null && errors.length === 0 && b.errors.length === 0,
-      `a run keeps its own economy: Replay of a ?pay run without ?pay stays on deals, Replay of a legacy run on ?pay stays legacy, and an old legacy save restarted on ?pay starts legacy (${JSON.stringify({ payStart, payReplay, legacyStart, legacyReplay, restarted, errors: [...errors, ...b.errors] })})`);
+      `a run keeps its own economy: Replay of a deals run on ?legacy stays on deals, Replay of a legacy run on the default page stays legacy, and an old legacy save restarted on the default page starts legacy (${JSON.stringify({ payStart, payReplay, legacyStart, legacyReplay, restarted, errors: [...errors, ...b.errors] })})`);
     await b.ctx.close();
   }
 
@@ -4761,8 +4762,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#draft-start', { timeout: 60000 });
       return { cost: await page.textContent('#draft-cost'), note: await page.textContent('#draft-cost + .note'), n: Number(await page.textContent('#draft-count')) };
     };
-    const legacy = await draftCost(PAGE);
-    const pay = await draftCost(PAGE + '?pay');
+    const legacy = await draftCost(PAGE + '?legacy');
+    const pay = await draftCost(PAGE);
     await page.click('#draft-start');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
@@ -4772,7 +4773,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Road to December on deals, in a fresh browser, on a phone.
     const road = await fresh(browser);
     const page2 = road.page;
-    await page2.goto(PAGE + '?pay');
+    await page2.goto(PAGE);
     await newRun(page2);
     await page2.waitForSelector('#confirm-owner', { timeout: 60000 });
     await page2.setViewportSize({ width: 390, height: 844 });
@@ -4799,7 +4800,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // deal is new, the mark gone, and the booker's memo says so. The office proposes no raise of its own.
   {
     const { ctx, page, errors } = await fresh(browser);
-    await page.goto(PAGE + '?pay');
+    await page.goto(PAGE);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');

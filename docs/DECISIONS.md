@@ -442,6 +442,11 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D175. Personal deals by default** (the designer, 2026-12-04, after the salary fixes and calibration round 2; `docs/SALARY-PLAN.md`).
+- *Every New Game starts on personal deals:* Road to December, the sandbox, the First Champion and Channel 6. The economy was built, reviewed and fixed (I183–I193), Road's week-45 renewal and the raise lever were made for it, and the First Champion's and Channel 6's goals were tuned on it.
+- *No player-facing choice of the old pay.* The flat retainer stays for development and testing only, behind `?legacy` (or `payoff-dev = legacy`), the way `?pay` worked before.
+- *Saves keep their rules.* A run keeps the economy it started with through a reload, Replay, a restart or a redraft (D160), so existing legacy runs play on as they were.
+
 **D174. Channel 6 in the sandbox** (TV-PLAN step 5, 2026-12-04).
 - *When it offers:* from week 12, the first week Harbor City (the station's home, where its signal is clearest) has been at least 60% full over the last eight weeks' shows there (at least two of them), with cash for 13 weeks of production. The letter arrives after the week before, so it is read before the Office that answers it. A station that comes back after a no, a pass or a show taken off the air waits at least a year (52 weeks) before it can write again. The terms are the scenario's: $600 a week production, a $400 pilot fee, $900 renewed.
 - *Answering:* the owner accepts or declines at the Office in the letter's week; no answer is a no. Play ahead stops for the letter and never answers it. Accepted, the pilot is the scenario's: the first episode two weeks later, the station's view six weeks in, its decision on the last six episodes at twelve.
