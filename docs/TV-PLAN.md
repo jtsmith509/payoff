@@ -2,7 +2,7 @@
 
 **Status (2026-12-04):** steps 1 (the engine) and 2 (the harness, `docs/TV-REPORT.md`) are done (I217), and steps
 3–4 (the scenario and the page) with the goals and the page as D172 settled them (I218); step 5, the sandbox's offer,
-is done as D174 settled it (I220). Build order was after the commercial polish passes and the Show File's slices 2–3. This plan
+is done as D174 settled it (I220), and Codex's review of it is fixed (I223). Build order was after the commercial polish passes and the Show File's slices 2–3. This plan
 reopens D88, which kept television in the 1950s as background exposure.
 
 **The idea.** You spend a quarter learning how the territory works on live gates. Then a station puts your wrestlers in

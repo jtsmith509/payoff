@@ -5829,7 +5829,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
   // intro, goals and masthead. Play ahead stops after the offer (a letter in the Inbox) and before the first episode;
   // that week, after the cards, the desk has the Channel 6 step with the booker's pick ready. The owner's own pick airs:
-  // the receipt, the rundown and the Books show it. Played on, it stops for each letter and ends after September's big
+  // the receipt, the rundown and the Books show it. Once ten episodes have aired (the oldest archived), a reload and a
+  // forced rebuild keep the Books exactly, the first episode still the owner's pick; the next loop card notes the aired
+  // rematches; the station's letters and the judged table give scores to two decimals (the channel-6 review). Played on, it stops for each letter and ends after September's big
   // show with the station's decision, the house and the money.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -5874,9 +5876,59 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const rundown = await page.$eval('[id$="tv-line"]', (e) => e.textContent).catch(() => '');
     await page.click('#tab-books');
     const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: document.querySelectorAll('#tv-table tr').length }));
-    const stops = [];
+    // A long run's broadcasts survive a reload and a forced rebuild (Codex channel-6 review): once ten episodes have
+    // aired the oldest are archived, and the rebuild replays the owner's own first pick.
+    const tvNow = async () => {
+      await page.click('#tab-books');
+      const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.textContent),
+        mean: document.querySelector('#tv-judged-mean')?.textContent ?? '', need: document.querySelector('#tv-need')?.textContent ?? '', known: document.querySelector('#tv-known')?.textContent ?? '' }));
+      await page.click('#tab-week');
+      return b;
+    };
+    const keep = async (before) => {
+      await page.click('#tab-feuds');
+      const known = await page.$eval('#station-known', (e) => e.textContent).catch(() => '');
+      await page.reload();
+      await continueRun(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const reloaded = await tvNow();
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; s.world.identity.constantsHash = 'older'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+      await page.reload();
+      await page.waitForSelector('#load-game');
+      await page.click('#load-game');
+      await page.click('#load-auto');
+      await page.waitForSelector('#confirm-owner', { timeout: 180000 });
+      const rebuiltNote = /rebuilt on this version/.test(await page.textContent('#app'));
+      const rebuilt = await tvNow();
+      // A week at the cards: the loop card's forecast notes a pairing Channel 6 aired in the last two weeks.
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      const rematch = await page.$eval('#loop-tv', (e) => e.textContent).catch(() => '');
+      for (let k = 0; k < 12; k++) {
+        if (await page.$('#run-week')) { await page.click('#run-week'); break; }
+        if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+        else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+        else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+        await page.waitForSelector('#run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
+      }
+      await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      if (await page.$('#see-results')) await page.click('#see-results');
+      return { before, reloaded, rebuilt, rebuiltNote, known, rematch };
+    };
+    // At each stop, the station's letters and the Books' judged episodes (the pilot's, while it runs).
+    const stops = [], judged = [];
+    let kept = null, review = '';
     await page.click('#tab-week');
-    for (let k = 0; k < 6 && !(await page.$('.verdict')) && (await page.$('#play-ahead')); k++) stops.push(await ahead());
+    for (let k = 0; k < 6 && !(await page.$('.verdict')) && (await page.$('#play-ahead')); k++) {
+      stops.push(await ahead());
+      if (await page.$('.verdict') || !(await page.$('#confirm-owner'))) continue;
+      await page.click('#tab-inbox');
+      review += await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+      const b = await tvNow();
+      if (b.mean) judged.push({ mean: b.mean, need: b.need });
+      if (!kept && b.rows.length >= 11) kept = await keep(b);
+    }
     for (let k = 0; k < 10 && !(await page.$('.verdict')); k++) {
       if (await page.$('#run-week')) await page.click('#run-week');
       else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
@@ -5896,8 +5948,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Air your pick/.test(mine) && /no bout/.test(receipt) && /Channel 6/.test(receipt) && /no bout/.test(rundown) && /Audience/.test(rundown) && !/booker's pick/.test(rundown)
       && /1 episode/.test(books.money) && books.rows === 2
       && stops.some((s) => /letter is in the Inbox/.test(s))
+      && kept && kept.before.rows.length >= 11 && JSON.stringify(kept.reloaded) === JSON.stringify(kept.before) && kept.rebuiltNote && JSON.stringify(kept.rebuilt) === JSON.stringify(kept.before)
+      && /no bout/.test(kept.before.rows.at(-1)) && /talks/.test(kept.before.rows.at(-1)) && /settled it .*% in /.test(kept.rematch) && /Known from television/.test(kept.before.known) && kept.known.length > 0
+      && /After episode \d+ of the pilot/.test(review) && /averaged an audience of \d+\.\d\d.*renew at \d+\.\d\d/.test(review)
+      && judged.length > 0 && judged.every((j) => /^\d+\.\d\d$/.test(j.mean) && /need to average|averag/.test(j.need)) && /an audience of \d+\.\d\d over .* against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
       && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
-      `Wrestling on Channel 6: the offer, the first episode at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk, mine, receipt: receipt.slice(0, 300), rundown, books, stops, end, errors })})`);
+      `Wrestling on Channel 6: the offer, the first episode at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk, mine, receipt: receipt.slice(0, 300), rundown, books, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
   }
   // 102. The review after I218. The Books are dated by their last closed week, and Circuit returns leads with one
   // observation (no list of every town's percentage). Book a Feud says when a pair's feud has just ended ("Restart feud
@@ -5953,7 +6009,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the Books are dated by their last closed week and lead the circuit with one observation; Book a Feud calls a just-ended feud a restart and names the common payoff once; the Show File's selected tab is dark ink on cream in both themes (${JSON.stringify({ books, feuds, preview, tabs })})`);
   }
   // 103. The sandbox's station (D174): a new sandbox run hears from Channel 6 once Harbor City draws. Play ahead stops
-  // when its letter is in and won't answer for the owner; the Office asks Accept or Decline (no answer is a no) and the
+  // when its letter is in and won't answer for the owner, though the stop offers Accept, Decline or the Office (the
+  // channel-6 review); the Office dates the pilot; the Office asks Accept or Decline (no answer is a no) and the
   // commit line says which. Accepted, Play ahead stops before the first episode; that week the Office can take the show
   // off the air after its episode, with no fee. The Inbox has the letters, and the Books say when the station may write
   // again.
@@ -5978,7 +6035,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     let stop1 = '';
     for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop1); k++) stop1 = await ahead();
     const again = await ahead();
-    const office = await page.evaluate(() => ({ prio: document.querySelector('#office-priority')?.dataset.kind ?? null, prioText: document.querySelector('#office-priority')?.textContent ?? '',
+    const answers = await page.evaluate(() => ['#recap-accept', '#recap-decline', '#recap-office'].map((s) => !!document.querySelector(s)));
+    const office = await page.evaluate(() => ({ dates: document.querySelector('#tv-offer-dates')?.textContent ?? '', prio: document.querySelector('#office-priority')?.dataset.kind ?? null, prioText: document.querySelector('#office-priority')?.textContent ?? '',
       terms: document.querySelector('#tv-offer-terms')?.textContent ?? '', help: document.querySelector('#tv-offer-help')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '',
       checked: [...document.querySelectorAll('#tv-answer input')].filter((i) => i.checked).length }));
     await page.click('#tab-inbox');
@@ -6005,7 +6063,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     for (let k = 0; k < 4 && !/first episode|Stopped at/.test(stop2); k++) stop2 = await ahead();
     const air = await page.evaluate(() => ({ prio: document.querySelector('#office-priority')?.dataset.kind ?? null, box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer') }));
     await page.click('#tv-off');
-    const off = await page.evaluate(() => ({ help: document.querySelector('#tv-off-help')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '' }));
+    const off = await page.evaluate(() => ({ help: document.querySelector('#tv-off-help')?.textContent ?? '', cost: document.querySelector('#tv-off-cost')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '' }));
     await page.click('#confirm-owner');
     await finishWeek();
     const rundown = await page.$eval('[id$="tv-line"]', (e) => e.textContent).catch(() => '');
@@ -6015,14 +6073,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-books');
     const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', status: document.querySelector('#tv-status')?.textContent ?? '' }));
     await ctx.close();
-    check(/Stopped at .*offer is in the Inbox\. Answer it at the Office/.test(stop1) && /needs your answer at the Office first/.test(again)
+    check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
+      && answers.every(Boolean) && /First taping .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ episodes, \$/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
       && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/.test(office.line)
       && /caught our eye/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/.test(accepted)
       && /tapes its first episode this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
-      && /No fee to leave/.test(off.help) && /take the show off the air after this week/.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
+      && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
       && /welcomes you aboard/.test(letters) && /takes the show off the air/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
       && errors.length === 0,
-      `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
+      `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, answers, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
   }
   // 104. The Records (D162 part 2) and the world cards (D161 second slice). The Records sit in the Books: Best Matches,
   // Biggest Crowds and Peak Star Power, five each, ranked (a tie shares its rank), with no switch in a one-season run; a
@@ -6113,6 +6172,40 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(card.founded === '1952' && /opened in 1952/.test(card.history) && !/1946/.test(card.history) && /Nothing yet/.test(card.known) && /Nothing run yet/.test(card.weeks) && !card.records && errors.length === 0,
       `a sandbox's letterhead is a company opened that year, with no past (${JSON.stringify({ card, errors })})`);
+  }
+  // 105. Play ahead answers the station in its stop (the channel-6 review): at the offer's stop, Accept the pilot and
+  // play on accepts at the Office for the owner and carries on toward the same target, stopping before the first episode.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const ahead = async () => {
+      await page.click('#tab-week');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 240000 });
+      return page.textContent('#recap');
+    };
+    let stop1 = '';
+    for (let k = 0; k < 8 && !/offer|Stopped at/.test(stop1); k++) stop1 = await ahead();
+    const offer = await page.$eval('#recap-offer', (e) => e.textContent).catch(() => '');
+    await page.click('#recap-accept');
+    await page.waitForFunction(() => /first episode/.test(document.querySelector('#recap')?.textContent ?? ''), null, { timeout: 240000 });
+    const stop2 = await page.textContent('#recap');
+    const air = await page.evaluate(() => ({ box: !!document.querySelector('#tv-off'), offer: !!document.querySelector('#tv-offer'), cost: document.querySelector('#tv-off-cost')?.textContent ?? '' }));
+    await page.click('#tab-inbox');
+    const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
+    const answered = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).log ?? []).some((e) => e.answers?.owner?.television === 'accept'));
+    await ctx.close();
+    check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}: \$[\d,]+ net over its \d+ episodes/.test(offer) && /tapes its first episode this week/.test(stop2)
+      && air.box && !air.offer && /still airs and/.test(air.cost) && /welcomes you aboard/.test(letters) && answered && errors.length === 0,
+      `Play ahead's stop accepts the pilot and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
   }
   await browser.close();
   server.close();
