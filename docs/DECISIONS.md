@@ -3261,3 +3261,7 @@ Codex reviewed engine 0.7.0: 764 tests, both incident reproductions, the 20- and
   - The sandbox under economy 1 closes five years with less cash than legacy (median $279k against $356k), and its last year's pay is 54.4% of revenue against 52.8%.
   - Refusal payoffs ran higher in year one (stock 180 against 142).
   - Renewals at worth never fall: the roster-wide median guarantee drops over five years ($73 → $30) only because prospects replace veterans.
+
+**I184. New Game: no visible description of the levels.** The designer asked for the line under Easy · Normal · Hard ("Easy · open books · Every projection…") to go.
+- New Game shows the three levels with no text under them. Each level's radio keeps its hidden description (`difficulty-desc-*`), so a screen reader still says what it means, and hovering shows its full name.
+- Browser check 73 now requires no visible description, still requires each level to be described for screen readers, and checks the chosen level through a redraw by the checked radio.
