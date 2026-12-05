@@ -372,6 +372,10 @@ The review's findings are fixed in I245. These are its suggestions that change h
 
 One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next, after a harness counts how often each rule fires over a season.
 
+## 54. This Week in the Books' hand (raised 2026-12-05, D180)
+
+The designer's review of 0.41.0: make This Week and Cards read like the Books. Six slices: the shared rules with the results line and the Office as one sheet (editable until Run); Cards as a running order; Feuds; the title screen and New Game; Roster and square portraits; the gate report and the Inbox. Planned in `docs/SHEET-PLAN.md`; the first release (the shared rules and slice 1) is next.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
