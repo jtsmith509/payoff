@@ -39,6 +39,18 @@ export function pitchTitle(idea: BoutIdea, other: BoutIdea | undefined, name: (i
 }
 
 /**
+ * Whether the reason tells the player more than the bout's winner and finish already do (D183): "wins, but not cleanly:
+ * the feud stays unresolved" restates a dirty finish, while evidence (last week's result, a run of escapes), a star's
+ * protection, the Classic or a wrestler's refusal is news.
+ */
+export function reasonAdds(why: IdeaWhy): boolean {
+  if (why.business) return true;
+  if (why.code === 'build_protect') return false;
+  if (why.code === 'build_turn') return why.hold === true || (why.escapes ?? 0) >= 2;
+  return true;
+}
+
+/**
  * The reason, one sentence. `name` gives a wrestler's billed name, `pro` his pronouns. `escapes` is shown as evidence
  * except on Hard.
  */

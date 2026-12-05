@@ -1,6 +1,6 @@
 /** A crowd's taste in words (D158, the style plan's step 4): the desk's line and the venue card's field, by level. */
 import { describe, expect, it } from 'vitest';
-import { TASTE_READ_NIGHTS, crowdField, crowdLine, finishWords, tasteOf, type TasteNight } from '../src/styles';
+import { TASTE_READ_NIGHTS, crowdField, crowdHeard, crowdLine, crowdSay, finishWords, tasteOf, type TasteNight } from '../src/styles';
 
 const millbrook: TasteNight = { town: 'Millbrook', smart: 75, card: 'Loop', finishes: ['dirty', 'dirty', 'dq'], cost: 0.018, plain: 0.012 };
 const harbor: TasteNight = { town: 'Harbor City', smart: 35, card: 'Saturday', finishes: ['dirty'], cost: 0.0021, plain: 0.003 };
@@ -14,22 +14,29 @@ describe('a crowd\'s taste', () => {
     expect(finishWords(['dirty', 'dq', 'dirty'])).toBe('two dirty finishes and a DQ');
     expect(finishWords(['dq', 'draw', 'dirty'])).toBe('a dirty finish, a DQ and a draw');
   });
-  it('gives Easy the grade and the cost against an ordinary town', () => {
-    expect(crowdLine(millbrook, 'easy', 0, 'Vic Wilder')).toBe('Millbrook\'s crowd is smart (Smart 75): two dirty finishes and a DQ on the loop card take roughly 1.8% off its demand, before other changes, against 1.2% in an ordinary town.');
-    expect(crowdLine(harbor, 'easy', 0, 'Vic Wilder')).toBe('Harbor City\'s crowd is mark-leaning (Smart 35): a dirty finish on the Saturday card takes roughly 0.2% off its demand, before other changes, against 0.3% in an ordinary town.');
+  it('gives Easy the grade and what the finishes do to demand against an ordinary town', () => {
+    expect(crowdLine(millbrook, 'easy', 0)).toBe('Millbrook (Smart 75, smart): two dirty finishes and a DQ on the loop card lower demand there by about 1.8%, against 1.2% in an ordinary town.');
+    expect(crowdLine(harbor, 'easy', 0)).toBe('Harbor City (Smart 35, mark-leaning): a dirty finish on the Saturday card lowers demand there by about 0.2%, against 0.3% in an ordinary town.');
   });
   it('gives Normal what the crowd wants, in words, only once the promotion has run there enough', () => {
-    expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS - 1, 'Vic Wilder')).toBeNull();
-    expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS, 'Vic Wilder')).toBe('Millbrook wants a decisive finish: two dirty finishes and a DQ on the loop card will cost more there than in an ordinary town.');
+    expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS - 1)).toBeNull();
+    expect(crowdHeard('standard', TASTE_READ_NIGHTS - 1)).toBe(false);
+    expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS)).toBe('Millbrook wants a decisive finish: two dirty finishes and a DQ on the loop card will cost more there than in an ordinary town.');
   });
-  it('gives Hard the booker\'s words', () => {
-    expect(crowdLine(millbrook, 'hard', 0, 'Vic Wilder')).toBe('Vic Wilder: "Millbrook won\'t stand for another DQ."');
-    expect(crowdLine({ ...millbrook, finishes: ['dirty'] }, 'hard', 0, 'Vic Wilder')).toBe('Vic Wilder: "Millbrook is tired of finishes that settle nothing."');
-    expect(crowdLine(harbor, 'hard', 0, 'Vic Wilder')).toBe('Vic Wilder: "Harbor City won\'t mind a screwy finish on the way to the next one."');
+  it('gives Hard no figures, only the booker\'s note', () => {
+    expect(crowdLine(millbrook, 'hard', 9)).toBeNull();
+    expect(crowdHeard('hard', 0)).toBe(true);
+  });
+  it('puts the booker\'s judgment in a short line a town', () => {
+    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook won\'t stand for a DQ.');
+    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook wants a decision.');
+    expect(crowdSay('Harbor City', 35, ['dq'])).toBe('Harbor City will give us another week.');
+    expect(crowdSay('Ashford', 50, ['dq'])).toBeNull();
+    expect(crowdSay('Millbrook', 75, [])).toBeNull();
   });
   it('says nothing for an ordinary crowd or a clean card', () => {
-    expect(crowdLine({ ...millbrook, smart: 50 }, 'easy', 9, 'Vic Wilder')).toBeNull();
-    expect(crowdLine({ ...millbrook, finishes: [] }, 'easy', 9, 'Vic Wilder')).toBeNull();
+    expect(crowdLine({ ...millbrook, smart: 50 }, 'easy', 9)).toBeNull();
+    expect(crowdLine({ ...millbrook, finishes: [] }, 'easy', 9)).toBeNull();
   });
   it('fills the venue card\'s Crowd field by level', () => {
     expect(crowdField(75, 'easy', 0)).toBe('Smart 75: a screwy finish costs 1.5× here');

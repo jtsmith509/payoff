@@ -803,7 +803,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const rows = await page.$$eval('#big-card .bout .versus', (els) => els.map((e) => e.textContent));
     const after = await page.textContent('#big-time');
     const mins = await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.value));
-    check(/Grim Spectre/.test(rows[0]) && mins[0] === '24' && /Cut|to spare/.test(after) && !/Cut/.test(after) && !(await page.$eval('#approve-run', (b) => b.disabled)),
+    check(/Grim Spectre/.test(rows[0]) && mins[0] === '24' && /\d+ \/ \d+ min/.test(after) && !/Cut/.test(after) && !(await page.$eval('#approve-run', (b) => b.disabled)),
       `the booker completes the card around the locked bouts, within the time, ready to approve (${after.trim()})`);
     const mainField = (await page.$$eval('[id^="big-"][id$="-minutes"]', (els) => els.map((e) => e.id)))[0];
     await page.fill('#' + mainField, '9');
@@ -834,7 +834,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.fill('#bout-minutes', '');
     await page.click('#complete-card');
     await page.waitForSelector('#loop-card .bout');
-    const cleared = !(await page.$eval('#approve-run', (b) => b.disabled)) && /to spare/.test(await page.textContent('#loop-time'));
+    const cleared = !(await page.$eval('#approve-run', (b) => b.disabled)) && !/Cut/.test(await page.textContent('#loop-time'));
     const focus1 = await page.evaluate(() => document.activeElement?.id);
     check(cleared && focus1 === 'loop-card-title', `an empty length is the booker's to set; completion lands on the card's heading (${focus1})`);
     // One wrestler picked: the booker finds his opponent.
@@ -1037,7 +1037,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const main = bouts.at(-1);
     const meta = await page.textContent(`#loop-${main}-fc`);
     const cardFc = await page.textContent('#loop-forecast');
-    const spare = Number((await page.textContent('#loop-time')).match(/(\d+) to spare/)?.[1] ?? 0);
+    const [, usedMin, limitMin] = (await page.textContent('#loop-time')).match(/(\d+) \/ (\d+) min/) ?? [0, 0, 0];
+    const spare = Number(limitMin) - Number(usedMin);
     await page.fill(`#loop-${main}-minutes`, String(Number(await page.inputValue(`#loop-${main}-minutes`)) + spare));
     const flagged = await page.textContent(`#loop-${main}-fc`);
     await runCards(page);
@@ -4145,8 +4146,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(one(office, 'confirm-owner') && resetBefore && !priced.reset && /\$/.test(priced.line)
       && (one(cards, 'book-main') || one(cards, 'run-booker')),
       `${tag}: the Office commits in the bar; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
-    check(/The office is set/.test(cards.commit) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
-      `${tag}: the cards say what the Office committed; the running order sits ${tag === 'phone' ? 'above' : 'beside'} the bout with the main event marked as booking now (${cards.commit.trim().slice(0, 60)})`);
+    check(/^This week's office: .*tickets \$[\d.]+ → \$[\d.]+/.test(cards.commit.trim()) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
+      `${tag}: the cards say what the Office changes, the price as before → after; the running order sits ${tag === 'phone' ? 'above' : 'beside'} the bout with the main event marked as booking now (${cards.commit.trim().slice(0, 60)})`);
     check(one(building, 'lock-bout') && building.suggest && building.complete && /Lock & next/.test(building.lock)
       && /Locked the main event/.test(locked.commit) && /locked/.test(locked.slot.cls) && ((m) => !!m && locked.slot.text.includes(`${m[1]} vs ${m[2]}`))(locked.commit.match(/main event: (.+?) vs (.+?),/)) && locked.nextCurrent === 'step'
       && one(locked, 'complete-card'),
@@ -5562,8 +5563,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await lineup(page);
     const jobs = await page.$$eval('.bout-job', (xs) => xs.map((x) => x.textContent));
-    check(jobs.length >= 3 && jobs.every((j) => /^(Build the feud|Settle the score|Put .+ over): \S/.test(j) && !/\d/.test(j)) && jobs.some((j) => j.startsWith('Build the feud')),
-      `the Office's booked card gives each bout the booker booked his way its job and reason, in words (${JSON.stringify(jobs)})`);
+    const rows = await page.$$eval('#loop-card .bout', (xs) => xs.length);
+    check(rows >= 3 && jobs.every((j) => /^(Build the feud|Settle the score|Put .+ over): \S/.test(j) && !/\d/.test(j)) && !jobs.some((j) => /but not cleanly: the feud stays unresolved/.test(j)),
+      `the Office's booked card gives a bout the booker booked his way its job and reason, in words, only where the reason says more than the winner and finish (D183) (${rows} bouts: ${JSON.stringify(jobs)})`);
     await page.click('#book-main');
     await page.waitForSelector('[id^="quick-book-"]', { timeout: 30000 });
     await page.click('[id^="quick-book-"]');
@@ -5643,8 +5645,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
       if (await page.$('#intro-close')) await page.click('#intro-close');
       await page.click('#confirm-owner');
-      await page.waitForSelector('#week-ways', { timeout: 60000 });
-      const ways = await page.textContent('#week-ways');
+      await page.waitForSelector('#week-choice', { timeout: 60000 });
+      const ways = !!(await page.$('#week-ways'));
       const out = { ways };
       if (how === 'booker') {
         await runCards(page);
@@ -5673,7 +5675,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return out;
     };
     const lock = await run('lock'), took = await run('suggest'), booker = await run('booker');
-    check(/^Run the booker's card as he booked it, or Book the main event yourself and he fills the other five\.$/.test(lock.ways.trim())
+    check(!lock.ways
       && /^Keeps your 1 locked bout\. .+ fills the other 5\.$/.test((lock.line ?? '').trim()) && /Keeps your 1 locked bout\. .+ fills the other 5\./.test(lock.bar ?? '')
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
       && /on top \(the booker's, approved\)/.test(took.receipt) && /^You approved the booker's loop main event: /.test(took.calls[0] ?? '') && !took.calls.some((t) => /^Your loop main event/.test(t))
@@ -6783,7 +6785,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#intro-close');
       await page.click('#confirm-owner');
       await page.waitForSelector('#week-choice');
-      const call = await page.evaluate(() => [...document.querySelectorAll('#crowd-call p:not(.label)')].map((p) => [p.id, p.textContent]));
+      const call = await page.evaluate(() => [...document.querySelectorAll('#crowd-call p:not(.note)')].map((p) => [p.id, p.textContent]));
+      const detailsOpen = await page.$eval('#crowd-details', (e) => e.open).catch(() => false);
       const towns = (await saved(page)).world.towns.map((t) => t.smart ?? null);
       await page.click('#mast-crest');
       await page.waitForSelector('#promotion-card');
@@ -6799,7 +6802,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       }
       await page.click('#dialog-close');
       await ctx.close();
-      return { intro, call, towns, fields, errors };
+      return { intro, call, detailsOpen, towns, fields, errors };
     };
     const easy = await crowds('easy'), hard = await crowds('hard');
     const plain = await fresh(browser);
@@ -6814,13 +6817,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const plainTowns = (await saved(plain.page)).world.towns.map((t) => t.smart ?? null);
     await plain.ctx.close();
     const millbrook = (r) => r.call.find(([id]) => id === 'crowd-T-B')?.[1] ?? '';
+    const say = (r) => r.call.find(([id]) => id === 'booker-crowds')?.[1] ?? '';
     check(/Millbrook is tired of finishes that settle nothing, and Harbor City will forgive one/.test(easy.intro) && easy.towns.join() === '35,75,,,'
-      && /^Millbrook's crowd is smart \(Smart 75\): .+ on the loop card takes? roughly \d+\.\d% off its demand, before other changes, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
+      && /^Millbrook \(Smart 75, smart\): .+ on the loop card lowers? demand there by about \d+\.\d%, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
+      && /: "(.+ )?Millbrook (won't stand for a DQ|wants a decision)\.( .+)?"$/.test(say(easy)) && !easy.detailsOpen
       && easy.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart 50: an ordinary crowd'
-      && /: "Millbrook (won't stand for another DQ|is tired of finishes that settle nothing|wants a winner, not a draw)\."$/.test(millbrook(hard))
+      && /: "(.+ )?Millbrook (won't stand for a DQ|wants a decision)\.( .+)?"$/.test(say(hard)) && !millbrook(hard)
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
-      `a crowd's taste: the takeover names the crowds, Easy's desk gives Millbrook's cost against an ordinary town and the venue cards the grades, Hard the booker's words; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+      `a crowd's taste: the takeover names the crowds, the booker's note says what Millbrook wants, Easy's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Hard the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
   }
 
   // 114. The style plan's acceptance test (D158 step 5, I240), on one sandbox territory (seed 4) with the same draft and
@@ -6875,7 +6880,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     const ring = await first('ring'), feud = await first('feud');
     const [ra, rb] = ring.main ?? [];
-    const pct = (s) => (s ?? '').match(/roughly (\d+\.\d)% off its demand, before other changes, against (\d+\.\d)%/)?.slice(1).map(Number) ?? [];
+    const pct = (s) => (s ?? '').match(/demand there by about (\d+\.\d)%, against (\d+\.\d)%/)?.slice(1).map(Number) ?? [];
     const [mb, mbPlain] = pct(ring.crowds['crowd-T-B']), [hc, hcPlain] = pct(ring.crowds['crowd-T-A']);
     const what = (s) => (s ?? '').match(/\): (.+) on the loop card/)?.[1];
     // 2: a deeper draft (a Star swapped for five $1,000 hands, so the loop can't take everyone), the first newcomer
