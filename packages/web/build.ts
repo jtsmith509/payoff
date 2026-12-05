@@ -66,7 +66,7 @@ const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3
 const siteDir = join(here, 'dist/site');
 mkdirSync(siteDir, { recursive: true });
 /** Where the site is served: the link preview's image needs an absolute address (I150). */
-const SITE_URL = (process.env.PAYOFF_SITE_URL ?? 'https://payoff.jtsmith509.workers.dev').replace(/\/+$/, '');
+const SITE_URL = (process.env.PAYOFF_SITE_URL ?? (process.env.PAYOFF_SITE_MODE === 'demo' ? 'https://payoff-demo.jtsmith509.workers.dev' : 'https://payoff.jtsmith509.workers.dev')).replace(/\/+$/, '');
 /**
  * Which site this is (D176): the invited beta (the default, the Worker "payoff", whose script answers /api) or the
  * public demo. The page reads it from the document, so the claude.ai page and local copies never call out.

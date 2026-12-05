@@ -4100,3 +4100,9 @@ The second half of the Channel 6 playthrough review (I228 was the first). Three 
 - *The tester's home:* on the beta, the title's **Playtest assignments** (open while any is unanswered) marks each *Answered* or *Started*; replies to the tester's reports follow, new ones marked until **Mark as read**. The footer says who's signed in and their cohort. Off the beta the title is as before: every prepared position under **Playtests**.
 - *The owner's page* (**Reports and testers**, from the owner's title): reports newest first with the tester, cohort, date and context, filtered by playtest or build; the attached game downloads as a file to import; a reply is written under each report and reaches the tester's title. The testers table sets a name and a cohort letter, and shows each tester's reports, playtests (✓ answered) and last visit.
 - *Tests:* `test/assignments.test.ts`; the Worker test checks the cohort filter; check 109 drives the home and the owner page against the stand-in API.
+
+**I232. The public demo (D176 B4).**
+- *A second Worker:* `payoff-demo`, from `wrangler.demo.jsonc`, builds the same commit with `PAYOFF_SITE_MODE=demo`: the site's document says `demo`, its link preview points at the demo's address, and it has no script, so nothing answers `/api` and the page never asks.
+- *The title:* *Official program · Demo*, and **Play Demo** first (Road to December on Easy, the standard territory, the first-week guide for a newcomer) until there's a game to continue, when **Continue** takes its place. **New Game** and **Load Game** stay; **Playtests** don't appear. Feedback is the email link, subject *Payoff demo feedback*, and the form writes the same email with the game's context.
+- *Kept:* `noindex` and the same content policy. The demo collects nothing.
+- *Tests:* check 110 serves the build as the demo and plays it from **Play Demo**.

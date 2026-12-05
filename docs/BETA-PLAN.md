@@ -54,6 +54,12 @@ at `/b/<stamp>/`) and the assignment names it. Archive only builds an open test 
 B1 positions + build stamp + test autosave key → B2 feedback + Worker API + D1 → B3 assignments file, tester home,
 owner page → B4 demo Worker. Each lands on `main` after the browser suite.
 
+## Status (December 5, 2026)
+
+B1–B4 are built and tested (D176; I230–I232 in DECISIONS.md). The beta's feedback service answers once the dashboard steps
+below are done (`docs/HOSTING.md`, steps 4 and 5); until then the page falls back to email, as before. Not built yet:
+pinning a build for a long-running test (below), and the *Later* list.
+
 ## What you do in the dashboard (once)
 
 - Create a D1 database named `payoff-beta` and send me its ID (not a secret), so `wrangler.jsonc` can bind it.
@@ -62,7 +68,7 @@ owner page → B4 demo Worker. Each lands on `main` after the browser suite.
 - For the demo: create a Worker `payoff-demo` connected to this repository with the deploy command
   `npx wrangler deploy -c wrangler.demo.jsonc`, and leave Access off it.
 
-Steps with screenshots-level detail go in `docs/HOSTING.md` as each piece lands.
+The step-by-step versions are in `docs/HOSTING.md`, steps 4 (the database, the audience tag, the owner) and 5 (the demo).
 
 ## Later
 
