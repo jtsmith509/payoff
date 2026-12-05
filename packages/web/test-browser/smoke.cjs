@@ -6057,6 +6057,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // A long run's broadcasts survive a reload and a forced rebuild (Codex channel-6 review): once ten episodes have
     // aired the oldest are archived, and the rebuild replays the owner's own first pick.
     const tvNow = async () => {
+      await page.click('#tab-week');
       const goal = await page.$eval('#tv-goals .goal', (e) => e.textContent).catch(() => '');
       await page.click('#tab-books');
       const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.textContent),
