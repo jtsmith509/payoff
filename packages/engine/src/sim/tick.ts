@@ -50,7 +50,7 @@ import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, st
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { attractionDone, attractionOpen, attractionWorked } from './attraction';
 import { presenceTable } from './presence';
-import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, pilotEpisodes, RENEW_BAR, SEASON_WEEKS, seasonEpisodes, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
+import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
 export const HISTORY_WEEKS = 8;
@@ -1373,9 +1373,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     let status = tv0.status;
     let until = tv0.until;
     const reviews: StationReview[] = [...tv0.reviews];
-    const judge = (kind: StationReview['kind'], season = false) => {
-      const s = stationScore(season ? seasonEpisodes({ ...tv0, episodes }) : pilotEpisodes({ ...tv0, episodes }));
-      const r: StationReview = { week: cal.week, kind, episodes: s.episodes, score: s.score, early: s.early, late: s.late, bar: RENEW_BAR, ok: s.score >= RENEW_BAR };
+    const judge = (kind: StationReview['kind']) => {
+      const r = stationVerdict({ ...tv0, episodes }, cal.week, kind);
       reviews.push(r);
       return r;
     };
@@ -1395,7 +1394,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
     // Rolling seasons (D174): at a renewed season's last week the station judges that season and renews or passes.
     if (tv0.rolling && tv0.status === 'renewed' && cal.week === tv0.until && tvAnswer !== 'off') {
-      const r = judge('renewal', true);
+      const r = judge('renewal');
       status = r.ok ? 'renewed' : 'passed';
       if (r.ok) until = tv0.until + SEASON_WEEKS;
       emit('tv_renewal', null, [promo0.staff.owner.id], { station: tv0.station.name, ...r, renewed: r.ok, until: r.ok ? until : null, fee: r.ok ? tv0.fee : 0 });
