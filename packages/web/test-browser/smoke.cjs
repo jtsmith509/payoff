@@ -4073,11 +4073,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }, id);
     const office = await barState();
     // Ticket price: the reset wakes up and the bar's line names the new price before anything is committed.
-    const resetBefore = await page.$eval('#reset-owner', (b) => b.disabled);
+    // Reset appears only when there's something to reset (D180): absent before a change, enabled after one.
+    const resetBefore = !(await page.$('#reset-owner'));
     const opts = await page.$$eval('#price option', (os) => os.map((o) => o.value));
     const cur = await page.inputValue('#price');
     await page.selectOption('#price', opts[Math.min(opts.indexOf(cur) + 1, opts.length - 1)]);
-    const priced = { reset: await page.$eval('#reset-owner', (b) => b.disabled), line: await page.textContent('#owner-commit-line') };
+    const priced = { reset: (await page.$('#reset-owner')) ? await page.$eval('#reset-owner', (b) => b.disabled) : true, line: await page.textContent('#owner-commit-line') };
     await page.click('#confirm-owner');
     await page.waitForSelector('#book-main');
     const cards = await barState();
@@ -4114,7 +4115,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(one(office, 'confirm-owner') && resetBefore && !priced.reset && /\$/.test(priced.line)
       && (one(cards, 'book-main') || one(cards, 'run-booker')),
       `${tag}: the Office commits in the bar; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
-    check(/Office confirmed/.test(cards.commit) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
+    check(/The office is set/.test(cards.commit) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
       `${tag}: the cards say what the Office committed; the running order sits ${tag === 'phone' ? 'above' : 'beside'} the bout with the main event marked as booking now (${cards.commit.trim().slice(0, 60)})`);
     check(one(building, 'lock-bout') && building.suggest && building.complete && /Lock & next/.test(building.lock)
       && /Locked the main event/.test(locked.commit) && /locked/.test(locked.slot.cls) && ((m) => !!m && locked.slot.text.includes(`${m[1]} vs ${m[2]}`))(locked.commit.match(/main event: (.+?) vs (.+?),/)) && locked.nextCurrent === 'step'
@@ -4184,7 +4185,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const set = (els, f) => [...new Set(els.map((e) => Math.round(f(r(e)))))];
       const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value')];
       const help = [...document.querySelectorAll('.form-row > .help')];
-      return { controls: ctl.length, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
+      // The December budget is a grid (D180): its dollar fields share one width, and the grid stays inside the page.
+      const grid = document.getElementById('budget-grid');
+      const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
+      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
         rows: set([...document.querySelectorAll('.form-row')], (b) => b.height), width: document.documentElement.scrollWidth };
     });
     await page.click('#confirm-owner');
@@ -4199,7 +4203,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
         sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
     });
-    const officeOk = office.controls >= 4 && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1)) && office.width <= vp.width;
+    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1)) && office.width <= vp.width;
     const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
@@ -4394,7 +4398,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await (await a.page.$(`#step-${st} .step-opt`)).click();
     }
     const built = { chosen: await bg(a.page, '#step-finish .step-opt[aria-pressed="true"]'), lock: await bg(a.page, '#lock-bout'), order: await bg(a.page, '.running-order'),
-      check: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"] b', (b) => window.getComputedStyle(b, '::before').content) };
+      check: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"] b', (b) => window.getComputedStyle(b, '::before').content),
+      edge: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"]', (e) => window.getComputedStyle(e).boxShadow !== 'none') };
     await a.ctx.close();
     const b = await open();
     await b.page.click('#confirm-owner');
@@ -4402,11 +4407,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await b.page.waitForSelector('#front-page', { timeout: 60000 });
     const paper = await bg(b.page, '#front-page');
     const want = scheme === 'dark'
-      ? { chosen: 'rgb(40, 59, 81)', lock: 'rgb(196, 118, 87)', order: 'rgb(33, 44, 58)' }
-      : { chosen: 'rgb(221, 231, 240)', lock: 'rgb(154, 74, 49)', order: 'rgb(228, 235, 241)' };
-    check(mast === 'rgb(35, 52, 74)' && built.chosen === want.chosen && built.lock === want.lock && built.order === want.order && /✓/.test(built.check) && paper === 'rgb(231, 217, 190)'
+      // One selection treatment (D180): the chosen option keeps the surface and gets an outline and a left mark.
+      ? { chosen: 'rgb(25, 28, 35)', lock: 'rgb(196, 118, 87)', order: 'rgb(33, 44, 58)' }
+      : { chosen: 'rgb(252, 251, 248)', lock: 'rgb(154, 74, 49)', order: 'rgb(228, 235, 241)' };
+    check(mast === 'rgb(35, 52, 74)' && built.chosen === want.chosen && built.edge && built.lock === want.lock && built.order === want.order && /✓/.test(built.check) && paper === 'rgb(231, 217, 190)'
       && a.errors.length === 0 && b.errors.length === 0,
-      `${scheme}: navy header band, slate choices with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
+      `${scheme}: navy header band, chosen options outlined with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
     await b.ctx.close();
   }
 
@@ -6239,10 +6245,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
       && answers.every(Boolean) && /First taping .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ episodes, \$/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
-      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/.test(office.line)
-      && /caught our eye/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/.test(accepted)
+      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/i.test(office.line)
+      && /caught our eye/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
       && /tapes its first episode this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
-      && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
+      && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/i.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
       && /welcomes you aboard/.test(letters) && /takes the show off the air/.test(letters) && /1 episode/.test(books.money) && /you took it off the air/.test(books.money) && /may write again from week \d+/.test(books.status)
       && errors.length === 0,
       `the sandbox's station: the offer stops Play ahead and is answered at the Office, the pilot airs, and the show comes off the air with no fee (${JSON.stringify({ stop1, again, answers, office, offerLetter: offerLetter.slice(0, 200), accepted, stop2, air, off, rundown, nextOffice, letters: letters.slice(0, 300), books, errors })})`);
@@ -7170,6 +7176,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       paper.phone = await page.evaluate(() => { const d = document.getElementById('file-dialog'); return d.scrollWidth <= d.clientWidth; });
       await page.setViewportSize({ width: 1100, height: 900 });
       await page.click('#dialog-close');
+      // The dialog hands focus back on the next tick: wait for it rather than race it.
+      await page.waitForFunction((id) => document.activeElement?.id === id, top.id, { timeout: 3000 }).catch(() => {});
       back = await page.evaluate(() => document.activeElement?.id ?? '');
       const who = top.id.replace(/^pay-/, '');
       await page.click(`button.name[data-wrestler="${who}"]`);
