@@ -15,7 +15,7 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperLead, paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
@@ -5946,6 +5946,15 @@ const firstLoopNight = (wk: number): Weekday => (weekNights(calendarWeek(wk)).fi
 const pilotWeeks = (tv: Television): number => tv.decide - tv.from + 1;
 /** What the whole pilot costs the office if it runs every episode: production less the pilot fee, each week (cents). */
 const pilotNet = (tv: Television): number => pilotWeeks(tv) * (tv.production - tv.pilotFee);
+/**
+ * The pilot's money as the office reads it (the Year From Scratch playtest): what a week costs us and what the whole
+ * pilot does, with the sign in the words ("Pilot costs us $200 a week · $2,600 over 13 weeks"), never a bare "net".
+ */
+function pilotMoney(tv: Television): string {
+  const week = tv.production - tv.pilotFee, n = pilotWeeks(tv);
+  if (week === 0) return `Pilot breaks even: the station's ${dollars(tv.pilotFee)} a week covers production`;
+  return `Pilot ${week > 0 ? 'costs us' : 'pays us'} ${dollars(Math.abs(week))} a week · ${dollars(Math.abs(pilotNet(tv)))} over ${n} weeks`;
+}
 /** What this week's episode costs or earns, net, in words. */
 const episodeNetText = (tv: Television): string => { const net = tv.production - (tv.status === 'renewed' ? tv.fee : tv.pilotFee); return net > 0 ? `costs ${dollars(net)} net` : `earns ${dollars(-net)} net`; };
 const samePairs = (x: readonly [string, string], y: readonly [string, string]) => (x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]);
@@ -6685,7 +6694,7 @@ function recapOffer(r: Recap): HTMLElement | null {
   const { target, pause } = r.offer;
   const go = (x: 'accept' | 'decline') => () => { recap = null; playAhead(target, pause, (a) => a, x); };
   return h('div', { class: 'stack', id: 'recap-offer' },
-    h('p', { class: 'note' }, `${tv.station.name} offers a weekly pilot from ${wkDated(tv.from)}: ${dollars(pilotNet(tv))} net over its ${pilotWeeks(tv)} episodes if it runs them all, and its decision at the end of ${wkDated(tv.decide)}.`),
+    h('p', { class: 'note' }, `${tv.station.name} offers a weekly pilot from ${wkDated(tv.from)}, and its decision at the end of ${wkDated(tv.decide)}. ${pilotMoney(tv)}.`),
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'recap-accept', onclick: go('accept') }, 'Accept the pilot and play on'),
       h('button', { id: 'recap-decline', onclick: go('decline') }, 'Decline and play on'),
@@ -6940,7 +6949,7 @@ function tvOfficeSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerend
       h('p', { class: 'note', id: 'tv-offer-terms' }, `A weekly pilot from week ${wkNo(tv.from)}: one bout and one interview from the loop card, aired free across ${reached.join(', ')}. You pay ${dollars(tv.production)} a week to produce it; the station pays ${dollars(tv.pilotFee)} a week, and ${dollars(tv.fee)} once renewed. It decides at the end of week ${wkNo(tv.decide)} on the last ${JUDGED_EPISODES} episodes; renewed, it runs in ${SEASON_WEEKS}-week seasons, each judged the same way.`),
       h('ul', { class: 'plain tv-dates', id: 'tv-offer-dates' },
         h('li', {}, h('span', { class: 'label' }, 'First taping '), `${nightLabel(tv.from, firstLoopNight(tv.from))}, ${yearName(calendarWeek(tv.from).year)} (${wkDated(tv.from)})`),
-        h('li', {}, h('span', { class: 'label' }, 'The whole pilot '), `${pilotWeeks(tv)} episodes, ${dollars(pilotNet(tv))} net to you if it runs them all (production less the pilot fee)`),
+        h('li', {}, h('span', { class: 'label' }, 'The whole pilot '), `${pilotWeeks(tv)} episodes. ${pilotMoney(tv)} (${dollars(tv.production)} production less the ${dollars(tv.pilotFee)} pilot fee)`),
         h('li', {}, h('span', { class: 'label' }, 'Its decision '), `at the end of ${wkDated(tv.decide)}`)),
       h('fieldset', { class: 'stack', id: 'tv-answer' }, h('legend', { class: 'label' }, 'Your answer'),
         choice('accept', `Accept: the first episode is taped in week ${wkNo(tv.from)}`),
@@ -9066,7 +9075,7 @@ function fileOn(view: OwnerView, id: string, band?: string): HTMLElement | null 
 
 /** A refusal (D119 item 7): what he won't do, on which card, then four short answers, each with its consequence. */
 /** Points, his share weight in each night's payoff (D156), to two places. */
-const pointsText = (p: number) => p.toFixed(2);
+const pointsText = (p: number) => offerablePoints(p).toFixed(2);
 const MOOD_WORDS: Record<Mood, string> = { content: 'content here', steady: 'steady, neither happy nor sour', sour: 'sour on the promotion' };
 const signed = (cents: number) => `${cents >= 0 ? '+' : '−'}${dollars(Math.abs(cents))}`;
 type DealView = NonNullable<OwnerRosterEntry['deal']>;
@@ -9111,7 +9120,7 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
   const assess = (c: Counter) => {
     const offer = { guarantee: Math.round(c.guarantee * 100), points: c.points };
     const problem = counterProblem(s.ask, offer);
-    const est = problem ? null : counterEstimate(s.ask, offer as never, s.mood, t);
+    const est = problem ? null : counterEstimate(s.ask, { guarantee: offer.guarantee, points: counterPoints(s.ask, offer.points) } as never, s.mood, t);
     const read = !est ? null
       : level() === 'easy' ? `The office reckons ${x.he}'d take it about ${pct(est.mid)} of the time.`
       : level() === 'standard' ? `The office reckons ${x.he}'d take it somewhere between ${pct(est.low)} and ${pct(est.high)} of the time.`
@@ -9154,7 +9163,7 @@ function renewalPanel(d: Extract<Decision, { kind: 'renewal' }>): HTMLElement {
     h('fieldset', { class: `stack counter${p0.kind === 'counter' ? ' suggested' : ''}`, id: 'renewal-counter-box' }, h('legend', { class: 'label' }, `Or offer ${x.him} less${p0.kind === 'counter' ? ' · the booker\'s advice' : ''}`),
       h('div', { class: 'row' },
         h('label', { for: 'counter-guarantee' }, 'A week $', h('input', { type: 'number', id: 'counter-guarantee', min: 1, step: 1, max: s.ask.guarantee / 100, value: String(draft.guarantee), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ guarantee: Number((e.target as HTMLInputElement).value) }) })),
-        h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: s.ask.points, value: String(draft.points), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
+        h('label', { for: 'counter-points' }, 'Points ', h('input', { type: 'number', id: 'counter-points', min: 0.01, step: 0.01, max: offerablePoints(s.ask.points), value: String(draft.points), 'aria-describedby': 'counter-line', oninput: (e: Event) => set({ points: Number((e.target as HTMLInputElement).value) }) }))),
       h('div', { id: 'counter-line', 'aria-live': 'polite' }, lineOf(now)),
       h('p', { class: 'note' }, `If ${x.he} turns it down: ${gone.charAt(0).toLowerCase()}${gone.slice(1)}`),
       h('button', { class: 'primary', id: 'renewal-counter', disabled: now.problem !== null, onclick: sendCounter }, offerLabel(now))),

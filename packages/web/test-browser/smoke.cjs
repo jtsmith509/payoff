@@ -4573,6 +4573,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#renewal', { timeout: 60000 });
     const steps = await page.textContent('.steps');
     const panel = { title: await title(page), terms: await page.textContent('#deal-terms'), change: await page.textContent('#deal-change'), read: await page.textContent('#counter-read'), letGo: await page.textContent('#renewal-let-go') };
+    // His points as shown are offerable (the Year From Scratch playtest): the field's top is the ask to the hundredth, and a
+    // counter there, under his guarantee, reads as an offer, not as above his ask.
+    const pts0 = await page.$eval('#counter-points', (e) => e.value), shownPts = await page.$eval('#counter-points', (e) => e.max);
+    await page.fill('#counter-points', shownPts);
+    await page.waitForFunction((v) => (document.getElementById('renewal-counter')?.textContent ?? '').includes(`${v} points`), Number(shownPts).toFixed(2));
+    const atShown = await page.evaluate(() => ({ problem: document.getElementById('counter-problem')?.textContent ?? null, read: !!document.getElementById('counter-read') }));
+    await page.fill('#counter-points', pts0);
     const ask = await page.$eval('#counter-guarantee', (e) => Number(e.max));
     const offer = Math.max(15, Math.round(ask * 0.85));
     await page.fill('#counter-guarantee', String(offer));
@@ -4606,7 +4613,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(/Payroll · \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /Payroll · \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
       && /changes the weekly payroll by [+−]\$/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
@@ -6302,7 +6309,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const books = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', status: document.querySelector('#tv-status')?.textContent ?? '' }));
     await ctx.close();
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
-      && answers.every(Boolean) && /First taping .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ episodes, \$/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
+      && answers.every(Boolean) && /First taping .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ episodes\. Pilot (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
       && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/i.test(office.line)
       && /caught our eye/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
       && /tapes its first episode this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
@@ -6432,7 +6439,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const letters = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
     const answered = await page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).log ?? []).some((e) => e.answers?.owner?.television === 'accept'));
     await ctx.close();
-    check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}: \$[\d,]+ net over its \d+ episodes/.test(offer) && /tapes its first episode this week/.test(stop2)
+    check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}, and its decision at the end of .+\. Pilot costs us \$200 a week · \$2,600 over 13 weeks\./.test(offer) && /tapes its first episode this week/.test(stop2)
       && air.box && !air.offer && /still airs and/.test(air.cost) && /welcomes you aboard/.test(letters) && answered && errors.length === 0,
       `Play ahead's stop accepts the pilot and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
   }
