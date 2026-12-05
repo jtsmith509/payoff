@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   AFTERGLOW, BUILD, SPEND_DIRTY, DEFAULT_HOOKS, DecisionRejected, ENGINE_VERSION, FADE, RECOGNITION_APPEAL, RENEW_BAR, RULESET_VERSION, SELL, SPEND, STANDARD_SCENARIO,
-  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
+  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, renewalCount, stationScore, tick, tvAppealMult, worldHash,
   type Episode, type FrozenTv, type SimHooks, type Television, type World,
 } from '../src/index';
 import { cents } from '../src/core/money';
@@ -103,6 +103,30 @@ describe('the station\'s judgment', () => {
     expect(s.early).toBe(8);
     expect(stationScore(rising.slice(0, 4))).toMatchObject({ score: 8, early: 4, episodes: 4 });
     expect(stationScore([]).episodes).toBe(0);
+  });
+});
+
+describe('the renewal count', () => {
+  // A pilot from week 15 decided at the end of week 26: weeks 21–26 are judged, 15–20 are auditions.
+  const aired = (to: number, audience = (w: number) => (w === 20 ? 21.6 : 20.86)) => Array.from({ length: to - 14 }, (_, k) => ep({ week: 15 + k, audience: audience(15 + k) }));
+  const pilot = (to: number) => ({ status: 'pilot', from: 15, decide: 26, episodes: aired(to), reviews: [] }) as unknown as Parameters<typeof renewalCount>[0];
+  it('counts only the judged weeks, so an audition never moves the average', () => {
+    const r = renewalCount(pilot(25), 26)!;
+    expect(r.counted.map((e) => e.week)).toEqual([21, 22, 23, 24, 25]);
+    expect(r.auditions.map((e) => e.week)).toEqual([15, 16, 17, 18, 19, 20]);
+    expect(r.average).toBe(20.86);
+    expect(r.toCome).toBe(1);
+    expect(r.need).toBe(18.7);
+  });
+  it('leaves all six to come before the judging starts', () => {
+    const r = renewalCount(pilot(17), 18)!;
+    expect(r.counted).toEqual([]);
+    expect(r.average).toBeNull();
+    expect(r.toCome).toBe(6);
+    expect(r.need).toBe(20.5);
+  });
+  it('has nothing pending once the station has decided', () => {
+    expect(renewalCount({ ...pilot(26), status: 'passed' } as Parameters<typeof renewalCount>[0], 27)).toBeNull();
   });
 });
 

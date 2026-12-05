@@ -6057,11 +6057,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // A long run's broadcasts survive a reload and a forced rebuild (Codex channel-6 review): once ten episodes have
     // aired the oldest are archived, and the rebuild replays the owner's own first pick.
     const tvNow = async () => {
+      const goal = await page.$eval('#tv-goals .goal', (e) => e.textContent).catch(() => '');
       await page.click('#tab-books');
       const b = await page.evaluate(() => ({ money: document.querySelector('#tv-money')?.textContent ?? '', rows: [...document.querySelectorAll('#tv-table tr')].map((r) => r.textContent),
-        mean: document.querySelector('#tv-judged-mean')?.textContent ?? '', need: document.querySelector('#tv-need')?.textContent ?? '', known: document.querySelector('#tv-known')?.textContent ?? '' }));
+        mean: document.querySelector('#tv-judged-mean')?.textContent ?? '', need: document.querySelector('#tv-need')?.textContent ?? '', known: document.querySelector('#tv-known')?.textContent ?? '',
+        auditions: document.querySelectorAll('#tv-auditions-table tr').length }));
       await page.click('#tab-week');
-      return b;
+      return { ...b, goal };
     };
     const keep = async (before) => {
       await page.click('#tab-feuds');
@@ -6126,7 +6128,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#tab-inbox');
       review += await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
       const b = await tvNow();
-      if (b.mean) judged.push({ mean: b.mean, need: b.need });
+      if (b.need) judged.push({ mean: b.mean, need: b.need, goal: b.goal, auditions: b.auditions });
       if (!kept && b.rows.length >= 11) kept = await keep(b);
     }
     for (let k = 0; k < 10 && !(await page.$('.verdict')); k++) {
@@ -6159,7 +6161,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && kept.tags.length >= 1 && kept.tags.every(([pair, tag]) => / vs /.test(pair) && /^ (Settled|Built) on Channel 6 (last week|two weeks ago)$/.test(tag))
       && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Taped Mon in /.test(rundown.trim())
       && /After episode \d+ of the pilot/.test(review) && /averaged an audience of \d+\.\d\d.*renew at \d+\.\d\d/.test(review)
-      && judged.length > 0 && judged.every((j) => /^\d+\.\d\d$/.test(j.mean) && /need to average|averag/.test(j.need)) && /an audience of \d+\.\d\d over .* against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
+      && judged.length > 0 && judged.every((j) => (!j.mean || /^\d+\.\d\d$/.test(j.mean)) && /need to average|averag/.test(j.need))
+      // One renewal count (D184): the Office's goal and the Books say the same "N of 6 counted", and the earlier episodes are auditions.
+      && judged.every((j) => { const m = j.need.match(/^\d of 6 counted(?: · \d+\.\d\d average)?/); return m ? j.goal.includes(m[0]) && j.auditions > 1 : /^Auditions/.test(j.need); }) && /an audience of \d+\.\d\d over .* against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
       && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,
       `Wrestling on Channel 6: the offer, the first episode at the desk with the owner's pick, the rundown and the Books, then the station's decision and September's verdict (${JSON.stringify({ start, stop1, letter: letter.slice(0, 160), station, stop2, prio, desk, mine, receipt: receipt.slice(0, 300), rundown, books, stops, judged, review: review.slice(0, 600), kept, end, errors })})`);
   }
@@ -6524,6 +6528,38 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && test.week === '14' && test.desk && test.outs.length >= 2 && test.outs.every((o) => /^Audience about [\d.]+/.test(o)) && test.keys.length === 1 && test.focus === 'test-banner'
       && ownDuring === ownBefore && back.resume === 'Resume' && back.cont && ownWeek === '40' && resumed.week === '14' && resumed.desk && errors.length === 0,
       `Playtests: Channel 6's first broadcast prepared under its own save, the player's game untouched, resumed where it was left (${JSON.stringify({ stamp, test, same: ownDuring === ownBefore, back, ownWeek, resumed, errors })})`);
+    await ctx.close();
+  }
+
+  // 107b. Channel 6's numbers (the playtest, D184). At the renewal episode (week 26) the Office's goal, the station's line,
+  // the Books and the broadcast desk give one count: N of 6 counted, their average, and what tonight needs; the weeks
+  // before 21 are auditions and count for nothing. At September's big show (week 38) the Office puts the hall's ceiling
+  // at the chosen price beside the $7,000 target, and the paid house it needs.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w26');
+    await page.waitForSelector('#test-banner', { timeout: 180000 });
+    const desk = (await page.textContent('#broadcast-need').catch(() => '')).trim();
+    const goal = await page.$eval('#tv-goals .goal', (e) => e.textContent).catch(() => '');
+    await page.click('#tab-books');
+    const books = await page.evaluate(() => ({ need: document.querySelector('#tv-need')?.textContent ?? '', label: document.querySelector('#tv-judged .label')?.textContent ?? '',
+      counted: document.querySelectorAll('#tv-judged-table tr').length - 2, auditions: document.querySelectorAll('#tv-auditions-table tr').length - 1,
+      weeks: [...document.querySelectorAll('#tv-judged-table tr td:first-child')].map((t) => t.textContent) }));
+    await page.click('#test-leave');
+    await page.waitForSelector('#new-game');
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w38');
+    await page.waitForSelector('#price-goal', { timeout: 240000 });
+    // The price list centres on the current price, so each end is read after the last choice.
+    const at = async (end) => { const os = await page.$$eval('#price option', (xs) => xs.map((o) => o.value)); await page.selectOption('#price', end === 'low' ? os[0] : os.at(-1)); return page.textContent('#price-goal'); };
+    const low = await at('low'), high = await at('high');
+    const count = desk.match(/^(\d) of 6 counted · (\d+\.\d\d) average · (\d+\.\d\d) needed tonight/);
+    check(count && count[1] === '5' && books.need.startsWith(count[0]) && goal.includes(count[0]) && books.counted === 5 && books.auditions >= 6
+      && /weeks 21–26/.test(books.label) && books.weeks.every((w) => Number(w.match(/Week (\d+)/)?.[1]) >= 21)
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000\. A sellout falls short at this price\.$/.test(low)
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000 · [\d,]+ paid needed\.$/.test(high) && errors.length === 0,
+      `Channel 6's numbers: one renewal count on the desk, the Office and the Books, auditions apart; September's ceiling and paid house at the price (${JSON.stringify({ desk, goal, books, low, high, errors })})`);
     await ctx.close();
   }
 

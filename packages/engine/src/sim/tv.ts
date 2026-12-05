@@ -462,6 +462,37 @@ export const seasonEpisodes = (tv: Television): Episode[] => {
 };
 
 /**
+ * Where the station's next verdict stands (the Channel 6 playtest, D184): the JUDGED_EPISODES weeks it will judge (to
+ * `by`, the pilot's decision or a renewed season's end), the episodes among them aired before `now` (the week about to
+ * run) and their average, the window's earlier episodes as auditions, and the average the episodes still to come need for
+ * the six to reach RENEW_BAR. One count for every screen; null when no verdict is pending.
+ */
+export interface RenewalCount {
+  readonly by: number;
+  readonly first: number;
+  readonly season: boolean;
+  readonly counted: readonly Episode[];
+  readonly auditions: readonly Episode[];
+  readonly average: number | null;
+  /** Judged episodes still to air, this week's included. */
+  readonly toCome: number;
+  /** The average they need, or null when none are left. */
+  readonly need: number | null;
+}
+export function renewalCount(tv: Television, now: number): RenewalCount | null {
+  const season = !!tv.rolling && tv.status === 'renewed';
+  const by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
+  if (by === null) return null;
+  const first = by - JUDGED_EPISODES + 1;
+  const window = (season ? seasonEpisodes(tv) : pilotEpisodes(tv)).filter((e) => e.week < now);
+  const counted = window.filter((e) => e.week >= first && e.week <= by), auditions = window.filter((e) => e.week < first);
+  const sum = counted.reduce((a, e) => a + e.audience, 0);
+  const toCome = Math.max(0, Math.min(JUDGED_EPISODES - counted.length, by - Math.max(now, first) + 1));
+  return { by, first, season, counted, auditions, average: counted.length ? round2(sum / counted.length) : null, toCome,
+    need: toCome ? round2((JUDGED_EPISODES * RENEW_BAR - sum) / toCome) : null };
+}
+
+/**
  * A station that would take a promotion on (the sandbox, D174): its footprint and terms, and the earliest week it can
  * make an offer. It offers when the promotion draws at home (the town the signal reaches best) and can carry production
  * for a season; a no, a pass or a show taken off the air puts the next offer a year off.
