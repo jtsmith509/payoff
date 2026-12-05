@@ -56,7 +56,7 @@ owner page → B4 demo Worker. Each lands on `main` after the browser suite.
 
 ## Status (December 5, 2026)
 
-B1–B4 are built and tested (I229–I232 in DECISIONS.md). The beta's feedback service answers once the dashboard steps
+B1–B4 are built and tested (D176; I230–I232 in DECISIONS.md). The beta's feedback service answers once the dashboard steps
 below are done (`docs/HOSTING.md`, steps 4 and 5); until then the page falls back to email, as before. Not built yet:
 pinning a build for a long-running test (below), and the *Later* list.
 
