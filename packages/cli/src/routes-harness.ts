@@ -92,7 +92,7 @@ function layOut(view: BookerView, a: string, b: string, week: number, arm: 'old'
   return { route, ...sides, end, beats };
 }
 
-function play(start: World, arm: RoutesArm, seed: number, c: Constants, until: (w: World) => boolean): { world: World; last: World; events: SimEvent[][]; tiebreaks: number; routes: Record<FeudRoute, number> } {
+export function play(start: World, arm: RoutesArm, seed: number, c: Constants, until: (w: World) => boolean): { world: World; last: World; events: SimEvent[][]; tiebreaks: number; routes: Record<FeudRoute, number> } {
   let w = start, last = start;
   const scripts = new Map<string, Script>();
   const routes: Record<FeudRoute, number> = { escape: 0, trade: 0, hold: 0 };
@@ -148,7 +148,7 @@ function play(start: World, arm: RoutesArm, seed: number, c: Constants, until: (
 }
 
 /** What the events say about the run's programs, quality and houses. */
-function readRun(start: World, end: World, weeks: readonly SimEvent[][]) {
+export function readRun(start: World, end: World, weeks: readonly SimEvent[][]) {
   const results = new Map<string, Array<{ winner: string | null; finish: string }>>();
   const done: Array<{ beats: Array<{ winner: string | null; finish: string }>; blowoff: boolean }> = [];
   const premises: Record<PremiseKind, number> = { size: 0, lastWord: 0, oldGuard: 0 };

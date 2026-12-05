@@ -4,6 +4,7 @@
  * ledger and the worked week require. Character core traits, relationships,
  * estimates and AI views are added in steps 3, 4 and 8.
  */
+import type { TownBeat } from '../rel/towns';
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
 import type { Attraction } from '../sim/attraction';
@@ -550,6 +551,11 @@ export interface Relationship {
    * since 0.29.0.
    */
   readonly meetings?: readonly Meeting[];
+  /**
+   * Under the town rules (D182 release 2): the last beat each town saw from the pair and how many visits in a row, sorted by
+   * town. Absent: no town rules, or nothing remembered.
+   */
+  readonly townBeats?: readonly TownBeat[];
 }
 
 /** One week's meeting of a pair as the crowd saw it (D165): its last night that week. */

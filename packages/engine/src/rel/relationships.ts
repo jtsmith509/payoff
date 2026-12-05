@@ -334,6 +334,8 @@ export interface PairWeekMatch {
   readonly townId: string;
   /** The stipulation it ran under (D150). */
   readonly stip?: StipulationKind;
+  /** Under the town rules (D182 release 2): the card's main event or semi-main, the bouts a town remembers. */
+  readonly featured?: boolean;
 }
 
 export interface PairWeek {

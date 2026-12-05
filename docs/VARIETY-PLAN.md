@@ -1,6 +1,6 @@
 # Feuds that develop, and what the engine can see (plan, D182)
 
-**Status (2026-12-05): release 1 built (I251, engine 0.43.0); releases 2 and 3 planned.** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
+**Status (2026-12-05): release 1 built (I251, engine 0.43.0); release 2 built (I252, engine 0.44.0); release 3 planned.** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
 
 **The finding (two reviews of 0.41.0 and `main`).**
 - **Variety.** Payoff needs more variety in what the booker proposes, how a feud develops and what the paper reports. Match and gate randomness already vary; leave them alone. The clearest repetition is the planner sending every pair through the same story: ten dirty wins for the bigger draw, then one clean finale.
@@ -44,6 +44,8 @@
 - **Shown before it costs:** "Millbrook has seen this escape twice", in the planner, the bout editor and the booker's advice.
 - **The planner reads it:** "Millbrook's had enough of this finish. Run the interview there and save the return bout for Saturday."
 - **Tuned on matched seeds** before anything else is added. The familiarity-then-fatigue curve and per-town readiness stay in the backlog.
+
+**Measured (release 2, docs/TOWNS-REPORT.md).** Only a main event or semi-main is remembered: counting the undercard put nearly all the cost on the booker's own clean openers. At 0.03 of heat a repeat, the booker's own play barely moves (4★ bouts 805 → 799 in a stock year, 224 → 221 on Road to December). The old layout pays the most (281 repeated visits a year, against 192 for the routes and 97 for the booker). Doubling the cost hurt the routes more than the old layout, so it stays at 0.03. The routes vary a third same beat in a row rather than a second.
 
 ## Release 3: ring styles that fit
 

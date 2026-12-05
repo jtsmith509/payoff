@@ -2912,6 +2912,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && new RegExp(`wins, ${set2}`).test(cell2) && /^Heat [\d.]+ going in, [\d.]+ after · the booker's forecast .+★ · .+ takes about \d+ star power from .+\.$/.test(line.trim())
       && nights.length === 5 && nights.every((n) => /^[\d,]+–[\d,]+$/.test(n[2]) && /^\$[\d,]+$/.test(n[3]) && /^\+\d+$|^±0$/.test(n[4])) && errors.length === 0,
       `the Feuds tab lays out ${chip} week by week, and a week opens night by night (${nights.map((n) => n.join(' ')).join(' / ')})`);
+    // D182 release 2: a week that shows the loop's towns last week's beat again is marked in the strip, and opened it
+    // says what the towns have seen, what it costs and what resets it
+    await page.click('#plan-strip li:nth-child(1) button');
+    const w1 = { winner: await page.inputValue('#beat-winner'), finish: await page.inputValue('#beat-finish') };
+    await page.click('#plan-strip li:nth-child(2) button');
+    await page.selectOption('#beat-winner', w1.winner);
+    await page.selectOption('#beat-finish', w1.finish);
+    const mark = (await page.textContent('#plan-strip li:nth-child(2) .pw-towns').catch(() => '')) ?? '';
+    const said = (await page.textContent('#plan-towns').catch(() => '')) ?? '';
+    check(cells.length >= 3 && /^ ?Seen before in (every town|[A-Z].+)$/.test(mark.trim()) && !(await page.$('#plan-strip li:nth-child(1) .pw-towns'))
+      && /^(Every loop town has|.+ ha(s|ve)) seen (this escape|.+ win clean) once: .+ had enough of this finish, and seeing it a second time costs the feud \d\.\d\d heat\. A different winner or finish resets it, and so does an interview between them on the same card\.$/.test(said.trim()) && errors.length === 0,
+      `the planner marks a week that shows the towns last week's beat again, and says what it costs (${mark.trim()} · ${said.trim().slice(0, 160)})`);
     // the week's cards book the script: the pair on the loop card, on track; a stray is flagged with a fix
     await page.click('#tab-week');
     await page.click('#confirm-owner');

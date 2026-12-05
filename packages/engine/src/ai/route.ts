@@ -3,6 +3,7 @@ import type { CardKind, Meeting } from '../model/types';
 import { RngStream, seedKeyedStream } from '../core/rng';
 import { pairKey } from '../rel/relationships';
 import { premiseWeek, type PremiseKind, type ProgramPremise } from '../rel/premise';
+import { beatKind } from '../rel/towns';
 import type { PositionLabel } from '../sim/card';
 import { calendarWeek } from '../sim/calendar';
 import { boutIdeas, protectedStarsOf, type BoutIdea } from './judgment';
@@ -33,6 +34,11 @@ export type RouteFinish = 'clean' | 'dirty' | 'dq';
 
 /** Same side: the smaller draw at this share of the bigger one or less is a favourite and a challenger. */
 export const HOLD_RATIO = 0.7;
+/**
+ * Under the town rules (D182 release 2), a beat's score drops this much for each week in a row past the first the pair has
+ * already shown it (the same winner, clean or escaping): the planner varies it before the towns tire of it.
+ */
+export const TOWN_REPEAT_PENALTY = 0.35;
 /** Within this share either side of a line, the call is close and the pair's keyed stream decides. */
 export const ROUTE_CLOSE = 0.08;
 
@@ -184,6 +190,8 @@ export function routeBeats(
   let prem = premise ?? null;
   const out: RouteBeat[] = [];
   let k = 0;
+  const towns = view.townMemory === true;
+  const escapesSoFar = () => { let n = 0; for (let j = recent.length - 1; j >= 0; j--) { const m = recent[j]!; if (m.winner !== lead || (m.finish !== 'dirty' && m.finish !== 'dq')) break; n++; } return n; };
   for (const w of sorted) {
     const label = w.label ?? 'main';
     const significant = w.kind !== 'loop' || label === 'main';
@@ -207,7 +215,10 @@ export function routeBeats(
       : FINISHES.map((f) => [vs(recent.at(-1)?.winner ?? other), f] as [string, RouteFinish]);
     for (const [winner, finish] of own) if (legal(winner, finish) && !cands.some((x) => x.winner === winner && x.finish === finish)) cands.push({ winner, finish, idea: null });
     const last = out.at(-1);
-    const escapes = (() => { let n = 0; for (let j = recent.length - 1; j >= 0; j--) { const m = recent[j]!; if (m.winner !== lead || (m.finish !== 'dirty' && m.finish !== 'dq')) break; n++; } return n; })();
+    const escapes = escapesSoFar();
+    // Under the town rules (D182 release 2), the loop's towns see every week's beat: a third week in a row of the same
+    // winner, clean or escaping, is where the cost starts to tell (each repeat costs more than the last).
+    const runOf = (winner: string, kind: 'clean' | 'escape'): number => { let n = 0; for (let j = recent.length - 1; j >= 0; j--) { const m = recent[j]!; if (m.winner !== winner || beatKind(m.finish) !== kind) break; n++; } return n; };
     const late = k >= Math.ceil(builds / 2);
     const score = (x: { winner: string; finish: RouteFinish; idea: 0 | 1 | null; code?: string }): number => {
       let s = 0;
@@ -222,6 +233,7 @@ export function routeBeats(
       } else if (x.winner !== (recent.at(-1)?.winner ?? null)) s = 2 + ((recent.at(-1)?.finish === 'clean' ? x.finish !== 'clean' : x.finish === 'clean') ? 0.25 : 0);
       if (x.idea === 0) s += 0.2; else if (x.idea === 1) s += 0.1;
       if (last && last.winner === x.winner && last.finish === x.finish) s -= 0.5;
+      if (towns && !w.blowoff) s -= TOWN_REPEAT_PENALTY * Math.max(0, runOf(x.winner, beatKind(x.finish)!) - 1);
       if (prem && !w.blowoff && premiseWeek(prem, { matches: [{ winner: x.winner, finish: x.finish, blowoff: false }], segment: false }).verdict === 'stall') s -= 1;
       return s;
     };
