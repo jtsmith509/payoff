@@ -1,12 +1,22 @@
-// Cloudflare Workers static assets (I149): the Worker "payoff" serves the built site, nothing else. Workers Builds
-// installs the dependencies and runs `npx wrangler deploy`; the deploy builds the site first (`build.command`, which
-// writes packages/web/dist/site with its _headers), so it never depends on the dashboard's build field.
+// Cloudflare Workers (I149, D176): the Worker "payoff" serves the built site, and its script answers the invited beta's
+// /api routes (packages/web/worker). Workers Builds installs the dependencies and runs `npx wrangler deploy`; the deploy
+// builds the site first (`build.command`, which writes packages/web/dist/site with its _headers), so it never depends on
+// the dashboard's build field. Only /api reaches the script; every other request is the static site, as before.
+//
+// The beta's API stays off (503, and the page falls back to email) until three settings are in place: the D1 binding
+// "DB" (database payoff-beta) and the var ACCESS_AUD (the Access application's audience tag) go in this file, because a
+// deploy replaces the bindings and vars set in the dashboard; the secret OWNER_EMAIL is set in the dashboard, where it
+// survives deploys. See docs/HOSTING.md, step 4.
 {
   "name": "payoff",
+  "main": "packages/web/worker/index.ts",
   "compatibility_date": "2026-11-01",
   "build": { "command": "pnpm build:web" },
   "assets": {
     "directory": "./packages/web/dist/site",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": { "ACCESS_TEAM": "billowing-lab-410d.cloudflareaccess.com" }
 }

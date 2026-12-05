@@ -67,6 +67,11 @@ const siteDir = join(here, 'dist/site');
 mkdirSync(siteDir, { recursive: true });
 /** Where the site is served: the link preview's image needs an absolute address (I150). */
 const SITE_URL = (process.env.PAYOFF_SITE_URL ?? 'https://payoff.jtsmith509.workers.dev').replace(/\/+$/, '');
+/**
+ * Which site this is (D176): the invited beta (the default, the Worker "payoff", whose script answers /api) or the
+ * public demo. The page reads it from the document, so the claude.ai page and local copies never call out.
+ */
+const SITE_MODE = process.env.PAYOFF_SITE_MODE === 'demo' ? 'demo' : 'beta';
 const DESCRIPTION = 'Run a 1950s wrestling territory to its December tentpole. Every feud. Every card. Every crowd.';
 // The link-preview image (scripts/og-image.cjs renders it from the title screen).
 copyFileSync(join(here, 'public/og.png'), join(siteDir, 'og.png'));
@@ -74,6 +79,7 @@ writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="${DESCRIPTION}">
+<meta name="payoff-site" content="${SITE_MODE}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Payoff">
 <meta property="og:title" content="Payoff · a wrestling promotion sim">
@@ -92,7 +98,7 @@ ${page}
 </body></html>
 `);
 writeFileSync(join(siteDir, '_headers'), `/*
-  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()

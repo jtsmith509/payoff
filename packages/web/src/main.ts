@@ -1615,6 +1615,16 @@ function render(): void {
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
   app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
   watchBar();
+  if (feedback) {
+    const dlg = feedbackDialog();
+    app.append(dlg);
+    (dlg as HTMLDialogElement).showModal();
+    // Focus follows the form: the text box when it opens, the title while it sends, then the outcome.
+    const f = feedback;
+    const t = f.status === 'sent' ? 'feedback-cancel' : f.status === 'failed' ? 'feedback-error' : f.status === 'sending' ? 'feedback-title-h' : 'feedback-text';
+    document.getElementById(t)?.focus();
+    return;
+  }
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
   { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
@@ -1741,9 +1751,11 @@ function titleScreen(): HTMLElement[] {
     // Ownership, privacy and the typefaces' licence (I146).
     h('footer', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
-      h('p', { id: 'feedback-note' }, 'Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')),
+      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')]),
       h('p', { class: 'note num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
-      h('p', { id: 'privacy-note' }, 'Payoff collects nothing: your games are saved only in this browser.'),
+      h('p', { id: 'privacy-note' }, betaMe
+        ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
+        : 'Payoff collects nothing: your games are saved only in this browser.'),
       h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
       h('details', { id: 'credits' }, h('summary', {}, 'Credits'),
@@ -2224,6 +2236,7 @@ function masthead(): HTMLElement {
       h('div', { class: 'stat cash' }, h('span', { class: 'label' }, ic('cash'), 'Cash'), h('b', {}, dollars(p?.cash ?? 0)))),
     screen === 'play' || screen === 'end' ? h('div', { class: 'row mast-actions' },
       h('button', { class: 'link', id: 'save-as', onclick: () => { save(); dialogFor = { kind: 'save' }; dialogFocus = 'save-name'; render(); } }, 'Save as…'),
+      h('button', { class: 'link', id: 'feedback-open', onclick: () => openFeedback('feedback-open') }, 'Feedback'),
       h('button', { class: 'link to-menu', id: 'to-menu', title: storageWarning ? 'Your game isn\'t saved: you\'ll be asked first' : 'Your game is saved', onclick: () => leaveFinale(() => goTitle('continue')) }, ic('home'), 'Main menu')) : null);
 }
 
@@ -2273,6 +2286,101 @@ function playScreen(): HTMLElement[] {
     )].filter((x): x is HTMLElement => x !== null);
 }
 
+// ---- the beta: who's signed in, and feedback (D176) -------------------------------------------------------------------
+
+/**
+ * Where the page is served (the site's own document says): the invited beta, whose Worker answers `/api`, the public
+ * demo, or elsewhere (the claude.ai page, a copy opened locally), which never calls out.
+ */
+const SITE_MODE: 'beta' | 'demo' | null = ((m) => (m === 'beta' || m === 'demo' ? m : null))(
+  typeof document === 'undefined' ? undefined : document.querySelector<HTMLMetaElement>('meta[name="payoff-site"]')?.content);
+interface BetaReply { id: number; created: number; assignment: string | null; week: number | null; text: string; reply: string; replied: number; reply_seen: number | null }
+/** The signed-in tester, as the beta's Worker knows them; null off the beta or when its service doesn't answer. */
+interface BetaMe { tester: { name: string | null; cohort: string | null; owner: boolean }; sent: number; replies: BetaReply[]; progress: Array<{ assignment: string; started: number; finished: number | null }> }
+let betaMe: BetaMe | null = null;
+async function betaCall(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response | null> {
+  if (SITE_MODE !== 'beta') return null;
+  try {
+    return await fetch(path, { method, credentials: 'same-origin', ...(body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+  } catch { return null; }
+}
+/** Ask the beta who's signed in; the title redraws with their assignments and replies. */
+async function loadMe(): Promise<void> {
+  const r = await betaCall('GET', '/api/me');
+  if (!r?.ok) return;
+  try { betaMe = (await r.json()) as BetaMe; } catch { return; }
+  if (screen === 'title') render();
+}
+
+/** What a report is sent with, so it can be reproduced: the build, the run, and where in it the tester was. */
+interface FeedbackContext { build: string; scenario: string | null; difficulty: string | null; seed: number | null; week: number | null; screen: string; assignment: string | null }
+function feedbackContext(): FeedbackContext {
+  const g = game;
+  const where = screen !== 'play' ? screen
+    : dialogFor ? `${view}/${dialogFor.kind}`
+    : view === 'week' && step?.kind === 'decision' ? `week/${step.decision.kind}` : view;
+  return { build: BUILD_STAMP, scenario: g?.scenario.id ?? null, difficulty: g ? level() : null, seed: g?.world.identity.seed ?? null, week: g ? g.world.week + 1 : null, screen: where, assignment: testId };
+}
+const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scenario ? scenarioTitle(c.scenario) ?? c.scenario : null, c.difficulty ? DIFFICULTIES.find((x) => x.id === c.difficulty)?.title.split(' · ')[0] ?? c.difficulty : null,
+  c.seed !== null ? `territory ${c.seed}` : null, c.week !== null ? `week ${c.week}` : null, c.screen, c.assignment ? `playtest ${c.assignment}` : null].filter(Boolean).join(' · ');
+/** The feedback form, while it's open: what's typed survives redraws. */
+let feedback: { text: string; attach: boolean; status: 'idle' | 'sending' | 'sent' | 'failed'; error?: string; ctx: FeedbackContext; question?: string; back: string } | null = null;
+function openFeedback(back: string): void {
+  const p = testId ? positionById(testId) : undefined;
+  feedback = { text: '', attach: !!p && !!game, status: 'idle', ctx: feedbackContext(), ...(p ? { question: p.question } : {}), back };
+  render();
+}
+function closeFeedback(): void {
+  const back = feedback?.back;
+  feedback = null;
+  if (back) focusAfter = back;
+  render();
+}
+/** The email a report becomes off the beta (or when its service can't take it): the text and its context. */
+function feedbackMailto(): string {
+  const f = feedback!;
+  const subject = f.ctx.assignment ? `Payoff playtest ${f.ctx.assignment}` : 'Payoff playtest feedback';
+  const body = `${f.question ? `${f.question}\n\n` : ''}${f.text}\n\n--\n${contextLine(f.ctx)}`;
+  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.slice(0, 1800))}`;
+}
+async function sendFeedback(): Promise<void> {
+  const f = feedback;
+  if (!f || f.status === 'sending' || !f.text.trim()) return;
+  f.status = 'sending';
+  render();
+  const r = await betaCall('POST', '/api/feedback', { ...f.ctx, text: f.question ? `${f.question}\n\n${f.text}` : f.text, ...(f.attach && game ? { save: saveText(game) } : {}) });
+  if (feedback !== f) return;
+  if (r?.ok) { f.status = 'sent'; if (betaMe) betaMe.sent++; }
+  else {
+    f.status = 'failed';
+    let why = '';
+    try { why = r ? ((await r.json()) as { error?: string }).error ?? '' : ''; } catch { /* no reason given */ }
+    f.error = why || 'The beta\'s service didn\'t answer.';
+  }
+  render();
+}
+function feedbackDialog(): HTMLElement {
+  const f = feedback!, online = betaMe !== null;
+  return h('dialog', { class: 'file-dialog feedback', id: 'feedback-dialog', 'aria-labelledby': 'feedback-title-h', oncancel: (e: Event) => { e.preventDefault(); closeFeedback(); } },
+    h('h3', { id: 'feedback-title-h', tabindex: -1 }, f.question ? 'Your answer' : 'Give feedback'),
+    f.question ? h('p', { class: 'test-question', id: 'feedback-question' }, f.question) : null,
+    f.status === 'sent' ? h('p', { class: 'msg ok', role: 'status', id: 'feedback-sent' }, 'Sent. Thank you: when the developer answers, the reply shows on the title screen.') : [
+      h('label', { for: 'feedback-text', class: 'label' }, f.question ? 'What would you do, and why?' : 'What happened, or what did you think?'),
+      h('textarea', { id: 'feedback-text', rows: 6, maxlength: 4000, oninput: (e: Event) => { f.text = (e.target as HTMLTextAreaElement).value; const b = document.getElementById('feedback-send') as HTMLButtonElement | null; if (b) b.disabled = !f.text.trim(); } }, f.text),
+      game && online ? h('label', { class: 'row', style: 'gap: 6px; align-items: center' },
+        h('input', { type: 'checkbox', id: 'feedback-attach', ...(f.attach ? { checked: true } : {}), onchange: (e: Event) => { f.attach = (e.target as HTMLInputElement).checked; } }),
+        'Attach a copy of this game, so the developer can open it where you are') : null,
+      h('p', { class: 'note num', id: 'feedback-context' }, `Sent with: ${contextLine(f.ctx)}`),
+      !online ? h('p', { class: 'note' }, game ? 'This opens an email. To send your game too, export it from Load Game and attach the file.' : 'This opens an email.') : null,
+      f.status === 'failed' ? h('p', { class: 'msg bad', role: 'alert', id: 'feedback-error', tabindex: -1 }, `It wasn't sent: ${f.error} You can send it by email instead: `,
+        h('a', { id: 'feedback-mail-fallback', href: '#', onclick: (e: Event) => { (e.currentTarget as HTMLAnchorElement).href = feedbackMailto(); } }, 'write the email')) : null],
+    h('div', { class: 'row', style: 'justify-content: flex-end' },
+      h('button', { class: 'ghost', id: 'feedback-cancel', onclick: closeFeedback }, f.status === 'sent' ? 'Close' : 'Cancel'),
+      f.status === 'sent' ? null : online
+        ? h('button', { class: 'primary', id: 'feedback-send', ...(!f.text.trim() || f.status === 'sending' ? { disabled: true } : {}), onclick: () => { void sendFeedback(); } }, f.status === 'sending' ? 'Sending…' : 'Send')
+        : h('a', { class: 'button primary', id: 'feedback-send', href: '#', onclick: (e: Event) => { (e.currentTarget as HTMLAnchorElement).href = feedbackMailto(); } }, 'Write the email')));
+}
+
 // ---- prepared test positions (D176) ------------------------------------------------------------------------------------
 
 /** This build (D176): the engine version and the commit it was built from, shown on the title and sent with every report. */
@@ -2302,6 +2410,7 @@ function openPosition(p: Position, fresh: boolean): void {
   testId = p.id;
   useAutosave(p.id);
   testError = '';
+  void betaCall('POST', '/api/progress', { assignment: p.id, state: 'started' });
   if (kept) { loadRaw(kept, true); if (screen === 'title') failPosition(p, rejectedSave ?? 'its save could not be read'); return; }
   setupBefore = { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide };
   setup.scenarioId = p.scenarioId;
@@ -2366,7 +2475,7 @@ function testBanner(): HTMLElement | null {
     h('p', {}, h('b', {}, 'Playtest · '), p.title, h('span', { class: 'note' }, ' · a separate save: your own game is untouched')),
     h('p', { class: 'test-question' }, p.question),
     h('div', { class: 'row' },
-      feedbackLink('test-feedback', `Payoff playtest ${p.id} · build ${BUILD_STAMP} · week ${game ? game.world.week + 1 : p.week}`, 'Send your answer'),
+      h('button', { class: 'link', id: 'test-feedback', onclick: () => openFeedback('test-feedback') }, 'Send your answer'),
       h('button', { class: 'link', id: 'test-leave', onclick: () => goTitle('playtests') }, 'Back to my game')));
 }
 /** The title's playtests: each position, resumed where the tester left it or prepared fresh. */
@@ -8797,3 +8906,4 @@ try {
 
 
 render();
+void loadMe();

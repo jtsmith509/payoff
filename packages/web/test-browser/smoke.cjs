@@ -21,6 +21,29 @@ let PAGE = '';
  * The hosted site exactly as Cloudflare Pages serves it (I147): `dist/site/index.html` with the headers in its
  * `_headers` file, including the content policy, so a check fails if the policy would block anything the game does.
  */
+/**
+ * The beta's API (D176), standing in for the Worker when a check turns it on: off (404, as on any site without the
+ * Worker) unless `betaApi` is set. Requests are recorded; `failNext` makes the next report fail as the Worker would.
+ */
+let betaApi = null;
+function answerApi(req, res) {
+  const api = betaApi;
+  if (!api) { res.writeHead(404); res.end(); return; }
+  let raw = '';
+  req.on('data', (c) => { raw += c; });
+  req.on('end', () => {
+    const body = raw ? JSON.parse(raw) : null;
+    api.requests.push({ method: req.method, path: req.url, body, type: req.headers['content-type'] ?? '' });
+    const json = (status, o) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url === '/api/me') return json(200, api.me);
+    if (req.url === '/api/progress') return json(200, { ok: true });
+    if (req.url === '/api/feedback') {
+      if (api.failNext) { api.failNext = false; return json(500, { error: 'The database is resting.' }); }
+      return json(200, { id: api.requests.length });
+    }
+    json(404, { error: 'Not found.' });
+  });
+}
 function serve() {
   const site = path.join(__dirname, '..', 'dist', 'site');
   const headers = {};
@@ -29,6 +52,7 @@ function serve() {
     if (m) headers[m[1]] = m[2];
   }
   const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
     if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); res.end(fs.readFileSync(path.join(site, 'index.html'))); return; }
     res.writeHead(404); res.end();
   });
@@ -6401,6 +6425,60 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && test.week === '14' && test.desk && test.outs.length >= 2 && test.outs.every((o) => /^Audience about [\d.]+/.test(o)) && test.keys.length === 1 && test.focus === 'test-banner'
       && ownDuring === ownBefore && back.resume === 'Resume' && back.cont && ownWeek === '40' && resumed.week === '14' && resumed.desk && errors.length === 0,
       `Playtests: Channel 6's first broadcast prepared under its own save, the player's game untouched, resumed where it was left (${JSON.stringify({ stamp, test, same: ownDuring === ownBefore, back, ownWeek, resumed, errors })})`);
+    await ctx.close();
+  }
+
+  // 108. Feedback on the beta (D176): signed in, the title offers Give feedback and says what a report sends; a
+  // playtest's Send your answer opens the form with the test's question and its context (build, scenario, week, the
+  // desk, the test), a copy of the game attached by default; Send posts it with that context and the save, says it was
+  // sent, and focus returns to the banner. A report that fails says why, keeps the text, and offers the email instead.
+  {
+    betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, replies: [], progress: [] }, requests: [], failNext: false };
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('button#feedback-title');
+    const title = await page.evaluate(() => ({ privacy: document.querySelector('#privacy-note')?.textContent ?? '', mailto: !!document.querySelector('a#feedback-title') }));
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w14');
+    await page.waitForSelector('#test-banner', { timeout: 120000 });
+    await page.click('#test-feedback');
+    await page.waitForSelector('#feedback-dialog[open]');
+    const form = await page.evaluate(() => ({
+      focus: document.activeElement?.id ?? '', question: document.querySelector('#feedback-question')?.textContent ?? '',
+      ctx: document.querySelector('#feedback-context')?.textContent ?? '', attach: (document.querySelector('#feedback-attach'))?.checked ?? null,
+      sendOff: (document.querySelector('#feedback-send'))?.disabled ?? null,
+    }));
+    await page.fill('#feedback-text', 'The semi-main: it settles something tonight.');
+    await page.click('#feedback-send');
+    await page.waitForSelector('#feedback-sent');
+    const sentFocus = await page.evaluate(() => document.activeElement?.id ?? '');
+    await page.click('#feedback-cancel');
+    await page.waitForFunction(() => !document.querySelector('#feedback-dialog'));
+    const afterFocus = await page.evaluate(() => document.activeElement?.id ?? '');
+    const report = betaApi.requests.find((r) => r.path === '/api/feedback');
+    const started = betaApi.requests.find((r) => r.path === '/api/progress');
+    // A report that fails: the reason, the text kept, the email offered; Escape closes the form.
+    betaApi.failNext = true;
+    await page.click('#feedback-open');
+    await page.waitForSelector('#feedback-dialog[open]');
+    await page.fill('#feedback-text', 'A second thought.');
+    await page.click('#feedback-send');
+    await page.waitForSelector('#feedback-error');
+    const failed = await page.evaluate(() => ({ error: document.querySelector('#feedback-error')?.textContent ?? '', kept: (document.querySelector('#feedback-text'))?.value ?? '', focus: document.activeElement?.id ?? '' }));
+    const mail = await page.evaluate(() => { const a = document.querySelector('#feedback-mail-fallback'); a.addEventListener('click', (e) => e.preventDefault(), { once: true }); a.click(); return a.getAttribute('href'); });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#feedback-dialog'));
+    check(/A report you send goes to the developer/.test(title.privacy) && !title.mailto
+      && form.focus === 'feedback-text' && /decisive semi-main/.test(form.question) && /Channel 6/.test(form.ctx) && /week 14/.test(form.ctx) && /week\/broadcast/.test(form.ctx) && /playtest c6-w14/.test(form.ctx) && /^Sent with: build \d+\.\d+\.\d+ · /.test(form.ctx)
+      && form.attach === true && form.sendOff === true
+      && !!report && /application\/json/.test(report.type) && report.body.assignment === 'c6-w14' && report.body.week === 14 && report.body.scenario === 'channel-6' && report.body.screen === 'week/broadcast'
+      && /^Before you confirm[\s\S]*\n\nThe semi-main: it settles something tonight\.$/.test(report.body.text) && typeof report.body.save === 'string' && report.body.save.length > 1000 && typeof report.body.seed === 'number'
+      && !!started && started.body.assignment === 'c6-w14' && started.body.state === 'started'
+      && sentFocus === 'feedback-cancel' && afterFocus === 'test-feedback'
+      && /The database is resting/.test(failed.error) && failed.kept === 'A second thought.' && failed.focus === 'feedback-error'
+      && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20playtest%20c6-w14&body=Before%20you%20confirm[^&]*A%20second%20thought\.%0A%0A--%0Abuild%20/.test(mail ?? '')
+      && errors.length === 0,
+      `Beta feedback: the form carries the test's question and context, sends the save, and falls back to email (${JSON.stringify({ title, form, report: report && { ...report.body, save: report.body.save?.length }, started: started?.body, sentFocus, afterFocus, failed, mail: mail?.slice(0, 400), errors })})`);
+    betaApi = null;
     await ctx.close();
   }
 

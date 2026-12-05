@@ -2,7 +2,7 @@
 
 The game is served by a Cloudflare Worker named `payoff` at `https://payoff.jtsmith509.workers.dev`. Cloudflare now runs static sites as Workers: Pages still works, but new projects default to Workers.
 - Workers Builds rebuilds the site from this repository on every push to `main`.
-- `wrangler.jsonc` at the repository root tells the Worker to serve `packages/web/dist/site` and nothing else.
+- `wrangler.jsonc` at the repository root tells the Worker to serve `packages/web/dist/site`, and to send only `/api/*` to its script (`packages/web/worker`), which answers the beta's feedback and tester routes (D176).
 - Cloudflare Access sits in front. Today only the account owner gets in; once the testers' policy is added (step 3), a tester enters their email address, gets a one-time code by email, and plays. You add or remove testers by email, and you take the gate down from the Worker's Access tab.
 
 What the build produces (I147): `packages/web/dist/site/` holds two files.
@@ -54,9 +54,21 @@ Each code works once and expires after 10 minutes. Some workplace email scanners
 
 If you ever move to a custom domain, check that Access covers it too ("All traffic" should), or the domain is left open.
 
+## 4. Turn on the beta's feedback service (D176)
+
+Until this is done the game works as before, and **Give feedback** writes an email instead. Three settings:
+
+1. **The database.** Dashboard → **Storage & Databases → D1** → **Create database** → name `payoff-beta` (any location). Copy its **Database ID** (not a secret) and send it to me: it goes in `wrangler.jsonc` as the binding `DB`. It has to live in the file, because each deploy replaces the bindings set in the dashboard. The tables are created by the Worker on first use.
+2. **The Access audience tag.** **one.dash.cloudflare.com** → **Access → Applications** → the application for the `payoff` Worker → **Overview** (or Configure → Basic information) → **Application Audience (AUD) Tag**. Copy it (not a secret) and send it to me: it goes in `wrangler.jsonc` as the var `ACCESS_AUD`. The Worker checks every request's Access token against it and the team's public keys, so a request that didn't come through Access is refused.
+3. **The owner.** Worker **payoff** → **Settings → Variables and Secrets** → **Add** → type **Secret**, name `OWNER_EMAIL`, value: the address you sign in to Access with. A secret survives deploys and stays out of the repository. Only that address can read reports, reply, and set testers' cohorts.
+
+**Check it.** Signed in, the title screen's footer says **Give feedback** (a button, not an email link) and mentions that a report goes to the developer. Before steps 1 and 2 are pushed, `https://payoff.jtsmith509.workers.dev/api/me` answers `{"error":…}` with status 503; after them, your own tester record.
+
+Saves stay in each tester's browser. A report carries the build, scenario, difficulty, territory, week and screen, and a copy of the game only when the tester ticks the box.
+
 ## Managing testers
 
-- Testers reach you at **payoffwrestling@gmail.com**: the title screen and the finale both link to it (I148). Use the same address on sign-up posts and forum signatures, never a personal one.
+- Testers reach you at **payoffwrestling@gmail.com**: the title screen and the finale both link to it (I148). Once step 4 is done, testers on the beta file reports from the game instead. Use the same address on sign-up posts and forum signatures, never a personal one.
 
 - **Add or remove someone:** Zero Trust → Access → Policies → `Payoff testers` → edit the email list. A removed tester can still play until their current session expires. To cut them off immediately, revoke their session under **My Team → Users**.
 - **Pause everyone:** set the policy's action to **Block**, or remove all emails.
