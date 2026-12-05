@@ -44,7 +44,7 @@ import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
-import { bookerAttraction, estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
+import { bookerAttraction, estimateGrades, estimateHeatBase, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { attractionDone, attractionOpen, attractionWorked } from './attraction';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextRecognition, OFFER, offerDue, offerFor, onAir, pilotEpisodes, RENEW_BAR, SEASON_WEEKS, seasonEpisodes, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
@@ -736,6 +736,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     })),
     pairs,
     booker: bookerGrades,
+    ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal

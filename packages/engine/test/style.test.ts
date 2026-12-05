@@ -1,0 +1,196 @@
+/**
+ * The booking philosophy (D158, docs/STYLE-PLAN.md step 1): close-call nudges on the booker's featured bouts, a feud's
+ * promo and a proven feud's blowoff. Balanced under the style rules plays as the legacy rules, a style never moves the
+ * draws, and every change the style makes carries the booker's line.
+ */
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import {
+  ENGINE_VERSION, FEUD_PROVEN_HEAT, RULESET_VERSION, SPEAKER_MARGIN, STANDARD_SCENARIO, STYLE_BAND, FEUD_SPEAKER_MARGIN,
+  DEFAULT_HOOKS, bookerViewOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
+  pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
+  type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type SimEvent, type WeekCards, type World,
+} from '../src/index';
+
+const c = loadPinnedConstants();
+const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
+const styled = (world: World, style: FeatureStyle): World => Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle: style } });
+const play = (world: World, weeks: number) => {
+  const events: SimEvent[][] = [];
+  for (let k = 0; k < weeks; k++) { const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS }); events.push([...r.events]); world = r.world; }
+  return { world, events };
+};
+// Six weeks in: the office has signed its roster and the feuds are running.
+const base = play(generateWorld(id(6), c), 6).world;
+const view0 = bookerViewOf(base, c)!;
+/** A card's running order, bottom to top, as pairs. */
+const order = (wc: WeekCards['loop'] | undefined) => (wc ? wc.matches.map((m) => pairKey(m.wrestlers[0], m.wrestlers[1])).join(',') : null);
+
+describe('the style rules', () => {
+  it('reads the style only under the rules, and Balanced as no style', () => {
+    expect(styleOf(base)).toBeUndefined();
+    expect(styleOf({ ...base, promotion: { ...base.promotion!, featureStyle: 'ring' } })).toBeUndefined();
+    expect(styleOf(styled(base, 'balanced'))).toBeUndefined();
+    expect(styleOf(styled(base, 'feud'))).toBe('feud');
+    expect(bookerViewOf(styled(base, 'ring'), c)!.style).toBe('ring');
+    expect('style' in bookerViewOf(styled(base, 'balanced'), c)!).toBe(false);
+  });
+
+  it('plays Balanced under the style rules event for event as the legacy rules', () => {
+    const legacy = play(base, 30), balanced = play(styled(base, 'balanced'), 30);
+    expect(JSON.stringify(balanced.events)).toBe(JSON.stringify(legacy.events));
+  });
+
+  it('never moves the booker\'s draws, whatever the style', () => {
+    for (const week of [1, 5, 9]) {
+      const view = { ...view0, calendar: calendarWeek(week) };
+      const counts = ([undefined, 'ring', 'feud', 'attraction'] as const).map((style) => {
+        const rng = openStreams(seedStreams(11)).ai;
+        greedyBooker(style ? { ...view, style } : view, c, rng);
+        return rng.draws;
+      });
+      expect(new Set(counts).size).toBe(1);
+    }
+  });
+});
+
+describe('the close calls', () => {
+  const r = view0.roster;
+  const pairs: Array<[BookerRosterEntry, BookerRosterEntry]> = [];
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) pairs.push([r[i]!, r[j]!]);
+  pairs.sort((p, q) => pairQuality(...p) - pairQuality(...q));
+  const [lo, hi] = [pairs[0]!, pairs.at(-1)!];
+  const item = ([x, y]: [BookerRosterEntry, BookerRosterEntry], s: number, program = false) => ({ a: x.id, b: y.id, program, s });
+  const ring: BookerView = { ...view0, style: 'ring' };
+
+  it('Ring-first puts the better-working pair on top within the band, and leaves a clear winner alone', () => {
+    const close = [item(hi, 1 - STYLE_BAND / 2), item(lo, 1)];
+    expect(closeCall(ring, close, (p) => p.s)).toBe(close[0]);
+    const { order, decided } = styledOrder(ring, close, (p) => p.s, 'loop');
+    expect(order.at(-1)).toBe(close[0]);
+    expect(decided).toEqual([close[0]]);
+    const clear = [item(hi, 1 - STYLE_BAND * 2), item(lo, 1)];
+    expect(styledOrder(ring, clear, (p) => p.s, 'loop')).toEqual({ order: clear, decided: [] });
+  });
+
+  it('Balanced keeps the booker\'s order', () => {
+    const close = [item(hi, 0.95), item(lo, 1)];
+    expect(closeCall(view0, close, (p) => p.s)).toBeNull();
+    expect(styledOrder(view0, close, (p) => p.s, 'big')).toEqual({ order: close, decided: [] });
+  });
+
+  it('Feud-first takes a running feud over a slightly better standalone match', () => {
+    const feud: BookerView = { ...view0, style: 'feud' };
+    const close = [item(lo, 0.92, true), item(hi, 1)];
+    expect(closeCall(feud, close, (p) => p.s)).toBe(close[0]);
+  });
+
+  it('decides the featured slots only: the main event, the top two on a big card for Ring-first, and nothing on the loop for Attraction-led', () => {
+    expect([featuredSlots('ring', 'loop'), featuredSlots('ring', 'big'), featuredSlots('feud', 'tentpole'), featuredSlots('attraction', 'loop'), featuredSlots('attraction', 'big'), featuredSlots(undefined, 'big')]).toEqual([1, 2, 1, 0, 1, 0]);
+  });
+
+  it('Attraction-led bills the biggest name only against someone who can carry the match', () => {
+    const att: BookerView = { ...view0, style: 'attraction' };
+    const star = [...r].sort((x, y) => y.starPower + y.est.persona - (x.starPower + x.est.persona))[0]!;
+    const others = r.filter((x) => x.id !== star.id);
+    const carrier = others.find((x) => (x.est.physicality + x.est.storytelling) / 2 >= 45);
+    const weak = others.find((x) => (x.est.physicality + x.est.storytelling) / 2 < 45);
+    const tw = others.filter((x) => x !== carrier && x !== weak).slice(0, 2) as [BookerRosterEntry, BookerRosterEntry];
+    if (carrier) expect(closeCall(att, [item(tw, 1), item([star, carrier], 0.95)], (p) => p.s)?.a).toBe(item([star, carrier], 0).a);
+    if (weak) {
+      const pick = closeCall(att, [item([star, weak], 1)], (p) => p.s);
+      expect(pick).toBeNull();
+    }
+  });
+});
+
+describe('Feud-first on the microphone and at the blowoff', () => {
+  const [x, y] = view0.roster as [BookerRosterEntry, BookerRosterEntry];
+  const talker = (talk: number, xAlign: 'face' | 'heel') => [{ ...x, alignment: xAlign, est: { ...x.est, storytelling: 50 + talk } }, { ...y, alignment: xAlign === 'face' ? 'heel' : 'face', est: { ...y.est, storytelling: 50 } }] as const;
+
+  it('gives a feud\'s promo to the better-talking face on a smaller margin', () => {
+    const [face, heel] = talker(FEUD_SPEAKER_MARGIN + 1, 'face');
+    expect(FEUD_SPEAKER_MARGIN).toBeLessThan(SPEAKER_MARGIN);
+    expect(promoSpeaker(face, heel, SPEAKER_MARGIN)[0].id).toBe(heel.id);
+    expect(promoSpeaker(face, heel, FEUD_SPEAKER_MARGIN)[0].id).toBe(face.id);
+  });
+
+  it('runs a proven feud on to the next big show while it stays fresh, never at the tentpole', () => {
+    let big = 1;
+    while (!calendarWeek(big).isBigShowWeek || calendarWeek(big).isTentpole) big++;
+    let tentpole = 1;
+    while (!calendarWeek(tentpole).isTentpole) tentpole++;
+    const feud: BookerView = { ...view0, style: 'feud', calendar: calendarWeek(big) };
+    const p = (estHeat: number, weeks: number) => ({ estHeat, program: { startWeek: 1, weeks } });
+    expect(feudRunsOn(feud, p(FEUD_PROVEN_HEAT, 4), c)).toBe(true);
+    expect(feudRunsOn(feud, p(FEUD_PROVEN_HEAT - 0.1, 4), c)).toBe(false);
+    expect(feudRunsOn(feud, p(FEUD_PROVEN_HEAT, c.MAX_RUN), c)).toBe(false);
+    expect(feudRunsOn({ ...feud, calendar: calendarWeek(tentpole) }, p(9, 4), c)).toBe(false);
+    expect(feudRunsOn({ ...feud, style: 'ring' }, p(9, 4), c)).toBe(false);
+    expect(feudRunsOn({ ...feud, calendar: calendarWeek(big + 1) }, p(9, 4), c)).toBe(false);
+  });
+});
+
+describe('the booker\'s line', () => {
+  const [x, y] = view0.roster as [BookerRosterEntry, BookerRosterEntry];
+  const none = { featured: [], extended: [], speakers: [] };
+
+  it('names what decided the card, and nothing when the style changed nothing', () => {
+    expect(styleNote(view0, { ...none, featured: [[x.id, y.id]] })).toBeNull();
+    expect(styleNote({ ...view0, style: 'ring' }, none)).toBeNull();
+    expect(styleNote({ ...view0, style: 'ring' }, { ...none, featured: [[x.id, y.id]] })).toContain(`${x.name} and ${y.name} should have the best match`);
+    expect(styleNote({ ...view0, style: 'feud' }, { ...none, featured: [[x.id, y.id]] })).toContain('keep the feud on top');
+    expect(styleNote({ ...view0, style: 'feud' }, { ...none, extended: [[x.id, y.id]] })).toContain(`One more month for ${x.name} and ${y.name}`);
+    expect(styleNote({ ...view0, style: 'feud' }, { ...none, speakers: [[x.id, y.id]] })).toContain(`${x.name} takes the microphone`);
+    expect(styleNote({ ...view0, style: 'attraction' }, { ...none, featured: [[x.id, y.id]] })).toContain('is the name on the poster');
+  });
+
+  it('comes with every card the style changed, week after week', () => {
+    for (const style of ['ring', 'feud', 'attraction'] as const) {
+      let w = styled(base, style), changed = 0;
+      for (let k = 0; k < 52; k++) {
+        const view = bookerViewOf(w, c)!;
+        const s = seedStreams(100 + k);
+        const mine = greedyBooker(view, c, openStreams(s).ai);
+        const bal = greedyBooker({ ...view, style: undefined }, c, openStreams(s).ai);
+        const speak = (card: WeekCards['loop']) => JSON.stringify(card.segments ?? []);
+        const blow = (wc: WeekCards) => JSON.stringify((wc.big?.matches ?? []).map((m) => !!m.blowoff));
+        const loop = order(mine.loop) !== order(bal.loop) || speak(mine.loop) !== speak(bal.loop);
+        const big = order(mine.big) !== order(bal.big) || blow(mine) !== blow(bal);
+        if (loop) expect(mine.notes?.loop, `${style}, week ${w.week}: the loop`).toBeTruthy();
+        if (big) expect(mine.notes?.big, `${style}, week ${w.week}: the big card`).toBeTruthy();
+        if (!loop && !big) expect(mine.notes).toBeUndefined();
+        if (loop || big) changed++;
+        expect(bal.notes).toBeUndefined();
+        w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+        if (w.status !== 'running') break;
+      }
+      expect(changed, style).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('the booking assistant', () => {
+  const card = { view: { ...view0, style: 'ring' as const }, kind: 'loop' as const };
+  const empty = (n: number): Array<BoutPlan | null> => new Array<BoutPlan | null>(n).fill(null);
+
+  it('suggests the main event by the same close call, and the undercard as before', () => {
+    const slots = empty(5);
+    const pick = suggestBout(card, slots, 0, c)!.wrestlers!;
+    // Every bout the booker could make: a running feud, or a standalone match across the alignments.
+    const heat = (a: string, b: string) => view0.pairs.get(pairKey(a, b))?.estHeat ?? 1;
+    const r = view0.roster;
+    const items: Array<{ a: string; b: string; program: boolean; s: number; q: number }> = [];
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+      const x = r[i]!, y = r[j]!;
+      const program = !!view0.pairs.get(pairKey(x.id, y.id))?.program;
+      if ((x.division ?? 'men') !== (y.division ?? 'men') || (!program && x.alignment === y.alignment)) continue;
+      items.push({ a: x.id, b: y.id, program, s: matchValue(x, y, heat(x.id, y.id), c) * heat(x.id, y.id) * (program ? 1.5 : 1), q: pairQuality(x, y) });
+    }
+    const top = Math.max(...items.map((p) => p.s));
+    const best = Math.max(...items.filter((p) => p.s >= (1 - STYLE_BAND) * top).map((p) => p.q));
+    const x = r.find((e) => e.id === pick[0])!, y = r.find((e) => e.id === pick[1])!;
+    expect(pairQuality(x, y)).toBe(best);
+    expect(suggestBout(card, slots, 3, c)).toEqual(suggestBout({ ...card, view: view0 }, slots, 3, c));
+  });
+});

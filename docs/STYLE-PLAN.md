@@ -1,6 +1,6 @@
 # Promotion and circuit style: a booking philosophy, a touring rhythm, a crowd's taste (plan, D158)
 
-**Status (2026-12-04): planned, not built.** Building starts after the salary plan's step 3 (`docs/SALARY-PLAN.md`), so the two changes to the AI's decisions aren't tuned at the same time.
+**Status (2026-12-05): step 1 built (I236, engine 0.33.0), in the engine and the harness only; steps 2 on planned.** The four feature styles decide the booker's close calls, the explanation line comes with each change, and `sim style` passes its gates (`docs/STYLE-REPORT.md`). No start writes the style rules yet, so the page and every save are unchanged.
 - The proposal was reviewed against `main` at `a423bc9`, and its findings hold there (see *What's in the game today*).
 - The designer's choices are D158.
 - Nothing here changes an existing save or an existing start. The new rules belong to a style version that only new starts write. A world without it books, draws and settles exactly as today (see *Saves and versions*).
