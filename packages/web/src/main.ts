@@ -3718,6 +3718,8 @@ function courierPhoto(r: WeekReport): HTMLElement | null {
 }
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
+/** Whether the player opened or closed the takeover's philosophy note (null: as the screen's width has it). */
+let introStyleOpen: boolean | null = null;
 /** The run's booking philosophy at the takeover (D158): what it is, and what the booker does with it. */
 function introStyle(): HTMLElement | null {
   const st = runStyle();
@@ -3729,7 +3731,12 @@ function introStyle(): HTMLElement | null {
   const crowds = tasted.length
     ? ` The crowds differ, too: ${[smart.length ? `${smart.join(' and ')} ${smart.length > 1 ? 'are' : 'is'} tired of finishes that settle nothing` : null, mark.length ? `${mark.join(' and ')} will forgive one on the way to the rematch` : null].filter(Boolean).join(', and ')}. The desk says when this week's finishes will cost more, or less, in a town.`
     : '';
-  return h('p', { id: 'intro-style' }, h('b', {}, `Booking philosophy: ${styleSentence(st)}`), ` ${what} Where his style changed a card, ${bookerName()} says so beside it.${crowds}`);
+  // Folded to its first line on a phone (I240), so the takeover leaves the Office's bar on the screen.
+  let phone = false;
+  try { phone = matchMedia('(max-width: 640px)').matches; } catch { /* no media queries */ }
+  const open = introStyleOpen ?? !phone;
+  return h('details', { id: 'intro-style', class: 'intro-style', ...(open ? { open: true } : {}), ontoggle: (e: Event) => { introStyleOpen = (e.target as HTMLDetailsElement).open; } },
+    h('summary', {}, h('b', {}, `Booking philosophy: ${styleSentence(st)}`)), h('p', {}, `${what} Where his style changed a card, ${bookerName()} says so beside it.${crowds}`));
 }
 function introPanel(): HTMLElement {
   const p = profile(), w = game!.world;
