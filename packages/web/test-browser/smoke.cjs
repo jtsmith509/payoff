@@ -7128,6 +7128,60 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 119. The office's paper (D179 slice 1): Road to December, played on the office's proposals for a week. The Roster's
+  // Pay/wk opens the wrestler's check and pay envelope: the check numbered from 1001, to his legal name, in words and
+  // figures for what the week paid him; the slip's guarantee and payoff lines summing to the total. Closing returns to
+  // the figure. His Talent File keeps the latest check, and the week's file in the Books lists its envelopes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.selectOption('#play-target', await page.$eval('#play-target option', (o) => o.value));
+    await page.click('#play-go');
+    await page.waitForSelector('#recap', { timeout: 120000 });
+    await page.click('#tab-roster');
+    const top = await page.$$eval('button.pay-open', (bs) => bs.map((b) => ({ id: b.id, v: Number(b.textContent.replace(/[$,]/g, '')) })).sort((a, b) => b.v - a.v)[0] ?? null);
+    let paper = null, back = null, file = null, week = null;
+    if (top) {
+      await page.click(`#${top.id}`);
+      await page.waitForSelector('.pay-paper');
+      const cents = (t) => Math.round(Number(t.replace(/[^0-9.]/g, '')) * 100);
+      paper = await page.evaluate(() => ({
+        tab: document.querySelector('#card-tab')?.textContent ?? '', no: Number(document.querySelector('.pp-no b')?.textContent),
+        amount: document.querySelector('.pp-fig')?.textContent ?? '', words: document.querySelector('.pp-words')?.textContent ?? '',
+        payee: document.querySelector('.pp-name')?.textContent ?? '', week: document.querySelector('.pp-env-week')?.textContent ?? '',
+        rows: [...document.querySelectorAll('.pp-slip tr')].map((r) => [r.querySelector('th').textContent, r.querySelector('td').textContent]),
+      }));
+      paper.sum = paper.rows.filter(([k]) => !/^TOTAL/.test(k)).reduce((a, [, v]) => a + cents(v), 0);
+      paper.total = cents(paper.rows.find(([k]) => /^TOTAL/.test(k))?.[1] ?? '0');
+      paper.figure = cents(paper.amount);
+      // On a phone the check and envelope fit the dialog: nothing runs off the side.
+      await page.setViewportSize({ width: 390, height: 844 });
+      paper.phone = await page.evaluate(() => { const d = document.getElementById('file-dialog'); return d.scrollWidth <= d.clientWidth; });
+      await page.setViewportSize({ width: 1100, height: 900 });
+      await page.click('#dialog-close');
+      back = await page.evaluate(() => document.activeElement?.id ?? '');
+      const who = top.id.replace(/^pay-/, '');
+      await page.click(`button.name[data-wrestler="${who}"]`);
+      await page.waitForSelector('#card-pay-last');
+      await page.click('#card-pay-last summary');
+      file = await page.evaluate(() => ({ open: !!document.querySelector('#card-pay-last[open] .pp-check'), kept: document.querySelector('#card-keepsakes')?.textContent ?? '' }));
+      await page.click('#dialog-close');
+      await page.click('#tab-books');
+      await page.click('[id^="books-week-"]');
+      await page.waitForSelector('#pay-week');
+      week = await page.evaluate(() => ({ note: document.querySelector('#pay-week .note')?.textContent ?? '', items: document.querySelectorAll('#pay-week .pp-item').length }));
+    }
+    check(!!top && /Pay Envelope/.test(paper.tab) && paper.no >= 1001 && paper.figure === paper.total && paper.sum === paper.total && Math.abs(paper.total / 100 - top.v) <= 0.5
+      && paper.phone && /\d\d\/100/.test(paper.words) && paper.payee.length > 0 && /Circuit, week ending /.test(paper.week) && paper.rows.some(([k]) => /^(GUARANTEE|RETAINER)/.test(k)) && paper.rows.some(([k]) => /^PAYOFF/.test(k))
+      && back === top.id && file.open && /largest check/i.test(file.kept) && week.items >= 2 && /checks, No\. 1001–\d+, \$[\d,]+\.\d\d in all/.test(week.note) && errors.length === 0,
+      `the office's paper: last week's Pay/wk opens the check and the pay envelope (numbered, in words and figures, the slip summing to the total), closes back to the figure, and the Talent File and the week's file keep it (${JSON.stringify({ top, paper, back, file, week })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

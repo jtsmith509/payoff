@@ -770,6 +770,55 @@ legend { padding: 0 0 6px; }
   .sf-pair { gap: 6px; }
   .sf-after { grid-template-columns: 1fr; }
 }
+/* ---- the office's paper (D179 slice 1): a long check on green safety paper, a manila pay envelope and its slip;
+   the same paper in either theme ---- */
+.pay-paper { --pp-ink: #1d2b3a; --pp-pen: #1b2f6b; --pp-label: #46574e; display: grid; gap: 14px; justify-items: center; color-scheme: light; }
+.pp-check { width: min(100%, 560px); display: grid; gap: 10px; padding: 12px 16px 10px; color: var(--pp-ink); font-family: var(--serif); text-align: left;
+  background: #dde8dc repeating-linear-gradient(135deg, rgba(60, 110, 85, .07) 0 1px, transparent 1px 5px); border: 1px solid #9db3a3; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.pp-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pp-maker { display: grid; }
+.pp-maker b { font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .04em; text-transform: uppercase; line-height: 1.05; }
+.pp-maker span, .pp-bank span { font-size: 12px; color: var(--pp-label); }
+.pp-no { display: grid; grid-template-columns: auto auto; gap: 0 6px; align-items: baseline; justify-items: end; }
+.pp-no b { font-family: var(--sans); font-size: 14px; color: #8a2a2a; }
+.pp-date { grid-column: 1 / -1; font-size: 13px; border-bottom: 1px solid #7f9488; padding: 0 2px; }
+.pp-lbl { font-family: var(--sans); font-size: 10.5px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--pp-label); }
+.pp-hand { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--pp-pen); }
+.pp-payee { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.pp-name { border-bottom: 1px solid #7f9488; padding: 0 4px; overflow-wrap: anywhere; }
+.pp-fig { padding: 2px 8px; border: 1px solid #7f9488; background: rgba(255, 255, 255, .45); font-family: var(--sans); font-weight: 700; font-size: 15px; color: var(--pp-ink); }
+.pp-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.pp-words .pp-hand { border-bottom: 1px solid #7f9488; padding: 0 4px; font-size: 15.5px; }
+.pp-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.pp-bank { display: grid; }
+.pp-bank b { font-size: 13px; }
+.pp-sign { display: grid; justify-items: center; min-width: 170px; }
+.pp-sig { display: block; width: 130px; height: 30px; color: var(--pp-pen); }
+.pp-sig svg { display: block; }
+.pp-sign .pp-lbl { border-top: 1px solid #7f9488; padding-top: 2px; width: 100%; text-align: center; }
+.pp-env { width: min(100%, 420px); display: grid; gap: 12px; padding: 14px 16px 16px; color: #2d2416; border-radius: 2px;
+  background: #d8bf88 linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(0, 0, 0, .05)); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.pp-env-face { display: grid; gap: 2px; justify-items: center; text-align: center; }
+.pp-env-from { justify-self: start; font-family: var(--display); font-weight: 800; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.pp-env-name { font-size: 22px; color: #1d2a55; }
+.pp-env-week { font-family: var(--sans); font-size: 12.5px; }
+.pp-slip { width: 100%; border-collapse: collapse; background: #f6f1e4; font-family: var(--sans); font-size: 13px; color: #2d2416; }
+.pp-slip caption { caption-side: top; padding: 6px 10px 2px; background: #f6f1e4; text-align: left; font-family: var(--display); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.pp-slip th { padding: 4px 10px; text-align: left; white-space: normal; font-weight: 700; letter-spacing: .05em; color: #2d2416; background: none; text-transform: none; font-size: 13px; border-bottom: 1px solid #ddd2ba; }
+.pp-slip td { padding: 4px 10px; color: #2d2416; background: none; text-align: right; white-space: nowrap; border-bottom: 1px solid #ddd2ba; }
+.pp-night { font-weight: 400; letter-spacing: 0; color: #5b513f; }
+.pp-slip .pp-total :is(th, td) { border-top: 2px solid #2d2416; border-bottom: 0; font-weight: 800; }
+.pp-item > summary { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; cursor: pointer; }
+.pp-item[open] > summary { margin-bottom: 8px; }
+.pp-item[open] > .pay-paper { margin-bottom: 12px; }
+.pay-week { display: grid; gap: 4px; }
+.pay-week h3 { font-size: 15px; }
+.pay-sheet { gap: 16px; }
+button.pay-open { font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .pp-payee { grid-template-columns: minmax(0, 1fr) auto; }
+  .pp-payee .pp-lbl { grid-column: 1 / -1; }
+}
 /* ---- the talent file (I201): a printed sheet clipped in the promotion's folder, the same paper in either theme ---- */
 .file-dialog:is(.talent-file, .show-file) {
   --tf-paper: #e8dec9; --tf-ink: #242323; --tf-navy: #243248; --tf-ox: #742f35; --tf-rule: #b5a58a; --tf-muted: #5a5349; --tf-cream: #f3e9d6;

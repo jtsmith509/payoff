@@ -368,6 +368,14 @@ The review's findings are fixed in I245. These are its suggestions that change h
 - **A second circuit with one difference:** smaller regular halls and a scarce large Saturday date, the weekly schedule kept. The owner decides which feud gets the room, how long to build it and what price the gate can stand. Defer per-town loop cards, changing the number or order of shows, the scenario editor, a Mark grade and crowd drift until players can explain Millbrook against Harbor City from the booking screen.
 - **A monthly wrestling magazine (working title *Mat & Arena*):** one cover story and a short Around the Territories spread, delivered to the Inbox and kept in the Books; a public voice (billed results, announced cards, a correspondent's report, dated and attributed), apart from the booker's private read and the office's files. First issue for the Vacant Belt: the departed champion on the cover, a dispatch from his new office, a Harbor City sidebar on who fills the vacancy, and one lead that opens an existing file. Its look: an oversized halftone portrait, a condensed masthead, one accent colour an issue. Test: after reading it, does the player open another promotion's file or change a plan?
 
+## 53. The office's paper (raised 2026-12-05, D179)
+
+One wrestling night from both sides of the curtain: the payoff check and pay envelope, the office's memo, the booker's marked-up card, a ticket for every town, feud clippings in the scrapbook. Planned in `docs/PAPER-PLAN.md`. Slice 1 (the check and the envelope) is built (I248); slice 2 (the bookkeeper's memo, only when a rule fires) is next, after a harness counts how often each rule fires over a season.
+
+## 54. This Week in the Books' hand (raised 2026-12-05, D180)
+
+The designer's review of 0.41.0: make This Week and Cards read like the Books. Six slices: the shared rules with the results line and the Office as one sheet (editable until Run); Cards as a running order; Feuds; the title screen and New Game; Roster and square portraits; the gate report and the Inbox. Planned in `docs/SHEET-PLAN.md`; the first release (the shared rules and slice 1) is next.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
