@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as engine from '../src/index';
-import { LINKS, MACHINERY, VARIABLES, buildRegistry, declarationProblems, interactionMap, readVar, renderInteractionsMarkdown, type Link, type VarId } from '../src/index';
+import { buildRegistry } from '../src/index';
+import { LINKS, MACHINERY, VARIABLES, declarationProblems, interactionMap, readVar, renderInteractionsMarkdown, type Link, type VarId } from '../src/registry/interactions-entry';
 
 const registry = buildRegistry();
 const entries = new Map(registry.list().map((e) => [e.id, e] as const));

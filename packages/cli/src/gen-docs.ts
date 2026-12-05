@@ -7,7 +7,8 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constantsHash, loadPinnedConstants, renderConstantsMarkdown } from '@payoff/constants';
-import { ENGINE_VERSION, RULESET_VERSION, buildRegistry, declarationProblems, renderInteractionsMarkdown, renderRegistryMarkdown } from '@payoff/engine';
+import { ENGINE_VERSION, RULESET_VERSION, buildRegistry, renderRegistryMarkdown } from '@payoff/engine';
+import { declarationProblems, renderInteractionsMarkdown } from '@payoff/engine/interactions';
 import { reportIdentity } from '@payoff/harness';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');

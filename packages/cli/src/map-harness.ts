@@ -20,10 +20,11 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, RngStream, STANDARD_SCENARIO, VARIABLES,
+  DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, RngStream, STANDARD_SCENARIO,
   generateWorld, greedyBooker, pairKey, scenarioOver, startRoadToDecember, tick, withPremises, withStyle, withStyleFit, withTownMemory,
-  type BookerPair, type BookerRosterEntry, type BookerView, type MatchBooking, type RngStreamState, type SimHooks, type VarId, type WeekCards, type World,
+  type BookerPair, type BookerRosterEntry, type BookerView, type MatchBooking, type RngStreamState, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
+import { VARIABLES, type VarId } from '@payoff/engine/interactions';
 import { CsvWriter, ensureDir } from './outputs';
 
 export const SIZES = [0.25, 0.5, 1, 2] as const;
