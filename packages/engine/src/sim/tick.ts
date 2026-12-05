@@ -147,7 +147,7 @@ export interface TickResult {
 
 type MutableWrestler = { -readonly [K in keyof WrestlerState]: WrestlerState[K] };
 
-const RETIREMENT_THRESHOLD = BAND_EDGES[1]!; // F− edge, 100/15 (O11)
+export const RETIREMENT_THRESHOLD = BAND_EDGES[1]!; // F− edge, 100/15 (O11)
 /** Weeks an inbox item stays in the world after delivery, unless its incident is still open. */
 const INBOX_WEEKS = 8;
 
