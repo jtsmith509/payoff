@@ -4,7 +4,7 @@
 // the dashboard's build field. Only /api reaches the script; every other request is the static site, as before.
 //
 // The beta's API stays off (503, and the page falls back to email) until three settings are in place: the D1 binding
-// "DB" (database payoff-beta, bound below) and the var ACCESS_AUD (the Access application's audience tag) go in this file, because a
+// "DB" (database payoff-beta, bound below) and the var ACCESS_AUD (the Access application's audience tag), both set below, go in this file, because a
 // deploy replaces the bindings and vars set in the dashboard; the secret OWNER_EMAIL is set in the dashboard, where it
 // survives deploys. See docs/HOSTING.md, step 4.
 {
@@ -18,7 +18,10 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
-  "vars": { "ACCESS_TEAM": "billowing-lab-410d.cloudflareaccess.com" },
+  "vars": {
+    "ACCESS_TEAM": "billowing-lab-410d.cloudflareaccess.com",
+    "ACCESS_AUD": "4b67398d5a1b3ecc99e4cff352833178ebde9e9adf95ae680e4ccaffbc6e88fc"
+  },
   "d1_databases": [
     { "binding": "DB", "database_name": "payoff-beta", "database_id": "20406ede-58d2-4240-8c2b-82976ec4302f" }
   ]
