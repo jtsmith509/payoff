@@ -56,7 +56,7 @@ export interface ScenarioState {
   readonly veteran?: string;
   readonly prospect?: string;
   /** The Vacant Belt: the AI's big Saturdays with the belt before the takeover, its ticket price and gate each (cents). */
-  readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number }[];
+  readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number; readonly capacity?: number }[];
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -409,8 +409,8 @@ export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWe
 /**
  * "The Vacant Belt" (D177, docs/STYLE-PLAN.md step 5b, BACKLOG 37's hand-built scenario): Harbor City in spring. The
  * territory has had a belt since its first Saturday, and the AI has run it; at the end of March its champion jumps to
- * another office and the title is vacant. The Saturday gate has slipped three shows running (the office kept cutting
- * the price to keep the hall full). The player takes over in week 14 with a reliable veteran, a prospect worth
+ * another office and the title is vacant. The office cut the Saturday price each month to fill the hall, and what the
+ * gate took is its own story, told from the books (I245). The player takes over in week 14 with a reliable veteran, a prospect worth
  * building and the booking philosophy chosen at New Game, and has eight weeks and two Saturdays (April's and May's) to
  * crown a champion who draws.
  *
@@ -488,14 +488,14 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
   // The AI's big Saturdays with the belt, for the takeover letter: what it charged and what it took.
-  const slip: { week: number; price: Cents; gate: Cents; attendance: number }[] = [];
+  const slip: { week: number; price: Cents; gate: Cents; attendance: number; capacity: number }[] = [];
   const run = (to: number) => {
     while (world.week < to && world.status === 'running') {
       const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
       world = r.world;
       const show = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
       const night = show ? r.events.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
-      if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number });
+      if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number, capacity: show.payload.capacity as number });
     }
   };
   run(x.lastReignWeek);

@@ -20,6 +20,7 @@ import {
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { slipStory } from './belt';
 import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { Weekday } from '@payoff/engine';
@@ -5854,11 +5855,14 @@ function beltIntro(): HTMLElement {
   const g = game!, sc = g.scenario, w = g.world, t = titleOf(w);
   const gone = sc.departed ? w.wrestlers[sc.departed] : undefined;
   const office = sc.departedTo;
-  const slip = sc.slip ?? [];
-  const prices = slip.map((n) => price(n.price)), gates = slip.map((n) => dollars(n.gate));
+  // The books, not a stock story (I245): each Saturday's price, house and gate, and what they add up to. A save from
+  // before the capacity was recorded reads Harbor City's hall.
+  const hall = w.towns[0]?.capacity;
+  const slip = (sc.slip ?? []).map((n) => (n.capacity === undefined && hall !== undefined ? { ...n, capacity: hall } : n));
   const { veteran, prospect } = beltMen();
   return h('div', { id: 'intro-belt' },
-    h('p', {}, `${gone ? nameOf(sc.departed!) : 'The champion'} has gone to ${office ?? 'another office'}, and the ${t?.name ?? 'championship'} is vacant. It was the office's draw: crowned on January's Saturday, it sold the hall every big show${slip.length >= 2 ? `, but each month the office cut the price to keep it full (${prices.join(', ')}), and the Saturday gate slipped from ${gates.join(' to ')}` : ''}.`),
+    h('p', {}, `${gone ? nameOf(sc.departed!) : 'The champion'} has gone to ${office ?? 'another office'}, and the ${t?.name ?? 'championship'} is vacant. It was the office's draw, crowned on January's Saturday.`),
+    slip.length ? h('p', { id: 'intro-books' }, slipStory(slip)) : null,
     h('p', {}, `Two Saturdays decide what comes next: April's (week ${wkNo(VACANT_BELT.aprilWeek)}) and May's (week ${wkNo(VACANT_BELT.endWeek)}). `,
       veteran ? h('span', { id: 'intro-veteran' }, `${nameOf(veteran)} is the veteran who does business, Star Power ${spOf(veteran)}. `) : null,
       prospect ? h('span', { id: 'intro-prospect' }, `${nameOf(prospect)} is the newcomer worth building, Star Power ${spOf(prospect)}: he draws, but the crowd hasn't made him a star yet.`) : null));
