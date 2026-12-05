@@ -12,7 +12,7 @@ import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 import { boutIdeas, protectedStarsOf } from './judgment';
-import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseSubject, type ProgramPremise } from '../rel/premise';
+import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseKind, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_SPEAKER_MARGIN, credibleNewcomer, featuredSlots, feudRunsOn, newcomerBout, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
 
 /**
@@ -108,17 +108,22 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
   }
 
-  // Under the premise rules (D178), each program he starts is sold on the first premise that fits it strongly, if any.
+  // Under the premise rules (D178), each program he starts is sold on a premise that fits it strongly, if any (else fairly), the least used one among equal fits (D182).
   const subject = (r: BookerRosterEntry): PremiseSubject => ({ id: r.id, alignment: r.alignment, starPower: r.starPower, careerMatches: r.careerMatches, est: r.est, ...(r.weightLb !== undefined ? { weightLb: r.weightLb } : {}), ...(r.division === 'women' ? { women: true } : {}) });
   const picked: PremiseChoice[] = [];
   const premiseOn = new Map<string, ProgramPremise>();
   if (view.premises) {
+    // Among equally good fits he prefers a premise the promotion isn't already running (D182).
+    const inUse = new Map<PremiseKind, number>();
+    const use = (k: PremiseKind) => inUse.set(k, (inUse.get(k) ?? 0) + 1);
+    for (const pr of view.pairs.values()) if (pr.program?.premise) use(pr.program.premise.kind);
     for (const p of programs) {
       const running = view.pairs.get(pairKey(p.a, p.b))?.program;
       if (running?.premise) { premiseOn.set(pairKey(p.a, p.b), running.premise); continue; }
       if (p.weeks !== 0) continue;
-      const read = bookerPremise(subject(byId.get(p.a)!), subject(byId.get(p.b)!));
+      const read = bookerPremise(subject(byId.get(p.a)!), subject(byId.get(p.b)!), inUse);
       if (!read) continue;
+      use(read.kind);
       const [a, b] = p.a < p.b ? [p.a, p.b] : [p.b, p.a];
       picked.push({ a, b, kind: read.kind });
       premiseOn.set(pairKey(a, b), openPremise(read));

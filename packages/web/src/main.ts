@@ -17,7 +17,7 @@ import {
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
-import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
+import { paperLead, paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
@@ -26,6 +26,7 @@ import { slipStory } from './belt';
 import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { Weekday } from '@payoff/engine';
+import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdLine, posterSlogan, styleDrawText, styleLabel, styleSentence, tasteOf, type StyleWords } from './styles';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
@@ -2967,25 +2968,60 @@ function endOptions(a: string, b: string): number[] {
   const built = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.program?.weeks ?? 0;
   return bigShowsFrom(now).filter((wk) => built + (wk - now) >= C.BLOWOFF_MIN_WEEKS);
 }
-/** A new script's beats, the booker's way: the bigger draw goes over, dirty, to keep it building; the blowoff clean, the face winning when there is one. */
-function defaultBeats(a: string, b: string, start: number, end: number): Record<string, ScriptBeat> {
+/** The weeks a script covers, as the booker lays them out (D182): the loop's main event each week, then the blowoff. */
+function routeWeeks(start: number, end: number): RouteWeek[] {
+  const out: RouteWeek[] = [];
+  for (let wk = start; wk <= end; wk++) out.push({ week: wk, kind: wk === end ? (calendarWeek(wk).isTentpole ? 'tentpole' : 'big') : 'loop', blowoff: wk === end });
+  return out;
+}
+/** The premise a feud runs on, if it's running one: the planner books its route (D182). */
+const runningPremise = (pv: BookerView, a: string, b: string): ProgramPremise | null => pv.pairs.get(pairKeyOf(a, b))?.program?.premise ?? null;
+/** The booker's route for a pair (D182): the same for either order, on every asking. */
+const routePick = (pv: BookerView, a: string, b: string): RoutePick => pickRoute(pv, a, b, game!.world.identity.seed, runningPremise(pv, a, b));
+/**
+ * A script's beats, the booker's way (D182): walked forward along a route (his pick unless one is given), each week one
+ * he'd book. Without his view (no week to read), the bigger draw goes over dirty and the blowoff is clean, as before.
+ */
+function defaultBeats(a: string, b: string, start: number, end: number, route?: FeudRoute): Record<string, ScriptBeat> {
   const pv = plannerView();
-  const r = (id: string) => pv?.roster.find((x) => x.id === id);
-  const top = (r(a)?.starPower ?? 0) >= (r(b)?.starPower ?? 0) ? a : b;
-  const fa = r(a)?.alignment === 'face', fb = r(b)?.alignment === 'face';
-  const face = fa && !fb ? a : fb && !fa ? b : top;
   const beats: Record<string, ScriptBeat> = {};
-  for (let wk = start; wk <= end; wk++) beats[String(wk)] = wk === end ? { winner: face, finish: 'clean' } : { winner: top, finish: 'dirty' };
+  if (!pv) {
+    for (let wk = start; wk <= end; wk++) beats[String(wk)] = wk === end ? { winner: a, finish: 'clean' } : { winner: b, finish: 'dirty' };
+    return beats;
+  }
+  const pick = routePick(pv, a, b), r = route ?? pick.route;
+  for (const x of routeBeats(pv, a, b, r, routeLead(pv, a, b, r, pick), routeWeeks(start, end), C, runningPremise(pv, a, b))) beats[String(x.week)] = { winner: x.winner, finish: x.finish };
   return beats;
+}
+/** A route's name on its button, by who it's built around. */
+function routeLabel(route: FeudRoute, lead: string): string {
+  return route === 'escape' ? `${nameOf(lead)} keeps escaping` : route === 'hold' ? `${nameOf(lead)} holds on` : 'They trade results';
+}
+/** Why the booker picked his route (D182), ending at the blowoff's date: "Radford's the heel and the bigger draw: …". */
+function routeReason(p: RoutePick, end: number): string {
+  const L = nameOf(p.lead), O = nameOf(p.other), x = pro(p.lead), when = `on ${dateShort(nightDate(end, 'Sat'))}`;
+  const story = p.route === 'escape' ? `${x.he} keeps escaping until ${O} wins clean ${when}` : p.route === 'hold' ? `${x.he} holds ${O} off until ${O} wins clean ${when}` : `they trade results until a clean decider ${when}`;
+  switch (p.code) {
+    case 'premise_size': return `Cut Him Down to Size: ${L} keeps getting away with it until ${O} cuts ${x.him} down, clean, ${when}.`;
+    case 'premise_oldGuard': return `The Old Guard: ${L} makes ${O} earn it until ${O} wins clean ${when}.`;
+    case 'premise_lastWord': return `Last Word: they trade results, and words, until a clean decider ${when}.`;
+    case 'heel_draw': return `${L}'s the heel and the bigger draw: ${story}.`;
+    case 'heel': return `${L}'s the heel: ${story}.`;
+    case 'even': return `${L} and ${O} draw about the same, so it's a close call: ${p.route === 'escape' ? `${L}, the heel, keeps escaping until ${O} wins clean ${when}` : story}.`;
+    case 'gap': return `${L} is the much bigger draw: ${x.he} holds ${O} off until ${O} wins clean ${when}.`;
+    case 'heel_gap': return `${L}'s the heel and much the bigger draw: ${x.he} holds ${O} off until ${O} wins clean ${when}.`;
+    default: return `${L} and ${O} are close on the card${p.close ? ', a close call' : ''}: ${story}.`;
+  }
 }
 /** Another script that books one of these wrestlers in the same weeks: a wrestler works one bout a card. */
 function scriptClash(who: readonly string[], start: number, end: number, except?: string): FeudScript | undefined {
   return (game!.scripts ?? []).find((s) => s.id !== except && s.start <= end && start <= s.end && s.who.some((x) => who.includes(x)));
 }
 /** Lay a feud out (D134 M2): the script, and its End plan for the plan check and the season's record. */
-function addScript(a: string, b: string, start: number, end: number, headliner = false): void {
-  const g = game!, id = `${a}-${b}-${end}`;
-  const s: FeudScript = { id, who: [a, b], start, end, beats: defaultBeats(a, b, start, end), ...(headliner ? { headliner: true as const } : {}) };
+function addScript(a: string, b: string, start: number, end: number, headliner = false, route?: FeudRoute): void {
+  const g = game!, id = `${a}-${b}-${end}`, pv = plannerView();
+  const r = route ?? (pv ? routePick(pv, a, b).route : undefined);
+  const s: FeudScript = { id, who: [a, b], start, end, beats: defaultBeats(a, b, start, end, r), ...(headliner ? { headliner: true as const } : {}), ...(r ? { route: r } : {}) };
   g.scripts = [...(g.scripts ?? []).filter((x) => pairKey(x.who[0], x.who[1]) !== pairKey(a, b) && !(headliner && x.headliner)), s];
   const plan: Plan = { id: `script-${id}`, kind: 'end', who: [a, b], until: end, made: g.world.week + 1, ...(headliner ? { headliner: true } : {}) };
   g.plans = [...(g.plans ?? []).filter((x) => x.result || !((x.who.length === 2 && pairKey(x.who[0]!, x.who[1]!) === pairKey(a, b)) || (headliner && x.headliner))), plan];
@@ -3032,9 +3068,19 @@ function rescheduleScript(id: string): void {
   if ('why' in r) { cardsNotice = r.why; focusAfter = 'plans-strip'; render(); return; }
   const end = r.end;
   const kept = Object.fromEntries(Object.entries(s.beats).filter(([k]) => Number(k) >= now && Number(k) < end));
-  addScript(s.who[0], s.who[1], now, end, s.headliner === true);
+  addScript(s.who[0], s.who[1], now, end, s.headliner === true, s.route);
   const fresh = g.scripts!.find((x) => pairKey(x.who[0], x.who[1]) === pairKey(s.who[0], s.who[1]) && scriptActive(x));
   if (fresh) { fresh.beats = { ...fresh.beats, ...kept }; afterScriptChange(); }
+}
+/** Swap a script's route (D182): every week from now is laid out again along it; weeks already run stay as they were. */
+function setRoute(id: string, route: FeudRoute): void {
+  const s = game!.scripts?.find((x) => x.id === id);
+  if (!s) return;
+  const from = Math.max(s.start, game!.world.week + 1);
+  s.route = route;
+  s.beats = { ...Object.fromEntries(Object.entries(s.beats).filter(([k]) => Number(k) < from)), ...defaultBeats(s.who[0], s.who[1], from, s.end, route) };
+  focusAfter = `route-${route}`;
+  afterScriptChange();
 }
 function setBeat(id: string, wk: number, beat: ScriptBeat): void {
   const s = game!.scripts?.find((x) => x.id === id);
@@ -3060,12 +3106,27 @@ function afterScriptChange(): void {
 interface PlannedWeek { wk: number; beat: ScriptBeat; blowoff: boolean; kind: Card['kind']; f: BoutForecast | null; nights: number }
 function plannedWeeks(s: FeudScript, pv: BookerView | null): PlannedWeek[] {
   const now = game!.world.week + 1, out: PlannedWeek[] = [];
+  let fill: Record<string, ScriptBeat> | null = null;
+  const blank = (wk: number) => (fill ??= defaultBeats(s.who[0], s.who[1], Math.max(s.start, now), s.end, s.route))[String(wk)] ?? { winner: s.who[0], finish: 'clean' as const };
   for (let wk = Math.max(s.start, now); wk <= s.end; wk++) {
     const cal = calendarWeek(wk), blowoff = wk === s.end;
     const kind: Card['kind'] = blowoff ? (cal.isTentpole ? 'tentpole' : 'big') : 'loop';
     const f0 = pv ? forecastBout({ view: pv }, kind, s.who, 0, 6, 20) : null;
     const f = f0 && pv ? forecastBout({ view: pv }, kind, s.who, 0, 6, f0.recommended) : null;
-    out.push({ wk, beat: s.beats[String(wk)] ?? defaultBeats(s.who[0], s.who[1], wk, s.end)[String(wk)]!, blowoff, kind, f, nights: blowoff ? 1 : weekNights(cal).filter((n) => n.card === 'loop').length });
+    out.push({ wk, beat: s.beats[String(wk)] ?? blank(wk), blowoff, kind, f, nights: blowoff ? 1 : weekNights(cal).filter((n) => n.card === 'loop').length });
+  }
+  // The blowoff is forecast at the heat the plan takes into it (D182), as the headliner shortlist forecasts it, so a
+  // changed beat or route moves it. On Hard the office has only today's heat to go on.
+  const end = out.at(-1);
+  if (pv && end?.blowoff && !blind()) {
+    const [a, b] = s.who;
+    const path = scriptedHeatPath(pv, a, b, out.map((x) => ({ week: x.wk, nights: x.nights, finish: x.beat.finish, blowoff: x.blowoff, stars: x.f?.stars.mid ?? 2.25 })), C);
+    const at = path.find((x) => x.week === end.wk);
+    if (at) {
+      const view = withHeat(pv.pairs.get(pairKeyOf(a, b))?.program ? pv : startedView(pv, a, b, Math.max(s.start, now)), a, b, at.heatIn);
+      const f0 = forecastBout({ view }, end.kind, s.who, 0, 6, 20);
+      end.f = f0 ? forecastBout({ view }, end.kind, s.who, 0, 6, f0.recommended) : end.f;
+    }
   }
   return out;
 }
@@ -3326,16 +3387,17 @@ function fbPlanPanel(pv: BookerView, a: string, b: string, plan: { end: number |
       : at.stale ? `It ends at ${showWords(at.wk)} (week ${wkNo(at.wk)}), the soonest show it can reach: it would be stale by any of them.`
       : `It ends at ${showWords(at.wk)} (week ${wkNo(at.wk)}), where he expects it hottest going in before it goes stale${heatWord(at.heatIn)}.`)
     : `You moved the payoff to ${showWords(at.wk)} (week ${wkNo(at.wk)})${heatWord(at.heatIn)}${at.stale ? ': it would be stale by then, its heat draining' : ''}. The booker would end it at ${pick !== null ? `${showWords(pick)} (week ${wkNo(pick)})` : 'no show'}.`;
-  const sc: FeudScript | null = end !== null ? { id: 'booker-plan', who: [a, b], start: now, end, beats: defaultBeats(a, b, now, end) } : null;
+  const route = routePick(pv, a, b);
+  const sc: FeudScript | null = end !== null ? { id: 'booker-plan', who: [a, b], start: now, end, beats: defaultBeats(a, b, now, end, route.route), route: route.route } : null;
   return h('section', { class: 'fb-plan', id: 'fb-plan', 'aria-labelledby': 'fb-plan-title' },
     h('h4', { id: 'fb-plan-title', tabindex: -1 }, 'The booker\'s plan'),
-    h('p', { id: 'fb-plan-why' }, reason, end !== null ? ' Booked every week from now, the bigger draw goes over dirty to keep it building, and the blowoff is clean, the face winning when there is one.' : ''),
+    h('p', { id: 'fb-plan-why' }, reason, end !== null ? ` Booked every week from now. ${routeReason(route, end)}` : ''),
     sc ? planStripStatic(sc, pv, 'fb-plan-strip') : null,
     shows.length > 1 ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Ends at'), h('select', { id: 'fb-plan-end', onchange: (e: Event) => { plan.end = Number((e.target as HTMLSelectElement).value); focusAfter = 'fb-plan-end'; render(); } },
       shows.map((x) => h('option', { value: x.wk, selected: x.wk === end }, `${Cap(showWords(x.wk))} (week ${wkNo(x.wk)})${x.wk === pick ? ' · the booker\'s pick' : ''}${x.stale ? ' · stale by then' : ''}`)))) : null,
     mine ? h('p', { class: 'note', id: 'fb-plan-replaces' }, `Accepting replaces your plan ending at ${showWords(mine.end)} (week ${wkNo(mine.end)}).`) : null,
     h('div', { class: 'row fb-handoff' },
-      h('button', { class: 'primary', id: 'fb-plan-accept', disabled: why !== null, onclick: () => { if (end === null || why) return; feudBook = null; focusAfter = `plan-wk-${now}`; addScript(a, b, now, end); } }, 'Accept the booker\'s plan'),
+      h('button', { class: 'primary', id: 'fb-plan-accept', disabled: why !== null, onclick: () => { if (end === null || why) return; feudBook = null; focusAfter = `plan-wk-${now}`; addScript(a, b, now, end, false, route.route); } }, 'Accept the booker\'s plan'),
       h('button', { id: 'fb-plan-edit', disabled: end === null, onclick: () => { plannerForm = { a, b, end }; feudBook = null; focusAfter = 'planner-end'; render(); } }, 'Change it myself'),
       h('button', { class: 'ghost', id: 'fb-plan-close', onclick: close }, 'Never mind')),
     why ? h('p', { class: 'note', id: 'fb-plan-block' }, why) : h('p', { class: 'note' }, 'Nothing is saved until you accept. Then the plan opens below, where any week can still be changed, and the booker books it every week.'));
@@ -3696,7 +3758,27 @@ function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
     h('div', { class: 'row', style: 'justify-content: space-between; align-items: center' },
       h('div', { class: 'fp-head' }, pairFaces(a, b, 24), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`), h('span', { class: 'note' }, ` · ${s.state === 'missed' ? 'was to end' : 'ends'} at ${showWords(s.end)}${s.headliner ? ' (your headliner)' : ''}`)),
       s.state === 'missed' ? null : h('button', { class: 'link', id: `script-remove-${s.id}`, onclick: () => removeScript(s.id) }, 'Remove this plan')),
-    tooFar, s.state === 'missed' ? null : strip, s.state === 'missed' ? null : detail);
+    tooFar, s.state === 'missed' || !pv ? null : routeRow(s, pv), s.state === 'missed' ? null : strip, s.state === 'missed' ? null : detail);
+}
+/**
+ * How the feud develops (D182): the three routes as buttons, the one it's on pressed, and the booker's reason for his
+ * pick. A button lays every week from now out again along that route; any week can still be changed below.
+ */
+function routeRow(s: FeudScript, pv: BookerView): HTMLElement {
+  const [a, b] = s.who, pick = routePick(pv, a, b);
+  const mine = s.route !== undefined && s.route !== pick.route;
+  const edited = s.route !== undefined && (() => {
+    const fresh = defaultBeats(a, b, Math.max(s.start, game!.world.week + 1), s.end, s.route);
+    return Object.entries(fresh).some(([k, x]) => s.beats[k] && (s.beats[k]!.winner !== x.winner || s.beats[k]!.finish !== x.finish));
+  })();
+  const why = s.route === undefined ? `Laid out before the booker's routes. His pick: ${routeReason(pick, s.end)}`
+    : mine ? `You chose this route. The booker's pick: ${routeReason(pick, s.end)}` : `The booker's pick. ${routeReason(pick, s.end)}`;
+  return h('div', { class: 'route-row', id: 'route-row' },
+    h('div', { class: 'row route-buttons', role: 'group', 'aria-label': 'How the feud develops' }, FEUD_ROUTES.map((r) => {
+      const { lead } = routeLead(pv, a, b, r, pick);
+      return h('button', { id: `route-${r}`, class: r === s.route ? 'primary' : '', 'aria-pressed': String(r === s.route), onclick: () => { if (r !== s.route) setRoute(s.id, r); } }, routeLabel(r, lead), r === pick.route ? h('span', { class: 'route-pick' }, ' · booker\'s pick') : null);
+    })),
+    h('p', { class: 'note', id: 'route-why' }, why, edited ? ' You\'ve changed some weeks from it.' : ''));
 }
 
 /** The territory map for a week (D124): its towns sized by population, each with its night, Saturday's town ringed. */
@@ -5448,7 +5530,20 @@ function headlinerCandidates(): Headliner[] {
   // the office ranks by what it can see now, the heat letter.
   add(blind() ? [...pool].filter((x) => x.running).sort((x, y) => (y.heatNow ?? 0) - (x.heatNow ?? 0))[0] : [...pool].filter((x) => x.running).sort((x, y) => y.heatIn - x.heatIn)[0], blind() ? 'Hottest now' : 'Hottest going in');
   add([...pool].sort((x, y) => y.draw - x.draw)[0], 'Biggest draw');
-  for (const x of blind() ? [...pool].sort((x, y) => y.draw - x.draw) : byStars) { if (picked.length >= 3) break; if (!picked.some((y) => y.a === x.a && y.b === x.b)) picked.push({ ...x, tags: [] }); }
+  // A place left over (one pairing took two badges) goes to a credible pairing with a reason the others don't have
+  // (D182): a running feud the crowd already cares about, one that needs fewer weeks before the Classic than any picked,
+  // or a new pairing that breaks none of your feuds. Credible: not stale, and on Normal within 0.75★ of the best shot.
+  const same = (x: Headliner, y: Headliner) => x.a === y.a && x.b === y.b;
+  const credible = (x: Headliner) => !x.stale && (blind() || x.stars === null || (byStars[0]?.stars ?? 0) - x.stars <= 0.75);
+  const free = () => pool.filter((x) => credible(x) && !picked.some((y) => same(x, y)));
+  const runway = (x: Headliner) => end - x.start;
+  const spare: Array<[string, () => Headliner | undefined]> = [
+    ['Already hot', () => free().filter((x) => x.running).sort((x, y) => (blind() ? (y.heatNow ?? 0) - (x.heatNow ?? 0) : y.heatIn - x.heatIn))[0]],
+    ['Needs less runway', () => free().filter((x) => runway(x) < Math.min(...picked.map(runway))).sort((x, y) => runway(x) - runway(y) || (y.stars ?? 0) - (x.stars ?? 0))[0]],
+    ['Keeps your other feuds intact', () => free().filter((x) => !x.running && !x.breaks?.length).sort((x, y) => (blind() ? y.draw - x.draw : (y.stars ?? 0) - (x.stars ?? 0)))[0]],
+  ];
+  for (const [tag, find] of spare) { if (picked.length >= 3) break; const x = find(); if (x) picked.push({ ...x, tags: [tag] }); }
+  for (const x of blind() ? [...pool].sort((x, y) => y.draw - x.draw) : byStars) { if (picked.length >= 3) break; if (!picked.some((y) => same(x, y))) picked.push({ ...x, tags: [] }); }
   headlinerMemo = { key, view: pv, list: picked.slice(0, 3) };
   return headlinerMemo.list;
 }
@@ -5552,7 +5647,7 @@ function headlinerPanel(): HTMLElement | null {
     h('p', { class: 'note' }, 'Each is eligible for a payoff there if they work together every week. Stars win the rating goal; heat fills the house.'),
     h('ul', { class: 'plain hl-list', id: 'headliner-list' }, list.map((x) => h('li', { id: `cand-${x.a}-${x.b}`, tabindex: -1 },
       h('div', { class: 'fp-head' }, pairFaces(x.a, x.b, 22), h('b', {}, names(x.a, x.b))),
-      x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') ? 'tag-hot' : 'tag-draw'}` }, t))) : null,
+      x.tags.length ? h('div', { class: 'row fp-tags' }, x.tags.map((t) => h('span', { class: `badge ${t.startsWith('Best') ? 'tag-paper' : t.startsWith('Hottest') || t === 'Already hot' ? 'tag-hot' : t.startsWith('Biggest') ? 'tag-draw' : 'tag-spare'}` }, t))) : null,
       // Three aligned lines (D159, flow pass 2), so a rating outlook and a timing risk read as the trade-off they are.
       h('div', { class: 'hl-rows num' },
         blind() ? null : [h('span', { class: 'so-k' }, 'Rating outlook'), h('span', { class: 'so-v' }, x.stars !== null ? `about ${starText(q4(x.stars))} on paper as ${classicShort()}'s main event, with that heat` : '—')],
@@ -9555,12 +9650,24 @@ function frontHeadline(r: WeekReport): string {
   const satOff = r.cancelled.find((c) => c.startsWith('Sat'));
   if (satOff) return `Saturday show off in ${satOff.replace(/^Sat · /, '')}`;
   const big = r.nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
-  if (main) return main.winner === null ? `No decision at ${big!.town}` : `${main.winner} beats ${main.winner === main.a ? main.b : main.a}`;
+  if (main) return main.winner === null ? `No decision at ${big!.town}` : bigLead(r, big!, main);
   const mains = r.nights.filter((n) => n.kind === 'loop').map((n) => n.matches.at(-1)).filter((m): m is NonNullable<typeof m> => !!m);
   const wins = new Map<string, number>();
   for (const m of mains) if (m.winner) wins.set(m.winner, (wins.get(m.winner) ?? 0) + 1);
   const top = [...wins].sort((a, b) => b[1] - a[1])[0];
   return top ? `${top[0]} tops the loop` : 'Wrestling on the loop';
+}
+/**
+ * The paper's lead on a big night's main event (D182): by how the feud got here, from the pair's earlier results the
+ * office's reports printed (one a week, the last they had), worded by the event's key so a reload reads the same.
+ */
+function bigLead(r: WeekReport, big: Night, main: Night['matches'][number]): string {
+  const pair = (m: Night['matches'][number]) => (main.ids && m.ids ? pairKeyOf(m.ids[0], m.ids[1]) === pairKeyOf(main.ids[0], main.ids[1]) : [m.a, m.b].sort().join('|') === [main.a, main.b].sort().join('|'));
+  const past = game!.reports.filter((x) => x.week < r.week).flatMap((x) => {
+    const m = x.nights.flatMap((n) => n.matches.filter(pair)).at(-1);
+    return m ? [{ winner: m.winner, finish: m.finish }] : [];
+  });
+  return paperLead({ key: `${r.week}/${big.day}/${main.id ?? main.slot}`, winner: main.winner!, loser: main.winner === main.a ? main.b : main.a, finish: main.finish, blowoff: main.blowoff, upset: main.upset === true }, past).headline;
 }
 /** How many loop towns missed the office's crowd estimate, as the week's review counts them (null: none to judge, or Hard). */
 function forecastMisses(r: WeekReport): number | null {

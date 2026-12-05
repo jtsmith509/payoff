@@ -8,7 +8,7 @@ import { premiseHeadline } from './premise';
 import { titleLine } from './title';
 import { weekSpan } from './civil';
 
-export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number }
+export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true }
 export interface NightLine { day: string; town: string; /** The town's ID (D162; absent in older saves), beside its name as it was that night. */ townId?: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
@@ -116,7 +116,9 @@ function ranLong(w: World, a: string | undefined, b: string | undefined, minutes
   return minutes >= stamina + 2 ? { tiredAfter: Math.floor(stamina) } : {};
 }
 
-export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
+/** An upset, as the paper sees one (D182): the winner's Star Power going in at most this share of the loser's. */
+export const UPSET_SHARE = 0.8;
+export function matchLine(w: World, e: SimEvent, seed: number, before?: World): MatchLine {
   const p = e.payload as Record<string, unknown>;
   const booked = (p.booked ?? {}) as { blowoff?: boolean };
   const raw = p.starsRaw as number | null;
@@ -127,7 +129,14 @@ export function matchLine(w: World, e: SimEvent, seed: number): MatchLine {
     official: (p.starsDisplay as number | null) ?? null, broken: ((p.offenders as string[] | undefined) ?? []).length > 0,
     ...(a && b ? { ids: [a, b] as [string, string] } : {}),
     ...ranLong(w, a, b, Number(p.minutes)),
+    ...(upsetIn(before, p.winnerId, p.winnerId === a ? b : a) ? { upset: true as const } : {}),
   };
+}
+/** Whether `winner` came in the smaller name than `loser` by public Star Power (D182). */
+function upsetIn(w: World | undefined, winner: unknown, loser: string | undefined): boolean {
+  if (!w || typeof winner !== 'string' || !loser) return false;
+  const x = w.wrestlers[winner]?.starPower, y = w.wrestlers[loser]?.starPower;
+  return x !== undefined && y !== undefined && y > 0 && x <= UPSET_SHARE * y;
 }
 
 /**
@@ -153,7 +162,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     const results = r.events.filter((e) => e.type === 'match_result' && e.day === n.day).sort((x, y) => (x.payload.index as number) - (y.payload.index as number));
     return {
       day: n.day, town: townIn(after, n.townId), townId: n.townId, kind: String(show?.payload.kind ?? 'loop'), attendance: n.attendance, capacity: Number(show?.payload.capacity ?? 0), gate: n.gate,
-      matches: results.map((e) => matchLine(after, e, seed)),
+      matches: results.map((e) => matchLine(after, e, seed, before)),
     };
   });
   const cancelled = r.events.filter((e) => e.type === 'show_cancelled').map((e) => `${e.day ?? ''} · ${townIn(after, String(e.payload.townId))}`);

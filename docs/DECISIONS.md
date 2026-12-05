@@ -442,6 +442,14 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D182. Feuds that develop, and what the engine can see** (two reviews of 0.41.0 and `main`, 2026-12-05; planned in `docs/VARIETY-PLAN.md`) *Release 1 built (I251, engine 0.43.0).*
+- *The finding:* the planner sends every pair through the same story (the bigger draw wins dirty every build week, then one clean finale), and it skips the booker's own judgment. More broadly, the engine's weakest links are between what a fan can see (a style match-up, a town that has seen this finish) and what the simulation reads. Match and gate randomness already vary; they stay as they are.
+- *Release 1, the booker lays out a feud:* the planner walks forward with the booker's legal ideas; three routes (the heel keeps escaping, the rivals trade results, the favourite holds on), the booker's pick with a reason, switchable, every beat editable, close calls broken by a stable seeded key; the premise tiebreak by recent use; the plan's finale forecast at its projected heat (agreeing with the shortlist); the shortlist's spare place to a different reason; the paper's leads by development, chosen by event id. Measured on 20–30 matched seeds against the old planner, with 4★ matches, sellouts and completion alongside.
+- *Release 2:* a town's repeat cost for the same beat on consecutive visits (pair, winner, kind of finish), shown before it costs, read by the planner.
+- *Release 3:* small, phase-specific ring-style fits that need cooperation and time, named in the forecast.
+- *Then:* the interaction map (what each variable changes directly, what it reaches, when it decides a booking), then title history in demand. Price sensitivity by town and short-term fatigue go to the backlog, each with its matched-seed test.
+- *The questions (answered):* the planner first; the booker picks the route and you can switch; the premise tiebreak now, its second routes later; the shortlist's spare place to a different reason; the paper's leads with the planner; the repeat cost first; style small, phase-specific and shown; the map, then title history.
+
 **D181. Close the small gaps: where a link lands, what a button commits, whether it saved** (a playtest of 0.41.0, 2026-12-05; planned in `docs/FINISH-PLAN.md`; release 1 built, I250).
 - *The finding:* the game feels less finished where the player has to wonder what just happened, whether it saved, or what to do next. Close those gaps before new art or systems.
 - *Release 1, the tester's first four, together:* Open bout opens the bout and closes back to the recap; a link carries what was meant (the shortlist's Lay it out fills in the Classic, a contract opens the wrestler's file); one vocabulary for feud timing, computed once, so the board and the detail can't disagree; a short button with a line beside it saying what it commits.
@@ -4326,3 +4334,48 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *The line beside the button:* the Office's bar line is the changes as before → after, then the December money ("Tickets $1.50 → $2.00 · $918 committed to December"; off the budget week, "$X more committed to December" / "$X less for December"), with the station's and the championship's answers after them. Booker finishes card has its line beside it in the bar from the start: "Tex Marsh books all 6." before anything is locked, "Keeps your 1 locked bout. Tex Marsh fills the other 5." after.
 - *Not in this release:* opening the bout record from the Books' week report (it still opens the night). Release 2 picks it up with the Books' remembered place.
 - *Tests:* browser check 121 plays the acceptance path on Road to December, territory 1. It covers both commit lines, a week run, a reload with Continue landing on the same results stage and week, Open bout's record (the call, the nights, no repeated Result line, Back to the results with focus returned), the board and the detail giving the same next payoff date with none of the old words, and the shortlist's Lay it out landing on the Classic. Check 75 opens a wrestler's file from the Inbox's deal memo and closes back to it. The results check (Open bout) reads the record and its estimate line. The feud checks, check 94 and check 120 read the new words.
+
+**I251 (2026-12-05). The booker lays out a feud: routes, his pick, the premise tiebreak, the spare place, the paper's leads (D182 release 1; engine 0.43.0).**
+- *Routes (`ai/route.ts`, read-only, draws nothing):* the planner now walks forward week by week. At each week it takes the booker's two legal ideas for that week (`boutIdeas` on a simulated view: the calendar week, the program so far, the meetings already planned), adds the route's own legal beats and books the best fit. Legal means what the booker would book: a protected star loses clean only at the blowoff, and a Do Business holdout below 40 only loses by DQ. There are three routes:
+  - **The heel keeps escaping:** dirty and DQ wins for the heel, never the same way three weeks running, then the face wins clean.
+  - **They trade results:** the winner changes every week, and so does the kind of finish, then a clean decider.
+  - **The favourite holds on:** clean early and narrowly late, then the challenger wins clean.
+  - A route never books a premise's stall (Cut Him Down to Size never lets the underdog win clean before the payoff).
+- *The booker's pick (`pickRoute`):*
+  - A premise picks its own route: Cut Him Down to Size → escape, The Old Guard → hold, Last Word → trade.
+  - A heel and a face: the heel escapes. A heel who is much the bigger draw (Star Power ratio ≤ 0.62) holds the face off instead.
+  - Two on the same side: a much bigger favourite holds on; close ones (≥ 0.78) trade.
+  - Close calls (the band between, or a heel and a face within 8%) are broken by a keyed stream on the pair in either order plus the decision (`routeDraw`). Reopening, swapping the names or reloading keeps the pick.
+- *The planner:*
+  - A route row above the weeks: three buttons (the current one pressed, the booker's marked "· booker's pick") and his reason, for example "The booker's pick. The Weasel's the heel and the bigger draw: he keeps escaping until "Steady" Sam Calder wins clean on Oct. 25."
+  - Switching re-lays the weeks from now on, keeps the weeks already run, and says "You chose this route. The booker's pick: …".
+  - Every beat stays editable, and an edited plan adds "You've changed some weeks from it."
+  - The script stores its route (`FeudScript.route`, validated).
+  - Ask the booker to lay it out (Book a Feud) uses the same route and adds "Booked every week from now." and his reason.
+  - A plan's finale is forecast at its projected heat going in (`scriptedHeatPath`, then the blowoff's stars at that heat), the same input as the shortlist, except on Hard.
+- *The premise tiebreak:* among equally good fits (strong, then fair), the booker prefers the premise the promotion is running least: the programs running, plus those he opened earlier that week. Without anything running, the pick is as before. Only worlds under the premise rules are touched, so the calibration report is unchanged apart from its version line. Saves from 0.42.0 load as they are.
+- *The shortlist's spare place:* after Best shot at 4★, Hottest going in and Biggest draw (one pairing can take two), a leftover place goes to a credible pairing (not stale, within 0.75★ of the best on Normal) with a reason the others don't have, in this order:
+  - **Already hot**: a running feud not picked;
+  - **Needs less runway**: a shorter build than every one picked;
+  - **Keeps your other feuds intact**: a new pairing that breaks none.
+  - Failing all three, it fills by stars as before.
+- *The paper's leads (`paperLead` in packages/media):* a big show's main event leads by what happened:
+  - **settled**: a blowoff;
+  - **caught**: a clean blowoff over someone who had escaped twice or more;
+  - **escape**: a dirty or DQ win after the same winner's two escapes, for example "Al Dolan escapes Sid Sabre a third time";
+  - **upset**: the smaller name (Star Power before the week ≤ 0.8 × the loser's) beating him for the first time;
+  - routine results stay "X beats Y".
+  - Three variants each, chosen by the bout's key, so a clipping reads the same after a reload. Each match line carries `upset`, packed in archived weeks as a second bit of the broken flag (older packs read 0 or 1).
+- *Measured (`pnpm sim routes --seeds 1-25`, docs/ROUTES-REPORT.md):* 25 matched seeds, three arms: the booker alone, the old planner's layout, and the routes. Results on Road to December:
+  - The longest run of the same winner and finish falls from 4.61 (old) to 1.36. Programs with three or more the same fall from 99 to 1 of 121.
+  - Different beats per week rise from 0.40 to 0.59.
+  - Payoff timing (8.3 weeks), viable headliners (3.1), wins (10/25) and the 4★ blowoff (11/25) are unchanged.
+  - 4★ bouts: 222, against 217 for the old layout and 224 for the booker. Sellouts: 258, against 259 and 266.
+  - In a stock year, 3+ repeats fall from 778 to 5, 4★ bouts rise from 712 (old) to 744 (the booker alone: 805), and sellouts are 1460 against 1409.
+  - Routes laid out: escape 593, hold 427, trade 79.
+  - The tiebreak changed no pick in these runs: two premises tied with one already running is rare.
+- *Tests:*
+  - Engine: route.test.ts has 16 tests: the picks, close calls stable in either order, each route's shape, the protected-star and premise rules, the same layout in either name order, and the tiebreak.
+  - Media: five tests for the leads.
+  - Web: an upset in a match line, kept through packing; a script's route validated.
+  - Browser: check 46 reads the route row, switches it and edits a week. The planner checks and check 86 accept any route's beats, and check 86 reads the booker's route reason.

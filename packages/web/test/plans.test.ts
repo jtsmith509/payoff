@@ -218,6 +218,9 @@ describe('feud scripts (D134 M2)', () => {
     expect(validScripts([script({ beats: { 44: { winner: 'h', finish: 'sideways' as 'dirty' } } })])).toBe(false);
     expect(validScripts([script({ state: 'missed', settled: { week: 45, why: 'x' } })])).toBe(true);
     expect(validScripts([script({ state: 'gone' as 'missed' })])).toBe(false);
+    // D182: the route the plan was laid out along
+    expect(validScripts([script({ route: 'escape' })])).toBe(true);
+    expect(validScripts([script({ route: 'sideways' as 'escape' })])).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, startChannelSix, startRoadToDecember, stepWeek, takeProposal, type InboxItem, type SimEvent, type SimHooks, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { criticStars, matchLine, nameIn, ownsMail, recoverTv, weekReport, type WeekReport } from '../src/report';
+import { UPSET_SHARE, criticStars, matchLine, nameIn, ownsMail, recoverTv, weekReport, type WeekReport } from '../src/report';
 import { compactReports, packReports, tvOk, unpackReports } from '../src/year';
 import { checkSave, saveText, type Save } from '../src/save';
 import { CHANNEL_SIX } from '@payoff/engine';
@@ -41,6 +41,16 @@ describe('the ringside critic', () => {
     expect(m.broken).toBe(true);
     // the wrestlers' IDs ride along for their portraits (D152)
     expect(m.ids).toEqual(['A', 'B']);
+  });
+
+  it('marks an upset when the smaller name wins, by Star Power before the week (D182)', () => {
+    const ids = Object.values(start.wrestlers).filter((x) => x.starPower > 0).sort((x, y) => x.starPower - y.starPower);
+    const small = ids[0]!, big = ids.at(-1)!;
+    expect(small.starPower).toBeLessThanOrEqual(UPSET_SHARE * big.starPower);
+    const bout = (winnerId: string) => ({ id: 'E2', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: [small.id, big.id], payload: { matchId: 'M', position: 'main', winnerId, finish: 'clean', minutes: 15, starsRaw: 3, starsDisplay: 3, booked: { blowoff: false } } } as unknown as SimEvent);
+    expect(matchLine(start, bout(small.id), 2, start).upset).toBe(true);
+    expect(matchLine(start, bout(big.id), 2, start).upset).toBeUndefined();
+    expect(matchLine(start, bout(small.id), 2).upset).toBeUndefined();
   });
 });
 

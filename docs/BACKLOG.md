@@ -384,6 +384,16 @@ A playtest of 0.41.0: close the places a player wonders what just happened, whet
 - **Release 2:** saves you can see, the kept place (with the bout record from the Books' week report), a keyboard booking.
 - **Release 3:** staff notes, the last result beside the next booking, quiet screens.
 
+## 56. Feuds that develop, and what the engine can see (raised 2026-12-05, D182)
+
+Two reviews: the planner books every feud the same way, and the engine reads little of what a fan can see. Planned in `docs/VARIETY-PLAN.md`.
+
+- **Release 1 (built, I251):** the booker lays out a feud by one of three routes, with the premise tiebreak, the finale forecast at projected heat, the shortlist's spare place, and the paper's leads. Measured in docs/ROUTES-REPORT.md.
+- **Release 2:** a town's repeat cost on consecutive visits.
+- **Release 3:** ring styles that fit.
+- **Then:** the interaction map; title history in demand.
+- **Waiting, each with a matched-seed test:** price sensitivity by town and card; short-term fatigue; a second route per premise; a town's familiarity-then-fatigue curve and per-town readiness.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

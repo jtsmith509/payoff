@@ -130,12 +130,19 @@ export function readPremises(x: PremiseSubject, y: PremiseSubject): readonly Pre
 }
 
 /**
- * The booker's pick for a program he starts (D178): the first premise that fits it strongly, else the first that fits
- * fairly (`sim premise`: strong fits alone were too rare for the circuit to show premises), or none.
+ * The booker's pick for a program he starts (D178): a premise that fits it strongly, else one that fits fairly (`sim
+ * premise`: strong fits alone were too rare for the circuit to show premises), or none. Among equally good fits he
+ * prefers the one the promotion is running least right now (D182: `inUse`, the premises on its running programs and the
+ * ones he has already picked this week), then the first in `PREMISE_KINDS` order; without `inUse` it's the first.
  */
-export function bookerPremise(x: PremiseSubject, y: PremiseSubject): PremiseRead | null {
+export function bookerPremise(x: PremiseSubject, y: PremiseSubject, inUse?: ReadonlyMap<PremiseKind, number>): PremiseRead | null {
   const reads = readPremises(x, y);
-  return reads.find((r) => r.fit === 'strong') ?? reads.find((r) => r.fit === 'fair') ?? null;
+  const pick = (fit: PremiseFit) => {
+    const fits = reads.filter((r) => r.fit === fit);
+    if (!inUse || fits.length < 2) return fits[0];
+    return fits.reduce((best, r) => ((inUse.get(r.kind) ?? 0) < (inUse.get(best.kind) ?? 0) ? r : best));
+  };
+  return pick('strong') ?? pick('fair') ?? null;
 }
 
 /** One match of the pair's week, as a premise reads it. */
