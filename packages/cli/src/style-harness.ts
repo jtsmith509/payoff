@@ -9,7 +9,11 @@
  * given to another speaker, or a feud run on past its blowoff; each one should be named by the booker's line (the
  * cards' `notes`, from `styleNote`).
  *
- * Gates (the plan's): parity (Balanced under the style rules plays byte for byte as the legacy rules); style is felt
+ * The roster philosophies (step 2: Veteran-led, Develop prospects) are played the same way, with the feature style at
+ * Balanced: their change is a newcomer's assignment (his bout and slot on either card), read week by week, and the AI
+ * owner's hire is read against Mixed's on the same view.
+ *
+ * Gates (the plan's): parity (Balanced and Mixed under the style rules play byte for byte as the legacy rules); style is felt
  * (each style changes something in at least FELT of the weeks it can act in); every change is explained; no style is a
  * trap (D135: year-one folds ≤ 2%, median closing cash ≥ $100,000, p10 lowest cash ≥ $25,000, Prestige ≥ 90% of
  * Balanced's).
@@ -22,15 +26,19 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, featuredSlots, generateDraftPool, generateWorld, greedyBooker,
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, experienceBand, featuredSlots, generateDraftPool, generateWorld, greedyBooker,
   officeDraft, pairKey, tick,
-  type BookerView, type Card, type FeatureStyle, type RngSource, type SimEvent, type SimHooks, type WeekCards, type World,
+  type BookerView, type Card, type FeatureStyle, type RosterStyle, type RngSource, type SimEvent, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type StyleWorld = 'stock' | 'sandbox';
-export type StyleArm = 'legacy' | FeatureStyle;
+export type RosterArm = Exclude<RosterStyle, 'mixed'>;
+export type StyleArm = 'legacy' | FeatureStyle | RosterArm;
 export const STYLES: readonly FeatureStyle[] = ['balanced', 'ring', 'feud', 'attraction'];
+/** The roster philosophies, each played with the feature style at Balanced (Mixed is the Balanced arm). */
+export const ROSTERS: readonly RosterArm[] = ['veteran', 'develop'];
+const isRoster = (arm: StyleArm): arm is RosterArm => arm === 'veteran' || arm === 'develop';
 /** The share of the weeks a style can act in where it must change something (the plan's starting gate). */
 export const FELT = 0.15;
 
@@ -45,6 +53,10 @@ export interface StyleRun {
   unexplained: number;
   /** Attraction-led: big-card featured bouts of lower estimated quality than Balanced's. */
   lowerQuality: number;
+  /** The AI owner's hires, those that differ from Mixed's on the same view, and the hires' mean age. */
+  hires: number; hiresChanged: number; hireAge: number;
+  /** Mean weekly pay in the second year (dollars); wrestlers who arrived during the run and are on the roster at its end, and their mean Star Power. */
+  payY2: number; arrivals: number; arrivalsStar: number;
   /** A hash of every event, for the parity gate. */
   eventsHash: string;
 }
@@ -73,6 +85,13 @@ class Replay implements RngSource {
 
 const pairOf = (card: Card | undefined) => { const m = card?.matches.at(-1); return m ? pairKey(m.wrestlers[0], m.wrestlers[1]) : null; };
 const speakers = (card: Card) => (card.segments ?? []).map((g) => `${g.wrestlerId}>${g.targetId ?? ''}`).join(',');
+/** A card's running order as pairs, bottom to top. */
+const order = (card: Card | undefined) => (card ? card.matches.map((m) => pairKey(m.wrestlers[0], m.wrestlers[1])).join(',') : '');
+/** A wrestler's bout and slot on the week's cards. */
+const assignment = (wc: WeekCards, id: string) => [wc.loop, wc.big].map((card) => {
+  const k = card ? card.matches.findIndex((m) => m.wrestlers.includes(id)) : -1;
+  return k < 0 ? '-' : `${k}:${pairKey(card!.matches[k]!.wrestlers[0], card!.matches[k]!.wrestlers[1])}`;
+}).join('|');
 const blowoffs = (wc: WeekCards) => new Set([...(wc.big?.matches ?? [])].filter((m) => m.blowoff).map((m) => pairKey(m.wrestlers[0], m.wrestlers[1])));
 
 /** Cheap stable hash of a string (FNV-1a, 32-bit), for the parity gate. */
@@ -84,11 +103,13 @@ function fnv(s: string, h = 0x811c9dc5): number {
 /** The world as an arm starts it: the legacy rules, or the style rules with the promotion's feature style. */
 export function armWorld(world: World, arm: StyleArm): World {
   if (arm === 'legacy') return world;
-  return Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle: arm } });
+  const [featureStyle, rosterStyle]: [FeatureStyle, RosterStyle] = isRoster(arm) ? ['balanced', arm] : [arm, 'mixed'];
+  return Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle, rosterStyle } });
 }
 
 export function playStyle(start: World, years: number, c: Constants, arm: StyleArm): Omit<StyleRun, 'seed' | 'world' | 'arm'> {
-  const t = { actWeeks: 0, changedWeeks: 0, loopFeatured: 0, bigFeatured: 0, promos: 0, runsOn: 0, unexplained: 0, lowerQuality: 0 };
+  const t = { actWeeks: 0, changedWeeks: 0, loopFeatured: 0, bigFeatured: 0, promos: 0, runsOn: 0, unexplained: 0, lowerQuality: 0, hires: 0, hiresChanged: 0 };
+  const hireAges: number[] = [];
   const quality = (view: BookerView, card: Card | undefined) => {
     const m = card?.matches.at(-1);
     const x = view.roster.find((r) => r.id === m?.wrestlers[0]), y = view.roster.find((r) => r.id === m?.wrestlers[1]);
@@ -98,14 +119,30 @@ export function playStyle(start: World, years: number, c: Constants, arm: StyleA
     ...DEFAULT_HOOKS,
     bookCards: (input) => {
       const view = input.view;
-      if (!view.style) return DEFAULT_HOOKS.bookCards(input);
+      if (!view.style && !view.rosterStyle) return DEFAULT_HOOKS.bookCards(input);
       const rec = new Recorder(input.rng);
       const styled = greedyBooker(view, input.constants, rec);
-      const balanced = greedyBooker({ ...view, style: undefined }, input.constants, new Replay(rec.log));
+      const balanced = greedyBooker({ ...view, style: undefined, rosterStyle: undefined }, input.constants, new Replay(rec.log));
       const cal = view.calendar;
+      // Every changed card carries the booker's line.
+      const loopCard = order(styled.loop) !== order(balanced.loop) || speakers(styled.loop) !== speakers(balanced.loop);
+      const bigCard = order(styled.big) !== order(balanced.big) || [...blowoffs(styled)].join() !== [...blowoffs(balanced)].join();
+      const named = (!loopCard || !!styled.notes?.loop) && (!bigCard || !!styled.notes?.big);
+      if (view.rosterStyle) {
+        // A roster philosophy acts in the weeks with a newcomer on the roster: his bout and slot on either card.
+        const newcomers = view.roster.filter((r) => experienceBand(r.careerMatches) === 'newcomer');
+        if (newcomers.length) t.actWeeks++;
+        if (newcomers.some((r) => assignment(styled, r.id) !== assignment(balanced, r.id))) t.changedWeeks++;
+        if (loopCard || bigCard) {
+          if (pairOf(styled.loop) !== pairOf(balanced.loop)) t.loopFeatured++;
+          if (styled.big && pairOf(styled.big) !== pairOf(balanced.big)) t.bigFeatured++;
+          if (!named) t.unexplained++;
+        }
+        return styled;
+      }
       const canAct = view.style === 'attraction' ? cal.isBigShowWeek : true;
       if (canAct) t.actWeeks++;
-      const loopChanged = featuredSlots(view.style, 'loop') > 0 && pairOf(styled.loop) !== pairOf(balanced.loop);
+      const loopChanged = featuredSlots(view, 'loop') > 0 && pairOf(styled.loop) !== pairOf(balanced.loop);
       const bigChanged = !!styled.big && pairOf(styled.big) !== pairOf(balanced.big);
       const promoChanged = speakers(styled.loop) !== speakers(balanced.loop);
       const ran = [...blowoffs(balanced)].filter((k) => !blowoffs(styled).has(k));
@@ -115,16 +152,25 @@ export function playStyle(start: World, years: number, c: Constants, arm: StyleA
       if (ran.length) t.runsOn++;
       if (loopChanged || bigChanged || promoChanged || ran.length) {
         t.changedWeeks++;
-        // Each changed card carries the booker's line.
-        const named = (!(loopChanged || promoChanged) || !!styled.notes?.loop) && (!(bigChanged || ran.length) || !!styled.notes?.big);
         if (!named) t.unexplained++;
         if (view.style === 'attraction' && bigChanged && quality(view, styled.big) < quality(view, balanced.big)) t.lowerQuality++;
       }
       return styled;
     },
+    ownerDecisions: (input) => {
+      const d = DEFAULT_HOOKS.ownerDecisions(input);
+      if (d.hire) {
+        t.hires++;
+        hireAges.push(input.view.pool.find((p) => p.id === d.hire)?.age ?? NaN);
+        if (input.view.rosterStyle && DEFAULT_HOOKS.ownerDecisions({ ...input, view: { ...input.view, rosterStyle: undefined } }).hire !== d.hire) t.hiresChanged++;
+      }
+      return d;
+    },
   };
   let w = armWorld(start, arm);
+  const opening = new Set(w.promotion!.roster);
   let folded = false, closingCashY1 = 0, prestigeY1 = 0, lowest: number = w.promotion!.cash;
+  const payY2: number[] = [];
   let h = 0x811c9dc5;
   for (let i = 0; i < years * 52; i++) {
     const r = tick(w, { constants: c, hooks });
@@ -133,11 +179,15 @@ export function playStyle(start: World, years: number, c: Constants, arm: StyleA
     if (w.status !== 'running' || !w.promotion) { folded = true; break; }
     if (i < 52) lowest = Math.min(lowest, w.promotion.cash);
     if (i === 51) { closingCashY1 = w.promotion.cash; prestigeY1 = w.promotion.prestige; }
+    if (i >= 52) payY2.push(Object.values(w.history.at(-1)?.pay ?? {}).reduce((a, v) => a + v, 0));
   }
+  const arrived = (w.promotion?.roster ?? []).filter((id) => !opening.has(id)).map((id) => w.wrestlers[id]!.starPower);
+  const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
   const d = (cents: number) => Math.round(cents / 100);
   return {
     weeks: w.week - start.week, folded, closingCashY1: d(closingCashY1), lowestCashY1: d(lowest), prestigeY1: Math.round(prestigeY1),
-    closingCash: d(w.promotion?.cash ?? 0), prestige: Math.round(w.promotion?.prestige ?? 0), ...t, eventsHash: h.toString(16),
+    closingCash: d(w.promotion?.cash ?? 0), prestige: Math.round(w.promotion?.prestige ?? 0), ...t, hireAge: avg(hireAges.filter(Number.isFinite)),
+    payY2: d(avg(payY2)), arrivals: arrived.length, arrivalsStar: avg(arrived), eventsHash: h.toString(16),
   };
 }
 
@@ -146,7 +196,7 @@ export function styleSeed(seed: number, years: number, c: Constants): StyleRun[]
   const pool = generateDraftPool(id, c);
   const starts: Array<[StyleWorld, World]> = [['stock', generateWorld(id, c)], ['sandbox', createDraftWorld(pool, officeDraft(pool, 'booker'), c, { title: true })]];
   const out: StyleRun[] = [];
-  for (const [world, start] of starts) for (const arm of ['legacy', ...STYLES] as const) out.push({ seed, world, arm, ...playStyle(start, years, c, arm) });
+  for (const [world, start] of starts) for (const arm of ['legacy', ...STYLES, ...ROSTERS] as const) out.push({ seed, world, arm, ...playStyle(start, years, c, arm) });
   return out;
 }
 
@@ -154,7 +204,7 @@ const median = (xs: readonly number[]) => { const s = [...xs].sort((a, b) => a -
 const quantile = (xs: readonly number[], q: number) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.max(0, Math.floor(q * (s.length - 1))))]! : NaN; };
 const fmt = (n: number) => (Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '—');
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
-const NAME: Record<StyleArm, string> = { legacy: 'legacy rules', balanced: 'Balanced', ring: 'Ring-first', feud: 'Feud-first', attraction: 'Attraction-led' };
+const NAME: Record<StyleArm, string> = { legacy: 'legacy rules', balanced: 'Balanced (and Mixed)', ring: 'Ring-first', feud: 'Feud-first', attraction: 'Attraction-led', veteran: 'Veteran-led', develop: 'Develop prospects' };
 
 export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly number[], years: number): { report: string; passed: boolean } {
   const of = (world: StyleWorld, arm: StyleArm) => runs.filter((r) => r.world === world && r.arm === arm);
@@ -174,10 +224,34 @@ export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly num
       gates.push([`${world}, ${NAME[arm]}: every change named by the booker's line`, '0 unexplained', fmt(sum('unexplained')), sum('unexplained') === 0]);
     }
   }
+  L.push('', '## What each roster philosophy changes', '', 'Played with the feature style at Balanced. Weeks it can act in: those with a newcomer (fewer than NEWCOMER_MATCHES career matches) on the roster. A change is a newcomer\'s bout or slot on either card; the hires are the AI owner\'s, read against Mixed\'s on the same view.', '');
+  L.push('| World | Philosophy | Weeks with a newcomer | Newcomer\'s assignment changed | Share | Featured bouts changed | Unexplained | Hires | Hires changed | Mean age of hires |', '|---|---|---|---|---|---|---|---|---|---|');
+  for (const world of ['stock', 'sandbox'] as const) {
+    for (const arm of ['balanced', ...ROSTERS] as const) {
+      const rs = of(world, arm);
+      const sum = (k: keyof StyleRun) => rs.reduce((a, r) => a + (r[k] as number), 0);
+      const ages = rs.map((r) => r.hireAge).filter(Number.isFinite);
+      const share = sum('changedWeeks') / Math.max(1, sum('actWeeks'));
+      L.push(arm === 'balanced'
+        ? `| ${world} | Mixed | — | — | — | — | — | ${fmt(sum('hires'))} | — | ${ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—'} |`
+        : `| ${world} | ${NAME[arm]} | ${fmt(sum('actWeeks'))} | ${fmt(sum('changedWeeks'))} | ${pct(share)} | ${fmt(sum('loopFeatured') + sum('bigFeatured'))} | ${fmt(sum('unexplained'))} | ${fmt(sum('hires'))} | ${fmt(sum('hiresChanged'))} | ${ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—'} |`);
+      if (arm === 'balanced') continue;
+      gates.push([`${world}, ${NAME[arm]}: changes a newcomer's assignment in the weeks it can act in`, `≥ ${pct(FELT)}`, pct(share), share >= FELT]);
+      gates.push([`${world}, ${NAME[arm]}: every changed card named by the booker's line`, '0 unexplained', fmt(sum('unexplained')), sum('unexplained') === 0]);
+    }
+  }
+  L.push('', '## Pay and newcomers by philosophy', '', 'Mean weekly pay in the second year; the wrestlers who arrived during the run and are on the roster at its end, and their mean Star Power (medians across seeds).', '');
+  L.push('| World | Arm | Weekly pay, year two | Arrivals still on the roster | Their mean Star Power |', '|---|---|---|---|---|');
+  for (const world of ['stock', 'sandbox'] as const) {
+    for (const arm of ['balanced', ...ROSTERS] as const) {
+      const rs = of(world, arm);
+      L.push(`| ${world} | ${arm === 'balanced' ? 'Mixed' : NAME[arm]} | ${fmt(median(rs.map((r) => r.payY2)))} | ${median(rs.map((r) => r.arrivals)).toFixed(1)} | ${median(rs.map((r) => r.arrivalsStar).filter(Number.isFinite)).toFixed(1)} |`);
+    }
+  }
   L.push('', '## Year one and the end of the run', '', '| World | Arm | Folds | Median closing cash, year one | p10 lowest cash, year one | Median Prestige, year one | Median closing cash, end | Median Prestige, end |', '|---|---|---|---|---|---|---|---|');
   for (const world of ['stock', 'sandbox'] as const) {
     const bal = of(world, 'balanced');
-    for (const arm of ['legacy', ...STYLES] as const) {
+    for (const arm of ['legacy', ...STYLES, ...ROSTERS] as const) {
       const rs = of(world, arm);
       const folds = rs.filter((r) => r.folded).length;
       L.push(`| ${world} | ${NAME[arm]} | ${folds} of ${rs.length} | ${fmt(median(rs.map((r) => r.closingCashY1)))} | ${fmt(quantile(rs.map((r) => r.lowestCashY1), 0.1))} | ${fmt(median(rs.map((r) => r.prestigeY1)))} | ${fmt(median(rs.map((r) => r.closingCash)))} | ${fmt(median(rs.map((r) => r.prestige)))} |`);
@@ -191,7 +265,7 @@ export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly num
     }
     const legacy = of(world, 'legacy');
     const same = bal.filter((r, i) => r.eventsHash === legacy[i]!.eventsHash).length;
-    gates.push([`${world}: Balanced under the style rules plays as the legacy rules`, 'every seed', `${same} of ${bal.length}`, same === bal.length]);
+    gates.push([`${world}: Balanced and Mixed under the style rules play as the legacy rules`, 'every seed', `${same} of ${bal.length}`, same === bal.length]);
   }
   L.push('', '## Gates', '', '| Gate | Target | Result | |', '|---|---|---|---|');
   for (const [g, target, result, ok] of gates) L.push(`| ${g} | ${target} | ${result} | ${ok ? 'pass' : '**fail**'} |`);
@@ -203,7 +277,7 @@ export function renderStyleReport(runs: readonly StyleRun[], seeds: readonly num
 export function runStyleHarness(seeds: readonly number[], years: number, outDir: string, c: Constants): { report: string; passed: boolean } {
   ensureDir(outDir);
   const runs = seeds.flatMap((s) => styleSeed(s, years, c));
-  const cols = ['seed', 'world', 'arm', 'weeks', 'folded', 'closingCashY1', 'lowestCashY1', 'prestigeY1', 'closingCash', 'prestige', 'actWeeks', 'changedWeeks', 'loopFeatured', 'bigFeatured', 'promos', 'runsOn', 'unexplained', 'lowerQuality', 'eventsHash'] as const;
+  const cols = ['seed', 'world', 'arm', 'weeks', 'folded', 'closingCashY1', 'lowestCashY1', 'prestigeY1', 'closingCash', 'prestige', 'actWeeks', 'changedWeeks', 'loopFeatured', 'bigFeatured', 'promos', 'runsOn', 'unexplained', 'lowerQuality', 'hires', 'hiresChanged', 'hireAge', 'payY2', 'arrivals', 'arrivalsStar', 'eventsHash'] as const;
   const csv = new CsvWriter(outDir, 'style.csv', cols, `sim style, engine ${ENGINE_VERSION}`);
   for (const r of runs) csv.row({ ...r, folded: r.folded ? 1 : 0 });
   csv.close();

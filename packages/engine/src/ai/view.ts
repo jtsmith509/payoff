@@ -4,7 +4,7 @@ import { calendarWeek } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
 import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
-import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
+import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type RosterStyle, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
@@ -32,6 +32,8 @@ export interface BookerRosterEntry {
   readonly starPower: number;
   /** Public record (spec §6.3). */
   readonly doBusiness: number;
+  /** Matches worked in his career, a public record like Star Power (D158): his experience band (`experienceBand`). */
+  readonly careerMatches: number;
   /** The booker's estimates (skill: Talent Eval (creative)). */
   readonly est: GradeEstimates;
   /** The share of his skill for his side he works at this week: below 1 just after a turn [override O108]; 1 if absent. */
@@ -88,6 +90,8 @@ export interface BookerView {
    * every world without the style rules), which books exactly as before.
    */
   readonly style?: Exclude<FeatureStyle, 'balanced'>;
+  /** How the promotion builds its roster under the style rules (D158, step 2); absent is Mixed, which books as before. */
+  readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
   readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[]; /** Its advertised crowning week (D168): not on the line before it. */ readonly crowning?: number };
 }
@@ -150,6 +154,8 @@ export interface OwnerView {
   readonly lastTentpole?: { readonly attendance: number; readonly capacity: number } | null;
   /** The sandbox's opening allowance while signings draw on it (D135): what's left, and each prospect's charge. */
   readonly allowance?: { readonly left: Cents; readonly charges: Readonly<Record<string, Cents>> };
+  /** How the promotion builds its roster under the style rules (D158, step 2): it steers his close calls in hiring. Absent is Mixed. */
+  readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
@@ -188,7 +194,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}) });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();
@@ -199,12 +205,18 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}) });
   }
-  const style = styleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}) };
+  const style = styleOf(world), rosterStyle = rosterStyleOf(world);
+  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}) };
 }
 
 /** The booking philosophy the booker follows in `world` (D158): only under the style rules, and never Balanced. */
 export function styleOf(world: Pick<World, 'style' | 'promotion'>): Exclude<FeatureStyle, 'balanced'> | undefined {
   const s = world.style ? world.promotion?.featureStyle : undefined;
   return s && s !== 'balanced' ? s : undefined;
+}
+
+/** How the promotion builds its roster in `world` (D158, step 2): only under the style rules, and never Mixed. */
+export function rosterStyleOf(world: Pick<World, 'style' | 'promotion'>): Exclude<RosterStyle, 'mixed'> | undefined {
+  const s = world.style ? world.promotion?.rosterStyle : undefined;
+  return s && s !== 'mixed' ? s : undefined;
 }

@@ -221,6 +221,8 @@ export interface Dials {
  * week for a proven feud; Attraction-led, the big card's advertised bout by Star Power and Look; Balanced, nothing.
  */
 export type FeatureStyle = 'ring' | 'feud' | 'attraction' | 'balanced';
+/** How a promotion builds its roster (D158): Veteran-led, Mixed (today's) or Develop prospects. */
+export type RosterStyle = 'veteran' | 'mixed' | 'develop';
 
 export interface Promotion {
   readonly id: string;
@@ -234,6 +236,8 @@ export interface Promotion {
   readonly ticketPrice: Cents;
   /** The booking philosophy (D158): read only under the style rules (`World.style`); absent is Balanced. */
   readonly featureStyle?: FeatureStyle;
+  /** How the promotion builds its roster (D158, the style plan's step 2): read only under the style rules; absent is Mixed. */
+  readonly rosterStyle?: RosterStyle;
   /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
   readonly prestige: number;
   /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */

@@ -9,6 +9,7 @@ import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
 import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 import type { TitleCommission } from '../sim/title';
+import { STYLE_BAND } from './style';
 
 /**
  * The M1a owner (spec §7.1): one transparent budget rule, a pure function of
@@ -239,7 +240,18 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
   // Next week's roster (D160): a wrestler leaving at the week's end, his deal not renewed, doesn't count toward a floor.
   const active = view.roster.filter((r) => r.status === 'active' && !r.leaving);
   const losing = mean(recent.map(recurringNet)) < 0;
-  const best = (xs: readonly OwnerRosterEntry[]) => [...xs].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0];
+  const ranked = (xs: readonly OwnerRosterEntry[]) => [...xs].sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1));
+  // The roster philosophy (D158, step 2): among prospects within STYLE_BAND of the best on his estimates, Develop
+  // prospects takes the youngest (the most development ahead) and Veteran-led the oldest. Every prospect is a newcomer,
+  // so age is the evidence the office has; Mixed takes the best, as before.
+  const best = (xs: readonly OwnerRosterEntry[]) => {
+    const r = ranked(xs), top = r[0];
+    if (!top || !view.rosterStyle) return top;
+    const age = (x: OwnerRosterEntry) => x.age ?? 0;
+    const older = view.rosterStyle === 'veteran' ? 1 : -1;
+    return r.filter((x) => estSum(x) >= (1 - STYLE_BAND) * estSum(top))
+      .sort((x, y) => older * (age(y) - age(x)) || estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0];
+  };
   // In a mixed world (D144): a division below DIVISION_DEPTH on the roster is short, thinnest first. When he hires, a
   // short division's best prospect comes first; and he may hire one to restore cover when he can afford it.
   const mixed = view.roster.some((r) => r.division !== undefined);

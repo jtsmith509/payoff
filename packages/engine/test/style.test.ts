@@ -6,15 +6,18 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, FEUD_PROVEN_HEAT, RULESET_VERSION, SPEAKER_MARGIN, STANDARD_SCENARIO, STYLE_BAND, FEUD_SPEAKER_MARGIN,
-  DEFAULT_HOOKS, bookerViewOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
+  ENGINE_VERSION, FEUD_PROVEN_HEAT, NEWCOMER_MATCHES, ROSTER_LIFT, RULESET_VERSION, SPEAKER_MARGIN, STANDARD_SCENARIO, STYLE_BAND, FEUD_SPEAKER_MARGIN, VETERAN_MATCHES,
+  DEFAULT_HOOKS, bookerViewOf, credibleNewcomer, experienceBand, ownerPolicy, rosterLift, rosterStyleOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
   pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
-  type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type SimEvent, type WeekCards, type World,
+  type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type OwnerView, type RosterStyle, type SimEvent, type WeekCards, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 const styled = (world: World, style: FeatureStyle): World => Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle: style } });
+/** A world under the style rules with a roster philosophy (the feature style at Balanced). */
+const built = (world: World, rosterStyle: RosterStyle): World => Object.freeze({ ...world, style: { version: 1 as const }, promotion: { ...world.promotion!, featureStyle: 'balanced' as const, rosterStyle } });
+const arm = (world: World, s: FeatureStyle | RosterStyle) => (s === 'veteran' || s === 'develop' || s === 'mixed' ? built(world, s) : styled(world, s));
 const play = (world: World, weeks: number) => {
   const events: SimEvent[][] = [];
   for (let k = 0; k < weeks; k++) { const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS }); events.push([...r.events]); world = r.world; }
@@ -86,7 +89,7 @@ describe('the close calls', () => {
   });
 
   it('decides the featured slots only: the main event, the top two on a big card for Ring-first, and nothing on the loop for Attraction-led', () => {
-    expect([featuredSlots('ring', 'loop'), featuredSlots('ring', 'big'), featuredSlots('feud', 'tentpole'), featuredSlots('attraction', 'loop'), featuredSlots('attraction', 'big'), featuredSlots(undefined, 'big')]).toEqual([1, 2, 1, 0, 1, 0]);
+    expect([featuredSlots({ style: 'ring' }, 'loop'), featuredSlots({ style: 'ring' }, 'big'), featuredSlots({ style: 'feud' }, 'tentpole'), featuredSlots({ style: 'attraction' }, 'loop'), featuredSlots({ style: 'attraction' }, 'big'), featuredSlots({}, 'big')]).toEqual([1, 2, 1, 0, 1, 0]);
   });
 
   it('Attraction-led bills the biggest name only against someone who can carry the match', () => {
@@ -146,13 +149,13 @@ describe('the booker\'s line', () => {
   });
 
   it('comes with every card the style changed, week after week', () => {
-    for (const style of ['ring', 'feud', 'attraction'] as const) {
-      let w = styled(base, style), changed = 0;
+    for (const style of ['ring', 'feud', 'attraction', 'veteran', 'develop'] as const) {
+      let w = arm(base, style), changed = 0;
       for (let k = 0; k < 52; k++) {
         const view = bookerViewOf(w, c)!;
         const s = seedStreams(100 + k);
         const mine = greedyBooker(view, c, openStreams(s).ai);
-        const bal = greedyBooker({ ...view, style: undefined }, c, openStreams(s).ai);
+        const bal = greedyBooker({ ...view, style: undefined, rosterStyle: undefined }, c, openStreams(s).ai);
         const speak = (card: WeekCards['loop']) => JSON.stringify(card.segments ?? []);
         const blow = (wc: WeekCards) => JSON.stringify((wc.big?.matches ?? []).map((m) => !!m.blowoff));
         const loop = order(mine.loop) !== order(bal.loop) || speak(mine.loop) !== speak(bal.loop);
@@ -192,5 +195,88 @@ describe('the booking assistant', () => {
     const x = r.find((e) => e.id === pick[0])!, y = r.find((e) => e.id === pick[1])!;
     expect(pairQuality(x, y)).toBe(best);
     expect(suggestBout(card, slots, 3, c)).toEqual(suggestBout({ ...card, view: view0 }, slots, 3, c));
+  });
+});
+
+describe('the roster philosophy (step 2)', () => {
+  it('reads the philosophy only under the rules, and Mixed as none; the booker sees career matches', () => {
+    expect(rosterStyleOf({ ...base, promotion: { ...base.promotion!, rosterStyle: 'develop' } })).toBeUndefined();
+    expect(rosterStyleOf(built(base, 'mixed'))).toBeUndefined();
+    expect(rosterStyleOf(built(base, 'veteran'))).toBe('veteran');
+    const view = bookerViewOf(built(base, 'develop'), c)!;
+    expect(view.rosterStyle).toBe('develop');
+    expect(view.roster.every((r) => r.careerMatches === base.wrestlers[r.id]!.careerMatches)).toBe(true);
+  });
+
+  it('plays Mixed under the style rules event for event as the legacy rules', () => {
+    expect(JSON.stringify(play(built(base, 'mixed'), 30).events)).toBe(JSON.stringify(play(base, 30).events));
+  });
+
+  it('bands experience by career matches', () => {
+    expect([0, NEWCOMER_MATCHES - 1, NEWCOMER_MATCHES, VETERAN_MATCHES - 1, VETERAN_MATCHES].map(experienceBand)).toEqual(['newcomer', 'newcomer', 'journeyman', 'journeyman', 'veteran']);
+  });
+
+  const [a, b, d, e] = view0.roster as [BookerRosterEntry, BookerRosterEntry, BookerRosterEntry, BookerRosterEntry];
+  const rookie = (r: BookerRosterEntry, matches: number, boost = 0): BookerRosterEntry => ({ ...r, careerMatches: matches, est: { ...r.est, physicality: r.est.physicality + boost } });
+  const vet = rookie(a, VETERAN_MATCHES), mid = rookie(b, NEWCOMER_MATCHES), best = rookie(d, 10, 50), next = rookie(e, 20);
+  const roster = [vet, mid, best, next];
+
+  it('Develop prospects lifts its one credible newcomer\'s bouts, most with a veteran opposite him', () => {
+    const view: BookerView = { ...view0, roster, rosterStyle: 'develop' };
+    expect(credibleNewcomer(view)?.id).toBe(best.id);
+    expect(credibleNewcomer({ ...view, rosterStyle: 'veteran' })).toBeNull();
+    expect(rosterLift(view, best, vet)).toBeCloseTo(1 + ROSTER_LIFT);
+    expect(rosterLift(view, mid, best)).toBeCloseTo(1 + ROSTER_LIFT / 2);
+    expect(rosterLift(view, next, vet)).toBe(1);
+    expect(rosterLift({ ...view, rosterStyle: undefined }, best, vet)).toBe(1);
+  });
+
+  it('Veteran-led lowers a bout for each newcomer in it, and takes the featured close calls for veterans', () => {
+    const view: BookerView = { ...view0, roster, rosterStyle: 'veteran' };
+    expect(rosterLift(view, vet, mid)).toBe(1);
+    expect(rosterLift(view, vet, best)).toBeCloseTo(1 - ROSTER_LIFT);
+    expect(rosterLift(view, next, best)).toBeCloseTo((1 - ROSTER_LIFT) ** 2);
+    expect([featuredSlots(view, 'loop'), featuredSlots(view, 'big'), featuredSlots({ rosterStyle: 'develop' }, 'big'), featuredSlots({ style: 'attraction', rosterStyle: 'veteran' }, 'loop')]).toEqual([1, 2, 0, 0]);
+    const items = [{ a: vet.id, b: mid.id, program: false, s: 0.9 }, { a: best.id, b: next.id, program: false, s: 1 }];
+    expect(closeCall(view, items, (p) => p.s)).toBe(items[0]);
+    expect(closeCall(view, [{ ...items[0]!, s: 0.5 }, items[1]!], (p) => p.s)?.a).toBe(best.id);
+  });
+
+  it('never moves the booker\'s draws', () => {
+    const counts = ([undefined, 'veteran', 'develop'] as const).map((rosterStyle) => {
+      const rng = openStreams(seedStreams(12)).ai;
+      greedyBooker({ ...view0, roster, ...(rosterStyle ? { rosterStyle } : {}) }, c, rng);
+      return rng.draws;
+    });
+    expect(new Set(counts).size).toBe(1);
+  });
+
+  it('names the newcomer and his veteran, or the proven hands', () => {
+    const none = { featured: [], extended: [], speakers: [] };
+    const named = (v: BookerView) => ({ ...v, roster: roster.map((r, k) => ({ ...r, name: `N${k}` })) });
+    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[vet.id, best.id]] })).toBe('N2 gets his regular spot, with N0 across the ring: a veteran to bring him along.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'develop' }), { ...none, roster: [[best.id, mid.id]] })).toBe('N2 gets his regular spot on the undercard, against N1.');
+    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, roster: [[vet.id, mid.id]] })).toContain('Proven hands first: N0 and N1');
+    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), { ...none, featured: [[vet.id, mid.id]] })).toContain('Proven hands on top');
+    expect(styleNote(named({ ...view0, rosterStyle: 'veteran' }), none)).toBeNull();
+  });
+
+  it('hires within a close call by age: the youngest for Develop prospects, the oldest for Veteran-led', () => {
+    // A week the AI owner hires in, on its own view.
+    let w = base, seen: OwnerView | null = null;
+    for (let k = 0; k < 80 && !seen; k++) {
+      const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: (input) => { const dd = DEFAULT_HOOKS.ownerDecisions(input); if (dd.hire && input.view.pool.length > 2) seen = input.view; return dd; } } });
+      w = r.world;
+    }
+    expect(seen).not.toBeNull();
+    const view = seen! as OwnerView;
+    const est = (p: OwnerView['pool'][number]) => p.est.physicality + p.est.storytelling + p.est.persona;
+    const top = Math.max(...view.pool.map(est));
+    const close = view.pool.filter((p) => est(p) >= (1 - STYLE_BAND) * top);
+    const hire = (rosterStyle?: 'veteran' | 'develop') => ownerPolicy({ ...view, ...(rosterStyle ? { rosterStyle } : {}) }, c).hire;
+    const mixed = view.pool.find((p) => p.id === hire())!;
+    expect(est(mixed)).toBe(top);
+    expect(view.pool.find((p) => p.id === hire('develop'))!.age).toBe(Math.min(...close.map((p) => p.age!)));
+    expect(view.pool.find((p) => p.id === hire('veteran'))!.age).toBe(Math.max(...close.map((p) => p.age!)));
   });
 });

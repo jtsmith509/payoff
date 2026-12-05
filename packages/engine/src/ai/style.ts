@@ -20,6 +20,15 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
  *   weekly loop is unchanged.
  * - Balanced (the view carries no style): nothing changes, draw for draw.
  *
+ * The roster philosophy (step 2) works the same way, by experience band (`experienceBand`, from career matches):
+ * - Develop prospects: one credible newcomer (the best on the booker's estimates) gets a regular undercard slot, paired
+ *   with a veteran where one fits: in the undercard's close calls his bouts are lifted by ROSTER_LIFT (half that against
+ *   someone who isn't a veteran). The featured bouts are untouched.
+ * - Veteran-led: the featured bouts' close calls go to veterans (when the feature style has no preference of its own),
+ *   and in the undercard's close calls a bout with a newcomer gives way (lowered by ROSTER_LIFT for each).
+ * - Mixed (the view carries no roster style): nothing changes.
+ * A pair that clears the band by itself is never overridden, so a newcomer who has earned the main event keeps it.
+ *
  * Everything else still comes first: the card's legality and divisions, the owner's locks, protected stars and Do
  * Business, title eligibility, stamina and the show's length. The booker's noise is drawn before any of this, in the same
  * order whatever the style, so a style changes choices and never the random stream. Pure: the view and the candidates.
@@ -33,6 +42,51 @@ export const FEUD_PROVEN_HEAT = 2.5;
 export const ATTRACTION_CARRY = 45;
 /** Feud-first: how far ahead in estimated Talk the better talker must be to cut a feud's promo (the usual margin is SPEAKER_MARGIN). */
 export const FEUD_SPEAKER_MARGIN = 5;
+/** Experience bands by career matches (D158, step 2): a newcomer has worked fewer than this. */
+export const NEWCOMER_MATCHES = 250;
+/** ... and a veteran at least this many. Between them, a journeyman. */
+export const VETERAN_MATCHES = 1500;
+/** The roster philosophy's lift (or drop) on an undercard bout's value in the booker's close calls. */
+export const ROSTER_LIFT = 0.2;
+
+export type Experience = 'newcomer' | 'journeyman' | 'veteran';
+/** A wrestler's experience band from his career matches (D158): an older rookie is still a newcomer. */
+export function experienceBand(careerMatches: number): Experience {
+  return careerMatches < NEWCOMER_MATCHES ? 'newcomer' : careerMatches >= VETERAN_MATCHES ? 'veteran' : 'journeyman';
+}
+const estSum = (x: BookerRosterEntry) => x.est.physicality + x.est.storytelling + x.est.persona;
+const credible = new WeakMap<BookerView, BookerRosterEntry | null>();
+/**
+ * Develop prospects' credible newcomer (D158): the newcomer the booker rates best (estimated Ring, Talk and Look), not a
+ * Special Attraction. Null under any other philosophy, or with no newcomer on the roster.
+ */
+export function credibleNewcomer(view: BookerView): BookerRosterEntry | null {
+  if (view.rosterStyle !== 'develop') return null;
+  if (!credible.has(view)) {
+    const best = view.roster.filter((r) => !r.attraction && experienceBand(r.careerMatches) === 'newcomer')
+      .sort((x, y) => estSum(y) - estSum(x) || (x.id < y.id ? -1 : 1))[0] ?? null;
+    credible.set(view, best);
+  }
+  return credible.get(view)!;
+}
+/**
+ * The roster philosophy's weight on an undercard bout in the booker's close calls (D158): Develop prospects lifts the
+ * credible newcomer's bouts (fully with a veteran opposite him), Veteran-led lowers a bout for each newcomer in it, and
+ * Mixed leaves it at 1. It orders the booker's choices; the values themselves (and their draws) are untouched.
+ */
+export function rosterLift(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry): number {
+  if (view.rosterStyle === 'develop') {
+    const nc = credibleNewcomer(view);
+    if (!nc || (x.id !== nc.id && y.id !== nc.id)) return 1;
+    const other = x.id === nc.id ? y : x;
+    return 1 + (experienceBand(other.careerMatches) === 'veteran' ? ROSTER_LIFT : ROSTER_LIFT / 2);
+  }
+  if (view.rosterStyle === 'veteran') {
+    const n = [x, y].filter((r) => experienceBand(r.careerMatches) === 'newcomer').length;
+    return Math.pow(1 - ROSTER_LIFT, n);
+  }
+  return 1;
+}
 
 /** A candidate bout for a featured slot: its pair, whether it's a running feud, and the booker's score for it. */
 export interface StyleCandidate {
@@ -56,11 +110,16 @@ export function billedStar(x: BookerRosterEntry, y: BookerRosterEntry): [BookerR
 /** Whether a wrestler can carry a star's match: his estimated Physicality and Storytelling, averaged. */
 const carries = (x: BookerRosterEntry) => (x.est.physicality + x.est.storytelling) / 2 >= ATTRACTION_CARRY;
 
-/** How many featured slots the style decides on this card: none when it has nothing to say there. */
-export function featuredSlots(style: BookerView['style'], kind: CardKind): number {
+/**
+ * How many featured slots the philosophy decides on this card: none when it has nothing to say there. The feature style
+ * decides them when it has one; otherwise Veteran-led takes the main event (on a big card, the top two).
+ */
+export function featuredSlots(view: Pick<BookerView, 'style' | 'rosterStyle'>, kind: CardKind): number {
+  const style = view.style;
   if (style === 'ring') return kind === 'loop' ? 1 : 2;
   if (style === 'feud') return 1;
   if (style === 'attraction') return kind === 'loop' ? 0 : 1;
+  if (!style && view.rosterStyle === 'veteran') return kind === 'loop' ? 1 : 2;
   return 0;
 }
 
@@ -78,6 +137,8 @@ function keyOf(view: BookerView, byId: ReadonlyMap<string, BookerRosterEntry>, p
     const [star, other] = billedStar(x, y);
     return carries(other) ? star.starPower + star.est.persona : null;
   }
+  // Veteran-led, when the feature style has no say: the more veterans in the pair, the better.
+  if (!view.style && view.rosterStyle === 'veteran') return [x, y].filter((r) => experienceBand(r.careerMatches) === 'veteran').length;
   return null;
 }
 
@@ -87,7 +148,7 @@ function keyOf(view: BookerView, byId: ReadonlyMap<string, BookerRosterEntry>, p
  * own choice.
  */
 export function closeCall<T extends StyleCandidate>(view: BookerView, items: readonly T[], score: (p: T) => number): T | null {
-  if (!view.style || !items.length) return null;
+  if ((!view.style && view.rosterStyle !== 'veteran') || !items.length) return null;
   const byId = new Map(view.roster.map((r) => [r.id, r] as const));
   const top = Math.max(...items.map(score));
   const close = items.filter((p) => score(p) >= (1 - STYLE_BAND) * top);
@@ -108,7 +169,7 @@ export function closeCall<T extends StyleCandidate>(view: BookerView, items: rea
  * returns the order as it is.
  */
 export function styledOrder<T extends StyleCandidate>(view: BookerView, order: readonly T[], score: (p: T) => number, kind: CardKind): { order: T[]; decided: T[] } {
-  const slots = featuredSlots(view.style, kind);
+  const slots = featuredSlots(view, kind);
   if (!slots) return { order: [...order], decided: [] };
   const rest = [...order];
   const top: T[] = [];
@@ -160,6 +221,8 @@ export interface StyleDecision {
   readonly extended: ReadonlyArray<readonly [string, string]>;
   /** Promos it handed to the better talker where the usual rule wouldn't have: [speaker, target]. */
   readonly speakers: ReadonlyArray<readonly [string, string]>;
+  /** Undercard bouts the roster philosophy put on the card in place of the booker's usual ones (D158, step 2). */
+  readonly roster?: ReadonlyArray<readonly [string, string]>;
 }
 
 /**
@@ -167,7 +230,7 @@ export interface StyleDecision {
  * view and the decision (nothing stored, nothing drawn). Null when the style changed nothing on it.
  */
 export function styleNote(view: BookerView, decision: StyleDecision): string | null {
-  if (!view.style) return null;
+  if (!view.style && !view.rosterStyle) return null;
   const byId = new Map(view.roster.map((r) => [r.id, r] as const));
   const name = (id: string) => byId.get(id)?.name ?? id;
   if (view.style === 'feud' && decision.extended.length) {
@@ -179,6 +242,7 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
     const [a, b] = top;
     if (view.style === 'ring') return `A better-working pair on top: ${name(a)} and ${name(b)} should have the best match on the card.`;
     if (view.style === 'feud') return `I'd keep the feud on top: ${name(a)} and ${name(b)} have the heat, and the crowd wants the next chapter.`;
+    if (!view.style) return `Proven hands on top: ${name(a)} and ${name(b)} have been here before.`;
     const x = byId.get(a), y = byId.get(b);
     if (x && y) {
       const [star, other] = billedStar(x, y);
@@ -188,6 +252,19 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
   if (view.style === 'feud' && decision.speakers.length) {
     const [s, t] = decision.speakers[0]!;
     return `${name(s)} takes the microphone against ${name(t)}: the better talker sells the feud.`;
+  }
+  const roster = decision.roster ?? [];
+  if (roster.length && view.rosterStyle === 'develop') {
+    const nc = credibleNewcomer(view);
+    const [a, b] = roster.find((p) => nc && p.includes(nc.id)) ?? roster[0]!;
+    const [young, other] = nc && b === nc.id ? [b, a] : [a, b];
+    const vet = byId.get(other) && experienceBand(byId.get(other)!.careerMatches) === 'veteran';
+    return vet ? `${name(young)} gets his regular spot, with ${name(other)} across the ring: a veteran to bring him along.`
+      : `${name(young)} gets his regular spot on the undercard, against ${name(other)}.`;
+  }
+  if (roster.length && view.rosterStyle === 'veteran') {
+    const [a, b] = roster[0]!;
+    return `Proven hands first: ${name(a)} and ${name(b)} get the spot ahead of a newcomer.`;
   }
   return null;
 }
