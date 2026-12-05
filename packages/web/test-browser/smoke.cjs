@@ -6954,6 +6954,100 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men in the Feuds tab, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, holder, end, errors })})`);
   }
 
+  // 116. Feud premises on the page (D178, the leverage plan's slice 1b), in a sandbox (territory 3) on Normal. At the
+  // Cards, Premises this week lists the booker's picks. Book a Feud has a third way in, Pairs for a premise, listing the
+  // roster's strong and fair fits; a pairing's preview shows the three premises side by side, each with its fit, why,
+  // how to book it and what stalls it, and a weak fit chosen says it opens weaker. Booked as the first match, the bout's
+  // winner and finish are marked on the premise's route or stalling it (the winner at a clean finish until one's chosen); run, the week's report names the premise opened;
+  // the Feuds tab shows it beside the heat with its weeks marked; and at week 4's Saturday the bill sells it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#advanced summary');
+    await page.fill('#seed', '3');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+    const desk = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#premise-desk > div[id^="pd-"]')].map((e) => ({ id: e.id, text: e.textContent })) }));
+    // The booker's picks: the pair chosen here keeps clear of them, so his stand.
+    const busy = desk.rows.flatMap((r) => r.id.split('-').slice(1));
+    await page.click('#tab-feuds');
+    await page.click('#feud-book');
+    await page.waitForSelector('#fb-pairs');
+    await page.click('#fb-tab-premise');
+    await page.waitForSelector('#fb-premise-pairs');
+    const readPp = () => page.evaluate(() => ({ on: document.querySelector('[id^="fb-pk-"][aria-pressed="true"]')?.id ?? null,
+      rows: [...document.querySelectorAll('#fb-pp-list .fb-rec')].map((r) => ({ fit: r.querySelector('.badge[class*="fit-"]')?.textContent ?? '', why: r.querySelector('.note')?.textContent ?? '' })) }));
+    const pp = await readPp();
+    await page.click('#fb-pk-lastWord');
+    const pp2 = await readPp();
+    await page.click('#fb-tab-pairs');
+    await page.waitForSelector('#fb-pairs');
+    const ids = await page.$$eval('#fb-pairs tbody button[id^="fb-pair-"]', (bs) => bs.map((b) => b.id));
+    let cards = [], weak = null;
+    for (const id of ids.filter((x) => !busy.some((b) => x.includes(b))).slice(0, 20)) {
+      await page.click('#' + id);
+      await page.waitForSelector('#fb-preview');
+      cards = await page.$$eval('.premise-card', (cs) => cs.map((c) => ({ id: c.id, cls: c.className, fit: c.querySelector('.badge')?.textContent ?? '', text: c.textContent })));
+      weak = cards.find((c) => /fit-weak/.test(c.cls))?.id.replace('fb-premise-card-', '') ?? null;
+      if (weak) break;
+      await page.click('#fb-back');
+      await page.waitForSelector('#fb-pairs');
+    }
+    let chosen = null, bout = null, fin = [];
+    if (weak) {
+      await page.click(`#fb-premise-${weak}`);
+      await page.waitForSelector(`#fb-premise-card-${weak}.on`);
+      chosen = await page.evaluate((k) => ({ card: document.querySelector(`#fb-premise-card-${k} .premise-open`)?.textContent ?? '', when: document.querySelector('#fb-premise-when')?.textContent ?? '', focus: document.activeElement?.id }), weak);
+      await page.click('#fb-book-first');
+      await page.waitForSelector('#step-winner', { timeout: 30000 });
+      bout = await page.evaluate(() => ({ line: document.querySelector('#premise-bout')?.textContent ?? '', win: [...document.querySelectorAll('#step-winner .premise-mark')].map((e) => e.textContent) }));
+      // Book it on its route.
+      const routeWin = await page.$$eval('#step-winner .step-opt', (bs) => bs.find((b) => /on its route/.test(b.textContent))?.id ?? bs[0].id);
+      await page.click('#' + routeWin);
+      fin = await page.$$eval('#step-finish .premise-mark', (es) => es.map((e) => e.textContent));
+      const routeFin = await page.$$eval('#step-finish .step-opt', (bs) => bs.find((b) => /on its route/.test(b.textContent))?.id ?? bs[0].id);
+      await page.click('#' + routeFin);
+      if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+      await callFeud(page);
+      await page.click('#lock-bout');
+      await page.click('#complete-card');
+      await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
+    }
+    const mine = await page.evaluate(() => [...document.querySelectorAll('#premise-desk > div[id^="pd-"]')].map((e) => e.textContent).find((x) => /your pick/.test(x)) ?? '');
+    await runCards(page);
+    await page.waitForSelector('#results-continue, #recap, .front-page', { timeout: 120000 });
+    const rep = (await saved(page)).reports.at(-1).premises ?? [];
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await playAheadTo(page, 'Week 4', '#confirm-owner');
+    await page.click('#tab-feuds');
+    const strip = await page.evaluate(() => [...document.querySelectorAll('.fp-premise')].map((e) => ({ id: e.id, head: e.querySelector('p')?.textContent ?? '', weeks: [...e.querySelectorAll('.premise-weeks li')].map((l) => l.className) })));
+    await page.click('#tab-week');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#view-bill');
+    await page.click('#view-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const poster = await page.$$eval('#sf-poster .sf-premise', (es) => es.map((e) => e.textContent));
+    await page.click('#dialog-close');
+    await ctx.close();
+    const MARK = /^(keeps .+ on its route|stalls .+|doesn't move .+)$/;
+    check(desk.rows.length >= 1 && desk.rows.every((r) => /sold as .+(Strong|Fair) fit· the booker's pick/.test(r.text))
+      && pp.on === 'fb-pk-size' && pp.rows.length >= 3 && pp.rows.every((r) => /^(Strong|Fair) fit$/.test(r.fit) && r.why.length > 10) && pp2.on === 'fb-pk-lastWord'
+      && cards.length === 3 && cards.every((c) => /^(Strong|Weak|Fair) fit$/.test(c.fit) && /How to book it: /.test(c.text) && /What stalls it: /.test(c.text) && /The payoff: /.test(c.text)) && weak !== null
+      && chosen !== null && /^A weak fit opens weaker/.test(chosen.card) && /: it's sold when their match runs this week/.test(chosen.when) && chosen.focus === `fb-premise-${weak}`
+      && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && bout.win.length === 2 && [...bout.win, ...fin].every((x) => MARK.test(x))
+      && fin.length === 3 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^stalls /.test(x)) && /Weak fit· your pick/.test(mine)
+      && rep.some((x) => x.opened && x.verdict === 'route')
+      && strip.length >= 1 && strip.some((s) => /^Sold as .+ · weak fit · \d+ weeks? on its route/.test(s.head) && s.weeks.length >= 3 && s.weeks.every((w) => /route/.test(w)))
+      && poster.some((x) => /\?$/.test(x)) && errors.length === 0,
+      `feud premises on the page: the week's premises at the Cards, Pairs for a premise, three premises with their fits in Book a Feud, a weak fit chosen opens weaker, the bout steps mark route and stall, the week's report, the Feuds tab's weeks, and the poster's line (${JSON.stringify({ desk, pp: pp.rows.slice(0, 2), cards: cards.map((c) => c.cls), chosen, bout, fin, mine, rep, strip, poster, errors })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

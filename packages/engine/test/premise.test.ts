@@ -7,8 +7,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, NEWCOMER_MATCHES, PREMISE_OPEN, PREMISE_ROUTE, PREMISE_STALL, RULESET_VERSION, STANDARD_SCENARIO, VETERAN_MATCHES,
   billedWeight, bookerPremise, generateWorld, heatWeek, openPremise, pairKey, premiseFactor, premiseIdea, premisePaidOff, premiseProblems, premiseWeek,
-  keptPremises, readPremise, startRoadToDecember, stepWeek, takeProposal, tick, withPremises, withStyle, wrestlerProfile,
-  type WeekAnswers,
+  keptPremises, readPremise, startRoadToDecember, stepWeek, suggestBout, takeProposal, tick, withPremises, withStyle, wrestlerProfile,
+  type AssistCard, type BoutPlan, type WeekAnswers,
   type PairWeek, type PremiseSubject, type ProgramPremise, type Relationship, type SimEvent, type SimHooks, type World,
 } from '../src/index';
 
@@ -229,6 +229,40 @@ describe('the AI office under the premise rules', () => {
     }
     expect(cardsSeen).toBe(true);
     expect(stepWeek(w, c, answers).kind).toBe('done');
+  });
+
+  it("the booking assistant books an opening premise feud to its route (0.40.0): his other idea when his first would stall it", () => {
+    let answers: WeekAnswers = {};
+    const w = withPremises(start);
+    let changed = 0, checked = 0;
+    for (let k = 0; k < 10; k++) {
+      const s = stepWeek(w, c, answers);
+      if (s.kind !== 'decision') break;
+      if (s.decision.kind === 'cards') {
+        const d = s.decision, card = d.proposal.loop, n = card.matches.length;
+        card.matches.forEach((m, i) => {
+          const pair = m.wrestlers, index = n - 1 - i;
+          if (d.view.pairs.get(pairKey(pair[0], pair[1]))?.program) return;
+          const slots: Array<BoutPlan | null> = new Array<BoutPlan | null>(n).fill(null);
+          slots[index] = { wrestlers: pair };
+          const plain = suggestBout({ view: d.view, kind: card.kind } satisfies AssistCard, slots, index, c);
+          if (!plain?.plannedWinner || !plain.finish) return;
+          // The Old Guard favouring his pick for the winner: a clean win by the prospect stalls it.
+          const p: ProgramPremise = openPremise({ kind: 'oldGuard', favoured: plain.plannedWinner, fit: 'fair' });
+          const steered = suggestBout({ view: d.view, kind: card.kind, premises: new Map([[pairKey(pair[0], pair[1]), p]]) }, slots, index, c)!;
+          const verdict = (x: BoutPlan) => premiseWeek(p, { matches: [{ winner: x.plannedWinner!, finish: x.finish!, blowoff: false }], segment: false }).verdict;
+          checked++;
+          if (verdict(plain) === 'stall') {
+            if (verdict(steered) !== 'stall') changed++;
+            else expect(steered).toEqual(plain); // both his ideas stall it: he keeps his first
+          } else expect(steered).toEqual(plain);
+        });
+        break;
+      }
+      answers = takeProposal(answers, s.decision);
+    }
+    expect(checked).toBeGreaterThan(0);
+    expect(changed).toBeGreaterThan(0);
   });
 
   it('a scenario start takes the rules only when asked', () => {

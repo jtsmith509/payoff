@@ -12,12 +12,13 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  styleChoiceOf, type StyleChoice, PREMISE_TITLE,
+  styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
+import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -30,7 +31,7 @@ import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type Year
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
 import { buildingOf, companyOf } from './places';
-import { bestMatches, biggestCrowds, newRecords, peakStars, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
+import { bestMatches, biggestCrowds, newRecords, peakStars, premiseFeuds, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
@@ -187,7 +188,16 @@ type CardsDecision = Extract<Decision, { kind: 'cards' }>;
 const SLOT_TITLES: Record<string, string> = { main: 'Main event', semi: 'Semi-main', third: 'Third bout', fourth: 'Fourth bout', fifth: 'Fifth bout', opener: 'Opener' };
 const slotTitle = (index: number, size: number) => SLOT_TITLES[positionLabel(size - 1 - index, size)] ?? `Bout ${index + 1}`;
 const baseCardOf = (d: CardsDecision, which: 'loop' | 'big') => (which === 'loop' ? d.proposal.loop : d.proposal.big!);
-const assistOf = (d: CardsDecision, which: 'loop' | 'big'): AssistCard => ({ view: d.view, kind: baseCardOf(d, which).kind, ...(baseCardOf(d, which).segments ? { segments: baseCardOf(d, which).segments! } : {}) });
+/** The premises opening on this week's cards (D178), by pair key, so the booker books those feuds to their route. */
+function openingPremises(d: CardsDecision): Map<string, ProgramPremise> | null {
+  const out = new Map<string, ProgramPremise>();
+  for (const c of d.proposal.premises ?? []) { const f = premiseFor(d.view, d.proposal, c.a, c.b); if (f?.opening) out.set(pairKeyOf(c.a, c.b), f.premise); }
+  return out.size ? out : null;
+}
+const assistOf = (d: CardsDecision, which: 'loop' | 'big'): AssistCard => {
+  const prem = openingPremises(d);
+  return { view: d.view, kind: baseCardOf(d, which).kind, ...(baseCardOf(d, which).segments ? { segments: baseCardOf(d, which).segments! } : {}), ...(prem ? { premises: prem } : {}) };
+};
 /** The built card, in the engine's shape: the proposal's ID and kind, the promos still on it, the tentpole's split. */
 function builtCardOf(d: CardsDecision, which: 'loop' | 'big', slots: readonly BoutPlan[]): Card {
   const base = baseCardOf(d, which);
@@ -242,15 +252,94 @@ function stepScripted(world: World, answers: WeekAnswers): StepResult {
   // The First Champion's office proposes the belt at the April Saturday (D168), so Delegate and Play ahead announce it too.
   if (s.kind === 'decision' && s.decision.kind === 'owner' && commissionDue(world)) return { ...s, decision: { ...s.decision, proposal: { ...s.decision.proposal, commission: firstChampionCommission() } } };
   if (s.kind !== 'decision' || s.decision.kind !== 'cards') return s;
+  bookerPicks = { week: s.decision.view.calendar.week, list: s.decision.proposal.premises ?? [] };
   const p = scriptedProposal(s.decision);
-  if (!p) return s;
   // Never hand on a card the engine would turn away: Delegate and Play ahead submit the proposal as it is (D135 H).
-  if (stepWeek(world, C, { ...answers, cards: p }).kind === 'invalid') return s;
+  if (!p || stepWeek(world, C, { ...answers, cards: p }).kind === 'invalid') return withDesk(world, answers, s);
   // The booker's line for a card the scripts changed no longer describes it (D158): only an unchanged card keeps its line.
   const dec = s.decision, { notes, usual, ...rest } = dec;
   const same = (x: 'loop' | 'big') => JSON.stringify(p[x]) === JSON.stringify(dec.proposal[x]);
   const kept = notes ? { ...(notes.loop && same('loop') ? { loop: notes.loop } : {}), ...(notes.big && same('big') ? { big: notes.big } : {}) } : {};
-  return { ...s, decision: { ...rest, proposal: p, ...(kept.loop || kept.big ? { notes: kept, ...(usual ? { usual } : {}) } : {}) } };
+  return withDesk(world, answers, { ...s, decision: { ...rest, proposal: p, ...(kept.loop || kept.big ? { notes: kept, ...(usual ? { usual } : {}) } : {}) } });
+}
+/** The booker's own premise picks this week (D178), before the owner's desk: what clearing a choice goes back to. */
+let bookerPicks: { week: number; list: readonly PremiseChoice[] } = { week: -1, list: [] };
+/**
+ * The cards decision's proposal with the owner's premise choices for the week (D178): every path that books from the
+ * proposal (delegating, a build's hand-off, approving it) carries them, and the logged answers replay as they ran.
+ */
+function withDesk(world: World, answers: WeekAnswers, s: Extract<StepResult, { kind: 'decision' }>): StepResult {
+  const d = s.decision;
+  if (d.kind !== 'cards' || !world.premises || !game?.premiseDesk) return s;
+  const proposal = deskCards(d.proposal, game.premiseDesk, world.week + 1);
+  if (proposal === d.proposal || stepWeek(world, C, { ...answers, cards: proposal }).kind === 'invalid') return s;
+  return { ...s, decision: { ...d, proposal } };
+}
+/**
+ * The owner's premise for a pair this week (D178): a kind, 'none' to sell it on nothing, or null to leave it to the
+ * booker. An open edit of the cards takes it too, so the cards he's editing say what he chose.
+ */
+function setPremise(a: string, b: string, v: PremiseKind | 'none' | null): void {
+  const g = game!, wk = g.world.week + 1, k = pairKeyOf(a, b);
+  const set = g.premiseDesk?.week === wk ? { ...g.premiseDesk.set } : {};
+  if (v === null) delete set[k]; else set[k] = v;
+  g.premiseDesk = { week: wk, set };
+  if (g.draft?.key === 'cards') {
+    const v0 = g.draft.value as WeekCards, { premises: _p, ...bare } = v0;
+    const base = bookerPicks.week === wk && bookerPicks.list.length ? { ...bare, premises: bookerPicks.list } : bare;
+    g.draft = { ...g.draft, value: deskCards(base, g.premiseDesk, wk) };
+  }
+  // The step again, so the cards decision's proposal carries the choice; the rest of the page stays where it is (the
+  // full afterChange would take the owner back to This week from Book a Feud).
+  step = stepScripted(g.world, g.answers);
+  save();
+  render();
+}
+/** The premise chosen for a pair this week, by the owner or the booker, or null. */
+function premiseChosen(a: string, b: string): PremiseKind | null {
+  const g = game!, wk = g.world.week + 1, k = pairKeyOf(a, b);
+  const mine = g.premiseDesk?.week === wk ? g.premiseDesk.set[k] : undefined;
+  if (mine) return mine === 'none' ? null : mine;
+  return bookerPicks.week === wk ? bookerPicks.list.find((p) => pairKeyOf(p.a, p.b) === k)?.kind ?? null : null;
+}
+/**
+ * Premises this week (D178), on the cards decision: each pairing sold on a premise this week, the booker's pick or the
+ * owner's, with its fit, and the owner's controls to change it, clear it or hand it back to the booker. A premise on a
+ * pairing the cards don't book stays chosen, and opens only if they're booked against each other.
+ */
+function premiseDeskBox(d: CardsDecision): HTMLElement | null {
+  const g = game!, wk = g.world.week + 1;
+  if (!g.world.premises) return null;
+  const desk = g.premiseDesk?.week === wk ? g.premiseDesk.set : {};
+  const picks = bookerPicks.week === wk ? bookerPicks.list : [];
+  const keys = [...new Set([...picks.map((p) => pairKeyOf(p.a, p.b)), ...Object.keys(desk)])];
+  if (!keys.length) return null;
+  const cards = game!.draft?.key === 'cards' ? game!.draft.value as WeekCards : d.proposal;
+  // Booked on the cards, or in a bout the owner is building (D122): the builder's slots stand for its card until it's done.
+  const building = builds.week === wk ? [builds.loop, builds.big].flatMap((b) => b?.slots ?? []).flatMap((x) => (x?.wrestlers ? [pairKeyOf(x.wrestlers[0], x.wrestlers[1])] : [])) : [];
+  const booked = new Set([...[...cards.loop.matches, ...(cards.big?.matches ?? [])].map((m) => pairKeyOf(m.wrestlers[0], m.wrestlers[1])), ...building]);
+  const stage = fbStage();
+  return h('section', { class: 'premise-desk style-call', id: 'premise-desk', 'aria-label': 'Premises this week' },
+    h('p', { class: 'label' }, 'Premises this week'),
+    keys.map((k) => {
+      const [a, b] = k.split('|') as [string, string];
+      const mine = desk[k], booker = picks.find((p) => pairKeyOf(p.a, p.b) === k)?.kind ?? null;
+      const kind = mine === 'none' ? null : mine ?? booker;
+      const read = kind ? premiseReads(d.view, a, b)?.find((r) => r.kind === kind) ?? null : null;
+      const who = mine === undefined ? 'the booker\'s pick' : mine === 'none' ? (booker ? `you cleared the booker's ${PREMISE_TITLE[booker]}` : 'no premise') : 'your pick';
+      return h('div', { class: 'stack', id: `pd-${a}-${b}`, style: 'gap: 2px' },
+        h('div', { class: 'row' }, pairFaces(a, b, 22), h('b', {}, `${nameOf(a)} vs ${nameOf(b)}`),
+          kind ? h('span', {}, `sold as ${PREMISE_TITLE[kind]}`) : h('span', { class: 'note' }, 'no premise'),
+          read ? h('span', { class: `badge fit-${read.fit}` }, FIT_WORD[read.fit]) : null, h('span', { class: 'note' }, `· ${who}`)),
+        !booked.has(k) ? h('p', { class: 'note', id: `pd-${a}-${b}-unbooked` }, 'Not booked against each other this week: it opens only if they are.') : null,
+        read && openingWords(read.fit, level() === 'easy') ? h('p', { class: 'note premise-open' }, openingWords(read.fit, level() === 'easy')) : null,
+        stage === 'past' ? null : h('div', { class: 'row' },
+          PREMISE_KINDS_PAGE.filter((x) => x !== kind).map((x) => h('button', { class: 'chip', id: `pd-${a}-${b}-${x}`, onclick: () => { focusAfter = `pd-${a}-${b}`; setPremise(a, b, x); } }, PREMISE_TITLE[x])),
+          kind ? h('button', { class: 'chip', id: `pd-${a}-${b}-none`, onclick: () => { focusAfter = `pd-${a}-${b}`; setPremise(a, b, 'none'); } }, 'No premise') : null,
+          mine !== undefined && booker !== null ? h('button', { class: 'link', id: `pd-${a}-${b}-booker`, onclick: () => { focusAfter = `pd-${a}-${b}`; setPremise(a, b, null); } }, 'Back to the booker\'s') : null,
+          mine !== undefined && booker === null ? h('button', { class: 'link', id: `pd-${a}-${b}-clear`, onclick: () => { focusAfter = `pd-${a}-${b}`; setPremise(a, b, null); } }, 'Take it off') : null));
+    }),
+    h('p', { class: 'note' }, 'A premise is set when a feud opens. To sell another new pairing on one, preview it in Book a Feud.'));
 }
 /** A build the owner asked to discard, waiting for his confirmation (Codex, I138). */
 let confirmDiscard: 'loop' | 'big' | null = null;
@@ -1573,7 +1662,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // The Saturday's bill as it was advertised (I202): the approved card, the names as billed that week, the week's price.
   if (used.cards?.big) {
     const big = used.cards.big, price = used.owner?.ticketPrice ?? g.world.promotion?.ticketPrice ?? result.world.promotion?.ticketPrice ?? 0;
-    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price))];
+    g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price,
+      // The premise the pair was sold on: its program's going into the week, or the one it opened on this week.
+      g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined))];
   }
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   g.reports.push(rep);
@@ -3019,7 +3110,7 @@ const GRADE_ORDER = ['F-', 'F', 'F+', 'D-', 'D', 'D+', 'C-', 'C', 'C+', 'B-', 'B
  * Book a Feud's place in the Feuds tab (page only, never saved): the wrestler picked, the opponent chosen for the
  * pairing preview, and whether the booker's short list is open. Choosing a pair leaves the world and the cards untouched.
  */
-let feudBook: { pick: string | null; opp: string | null; /** The first screen's tab: every pairing (the default), or Pick wrestlers (I203). */ tab?: 'pairs' | 'pick'; /** The preview was opened from the pairings table: its way back goes there. */ from?: 'pairs'; /** The booker's laid-out plan, open in the preview, and the show it ends at (null: his pick). */ plan?: { end: number | null } } | null = null;
+let feudBook: { pick: string | null; opp: string | null; /** The first screen's tab: every pairing (the default), or Pick wrestlers (I203). */ tab?: 'pairs' | 'pick' | 'premise'; /** The preview was opened from the pairings table (or Pairs for a premise): its way back goes there. */ from?: 'pairs' | 'premise'; /** Pairs for a premise (D178): the premise whose pairs are listed. */ kind?: PremiseKind; /** The booker's laid-out plan, open in the preview, and the show it ends at (null: his pick). */ plan?: { end: number | null } } | null = null;
 /** A first match held at the Office for this week's Cards (the designer's choice): it goes on the loop card when they open. Page only. */
 let heldPair: { a: string; b: string; week: number } | null = null;
 
@@ -3247,6 +3338,78 @@ function fbFirstWhy(a: string, b: string): string | null {
   if (out.length) return `${listNames(out.map((x) => nameOf(x)))} ${out.length === 1 ? 'isn\'t' : 'aren\'t'} available this week: lay it out from a later week instead.`;
   return null;
 }
+/**
+ * The Premise step (D178): before the handoff, the three premises side by side for this pair, each with its fit and why,
+ * how to book it, what stalls it and the payoff the crowd wants; or no premise. A running program sold on one shows it.
+ */
+function fbPremisePanel(pv: BookerView, a: string, b: string): HTMLElement | null {
+  if (!game?.world.premises) return null;
+  const running = pv.pairs.get(pairKeyOf(a, b))?.program?.premise ?? game.world.relationships.find((r) => r.key === pairKeyOf(a, b))?.program?.premise;
+  if (running) {
+    return h('div', { class: 'fb-premise', id: 'fb-premise' }, h('h4', {}, 'The premise'),
+      h('p', { id: 'fb-premise-running' }, `Sold as ${PREMISE_TITLE[running.kind]}: ${running.routes} week${running.routes === 1 ? '' : 's'} on its route${running.stalls ? `, stalled ${running.stalls}` : ''}. It holds for the feud; a new feud can choose again.`),
+      h('p', { class: 'note' }, h('b', {}, 'How to book it: '), premiseGuide(running, a, b, nameOf).route));
+  }
+  const reads = premiseReads(pv, a, b);
+  if (!reads) return null;
+  const open = fbStage() !== 'past', chosen = premiseChosen(a, b), easy = level() === 'easy';
+  const mine = game.premiseDesk?.week === game.world.week + 1 ? game.premiseDesk.set[pairKeyOf(a, b)] : undefined;
+  const pick = (v: PremiseKind | 'none') => () => { setPremise(a, b, v); focusAfter = `fb-premise-${v}`; };
+  return h('div', { class: 'fb-premise', id: 'fb-premise' },
+    h('h4', {}, 'Sell it as'),
+    h('p', { class: 'note' }, 'A premise tells the crowd what the feud is about. Booked to its route, it builds heat faster; booked against it, it stalls. The fit is the booker\'s read; a weak fit can still be chosen.'),
+    h('div', { class: 'premise-grid' }, reads.map((r) => {
+      const g = premiseGuide(r, a, b, nameOf), on = chosen === r.kind, opening = openingWords(r.fit, easy);
+      return h('div', { class: `premise-card fit-${r.fit}${on ? ' on' : ''}`, id: `fb-premise-card-${r.kind}` },
+        h('div', { class: 'row', style: 'justify-content: space-between; gap: 6px' }, h('b', {}, PREMISE_TITLE[r.kind]), h('span', { class: `badge fit-${r.fit}` }, FIT_WORD[r.fit])),
+        h('p', { class: 'note premise-why' }, fitWhy(r, a, b, nameOf).join(' ')),
+        h('p', { class: 'note' }, h('b', {}, 'How to book it: '), g.route),
+        h('p', { class: 'note' }, h('b', {}, 'What stalls it: '), g.stall),
+        h('p', { class: 'note' }, h('b', {}, 'The payoff: '), g.payoff),
+        opening ? h('p', { class: 'note premise-open' }, opening) : null,
+        open ? h('button', { class: on ? 'primary' : '', id: `fb-premise-${r.kind}`, 'aria-pressed': String(on), onclick: pick(r.kind) }, on ? 'Chosen' : 'Sell it as this') : null);
+    })),
+    open ? h('div', { class: 'row' },
+      h('button', { class: 'ghost', id: 'fb-premise-none', 'aria-pressed': String(chosen === null), onclick: pick('none') }, 'No premise'),
+      mine ? h('button', { class: 'link', id: 'fb-premise-booker', onclick: () => { setPremise(a, b, null); focusAfter = 'fb-premise'; } }, 'Leave it to the booker') : null) : null,
+    h('p', { class: 'note', id: 'fb-premise-when' }, chosen
+      ? `${PREMISE_TITLE[chosen]}${mine ? '' : ' (the booker\'s pick)'}: it's sold when their match runs this week, and holds for the feud.`
+      : open ? 'No premise: the feud plays as feuds always have.' : 'This week\'s cards have run: choose a premise when you book their next match.'));
+}
+/** How many pairs Pairs for a premise lists. */
+const PREMISE_PAIRS_SHOWN = 12;
+/**
+ * Pairs for a premise (D178): pick a premise and the booker lists the roster's best-fitting pairs for it, strong fits
+ * first, leaving out pairs already sold on one. Preview opens the pairing with that premise chosen.
+ */
+function fbPremisePairs(pv: BookerView, ids: readonly string[], avail: ReadonlySet<string>): HTMLElement {
+  const fb = feudBook!, kind = fb.kind ?? 'size';
+  const rank = { strong: 0, fair: 1, weak: 2 } as const;
+  const rows: Array<{ a: string; b: string; read: NonNullable<ReturnType<typeof premiseReads>>[number]; free: boolean }> = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const a = ids[i]!, b = ids[j]!;
+    if (fbBlock(a, b) || pv.pairs.get(pairKeyOf(a, b))?.program?.premise) continue;
+    const read = premiseReads(pv, a, b)?.find((r) => r.kind === kind);
+    if (read && read.fit !== 'weak') rows.push({ a, b, read, free: avail.has(a) && avail.has(b) && !fbBusy(a, b, avail) && !fbBusy(b, a, avail) });
+  }
+  rows.sort((x, y) => rank[x.read.fit] - rank[y.read.fit] || Number(y.free) - Number(x.free) || (nameOf(x.a) < nameOf(y.a) ? -1 : 1));
+  const shown = rows.slice(0, PREMISE_PAIRS_SHOWN);
+  const open = (a: string, b: string) => () => {
+    if (fbStage() !== 'past' && premiseChosen(a, b) !== kind) setPremise(a, b, kind);
+    feudBook = { pick: a, opp: b, from: 'premise', kind };
+    focusAfter = 'fb-premise';
+    render();
+  };
+  return h('div', { class: 'stack fb-premise-pairs', id: 'fb-premise-pairs', style: 'gap: 8px' },
+    h('div', { class: 'modes', role: 'group', 'aria-label': 'Premise' }, PREMISE_KINDS_PAGE.map((k) => h('button', { id: `fb-pk-${k}`, 'aria-pressed': String(k === kind), onclick: () => { fb.kind = k; focusAfter = `fb-pk-${k}`; render(); } }, PREMISE_TITLE[k]))),
+    h('p', { class: 'note' }, `The booker's best fits on the roster for ${PREMISE_TITLE[kind]}, strong fits first. Preview a pair to see why, how to book it and what stalls it.`),
+    shown.length ? h('div', { class: 'list', id: 'fb-pp-list' }, shown.map((x) => h('div', { class: 'fb-rec', id: `fb-pp-row-${x.a}-${x.b}` }, pairFaces(x.a, x.b, 28),
+      h('div', { class: 'stack', style: 'gap: 2px' },
+        h('span', { class: 'row', style: 'gap: 6px' }, h('b', {}, `${nameOf(x.a)} vs ${nameOf(x.b)}`), h('span', { class: `badge fit-${x.read.fit}` }, FIT_WORD[x.read.fit]), x.free ? null : h('span', { class: 'badge' }, 'busy this week')),
+        h('span', { class: 'note' }, fitWhy(x.read, x.a, x.b, nameOf).join(' '))),
+      h('button', { class: 'chip', id: `fb-pp-${x.a}-${x.b}`, onclick: open(x.a, x.b) }, 'Preview'))))
+      : h('p', { class: 'note', id: 'fb-pp-none' }, `No pair on the roster fits ${PREMISE_TITLE[kind]} well enough: the booker would only call it a weak fit.`));
+}
 /** Book the first match: at the Cards, into the loop card's builder; before them, held for when they open. */
 function fbBookFirst(a: string, b: string): void {
   if (fbFirstWhy(a, b)) return;
@@ -3280,7 +3443,9 @@ function feudBooker(): HTMLElement {
     const label = stage === 'before' ? 'Book at this week\'s Cards' : running ? 'Book the next match' : 'Book the first match';
     const isHeld = heldPair && pairKey(heldPair.a, heldPair.b) === pairKey(a, b) && heldPair.week === g.world.week + 1;
     return h('div', { class: 'fb', id: 'feud-booker' },
-      h('div', { class: 'row', style: 'justify-content: space-between' }, fb.from === 'pairs'
+      h('div', { class: 'row', style: 'justify-content: space-between' }, fb.from === 'premise'
+        ? h('button', { class: 'link', id: 'fb-back', onclick: () => { feudBook = { pick: null, opp: null, tab: 'premise', ...(fb.kind ? { kind: fb.kind } : {}) }; focusAfter = `fb-pp-${a}-${b}`; render(); } }, ic('back', 13), 'Back to the pairs for a premise')
+        : fb.from === 'pairs'
         ? h('button', { class: 'link', id: 'fb-back', onclick: () => { feudBook = { pick: null, opp: null, tab: 'pairs' }; focusAfter = `fb-pair-${a}-${b}`; render(); } }, ic('back', 13), 'Back to the pairings')
         : h('button', { class: 'link', id: 'fb-back', onclick: () => { fb.opp = null; delete fb.plan; focusAfter = `fb-opp-${b}`; render(); } }, ic('back', 13), 'Choose another opponent'), close),
       h('div', { class: 'fb-preview', id: 'fb-preview' },
@@ -3290,6 +3455,7 @@ function feudBooker(): HTMLElement {
           : p.met !== null ? `A rematch: they met ${agoWords(p.met)} outside a feud, so the crowd has seen it (heat ${p.left === null ? 'unknown' : blind() ? feudGrade(p.left) : p.left.toFixed(2)}).` : 'A new pairing: nothing is built yet.'),
         !blind() && p.f ? h('p', { id: 'fb-preview-forecast' }, `The booker's forecast for ${running ? 'the next' : 'a first'} match as the main event of this week's loop: ${starRange(p.f)} at ${p.minutes} minutes${p.hf ? `; ${heatLine(p.hf)} after the week` : ''}.`) : null,
         h('p', { id: 'fb-preview-read' }, h('b', {}, 'Booker: '), readText(read)),
+        fbPremisePanel(pv, a, b),
         isHeld ? null : h('div', { class: 'row fb-handoff' },
           h('button', { class: 'primary', id: 'fb-book-first', disabled: why !== null, onclick: () => fbBookFirst(a, b) }, ic('edit', 13), label),
           h('button', { id: 'fb-ask-plan', 'aria-pressed': String(!!fb.plan), onclick: () => { if (fb.plan) delete fb.plan; else fb.plan = { end: null }; focusAfter = fb.plan ? 'fb-plan-title' : 'fb-ask-plan'; render(); } }, ic('spark', 13), running ? 'Ask the booker to plan the payoff' : 'Ask the booker to lay it out'),
@@ -3348,9 +3514,11 @@ function feudBooker(): HTMLElement {
 
   // the first screen (I203): every complete pairing in one table, like the card builder's Matchups; Pick wrestlers beside it
   const modes = h('div', { class: 'modes fb-modes' },
-    h('button', { id: 'fb-tab-pairs', 'aria-pressed': String(fb.tab !== 'pick'), onclick: () => { fb.tab = 'pairs'; focusAfter = 'fb-tab-pairs'; render(); } }, 'Pairings'),
-    h('button', { id: 'fb-tab-pick', 'aria-pressed': String(fb.tab === 'pick'), onclick: () => { fb.tab = 'pick'; focusAfter = 'fb-tab-pick'; render(); } }, 'Pick wrestlers'));
+    h('button', { id: 'fb-tab-pairs', 'aria-pressed': String(fb.tab !== 'pick' && fb.tab !== 'premise'), onclick: () => { fb.tab = 'pairs'; focusAfter = 'fb-tab-pairs'; render(); } }, 'Pairings'),
+    h('button', { id: 'fb-tab-pick', 'aria-pressed': String(fb.tab === 'pick'), onclick: () => { fb.tab = 'pick'; focusAfter = 'fb-tab-pick'; render(); } }, 'Pick wrestlers'),
+    g.world.premises ? h('button', { id: 'fb-tab-premise', 'aria-pressed': String(fb.tab === 'premise'), onclick: () => { fb.tab = 'premise'; focusAfter = 'fb-tab-premise'; render(); } }, 'Pairs for a premise') : null);
   const top = h('div', { class: 'row', style: 'justify-content: space-between; align-items: center' }, modes, close);
+  if (fb.tab === 'premise' && g.world.premises) return h('div', { class: 'fb', id: 'feud-booker' }, top, fbPremisePairs(pv, here.map((r) => r.r.id), avail), held);
   if (fb.tab !== 'pick') return h('div', { class: 'fb', id: 'feud-booker' }, top, fbPairings(pv, here.map((r) => r.r.id), avail), context, held);
   return h('div', { class: 'fb', id: 'feud-booker' }, top,
     h('p', { class: 'note', style: 'margin: 0' }, 'Pick a wrestler you have in mind to compare his opponents.'),
@@ -4174,6 +4342,7 @@ function feudsFile(): HTMLElement {
         h('p', { class: 'fp-meta num' },
           r.heat !== null ? [`heat ${heatText(r.heat)}`, r.prev !== null && r.heat - r.prev > 0.005 ? h('span', { class: 'good' }, ' ▲') : r.prev !== null && r.heat - r.prev < -0.005 ? h('span', { class: 'bad' }, ' ▼') : null, ' · '] : null,
           `${r.weeks} wk built · `, r.slot ? h('span', { class: 'good' }, `on this week's card: ${r.slot}`) : h('span', { class: officeOrCards() === 'cards' ? 'bad' : 'note' }, 'not booked yet')),
+        premiseStrip(r.a, r.b, r.weeks),
         path.length ? feudTimeline(path, now, end) : null,
         h('p', { class: `fp-plan ${line.cls}` }, h('b', {}, 'Booker: '), line.text),
         r.last ? h('p', { class: 'note' }, `Last time: ${r.last.text}`) : null);
@@ -4219,6 +4388,24 @@ function feudPlan(r: FeudRow, path: readonly HeatPathWeek[], end: number, saved:
   return { text: warn + text, cls: warn ? 'bad' : '' };
 }
 
+/**
+ * A premise feud on the Feuds tab (D178): the premise beside the heat, its route as the plan, and its weeks so far, each
+ * marked on its route, stalled (on the week it happened) or neither.
+ */
+function premiseStrip(a: string, b: string, weeks: number): HTMLElement | null {
+  const g = game!, k = pairKeyOf(a, b);
+  const pm = premiseOf(g.world.relationships.find((x) => x.key === k));
+  if (!pm) return null;
+  const since = g.world.week - weeks;
+  const past = g.reports.filter((r) => r.week > since).flatMap((r) => (r.premises ?? []).filter((x) => pairKeyOf(...x.ids) === k).map((x) => ({ week: r.week, verdict: x.verdict })));
+  const guide = premiseGuide(pm, a, b, nameOf);
+  const MARK = { route: '✓', stall: '✗', neither: '·' } as const, WORD = { route: 'on its route', stall: 'stalled', neither: 'neither' } as const;
+  return h('div', { class: 'fp-premise', id: `fp-premise-${a}-${b}` },
+    h('p', {}, h('b', {}, `Sold as ${PREMISE_TITLE[pm.kind]}`), h('span', { class: 'note' }, ` · ${FIT_WORD[pm.fit].toLowerCase()} · ${pm.routes} week${pm.routes === 1 ? '' : 's'} on its route${pm.stalls ? `, stalled ${pm.stalls}` : ''}`)),
+    h('p', { class: 'note' }, h('b', {}, 'The plan: '), guide.route, ' ', h('b', {}, 'The payoff: '), guide.payoff),
+    past.length ? h('ol', { class: 'plain premise-weeks', 'aria-label': 'Its weeks so far' }, past.map((x) => h('li', { class: `premise-mark ${x.verdict}`, id: `fp-premise-${a}-${b}-${x.week}`, title: `Week ${wkNo(x.week)}: ${WORD[x.verdict]}` },
+      h('span', { class: 'num' }, String(calendarWeek(x.week).weekOfYear)), ' ', MARK[x.verdict], x.verdict === 'stall' ? ' stalled' : ''))) : null);
+}
 /** A feud's weeks to the Lamplight Classic (D130): big shows marked, where it can end, where it's stale, and the heat going into each week. */
 function feudTimeline(path: readonly HeatPathWeek[], now: number, end: number): HTMLElement {
   const top = Math.max(3, ...path.map((p) => p.heatIn));
@@ -4717,7 +4904,7 @@ function recordsSection(): HTMLElement | null {
   const seasons = recordSeasons(g.reports, g.stars), season = seasonOfWeek(g.reports.at(-1)!.week);
   // A run inside one season has one view; the switch appears once there's a second.
   const both = seasons.length > 1, scope = both && recordScope === 'all' ? 'all' as const : { season };
-  const matches = bestMatches(g.reports, scope), crowds = biggestCrowds(g.reports, scope), stars = peakStars(g.stars, scope);
+  const matches = bestMatches(g.reports, scope), crowds = biggestCrowds(g.reports, scope), stars = peakStars(g.stars, scope), prem = g.world.premises ? premiseFeuds(g.reports, scope) : [];
   const rank = (r: number, list: ReadonlyArray<{ rank: number }>) => h('span', { class: 'rec-rank num' }, list.filter((x) => x.rank === r).length > 1 ? `T${r}` : String(r));
   const board = (id: string, title: string, note: string, rows: HTMLElement[], empty: string) => h('section', { class: 'rec-board', id, 'aria-labelledby': `${id}-h` },
     h('h4', { class: 'rec-h', id: `${id}-h` }, title), h('p', { class: 'note rec-what' }, note),
@@ -4745,7 +4932,13 @@ function recordsSection(): HTMLElement | null {
         rank(x.rank, stars), h('b', { class: 'rec-value num' }, String(x.sp)),
         h('span', { class: 'rec-what rec-who' }, g.world.wrestlers[x.id] ? face(x.id, 24) : null, billedName(x.id, x.name, `rec-star-${k}-name`),
           h('small', {}, g.world.promotion?.roster.includes(x.id) ? 'on the roster' : 'no longer on the roster')),
-        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(Math.max(1, x.week)).weekOfYear} · ${weekSpan(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Star Power recorded yet.')),
+        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(Math.max(1, x.week)).weekOfYear} · ${weekSpan(Math.max(1, x.week)).replace(/, \d{4}$/, '')}${calendarWeek(Math.max(1, x.week)).year !== season ? `, ${yearName(calendarWeek(Math.max(1, x.week)).year)}` : ''}`))), 'No Star Power recorded yet.'),
+      // The feuds sold on a premise (D178), newest first: each names its premise and whether it paid off as the crowd wanted.
+      g.world.premises ? board('rec-premises', 'Premise Feuds', 'Feuds sold on a premise, newest first, and whether the blowoff was the payoff the crowd wanted.', prem.map((x, k) => h('li', { class: 'rec-row', id: `rec-premise-${k}` },
+        h('span', { class: `rec-rank premise-mark ${x.paidOff ? 'payoff' : x.paidOff === false ? 'nopayoff' : ''}` }, x.paidOff ? '✓' : x.paidOff === false ? '✗' : '·'),
+        h('b', { class: 'rec-value' }, PREMISE_TITLE[x.kind]),
+        h('span', { class: 'rec-what' }, `${x.a} vs ${x.b}`, h('small', {}, x.how === 'apart' ? 'ended before its blowoff' : x.paidOff ? 'paid off as the crowd wanted' : x.paidOff === false ? 'blown off, but not the payoff the crowd wanted' : 'blown off')),
+        h('span', { class: 'rec-when note' }, `Week ${calendarWeek(x.week).weekOfYear} · ${weekSpan(x.week).replace(/, \d{4}$/, '')}`))), 'No premise feud has ended yet.') : null),
     notes.length ? h('p', { class: 'note', id: 'records-notes' }, notes.join(' ')) : null);
 }
 /** The paper's record line (D162 part 2): an all-time record this week took outright, with the way to the Records. */
@@ -7017,6 +7210,16 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         h('fieldset', { class: `bout-step${open ? '' : ' waiting'}`, id }, h('legend', {}, h('span', { class: 'step-n' }, String(n)), title),
           open ? h('div', { class: 'step-options', style: `--cols: ${body.filter(Boolean).length}` }, body) : h('p', { class: 'note' }, waiting),
           open && blind() && why ? h('p', { class: 'note booker-why' }, why) : null);
+      // A premise feud's bout (D178): each winner and finish marked on the premise's route or stalling it, by level
+      // (Easy the heat effect, Normal in words); Hard gets the booker's line naming the route instead.
+      const prem = game!.world.premises ? premiseFor(d.view, d.proposal, pair[0], pair[1]) : null;
+      const premSeg = (base.segments ?? []).some((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(pair[0], pair[1]));
+      const premMark = (winner: string | undefined, finish: FinishType | undefined): HTMLElement | null => {
+        if (!prem || blind() || !winner || !finish) return null;
+        const m = optionMark(prem.premise, winner, finish, s.blowoff === true, premSeg);
+        return h('span', { class: `premise-mark ${m}` }, markWords(m, PREMISE_TITLE[prem.premise.kind], level() === 'easy'));
+      };
+      const premLine = prem ? `Sold as ${PREMISE_TITLE[prem.premise.kind]}: ${s.blowoff ? `the payoff is ${premiseGuide(prem.premise, pair[0], pair[1], name).payoff.replace(/\.$/, '')}` : premiseGuide(prem.premise, pair[0], pair[1], name).route.replace(/\.$/, '')}.` : null;
       // 1. Winner: the star power the win moves this week (at the finish chosen, or a clean one).
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
@@ -7024,11 +7227,13 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
-        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); });
+        const mark = premMark(w, s.finish ?? 'clean');
+        return opt(`winner-${w}`, s.plannedWinner === w, call?.plannedWinner === w, name(w), detail, () => { focusAfter = s.finish ? `winner-${w}` : `finish-${call?.finish ?? 'clean'}`; set({ ...live(), plannedWinner: w }); }, true,
+          mark ? h('span', { class: 'stack', style: 'gap: 2px' }, h('span', { class: 'note so-detail' }, detail ?? ''), mark) : undefined);
       });
       // The Hard level's reasons are the booker's judgment in words (D165).
       const [recIdea] = ideasOf(pair).ideas;
-      const winWhy = `He'd put ${name(recIdea.winner)} over: ${ideaReason(recIdea.why, recIdea.finish, name, pro, 'hard')}`;
+      const winWhy = `He'd put ${name(recIdea.winner)} over: ${ideaReason(recIdea.why, recIdea.finish, name, pro, 'hard')}${premLine ? ` ${premLine}` : ''}`;
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
       // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
@@ -7048,7 +7253,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         // label for a screen reader, and the table's head shows it once.
         return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), title: `${FINISH_WORDS[f]}: ${detail}`,
           onclick: () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); } },
-          h('span', { class: 'so-top ft-name' }, h('b', {}, FINISH_WORDS[f]!), call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null),
+          h('span', { class: 'so-top ft-name' }, h('b', {}, FINISH_WORDS[f]!), call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f)),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `), h('span', { class: 'so-v num' }, v))));
       });
       // One line under the table when finishes leave about the same heat (within 0.05), instead of a note on each.
@@ -7075,6 +7280,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const minWhy = `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
+        prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
         step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
         h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, '2'), 'Finish'), finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null),
         step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
@@ -7475,6 +7681,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   }
   return h('div', { class: 'stack' },
     weekChoice(),
+    premiseDeskBox(d),
     h('p', { class: 'note' }, builds.loop || builds.big ? 'Build from the main event down, or let the booker finish the card.' : `${bookerName()}'s running order, main event first. Edit a row to swap or move a bout.`),
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
@@ -7758,7 +7965,7 @@ function weekFile(week: number): HTMLElement {
 /** The poster's two inks on its warm paper: navy for the card, red for the headlines. */
 const SF_INK = '#1f3a5f', SF_PAPER = '#efe6d2';
 /** What a week's bill is set from: the Saturday's town and hall, the office's names for things, the week's price. */
-function billSource(week: number, kind: 'big' | 'tentpole', price: number): BillSource {
+function billSource(week: number, kind: 'big' | 'tentpole', price: number, premise?: (a: string, b: string) => Pick<ProgramPremise, 'kind' | 'favoured'> | undefined): BillSource {
   const g = game!, c = calendarWeek(week);
   const town = g.world.towns[weekNights(c).find((x) => x.card === 'big')?.townIndex ?? 0]!;
   const belt = titleOf(g.world);
@@ -7770,6 +7977,7 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number): Bill
     // A belt that has never had a champion bills its crowning (D168).
     title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
+    ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTagline(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
   };
 }
 /**
@@ -7785,7 +7993,8 @@ function proofBill(): ShowBill | null {
   const ms: readonly MatchBooking[] = b
     ? withTitleMatch({ id: 'proof', kind, matches: b.slots.flatMap((x, i) => (x?.wrestlers ? [{ id: `proof-${i}`, wrestlers: x.wrestlers, plannedWinner: x.wrestlers[0], finish: 'clean' as const, minutes: 10 }] : [])).reverse() }, bookingBelt(titleOf(g.world), null)).matches
     : weekCardsNow()?.big?.matches ?? [];
-  return billOf(ms, billSource(wk, kind, price));
+  const pv = g.world.premises ? plannerView() : null, cards = weekCardsNow();
+  return billOf(ms, billSource(wk, kind, price, pv ? (a, b) => premiseFor(pv, cards ?? undefined, a, b)?.premise : undefined));
 }
 /** A week's bill: as advertised when its week committed, set from the night for an older save, or this week's proof. */
 function billOfWeek(week: number): ShowBill | null {
@@ -7807,6 +8016,8 @@ const viewBillLink = () => h('button', { class: 'link sb-view', id: 'view-bill',
 
 /** A bout's billing above its names: the title, then the stipulation. */
 const billingOf = (x: BillBout) => [x.title, x.stip].filter(Boolean).join(' · ');
+/** A feud's premise as the poster sells it, under the names (D178). */
+const taglineOf = (x: BillBout | undefined, k: number) => (x?.premise ? h('p', { class: 'sf-premise', id: `sf-premise-${k}` }, x.premise) : null);
 /** The night's date as the poster prints it: "Saturday night · November 22". */
 const posterDate = (b: ShowBill) => ((d) => `${dayName(d)} night · ${dateFull(d).replace(/, \d{4}$/, '')}`)(fromIsoDay(b.date));
 const slotName = (k: number, n: number) => (k === 0 ? 'Main event' : k === 1 ? 'Semi-main event' : k === n - 1 ? 'Opener' : 'Preliminary');
@@ -7829,11 +8040,11 @@ function posterSheet(b: ShowBill): HTMLElement {
     h('p', { class: 'sf-where' }, h('b', {}, b.venue.name), h('span', {}, b.venue.street)),
     main
       ? h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-slot' }, 'Main event'), attraction(main), billing(main),
-        h('div', { class: 'sf-pair' }, portrait(main.ids[0]), h('p', { class: 'sf-names' }, h('span', {}, main.a), h('em', {}, 'vs'), h('span', {}, main.b)), portrait(main.ids[1])))
+        h('div', { class: 'sf-pair' }, portrait(main.ids[0]), h('p', { class: 'sf-names' }, h('span', {}, main.a), h('em', {}, 'vs'), h('span', {}, main.b)), portrait(main.ids[1])), taglineOf(main, 0))
       : h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-names' }, 'Main event to be announced')),
-    semi ? h('section', { class: 'sf-semi' }, h('p', { class: 'sf-slot' }, 'Semi-main event'), attraction(semi), billing(semi), h('p', { class: 'sf-names' }, semi.a, h('em', {}, ' vs '), semi.b)) : null,
+    semi ? h('section', { class: 'sf-semi' }, h('p', { class: 'sf-slot' }, 'Semi-main event'), attraction(semi), billing(semi), h('p', { class: 'sf-names' }, semi.a, h('em', {}, ' vs '), semi.b), taglineOf(semi, 1)) : null,
     rest.length ? h('section', { class: 'sf-prelims' }, h('p', { class: 'sf-slot' }, 'Preliminaries'),
-      h('ul', { class: 'plain' }, rest.map((x) => h('li', {}, x.attraction ? h('span', { class: 'sf-attraction' }, 'Special attraction ') : null, x.a, h('em', {}, ' vs '), x.b, billingOf(x) ? h('span', { class: 'sf-billing' }, ` · ${billingOf(x)}`) : null)))) : null,
+      h('ul', { class: 'plain' }, rest.map((x) => h('li', {}, x.attraction ? h('span', { class: 'sf-attraction' }, 'Special attraction ') : null, x.a, h('em', {}, ' vs '), x.b, billingOf(x) ? h('span', { class: 'sf-billing' }, ` · ${billingOf(x)}`) : null, x.premise ? h('span', { class: 'sf-premise' }, ` · ${x.premise}`) : null)))) : null,
     main && b.bouts.length === 1 ? h('p', { class: 'sf-tba', id: 'sf-tba' }, 'Supporting bouts to be announced') : null,
     h('footer', { class: 'sf-foot' },
       h('p', {}, h('b', { class: 'sf-price' }, `Admission ${admission(b.price)}`), ` · Doors open ${b.venue.doors} · First bout ${b.venue.bell}`),
@@ -7861,11 +8072,11 @@ function deluxeSheet(b: ShowBill): HTMLElement {
     h('p', { class: 'sf-where' }, h('b', {}, b.venue.name), h('span', {}, b.venue.street)),
     main
       ? h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-slot' }, 'Main event'), attraction(main), billing(main),
-        h('p', { class: 'sf-names' }, h('span', {}, main.a), h('em', {}, '— vs —'), h('span', {}, main.b)))
+        h('p', { class: 'sf-names' }, h('span', {}, main.a), h('em', {}, '— vs —'), h('span', {}, main.b)), taglineOf(main, 0))
       : h('section', { class: 'sf-main', id: 'sf-main' }, h('p', { class: 'sf-names' }, 'Main event to be announced')),
-    semi ? h('section', { class: 'sf-semi' }, h('p', { class: 'sf-slot' }, 'Semi-main event'), attraction(semi), billing(semi), h('p', { class: 'sf-names' }, semi.a, h('em', {}, ' vs '), semi.b)) : null,
+    semi ? h('section', { class: 'sf-semi' }, h('p', { class: 'sf-slot' }, 'Semi-main event'), attraction(semi), billing(semi), h('p', { class: 'sf-names' }, semi.a, h('em', {}, ' vs '), semi.b), taglineOf(semi, 1)) : null,
     rest.length ? h('section', { class: 'sf-prelims' }, h('p', { class: 'sf-slot' }, 'Also on the card'),
-      h('ul', { class: 'plain' }, rest.map((x) => h('li', {}, x.attraction ? h('span', { class: 'sf-attraction' }, 'Special attraction ') : null, x.a, h('em', {}, ' vs '), x.b, billingOf(x) ? h('span', { class: 'sf-billing' }, ` · ${billingOf(x)}`) : null)))) : null,
+      h('ul', { class: 'plain' }, rest.map((x) => h('li', {}, x.attraction ? h('span', { class: 'sf-attraction' }, 'Special attraction ') : null, x.a, h('em', {}, ' vs '), x.b, billingOf(x) ? h('span', { class: 'sf-billing' }, ` · ${billingOf(x)}`) : null, x.premise ? h('span', { class: 'sf-premise' }, ` · ${x.premise}`) : null)))) : null,
     main && b.bouts.length === 1 ? h('p', { class: 'sf-tba', id: 'sf-tba' }, 'Supporting bouts to be announced') : null,
     h('footer', { class: 'sf-foot' },
       h('p', {}, h('b', { class: 'sf-price' }, `Admission ${admission(b.price)}`), ` · Doors open ${b.venue.doors} · First bout ${b.venue.bell}`),
@@ -7884,7 +8095,7 @@ function handbillSheet(b: ShowBill): HTMLElement {
     b.bouts.length
       ? h('ol', { class: 'plain sf-h-card' }, b.bouts.map((x, k) => h('li', {},
         h('span', { class: 'sf-slot' }, x.attraction ? `${slotName(k, b.bouts.length)} · special attraction` : slotName(k, b.bouts.length)),
-        h('b', {}, `${x.a} vs ${x.b}`), billingOf(x) ? h('span', { class: 'sf-billing' }, billingOf(x)) : null)))
+        h('b', {}, `${x.a} vs ${x.b}`), billingOf(x) ? h('span', { class: 'sf-billing' }, billingOf(x)) : null, x.premise ? h('span', { class: 'sf-premise', id: `sf-h-premise-${k}` }, x.premise) : null)))
       : h('p', { class: 'sf-h-card' }, 'Main event to be announced'),
     b.bouts.length === 1 ? h('p', { class: 'sf-tba' }, 'Supporting bouts to be announced') : null,
     h('p', { class: 'sf-h-foot' }, `Admission ${admission(b.price)} · Doors ${b.venue.doors} · Card subject to change`));

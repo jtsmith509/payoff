@@ -2,8 +2,9 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { calendarWeek, deliveredByStartOf, divisionOf, type InboxItem, type SimEvent, type TickResult, type World } from '@payoff/engine';
-import { RENDERED_CLAIMS, renderItem, type Directory } from '@payoff/media';
+import { PREMISE_KINDS, calendarWeek, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { RENDERED_CLAIMS, paperName, renderItem, type Directory } from '@payoff/media';
+import { premiseHeadline } from './premise';
 import { titleLine } from './title';
 import { weekSpan } from './civil';
 
@@ -15,7 +16,9 @@ export interface WeekReport {
   /** The inbox items delivered this week; `id` (from 0.15.0 saves on) lets a broken finish's evidence link to its item. */
   items: Array<{ id?: string; channel?: string; subjects?: string[]; masthead: string; headline: string; body: string }>;
   /** Feuds that ended this week: blown off, or ended because the pair stopped working together (I111). */
-  feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart' }>;
+  feudsEnded: Array<{ a: string; b: string; how: 'blowoff' | 'apart'; /** The premise it was sold on (D178), and whether its blowoff was the payoff the crowd wanted. */ premise?: PremiseKind; paidOff?: boolean }>;
+  /** The week's premise feuds (D178): how each week went against its premise, by name. */
+  premises?: PremiseLine[];
   /** The forecasts the player saw before the week ran (D125 E5), kept to set the results against. */
   forecast?: WeekForecast;
   /** The owner's plans this week settled (D132 K3). */
@@ -34,6 +37,9 @@ export interface WeekReport {
   /** Television (D166, D172): the week's episode as it aired, and the station's review or renewal, if any. */
   tv?: WeekTv;
 }
+
+/** A premise feud's week (D178): the pair by name and ID, its premise, and whether the week kept it on its route. */
+export interface PremiseLine { a: string; b: string; ids: [string, string]; kind: PremiseKind; verdict: PremiseVerdict; opened?: true; paidOff?: boolean }
 
 /** A week's television (D166): the station, its episode (the rundown) and its judgement, by name. */
 export interface WeekTv {
@@ -157,8 +163,13 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   // last week's.
   const wk = r.summary.calendar.week, had = new Set(before.inbox.map((it) => it.id));
   const items = after.inbox.filter((it) => ownsMail(it, wk, had) && RENDERED_CLAIMS.includes(it.claim)).map((it: InboxItem) => ({ id: it.id, channel: it.channel, subjects: [...it.subjects], ...renderItem(it, directory(after)) }));
+  const prem = premisesOf(before, r.events, after);
   const feudsEnded = r.events.filter((e) => e.type === 'blowoff' || (e.type === 'program_end' && e.payload.reason === 'apart'))
-    .map((e) => ({ a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const }));
+    .map((e) => {
+      const p = prem.lines.find((x) => pairKey(...x.ids) === pairKey(e.participants[0]!, e.participants[1]!));
+      return { a: nameIn(after, e.participants[0]), b: nameIn(after, e.participants[1]), how: e.type === 'blowoff' ? 'blowoff' as const : 'apart' as const,
+        ...(p ? { premise: p.kind } : {}), ...(p?.paidOff !== undefined ? { paidOff: p.paidOff } : {}) };
+    });
   const title = r.events.filter((e) => e.type.startsWith('title_')).map((e) => titleLine(after, e)).filter((x): x is string => x !== null);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
@@ -186,9 +197,37 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     ...(payroll ? { payroll } : {}),
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),
+    ...(prem.lines.length ? { premises: prem.lines } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
-    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: tv?.letters.length ? [...tv.letters, ...items] : items, feudsEnded,
+    budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...prem.clips, ...items], feudsEnded,
   };
+}
+
+/**
+ * The week's premise feuds (D178), from its heat events: each pair's verdict, the premise it opened on or ran on, and a
+ * blowoff's payoff; and the Courier's clipping after a payoff, a blowoff that wasn't one, or a stalled week. Who the
+ * premise favours is its program's going into the week, or the one it opened on this week.
+ */
+export function premisesOf(before: World, events: readonly SimEvent[], after: World): { lines: PremiseLine[]; clips: WeekReport['items'] } {
+  const lines: PremiseLine[] = [], clips: WeekReport['items'] = [];
+  const masthead = paperName(after.towns[0]?.name ?? 'Harbor City');
+  for (const e of events) {
+    if (e.type !== 'heat' || typeof e.payload.premise !== 'string' || !(PREMISE_KINDS as readonly unknown[]).includes(e.payload.premise) || e.participants.length !== 2) continue;
+    const [a, b] = [e.participants[0]!, e.participants[1]!], k = pairKey(a, b);
+    const kind = e.payload.premise as PremiseKind, verdict = String(e.payload.verdict) as PremiseVerdict;
+    const running: ProgramPremise | undefined = before.relationships.find((x) => x.key === k)?.program?.premise;
+    const start = events.find((x) => x.type === 'program_start' && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === k);
+    const favoured = running?.favoured ?? (typeof start?.payload.favoured === 'string' ? start.payload.favoured : null);
+    const paidOff = typeof e.payload.paidOff === 'boolean' ? e.payload.paidOff : undefined;
+    lines.push({ a: nameIn(after, a), b: nameIn(after, b), ids: [a, b], kind, verdict: verdict === 'route' || verdict === 'stall' ? verdict : 'neither',
+      ...(e.payload.opened ? { opened: true as const } : {}), ...(paidOff !== undefined ? { paidOff } : {}) });
+    if (!favoured || (paidOff === undefined && verdict !== 'stall')) continue;
+    const won = events.find((x) => x.type === 'match_result' && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === k && (x.payload.booked as { blowoff?: boolean } | undefined)?.blowoff === true);
+    const winner = typeof won?.payload.winnerId === 'string' ? won.payload.winnerId : null;
+    const text = premiseHeadline({ kind, favoured }, a, b, paidOff === undefined ? 'stall' : { paidOff, winner }, (id) => nameIn(after, id));
+    clips.push({ id: `premise-${e.week}-${k}`, channel: 'sports_page', subjects: [a, b], masthead, ...text });
+  }
+  return { lines, clips };
 }
 
 const usd = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;

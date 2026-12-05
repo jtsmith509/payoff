@@ -1,0 +1,182 @@
+/**
+ * Feud premises on the page (D178, the leverage plan's slice 1b): the booker's words for a premise's fit, its route,
+ * what stalls it and the payoff the crowd wants; how a bout's winner and finish read against it; the poster's tagline and
+ * the Courier's headline; and the week's premise desk, the owner's choices merged into the cards. Pure: no DOM or
+ * storage, tested directly. The rules are the engine's (`readPremise`, `premiseWeek`, `premisePaidOff`); this says them.
+ */
+import {
+  PREMISE_KINDS, PREMISE_OPEN, PREMISE_PAYOFF, PREMISE_ROUTE, PREMISE_STALL, PREMISE_TITLE, pairKey, premisePaidOff, premiseWeek, readPremise,
+  type BookerRosterEntry, type BookerView, type FinishType, type PremiseChoice, type PremiseFit, type PremiseKind, type PremiseRead,
+  type PremiseSubject, type ProgramPremise, type SimEvent, type WeekCards,
+} from '@payoff/engine';
+
+export const FIT_WORD: Readonly<Record<PremiseFit, string>> = { strong: 'Strong fit', fair: 'Fair fit', weak: 'Weak fit' };
+
+/** What a premise reads about a wrestler, from the booker's view: his estimates, public records and billed weight. */
+export const subjectOf = (r: BookerRosterEntry): PremiseSubject => ({
+  id: r.id, alignment: r.alignment, starPower: r.starPower, careerMatches: r.careerMatches,
+  est: { physicality: r.est.physicality, storytelling: r.est.storytelling },
+  ...(r.weightLb !== undefined ? { weightLb: r.weightLb } : {}), ...(r.division === 'women' ? { women: true } : {}),
+});
+
+/** The booker's read of every premise for a pair, in the order he offers them; null when either isn't on his roster. */
+export function premiseReads(view: BookerView, a: string, b: string): PremiseRead[] | null {
+  const x = view.roster.find((r) => r.id === a), y = view.roster.find((r) => r.id === b);
+  if (!x || !y) return null;
+  return PREMISE_KINDS.map((k) => readPremise(k, subjectOf(x), subjectOf(y)));
+}
+
+/** The pair a premise reads, by role: the favoured (underdog, talker, prospect) and the other (big man, other, veteran). */
+const roles = (read: Pick<PremiseRead, 'favoured'>, a: string, b: string) => ({ fav: read.favoured, other: read.favoured === a ? b : a });
+
+/** Why it fits or doesn't, in the booker's words: one sentence per reason. */
+export function fitWhy(read: PremiseRead, a: string, b: string, name: (id: string) => string): string[] {
+  const { fav, other } = roles(read, a, b), F = name(fav), O = name(other);
+  return read.reasons.map((r) => {
+    switch (r) {
+      case 'size_gap': return `${O} has the size on ${F}.`;
+      case 'no_size_gap': return `There isn't enough size between them for the crowd to see it.`;
+      case 'big_reputation': return `${O} has the bigger name, so ${F} beating ${O} would be an upset.`;
+      case 'small_reputation': return `${F} is already the bigger name, so it isn't much of an upset.`;
+      case 'underdog_face': return `${F} is a face the crowd will get behind.`;
+      case 'underdog_heel': return `${F} is a heel: the crowd won't root for the underdog.`;
+      case 'two_talkers': return `Both of them can talk, so ${F} and ${O} can carry an argument week to week.`;
+      case 'talker_vs_worker': return `${F} can talk, and ${O} works well enough to answer in the ring.`;
+      case 'one_talker': return `${F} can talk, but ${O} can't hold up the other end.`;
+      case 'no_talker': return `Neither of them can carry it on the microphone.`;
+      case 'veteran_newcomer': return `${O} is a veteran and ${F} a newcomer: the crowd wants to see the newcomer earn it.`;
+      case 'veteran_midcareer': return `${O} is a veteran, but ${F} isn't new, so it's less of a passing of the torch.`;
+      case 'no_veteran': return `Neither of them is a veteran yet.`;
+      case 'two_veterans': return `Both of them are veterans: there's no prospect to put over.`;
+    }
+  });
+}
+
+/** How to book it, what stalls it and the payoff the crowd wants, with the pair's names. */
+export function premiseGuide(read: Pick<PremiseRead, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string): { route: string; stall: string; payoff: string } {
+  const { fav, other } = roles(read, a, b), F = name(fav), O = name(other);
+  switch (read.kind) {
+    case 'size': return {
+      route: `${F} survives: a dirty finish, a DQ or a draw, or ${O} winning any way but clean.`,
+      stall: `${O} winning clean two weeks running, or ${F} winning clean before the payoff.`,
+      payoff: `${F} wins clean at the blowoff.`,
+    };
+    case 'lastWord': return {
+      route: `A promo between them on the loop card most weeks.`,
+      stall: `Two weeks running with no promo between them.`,
+      payoff: `A clean finish at the blowoff, either way: the argument settled.`,
+    };
+    case 'oldGuard': return {
+      route: `${O} makes ${F} earn it: ${O}'s wins and narrow results.`,
+      stall: `${F} beating ${O} clean before the payoff.`,
+      payoff: `${F} wins clean at the blowoff.`,
+    };
+  }
+}
+
+/** What the fit does to the opening week, by level: numbers on Easy, words otherwise; null for a fair fit. */
+export function openingWords(fit: PremiseFit, easy: boolean): string | null {
+  if (fit === 'fair') return null;
+  const pct = Math.round(Math.abs(PREMISE_OPEN[fit] - 1) * 100);
+  if (fit === 'strong') return easy ? `A strong fit opens stronger: its first week builds ${pct}% more heat.` : 'A strong fit opens stronger: the crowd buys it from the first week.';
+  return easy ? `A weak fit opens weaker: its first week builds ${pct}% less heat. It can still be built from there.` : 'A weak fit opens weaker: the crowd takes a while to buy it. It can still be built from there.';
+}
+
+/** How a bout's result reads against a running premise: on its route, a stall, neither, or at a blowoff the payoff or not. */
+export type OptionMark = 'route' | 'stall' | 'neither' | 'payoff' | 'nopayoff';
+
+/** The mark for one winner and finish on a premise feud's bout (`segment`: the pair has a promo between them this week). */
+export function optionMark(p: ProgramPremise, winner: string, finish: FinishType, blowoff: boolean, segment: boolean): OptionMark {
+  if (blowoff) return premisePaidOff(p, { winner, finish, blowoff: true }) ? 'payoff' : 'nopayoff';
+  return premiseWeek(p, { matches: [{ winner, finish, blowoff: false }], segment }).verdict;
+}
+
+/** A mark in words, by level: Easy gives the heat effect, Normal says it; Hard gets none (the booker's line instead). */
+export function markWords(m: OptionMark, title: string, easy: boolean): string {
+  switch (m) {
+    case 'route': return easy ? `on ${title}'s route: this week's heat × ${PREMISE_ROUTE}` : `keeps ${title} on its route`;
+    case 'stall': return easy ? `stalls ${title}: this week's heat × ${PREMISE_STALL}` : `stalls ${title}`;
+    case 'neither': return easy ? `neither builds nor stalls ${title}` : `doesn't move ${title}`;
+    case 'payoff': return easy ? `the payoff the crowd wants: the winner takes ${Math.round(PREMISE_PAYOFF * 100)}% more Star Power` : 'the payoff the crowd wants';
+    case 'nopayoff': return `not the payoff the crowd wants`;
+  }
+}
+
+/** The handbill and poster's line for a premise feud's bout. */
+export function premiseTagline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, name: (id: string) => string): string {
+  const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
+  switch (p.kind) {
+    case 'size': return `Can anyone cut ${O} down to size?`;
+    case 'lastWord': return `${F} and ${O}: who gets the last word?`;
+    case 'oldGuard': return `Can ${F} get past the old guard?`;
+  }
+}
+
+/** The Courier's headline and line after a premise feud's blowoff or a stalled week. */
+export function premiseHeadline(p: Pick<ProgramPremise, 'kind' | 'favoured'>, a: string, b: string, what: { paidOff: boolean; winner: string | null } | 'stall', name: (id: string) => string): { headline: string; body: string } {
+  const { fav, other } = roles(p, a, b), F = name(fav), O = name(other);
+  if (what === 'stall') {
+    switch (p.kind) {
+      case 'size': return { headline: `Is anyone left to cut ${O} down to size?`, body: `The fans who came to see ${F} pull the upset went home doubting it will ever come.` };
+      case 'lastWord': return { headline: `Not a word between ${F} and ${O}`, body: `The argument that filled the halls has gone quiet, and the crowd has noticed.` };
+      case 'oldGuard': return { headline: `${F} beats ${O} already`, body: `The crowd wanted ${F} to earn it; they got the ending before the story.` };
+    }
+  }
+  const W = what.winner ? name(what.winner) : null;
+  if (what.paidOff) {
+    switch (p.kind) {
+      case 'size': return { headline: `${F} cuts ${O} down to size`, body: `A clean win, the one the crowd paid to see, and the town will talk about it for weeks.` };
+      case 'lastWord': return { headline: `${W ?? F} has the last word`, body: `After weeks of talk, a clean finish settled it, and the crowd went home satisfied.` };
+      case 'oldGuard': return { headline: `${F} gets past the old guard`, body: `${O} made ${F} earn it, then put ${F} over clean: the crowd saw a new star made.` };
+    }
+  }
+  return { headline: `${F} and ${O}: not the ending they came for`, body: `The feud is over, but not the way the crowd wanted it to end.` };
+}
+
+/** The owner's premise choices this week (D178): a kind, or 'none' to clear the booker's pick, by pair key. */
+export interface PremiseDesk { week: number; set: Record<string, PremiseKind | 'none'> }
+
+export function validDesk(x: unknown): x is PremiseDesk {
+  if (!x || typeof x !== 'object') return false;
+  const d = x as { week?: unknown; set?: unknown };
+  return typeof d.week === 'number' && !!d.set && typeof d.set === 'object' && !Array.isArray(d.set)
+    && Object.entries(d.set as Record<string, unknown>).every(([k, v]) => /^[^|]+\|[^|]+$/.test(k) && (v === 'none' || (PREMISE_KINDS as readonly unknown[]).includes(v)));
+}
+
+/**
+ * The cards with the owner's premise choices for the week (D178): his kind replaces the booker's for that pair, 'none'
+ * clears it, and the rest of the booker's picks stand. Pairs he chose that the cards don't book stay on them: the session
+ * drops a premise whose pair isn't booked when the week runs, so building the card around the pair later keeps it.
+ */
+export function deskCards(cards: WeekCards, desk: PremiseDesk | undefined, week: number): WeekCards {
+  if (!desk || desk.week !== week || !Object.keys(desk.set).length) return cards;
+  const out = new Map<string, PremiseChoice>();
+  for (const p of cards.premises ?? []) out.set(pairKey(p.a, p.b), p);
+  for (const [k, v] of Object.entries(desk.set)) {
+    const [a, b] = k.split('|') as [string, string];
+    if (v === 'none') out.delete(k);
+    else out.set(k, { a, b, kind: v });
+  }
+  const { premises: _p, ...rest } = cards;
+  return out.size ? { ...rest, premises: [...out.values()] } : rest;
+}
+
+/** The premise a pair has or will have this week: its program's, else the one on these cards. */
+export function premiseFor(view: BookerView, cards: Pick<WeekCards, 'premises'> | undefined, a: string, b: string): { premise: ProgramPremise; opening: boolean } | null {
+  const k = pairKey(a, b);
+  const running = view.pairs.get(k)?.program?.premise;
+  if (running) return { premise: running, opening: false };
+  const choice = cards?.premises?.find((p) => pairKey(p.a, p.b) === k);
+  if (!choice) return null;
+  const read = premiseReads(view, a, b)?.find((r) => r.kind === choice.kind);
+  return read ? { premise: { kind: read.kind, favoured: read.favoured, fit: read.fit, streak: 0, routes: 0, stalls: 0 }, opening: true } : null;
+}
+
+/** The premise a pair's program opened on in a week's events (its `program_start`), if it opened on one. */
+export function premiseOpened(events: readonly Pick<SimEvent, 'type' | 'participants' | 'payload'>[], a: string, b: string): Pick<ProgramPremise, 'kind' | 'favoured'> | undefined {
+  const k = pairKey(a, b);
+  const e = events.find((x) => x.type === 'program_start' && x.participants.length === 2 && pairKey(x.participants[0]!, x.participants[1]!) === k && typeof x.payload.premise === 'string');
+  return e && (PREMISE_KINDS as readonly unknown[]).includes(e.payload.premise) && typeof e.payload.favoured === 'string' ? { kind: e.payload.premise as PremiseKind, favoured: e.payload.favoured } : undefined;
+}
+
+export { PREMISE_TITLE };

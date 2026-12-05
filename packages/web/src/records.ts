@@ -4,7 +4,7 @@
  * and the year's facts, so previewing, stepping through a decision or reopening a save adds nothing. The boards read
  * them (part 2, below): Best Matches, Biggest Crowds and Peak Star Power. Pure: no DOM or storage, tested directly.
  */
-import { calendarWeek, type World } from '@payoff/engine';
+import { calendarWeek, type PremiseKind, type World } from '@payoff/engine';
 import { nameIn, type WeekReport } from './report';
 
 /** The record rules' version: what counts and how it's keyed. A change to either is a new version. */
@@ -212,6 +212,17 @@ export function peakStars(book: StarBook | undefined, scope: RecordScope = 'all'
   const xs = Object.entries(peaks).map(([id, p]) => ({ id, ...p }))
     .sort((x, y) => y.sp - x.sp || x.week - y.week || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0));
   return ranked(xs, (x) => x.sp, n);
+}
+/** A feud sold on a premise (D178) that ended: when, the pair, its premise, and whether the blowoff paid it off. */
+export interface PremiseFeudRecord { week: number; a: string; b: string; kind: PremiseKind; how: 'blowoff' | 'apart'; paidOff: boolean | null }
+/** Premise Feuds: the ones that ended, newest first, each with whether it paid off as the crowd wanted. */
+export function premiseFeuds(reports: readonly WeekReport[], scope: RecordScope = 'all', n = BOARD_SIZE): PremiseFeudRecord[] {
+  const out: PremiseFeudRecord[] = [];
+  for (const rep of reports) {
+    if (!inScope(rep.week, scope)) continue;
+    for (const f of rep.feudsEnded) if (f.premise) out.push({ week: rep.week, a: f.a, b: f.b, kind: f.premise, how: f.how, paidOff: f.how === 'blowoff' ? f.paidOff ?? null : null });
+  }
+  return out.reverse().slice(0, n);
 }
 /** The seasons the run's records cover, oldest first: every season a report or a Star Power sample falls in. */
 export function recordSeasons(reports: readonly WeekReport[], book: StarBook | undefined): number[] {
