@@ -6576,7 +6576,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     demoSite = true;
     const { ctx, page, errors } = await fresh(browser);
     const api = [];
-    page.on('request', (q) => { if (new URL(q.url()).pathname.startsWith('/api')) api.push(q.url()); });
+    page.on('request', (q) => { if (/^https?:\/\/[^/]+\/api(\/|$)/.test(q.url())) api.push(q.url()); });
     await page.reload();
     await page.waitForSelector('#play-demo');
     const title = await page.evaluate(() => ({
