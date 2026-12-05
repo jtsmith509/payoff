@@ -18,7 +18,7 @@ import {
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
-import { ideaReason, jobTitle, type IdeaLevel } from './ideas';
+import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { Weekday } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
@@ -6408,32 +6408,43 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : 'a fifth of the swing';
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
         const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
-        const near = hf && !hf.ends ? FINS.filter((g) => { const o = heats.get(g); return g !== f && !!o && !o.ends && Math.abs(o.after - hf.after) < 0.05; }) : [];
         const rows: Array<[string, string]> = blind()
           ? [['Feud', f === 'clean' ? 'settles it' : 'leaves it unresolved'], ['Crowd', CROWD[f]]]
           : [['Heat', heat], ['Star Power', s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]]];
-        const tie = near.length === FINS.length - 1 ? 'about the same heat as the others' : near.length ? `about the same heat as ${near.map((g) => FINISH_WORDS[g]).join(' and ')}` : null;
-        const detail = [...rows.map(([k, v]) => `${k} ${v}`), tie].filter(Boolean).join(' · ');
-        const body = h('span', { class: 'note so-detail so-rows' }, rows.map(([k, v]) => h('span', { class: 'so-row' }, h('span', { class: 'so-k' }, k), h('span', { class: 'so-v num' }, v))),
-          h('span', { class: 'so-tie' }, tie ? `≈ ${tie}` : ''));
-        return opt(`finish-${f}`, s.finish === f, call?.finish === f, FINISH_WORDS[f]!, detail, () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); }, true, body);
+        const detail = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
+        // A row of the comparison table (the desk review): the finish, then one cell per column; each cell keeps its
+        // label for a screen reader, and the table's head shows it once.
+        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), title: `${FINISH_WORDS[f]}: ${detail}`,
+          onclick: () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); } },
+          h('span', { class: 'so-top ft-name' }, h('b', {}, FINISH_WORDS[f]!), call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null),
+          rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `), h('span', { class: 'so-v num' }, v))));
       });
+      // One line under the table when finishes leave about the same heat (within 0.05), instead of a note on each.
+      const level0 = FINS.map((f) => heats.get(f)).filter((x): x is HeatForecast => !!x && !x.ends);
+      const sameHeat = level0.length === FINS.length && Math.max(...level0.map((x) => x.after)) - Math.min(...level0.map((x) => x.after)) < 0.05;
+      const pairs = sameHeat ? [] : FINS.flatMap((f, i) => FINS.slice(i + 1).filter((g) => { const p = heats.get(f), q = heats.get(g); return !!p && !!q && !p.ends && !q.ends && Math.abs(p.after - q.after) < 0.05; }).map((g) => [f, g] as const));
+      const tieNote = sameHeat ? 'Similar heat across finishes: choose on star power and the crowd.' : pairs.length ? `${pairs.map(([f, g]) => `${FINISH_WORDS[f]} and ${FINISH_WORDS[g]}`).join('; ')} leave about the same heat.` : null;
+      const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
+        h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', 'Star Power', 'Crowd']).map((k) => h('span', {}, k))),
+        finishOpts,
+        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size));
       const rec = f0?.recommended ?? 12, stamina = Math.floor(f0?.stamina ?? rec);
-      const lengths = [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
+      // His own call has a tile of its own when it isn't one of the steps around the ideal (the desk review).
+      const lengths = [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
       const minOpts = lengths.map((m) => {
         const f = forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size));
-        const mark = f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
+        const mark = m === rec ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
         const detail = [blind() || !f ? null : starRange(f), mark].filter(Boolean).join(' · ') || null;
         return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; set({ ...live(), minutes: m, minutesBy: 'owner' }); });
       });
-      const minWhy = `He'd book ${rec} minutes; this pair tires after about ${stamina}.`;
+      const minWhy = `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
-        step(2, 'step-finish', 'Finish', true, '', finishOpts, finWhy),
+        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, '2'), 'Finish'), finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null),
         step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
       ];
     };
@@ -6459,13 +6470,24 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       return h('div', { class: 'booker-ideas', id: 'booker-ideas' },
         h('p', { class: 'label' }, 'The booker\'s ideas'),
         h('div', { class: 'idea-options' }, ideas.map((x, k) => {
+          const other = ideas[k === 0 ? 1 : 0];
           const minutes = Math.max(MATCH_MINUTES_MIN, x.minutes - squeeze);
           const on = s.plannedWinner === x.winner && s.finish === x.finish && s.minutes === minutes;
           return h('button', { class: `step-opt idea${on ? ' on' : ''}`, id: `idea-${k}`, 'aria-pressed': String(on), onclick: () => { delete b.typed; focusAfter = `idea-${k}`; set({ ...live(), plannedWinner: x.winner, finish: x.finish, minutes, minutesBy: 'booker' }); } },
-            h('span', { class: 'so-top' }, h('b', {}, jobTitle(x.job, name(x.winner))), k === 0 ? h('span', { class: 'badge booker-call' }, 'his pick') : h('span', { class: 'note' }, 'another way')),
+            h('span', { class: 'so-top' }, h('b', {}, pitchTitle(x, other, name)), k === 0 ? h('span', { class: 'badge booker-call' }, 'Booker\'s pick') : h('span', { class: 'note idea-alt' }, 'Alternative')),
             h('span', { class: 'idea-booking num' }, `${name(x.winner)} wins · ${FINISH_WORDS[x.finish]} · ${minutes} min`),
             h('span', { class: 'note idea-why' }, ideaReason(x.why, x.finish, name, pro, lvl)));
         })));
+    };
+    /** When the length booked is one of his pitches and not the pair's ideal, why it differs (the desk review): two facts, not one. */
+    const pitchLength = (minutes: number, rec: number): string | null => {
+      const s = live(), pair = s.wrestlers;
+      if (!pair?.[0] || !pair[1] || minutes === rec) return null;
+      const { ideas, squeeze } = ideasOf(pair);
+      const k = ideas.findIndex((x) => Math.max(MATCH_MINUTES_MIN, x.minutes - squeeze) === minutes && x.winner === s.plannedWinner && x.finish === s.finish);
+      if (k < 0) return null;
+      const why = minutes > rec ? 'a big night gives its bouts more time' : squeeze > 0 ? 'cut to fit the time left on the card' : 'he plays this story shorter';
+      return ` ${k === 0 ? 'His pick' : 'His alternative'} runs ${minutes}: ${why}.`;
     };
     const forecastNodes = (): Array<HTMLElement | null> => {
       const x = activeForecast(), s = b.slots[b.active];
@@ -6478,7 +6500,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
-        h('p', { class: 'note' }, `He'd book ${f.recommended} minutes here; this pair tires after about ${Math.floor(f.stamina)}.`),
+        h('p', { class: 'note', id: 'forecast-length' }, `This pair's ideal length is about ${f.recommended} minutes; they tire after about ${Math.floor(f.stamina)}.`,
+          pitchLength(minutes, f.recommended)),
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
       ];
     };
@@ -6640,22 +6663,25 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             : h('p', {}, `The ${slotTitle(b.active, size).toLowerCase()} is next. Book it yourself, or let the booker finish the card from the bar below.`),
           h('div', { class: 'row' },
             h('button', { id: 'book-next', onclick: () => { b.choose = false; focusAfter = 'bout-title'; render(); } }, ic('edit', 14), `Book the ${slotTitle(b.active, size).toLowerCase()}`))) : null,
-        b.choose && !cur.wrestlers && !cur.one ? null : h('div', { class: 'modes' },
+        (b.choose && !cur.wrestlers && !cur.one) || (b.pick === 'feuds' && b.listOpen === false && cur.wrestlers) ? null : h('div', { class: 'modes' },
           h('button', { id: 'pick-feuds', 'aria-pressed': String(b.pick === 'feuds'), onclick: () => { b.pick = 'feuds'; save(); render(); } }, 'Matchups'),
           h('button', { id: 'pick-wrestlers', 'aria-pressed': String(b.pick === 'wrestlers'), onclick: () => { b.pick = 'wrestlers'; save(); render(); } }, 'Pick wrestlers')),
         b.choose && !cur.wrestlers && !cur.one ? null : b.pick === 'feuds' && b.listOpen === false && cur.wrestlers
-          ? h('div', { class: 'feud-chosen row' }, pairFaces(cur.wrestlers[0], cur.wrestlers[1], 24), h('b', {}, `${name(cur.wrestlers[0])} vs ${name(cur.wrestlers[1])}`),
-            program ? [h('span', { class: 'note num' }, `${program.grade} · ${program.weeks} wk`), h('span', { class: `fresh ${freshness(program.weeks, C)}` }, FRESHNESS_WORDS[freshness(program.weeks, C)])] : h('span', { class: 'note' }, 'a new pairing'),
-            h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Change matchup'))
+          ? null
           : b.pick === 'feuds' && !cur.wrestlers && b.listOpen !== true
           ? quickPicks()
           : b.pick === 'feuds'
           ? matchupsTable()
           : h('div', { class: 'fields' }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Wrestler'), pickSelect(0)), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Opponent'), pickSelect(1)),
             mixedGame() && (chosenAt(0) ?? chosenAt(1)) ? h('p', { class: 'note', id: 'bout-division' }, `Bouts stay within a division: ${name((chosenAt(0) ?? chosenAt(1))!)} can face only the ${DIVISION_WORDS[divOfId((chosenAt(0) ?? chosenAt(1))!)]}.`) : null),
-        cur.wrestlers && program && b.pick === 'wrestlers' ? h('p', { class: 'note' }, `A running feud · estimated heat ${program.grade} · ${program.weeks} weeks built · ${program.canBlowoff ? 'can end tonight' : 'can\'t end on this show'}`) : null,
         cur.wrestlers && cur.wrestlers[0] && cur.wrestlers[1] ? h('div', { class: 'stack', style: 'gap: 8px', id: 'bout-details', tabindex: -1, 'aria-label': 'The bout' },
-          h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(cur.wrestlers[0], 44), who(cur.wrestlers[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(cur.wrestlers[1]), face(cur.wrestlers[1], 44))),
+          // The bout's one header (the desk review): who's wrestling, and the feud between them on one line.
+          h('header', { class: 'bout-head' },
+            h('div', { class: 'versus face-off' }, h('span', { class: 'fo-side' }, face(cur.wrestlers[0], 60), who(cur.wrestlers[0])), h('em', {}, 'vs'), h('span', { class: 'fo-side' }, who(cur.wrestlers[1]), face(cur.wrestlers[1], 60))),
+            h('p', { class: 'bout-feud num', id: 'bout-feud' }, program
+              ? [`Feud ${program.grade} · week ${program.weeks} · `, h('span', { class: `fresh ${freshness(program.weeks, C)}` }, FRESHNESS_WORDS[freshness(program.weeks, C)]), program.canBlowoff ? ' · can end tonight' : '']
+              : 'A new pairing',
+              b.pick === 'feuds' && b.listOpen === false ? h('button', { class: 'link', id: 'change-feud', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Change matchup') : null)),
           ideasBlock(),
           ...boutSteps(h('input', { type: 'number', id: 'bout-minutes', min: 1, max: 60, step: 1, inputmode: 'numeric', value: cur.minutes !== undefined && Number.isFinite(cur.minutes) ? cur.minutes : (cur.minutes !== undefined && b.typed?.slot === b.active ? b.typed.text : ''), 'aria-invalid': String(why === 'Book it in whole minutes, 1 to 60.'), 'aria-describedby': 'bout-minutes-error lock-why',
               oninput: (e: Event) => {

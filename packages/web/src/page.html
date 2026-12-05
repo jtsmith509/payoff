@@ -1870,6 +1870,40 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .arena-preview figure { margin: 0; display: grid; gap: 6px; }
 .arena-preview .venue-pic { background: #141a29; }
 @keyframes pv-settle { from { transform: translateY(-36px); } to { transform: none; } }
+/* The booking desk, first pass (the desk review): one header for the bout, the booker's pitches on one warm surface,
+   the finishes as a comparison table, and lengths that fit their tiles. */
+.bout-head { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--line-2); }
+.bout-head .versus.face-off { max-width: 600px; gap: 12px; }
+.bout-head .face-off .fo-side { gap: 12px; }
+.bout-head .face-off .name { font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.05; letter-spacing: .01em; text-transform: uppercase; color: var(--ink); text-decoration: none; }
+.bout-head .face-off .name:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+.bout-head .face-off em { font-family: var(--display); font-weight: 700; font-size: 16px; text-transform: uppercase; color: var(--muted); }
+.bout-feud { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 0; font-size: 13px; color: var(--ink-2); }
+.bout-feud #change-feud { margin-left: auto; font-size: 13px; }
+.booker-ideas { gap: 6px; padding: 8px 10px 10px; border-radius: 3px; background: var(--warn-bg); border: 1px solid var(--line); }
+.booker-ideas .step-opt.idea:not(.on):not([aria-pressed="true"]) { background: var(--surface); }
+.booker-ideas .idea-alt { font-size: 11.5px; margin-left: auto; }
+.step-opt.idea .so-top b { white-space: normal; }
+.finish-table { display: grid; gap: 4px; clear: both; }
+.finish-table .ft-head, #step-finish .ft-row { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(var(--ft-cols, 3), minmax(0, 1fr)); align-items: center; }
+.finish-table .ft-head { padding: 0 10px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.finish-table .ft-head > :not(:first-child), .ft-row .ft-cell { text-align: right; }
+#step-finish .ft-row { grid-template-rows: none; justify-items: stretch; padding: 6px 10px; min-height: 36px; column-gap: 0; }
+.ft-row .ft-name { min-height: 0; padding-right: 8px; flex-wrap: wrap; gap: 2px 6px; }
+.ft-row .ft-name b { flex: none; }
+.ft-row .ft-name .booker-call { margin-left: 0; }
+.ft-row .ft-cell { padding-left: 8px; font-size: 13px; color: var(--ink); }
+/* On a phone a cell can take two lines and the booker's tag its own; every row keeps room for that, so all are one height. */
+@media (max-width: 640px) {
+  .finish-table .ft-head, #step-finish .ft-row { grid-template-columns: minmax(0, 1fr) repeat(var(--ft-cols, 3), minmax(0, 1fr)); }
+  #step-finish .ft-row { min-height: 56px; padding: 6px 8px; }
+  .finish-table .ft-head { padding: 0 8px; }
+  .ft-row .ft-cell { font-size: 12px; padding-left: 6px; }
+  .ft-row .ft-name .booker-call { font-size: 10px; }
+}
+.ft-tie { margin: 2px 0 0; padding: 0 10px; font-style: italic; }
+#step-minutes .step-opt .so-detail { -webkit-line-clamp: 2; min-height: 2.6em; }
+#forecast-length { margin: 0; }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
