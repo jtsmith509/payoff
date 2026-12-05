@@ -6562,12 +6562,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // The price list centres on the current price, so each end is read after the last choice.
     const at = async (end) => { const os = await page.$$eval('#price option', (xs) => xs.map((o) => o.value)); await page.selectOption('#price', end === 'low' ? os[0] : os.at(-1)); return page.textContent('#price-goal'); };
     const low = await at('low'), high = await at('high');
+    // Beside the price (the Vacant Belt playtest): the prices that make the target, and the road's towns at their last visit.
+    const ladder = await page.textContent('#price-ladder').catch(() => ''), road = await page.textContent('#price-road').catch(() => '');
     const count = desk.match(/^(\d) of 6 counted · (\d+\.\d\d) average · (\d+\.\d\d) needed tonight/);
     check(count && count[1] === '5' && books.need.startsWith(count[0]) && goal.includes(count[0]) && books.counted === 5 && books.auditions >= 6
       && /weeks 21–26/.test(books.label) && books.weeks.every((w) => Number(w.match(/Week (\d+)/)?.[1]) >= 21)
       && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000\. A sellout falls short at this price\.$/.test(low)
-      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000 · [\d,]+ paid needed\.$/.test(high) && errors.length === 0,
-      `Channel 6's numbers: one renewal count on the desk, the Office and the Books, auditions apart; September's ceiling and paid house at the price (${JSON.stringify({ desk, goal, books, low, high, errors })})`);
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000 · [\d,]+ paid needed\.$/.test(high)
+      && ladder === 'To make $7,000: $1.75 needs a sellout · $2.00 needs 3,500 paid · $2.25 needs 3,112 paid.'
+      && /^Last visits: [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\)( · [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\))*\.$/.test(road) && errors.length === 0,
+      `Channel 6's numbers: one renewal count on the desk, the Office and the Books, auditions apart; September's ceiling and paid house at the price, the prices that make it and the road's last visits (${JSON.stringify({ desk, goal, books, low, high, ladder, road, errors })})`);
     await ctx.close();
   }
 

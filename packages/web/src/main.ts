@@ -675,7 +675,7 @@ function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string 
  * hall grosses at this price against the target, and the paid house it takes. The office's forecast covers the loop,
  * not Saturday, so this is the arithmetic the price decides. Null in any other week.
  */
-function gateGoalLine(pr: number): { text: string; short: boolean } | null {
+function gateGoalLine(pr: number): { text: string; short: boolean; ladder: string | null } | null {
   const now = game!.world.week + 1;
   const goal = tvRun() && now === CHANNEL_SIX.endWeek ? CHANNEL_SIX.houseGate : beltRun() && now === VACANT_BELT.endWeek ? VACANT_BELT.houseGate : null;
   const night = goal === null ? undefined : weekNights(calendarWeek(now)).find((x) => x.card === 'big');
@@ -683,8 +683,24 @@ function gateGoalLine(pr: number): { text: string; short: boolean } | null {
   if (goal === null || !town || pr <= 0) return null;
   const cap = town.capacity, ceiling = cap * pr, paid = Math.ceil(goal / pr);
   const head = `Saturday's ceiling at ${price(pr)}: ${dollars(ceiling)} from ${cap.toLocaleString('en-US')} seats · target ${dollars(goal)}`;
-  return ceiling < goal ? { text: `${head}. A sellout falls short at this price.`, short: true }
-    : { text: `${head} · ${paid.toLocaleString('en-US')} paid needed.`, short: false };
+  // The prices that make the target, beside the choice (the Vacant Belt playtest): "$1.75 needs a sellout · $2.00 needs 3,500 paid".
+  const stepC = Math.round(C.PRICE_STEP * 100), from = Math.ceil(Math.ceil(goal / cap) / stepC) * stepC;
+  const ladder = [0, 1, 2].map((k) => from + k * stepC).filter((x) => isValidPrice(x as Cents, C)).map((x) => {
+    const need = Math.ceil(goal / x);
+    return `${price(x)} needs ${need >= cap ? 'a sellout' : `${need.toLocaleString('en-US')} paid`}`;
+  });
+  return { ...(ceiling < goal ? { text: `${head}. A sellout falls short at this price.`, short: true }
+    : { text: `${head} · ${paid.toLocaleString('en-US')} paid needed.`, short: false }), ladder: ladder.length ? `To make ${dollars(goal)}: ${ladder.join(' · ')}.` : null };
+}
+/**
+ * This week's loop towns at their last visit, beside the price (the Vacant Belt playtest: Lone Pine drew 189 of 600 at
+ * $2, and the results pointed to its last visit only afterwards): "Lone Pine 189 of 600 at $2.00 (week 13)".
+ */
+function roadLastVisits(cal: OwnerView['calendar']): string | null {
+  const now = game!.world.week + 1;
+  const seen = loopTowns(cal).map((id) => game!.world.towns.find((t) => t.id === id)?.name).filter((n): n is string => !!n)
+    .map((name) => ({ name, v: lastVisit(name, now) })).filter((x) => x.v);
+  return seen.length ? `Last visits: ${seen.map(({ name, v }) => `${name} ${v!.n.attendance.toLocaleString('en-US')} of ${v!.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(v!.r, v!.n))} (week ${wkNo(v!.r.week)})`).join(' · ')}.` : null;
 }
 function attendanceLine(v: OwnerView, chosen: number): string {
   const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
@@ -7094,7 +7110,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
         h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`),
-          ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text)] : null)(gateGoalLine(o.price)))),
+          ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(o.price)),
+          ((road) => road ? [h('br', {}), h('span', { class: 'note', id: 'price-road' }, road)] : null)(roadLastVisits(v.calendar)))),
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
         h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
