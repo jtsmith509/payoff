@@ -62,19 +62,21 @@ function shimResults(page) {
       await click('#renewal-accept');
     }
   };
+  // Continue past the results, closing a Show File that opened over them first (I225).
+  const cont = async () => { await pastFile('#results-continue'); return click('#results-continue'); };
   page.waitForSelector = async (sel, opts = {}) => {
     if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
     await wfs(`${sel}, #results-continue`, opts);
-    if (await past(sel)) await click('#results-continue');
+    if (await past(sel)) await cont();
     return wfs(sel, opts);
   };
-  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return click(sel, opts); };
+  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await cont(); return click(sel, opts); };
   // Reads of one element past the screen, presence checks included, continue first too.
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
-    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') await pastFile(sel); if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return orig(sel, ...rest); };
+    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') await pastFile(sel); if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); return orig(sel, ...rest); };
   }
   return page;
 }
