@@ -13,7 +13,7 @@ import {
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
-  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
+  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
@@ -5077,12 +5077,23 @@ const boutAttraction = (m: Pick<MatchBooking, 'wrestlers'>, week: number): strin
  * The card's attraction line (D164 step 5): who's on the poster and what he should add, or, in his window with dates
  * left, that he isn't on this card. Empty when the territory has none this week.
  */
+/**
+ * Whether an attraction's date this week is one the booker would have saved for a big show but can't (I245): not a big
+ * show, fewer dates left than weeks in his window, and without him the roster is a bout short of the minimum card.
+ */
+function neededDate(id: string, a: Attraction, week: number): boolean {
+  if (!game || calendarWeek(week).isBigShowWeek || (attractionDatesLeft(a, week) ?? Infinity) >= a.to - week + 1) return false;
+  const w = game.world;
+  const here = (w.promotion?.roster ?? []).filter((x) => w.wrestlers[x]!.status === 'active' && attractionOpen(w.wrestlers[x]!.attraction, week));
+  const divs = (ids: string[]) => ids.map((x) => divOfId(x));
+  return legalPairCount(divs(here.filter((x) => x !== id))) < Math.min(C.MIN_CARD_MATCHES, legalPairCount(divs(here)));
+}
 function attractionLine(card: Card, week: number): string {
   const on = card.matches.map((m) => boutAttraction(m, week)).find((x) => x !== null);
   if (on) {
     const a = attractionOf(on)!;
     const lift = blind() ? `${pro(on).He}'s on the poster, so the house should come up where there's room.` : `${pro(on).He}'s on the poster: about +${ATTRACTION_PCT}% on the house where there's room.`;
-    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
+    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).${neededDate(on, a, week) ? ` It isn't a big show, but without ${pro(on).him} the roster can't fill the card, so ${bookerName()} spends the date rather than save it.` : ''}`;
   }
   const roster = game?.world.promotion?.roster ?? [];
   const idle = roster.find((x) => { const a = attractionOf(x); return a !== null && game!.world.wrestlers[x]!.status === 'active' && attractionOpen(a, week); });
@@ -7683,6 +7694,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     weekChoice(),
     premiseDeskBox(d),
     h('p', { class: 'note' }, builds.loop || builds.big ? 'Build from the main event down, or let the booker finish the card.' : `${bookerName()}'s running order, main event first. Edit a row to swap or move a bout.`),
+    // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
+    d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
     shown,

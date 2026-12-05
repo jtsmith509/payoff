@@ -41,6 +41,11 @@ export type Decision =
      * only when his style changed a card (the proposal carries his line for it), so the page can say what it cost or earned.
      */
     readonly usual?: WeekCards;
+    /**
+     * The rule his proposal breaks (I245), when it is well formed but illegal: the week is still offered, so the player
+     * can build or change the cards, and the proposal taken as it stands is refused like any illegal answer.
+     */
+    readonly fault?: string;
   }
   | { readonly kind: 'refusal'; readonly key: string; readonly view: OwnerView; readonly situation: RefusalSituation; readonly proposal: RefusalResponse }
   | { readonly kind: 'recovery'; readonly key: string; readonly view: OwnerView; readonly incident: Incident; readonly items: readonly InboxItem[]; readonly proposal: RecoveryPlan }
@@ -75,6 +80,13 @@ export const renewalKey = (s: Pick<RenewalSituation, 'deal'>): string => `renewa
 
 /** A proposal from the AI that the rules reject: reported as a simulation fault (I116). */
 class ProposalFault extends Error {}
+
+/** Cards shaped as the page expects: a loop card, a big card or none, each with its bouts. */
+function wellFormed(cards: WeekCards | null | undefined): boolean {
+  const card = (cd: unknown, kind: 'loop' | 'big') => typeof cd === 'object' && cd !== null && (cd as { kind?: unknown }).kind === kind && Array.isArray((cd as { matches?: unknown }).matches)
+    && (cd as { matches: unknown[] }).matches.every((m) => typeof m === 'object' && m !== null && Array.isArray((m as { wrestlers?: unknown }).wrestlers));
+  return typeof cards === 'object' && cards !== null && card(cards.loop, 'loop') && (cards.big === undefined || card(cards.big, 'big'));
+}
 
 class NeedDecision extends Error {
   constructor(readonly decision: Decision) {
@@ -115,13 +127,17 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       if (!answers.cards) {
         // The booker's proposal is checked against the week's rules before it is offered: if it breaks them, that's a
         // simulation fault, not the player's (I114, I116).
+        // A proposal that is well formed but breaks a rule is still offered with the fault (I245), so a failed proposal
+        // never takes the player's own booking controls away; a malformed one has no cards to offer.
+        let fault: string | undefined;
         try { input.check?.(proposal); } catch (e) {
-          if (e instanceof DecisionRejected) throw new ProposalFault(`the booker proposed cards the rules don't allow: ${e.message}`);
-          throw e;
+          if (!(e instanceof DecisionRejected)) throw e;
+          if (!wellFormed(proposal)) throw new ProposalFault(`the booker proposed cards the rules don't allow: ${e.message}`);
+          fault = e.message.replace(/^tick: /, '');
         }
         const { notes, ...cards } = proposal;
         const usual = rec && notes ? greedyBooker({ ...input.view, style: undefined, rosterStyle: undefined }, input.constants, new RngReplay(rec.log)) : undefined;
-        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal: cards, ...(notes ? { notes } : {}), ...(usual ? { usual } : {}) });
+        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal: cards, ...(notes ? { notes } : {}), ...(usual ? { usual } : {}), ...(fault ? { fault } : {}) });
       }
       // A premise follows its pair (D178): rebooking a pairing away drops its premise rather than refusing the cards.
       return keptPremises(answers.cards);

@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   ATTRACTION_APPEAL, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionDatesLeft, attractionDone, attractionHere, attractionOpen,
   attractionWorked, bookerAttraction, calendarWeek, createDraftWorld, generateDraftPool, officeDraft, ROAD_ATTRACTION, SPECIALIST, startRoadToDecember, tick, withAttraction,
-  type Attraction, type SimEvent, type SimHooks, type World,
+  HARBOR_STYLE, stepWeek, takeProposal, type Attraction, type SimEvent, type SimHooks, type WeekAnswers, type World,
 } from '../src/index';
 
 const c = loadPinnedConstants();
@@ -182,5 +182,26 @@ describe('Road to December\'s opening 3: the touring giant (D164 step 5)', () =>
     while (w.week < r24.scenario.endWeek && w.status === 'running') w = tick(w, { constants: c, hooks }).world;
     expect(opponents.length).toBeGreaterThan(0);
     expect(opponents.filter((o) => o.feuding)).toEqual([]);
+  });
+  it('spends a date rather than hold him when the rest can\'t make the minimum card (I245: territory 9, week 44)', () => {
+    // Personal deals and the Harbor style, as New Game sets up: taking every proposal used to stop at week 44, the
+    // booker holding the giant and proposing three bouts where the rules need four.
+    const r9 = startRoadToDecember(ident(9), c, { economy: { version: 1 }, style: HARBOR_STYLE });
+    const g = r9.scenario.attraction!;
+    let w = r9.world, spent44 = false;
+    while (w.week < r9.scenario.endWeek && w.status === 'running') {
+      let a: WeekAnswers = {}, next: World | null = null;
+      for (let k = 0; k < 30 && !next; k++) {
+        const s = stepWeek(w, c, a);
+        if (s.kind === 'decision') {
+          if (s.decision.kind === 'cards' && w.week + 1 === 44) spent44 = s.decision.proposal.loop.matches.some((m) => m.wrestlers.includes(g));
+          a = takeProposal(a, s.decision);
+        } else if (s.kind === 'done') next = s.result.world;
+        else throw new Error(`week ${w.week + 1}: ${s.kind === 'error' || s.kind === 'invalid' ? s.message : s.kind}`);
+      }
+      w = next!;
+    }
+    expect(w.week).toBe(r9.scenario.endWeek);
+    expect(spent44).toBe(true);
   });
 });

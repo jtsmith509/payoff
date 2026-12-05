@@ -315,6 +315,24 @@ describe('the card boundary, round 3 (D117, I114)', () => {
       expect(seen).toBe(true);
     }
   });
+  it('a well-formed proposal that breaks a rule is still offered, with the fault, and refused if taken as it stands (I245)', () => {
+    const short: SimHooks = { ...DEFAULT_HOOKS, bookCards: (input) => { const wc = DEFAULT_HOOKS.bookCards(input); return { ...wc, loop: { ...wc.loop, matches: wc.loop.matches.slice(0, 2), segments: [], allocation: undefined } }; } };
+    let a: WeekAnswers = {}, d: Extract<import('../src').Decision, { kind: 'cards' }> | null = null;
+    for (let g = 0; g < 5 && !d; g++) {
+      const s = stepWeek(start, C, a, short);
+      if (s.kind === 'decision' && s.decision.kind === 'owner') { a = { ...a, owner: s.decision.proposal }; continue; }
+      expect(s.kind === 'decision' && s.decision.kind).toBe('cards');
+      if (s.kind === 'decision' && s.decision.kind === 'cards') d = s.decision;
+    }
+    expect(d!.fault).toMatch(/below the minimum at booking \(2 < 4\)/);
+    const taken = stepWeek(start, C, takeProposal(a, d!), short);
+    expect(taken.kind).toBe('invalid');
+    // The player can still answer with legal cards: the booker's usual ones (the same draws) run.
+    const usual = stepWeek(start, C, a);
+    expect(usual.kind === 'decision' && usual.decision.kind).toBe('cards');
+    const own = stepWeek(start, C, takeProposal(a, (usual as Extract<typeof usual, { kind: 'decision' }>).decision), short);
+    expect(['decision', 'done']).toContain(own.kind);
+  });
   it('offers the booker\'s cards without simulating the week\'s shows first (I116)', () => {
     let a: WeekAnswers = {}, resolved = -1;
     const counting: SimHooks = { ...DEFAULT_HOOKS, resolveMatch: (input) => { resolved++; return DEFAULT_HOOKS.resolveMatch(input); } };
