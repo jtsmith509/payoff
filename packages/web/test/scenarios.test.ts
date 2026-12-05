@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { CHANNEL6, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { CHANNEL6, VACANT, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -17,10 +17,20 @@ const when = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: (
 
 describe('the scenario registry and the calendar dates', () => {
   it('registers Road to December, which starts in week 40 and runs to the Classic', () => {
-    expect(scenarioIds()).toEqual([ROAD.id, FIRST.id, CHANNEL6.id, SANDBOX.id]);
+    expect(scenarioIds()).toEqual([ROAD.id, FIRST.id, CHANNEL6.id, VACANT.id, SANDBOX.id]);
     expect(scenarioDef(ROAD.id)).toBe(ROAD);
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
+  });
+  it('registers the Vacant Belt (D177): Harbor City in April with its belt vacant, the style the player\'s, Harbor City\'s to start', () => {
+    const a = VACANT.start(2, C, undefined, { economy: { version: 1 }, style: VACANT.defaultStyle! });
+    expect(a.world.week).toBe(13);
+    expect(a.world.promotion!.title!.holder).toBeNull();
+    expect(a.world.promotion!.featureStyle).toBe('feud');
+    expect(VACANT).toMatchObject({ goals: 'verdict', firstWeek: 14, guide: true });
+    expect(VACANT.style).toBeUndefined();
+    expect(VACANT.horizon(a.scenario, 14)).toBe(21);
+    expect(VACANT.over(a.scenario, { ...a.world, week: 21 })).toBe(true);
   });
   it('registers the First Champion (D168): Road\'s territory in April with no belt, judged by a verdict at its third Saturday', () => {
     const a = FIRST.start(2, C);

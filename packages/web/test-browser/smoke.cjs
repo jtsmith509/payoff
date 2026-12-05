@@ -4504,7 +4504,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 4
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 5
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
@@ -6852,6 +6852,106 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
       `the acceptance test: Ring-first and Feud-first book different main events and the booker names his pair; Develop keeps and books a newcomer against a veteran where Mixed lets him go; the same finishes cost Millbrook more and Harbor City less than an ordinary town (${JSON.stringify({ ring, feud, dev, mix })})`);
+  }
+
+  // 115. The Vacant Belt (D177, the style plan's step 5b): New Game starts it on Harbor City's own philosophy (Feud-first,
+  // Mixed), which the player can change, and the sandbox goes back to Balanced. The takeover says who left with the
+  // belt and for which office, the three Saturdays' prices and gates as the office cut them, and the veteran and the
+  // prospect; the goals and the masthead count to April's Saturday. The Feuds tab shows the vacant belt and the two
+  // men; the Office's line says when it can be won. At April's Saturday's cards their pairing leads the candidates, and
+  // the owner books it from the Feuds tab with the prospect winning clean, and he holds the belt; then to May's
+  // Saturday and the finale: its heading, May's house against March's, the champion's Star Power and the three goals.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-vacant-belt');
+    const ng = await page.evaluate(() => ({ title: document.querySelector('#scenario-title')?.textContent ?? '', feature: document.querySelector('#feature-style input:checked')?.value ?? null,
+      roster: document.querySelector('#roster-style input:checked')?.value ?? null, scene: document.querySelector('.feature-art svg')?.getAttribute('aria-label') ?? document.querySelector('.feature-art [aria-label]')?.getAttribute('aria-label') ?? '',
+      victory: [...document.querySelectorAll('.victory li')].map((e) => e.textContent) }));
+    await page.click('#scenario-sandbox-year');
+    const sandbox = await page.evaluate(() => document.querySelector('#feature-style input:checked')?.value ?? null);
+    await page.click('#scenario-vacant-belt');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const start = await page.evaluate(() => ({ belt: document.querySelector('#intro-belt')?.textContent ?? '', vet: document.querySelector('#intro-veteran')?.textContent ?? '', pro: document.querySelector('#intro-prospect')?.textContent ?? '',
+      goals: [...document.querySelectorAll('#belt-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-belt')?.textContent ?? '', style: document.querySelector('#mast-style')?.textContent ?? '',
+      line: document.querySelector('#office-priority, .office-priority, [class*="priority"]')?.textContent ?? '' }));
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#champion');
+    const panel = await page.evaluate(() => ({ head: document.querySelector('#champion-title')?.textContent ?? '', lead: document.querySelector('#champion-lead')?.textContent ?? '',
+      vet: document.querySelector('#belt-veteran')?.textContent ?? '', pro: document.querySelector('#belt-prospect')?.textContent ?? '',
+      first: document.querySelector('#champion-list li')?.textContent ?? '', cands: document.querySelectorAll('#champion-list li').length }));
+    await page.click('#tab-week');
+    // To April's Saturday (week 17).
+    for (let k = 0; k < 4 && Number(await page.textContent('.ticker b')) < 17; k++) {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => (os.find((o) => /^Week 17\b/.test(o.textContent)) ?? os.at(-1)).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    }
+    const april = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', mast: document.querySelector('#mast-belt')?.textContent ?? '' }));
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#champion-list');
+    const pairBtn = await page.$('#champion-list li:has-text("The veteran and the prospect") button[id^="book-title-"]');
+    const booked = pairBtn ? await pairBtn.getAttribute('id') : null;
+    // The prospect's strategy: he takes the vacant belt from the veteran, clean, on top of April's card.
+    const proName0 = (start.pro.match(/^(.+) is the newcomer/) ?? [])[1] ?? '?';
+    let picked = '';
+    if (pairBtn) {
+      await pairBtn.click();
+      await page.waitForSelector('#big-card.builder #step-winner', { timeout: 30000 });
+      const winId = await page.$$eval('#step-winner [id^="winner-"]', (bs, nm) => (bs.find((b) => b.textContent.trim().startsWith(nm)) ?? bs[0]).id, proName0);
+      picked = (await page.textContent(`#${winId}`)) ?? '';
+      await page.click(`#${winId}`);
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      await page.click('#finish-clean');
+      await page.click('#step-minutes .step-opt:has(.booker-call)');
+      await callFeud(page);
+      await page.click('#lock-bout');
+      await page.click('#complete-card');
+      await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    }
+    await runCards(page);
+    let holder = '';
+    for (let k = 0; k < 40 && !(await page.$('.verdict')); k++) {
+      if (await page.isVisible('dialog[open], [role="dialog"]').catch(() => false)) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); continue; }
+      if (!holder && Number(await page.textContent('.ticker b').catch(() => '0')) >= 18) {
+        await page.click('#tab-feuds');
+        holder = (await page.textContent('#champion-title').catch(() => '')) ?? '';
+        await page.click('#tab-week');
+      }
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      else if (await page.$('#play-ahead summary')) {
+        await page.click('#play-ahead summary');
+        await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+        await page.click('#play-go');
+      } else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+      else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+      else if (await page.$('#run-week')) await page.click('#run-week');
+      await page.waitForSelector('.verdict, #results-continue, #play-ahead summary, #confirm-owner, #run-booker, #approve-run, #run-week, dialog[open], [role="dialog"]', { timeout: 180000 });
+    }
+    await page.waitForSelector('.verdict', { timeout: 60000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
+      house: document.querySelector('#end-house')?.textContent ?? '', star: document.querySelector('#end-star')?.textContent ?? '', champ: document.querySelector('#end-champion')?.textContent ?? '' }));
+    await ctx.close();
+    const vetName = (start.vet.match(/^(.+) is the veteran/) ?? [])[1] ?? '?', proName = (start.pro.match(/^(.+) is the newcomer/) ?? [])[1] ?? '?';
+    check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /Star Power 500/.test(ng.victory[2])
+      && /^.+ has gone to the .+ office, and the Heavyweight Championship is vacant\./.test(start.belt) && /\(\$1\.50, \$1\.25, \$1\.00\)/.test(start.belt) && /slipped from \$6,000 to \$5,000 to \$4,000/.test(start.belt)
+      && /is the veteran who does business, Star Power \d+/.test(start.vet) && /is the newcomer worth building, Star Power \d+/.test(start.pro)
+      && start.goals.length === 3 && /Crown a new champion/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /Star Power 500/.test(start.goals[2]) && /^To April's Saturday4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
+      && panel.head === 'The Heavyweight Championship is vacant' && /took it to the .+ office\. It's won in the main event of a big show: week 17's or week 21's\./.test(panel.lead)
+      && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power/.test(panel.pro)
+      && panel.cands >= 3
+      && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
+      && holder === `${proName} holds the Heavyweight Championship`
+      && /^(A champion the crowd paid to see|The belt is still vacant|A champion, but the slide went on|The slide went on|A champion, not yet a star)$/.test(end.heading)
+      && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
+      && /^May's Saturday\$[\d,]+[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power(\d+against 500|no champion)$/.test(end.star)
+      && errors.length === 0,
+      `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men in the Feuds tab, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, holder, end, errors })})`);
   }
 
   await browser.close();

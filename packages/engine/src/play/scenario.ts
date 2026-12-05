@@ -17,7 +17,8 @@ import { generateProspect } from '../sim/talent';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
 import type { Attraction } from '../sim/attraction';
 import { channelSix, OFFER, openTelevision } from '../sim/tv';
-import { withStyle, type StyleChoice } from '../ai/style';
+import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
+import { newTitle } from '../sim/title';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -47,6 +48,14 @@ export interface ScenarioState {
   readonly specialist?: string;
   /** Road's touring giant, the Special Attraction (opening 3), by id. */
   readonly attraction?: string;
+  /** The Vacant Belt (D177): the champion who jumped, the reliable veteran and the prospect worth building, by id. */
+  readonly departed?: string;
+  /** The Vacant Belt: the office he jumped to, as the page names it ("the Lakeshore office"). */
+  readonly departedTo?: string;
+  readonly veteran?: string;
+  readonly prospect?: string;
+  /** The Vacant Belt: the AI's big Saturdays with the belt before the takeover, its ticket price and gate each (cents). */
+  readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number }[];
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -209,7 +218,7 @@ export function squareDeals(world: World, endWeek: number, star?: string): World
 }
 
 export interface GoalResult {
-  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed';
+  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed' | 'gate' | 'star';
   readonly label: string;
   readonly met: boolean;
   readonly detail: string;
@@ -386,6 +395,160 @@ export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWe
         : `${stars === null ? 'unrated' : `${stars}★`}, ${show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round(100 * share)}%)` : 'the show did not run'}`,
     },
     { id: 'cash', label: 'More cash than at the takeover', met: !folded && cash > scenario.startCash, detail: `$${Math.round(cash / 100).toLocaleString('en-US')} vs $${Math.round(scenario.startCash / 100).toLocaleString('en-US')}` },
+  ];
+  return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
+}
+
+/**
+ * "The Vacant Belt" (D177, docs/STYLE-PLAN.md step 5b, BACKLOG 37's hand-built scenario): Harbor City in spring. The
+ * territory has had a belt since its first Saturday, and the AI has run it; at the end of March its champion jumps to
+ * another office and the title is vacant. The Saturday gate has slipped three shows running (the office kept cutting
+ * the price to keep the hall full). The player takes over in week 14 with a reliable veteran, a prospect worth
+ * building and the booking philosophy chosen at New Game, and has eight weeks and two Saturdays (April's and May's) to
+ * crown a champion who draws.
+ *
+ * Goals, judged once May's Saturday (week 21) has run:
+ * - a champion holds the belt;
+ * - May's Saturday grosses at least `houseGate`;
+ * - the champion's Star Power is at least `starPower`.
+ */
+export const VACANT_BELT = {
+  id: 'vacant-belt',
+  title: 'The Vacant Belt',
+  startWeek: 14,
+  /** The last Saturday the AI books with the old champion (March's) and the week he leaves at the start of. */
+  lastReignWeek: 12,
+  aprilWeek: 17,
+  endWeek: 21,
+  /** The bars (calibrated by `sim belt`, D177). */
+  houseGate: cents(700_000),
+  starPower: 500,
+  /** The prospect's career so far: a newcomer by the roster philosophy's measure (under NEWCOMER_MATCHES). */
+  prospectMatches: 120,
+} as const;
+
+/** The roster's best veteran by Star Power, never the champion who is leaving. */
+function beltVeteran(world: World, leaving: string | null): string | undefined {
+  const promo = world.promotion!;
+  const pool = promo.roster.filter((id) => id !== leaving && world.wrestlers[id]!.status === 'active' && world.wrestlers[id]!.careerMatches >= VETERAN_MATCHES);
+  return [...pool].sort((a, b) => world.wrestlers[b]!.starPower - world.wrestlers[a]!.starPower || (a < b ? -1 : 1))[0];
+}
+
+/**
+ * The Vacant Belt's prospect (D177): a new man from outside, made on his own keyed stream so nothing else in the run
+ * moves. A babyface with the Look of a coming star (A−) and room to grow in the ring, a newcomer's short career, and the
+ * Star Power of the roster's fourth best: noticed already, worth building, not yet the draw a champion has to be.
+ */
+export function authorBeltProspect(world: World): { world: World; id: string } {
+  const promo = world.promotion!;
+  const r = new RngStream(seedIndexedStream(world.identity.seed, 'belt_prospect', 0));
+  const id = characterId(world.nextCharacterSeq);
+  const names = new Set([...Object.values(world.characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
+  const name = drawName(r, names);
+  const p = generateProspect({ id, name, source: 'other', week: world.week }, r);
+  const billed = new Set([...Object.values(world.wrestlers).map((x) => x.ringName ?? x.name), ...world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name)]);
+  const ringName = billedName(r, world.identity.seed, name, 'face', billed).display;
+  const sp = promo.roster.filter((x) => world.wrestlers[x]!.status === 'active').map((x) => world.wrestlers[x]!.starPower).sort((a, b) => b - a);
+  const starPower = sp[3] ?? sp.at(-1) ?? 0;
+  const made = makeSpecialist({ ...p.wrestler, alignment: 'face', ringName }, 'persona', SPECIALIST.A_MINUS);
+  const ring = made.grades.physicality;
+  const w = Object.freeze({
+    ...made,
+    grades: Object.freeze({ ...made.grades, physicality: Object.freeze({ ...ring, ceiling: Math.max(ring.ceiling, 80) }) }),
+    status: 'active' as const,
+    starPower,
+    careerMatches: VACANT_BELT.prospectMatches,
+    lifetimeAppearances: VACANT_BELT.prospectMatches,
+    ...(world.economy ? { deal: dealFor(world.identity.seed, { id, starPower }, p.character, marketOf(world, payrollOf(world.economy)), world.week, VACANT_BELT.endWeek + 1, 1, payrollOf(world.economy)) } : {}),
+  });
+  const characters = Object.freeze({ ...world.characters, [id]: Object.freeze(p.character) });
+  const wrestlers = Object.freeze({ ...world.wrestlers, [id]: w });
+  const promotion = Object.freeze({ ...promo, roster: Object.freeze([...promo.roster, id].sort()) });
+  const rels = ensureRelationships(new Map(world.relationships.map((x) => [x.key, x] as const)), employees(promotion), characters, wrestlers, world.week, r, new Set([id]));
+  return {
+    id,
+    world: Object.freeze({ ...world, characters, wrestlers, promotion, relationships: Object.freeze([...rels.values()].sort(byKey)), nextCharacterSeq: world.nextCharacterSeq + 1 }),
+  };
+}
+
+/**
+ * Generates the territory with a belt from its first week, plays it on the AI through March's Saturday, has the
+ * champion jump to an outside office (he leaves at the start of week 13, and the title is vacated), plays week 13 on
+ * the AI, then authors the prospect, makes the veteran reliable, squares the contracts and applies the style.
+ */
+export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice } = {}): { world: World; scenario: ScenarioState } {
+  const x = VACANT_BELT;
+  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
+  // The AI's big Saturdays with the belt, for the takeover letter: what it charged and what it took.
+  const slip: { week: number; price: Cents; gate: Cents; attendance: number }[] = [];
+  const run = (to: number) => {
+    while (world.week < to && world.status === 'running') {
+      const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
+      world = r.world;
+      const show = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+      const night = show ? r.events.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
+      if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number });
+    }
+  };
+  run(x.lastReignWeek);
+  if (world.status !== 'running' || !world.promotion) throw new Error(`startVacantBelt: seed ${identity.seed} folded before week ${x.startWeek}`);
+  // The champion: the AI's, or (if no title match ever had a winner) the roster's biggest star, given the reign.
+  let promo = world.promotion;
+  let champ = promo.title!.holder;
+  if (!champ) {
+    champ = [...promo.roster].filter((id) => world.wrestlers[id]!.status === 'active').sort((a, b) => world.wrestlers[b]!.starPower - world.wrestlers[a]!.starPower || (a < b ? -1 : 1))[0]!;
+    const t = promo.title!;
+    promo = Object.freeze({ ...promo, title: Object.freeze({ ...t, holder: champ, lineage: Object.freeze([...t.lineage, Object.freeze({ holder: champ, won: x.lastReignWeek, day: 'Sat' as const, townId: world.towns[0]!.id, from: null, finish: 'clean' as const, starsRaw: null, defenses: 0 })]) }) });
+  }
+  // He jumps to an outside office (D157's jump): he leaves at the start of week 13, and the tick vacates the title.
+  const ch = world.wrestlers[champ]!;
+  const contacts = [...world.contacts].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const office = contacts.find((k) => k.ties.some((t) => t.wrestlerId === champ)) ?? contacts[identity.seed % Math.max(1, contacts.length)];
+  const leaving = Object.freeze({ ...ch, pendingDeparture: true, leaving: 'jumped' as const, ...(office ? { jumpedTo: office.id } : {}) });
+  world = Object.freeze({ ...world, promotion: promo, wrestlers: Object.freeze({ ...world.wrestlers, [champ]: leaving }) });
+  run(x.startWeek - 1);
+  if (world.status !== 'running' || !world.promotion) throw new Error(`startVacantBelt: seed ${identity.seed} folded before week ${x.startWeek}`);
+  if (world.promotion.title?.holder !== null) throw new Error('startVacantBelt: the title is not vacant at the takeover');
+  // The veteran: the roster's best, reliable (his Do Business at least the reliable band's edge).
+  const veteran = beltVeteran(world, champ);
+  if (veteran) {
+    const v = world.wrestlers[veteran]!;
+    world = Object.freeze({ ...world, wrestlers: Object.freeze({ ...world.wrestlers, [veteran]: Object.freeze({ ...v, doBusiness: Math.max(v.doBusiness, c.RELIABILITY_BAND_HIGH) }) }) });
+  }
+  const prospect = authorBeltProspect(world);
+  world = prospect.world;
+  if (world.economy) world = squareDeals(world, x.endWeek);
+  world = withStyle(world, opts.style);
+  if (world.wrestlers[prospect.id]!.careerMatches >= NEWCOMER_MATCHES) throw new Error('startVacantBelt: the prospect is not a newcomer');
+  return {
+    world,
+    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, departed: champ, ...(office ? { departedTo: office.office } : {}), ...(veteran ? { veteran } : {}), prospect: prospect.id, slip: Object.freeze(slip.filter((n) => n.week <= x.lastReignWeek).map((n) => Object.freeze(n))) },
+  };
+}
+
+/**
+ * The Vacant Belt's verdict (D177) from May's Saturday's events and the world after it: a champion holds the belt, the
+ * show grossed `houseGate`, and the champion's Star Power is at least `starPower`. A fold is a loss.
+ */
+export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const x = VACANT_BELT;
+  const folded = world.status === 'folded' || !world.promotion;
+  const finished = folded || world.week >= scenario.endWeek;
+  const title = world.promotion?.title;
+  const holder = title?.holder ?? null;
+  const reign = holder ? title!.lineage.at(-1) : undefined;
+  const name = (id: string) => world.wrestlers[id]?.ringName ?? world.wrestlers[id]?.name ?? id;
+  const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+  const settled = show ? lastWeekEvents.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
+  const gate = (settled?.payload.gate as number | undefined) ?? 0;
+  const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
+  const sp = holder ? world.wrestlers[holder]?.starPower ?? 0 : 0;
+  const money = (v: number) => `$${Math.round(v / 100).toLocaleString('en-US')}`;
+  const goals: GoalResult[] = [
+    { id: 'crowned', label: `Crown a new champion`, met: !folded && !!holder, detail: holder ? `${name(holder)} won it in week ${calendarWeek(reign!.won).weekOfYear}` : `the ${title?.name ?? 'title'} is still vacant` },
+    { id: 'gate', label: `May's Saturday grosses ${money(x.houseGate)} or more`, met: !!show && gate >= x.houseGate, detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run' },
+    { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${Math.round(sp)}` : 'no champion' },
   ];
   return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
 }
