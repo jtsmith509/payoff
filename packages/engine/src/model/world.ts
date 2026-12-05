@@ -86,10 +86,20 @@ export interface World {
    * in every world started without it (scenarios, older sandbox runs), which keeps their hashes and their play.
    */
   readonly tvMarket?: TvMarket;
+  /**
+   * The style rules (D158, docs/STYLE-PLAN.md): absent is the legacy booker, which keeps every older world's hashes;
+   * version 1 lets the promotion's booking philosophy (`Promotion.featureStyle`) decide the booker's close calls.
+   */
+  readonly style?: StyleRules;
 }
 
 /** A world's economy version (D156). */
 export interface Economy {
+  readonly version: 1;
+}
+
+/** The style rules' version (D158). */
+export interface StyleRules {
   readonly version: 1;
 }
 

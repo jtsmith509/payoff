@@ -4,7 +4,7 @@ import { calendarWeek } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
 import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
-import { divisionOf, type Alignment, type BookerGrades, type Division, type Meeting, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
+import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
 import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
@@ -83,6 +83,11 @@ export interface BookerView {
   /** Wrestler pairs among the roster, by pair key. */
   readonly pairs: ReadonlyMap<string, BookerPair>;
   readonly booker: BookerGrades;
+  /**
+   * The promotion's booking philosophy under the style rules (D158): the close calls it decides. Absent is Balanced (and
+   * every world without the style rules), which books exactly as before.
+   */
+  readonly style?: Exclude<FeatureStyle, 'balanced'>;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
   readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[]; /** Its advertised crowning week (D168): not on the line before it. */ readonly crowning?: number };
 }
@@ -194,5 +199,12 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}) });
   }
-  return { calendar: cal, roster, pairs, booker: g };
+  const style = styleOf(world);
+  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}) };
+}
+
+/** The booking philosophy the booker follows in `world` (D158): only under the style rules, and never Balanced. */
+export function styleOf(world: Pick<World, 'style' | 'promotion'>): Exclude<FeatureStyle, 'balanced'> | undefined {
+  const s = world.style ? world.promotion?.featureStyle : undefined;
+  return s && s !== 'balanced' ? s : undefined;
 }

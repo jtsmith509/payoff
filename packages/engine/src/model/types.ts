@@ -215,6 +215,13 @@ export interface Dials {
   readonly promotion: DialLevel;
 }
 
+/**
+ * What the promotion features (D158, docs/STYLE-PLAN.md): each style decides one kind of close call. Ring-first, the
+ * featured bout by the match the pair should have; Feud-first, a running feud over a standalone match, and one more
+ * week for a proven feud; Attraction-led, the big card's advertised bout by Star Power and Look; Balanced, nothing.
+ */
+export type FeatureStyle = 'ring' | 'feud' | 'attraction' | 'balanced';
+
 export interface Promotion {
   readonly id: string;
   readonly name: string;
@@ -225,6 +232,8 @@ export interface Promotion {
   readonly dials: Dials;
   /** Ticket price in cents (floor and step: spec §12). */
   readonly ticketPrice: Cents;
+  /** The booking philosophy (D158): read only under the style rules (`World.style`); absent is Balanced. */
+  readonly featureStyle?: FeatureStyle;
   /** Organization Prestige, a standing rating ≥ 0 (spec §6.7; updated from step 7). */
   readonly prestige: number;
   /** Roster-wide refusal precedent from story angles (spec §4.12–4.13), added to every wrestler's p_i; decays 50%/year. */
@@ -369,6 +378,8 @@ export interface WeekCards {
   readonly loop: Card;
   /** Present in big-show weeks: the big show or, in December, the tentpole. */
   readonly big?: Card;
+  /** The booker's one line for each card where his booking philosophy changed something (D158). Never stored. */
+  readonly notes?: { readonly loop?: string; readonly big?: string };
 }
 
 /** One wrestler's choice in each of the four phases (opening, heat, comeback, finish): true = cooperate. */

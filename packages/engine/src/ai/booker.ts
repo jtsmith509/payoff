@@ -12,6 +12,7 @@ import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 import { boutIdeas, protectedStarsOf } from './judgment';
+import { FEUD_SPEAKER_MARGIN, feudRunsOn, promoSpeaker, styleNote, styledOrder } from './style';
 
 /**
  * The M1a greedy booker (spec §7.2), a pure function of its view (brief §3.9).
@@ -134,17 +135,28 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
 
   // 3. Order: best last (main event).
   const score = (p: (typeof pairs)[number]) => val(p.a, p.b) * heatOf(p.a, p.b) * (p.program ? 1.5 : 1);
-  const order = [...pairs].sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
-  const n = order.length;
-  // A Special Attraction's date is advertised (D164 step 5): his bout goes no lower than third from the top.
-  const featured = order.findIndex((p) => byId.get(p.a)!.attraction || byId.get(p.b)!.attraction);
-  if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
+  const base = [...pairs].sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
+  const n = base.length;
+  /**
+   * A card's running order: the philosophy's featured bouts (D158; Balanced keeps the order as it is), then a Special
+   * Attraction's date advertised (D164 step 5): his bout goes no lower than third from the top.
+   */
+  const orderFor = (kind: CardKind) => {
+    const { order, decided } = styledOrder(view, base, score, kind);
+    const featured = order.findIndex((p) => byId.get(p.a)!.attraction || byId.get(p.b)!.attraction);
+    if (featured >= 0 && featured < n - 3) order.splice(n - 3, 0, ...order.splice(featured, 1));
+    return { order, decided };
+  };
+  // Feud-first's feuds run on past a due blowoff this week (D158), named in the booker's line.
+  const extended = programs.filter((p) => p.runsOn).map((p) => [p.a, p.b] as const);
 
   // Protected stars: the top three by Star Power (public).
   const protectedStars = protectedStarsOf(view);
 
-  const book = (kind: CardKind): Card => {
+  const book = (kind: CardKind): { card: Card; note: string | null } => {
     const id = `C${cal.week}-${kind === 'loop' ? 'L' : 'B'}`;
+    const { order, decided } = orderFor(kind);
+    const speakers: Array<readonly [string, string]> = [];
     // Each bout's job, winner, finish and length: the booker's judgment (D165), shared with the booking assistant.
     const matches: MatchBooking[] = order.map((p, k) => {
       const blowoff = kind !== 'loop' && p.blowoff;
@@ -152,13 +164,13 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     const segments: SegmentBooking[] = kind === 'loop'
-      ? order.filter((p) => p.program && !p.blowoff).map((p, k) => {
+      ? base.filter((p) => p.program && !p.blowoff).map((p, k) => {
           const x = byId.get(p.a)!, y = byId.get(p.b)!;
           // The better talker by the booker's read takes the microphone, even a face (D164); when they're close, the heel
-          // does, and between two of a side the one with the better Talk.
-          const talk = x.est.storytelling - y.est.storytelling;
-          const [talker, target] = Math.abs(talk) >= SPEAKER_MARGIN ? (talk > 0 ? [x, y] : [y, x])
-            : x.alignment === 'heel' && y.alignment !== 'heel' ? [x, y] : y.alignment === 'heel' && x.alignment !== 'heel' ? [y, x] : talk >= 0 ? [x, y] : [y, x];
+          // does, and between two of a side the one with the better Talk. Feud-first decides on a smaller margin (D158).
+          const usual = promoSpeaker(x, y, SPEAKER_MARGIN);
+          const [talker, target] = view.style === 'feud' ? promoSpeaker(x, y, FEUD_SPEAKER_MARGIN) : usual;
+          if (talker.id !== usual[0].id) speakers.push([talker.id, target.id]);
           return { id: `${id}-S${k + 1}`, wrestlerId: talker.id, targetId: target.id };
         })
       : [];
@@ -171,19 +183,22 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       if (k >= 0) matches[k] = { ...matches[k]!, title: titleId, ...(holder === null ? { finish: crowningFinish(matches[k]!.finish) } : {}) };
     }
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
-    return kind === 'tentpole' ? { ...card, ...concentrate(order, n) } : card;
+    // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
+    const note = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers });
+    return { card: kind === 'tentpole' ? { ...card, ...concentrate(n) } : card, note };
   };
 
   // 6. Tentpole concentration: the main event and the semi-final split everything 50/50 [override O98].
-  function concentrate(_o: typeof order, count: number): { allocation?: AllocationShare[] } {
+  function concentrate(count: number): { allocation?: AllocationShare[] } {
     const share = new Array<number>(count).fill(0);
     if (count >= 2) { share[count - 1] = 0.5; share[count - 2] = 0.5; } else if (count === 1) share[0] = 1;
     return { allocation: share.map((x) => ({ focus: x, production: x, hype: x })) };
   }
 
   const loop = book('loop');
-  if (!cal.isBigShowWeek) return { loop };
-  return { loop, big: book(cal.isTentpole ? 'tentpole' : 'big') };
+  const big = cal.isBigShowWeek ? book(cal.isTentpole ? 'tentpole' : 'big') : null;
+  const notes = { ...(loop.note ? { loop: loop.note } : {}), ...(big?.note ? { big: big.note } : {}) };
+  return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}) };
 }
 
 /**
@@ -230,7 +245,7 @@ export function heldAttractions(view: BookerView): Set<string> {
  * the tentpole ≤ MAX_RUN); every other feud due a blowoff gets it on schedule. Saved feuds keep their promos. Draws
  * nothing: the same view always gives the same programs.
  */
-export function runningPrograms(view: BookerView, c: Constants): Array<{ a: string; b: string; weeks: number; blowoff: boolean }> {
+export function runningPrograms(view: BookerView, c: Constants): Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> {
   const cal = view.calendar;
   const division = new Map(view.roster.map((r) => [r.id, r.division] as const));
   const used = new Set<string>();
@@ -239,7 +254,7 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
     .filter((p) => p.program && division.has(p.a) && division.has(p.b) && sameDivision(division.get(p.a), division.get(p.b)))
     .filter((p) => p.program!.weeks < c.MAX_RUN || (cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS))
     .sort((p, q) => q.estHeat - p.estHeat || (p.a < q.a ? -1 : p.a > q.a ? 1 : p.b < q.b ? -1 : 1));
-  const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean }> = [];
+  const programs: Array<{ a: string; b: string; weeks: number; blowoff: boolean; runsOn?: true }> = [];
   const building = cal.isBigShowWeek && !cal.isTentpole && cal.month > 12 - c.TENTPOLE_BUILD_MONTHS - 1 && cal.month < 12;
   const toTentpole = building ? weeksToTentpole(cal.week) : 0;
   let saved = 0;
@@ -249,7 +264,9 @@ export function runningPrograms(view: BookerView, c: Constants): Array<{ a: stri
     const due = cal.isBigShowWeek && p.program!.weeks >= c.BLOWOFF_MIN_WEEKS;
     const save = due && building && saved < c.TENTPOLE_SAVED_FEUDS && p.program!.weeks + toTentpole <= c.MAX_RUN;
     if (save) saved++;
-    programs.push({ a: p.a, b: p.b, weeks: p.program!.weeks, blowoff: due && !save });
+    // Feud-first (D158): a proven feud runs on to the next big show instead of blowing off, while it stays fresh.
+    const runsOn = due && !save && feudRunsOn(view, p, c);
+    programs.push({ a: p.a, b: p.b, weeks: p.program!.weeks, blowoff: due && !save && !runsOn, ...(runsOn ? { runsOn: true as const } : {}) });
     used.add(p.a).add(p.b);
   }
   return programs;

@@ -5,6 +5,7 @@ import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
 import { boutIdeas } from './judgment';
+import { closeCall, featuredSlots } from './style';
 import type { BookerView } from './view';
 
 /**
@@ -96,11 +97,17 @@ const validMinutes = (m: number | undefined) => m !== undefined && Number.isInte
 const isOwnerMinutes = (s: BoutPlan) => s.locked === true || s.minutesBy === 'owner';
 
 /** The booker's choice of pairing from the free wrestlers: his programs first, then his best match by estimated value. */
-function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants): readonly [string, string] | null {
+function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants, featured = false): readonly [string, string] | null {
   const view = card.view;
   const roster = view.roster.filter((r) => free.has(r.id) || r.id === anchor).sort((a, b) => (a.id < b.id ? -1 : 1));
   if (roster.length < 2) return null;
   const programs = runningPrograms(view, c).filter((p) => (free.has(p.a) || p.a === anchor) && (free.has(p.b) || p.b === anchor));
+  // A featured slot under a philosophy (D158): its close call among every bout he could make here, on the stock booker's
+  // ordering score (value × heat, a running feud × 1.5), as the booker's whole-card proposal decides it.
+  if (featured && !anchor && view.style) {
+    const pick = styledPick(card, roster, programs, c);
+    if (pick) return pick;
+  }
   const withAnchor = anchor ? programs.filter((p) => p.a === anchor || p.b === anchor) : programs;
   if (withAnchor.length) return [withAnchor[0]!.a, withAnchor[0]!.b];
   const heat = (a: string, b: string) => view.pairs.get(pairKey(a, b))?.estHeat ?? 1;
@@ -117,6 +124,24 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
     if (best) break;
   }
   return best ? [best[0], best[1]] : null;
+}
+
+/** The philosophy's choice for a featured slot from the free wrestlers (D158), or null to keep the usual choice. */
+function styledPick(card: AssistCard, roster: readonly BookerView['roster'][number][], programs: ReadonlyArray<{ a: string; b: string }>, c: Constants): readonly [string, string] | null {
+  const view = card.view;
+  const heat = (a: string, b: string) => view.pairs.get(pairKey(a, b))?.estHeat ?? 1;
+  const feud = new Set(programs.map((p) => pairKey(p.a, p.b)));
+  const items: Array<{ a: string; b: string; program: boolean; s: number }> = [];
+  for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
+    const x = roster[i]!, y = roster[j]!;
+    if (!sameDivision(x.division, y.division)) continue;
+    const program = feud.has(pairKey(x.id, y.id));
+    // A standalone match across the alignments, or a running feud, as the stock booker fills his card.
+    if (!program && x.alignment === y.alignment) continue;
+    items.push({ a: x.id, b: y.id, program, s: matchValue(x, y, heat(x.id, y.id), c) * heat(x.id, y.id) * (program ? 1.5 : 1) });
+  }
+  const pick = closeCall(view, items, (p) => p.s);
+  return pick ? [pick.a, pick.b] : null;
 }
 
 /**
@@ -182,7 +207,7 @@ export function ringMinutes(card: AssistCard, c: Constants, promos: number): num
 export function suggestBout(card: AssistCard, slots: readonly (BoutPlan | null)[], index: number, c: Constants): BoutPlan | null {
   const given = slots[index] ?? {};
   const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(slots, index).has(id)));
-  const pair = given.wrestlers ?? pickPair(card, free, given.one, c);
+  const pair = given.wrestlers ?? pickPair(card, free, given.one, c, index < featuredSlots(card.view.style, card.kind));
   if (!pair) return null;
   const d = details(card, pair, index, slots.length, { ...given, one: undefined }, autoBlowoffs(card, slots.map((s, k) => (k === index ? null : s)), c), c);
   if (d.minutesBy === 'owner') return { ...d, one: undefined };
@@ -275,7 +300,7 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
       const s = work[k];
       if (s?.locked || s?.wrestlers) continue;
       const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(work, k).has(id) && !avoid.has(id)));
-      const pair = pickPair(card, free, s?.one, c);
+      const pair = pickPair(card, free, s?.one, c, k < featuredSlots(card.view.style, card.kind));
       work[k] = pair ? { ...(s ?? {}), one: undefined, wrestlers: pair } : null;
     }
     const filled = work.map((s, k) => ({ s, k })).filter((x): x is { s: BoutPlan; k: number } => x.s !== null);

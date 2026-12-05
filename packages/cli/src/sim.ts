@@ -20,6 +20,7 @@ import { parseChoice, runIncident, type Decide } from './incident';
 import { runHarness } from './harness';
 import { runDraftHarness } from './draft-harness';
 import { runPayHarness } from './pay-harness';
+import { runStyleHarness } from './style-harness';
 import { runTvHarness } from './tv-harness';
 import { runDtHarness } from './deals-tv-harness';
 import { runChampionHarness } from './champion-harness';
@@ -140,6 +141,13 @@ function main(argv: readonly string[]): number | Promise<number> {
     const rest = args_(argv);
     const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-40');
     const { report, passed } = runPayHarness(seeds, Number(arg(rest, 'years') ?? 5), arg(rest, 'out') ?? 'out/pay');
+    console.log(report);
+    return passed ? 0 : 1;
+  }
+  if (cmd === 'style') {
+    const rest = args_(argv);
+    const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-40');
+    const { report, passed } = runStyleHarness(seeds, Number(arg(rest, 'years') ?? 2), arg(rest, 'out') ?? 'out/style', c);
     console.log(report);
     return passed ? 0 : 1;
   }
