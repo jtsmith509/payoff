@@ -7,7 +7,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, NEWCOMER_MATCHES, PREMISE_OPEN, PREMISE_ROUTE, PREMISE_STALL, RULESET_VERSION, STANDARD_SCENARIO, VETERAN_MATCHES,
   billedWeight, bookerPremise, generateWorld, heatWeek, openPremise, pairKey, premiseFactor, premiseIdea, premisePaidOff, premiseProblems, premiseWeek,
-  readPremise, startRoadToDecember, tick, withPremises, withStyle, wrestlerProfile,
+  keptPremises, readPremise, startRoadToDecember, stepWeek, takeProposal, tick, withPremises, withStyle, wrestlerProfile,
+  type WeekAnswers,
   type PairWeek, type PremiseSubject, type ProgramPremise, type Relationship, type SimEvent, type SimHooks, type World,
 } from '../src/index';
 
@@ -202,6 +203,32 @@ describe('the AI office under the premise rules', () => {
     const a = play(mid, 10), b = play(reloaded, 10);
     expect(JSON.stringify(b.events)).toBe(JSON.stringify(a.events));
     expect(JSON.stringify(b.world.relationships)).toBe(JSON.stringify(a.world.relationships));
+  });
+
+  it("the owner's cards drop a premise whose pairing they no longer book, and keep the rest", () => {
+    const w = withPremises(start);
+    let answers: WeekAnswers = {};
+    let cardsSeen = false;
+    for (let k = 0; k < 20; k++) {
+      const s = stepWeek(w, c, answers);
+      if (s.kind === 'done') break;
+      expect(s.kind).toBe('decision');
+      if (s.kind !== 'decision') break;
+      answers = takeProposal(answers, s.decision);
+      if (s.decision.kind === 'cards') {
+        cardsSeen = true;
+        const cards = answers.cards!;
+        const [x, y] = cards.loop.matches[0]!.wrestlers;
+        const stray = [...cards.loop.matches.flatMap((m) => m.wrestlers)].find((id) => id !== x && id !== y)!;
+        const kept = { a: x, b: y, kind: 'lastWord' as const }, gone = { a: x, b: stray, kind: 'size' as const };
+        const withBoth = { ...cards, premises: [kept, gone] };
+        expect(keptPremises(withBoth).premises).toEqual([kept]);
+        expect(keptPremises({ ...cards, premises: [gone] }).premises).toBeUndefined();
+        answers = { ...answers, cards: { ...cards, premises: [gone] } };
+      }
+    }
+    expect(cardsSeen).toBe(true);
+    expect(stepWeek(w, c, answers).kind).toBe('done');
   });
 
   it('a scenario start takes the rules only when asked', () => {

@@ -1,4 +1,4 @@
-import type { Character, FinishType, Relationship, WrestlerState } from '../model/types';
+import type { Character, FinishType, Relationship, WeekCards, WrestlerState } from '../model/types';
 import type { World } from '../model/world';
 import { billedWeight, sizeLabel } from '../gen/profile';
 import { VETERAN_MATCHES, NEWCOMER_MATCHES } from '../ai/style';
@@ -239,6 +239,23 @@ export function premiseProblems(
     seen.add(key);
   }
   return out;
+}
+
+/**
+ * The cards with only the premises they still carry (D178): a premise follows its pair, so when the owner's cards no
+ * longer book that pair against each other, or book them for their blowoff, the premise falls away with the pairing.
+ * The page applies this to the owner's cards (`stepWeek`); the tick still refuses such a premise from anyone else.
+ */
+export function keptPremises(cards: WeekCards): WeekCards {
+  if (!cards.premises?.length) return cards;
+  const matches = [...cards.loop.matches, ...(cards.big?.matches ?? [])];
+  const keyOf = (x: string, y: string) => (x < y ? `${x}&${y}` : `${y}&${x}`);
+  const booked = new Set(matches.map((m) => keyOf(m.wrestlers[0], m.wrestlers[1])));
+  const blowoffs = new Set(matches.filter((m) => m.blowoff).map((m) => keyOf(m.wrestlers[0], m.wrestlers[1])));
+  const premises = cards.premises.filter((p) => booked.has(keyOf(p.a, p.b)) && !blowoffs.has(keyOf(p.a, p.b)));
+  if (premises.length === cards.premises.length) return cards;
+  const { premises: _gone, ...rest } = cards;
+  return premises.length ? { ...rest, premises } : rest;
 }
 
 /** The premises' titles, as the booker and the paper say them. */

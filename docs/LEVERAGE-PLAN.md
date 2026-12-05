@@ -129,7 +129,7 @@ A new engine minor version. `program.premise` is optional, so older worlds have 
 ### Releases
 
 - **1a, the engine (0.39.0):** the premise rules, the fit tests, the weekly effect, the cards decision's premises, the booker's pick and his route, and `sim premise`. The page shows a premise only as a line in the Feuds tab.
-- **1b, the page:** the Premise step in Book a Feud, Pairs for a premise, the bout-step marks, the paper, posters and record book, and the browser check. Also: the booking assistant and Let the booker finish keep a premise feud on its route, and a card built in the builder keeps the week's premises (in 1a a builder-built card drops them).
+- **1b, the page:** the Premise step in Book a Feud, Pairs for a premise, the bout-step marks, the paper, posters and record book, and the browser check. Also: the booking assistant and Let the booker finish keep a premise feud on its route, and the owner sees, keeps or clears the week's premises (in 1a a premise rides along unseen, and drops when its pairing is rebooked).
 
 ### What 1a built, and where it differs from the above (I243)
 
