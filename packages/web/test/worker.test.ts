@@ -94,6 +94,17 @@ describe('the beta API', () => {
     expect(testers.find((t) => t.id === ANA.sub)).toMatchObject({ cohort: 'B', name: 'Ana', progress: [{ assignment: 'c6-w26' }] });
   });
 
+  it('gives each tester the open assignments for their cohort, and the owner every one', async () => {
+    const { call } = setup();
+    const ids = async (who: Identity) => ((await call(who, 'GET', '/api/me')).body.assignments as Array<{ id: string }>).map((x) => x.id);
+    const everyone = await ids(ANA);
+    expect(everyone).toContain('c6-w14');
+    expect(everyone).not.toContain('road-easy-1');
+    await call(OWNER, 'POST', '/api/admin/tester', { id: ANA.sub, cohort: 'A', name: null });
+    expect(await ids(ANA)).toContain('road-easy-1');
+    expect((await ids(OWNER)).length).toBeGreaterThanOrEqual((await ids(ANA)).length);
+  });
+
   it('turns away empty, oversized and cross-site reports', async () => {
     const { call } = setup();
     expect((await call(ANA, 'POST', '/api/feedback', { text: '   ' })).status).toBe(400);

@@ -1,0 +1,13 @@
+{
+  "about": "Playtest assignments (D176, BETA-PLAN piece 5). Each is open to the cohorts listed (letters A-Z, or * for every tester); testers get their cohort on the owner page. An assignment opens a prepared position (packages/web/src/positions.ts) or a fresh campaign (a scenario, difficulty and territory), under its own save. 'question' overrides the position's own; 'open': false hides it. Changing a file here is a commit, so every version is kept.",
+  "assignments": [
+    { "id": "c6-w14", "position": "c6-w14", "cohorts": ["*"], "open": true },
+    { "id": "c6-w26", "position": "c6-w26", "cohorts": ["*"], "open": true },
+    {
+      "id": "road-easy-1", "title": "Road to December on Easy, from the start",
+      "campaign": { "scenario": "road-to-december", "difficulty": "easy", "seed": 7 },
+      "question": "Play as far as you like. Where did you first not know what to do next?",
+      "cohorts": ["A"], "open": true
+    }
+  ]
+}
