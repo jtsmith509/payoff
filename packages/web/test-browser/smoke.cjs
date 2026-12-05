@@ -4504,7 +4504,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 4
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 5
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
