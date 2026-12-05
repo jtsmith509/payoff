@@ -55,8 +55,8 @@ export function posterSlogan(s: StyleChoice): string | null {
 export function styleDrawText(k: number, level: 'easy' | 'standard' | 'hard'): string {
   if (level === 'hard') return '';
   const pct = Math.round((k - 1) * 100);
-  if (level === 'easy') return pct === 0 ? ' The office reads it as about the same draw as his usual card.' : ` The office reads it as ${Math.abs(pct)}% ${pct > 0 ? 'more' : 'less'} draw than his usual card.`;
-  return Math.abs(k - 1) < 0.03 ? ' The office reads it as about the same draw as his usual card.' : ` The office reads it as a little ${k > 1 ? 'more' : 'less'} draw than his usual card.`;
+  if (level === 'easy') return pct === 0 ? ' The office reads it as about the same draw as his usual card this week.' : ` The office reads it as ${Math.abs(pct)}% ${pct > 0 ? 'more' : 'less'} draw than his usual card this week.`;
+  return Math.abs(k - 1) < 0.03 ? ' The office reads it as about the same draw as his usual card this week.' : ` The office reads it as a little ${k > 1 ? 'more' : 'less'} draw than his usual card this week.`;
 }
 
 // ---- a crowd's taste (D158, the style plan's step 4) ----------------------------------------------------------------
@@ -79,7 +79,7 @@ export function finishWords(finishes: readonly FinishType[]): string {
   return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
 }
 
-/** A buzz cost as what it takes off the town's next house: exp(−cost). */
+/** A buzz cost as the share it takes off the town's demand through the buzz multiplier: 1 − exp(−cost). */
 const houseOff = (cost: number) => `${(100 * (1 - Math.exp(-cost))).toFixed(1)}%`;
 
 export interface TasteNight {
@@ -103,10 +103,12 @@ export function crowdLine(n: TasteNight, level: 'easy' | 'standard' | 'hard', ni
   const taste = tasteOf(n.smart);
   if (taste === 'ordinary' || !n.finishes.length) return null;
   const what = finishWords(n.finishes), on = `${what} on the ${n.card === 'Loop' ? 'loop' : n.card} card`, take = n.finishes.length === 1 ? 'takes' : 'take';
-  if (level === 'easy') return `${n.town}'s crowd is ${taste === 'smart' ? 'smart' : 'mark-leaning'} (Smart ${Math.round(n.smart)}): ${on} ${take} about ${houseOff(n.cost)} off its next house, against ${houseOff(n.plain)} in an ordinary town.`;
+  // What the finishes alone do to the town's demand (I245): the next card, its popularity and a sellout can all move the
+  // house, so the line says "demand" and "before other changes", never what the house will be.
+  if (level === 'easy') return `${n.town}'s crowd is ${taste === 'smart' ? 'smart' : 'mark-leaning'} (Smart ${Math.round(n.smart)}): ${on} ${take} roughly ${houseOff(n.cost)} off its demand, before other changes, against ${houseOff(n.plain)} in an ordinary town.`;
   if (level === 'standard') {
     if (nightsThere < TASTE_READ_NIGHTS) return null;
-    return `${n.town}'s crowd reads Smart ${letterBand(n.smart)}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
+    return `${taste === 'smart' ? `${n.town} wants a decisive finish` : `${n.town} forgives a screwy finish`}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
   }
   const words = taste === 'mark' ? `${n.town} won't mind a screwy finish on the way to the next one.`
     : n.finishes.includes('dq') ? `${n.town} won't stand for another DQ.`

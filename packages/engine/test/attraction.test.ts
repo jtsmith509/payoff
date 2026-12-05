@@ -197,7 +197,7 @@ describe('Road to December\'s opening 3: the touring giant (D164 step 5)', () =>
           if (s.decision.kind === 'cards' && w.week + 1 === 44) spent44 = s.decision.proposal.loop.matches.some((m) => m.wrestlers.includes(g));
           a = takeProposal(a, s.decision);
         } else if (s.kind === 'done') next = s.result.world;
-        else throw new Error(`week ${w.week + 1}: ${s.kind === 'error' || s.kind === 'invalid' ? s.message : s.kind}`);
+        else throw new Error(`week ${w.week + 1}: ${s.message}`);
       }
       w = next!;
     }

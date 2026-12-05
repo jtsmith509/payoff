@@ -355,6 +355,19 @@ Road to December can't start on territories 975 and 1406, under either pay: in t
 
 Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV Presence and one visible shift in what covered towns pay for; the house split as the owner's decision, with one real outside offer; backstage consequences and Legit in The First Champion; the association and a barnstorming scenario. Planned in `docs/LEVERAGE-PLAN.md`; slice 1 is detailed there and waits on the designer's open questions.
 
+## 52. After the 0.38.0 review (raised 2026-12-05, I245)
+
+The review's findings are fixed in I245. These are its suggestions that change how styled runs play, or that are new features, so each needs its own decision:
+
+- **Develop's second newcomer:** `credibleNewcomer` picks the best-rated newcomer before checking that he has a legal, free opponent; when he can't be used, a bookable second newcomer is skipped that week. Fixing it changes Develop runs, so rerun `sim style` with it.
+- **Feud-first, measured apart:** the style report's Feud-first floor credits nearly any change (1,202 of 1,229 changed sandbox weeks were the promo speaker). Count speaker changes, headline changes and blowoff timing separately, and decide whether Feud-first should sometimes protect a headliner or carry a feud to the better date.
+- **The style harness on the shipping game:** run it with personal deals (New Game's default) and add an explicit Smart 50 arm. For literal neutral parity, route a factor of 1 through the legacy buzz arithmetic and test events, ledger and the normalized world separately.
+- **The booker's line names the change it made:** `styleNote` picks one reason by priority, so an extension can hide a changed main event or speaker. For the assistant and owner edits, put the explanation beside the choice it influenced (a style reason beside Suggest this bout and Booker finishes card), and use the settled finishes after the show.
+- **Attraction-led's trade, beside the headliner:** show "better draw / weaker match outlook" next to the proposed headliner when that is the trade.
+- **The Vacant Belt's price lesson:** teach it outright ($1.75 needs a sellout for $7,000; $2.00 needs 3,500 tickets). The reviewer's policy sweep: the office at its own price won 0%, raising the price 40%, the veteran 48%, crowning the prospect in May at $1.75 45%.
+- **A second circuit with one difference:** smaller regular halls and a scarce large Saturday date, the weekly schedule kept. The owner decides which feud gets the room, how long to build it and what price the gate can stand. Defer per-town loop cards, changing the number or order of shows, the scenario editor, a Mark grade and crowd drift until players can explain Millbrook against Harbor City from the booking screen.
+- **A monthly wrestling magazine (working title *Mat & Arena*):** one cover story and a short Around the Territories spread, delivered to the Inbox and kept in the Books; a public voice (billed results, announced cards, a correspondent's report, dated and attributed), apart from the booker's private read and the office's files. First issue for the Vacant Belt: the departed champion on the cover, a dispatch from his new office, a Harbor City sidebar on who fills the vacancy, and one lead that opens an existing file. Its look: an oversized halftone portrait, a condensed masthead, one accent colour an issue. Test: after reading it, does the player open another promotion's file or change a plan?
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

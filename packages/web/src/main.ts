@@ -7631,7 +7631,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const which = (['big', 'loop'] as const).filter((x) => notes[x] && (x === 'loop' || d.proposal.big));
     if (!which.length) return null;
     return h('div', { class: 'style-call', id: 'style-call' },
-      h('p', { class: 'label' }, `${Cap(bookerName())}'s call${runStyle() ? ` · ${styleLabel(runStyle()!)}` : ''}`),
+      h('p', { class: 'label' }, `Why ${bookerName()} proposed this${runStyle() ? ` · ${styleLabel(runStyle()!)}` : ''}`),
       which.map((x) => {
         const usual = x === 'loop' ? d.usual?.loop : d.usual?.big;
         const k = usual ? drawFactor(d.view, baseCardOf(d, x), usual, C) : null;
@@ -7702,6 +7702,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
+    // The crowds stay in view while the owner builds (I245): the finishes he picks are what they react to.
+    builds.loop || builds.big ? crowdCall() : null,
     shown,
     builds.loop || builds.big ? plannedEnds() : null);
 }
