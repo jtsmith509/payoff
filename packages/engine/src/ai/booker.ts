@@ -6,7 +6,8 @@ import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
-import { positionLabel, sameDivision } from '../sim/card';
+import { MATCH_MINUTES_MIN, positionLabel, sameDivision, showMinutes } from '../sim/card';
+import { DRAW_MIN_MINUTES } from '../sim/stipulation';
 import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
@@ -39,6 +40,8 @@ import { boutIdeas, protectedStarsOf } from './judgment';
  *     booker saves at most TENTPOLE_SAVED_FEUDS of the hottest feuds that can reach the tentpole without going
  *     stale; the rest blow off on schedule. Saved feuds keep their promos [overrides O98, O100].
  *  8. Lengths: never past the pair's stamina as the booker estimates it [override O100].
+ *  9. Running time (D116, I233): the card fits its show. While its bouts and promos run past it, a minute comes off the
+ *     longest bout below the main event (the lower one on a tie), then off the main event.
  * Crowd Reading (§8): the booker's value estimates carry forecast noise
  * exp(σ_f × z), σ_f = 0.25 × (1.1 − CrowdReading/100), one `ai` draw per candidate pair.
  */
@@ -167,7 +170,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       const k = holder === null ? (matches.map((m, j) => (ok(m) ? j : -1)).filter((j) => j >= 0).at(-1) ?? -1) : matches.findIndex((m) => m.wrestlers.includes(holder) && ok(m));
       if (k >= 0) matches[k] = { ...matches[k]!, title: titleId, ...(holder === null ? { finish: crowningFinish(matches[k]!.finish) } : {}) };
     }
-    const card: Card = { id, kind, matches, ...(segments.length ? { segments } : {}) };
+    const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     return kind === 'tentpole' ? { ...card, ...concentrate(order, n) } : card;
   };
 
@@ -181,6 +184,28 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const loop = book('loop');
   if (!cal.isBigShowWeek) return { loop };
   return { loop, big: book(cal.isTentpole ? 'tentpole' : 'big') };
+}
+
+/**
+ * The card's bouts fitted to its show's running time (D116, I233): each bout's length is judged on its own (D165), so
+ * six long bouts and three promos can run a minute or two past the show. While they do, a minute comes off the longest
+ * bout below the main event (the lower one on a tie), and only when every one of those is down to its shortest, off the
+ * main event. A bout keeps MATCH_MINUTES_MIN, a draw DRAW_MIN_MINUTES. Bouts that already fit come back unchanged.
+ */
+export function fitToShow(matches: readonly MatchBooking[], promos: number, kind: CardKind, c: Constants): MatchBooking[] {
+  const minutes = matches.map((m) => m.minutes);
+  const floor = (k: number) => (matches[k]!.finish === 'draw' ? DRAW_MIN_MINUTES : MATCH_MINUTES_MIN);
+  let over = minutes.reduce((a, b) => a + b, 0) + c.PROMO_MINUTES * promos - showMinutes(kind, c);
+  const main = matches.length - 1;
+  while (over > 0) {
+    let k = -1;
+    for (let j = 0; j < main; j++) if (minutes[j]! > floor(j) && (k < 0 || minutes[j]! > minutes[k]!)) k = j;
+    if (k < 0 && main >= 0 && minutes[main]! > floor(main)) k = main;
+    if (k < 0) break;
+    minutes[k]!--;
+    over--;
+  }
+  return matches.map((m, k) => (m.minutes === minutes[k] ? m : { ...m, minutes: minutes[k]! }));
 }
 
 /**
@@ -288,8 +313,9 @@ export const bookerEntry = defineEntry<BookerCaseInput, WeekCards>({
     'building to December: on the build months\' big shows, save at most TENTPOLE_SAVED_FEUDS of the hottest feuds due a blowoff whose program weeks at the tentpole stay ≤ MAX_RUN (built like any program, the turn by DQ; they keep their promos); the rest blow off  [overrides O98, O100]',
     'minutes = min(planned, ⌊10 + 25 × mean estimated Physicality/100⌋): never past the pair\'s estimated stamina  [override O100]',
     'minutes: t_opt of the slot (loop), +5 on big cards',
+    'running time (D116, I233): while Σ minutes + PROMO_MINUTES × promos > the show\'s, −1 min from the longest bout below the main event (the lower on a tie), then from the main event; never below MATCH_MINUTES_MIN (a draw DRAW_MIN_MINUTES)',
   ].join('\n'),
-  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'TENTPOLE_SAVED_FEUDS', 'MAX_RUN', 'MAX_CARD_MATCHES'],
+  constants: ['PROGRAMS_MIN', 'PROGRAMS_MAX', 'BLOWOFF_MIN_WEEKS', 'TENTPOLE_BUILD_MONTHS', 'TENTPOLE_SAVED_FEUDS', 'MAX_RUN', 'MAX_CARD_MATCHES', 'SHOW_MINUTES_LOOP', 'SHOW_MINUTES_BIG', 'PROMO_MINUTES'],
   compute: (i: BookerCaseInput, c: Constants, rng?: RngSource) => {
     if (!rng) throw new Error('ai.booker needs an RNG stream');
     return greedyBooker(syntheticBookerView(i), c, rng);
