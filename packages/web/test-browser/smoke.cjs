@@ -36,7 +36,11 @@ function answerApi(req, res) {
     api.requests.push({ method: req.method, path: req.url, body, type: req.headers['content-type'] ?? '' });
     const json = (status, o) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
     if (req.url === '/api/me') return json(200, api.me);
-    if (req.url === '/api/progress') return json(200, { ok: true });
+    if (req.url === '/api/progress' || req.url === '/api/seen' || req.url === '/api/admin/reply' || req.url === '/api/admin/tester') return json(200, { ok: true });
+    if (req.url === '/api/admin/reports') return json(200, { reports: api.reports ?? [] });
+    if (req.url === '/api/admin/testers') return json(200, { testers: api.testers ?? [] });
+    const save = /^\/api\/admin\/reports\/(\d+)\/save$/.exec(req.url);
+    if (save) { res.writeHead(200, { 'content-type': 'application/json' }); res.end(api.saves?.[save[1]] ?? '{}'); return; }
     if (req.url === '/api/feedback') {
       if (api.failNext) { api.failNext = false; return json(500, { error: 'The database is resting.' }); }
       return json(200, { id: api.requests.length });
@@ -6433,11 +6437,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // desk, the test), a copy of the game attached by default; Send posts it with that context and the save, says it was
   // sent, and focus returns to the banner. A report that fails says why, keeps the text, and offers the email instead.
   {
-    betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, replies: [], progress: [] }, requests: [], failNext: false };
+    betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, assignments: [{ id: 'c6-w14', position: 'c6-w14', cohorts: ['*'], open: true }], replies: [], progress: [] }, requests: [], failNext: false };
     const { ctx, page, errors } = await fresh(browser);
     await page.waitForSelector('button#feedback-title');
     const title = await page.evaluate(() => ({ privacy: document.querySelector('#privacy-note')?.textContent ?? '', mailto: !!document.querySelector('a#feedback-title') }));
-    await page.click('#playtests summary');
+    await page.evaluate(() => { document.querySelector('#playtests').open = true; });
     await page.click('#playtest-open-c6-w14');
     await page.waitForSelector('#test-banner', { timeout: 120000 });
     await page.click('#test-feedback');
@@ -6480,6 +6484,87 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `Beta feedback: the form carries the test's question and context, sends the save, and falls back to email (${JSON.stringify({ title, form, report: report && { ...report.body, save: report.body.save?.length }, started: started?.body, sentFocus, afterFocus, failed, mail: mail?.slice(0, 400), errors })})`);
     betaApi = null;
     await ctx.close();
+  }
+
+  // 109. The tester's home and the owner's page (D176 B3): signed in, the title lists the tester's assignments with what
+  // they've done (answered, started, new), a fresh campaign among them; replies to their reports, new ones marked until
+  // read. The fresh campaign opens at the scenario's start under its own save, with its question. The owner's title
+  // links to Reports and testers: each report with its tester and context, filtered by playtest; a reply is sent; the
+  // attached game downloads; a tester's cohort is saved.
+  {
+    const assignments = [
+      { id: 'c6-w26', position: 'c6-w26', cohorts: ['*'], open: true },
+      { id: 'road-easy-1', title: 'Road to December on Easy, from the start', campaign: { scenario: 'road-to-december', difficulty: 'easy', seed: 7 }, question: 'Where did you first not know what to do next?', cohorts: ['A'], open: true },
+    ];
+    const replies = [{ id: 4, created: Date.UTC(2026, 11, 3), assignment: 'c6-w26', week: 26, text: 'I thought I needed 20.50 tonight.', reply: 'It needed 16.87: the average of six.', replied: Date.UTC(2026, 11, 4), reply_seen: null }];
+    betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 1, assignments, replies, progress: [{ assignment: 'c6-w26', started: 1, finished: 2 }] }, requests: [], failNext: false };
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('#tester-line');
+    const home = await page.evaluate(() => ({
+      line: document.querySelector('#tester-line')?.textContent ?? '', open: (document.querySelector('#playtests'))?.open ?? false,
+      summary: document.querySelector('#playtests summary')?.textContent ?? '', items: [...document.querySelectorAll('#playtests li')].map((li) => li.id),
+      done: document.querySelector('#playtest-state-c6-w26')?.textContent ?? '', fresh: document.querySelector('#playtest-state-road-easy-1')?.textContent ?? null,
+      replies: document.querySelector('#replies-title')?.textContent ?? '', reply: document.querySelector('#reply-4')?.textContent ?? '', owner: !!document.querySelector('#owner-open'),
+    }));
+    await page.click('#replies-seen');
+    const read = await page.evaluate(() => ({ title: document.querySelector('#replies-title')?.textContent ?? '', button: !!document.querySelector('#replies-seen'), focus: document.activeElement?.id ?? '' }));
+    const seenPosted = betaApi.requests.some((r) => r.path === '/api/seen' && r.method === 'POST');
+    await page.click('#playtest-open-road-easy-1');
+    await page.waitForSelector('#test-banner', { timeout: 120000 });
+    const camp = await page.evaluate(() => ({ banner: document.querySelector('#test-banner')?.textContent ?? '', week: document.querySelector('.stat b')?.textContent ?? '', keys: Object.keys(localStorage).filter((k) => k.startsWith('payoff-test-')) }));
+    await page.click('#test-leave');
+    await page.waitForSelector('#playtest-state-road-easy-1');
+    const started = await page.$eval('#playtest-state-road-easy-1', (e) => e.textContent);
+    await ctx.close();
+    // The owner.
+    betaApi = {
+      me: { tester: { name: null, cohort: null, owner: true }, sent: 0, assignments: [...assignments, { id: 'shut', position: 'c6-w14', cohorts: ['B'], open: false }], replies: [], progress: [] }, requests: [], failNext: false,
+      reports: [
+        { id: 2, created: Date.UTC(2026, 11, 4), build: '0.32.0 · abc1234', scenario: 'channel-6', difficulty: 'standard', seed: 2, week: 14, screen: 'week/broadcast', assignment: 'c6-w14', text: 'The semi-main.', reply: null, replied: null, reply_seen: null, has_save: 1, tester: 'ana-sub', name: 'Ana', email: 'ana@example.com', cohort: 'A' },
+        { id: 1, created: Date.UTC(2026, 11, 3), build: '0.31.0 · 1234abc', scenario: 'road-to-december', difficulty: 'easy', seed: 7, week: 41, screen: 'books', assignment: null, text: 'The Books confused me.', reply: 'Thanks: fixed.', replied: Date.UTC(2026, 11, 4), reply_seen: Date.UTC(2026, 11, 4), has_save: 0, tester: 'ben-sub', name: null, email: 'ben@example.com', cohort: null },
+      ],
+      testers: [{ id: 'ana-sub', email: 'ana@example.com', name: 'Ana', cohort: 'A', first_seen: 1, last_seen: Date.UTC(2026, 11, 4), reports: 1, progress: [{ assignment: 'c6-w14', started: 1, finished: 2 }] }],
+      saves: { 2: JSON.stringify({ v: 2, note: 'a saved game' }) },
+    };
+    const o = await fresh(browser);
+    await o.page.waitForSelector('#owner-open');
+    const ownerMenu = await o.page.evaluate(() => ({ shut: document.querySelector('#playtest-for-shut')?.textContent ?? '', all: document.querySelector('#playtest-for-c6-w26')?.textContent ?? '' }));
+    await o.page.click('#owner-open');
+    await o.page.waitForSelector('#report-2');
+    const list = await o.page.evaluate(() => ({
+      focus: document.activeElement?.id ?? '', reports: [...document.querySelectorAll('.report')].map((e) => e.id),
+      head: document.querySelector('#report-2 .report-head')?.textContent ?? '', ctx: document.querySelector('#report-context-2')?.textContent ?? '',
+      reply1: document.querySelector('#report-reply-1')?.textContent ?? '', save1: !!document.querySelector('#report-save-1'),
+    }));
+    await o.page.selectOption('#owner-filter-assignment', 'c6-w14');
+    const filtered = await o.page.evaluate(() => [...document.querySelectorAll('.report')].map((e) => e.id));
+    await o.page.fill('#reply-2-text', 'Good call: it settled the feud.');
+    await o.page.click('#reply-2-send');
+    await o.page.waitForSelector('#report-reply-2');
+    const replied = await o.page.evaluate(() => ({ text: document.querySelector('#report-reply-2')?.textContent ?? '', notice: document.querySelector('#owner-notice')?.textContent ?? '' }));
+    const [download] = await Promise.all([o.page.waitForEvent('download', { timeout: 15000 }).catch(() => null), o.page.click('#report-save-2')]);
+    const file = download ? fs.readFileSync(await download.path(), 'utf8') : null;
+    await o.page.fill('#tester-0-cohort', 'b');
+    await o.page.click('#tester-0-save');
+    await o.page.waitForFunction(() => /Saved ana@example\.com: cohort B/.test(document.querySelector('#owner-notice')?.textContent ?? ''));
+    const posts = betaApi.requests.filter((r) => r.method === 'POST').map((r) => [r.path, r.body]);
+    await o.page.click('#owner-back');
+    await o.page.waitForSelector('#new-game');
+    const backFocus = await o.page.evaluate(() => document.activeElement?.id ?? '');
+    check(/^Signed in as Ana · cohort A$/.test(home.line) && home.open && home.summary === 'Playtest assignments' && home.items.join() === 'playtest-c6-w26,playtest-road-easy-1' && /Answered/.test(home.done) && home.fresh === null
+      && /1 new/.test(home.replies) && /New/.test(home.reply) && /16\.87/.test(home.reply) && /I thought I needed/.test(home.reply) && !home.owner
+      && !/new/.test(read.title) && !read.button && read.focus === 'replies-title' && seenPosted
+      && /^Playtest · Road to December on Easy, from the start/.test(camp.banner) && /Where did you first not know/.test(camp.banner) && camp.week === '40' && camp.keys.join() === 'payoff-test-road-easy-1' && /Started/.test(started)
+      && /cohort B · closed/.test(ownerMenu.shut) && /every tester/.test(ownerMenu.all)
+      && list.focus === 'owner-title' && list.reports.join() === 'report-2,report-1' && /^Ana · ana@example\.com · cohort A · /.test(list.head) && /build 0\.32\.0 · abc1234 · Wrestling on Channel 6 · Normal · territory 2 · week 14 · week\/broadcast · playtest c6-w14/.test(list.ctx)
+      && /Your reply, read: Thanks: fixed\./.test(list.reply1) && !list.save1 && filtered.join() === 'report-2'
+      && /not read yet: Good call/.test(replied.text) && /Reply sent/.test(replied.notice)
+      && file !== null && JSON.parse(file).note === 'a saved game'
+      && JSON.stringify(posts) === JSON.stringify([['/api/admin/reply', { id: 2, reply: 'Good call: it settled the feud.' }], ['/api/admin/tester', { id: 'ana-sub', cohort: 'B', name: 'Ana' }]])
+      && backFocus === 'owner-open' && errors.length === 0 && o.errors.length === 0,
+      `Beta home and owner page: assignments by state, replies read, a fresh campaign, reports with context, a reply, the attached game, a cohort (${JSON.stringify({ home, read, seenPosted, camp, started, ownerMenu, list, filtered, replied, file, posts, backFocus, errors, oerrors: o.errors })})`);
+    betaApi = null;
+    await o.ctx.close();
   }
 
   await browser.close();

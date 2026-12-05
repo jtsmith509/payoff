@@ -32,7 +32,8 @@ import { bestMatches, biggestCrowds, newRecords, peakStars, recordSeasons, runWe
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
-import { POSITIONS, positionById, type Position } from './positions';
+import { POSITIONS, positionFor, type Position } from './positions';
+import type { Assignment } from './assignments';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -144,7 +145,7 @@ let boutIntoView = false;
 
 let game: Save | null = null;
 let step: StepResult | null = null;
-let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' = 'title';
+let screen: 'title' | 'setup' | 'busy' | 'play' | 'end' | 'load' | 'draft' | 'owner' = 'title';
 /** The week the autosave was last written at: a new week backs the old autosave up first (D132 K1). */
 let savedWeek: number | null = null;
 /** A message on the Load Game screen (an import, a rebuild that failed). */
@@ -1613,7 +1614,7 @@ function render(): void {
   }
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
-  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
+  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'owner' ? ownerScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
   watchBar();
   if (feedback) {
     const dlg = feedbackDialog();
@@ -1744,7 +1745,8 @@ function titleScreen(): HTMLElement[] {
       // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
       h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
       h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-      playtestsMenu()),
+      playtestsMenu(),
+      repliesPanel()),
     discardStuck !== null ? discardStuckPanel(discardStuck)
       : ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
         h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()),
@@ -1752,6 +1754,8 @@ function titleScreen(): HTMLElement[] {
     h('footer', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
       h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')]),
+      betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
+        betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null,
       h('p', { class: 'note num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, betaMe
         ? 'Your games are saved only in this browser. A report you send goes to the developer with the game\'s details, and a copy of the game if you attach one.'
@@ -2296,7 +2300,7 @@ const SITE_MODE: 'beta' | 'demo' | null = ((m) => (m === 'beta' || m === 'demo' 
   typeof document === 'undefined' ? undefined : document.querySelector<HTMLMetaElement>('meta[name="payoff-site"]')?.content);
 interface BetaReply { id: number; created: number; assignment: string | null; week: number | null; text: string; reply: string; replied: number; reply_seen: number | null }
 /** The signed-in tester, as the beta's Worker knows them; null off the beta or when its service doesn't answer. */
-interface BetaMe { tester: { name: string | null; cohort: string | null; owner: boolean }; sent: number; replies: BetaReply[]; progress: Array<{ assignment: string; started: number; finished: number | null }> }
+interface BetaMe { tester: { name: string | null; cohort: string | null; owner: boolean }; sent: number; assignments: Assignment[]; replies: BetaReply[]; progress: Array<{ assignment: string; started: number; finished: number | null }> }
 let betaMe: BetaMe | null = null;
 async function betaCall(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Response | null> {
   if (SITE_MODE !== 'beta') return null;
@@ -2308,7 +2312,10 @@ async function betaCall(method: 'GET' | 'POST', path: string, body?: unknown): P
 async function loadMe(): Promise<void> {
   const r = await betaCall('GET', '/api/me');
   if (!r?.ok) return;
-  try { betaMe = (await r.json()) as BetaMe; } catch { return; }
+  try {
+    const me = (await r.json()) as BetaMe;
+    betaMe = { ...me, assignments: Array.isArray(me.assignments) ? me.assignments : [], replies: Array.isArray(me.replies) ? me.replies : [], progress: Array.isArray(me.progress) ? me.progress : [] };
+  } catch { return; }
   if (screen === 'title') render();
 }
 
@@ -2326,7 +2333,7 @@ const contextLine = (c: FeedbackContext): string => [`build ${c.build}`, c.scena
 /** The feedback form, while it's open: what's typed survives redraws. */
 let feedback: { text: string; attach: boolean; status: 'idle' | 'sending' | 'sent' | 'failed'; error?: string; ctx: FeedbackContext; question?: string; back: string } | null = null;
 function openFeedback(back: string): void {
-  const p = testId ? positionById(testId) : undefined;
+  const p = testId ? activePosition(testId) : undefined;
   feedback = { text: '', attach: !!p && !!game, status: 'idle', ctx: feedbackContext(), ...(p ? { question: p.question } : {}), back };
   render();
 }
@@ -2350,7 +2357,7 @@ async function sendFeedback(): Promise<void> {
   render();
   const r = await betaCall('POST', '/api/feedback', { ...f.ctx, text: f.question ? `${f.question}\n\n${f.text}` : f.text, ...(f.attach && game ? { save: saveText(game) } : {}) });
   if (feedback !== f) return;
-  if (r?.ok) { f.status = 'sent'; if (betaMe) betaMe.sent++; }
+  if (r?.ok) { f.status = 'sent'; if (betaMe) { betaMe.sent++; if (f.ctx.assignment) markProgress(f.ctx.assignment, true); } }
   else {
     f.status = 'failed';
     let why = '';
@@ -2411,6 +2418,7 @@ function openPosition(p: Position, fresh: boolean): void {
   useAutosave(p.id);
   testError = '';
   void betaCall('POST', '/api/progress', { assignment: p.id, state: 'started' });
+  markProgress(p.id, false);
   if (kept) { loadRaw(kept, true); if (screen === 'title') failPosition(p, rejectedSave ?? 'its save could not be read'); return; }
   setupBefore = { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide };
   setup.scenarioId = p.scenarioId;
@@ -2434,6 +2442,15 @@ function failPosition(p: Position, why: string): void {
 function advancePosition(p: Position, stuck: number): void {
   if (testId !== p.id) return;
   if (!game || screen === 'setup' || screen === 'title') { failPosition(p, setupError || 'the scenario did not start'); return; }
+  // A fresh campaign opens where New Game leaves it: the scenario's start, its introduction and all.
+  if (p.fresh) {
+    restoreSetup();
+    busyText = null;
+    save();
+    focusAfter = 'test-banner';
+    render();
+    return;
+  }
   if (game.world.week + 1 < p.week) {
     const before = game.world.week;
     playAhead(Math.min(p.week, game.world.week + 5), false, (a) => a, 'accept');
@@ -2469,7 +2486,7 @@ function advancePosition(p: Position, stuck: number): void {
 }
 /** The banner over a test position: what it is, the question, and the way back to the player's own game. */
 function testBanner(): HTMLElement | null {
-  const p = testId ? positionById(testId) : undefined;
+  const p = testId ? activePosition(testId) : undefined;
   if (!p) return null;
   return h('section', { class: 'test-banner', id: 'test-banner', tabindex: -1, 'aria-label': 'Playtest' },
     h('p', {}, h('b', {}, 'Playtest · '), p.title, h('span', { class: 'note' }, ' · a separate save: your own game is untouched')),
@@ -2479,18 +2496,155 @@ function testBanner(): HTMLElement | null {
       h('button', { class: 'link', id: 'test-leave', onclick: () => goTitle('playtests') }, 'Back to my game')));
 }
 /** The title's playtests: each position, resumed where the tester left it or prepared fresh. */
+/** The playtests offered: on the beta, the tester's assignments (D176 B3); elsewhere, every prepared position. */
+function activePositions(): Position[] {
+  if (!betaMe) return [...POSITIONS];
+  return betaMe.assignments.flatMap((a) => positionFor(a, (id) => !!scenarioDef(id) && !scenarioDef(id)!.drafts) ?? []);
+}
+const activePosition = (id: string): Position | undefined => activePositions().find((p) => p.id === id);
+/** An assignment started or finished, kept on the page as the service records it. */
+function markProgress(id: string, finished: boolean): void {
+  if (!betaMe) return;
+  const now = Date.now();
+  let row = betaMe.progress.find((x) => x.assignment === id);
+  if (!row) { row = { assignment: id, started: now, finished: null }; betaMe.progress.push(row); }
+  if (finished && row.finished === null) row.finished = now;
+}
 function playtestsMenu(): HTMLElement {
-  return h('details', { class: 'menu-item playtests', id: 'playtests', ...(testError ? { open: true } : {}) },
-    h('summary', {}, 'Playtests'),
-    h('ul', { class: 'stack', style: 'gap: 8px; list-style: none; padding: 0' }, POSITIONS.map((p) => {
-      const kept = readTest(p.id);
+  const list = activePositions(), beta = betaMe !== null;
+  const stateOf = (id: string) => betaMe?.progress.find((x) => x.assignment === id);
+  const open = testError !== '' || (beta && list.some((p) => !stateOf(p.id)?.finished));
+  return h('details', { class: 'menu-item playtests', id: 'playtests', ...(open ? { open: true } : {}) },
+    h('summary', {}, beta ? 'Playtest assignments' : 'Playtests'),
+    !list.length ? h('p', { class: 'note', id: 'playtests-none' }, 'No playtests are assigned to you yet. They appear here when the developer sets one.') : null,
+    h('ul', { class: 'stack', style: 'gap: 8px; list-style: none; padding: 0' }, list.map((p) => {
+      const kept = readTest(p.id), state = stateOf(p.id);
+      const a = betaMe?.assignments.find((x) => x.id === p.id);
+      const mark = state?.finished ? 'Answered' : state ? 'Started' : null;
       return h('li', { id: `playtest-${p.id}` },
-        h('p', {}, h('b', {}, p.title)),
+        h('p', {}, h('b', {}, p.title), mark ? h('span', { class: `tag ${state?.finished ? 'ok' : ''}`, id: `playtest-state-${p.id}` }, ` ${mark}`) : null),
+        betaMe?.tester.owner && a ? h('p', { class: 'note', id: `playtest-for-${p.id}` }, `For ${a.cohorts.includes('*') ? 'every tester' : `cohort ${a.cohorts.join(', ')}`}${a.open ? '' : ' · closed: testers don\'t see it'}`) : null,
         h('div', { class: 'row', style: 'justify-content: center' },
           h('button', { id: `playtest-open-${p.id}`, onclick: () => openPosition(p, false) }, kept ? 'Resume' : 'Start'),
           kept ? h('button', { class: 'link', id: `playtest-fresh-${p.id}`, onclick: () => openPosition(p, true) }, 'Start over') : null));
     })),
     testError ? h('p', { class: 'error', role: 'alert', id: 'playtest-error' }, testError) : null);
+}
+/** Replies to the tester's reports (D176 B3), newest first; new ones marked until the tester says they've read them. */
+function repliesPanel(): HTMLElement | null {
+  const me = betaMe;
+  if (!me || !me.replies.length) return null;
+  const unread = me.replies.filter((x) => x.reply_seen === null).length;
+  return h('section', { class: 'menu-item replies', id: 'replies', 'aria-labelledby': 'replies-title' },
+    h('h2', { id: 'replies-title', class: 'label', tabindex: -1 }, unread ? `Replies to your reports · ${unread} new` : 'Replies to your reports'),
+    h('ul', { class: 'stack', style: 'gap: 10px; list-style: none; padding: 0' }, me.replies.map((x) =>
+      h('li', { id: `reply-${x.id}`, class: x.reply_seen === null ? 'unread' : '' },
+        h('p', { class: 'note' }, x.reply_seen === null ? h('b', { class: 'tag' }, 'New · ') : null,
+          `Your report of ${new Date(x.created).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}${x.week !== null ? `, week ${x.week}` : ''}${x.assignment ? `, ${activePosition(x.assignment)?.title ?? x.assignment}` : ''}: `,
+          h('q', {}, x.text.length > 160 ? `${x.text.slice(0, 157)}…` : x.text)),
+        h('p', { class: 'reply-text' }, x.reply)))),
+    unread ? h('button', { class: 'link', id: 'replies-seen', onclick: () => {
+      void betaCall('POST', '/api/seen', {});
+      for (const x of me.replies) x.reply_seen ??= Date.now();
+      focusAfter = 'replies-title';
+      render();
+    } }, 'Mark as read') : null);
+}
+
+// ---- the owner page (D176 B3) ---------------------------------------------------------------------------------------
+
+interface AdminReport { id: number; created: number; build: string | null; scenario: string | null; difficulty: string | null; seed: number | null; week: number | null; screen: string | null; assignment: string | null; text: string; reply: string | null; replied: number | null; reply_seen: number | null; has_save: number; tester: string; name: string | null; email: string; cohort: string | null }
+interface AdminTester { id: string; email: string; name: string | null; cohort: string | null; first_seen: number; last_seen: number; reports: number; progress: Array<{ assignment: string; started: number; finished: number | null }> }
+/** The owner page's state: what the service sent, the filters, and replies being written. */
+let admin: { status: 'loading' | 'ready' | 'failed'; reports: AdminReport[]; testers: AdminTester[]; assignment: string; build: string; drafts: Record<number, string>; notice: string } | null = null;
+async function adminJson<T>(path: string): Promise<T | null> {
+  const r = await betaCall('GET', path);
+  if (!r?.ok) return null;
+  try { return (await r.json()) as T; } catch { return null; }
+}
+async function loadAdmin(): Promise<void> {
+  const [reports, testers] = await Promise.all([adminJson<{ reports: AdminReport[] }>('/api/admin/reports'), adminJson<{ testers: AdminTester[] }>('/api/admin/testers')]);
+  if (!admin) return;
+  if (!reports || !testers) admin.status = 'failed';
+  else { admin.status = 'ready'; admin.reports = reports.reports; admin.testers = testers.testers; }
+  if (screen === 'owner') render();
+}
+function openOwner(): void {
+  admin = { status: 'loading', reports: [], testers: [], assignment: '', build: '', drafts: {}, notice: '' };
+  screen = 'owner';
+  focusAfter = 'owner-title';
+  render();
+  void loadAdmin();
+}
+const when = (t: number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function ownerScreen(): HTMLElement[] {
+  const a = admin!;
+  const say = (m: string) => { a.notice = m; const el = document.getElementById('owner-notice'); if (el) el.textContent = m; };
+  const shown = a.reports.filter((r) => (!a.assignment || (r.assignment ?? '') === (a.assignment === '-' ? '' : a.assignment)) && (!a.build || r.build === a.build));
+  const values = (k: 'assignment' | 'build') => [...new Set(a.reports.map((r) => r[k] ?? ''))].sort();
+  const filter = (id: string, label: string, k: 'assignment' | 'build', none: string) => h('label', { class: 'row', style: 'gap: 6px; align-items: center' }, label,
+    h('select', { id, onchange: (e: Event) => { a[k] = (e.target as HTMLSelectElement).value; focusAfter = id; render(); } },
+      h('option', { value: '' }, 'All'), values(k).map((v) => h('option', { value: v || '-', ...((a[k] || '') === (v || '-') ? { selected: true } : {}) }, v || none))));
+  return [h('section', { class: 'panel desk owner-page', 'aria-labelledby': 'owner-title' },
+    h('div', { class: 'row', style: 'justify-content: space-between; align-items: baseline' },
+      h('h2', { id: 'owner-title', tabindex: -1 }, 'Reports and testers'),
+      h('button', { class: 'ghost', id: 'owner-back', onclick: () => { admin = null; screen = 'title'; focusAfter = 'owner-open'; render(); } }, 'Back to the title')),
+    h('p', { class: 'msg', role: 'status', id: 'owner-notice' }, a.notice),
+    a.status === 'loading' ? h('p', { class: 'note', id: 'owner-loading' }, 'Loading reports…')
+    : a.status === 'failed' ? h('p', { class: 'error', role: 'alert', id: 'owner-error' }, 'The beta\'s service didn\'t answer. Reload to try again.')
+    : [
+      h('h3', {}, `Reports · ${shown.length} of ${a.reports.length}`),
+      h('div', { class: 'row', style: 'gap: 16px; flex-wrap: wrap' }, filter('owner-filter-assignment', 'Playtest', 'assignment', 'none'), filter('owner-filter-build', 'Build', 'build', 'unknown')),
+      shown.length ? null : h('p', { class: 'note', id: 'owner-none' }, a.reports.length ? 'No report matches these filters.' : 'No reports yet.'),
+      shown.map((r) => h('article', { class: 'report', id: `report-${r.id}` },
+        h('p', { class: 'report-head' }, h('b', {}, r.name ?? r.email), r.name ? ` · ${r.email}` : '', r.cohort ? ` · cohort ${r.cohort}` : ' · no cohort', ` · ${when(r.created)}`),
+        h('p', { class: 'note num', id: `report-context-${r.id}` }, contextLine({ build: r.build ?? 'unknown', scenario: r.scenario, difficulty: r.difficulty, seed: r.seed, week: r.week, screen: r.screen ?? '', assignment: r.assignment })),
+        h('p', { class: 'report-text', id: `report-text-${r.id}` }, r.text),
+        r.has_save ? h('button', { id: `report-save-${r.id}`, onclick: (e: Event) => {
+          const btn = e.currentTarget as HTMLButtonElement;
+          void betaCall('GET', `/api/admin/reports/${r.id}/save`).then(async (res) => {
+            if (!res?.ok) { say(`The game attached to report ${r.id} couldn't be fetched.`); return; }
+            runExport(btn, await res.text(), safeFileName(`payoff-report-${r.id}`), say);
+          });
+        } }, 'Download the attached game') : null,
+        r.reply ? h('p', { class: 'reply-text', id: `report-reply-${r.id}` }, h('b', {}, `Your reply${r.reply_seen ? ', read' : ', not read yet'}: `), r.reply) : null,
+        h('label', { for: `reply-${r.id}-text`, class: 'label' }, r.reply ? 'Change your reply' : 'Reply to the tester'),
+        h('textarea', { id: `reply-${r.id}-text`, rows: 2, maxlength: 4000, oninput: (e: Event) => { a.drafts[r.id] = (e.target as HTMLTextAreaElement).value; } }, a.drafts[r.id] ?? ''),
+        h('button', { id: `reply-${r.id}-send`, onclick: () => {
+          const text = (a.drafts[r.id] ?? '').trim();
+          if (!text) { say('Write the reply first.'); return; }
+          void betaCall('POST', '/api/admin/reply', { id: r.id, reply: text }).then((res) => {
+            if (!res?.ok) { say(`The reply to report ${r.id} wasn't sent.`); return; }
+            r.reply = text; r.replied = Date.now(); r.reply_seen = null; delete a.drafts[r.id];
+            a.notice = `Reply sent: the tester sees it on their title screen.`;
+            focusAfter = `report-reply-${r.id}`;
+            render();
+          });
+        } }, 'Send reply'))),
+      h('h3', {}, `Testers · ${a.testers.length}`),
+      h('p', { class: 'note' }, 'A cohort is a letter, A to Z; assignments in beta/assignments.json name the cohorts they are for. Leave it empty for none.'),
+      h('div', { class: 'table-wrap' }, h('table', { class: 'num', id: 'owner-testers' },
+        h('thead', {}, h('tr', {}, ['Tester', 'Name', 'Cohort', 'Reports', 'Playtests', 'Last seen', ''].map((x) => h('th', { scope: 'col' }, x)))),
+        h('tbody', {}, a.testers.map((t, i) => h('tr', { id: `tester-${i}` },
+          h('td', {}, t.email),
+          h('td', {}, h('input', { id: `tester-${i}-name`, 'aria-label': `Name for ${t.email}`, value: t.name ?? '', maxlength: 60, size: 12 })),
+          h('td', {}, h('input', { id: `tester-${i}-cohort`, 'aria-label': `Cohort for ${t.email}`, value: t.cohort ?? '', maxlength: 1, size: 2 })),
+          h('td', {}, String(t.reports)),
+          h('td', {}, t.progress.length ? t.progress.map((x) => `${x.assignment} ${x.finished ? '✓' : '…'}`).join(', ') : '—'),
+          h('td', {}, when(t.last_seen)),
+          h('td', {}, h('button', { id: `tester-${i}-save`, onclick: () => {
+            const name = (document.getElementById(`tester-${i}-name`) as HTMLInputElement).value.trim();
+            const cohort = (document.getElementById(`tester-${i}-cohort`) as HTMLInputElement).value.trim().toUpperCase();
+            if (cohort && !/^[A-Z]$/.test(cohort)) { say('A cohort is one letter, A to Z.'); return; }
+            void betaCall('POST', '/api/admin/tester', { id: t.id, cohort: cohort || null, name: name || null }).then((res) => {
+              if (!res?.ok) { say(`${t.email} wasn't saved.`); return; }
+              t.name = name || null; t.cohort = cohort || null;
+              a.notice = `Saved ${t.email}${t.cohort ? `: cohort ${t.cohort}` : ''}.`;
+              focusAfter = `tester-${i}-save`;
+              render();
+            });
+          } }, 'Save'))))))),
+    ])];
 }
 
 // ---- the week turn (D167 slice 2) -------------------------------------------------------------------------------------

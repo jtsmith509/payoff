@@ -4,7 +4,7 @@
  * checked here (signature, audience, issuer, expiry), and everything is keyed to the token's stable user ID. The
  * database is D1, its tables made on first use.
  *
- *   GET  /api/me                         who's signed in, their cohort, replies to their reports, their progress
+ *   GET  /api/me                         who's signed in, their cohort, their assignments, replies to their reports, their progress
  *   POST /api/feedback                   a report: text, context, optionally a copy of the save
  *   POST /api/progress                   an assignment started or finished
  *   POST /api/seen                       the tester has read their replies
@@ -14,6 +14,12 @@
  *   POST /api/admin/tester               (owner) set a tester's cohort and display name
  *   GET  /api/admin/testers              (owner) every tester, with their progress
  */
+
+import file from '../../../beta/assignments.json';
+import { openTo, parseAssignments } from '../src/assignments';
+
+/** The playtest assignments, from the repository's file: a change to a test is a commit. */
+const ASSIGNMENTS = parseAssignments(file);
 
 // ---- the few Cloudflare types this uses (kept here so the page's build needs no Workers types) -------------------------
 
@@ -148,7 +154,7 @@ export async function api(request: Request, env: Env, deps: Deps): Promise<Respo
     const replies = await db.prepare('SELECT id, created, assignment, week, text, reply, replied, reply_seen FROM reports WHERE tester = ?1 AND reply IS NOT NULL ORDER BY replied DESC LIMIT 20').bind(who.sub).all<Record<string, unknown>>();
     const sent = await db.prepare('SELECT COUNT(*) AS n FROM reports WHERE tester = ?1').bind(who.sub).first<{ n: number }>();
     const progress = await db.prepare('SELECT assignment, started, finished FROM progress WHERE tester = ?1').bind(who.sub).all<Record<string, unknown>>();
-    return json({ tester: { name: t?.name ?? null, cohort: t?.cohort ?? null, owner }, sent: sent?.n ?? 0, replies: replies.results, progress: progress.results });
+    return json({ tester: { name: t?.name ?? null, cohort: t?.cohort ?? null, owner }, sent: sent?.n ?? 0, assignments: openTo(ASSIGNMENTS, t?.cohort ?? null, owner), replies: replies.results, progress: progress.results });
   }
   if (path === '/api/feedback' && request.method === 'POST') {
     const b = await body(request);

@@ -6,6 +6,7 @@
  */
 import { CHANNEL_SIX } from '@payoff/engine';
 import type { Difficulty } from './save';
+import type { Assignment } from './assignments';
 
 /** The decision a position stops at: the Office, the cards, or the station's broadcast desk. */
 export type PositionStop = 'owner' | 'cards' | 'broadcast';
@@ -22,6 +23,8 @@ export interface Position {
   stop: PositionStop;
   /** The question asked before the tester confirms. */
   question: string;
+  /** A fresh campaign (an assignment's): the game opens at its start, as New Game leaves it. */
+  fresh?: boolean;
 }
 
 export const POSITIONS: readonly Position[] = [
@@ -36,3 +39,16 @@ export const POSITIONS: readonly Position[] = [
 ];
 
 export const positionById = (id: string): Position | undefined => POSITIONS.find((p) => p.id === id);
+
+/**
+ * What an assignment opens (D176 B3): its prepared position under the assignment's ID, title and question, or a fresh
+ * campaign. Undefined when it names a position or scenario this build doesn't have (a newer file than the page).
+ */
+export function positionFor(a: Assignment, hasScenario: (id: string) => boolean): Position | undefined {
+  if (a.campaign) {
+    if (!hasScenario(a.campaign.scenario)) return undefined;
+    return { id: a.id, title: a.title ?? a.id, scenarioId: a.campaign.scenario, seed: a.campaign.seed, difficulty: a.campaign.difficulty, week: 0, stop: 'owner', question: a.question ?? '', fresh: true };
+  }
+  const base = a.position ? positionById(a.position) : undefined;
+  return base ? { ...base, id: a.id, title: a.title ?? base.title, question: a.question ?? base.question } : undefined;
+}
