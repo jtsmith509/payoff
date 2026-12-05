@@ -282,6 +282,16 @@ export function billedWeight(seed: number, character: Character, giant: boolean)
   return bodyOf(profileStream(seed, character.id), character, giant).weightLb;
 }
 
+/**
+ * His ring style, the same as his profile's (D182 release 3: the style rules read it). A Special Attraction billed as a
+ * giant (`giant`) is billed as one. Draws only from the profile's own stream, never a game stream.
+ */
+export function ringStyleOf(seed: number, character: Character, giant: boolean): RingStyle {
+  const rng = profileStream(seed, character.id);
+  const { weightZ } = bodyOf(rng, character, giant);
+  return chooseStyle(rng, character.traits, weightZ);
+}
+
 export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
   const ch = s.character, t = ch.traits, women = ch.division === 'women';
   const rng = profileStream(s.seed, ch.id);

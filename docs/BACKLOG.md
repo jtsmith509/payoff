@@ -392,7 +392,7 @@ Two reviews: the planner books every feud the same way, and the engine reads lit
 
 - **Release 1 (built, I251):** the booker lays out a feud by one of three routes, with the premise tiebreak, the finale forecast at projected heat, the shortlist's spare place, and the paper's leads. Measured in docs/ROUTES-REPORT.md.
 - **Release 2 (built, I252):** a town's repeat cost on consecutive visits in a main event or semi-main, shown in the planner and the bout editor before it costs. Measured in docs/TOWNS-REPORT.md.
-- **Release 3:** ring styles that fit.
+- **Release 3 (built, I253):** ring styles that fit in one phase, with cooperation and time, named in the bout editor's forecast and the finish step. Measured in docs/STYLEFIT-REPORT.md.
 - **Then:** the interaction map; title history in demand.
 - **Waiting, each with a matched-seed test:** price sensitivity by town and card; short-term fatigue; a second route per premise; a town's familiarity-then-fatigue curve and per-town readiness.
 

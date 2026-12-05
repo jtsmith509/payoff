@@ -7023,7 +7023,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // roster's strong and fair fits; a pairing's preview shows the three premises side by side, each with its fit, why,
   // how to book it and what stalls it, and a weak fit chosen says it opens weaker. Booked as the first match, the bout's
   // winner and finish are marked on the premise's route or stalling it (the winner at a clean finish until one's chosen); run, the week's report names the premise opened;
-  // the Feuds tab shows it beside the heat with its weeks marked; and at week 4's Saturday the bill sells it.
+  // the Feuds tab shows it beside the heat with its weeks marked (the first, booked here, on its route; the booker's
+  // later weeks keep to it where his ideas allow, so they may stall it or neither); and at week 4's Saturday the bill sells it.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -7107,7 +7108,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && bout !== null && /^Sold as (Cut Him Down to Size|Last Word|The Old Guard)\. /.test(bout.line) && bout.win.length === 2 && [...bout.win, ...fin].every((x) => MARK.test(x))
       && fin.length === 3 && fin.some((x) => /on its route/.test(x)) && [...bout.win, ...fin].some((x) => /^stalls /.test(x)) && /Weak fit· your pick/.test(mine)
       && rep.some((x) => x.opened && x.verdict === 'route')
-      && strip.length >= 1 && strip.some((s) => /^Sold as .+ · weak fit · \d+ weeks? on its route/.test(s.head) && s.weeks.length >= 3 && s.weeks.every((w) => /route/.test(w)))
+      && strip.length >= 1 && strip.some((s) => /^Sold as .+ · weak fit · \d+ weeks? on its route/.test(s.head) && s.weeks.length >= 3 && /route/.test(s.weeks[0]) && s.weeks.every((w) => /^premise-mark (route|stall|neither)$/.test(w)))
       && poster.some((x) => /\?$/.test(x)) && errors.length === 0,
       `feud premises on the page: the week's premises at the Cards, Pairs for a premise, three premises with their fits in Book a Feud, a weak fit chosen opens weaker, the bout steps mark route and stall, the week's report, the Feuds tab's weeks, and the poster's line (${JSON.stringify({ desk, pp: pp.rows.slice(0, 2), cards: cards.map((c) => c.cls), chosen, bout, fin, mine, rep, strip, poster, errors })})`);
   }
@@ -7387,6 +7388,34 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && agree && !/Can end|Ready by December|Too late for December|Stale by then/.test(words)
       && !!lay && /Lamplight Classic/.test(planner.end) && (planner.start === '' || /^Starts week \d+, the shortlist's best start/.test(planner.start)) && errors.length === 0,
       `release 1's acceptance path: the commit lines, Continue after a reload, Open bout and back, one payoff date on the board and the detail, Lay it out to the Classic (${JSON.stringify({ office, before, after, left, resumed, bout, board: board.slice(0, 3), detail: detail.map((d) => d.next).slice(0, 3), planner })}; ${errors.join('; ')})`);
+  }
+
+  // 122. Ring styles that fit (D182 release 3, I253): a fresh Road run's loop card, The Phantom Terror (Power) against
+  // "Flash" Earl Radford (Aerial). The booker's forecast names the fit and what the length gives it (none at 6 minutes,
+  // time for it at 18), and the finish step carries it whichever finish; a pair whose styles don't fit shows neither.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#match-C0007-C0016');
+    await pickDetails(page);
+    await page.fill('#bout-minutes', '6');
+    const short = await page.textContent('#bout-fit').catch(() => '');
+    await page.fill('#bout-minutes', '18');
+    const full = await page.textContent('#bout-fit').catch(() => '');
+    const fin = await page.textContent('#fit-finish').catch(() => '');
+    if (await page.$('#change-feud')) await page.click('#change-feud');
+    await openList(page);
+    await page.click('#match-C0004-C0011');
+    await pickDetails(page);
+    const other = { fit: !!(await page.$('#bout-fit')), fin: !!(await page.$('#fit-finish')) };
+    await ctx.close();
+    const words = /Their styles fit: The Phantom Terror's power against "Flash" Earl Radford's speed should make the finish a moment/;
+    check(words.test(short) && /6 minutes gives it no room\.$/.test(short.trim()) && words.test(full) && /there's time for it\.$/.test(full.trim())
+      && words.test(fin) && /whichever finish you choose/.test(fin) && !other.fit && !other.fin && errors.length === 0,
+      `a pair whose styles fit: the forecast names it and what the length gives it, the finish step carries it, and a pair that doesn't fit shows neither (${short.trim()} | ${full.trim()} | ${JSON.stringify(other)})`);
   }
 
   await browser.close();

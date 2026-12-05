@@ -8,6 +8,7 @@ import type { EstimateEntry } from '../core/belief';
 import type { Television, TvMarket } from '../sim/tv';
 import type { PremiseRules } from '../rel/premise';
 import type { TownRules } from '../rel/towns';
+import type { StyleFitRules } from '../match/fit';
 import type { PresenceRules } from '../sim/presence';
 
 /**
@@ -110,6 +111,11 @@ export interface World {
    * version 1 lets each town remember the last beat it saw from a pair, and a repeat on its next visit costs a little heat.
    */
   readonly townMemory?: TownRules;
+  /**
+   * The style rules for the ring (D182 release 3, docs/VARIETY-PLAN.md): absent is no style fit, which keeps every older
+   * world's hashes; version 1 lets a few pairs of ring styles lift one phase of their match.
+   */
+  readonly styleFit?: StyleFitRules;
 }
 
 /** A world's economy version (D156). */

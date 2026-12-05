@@ -1,4 +1,5 @@
 import type { RngSource } from '../core/rng';
+import type { RingStyle } from '../gen/profile';
 import type { Cents } from '../core/money';
 import type { InboxItem } from '../info/channels';
 import type { Constants } from '@payoff/constants';
@@ -86,6 +87,8 @@ export interface FrozenWeek {
   readonly tv?: FrozenTv;
   /** TV Presence by wrestler id (0–100), under the Presence rules (D178 slice 2) while there's a deal; absent otherwise. */
   readonly presence?: Readonly<Record<string, number>>;
+  /** Each wrestler's ring style, under the style rules for the ring (D182 release 3); absent otherwise. */
+  readonly ringStyles?: Readonly<Record<string, RingStyle>>;
 }
 
 export interface FrozenRelationship {
