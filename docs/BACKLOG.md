@@ -388,7 +388,7 @@ A playtest of 0.41.0: close the places a player wonders what just happened, whet
 
 Two reviews: the planner books every feud the same way, and the engine reads little of what a fan can see. Planned in `docs/VARIETY-PLAN.md`.
 
-- **Release 1:** the booker lays out a feud by one of three routes, with the premise tiebreak, the finale forecast at projected heat, the shortlist's spare place, and the paper's leads.
+- **Release 1 (built, I251):** the booker lays out a feud by one of three routes, with the premise tiebreak, the finale forecast at projected heat, the shortlist's spare place, and the paper's leads. Measured in docs/ROUTES-REPORT.md.
 - **Release 2:** a town's repeat cost on consecutive visits.
 - **Release 3:** ring styles that fit.
 - **Then:** the interaction map; title history in demand.

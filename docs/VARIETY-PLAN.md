@@ -1,6 +1,6 @@
 # Feuds that develop, and what the engine can see (plan, D182)
 
-**Status (2026-12-05): planned, nothing built.** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
+**Status (2026-12-05): release 1 built (I251, engine 0.43.0); releases 2 and 3 planned.** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
 
 **The finding (two reviews of 0.41.0 and `main`).**
 - **Variety.** Payoff needs more variety in what the booker proposes, how a feud develops and what the paper reports. Match and gate randomness already vary; leave them alone. The clearest repetition is the planner sending every pair through the same story: ten dirty wins for the bigger draw, then one clean finale.
@@ -35,6 +35,8 @@
 6. **The paper leads with what happened.** Hand-written leads by development: a first upset leads with the upset, a third escape with the pattern, a blowoff with what got settled; routine results stay short. The variant is chosen by event id, so a clipping reads the same after a reload, and uses only what that paper would know.
 
 **Measured before shipping:** the old and new planners on the same 20–30 seeds: repeated winner-and-finish streaks, the premise mix, payoff timing, which headliners are viable under different booking choices, and alongside them 4★ matches, sellouts and scenario completion, so variety doesn't make December easier or harder.
+
+**Measured (release 1, docs/ROUTES-REPORT.md).** On 25 matched seeds of Road to December, the longest run of the same winner and finish per program fell from 4.61 under the old layout to 1.36 under the routes, and programs with three or more the same from 99 to 1 of 121. Payoff timing, viable headliners (3.1), wins (10/25) and the 4★ blowoff (11/25) didn't move. 4★ bouts and sellouts stayed within a few of the booker's own. In a stock year, 4★ bouts rose from 712 to 744 against the old layout; the booker alone books 805.
 
 ## Release 2: a town remembers a feud
 

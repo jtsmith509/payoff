@@ -148,3 +148,52 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
       throw new Error(`renderItem: no renderer for the claim "${it.claim}"`);
   }
 }
+
+/**
+ * The paper's lead on a big night's main event (D182 release 1): what happened, by how the feud got here. A blowoff leads
+ * with what got settled; a third escape running (dirty or DQ wins for the same man) with the pattern; a first win over a
+ * bigger name with the upset; anything else stays short. It reads only what that paper printed (the pair's earlier
+ * results it reported, oldest first) and what it can see (Star Power is public), and the wording among a development's
+ * leads is chosen by the event's own key, so a clipping reads the same after a reload.
+ */
+export type LeadKind = 'settled' | 'caught' | 'escape' | 'upset' | 'routine';
+export interface LeadBout {
+  /** The event's key, as stable as the result: `<week>/<day>/<match id>`. */
+  readonly key: string;
+  readonly winner: string;
+  readonly loser: string;
+  readonly finish: string;
+  /** The feud's planned blowoff, as billed. */
+  readonly blowoff: boolean;
+  /** The winner came in the smaller name by Star Power (the margin is the caller's). */
+  readonly upset: boolean;
+}
+/** One of the pair's earlier results the paper printed. */
+export interface LeadPast {
+  readonly winner: string | null;
+  readonly finish: string;
+}
+
+const ESCAPED: ReadonlySet<string> = new Set(['dirty', 'dq', 'count_out']);
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+const ord = (n: number) => ORDINAL[n - 1] ?? `${n}th`;
+
+export function paperLead(b: LeadBout, past: readonly LeadPast[]): { kind: LeadKind; headline: string } {
+  const W = b.winner, L = b.loser;
+  const pick = (xs: readonly string[]) => xs[pickIndex(b.key, xs.length)]!;
+  // His escapes in a row before tonight: the loser's dirty or DQ wins over him, most recent first.
+  let ranFrom = 0;
+  for (let k = past.length - 1; k >= 0; k--) { const m = past[k]!; if (m.winner !== L || !ESCAPED.has(m.finish)) break; ranFrom++; }
+  if (b.blowoff) {
+    if (ranFrom >= 2 && b.finish === 'clean') return { kind: 'caught', headline: pick([`${W} finally catches ${L}`, `No escape this time: ${W} beats ${L}`, `${W} gets ${L} at last`]) };
+    return { kind: 'settled', headline: pick([`${W} settles it with ${L}`, `${W} ends the feud with ${L}`, `It's over: ${W} beats ${L}`]) };
+  }
+  let mine = 0;
+  for (let k = past.length - 1; k >= 0; k--) { const m = past[k]!; if (m.winner !== W || !ESCAPED.has(m.finish)) break; mine++; }
+  if (ESCAPED.has(b.finish) && mine >= 2) {
+    const n = mine + 1;
+    return { kind: 'escape', headline: pick([`${W} gets away with it again`, `${W} escapes ${L} a ${ord(n)} time`, `${L} robbed again`]) };
+  }
+  if (b.upset && !past.some((m) => m.winner === W)) return { kind: 'upset', headline: pick([`${W} upsets ${L}`, `Upset: ${W} beats ${L}`, `${L} falls to ${W}`]) };
+  return { kind: 'routine', headline: `${W} beats ${L}` };
+}

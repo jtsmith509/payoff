@@ -208,18 +208,19 @@ export interface PackedWeek {
   ids?: string[];
   /**
    * [day, town, kind, attendance, capacity, gate, bouts, town ID?]; each bout [slot, a, b, winner (a name's index or -1),
-   * finish, minutes, blowoff, broken, critic, official, a's ID and b's ID (indexes into `ids`)?].
+   * finish, minutes, blowoff, flags (1 broken, 2 an upset: D182, so a week packed before it reads 0 or 1), critic, official,
+   * a's ID and b's ID (indexes into `ids`)?].
    */
   nights: Array<[string, string, string, number, number, number, Array<PackedBout>, string?]>;
 }
-type PackedBout = [string, number, number, number, string, number, 0 | 1, 0 | 1, number | null, number | null, number?, number?];
+type PackedBout = [string, number, number, number, string, number, 0 | 1, number, number | null, number | null, number?, number?];
 export function packWeek(r: WeekReport): PackedWeek {
   const names: string[] = [], at = new Map<string, number>(), ids: string[] = [], idAt = new Map<string, number>();
   const ix = (n: string) => { let k = at.get(n); if (k === undefined) { k = names.length; names.push(n); at.set(n, k); } return k; };
   const iy = (n: string) => { let k = idAt.get(n); if (k === undefined) { k = ids.length; ids.push(n); idAt.set(n, k); } return k; };
   const nights = r.nights.map((n): PackedWeek['nights'][number] => {
     const bouts = n.matches.map((m): PackedBout => {
-      const b: PackedBout = [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, m.broken ? 1 : 0, m.critic, m.official];
+      const b: PackedBout = [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, (m.broken ? 1 : 0) | (m.upset ? 2 : 0), m.critic, m.official];
       if (m.ids) b.push(iy(m.ids[0]), iy(m.ids[1]));
       return b;
     });
@@ -241,7 +242,8 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
     nights: p.nights.map(([day, town, kind, attendance, capacity, gate, bouts, townId]) => ({
       day, town, ...(townId !== undefined ? { townId } : {}), kind, attendance, capacity, gate,
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib]) => ({
-        slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: broken === 1, critic, official,
+        slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: (broken & 1) === 1, critic, official,
+        ...((broken & 2) !== 0 ? { upset: true as const } : {}),
         ...(ia !== undefined && ib !== undefined ? { ids: [id(ia), id(ib)] as [string, string] } : {}),
       })),
     })),

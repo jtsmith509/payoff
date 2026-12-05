@@ -2884,14 +2884,32 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#planner-quick button');
     await page.click('#planner-create');
     await page.waitForSelector('#plan-strip');
+    // D182: the booker's route, with his reason; switching it re-lays the weeks, and an edited week is noted
+    const readRoute = () => page.evaluate(() => ({
+      ids: [...document.querySelectorAll('#route-row .route-buttons button')].map((b) => b.id + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+      pick: [...document.querySelectorAll('#route-row .route-buttons button')].filter((b) => /booker's pick/.test(b.textContent)).length,
+      why: document.querySelector('#route-why')?.textContent ?? '',
+      beats: [...document.querySelectorAll('#plan-strip .pw-beat')].map((e) => e.textContent).join(' | '),
+    }));
+    const r0 = await readRoute();
+    const swap = r0.ids.find((i) => !i.endsWith('*'));
+    await page.click('#' + swap);
+    await page.waitForFunction((id) => document.getElementById(id)?.getAttribute('aria-pressed') === 'true', swap, { timeout: 5000 }).catch(() => {});
+    const r1 = await readRoute();
     const cells = await page.$$eval('#plan-strip li', (els) => els.map((e) => e.textContent));
+    const set2 = /wins, clean/.test(cells[1]) ? 'dirty' : 'clean';
     await page.click('#plan-strip li:nth-child(2) button');
-    await page.selectOption('#beat-finish', 'clean');
+    await page.selectOption('#beat-finish', set2);
     const cell2 = await page.textContent('#plan-strip li:nth-child(2)');
+    const r2 = await readRoute();
+    check(r0.ids.length === 3 && r0.ids.filter((i) => i.endsWith('*')).length === 1 && r0.pick === 1 && /^The booker's pick\. .+ on [A-Z][a-z]+\.? \d+\./.test(r0.why)
+      && r1.ids.includes(swap + '*') && /^You chose this route\. The booker's pick: /.test(r1.why) && r1.beats !== r0.beats && !/You've changed/.test(r1.why)
+      && /You've changed some weeks from it\.$/.test(r2.why) && errors.length === 0,
+      `the planner lays a feud out along the booker's route, with his reason, and switching it re-lays the weeks (${JSON.stringify({ r0: r0.ids, why: r0.why.slice(0, 140), swap, why1: r1.why.slice(0, 80) })})`);
     const line = await page.textContent('#plan-week-line');
     const nights = await page.$$eval('#plan-nights tr', (rs) => rs.slice(1).map((r) => [...r.children].map((c) => c.textContent.trim())));
-    check(tabs.join() === 'This week,Feuds,Roster,Inbox,Books' && cells.length >= 2 && /now/.test(cells[0]) && /wins, dirty/.test(cells[0]) && /heat [\d.]+ → [\d.]+/.test(cells[0]) && /★/.test(cells[0]) && /Blowoff/.test(cells.at(-1))
-      && /wins, clean/.test(cell2) && /^Heat [\d.]+ going in, [\d.]+ after · the booker's forecast .+★ · .+ takes about \d+ star power from .+\.$/.test(line.trim())
+    check(tabs.join() === 'This week,Feuds,Roster,Inbox,Books' && cells.length >= 2 && /now/.test(cells[0]) && / wins, (clean|dirty|DQ)/.test(cells[0]) && /heat [\d.]+ → [\d.]+/.test(cells[0]) && /★/.test(cells[0]) && /Blowoff/.test(cells.at(-1))
+      && new RegExp(`wins, ${set2}`).test(cell2) && /^Heat [\d.]+ going in, [\d.]+ after · the booker's forecast .+★ · .+ takes about \d+ star power from .+\.$/.test(line.trim())
       && nights.length === 5 && nights.every((n) => /^[\d,]+–[\d,]+$/.test(n[2]) && /^\$[\d,]+$/.test(n[3]) && /^\+\d+$|^±0$/.test(n[4])) && errors.length === 0,
       `the Feuds tab lays out ${chip} week by week, and a week opens night by night (${nights.map((n) => n.join(' ')).join(' / ')})`);
     // the week's cards book the script: the pair on the loop card, on track; a stray is flagged with a fix
@@ -5147,9 +5165,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }));
     const pick = plan.ends.find((o) => o.on);
     const untouched = await saved(page);
-    check(/where he expects it hottest going in before it goes stale \(heat about \d\.\d\d going in\)/.test(plan.why) && plan.focus === 'fb-plan-title'
+    check(/where he expects it hottest going in before it goes stale \(heat about \d\.\d\d going in\)/.test(plan.why) && / Booked every week from now\. .+ on [A-Z][a-z]+\.? \d+\.$/.test(plan.why) && plan.focus === 'fb-plan-title'
       && pick && /the booker's pick/.test(pick.text) && plan.ends.filter((o) => /the booker's pick/.test(o.text)).length === 1
-      && plan.weeks.length === pick.wk - now + 1 && plan.weeks.at(-1).end && /Blowoff/.test(plan.weeks.at(-1).text) && plan.weeks.slice(0, -1).every((w) => / wins, dirty/.test(w.text) && /★/.test(w.text))
+      && plan.weeks.length === pick.wk - now + 1 && plan.weeks.at(-1).end && /Blowoff/.test(plan.weeks.at(-1).text) && plan.weeks.slice(0, -1).every((w) => / wins, (clean|dirty|DQ)/.test(w.text) && /★/.test(w.text))
       && JSON.stringify(untouched.scripts ?? []) === JSON.stringify(before.scripts ?? []) && JSON.stringify(untouched.plans ?? []) === JSON.stringify(before.plans ?? []) && errors.length === 0,
       `Ask the booker to lay it out: his payoff show and why, the weeks to it, and nothing saved yet (${JSON.stringify({ why: plan.why.slice(0, 120), ends: plan.ends.map((o) => o.text), n: plan.weeks.length })})`);
     // move the payoff, then accept: the plan is written for the show chosen and opens in the planner

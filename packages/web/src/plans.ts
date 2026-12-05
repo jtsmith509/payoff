@@ -269,6 +269,11 @@ export interface FeudScript {
   /** The Classic's headliner (D133 L1): booked in the main event. */
   headliner?: true;
   /**
+   * How the feud develops (D182): the route its weeks were laid out on, the booker's pick or the owner's. Absent on a
+   * script laid out before routes (its beats stand as they are).
+   */
+  route?: 'escape' | 'trade' | 'hold';
+  /**
    * Where it stands (D135 H): absent while it runs (active, or paused until `start`); `missed` once a week went unbooked,
    * the feud ended early or a wrestler left, and it books nothing more until it's rescheduled; `completed` once blown off.
    */
@@ -277,6 +282,7 @@ export interface FeudScript {
   settled?: { week: number; why: string };
 }
 const FINISHES = ['clean', 'dirty', 'dq'] as const;
+const ROUTES: readonly unknown[] = ['escape', 'trade', 'hold'];
 /** A script still booking weeks. */
 export const scriptActive = (s: FeudScript): boolean => s.state === undefined;
 
@@ -359,7 +365,7 @@ export function validScripts(raw: unknown): raw is FeudScript[] {
   return Array.isArray(raw) && raw.every((s) => s && typeof s === 'object' && typeof s.id === 'string'
     && Array.isArray(s.who) && s.who.length === 2 && s.who.every((x: unknown) => typeof x === 'string')
     && Number.isInteger(s.start) && Number.isInteger(s.end) && s.end >= s.start && (s.headliner === undefined || s.headliner === true)
-    && (s.state === undefined || s.state === 'missed' || s.state === 'completed')
+    && (s.state === undefined || s.state === 'missed' || s.state === 'completed') && (s.route === undefined || ROUTES.includes(s.route))
     && (s.settled === undefined || (typeof s.settled === 'object' && Number.isInteger(s.settled.week) && typeof s.settled.why === 'string'))
     && s.beats && typeof s.beats === 'object' && Object.entries(s.beats).every(([k, b]) => Number.isInteger(Number(k)) && b && typeof b === 'object'
       && typeof (b as ScriptBeat).winner === 'string' && s.who.includes((b as ScriptBeat).winner) && FINISHES.includes((b as ScriptBeat).finish)));

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CHANNELS, type InboxItem } from '@payoff/engine';
-import { RENDERED_CLAIMS, paperName, renderItem, type Directory } from '../src';
+import { RENDERED_CLAIMS, paperLead, paperName, renderItem, type Directory } from '../src';
 
 const dir: Directory = { townName: (id) => ({ 'T-A': 'Millbrook' } as Record<string, string>)[id] ?? id, officeOf: (id) => (id === 'X1' ? 'the Lakeshore office' : undefined) };
 const item = (o: Partial<InboxItem>): InboxItem => ({
@@ -63,5 +63,32 @@ describe('each voice renders only its claim', () => {
   it('every claim a channel carries has a renderer; anything else is an error, not a data dump', () => {
     expect([...RENDERED_CLAIMS].sort()).toEqual([...new Set(Object.values(CHANNELS).flatMap((ch) => ch.claims))].sort());
     expect(() => renderItem(item({ claim: 'night_books', content: { gate: 1 } }), dir)).toThrow(/no renderer/);
+  });
+});
+
+describe('the paper leads with what happened (D182)', () => {
+  const bout = { key: '30/Sat/C30-B-6', winner: 'Al Dolan', loser: 'Sid Sabre', finish: 'clean', blowoff: false, upset: false };
+  it('a routine result stays short', () => {
+    expect(paperLead(bout, [])).toEqual({ kind: 'routine', headline: 'Al Dolan beats Sid Sabre' });
+  });
+  it('a third escape running leads with the pattern; a second does not', () => {
+    const esc = { ...bout, finish: 'dq' };
+    expect(paperLead(esc, [{ winner: 'Al Dolan', finish: 'dirty' }, { winner: 'Al Dolan', finish: 'dq' }]).kind).toBe('escape');
+    expect(paperLead(esc, [{ winner: 'Sid Sabre', finish: 'clean' }, { winner: 'Al Dolan', finish: 'dq' }]).kind).toBe('routine');
+  });
+  it('a first win over a bigger name is an upset; a second is not', () => {
+    expect(paperLead({ ...bout, upset: true }, [{ winner: 'Sid Sabre', finish: 'clean' }]).kind).toBe('upset');
+    expect(paperLead({ ...bout, upset: true }, [{ winner: 'Al Dolan', finish: 'clean' }]).kind).toBe('routine');
+  });
+  it('a blowoff leads with what got settled, and catching an escape artist says so', () => {
+    expect(paperLead({ ...bout, blowoff: true }, []).kind).toBe('settled');
+    expect(paperLead({ ...bout, blowoff: true }, [{ winner: 'Sid Sabre', finish: 'dirty' }, { winner: 'Sid Sabre', finish: 'dq' }]).kind).toBe('caught');
+  });
+  it('picks its wording by the event key: the same key the same words, and the keys spread over the variants', () => {
+    const esc = { ...bout, finish: 'dirty' }, past = [{ winner: 'Al Dolan', finish: 'dirty' }, { winner: 'Al Dolan', finish: 'dq' }];
+    expect(paperLead(esc, past)).toEqual(paperLead(esc, past));
+    const words = new Set(Array.from({ length: 30 }, (_, k) => paperLead({ ...esc, key: `${k}/Sat/C${k}-B-6` }, past).headline));
+    expect(words.size).toBe(3);
+    expect([...words]).toContain('Al Dolan escapes Sid Sabre a third time');
   });
 });
