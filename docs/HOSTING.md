@@ -54,9 +54,11 @@ Each code works once and expires after 10 minutes. Some workplace email scanners
 
 If you ever move to a custom domain, check that Access covers it too ("All traffic" should), or the domain is left open.
 
-## 4. Turn on the beta's feedback service (D176)
+## 4. Turn on the beta's feedback service (D176; done 2026-12-05)
 
 Until this is done the game works as before, and **Give feedback** writes an email instead. Three settings:
+
+Done on 2026-12-05: the database and the audience tag are in `wrangler.jsonc`, and `OWNER_EMAIL` is a Worker secret. **A name in `wrangler.jsonc` must not also exist as a variable or secret in the dashboard:** the deploy fails on the clash. That happened once with `ACCESS_AUD`, fixed by deleting the dashboard entry.
 
 1. **The database.** Dashboard → **Storage & Databases → D1** → **Create database** → name `payoff-beta` (any location). Copy its **Database ID** (not a secret) and send it to me: it goes in `wrangler.jsonc` as the binding `DB`. It has to live in the file, because each deploy replaces the bindings set in the dashboard. The tables are created by the Worker on first use.
 2. **The Access audience tag.** **one.dash.cloudflare.com** → **Access → Applications** → the application for the `payoff` Worker → **Overview** (or Configure → Basic information) → **Application Audience (AUD) Tag**. Copy it (not a secret) and send it to me: it goes in `wrangler.jsonc` as the var `ACCESS_AUD`. The Worker checks every request's Access token against it and the team's public keys, so a request that didn't come through Access is refused.
