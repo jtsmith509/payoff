@@ -4663,7 +4663,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#dialog-close');
     await page.waitForFunction((id) => document.activeElement?.id === id, opener, { timeout: 5000 }).catch(() => {});
     record.back = await page.evaluate(() => document.activeElement?.id ?? '');
-    record.closed = await page.evaluate(() => !document.querySelector('#bout-file'));
+    record.closed = await page.evaluate(() => !document.querySelector('#file-dialog')?.open);
     const landed = record.call && record.nights >= 2 && record.focus === 'dialog-title' && record.back === opener && record.closed;
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
