@@ -537,6 +537,14 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
 }
 
 /**
+ * A number against a threshold, rounded as usual unless rounding would hide a miss (I245): 499.6 against 500 reads
+ * "499.6, 0.4 short of 500", never "500".
+ */
+export function belowLine(v: number, target: number, fmt: (x: number) => string, fine: (x: number) => string): string {
+  return v < target && fmt(v) === fmt(target) ? `${fine(v)}, ${fine(target - v)} short of ${fmt(target)}` : fmt(v);
+}
+
+/**
  * The Vacant Belt's verdict (D177) from May's Saturday's events and the world after it: a champion holds the belt, the
  * show grossed `houseGate`, and the champion's Star Power is at least `starPower`. A fold is a loss.
  */
@@ -554,10 +562,15 @@ export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekE
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const sp = holder ? world.wrestlers[holder]?.starPower ?? 0 : 0;
   const money = (v: number) => `$${Math.round(v / 100).toLocaleString('en-US')}`;
+  const cents = (v: number) => `$${(v / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const one = (v: number) => String(Math.round(v)), tenth = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+  // A belt that changed hands in the run (April's champion beaten in May): the finale credits the whole story.
+  const inRun = reign && reign.won >= scenario.startWeek ? title!.lineage.filter((r) => r.won >= scenario.startWeek) : [];
+  const chain = inRun.length > 1 ? `, after ${inRun.slice(0, -1).map((r) => `${name(r.holder)} (week ${calendarWeek(r.won).weekOfYear})`).join(' and ')}` : '';
   const goals: GoalResult[] = [
-    { id: 'crowned', label: `Crown a new champion`, met: !folded && !!holder, detail: holder ? `${name(holder)} won it in week ${calendarWeek(reign!.won).weekOfYear}` : `the ${title?.name ?? 'title'} is still vacant` },
-    { id: 'gate', label: `May's Saturday grosses ${money(x.houseGate)} or more`, met: !!show && gate >= x.houseGate, detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run' },
-    { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${Math.round(sp)}` : 'no champion' },
+    { id: 'crowned', label: `Crown a new champion`, met: !folded && !!holder, detail: holder ? `${name(holder)} won it in week ${calendarWeek(reign!.won).weekOfYear}${chain}` : `the ${title?.name ?? 'title'} is still vacant` },
+    { id: 'gate', label: `May's Saturday grosses ${money(x.houseGate)} or more`, met: !!show && gate >= x.houseGate, detail: show ? `${belowLine(gate, x.houseGate, money, cents)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run' },
+    { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${belowLine(sp, x.starPower, one, tenth)}` : 'no champion' },
   ];
   return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
 }
