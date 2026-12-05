@@ -1,6 +1,6 @@
 # This Week in the Books' hand (plan, D180)
 
-**Status (2026-12-05): planned, nothing built.** Six slices. The first release is the shared rules with slice 1; Cards follows as its own release. The designer's answers are at the end.
+**Status (2026-12-05): the first release is built (I249): the shared rules with slice 1.** Cards as a running order (slice 2) is next, as its own release. The designer's answers are at the end.
 
 **The finding.** The Books feels like something Harbor City Wrestling made for its own office. This Week, where the player spends most of their time, feels like a web dashboard wearing the same colours.
 
@@ -47,6 +47,15 @@ A schedule, a ledger, a talent file and a gate report should each have a layout 
   - one obvious next action, **Review cards**, on the right, with **Delegate…** beside it holding the existing choices;
   - the left side shows only pending changes;
   - reset appears only when there's something to reset.
+
+## What the first release built (I249)
+
+- **The shared rules** on This Week: the desk on a rule with no card around it; one selection treatment (outline and a left mark, no fill); rust only on the primary action; amber for the guide and what needs attention; ink for statuses, tabs and the current step; 14.5px working text; underlined links; the same focus ring; text tabs and steps.
+- **The results line:** the headline, "9,135 paid · +$2,357 net", and a row with View gate for each town under a third full.
+- **The Office as one sheet:** price, talent and the December budget on one ruled form; the budget grid (Item / Committed / Change / Effect) with dollar fields; no rail.
+- **Editable until Run:** Review cards commits nothing; the Office folds to its line with Change on every later step and reopens as it was set. The owner's bouts survive a change and the booker's are booked again, and the Cards say which.
+- **The guide at its controls,** and **the footer:** Delegate… beside the one primary; the left side only the changes; Reset only when there's something to reset.
+- **Left for later:** the rules reach the other tabs with their slices (Cards next). The held Cards live in the page, not the save, so a reload while the Office is reopened loses the owner's held bouts.
 
 ## Slice 2: Cards as a running order
 

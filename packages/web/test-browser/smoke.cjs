@@ -94,19 +94,24 @@ function shimResults(page) {
   };
   // Continue past the results, closing a Show File that opened over them first (I225).
   const cont = async () => { await pastFile('#results-continue'); return click('#results-continue'); };
+  // The hand-off choices sit in the bar's Delegate… (D180): a check using one opens the menu first, as a player would.
+  const IN_MENU = /^#(delegate-run|accept-rest|keep-delegate|complete-delegate|play-keep|play-office|play-go|play-target|play-pause|play-ahead summary)$/;
+  const isVis = page.isVisible.bind(page);
+  const openMenu = async (sel) => { if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary'); };
   page.waitForSelector = async (sel, opts = {}) => {
     if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
+    if (typeof sel === 'string' && IN_MENU.test(sel) && !opts.state) opts = { ...opts, state: 'attached' };
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) await cont();
     return wfs(sel, opts);
   };
-  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await cont(); return click(sel, opts); };
+  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await cont(); await openMenu(sel); return click(sel, opts); };
   // Reads of one element past the screen, presence checks included, continue first too.
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
-    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') await pastFile(sel); if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); return orig(sel, ...rest); };
+    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); return orig(sel, ...rest); };
   }
   return page;
 }
@@ -2647,6 +2652,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Every write checks the autosave is still the one this tab expects: one written behind its back (no storage event,
     // as when it is the same tab) stops it instead of being overwritten.
     await titleTab.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.marker = 'elsewhere'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await titleTab.click('#delegate-menu > summary');
     await titleTab.click('#delegate-run');
     await titleTab.waitForSelector('#reload-tab', { timeout: 30000 });
     const kept = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).marker);
@@ -3657,7 +3663,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner');
     check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
       && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
-      && kept === banner && /is champion\. [+−]\$[\d,]+.*See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
+      && kept === banner && /is champion.*See the results.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
@@ -7179,6 +7185,69 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && paper.phone && /\d\d\/100/.test(paper.words) && paper.payee.length > 0 && /Circuit, week ending /.test(paper.week) && paper.rows.some(([k]) => /^(GUARANTEE|RETAINER)/.test(k)) && paper.rows.some(([k]) => /^PAYOFF/.test(k))
       && back === top.id && file.open && /largest check/i.test(file.kept) && week.items >= 2 && /checks, No\. 1001–\d+, \$[\d,]+\.\d\d in all/.test(week.note) && errors.length === 0,
       `the office's paper: last week's Pay/wk opens the check and the pay envelope (numbered, in words and figures, the slip summing to the total), closes back to the figure, and the Talent File and the week's file keep it (${JSON.stringify({ top, paper, back, file, week })})`);
+    await ctx.close();
+  }
+
+  // 120. This Week as one sheet (D180, I249): the Office as one ruled form with the December budget a compact grid, the
+  // bar's left side only the changes, Reset only when there's something to reset, Review cards as the one primary with
+  // Delegate… beside it, and no icons on the tabs or the steps. Review cards commits nothing: the Office folds to its
+  // line with Change, which reopens it as it was set; the owner's bout survives the change and the booker's are booked
+  // again. After the week, the results line: the headline, then the house and the money on one line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({
+      primary: document.querySelector('#confirm-owner').textContent.trim(),
+      reset: !!document.querySelector('#reset-owner'),
+      status: (document.querySelector('#owner-commit-line')?.textContent ?? '').trim(),
+      icons: document.querySelectorAll('.views svg, .steps svg').length,
+      grid: [...document.querySelectorAll('#budget-grid tr:first-child th')].map((t) => t.textContent.trim()),
+      rail: window.getComputedStyle(document.querySelector('#budget-set')).borderLeftWidth,
+      menu: !!document.querySelector('.action-bar #delegate-menu:not([open])') && !document.querySelector('#delegate-run').checkVisibility(),
+      beside: [...document.querySelectorAll('.ab-actions > *')].slice(-2).map((e) => e.id).join(' '),
+    }));
+    const prices = await page.$$eval('#price option', (os) => os.map((o) => o.value));
+    const pick = prices[prices.indexOf(await page.inputValue('#price')) + 1];
+    await page.selectOption('#price', pick);
+    const changed = { reset: !!(await page.$('#reset-owner')), status: await page.textContent('#owner-commit-line') };
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#office-fold', { timeout: 60000 });
+    const fold = await page.textContent('#office-line');
+    await buildLoop(page);
+    const pair = await page.$eval('[id^="match-"]', (b) => b.id);
+    await page.click('#' + pair);
+    await pickDetails(page);
+    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    const week = (await saved(page)).world.week;
+    await page.click('#change-office');
+    await page.waitForSelector('#price');
+    const reopened = { price: await page.inputValue('#price'), reset: !!(await page.$('#reset-owner')), week: (await saved(page)).world.week };
+    await page.selectOption('#price', prices[prices.indexOf(pick) - 1]);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#office-fold', { timeout: 60000 });
+    const notice = (await page.$('#cards-notice')) ? await page.textContent('#cards-notice') : '';
+    const slot = (await saved(page)).build?.loop?.slots?.[0]?.wrestlers ?? [];
+    const kept = slot.length === 2 && pair.includes(slot[0]) && pair.includes(slot[1]);
+    await page.click('#delegate-menu > summary');
+    const opened = await page.isVisible('#complete-delegate');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => document.scrollingElement.scrollWidth <= 390);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    await page.click('#run-week');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const line = { head: await page.textContent('#lw-headline'), figures: await page.textContent('#lw-figures') };
+    check(office.primary === 'Review cards' && !office.reset && office.status === '' && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
+      && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Your changes: tickets /.test(changed.status)
+      && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
+      && kept && /kept as you booked it/.test(notice) && opened && phone
+      && line.head.trim().length > 0 && /^[\d,]+ paid · [+−]\$[\d,]+ net$/.test(line.figures.trim()) && errors.length === 0,
+      `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, line })}; ${errors.join('; ')})`);
     await ctx.close();
   }
 
