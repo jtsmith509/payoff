@@ -360,6 +360,20 @@ describe('starting under the style rules (step 3)', () => {
     expect(JSON.stringify(handed)).toBe(JSON.stringify(legacy));
   });
 
+  it('a styled run from before the Smart grade keeps ordinary crowds when it is rebuilt (I245)', () => {
+    const feud = startRoadToDecember(id(2), c, { style: HARBOR_STYLE }).world;
+    // A 0.35.0 save: styled, its towns without a crowd taste.
+    const old = { ...feud, towns: feud.towns.map(({ smart: _s, ...t }) => t) } as World;
+    const choice = styleChoiceOf(old)!;
+    expect(choice).toEqual({ ...HARBOR_STYLE, crowds: 'ordinary' });
+    const rebuilt = startRoadToDecember(id(2), c, { style: choice }).world;
+    expect(rebuilt.towns.every((t) => t.smart === undefined)).toBe(true);
+    expect(rebuilt.promotion!.featureStyle).toBe('feud');
+    // Today's runs keep the circuit's crowds on a rebuild.
+    expect(styleChoiceOf(feud)).toEqual(HARBOR_STYLE);
+    expect(() => withStyle(base, { ...HARBOR_STYLE, crowds: 'loud' as never })).toThrow(/unknown crowds/);
+  });
+
   it('refuses a style it doesn\'t know, and leaves a world alone without one', () => {
     expect(withStyle(base, undefined)).toBe(base);
     expect(() => withStyle(base, { featureStyle: 'loud' as FeatureStyle, rosterStyle: 'mixed' })).toThrow(/unknown style/);

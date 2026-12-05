@@ -15,12 +15,12 @@ describe('a crowd\'s taste', () => {
     expect(finishWords(['dq', 'draw', 'dirty'])).toBe('a dirty finish, a DQ and a draw');
   });
   it('gives Easy the grade and the cost against an ordinary town', () => {
-    expect(crowdLine(millbrook, 'easy', 0, 'Vic Wilder')).toBe('Millbrook\'s crowd is smart (Smart 75): two dirty finishes and a DQ on the loop card take about 1.8% off its next house, against 1.2% in an ordinary town.');
-    expect(crowdLine(harbor, 'easy', 0, 'Vic Wilder')).toBe('Harbor City\'s crowd is mark-leaning (Smart 35): a dirty finish on the Saturday card takes about 0.2% off its next house, against 0.3% in an ordinary town.');
+    expect(crowdLine(millbrook, 'easy', 0, 'Vic Wilder')).toBe('Millbrook\'s crowd is smart (Smart 75): two dirty finishes and a DQ on the loop card take roughly 1.8% off its demand, before other changes, against 1.2% in an ordinary town.');
+    expect(crowdLine(harbor, 'easy', 0, 'Vic Wilder')).toBe('Harbor City\'s crowd is mark-leaning (Smart 35): a dirty finish on the Saturday card takes roughly 0.2% off its demand, before other changes, against 0.3% in an ordinary town.');
   });
-  it('gives Normal a letter band only once the promotion has run there enough', () => {
+  it('gives Normal what the crowd wants, in words, only once the promotion has run there enough', () => {
     expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS - 1, 'Vic Wilder')).toBeNull();
-    expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS, 'Vic Wilder')).toBe('Millbrook\'s crowd reads Smart B+: two dirty finishes and a DQ on the loop card will cost more there than in an ordinary town.');
+    expect(crowdLine(millbrook, 'standard', TASTE_READ_NIGHTS, 'Vic Wilder')).toBe('Millbrook wants a decisive finish: two dirty finishes and a DQ on the loop card will cost more there than in an ordinary town.');
   });
   it('gives Hard the booker\'s words', () => {
     expect(crowdLine(millbrook, 'hard', 0, 'Vic Wilder')).toBe('Vic Wilder: "Millbrook won\'t stand for another DQ."');

@@ -287,6 +287,11 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
 export interface StyleChoice {
   readonly featureStyle: FeatureStyle;
   readonly rosterStyle: RosterStyle;
+  /**
+   * The circuit's crowds (I245): absent, the circuit's own tastes (CIRCUIT_TASTE) come with the rules; 'ordinary' keeps
+   * every town ordinary, as a styled run from before the Smart grade (0.35.0) was played, so a rebuild of one keeps its rules.
+   */
+  readonly crowds?: 'ordinary';
 }
 export const FEATURE_STYLES: readonly FeatureStyle[] = ['balanced', 'ring', 'feud', 'attraction'];
 export const ROSTER_STYLES: readonly RosterStyle[] = ['mixed', 'veteran', 'develop'];
@@ -301,10 +306,11 @@ export const HARBOR_STYLE: StyleChoice = Object.freeze({ featureStyle: 'feud', r
 export function withStyle(world: World, choice: StyleChoice | undefined): World {
   if (!choice) return world;
   if (!FEATURE_STYLES.includes(choice.featureStyle) || !ROSTER_STYLES.includes(choice.rosterStyle)) throw new Error(`withStyle: unknown style ${choice.featureStyle}/${choice.rosterStyle}`);
+  if (choice.crowds !== undefined && choice.crowds !== 'ordinary') throw new Error(`withStyle: unknown crowds ${String(choice.crowds)}`);
   if (!world.promotion) throw new Error('withStyle: no promotion');
   return Object.freeze({
     ...world, style: Object.freeze({ version: 1 as const }), promotion: Object.freeze({ ...world.promotion, featureStyle: choice.featureStyle, rosterStyle: choice.rosterStyle }),
-    towns: Object.freeze(world.towns.map((t) => (CIRCUIT_TASTE[t.id] !== undefined ? Object.freeze({ ...t, smart: CIRCUIT_TASTE[t.id]! }) : t))),
+    ...(choice.crowds === 'ordinary' ? {} : { towns: Object.freeze(world.towns.map((t) => (CIRCUIT_TASTE[t.id] !== undefined ? Object.freeze({ ...t, smart: CIRCUIT_TASTE[t.id]! }) : t))) }),
   });
 }
 
@@ -315,8 +321,13 @@ export function withStyle(world: World, choice: StyleChoice | undefined): World 
  */
 export const CIRCUIT_TASTE: Readonly<Record<string, number>> = Object.freeze({ 'T-A': 35, 'T-B': 75 });
 
-/** A run's style choices, to inherit on a Replay or a rebuild: its choices under the style rules, or null for the legacy rules. */
-export function styleChoiceOf(world: Pick<World, 'style' | 'promotion'> | undefined): StyleChoice | null {
+/**
+ * A run's style choices, to inherit on a Replay or a rebuild: its choices under the style rules, or null for the legacy
+ * rules. A styled world whose towns carry no crowd taste started before the Smart grade (0.35.0): its crowds stay
+ * ordinary (I245).
+ */
+export function styleChoiceOf(world: Pick<World, 'style' | 'promotion'> & { readonly towns?: World['towns'] } | undefined): StyleChoice | null {
   if (!world?.style || !world.promotion) return null;
-  return { featureStyle: world.promotion.featureStyle ?? 'balanced', rosterStyle: world.promotion.rosterStyle ?? 'mixed' };
+  const ordinary = world.towns !== undefined && !world.towns.some((t) => t.smart !== undefined);
+  return { featureStyle: world.promotion.featureStyle ?? 'balanced', rosterStyle: world.promotion.rosterStyle ?? 'mixed', ...(ordinary ? { crowds: 'ordinary' as const } : {}) };
 }

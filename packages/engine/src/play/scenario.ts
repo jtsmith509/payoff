@@ -20,6 +20,9 @@ import { channelSix, OFFER, openTelevision } from '../sim/tv';
 import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
 import { withPremises } from '../rel/premise';
 import { newTitle } from '../sim/title';
+import { EstimateBook } from '../core/belief';
+import { withRng } from '../model/world';
+import { estimateGrades, estimateHeatBase } from '../ai/view';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -56,7 +59,7 @@ export interface ScenarioState {
   readonly veteran?: string;
   readonly prospect?: string;
   /** The Vacant Belt: the AI's big Saturdays with the belt before the takeover, its ticket price and gate each (cents). */
-  readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number }[];
+  readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number; readonly capacity?: number }[];
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -409,8 +412,8 @@ export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWe
 /**
  * "The Vacant Belt" (D177, docs/STYLE-PLAN.md step 5b, BACKLOG 37's hand-built scenario): Harbor City in spring. The
  * territory has had a belt since its first Saturday, and the AI has run it; at the end of March its champion jumps to
- * another office and the title is vacant. The Saturday gate has slipped three shows running (the office kept cutting
- * the price to keep the hall full). The player takes over in week 14 with a reliable veteran, a prospect worth
+ * another office and the title is vacant. The office cut the Saturday price each month to fill the hall, and what the
+ * gate took is its own story, told from the books (I245). The player takes over in week 14 with a reliable veteran, a prospect worth
  * building and the booking philosophy chosen at New Game, and has eight weeks and two Saturdays (April's and May's) to
  * crown a champion who draws.
  *
@@ -488,14 +491,14 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
   // The AI's big Saturdays with the belt, for the takeover letter: what it charged and what it took.
-  const slip: { week: number; price: Cents; gate: Cents; attendance: number }[] = [];
+  const slip: { week: number; price: Cents; gate: Cents; attendance: number; capacity: number }[] = [];
   const run = (to: number) => {
     while (world.week < to && world.status === 'running') {
       const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
       world = r.world;
       const show = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
       const night = show ? r.events.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
-      if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number });
+      if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number, capacity: show.payload.capacity as number });
     }
   };
   run(x.lastReignWeek);
@@ -529,11 +532,39 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   world = withStyle(world, opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
   if (opts.premises) world = withPremises(world);
+  // The booker has scouted the prospect by the takeover (I245), so the planning view has him and his pairings from the
+  // first Office, the veteran's among them; he would otherwise be read only when the first card is booked.
+  world = scoutArrival(world, prospect.id);
   if (world.wrestlers[prospect.id]!.careerMatches >= NEWCOMER_MATCHES) throw new Error('startVacantBelt: the prospect is not a newcomer');
   return {
     world,
     scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, departed: champ, ...(office ? { departedTo: office.office } : {}), ...(veteran ? { veteran } : {}), prospect: prospect.id, slip: Object.freeze(slip.filter((n) => n.week <= x.lastReignWeek).map((n) => Object.freeze(n))) },
   };
+}
+
+/**
+ * A number against a threshold, rounded as usual unless rounding would hide a miss (I245): 499.6 against 500 reads
+ * "499.6, 0.4 short of 500", never "500".
+ */
+export function belowLine(v: number, target: number, fmt: (x: number) => string, fine: (x: number) => string): string {
+  return v < target && fmt(v) === fmt(target) ? `${fine(v)}, ${fine(target - v)} short of ${fmt(target)}` : fmt(v);
+}
+
+/**
+ * The booker's records for a wrestler new to the roster (I245): his grades, then his pairings with everyone active, in
+ * the relationships' order, drawn on the belief stream as the tick would draw them at his first booking. Records the
+ * booker already holds are kept, so it draws only what is missing.
+ */
+export function scoutArrival(world: World, id: string): World {
+  const p = world.promotion!, booker = p.staff.booker;
+  const active = (x: string) => world.wrestlers[x]?.status === 'active' && p.roster.includes(x);
+  const { world: out, result } = withRng(world, (rng) => {
+    const book = new EstimateBook(world.estimates, rng.belief);
+    estimateGrades(book, booker.id, world.wrestlers[id]!, booker.grades.talentEvaluation / 100);
+    for (const r of world.relationships) if (r.heat && (r.a === id || r.b === id) && active(r.a) && active(r.b)) estimateHeatBase(book, booker.id, r, booker.grades.matchMaking);
+    return book.snapshot();
+  });
+  return Object.freeze({ ...out, estimates: result });
 }
 
 /**
@@ -554,10 +585,15 @@ export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekE
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const sp = holder ? world.wrestlers[holder]?.starPower ?? 0 : 0;
   const money = (v: number) => `$${Math.round(v / 100).toLocaleString('en-US')}`;
+  const cents = (v: number) => `$${(v / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const one = (v: number) => String(Math.round(v)), tenth = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+  // A belt that changed hands in the run (April's champion beaten in May): the finale credits the whole story.
+  const inRun = reign && reign.won >= scenario.startWeek ? title!.lineage.filter((r) => r.won >= scenario.startWeek) : [];
+  const chain = inRun.length > 1 ? `, after ${inRun.slice(0, -1).map((r) => `${name(r.holder)} (week ${calendarWeek(r.won).weekOfYear})`).join(' and ')}` : '';
   const goals: GoalResult[] = [
-    { id: 'crowned', label: `Crown a new champion`, met: !folded && !!holder, detail: holder ? `${name(holder)} won it in week ${calendarWeek(reign!.won).weekOfYear}` : `the ${title?.name ?? 'title'} is still vacant` },
-    { id: 'gate', label: `May's Saturday grosses ${money(x.houseGate)} or more`, met: !!show && gate >= x.houseGate, detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run' },
-    { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${Math.round(sp)}` : 'no champion' },
+    { id: 'crowned', label: `Crown a new champion`, met: !folded && !!holder, detail: holder ? `${name(holder)} won it in week ${calendarWeek(reign!.won).weekOfYear}${chain}` : `the ${title?.name ?? 'title'} is still vacant` },
+    { id: 'gate', label: `May's Saturday grosses ${money(x.houseGate)} or more`, met: !!show && gate >= x.houseGate, detail: show ? `${belowLine(gate, x.houseGate, money, cents)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run' },
+    { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${belowLine(sp, x.starPower, one, tenth)}` : 'no champion' },
   ];
   return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
 }

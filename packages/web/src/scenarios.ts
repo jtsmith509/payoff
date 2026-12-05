@@ -163,13 +163,13 @@ export const CHANNEL6: ScenarioDef = {
 
 /**
  * The Vacant Belt (D177, the style plan's step 5b): Harbor City in spring, its champion gone to another office and the
- * belt vacant after three Saturdays whose gate slipped. Two Saturdays to crown a champion the crowd will pay to see: a
+ * belt vacant after three Saturdays at falling prices. Two Saturdays to crown a champion the crowd will pay to see: a
  * reliable veteran, or a prospect worth building. The booking philosophy is the player's, Harbor City's own to start.
  */
 const money = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
 export const VACANT: ScenarioDef = {
   id: VACANT_BELT.id, title: VACANT_BELT.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April and May, year one',
-  description: 'Take over a territory in April whose champion just jumped to another office, leaving the belt vacant. The Saturday gate has slipped three shows running. You have a veteran who does business and a prospect worth building: crown one of them, or someone else, by May\'s Saturday, and make the crowd pay to see him.',
+  description: 'Take over a territory in April whose champion just jumped to another office, leaving the belt vacant. The office has been cutting the Saturday price to fill the hall. You have a veteran who does business and a prospect worth building: crown one of them, or someone else, by May\'s Saturday, and make the crowd pay to see him.',
   pitch: 'Crown a new champion and stop the Saturday slide.',
   challenge: 'Crown a champion. Stop the slide. Make him a star.',
   startLabel: `Start ${VACANT_BELT.title}`,

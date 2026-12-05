@@ -6695,7 +6695,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await plain.ctx.close();
     check(/Feud-first, with a mixed roster/.test(fixed) && choices.feature.join() === 'balanced,ring,feud,attraction' && choices.roster.join() === 'mixed,veteran,develop' && /newcomer/.test(develop) && fits
       && /Booking philosophy: Feud-first/.test(intro) && mast === 'Feud-first'
-      && /call/.test(call) && /The office reads it as (about the same draw|\d+% (more|less) draw) than his usual card|about the same draw as his usual card/.test(call)
+      && /proposed this/.test(call) && /The office reads it as (about the same draw|\d+% (more|less) draw) than his usual card|about the same draw as his usual card/.test(call)
       && world.style?.version === 1 && world.promotion.featureStyle === 'feud' && world.promotion.rosterStyle === 'mixed'
       && !log.includes('"notes"') && slogan === 'Every grudge settled in the ring'
       && !plainSetting && !plainMast && plainWorld.style === undefined && errors.length === 0 && plain.errors.length === 0,
@@ -6751,7 +6751,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await plain.ctx.close();
     const millbrook = (r) => r.call.find(([id]) => id === 'crowd-T-B')?.[1] ?? '';
     check(/Millbrook is tired of finishes that settle nothing, and Harbor City will forgive one/.test(easy.intro) && easy.towns.join() === '35,75,,,'
-      && /^Millbrook's crowd is smart \(Smart 75\): .+ on the loop card takes? about \d+\.\d% off its next house, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
+      && /^Millbrook's crowd is smart \(Smart 75\): .+ on the loop card takes? roughly \d+\.\d% off its demand, before other changes, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
       && easy.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && /: "Millbrook (won't stand for another DQ|is tired of finishes that settle nothing|wants a winner, not a draw)\."$/.test(millbrook(hard))
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
@@ -6811,7 +6811,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     const ring = await first('ring'), feud = await first('feud');
     const [ra, rb] = ring.main ?? [];
-    const pct = (s) => (s ?? '').match(/about (\d+\.\d)% off its next house, against (\d+\.\d)%/)?.slice(1).map(Number) ?? [];
+    const pct = (s) => (s ?? '').match(/roughly (\d+\.\d)% off its demand, before other changes, against (\d+\.\d)%/)?.slice(1).map(Number) ?? [];
     const [mb, mbPlain] = pct(ring.crowds['crowd-T-B']), [hc, hcPlain] = pct(ring.crowds['crowd-T-A']);
     const what = (s) => (s ?? '').match(/\): (.+) on the loop card/)?.[1];
     // 2: a deeper draft (a Star swapped for five $1,000 hands, so the loop can't take everyone), the first newcomer
@@ -6939,17 +6939,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     const vetName = (start.vet.match(/^(.+) is the veteran/) ?? [])[1] ?? '?', proName = (start.pro.match(/^(.+) is the newcomer/) ?? [])[1] ?? '?';
     check(ng.title === 'The Vacant Belt' && ng.feature === 'feud' && ng.roster === 'mixed' && sandbox === 'balanced' && ng.victory.length === 3 && /\$7,000/.test(ng.victory[1]) && /Star Power 500/.test(ng.victory[2])
-      && /^.+ has gone to the .+ office, and the Heavyweight Championship is vacant\./.test(start.belt) && /\(\$1\.50, \$1\.25, \$1\.00\)/.test(start.belt) && /slipped from \$6,000 to \$5,000 to \$4,000/.test(start.belt)
+      && /^.+ has gone to the .+ office, and the Heavyweight Championship is vacant\./.test(start.belt) && /The books: January's sold out at \$1\.50 for \$6,000; February's sold out at \$1\.25 for \$5,000; and March's sold out at \$1\.00 for \$4,000\./.test(start.belt) && /each cut took less money for the same house/.test(start.belt)
       && /is the veteran who does business, Star Power \d+/.test(start.vet) && /is the newcomer worth building, Star Power \d+/.test(start.pro)
       && start.goals.length === 3 && /Crown a new champion/.test(start.goals[0]) && /\$7,000/.test(start.goals[1]) && /Star Power 500/.test(start.goals[2]) && /^To April's Saturday4 wk$/.test(start.mast) && /Feud-first/.test(start.style)
       && panel.head === 'The Heavyweight Championship is vacant' && /took it to the .+ office\. It's won in the main event of a big show: week 17's or week 21's\./.test(panel.lead)
-      && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power/.test(panel.pro)
+      && panel.vet.includes(vetName) && /the veteran, Star Power/.test(panel.vet) && panel.pro.includes(proName) && /the prospect, Star Power \d+ · a newcomer, \d+ short of the 500 May needs/.test(panel.pro)
       && panel.cands >= 3
       && april.week === '17' && /^To April's Saturday/.test(april.mast) && booked !== null && picked.startsWith(proName)
       && holder === `${proName} holds the Heavyweight Championship`
-      && /^(A champion the crowd paid to see|The belt is still vacant|A champion, but the slide went on|The slide went on|A champion, not yet a star)$/.test(end.heading)
+      && /^(A champion the crowd paid to see|The belt is still vacant|A champion, but the slide went on|The slide went on|A champion, not yet a star|The gate recovered to \$[\d,]+, \$[\d,]+ short)$/.test(end.heading)
       && end.goals.length === 3 && /^.Crown a new champion: /.test(end.goals[0]) && /^.May's Saturday grosses \$7,000 or more: /.test(end.goals[1]) && /^.A champion with Star Power 500 or more: /.test(end.goals[2])
-      && /^May's Saturday\$[\d,]+[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power(\d+against 500|no champion)$/.test(end.star)
+      && /^May's Saturday\$[\d,]+[\d,]+ of 4,000 · March's: \$4,000$/.test(end.house) && /^The champion's Star Power([\d.]+(, [\d.]+ short of 500)?against 500|no champion)$/.test(end.star)
       && errors.length === 0,
       `the Vacant Belt: New Game on Harbor City's philosophy, the takeover's slip and its two men, the belt and the two men in the Feuds tab, the owner books their pairing for April's belt and the prospect wins it, and May's finale (${JSON.stringify({ ng, sandbox, start, panel, april, booked, picked, holder, end, errors })})`);
   }
@@ -7046,6 +7046,27 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && strip.length >= 1 && strip.some((s) => /^Sold as .+ · weak fit · \d+ weeks? on its route/.test(s.head) && s.weeks.length >= 3 && s.weeks.every((w) => /route/.test(w)))
       && poster.some((x) => /\?$/.test(x)) && errors.length === 0,
       `feud premises on the page: the week's premises at the Cards, Pairs for a premise, three premises with their fits in Book a Feud, a weak fit chosen opens weaker, the bout steps mark route and stall, the week's report, the Feuds tab's weeks, and the poster's line (${JSON.stringify({ desk, pp: pp.rows.slice(0, 2), cards: cards.map((c) => c.cls), chosen, bout, fin, mine, rep, strip, poster, errors })})`);
+  }
+
+  // 117. The 0.38.0 review's P1 (I245): Road to December, territory 9, the office's proposals through week 43. At week 44
+  // the booker used to hold the touring giant on a roster one bout short and propose three bouts where the rules need
+  // four, so the week stopped on "Something went wrong" with no way to book it. He now spends the date, and the cards open.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE);
+    await newRun(page, 9);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await playAheadTo(page, 'Week 44', '#recap');
+    await toWeek(page);
+    const week = await page.textContent('.ticker b');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice, #loop-card, #restart-week', { timeout: 60000 });
+    const broken = await page.$('#restart-week');
+    const giant = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return s?.scenario?.attraction ?? null; });
+    check(Number(week) === 44 && !broken && giant !== null && errors.length === 0,
+      `Road to December territory 9 reaches week 44's cards on the office's proposals: the booker spends the giant's date rather than leave the card a bout short (${JSON.stringify({ week, broken: !!broken, giant, errors })})`);
+    await ctx.close();
   }
 
   await browser.close();

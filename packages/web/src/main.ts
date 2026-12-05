@@ -6,20 +6,21 @@
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
-  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
+  ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { slipStory } from './belt';
 import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { Weekday } from '@payoff/engine';
@@ -5077,12 +5078,23 @@ const boutAttraction = (m: Pick<MatchBooking, 'wrestlers'>, week: number): strin
  * The card's attraction line (D164 step 5): who's on the poster and what he should add, or, in his window with dates
  * left, that he isn't on this card. Empty when the territory has none this week.
  */
+/**
+ * Whether an attraction's date this week is one the booker would have saved for a big show but can't (I245): not a big
+ * show, fewer dates left than weeks in his window, and without him the roster is a bout short of the minimum card.
+ */
+function neededDate(id: string, a: Attraction, week: number): boolean {
+  if (!game || calendarWeek(week).isBigShowWeek || (attractionDatesLeft(a, week) ?? Infinity) >= a.to - week + 1) return false;
+  const w = game.world;
+  const here = (w.promotion?.roster ?? []).filter((x) => w.wrestlers[x]!.status === 'active' && attractionOpen(w.wrestlers[x]!.attraction, week));
+  const divs = (ids: string[]) => ids.map((x) => divOfId(x));
+  return legalPairCount(divs(here.filter((x) => x !== id))) < Math.min(C.MIN_CARD_MATCHES, legalPairCount(divs(here)));
+}
 function attractionLine(card: Card, week: number): string {
   const on = card.matches.map((m) => boutAttraction(m, week)).find((x) => x !== null);
   if (on) {
     const a = attractionOf(on)!;
     const lift = blind() ? `${pro(on).He}'s on the poster, so the house should come up where there's room.` : `${pro(on).He}'s on the poster: about +${ATTRACTION_PCT}% on the house where there's room.`;
-    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
+    return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).${neededDate(on, a, week) ? ` It isn't a big show, but without ${pro(on).him} the roster can't fill the card, so ${bookerName()} spends the date rather than save it.` : ''}`;
   }
   const roster = game?.world.promotion?.roster ?? [];
   const idle = roster.find((x) => { const a = attractionOf(x); return a !== null && game!.world.wrestlers[x]!.status === 'active' && attractionOpen(a, week); });
@@ -5843,11 +5855,14 @@ function beltIntro(): HTMLElement {
   const g = game!, sc = g.scenario, w = g.world, t = titleOf(w);
   const gone = sc.departed ? w.wrestlers[sc.departed] : undefined;
   const office = sc.departedTo;
-  const slip = sc.slip ?? [];
-  const prices = slip.map((n) => price(n.price)), gates = slip.map((n) => dollars(n.gate));
+  // The books, not a stock story (I245): each Saturday's price, house and gate, and what they add up to. A save from
+  // before the capacity was recorded reads Harbor City's hall.
+  const hall = w.towns[0]?.capacity;
+  const slip = (sc.slip ?? []).map((n) => (n.capacity === undefined && hall !== undefined ? { ...n, capacity: hall } : n));
   const { veteran, prospect } = beltMen();
   return h('div', { id: 'intro-belt' },
-    h('p', {}, `${gone ? nameOf(sc.departed!) : 'The champion'} has gone to ${office ?? 'another office'}, and the ${t?.name ?? 'championship'} is vacant. It was the office's draw: crowned on January's Saturday, it sold the hall every big show${slip.length >= 2 ? `, but each month the office cut the price to keep it full (${prices.join(', ')}), and the Saturday gate slipped from ${gates.join(' to ')}` : ''}.`),
+    h('p', {}, `${gone ? nameOf(sc.departed!) : 'The champion'} has gone to ${office ?? 'another office'}, and the ${t?.name ?? 'championship'} is vacant. It was the office's draw, crowned on January's Saturday.`),
+    slip.length ? h('p', { id: 'intro-books' }, slipStory(slip)) : null,
     h('p', {}, `Two Saturdays decide what comes next: April's (week ${wkNo(VACANT_BELT.aprilWeek)}) and May's (week ${wkNo(VACANT_BELT.endWeek)}). `,
       veteran ? h('span', { id: 'intro-veteran' }, `${nameOf(veteran)} is the veteran who does business, Star Power ${spOf(veteran)}. `) : null,
       prospect ? h('span', { id: 'intro-prospect' }, `${nameOf(prospect)} is the newcomer worth building, Star Power ${spOf(prospect)}: he draws, but the crowd hasn't made him a star yet.`) : null));
@@ -5875,7 +5890,7 @@ function beltPair(): HTMLElement | null {
   const row = (id: string, role: string, why: string) => h('div', { class: 'fp-head', id: `belt-${role}` }, face(id, 22), h('b', {}, nameOf(id)), h('span', { class: 'note' }, ` · the ${role}, Star Power ${spOf(id)} · ${why}`));
   return h('div', { class: 'belt-pair', id: 'belt-pair' },
     veteran ? row(veteran, 'veteran', 'reliable, and a star already') : null,
-    prospect ? row(prospect, 'prospect', `a newcomer: wins, and a title, make him a star`) : null);
+    prospect ? row(prospect, 'prospect', `a newcomer${spOf(prospect) < VACANT_BELT.starPower ? `, ${VACANT_BELT.starPower - spOf(prospect)} short of the ${VACANT_BELT.starPower} May needs` : ''}: wins, and a title, make him a star`) : null);
 }
 /** The Vacant Belt's line at the Office (D177): the Saturdays the belt can be won on, and May's bars. */
 function beltPriorities(): Priority[] {
@@ -7616,7 +7631,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const which = (['big', 'loop'] as const).filter((x) => notes[x] && (x === 'loop' || d.proposal.big));
     if (!which.length) return null;
     return h('div', { class: 'style-call', id: 'style-call' },
-      h('p', { class: 'label' }, `${Cap(bookerName())}'s call${runStyle() ? ` · ${styleLabel(runStyle()!)}` : ''}`),
+      h('p', { class: 'label' }, `Why ${bookerName()} proposed this${runStyle() ? ` · ${styleLabel(runStyle()!)}` : ''}`),
       which.map((x) => {
         const usual = x === 'loop' ? d.usual?.loop : d.usual?.big;
         const k = usual ? drawFactor(d.view, baseCardOf(d, x), usual, C) : null;
@@ -7683,8 +7698,12 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     weekChoice(),
     premiseDeskBox(d),
     h('p', { class: 'note' }, builds.loop || builds.big ? 'Build from the main event down, or let the booker finish the card.' : `${bookerName()}'s running order, main event first. Edit a row to swap or move a bout.`),
+    // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
+    d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,
     tabs,
     cardsAlert ? h('div', { class: 'msg bad', id: 'cards-alert', tabindex: -1, role: 'alert' }, cardsAlert) : null,
+    // The crowds stay in view while the owner builds (I245): the finishes he picks are what they react to.
+    builds.loop || builds.big ? crowdCall() : null,
     shown,
     builds.loop || builds.big ? plannedEnds() : null);
 }
@@ -9362,11 +9381,16 @@ function beltEnd(): HTMLElement[] {
   const t = titleOf(g.world), holder = t?.holder ?? null, reign = holder ? t!.lineage.at(-1) : undefined, last = g.reports.at(-1);
   const may = last?.week === VACANT_BELT.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;
   const before = sc.slip?.at(-1);
-  const sp = holder ? Math.round(g.world.wrestlers[holder]?.starPower ?? 0) : null;
+  const spRaw = holder ? g.world.wrestlers[holder]?.starPower ?? 0 : null;
+  // Rounded, unless rounding would show a miss as the number it needed (I245).
+  const sp = spRaw === null ? null : belowLine(spRaw, VACANT_BELT.starPower, (x) => String(Math.round(x)), (x) => (Math.round(x * 10) / 10).toFixed(1));
+  const gateText = (v: number) => belowLine(v, VACANT_BELT.houseGate, dollars, (x) => `$${(x / 100).toFixed(2)}`);
+  // May against March (the slip's last show): a gate that came back but missed is a recovery, not a slide.
+  const recovered = !!may && !!before && may.gate > before.gate && may.gate < VACANT_BELT.houseGate;
   const cash = g.world.promotion?.cash ?? last?.cashAfter ?? 0, gained = cash - sc.startCash;
   const met = (id: string) => v.goals.find((x) => x.id === id)?.met ?? false;
   const heading = v.won ? 'A champion the crowd paid to see' : folded ? 'The promotion went out of business'
-    : !holder ? 'The belt is still vacant' : !met('gate') ? (met('star') ? 'A champion, but the slide went on' : 'The slide went on') : 'A champion, not yet a star';
+    : !holder ? 'The belt is still vacant' : !met('gate') ? (recovered ? `The gate recovered to ${dollars(may!.gate)}, ${dollars(VACANT_BELT.houseGate - may!.gate)} short` : met('star') ? 'A champion, but the slide went on' : 'The slide went on') : 'A champion, not yet a star';
   const who = holder === sc.veteran ? 'the veteran' : holder === sc.prospect ? 'the prospect' : null;
   return [masthead(),
     storageWarning ? h('div', { class: 'msg bad row', role: 'alert', id: 'finale-warning' }, h('span', {}, storageWarning),
@@ -9379,7 +9403,7 @@ function beltEnd(): HTMLElement[] {
       reign && !folded ? h('figure', { class: 'title-wall', id: 'end-champion' }, h('div', { class: 'tw-wall' }, championPhoto(reign, false, 'tw-new')),
         h('figcaption', { class: 'tw-copy' }, h('span', { class: 'label' }, 'The newest photograph on the office wall'), h('b', {}, `${nameOf(reign.holder)}, champion${who ? `: ${who}` : ''}`), h('span', {}, wonLine(reign)))) : null,
       !folded ? h('div', { class: 'headline-stats' },
-        h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, dollars(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
+        h('div', { id: 'end-house' }, h('span', { class: 'label' }, 'May\'s Saturday'), may ? [h('b', { class: `num ${met('gate') ? 'good' : 'bad'}` }, gateText(may.gate)), h('span', { class: 'note num' }, `${may.attendance.toLocaleString('en-US')} of ${may.capacity.toLocaleString('en-US')}${before ? ` · March's: ${dollars(before.gate)}` : ''}`)] : h('span', { class: 'note' }, 'the show didn\'t run')),
         h('div', { id: 'end-star' }, h('span', { class: 'label' }, 'The champion\'s Star Power'), sp !== null ? [h('b', { class: `num ${met('star') ? 'good' : 'bad'}` }, String(sp)), h('span', { class: 'note num' }, `against ${VACANT_BELT.starPower}`)] : h('span', { class: 'note' }, 'no champion')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((x) => h('div', { class: `goal ${x.met ? 'met' : 'miss'}` }, h('i', {}, x.met ? '✓' : '✗'), h('span', {}, `${x.label}: ${folded ? 'never reached' : x.detail}`)))),
