@@ -9,7 +9,7 @@ import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
 import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 import type { TitleCommission } from '../sim/title';
-import { STYLE_BAND } from './style';
+import { NEWCOMER_MATCHES, STYLE_BAND } from './style';
 
 /**
  * The M1a owner (spec §7.1): one transparent budget rule, a pure function of
@@ -268,9 +268,11 @@ function rosterMoves(view0: OwnerView, c: Constants, ticketPrice: Cents, recent:
   }
   if (view.cash < buffer && losing && active.length > Math.max(2 * c.MIN_CARD_MATCHES, c.ROSTER_FLOOR)) {
     // In a mixed world he never releases from a division at or below its depth, nor below a full card of legal pairs.
+    // Under Develop prospects (D158, I240) he never releases a newcomer: they're the roster he's building.
     const keeps = (id: string) => {
-      if (!mixed) return true;
       const r = view.roster.find((x) => x.id === id)!;
+      if (view.rosterStyle === 'develop' && r.careerMatches !== undefined && r.careerMatches < NEWCOMER_MATCHES) return false;
+      if (!mixed) return true;
       if (depth(div(r)) <= DIVISION_DEPTH) return false;
       return legalPairCount(active.filter((x) => x.id !== id).map(div)) >= c.MIN_CARD_MATCHES;
     };

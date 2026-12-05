@@ -5,7 +5,7 @@ import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
 import { boutIdeas } from './judgment';
-import { closeCall, featuredSlots, rosterLift } from './style';
+import { closeCall, credibleNewcomer, featuredSlots, newcomerBout, rosterLift } from './style';
 import type { BookerView } from './view';
 
 /**
@@ -111,6 +111,20 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
   const withAnchor = anchor ? programs.filter((p) => p.a === anchor || p.b === anchor) : programs;
   if (withAnchor.length) return [withAnchor[0]!.a, withAnchor[0]!.b];
   const heat = (a: string, b: string) => view.pairs.get(pairKey(a, b))?.estHeat ?? 1;
+  // Develop prospects (D158, I240): the first undercard bout left to the booker is the credible newcomer's, while he's free.
+  const nc = undercard && !anchor && view.rosterStyle === 'develop' ? credibleNewcomer(view) : null;
+  if (nc && free.has(nc.id)) {
+    for (const opposite of [true, false]) {
+      const cands: Array<[string, string, number]> = [];
+      for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {
+        const x = roster[i]!, y = roster[j]!;
+        if (opposite !== (x.alignment !== y.alignment) || !sameDivision(x.division, y.division)) continue;
+        cands.push([x.id, y.id, matchValue(x, y, heat(x.id, y.id), c)]);
+      }
+      const spot = newcomerBout(view, nc, cands);
+      if (spot) return [spot[0], spot[1]];
+    }
+  }
   let best: [string, string, number] | null = null;
   for (const opposite of [true, false]) {
     for (let i = 0; i < roster.length; i++) for (let j = i + 1; j < roster.length; j++) {

@@ -1528,8 +1528,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page, errors } = await fresh(browser);
     await newRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // Week 47: under the style rules (Feud-first) the booker's first planned blowoffs come at November's Saturday.
     await page.click('#play-ahead summary');
-    await page.selectOption('#play-target', { index: 2 });
+    await page.selectOption('#play-target', { index: 6 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
     await page.click('#confirm-owner');
@@ -2065,10 +2066,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const after = await page.evaluate(() => ({ booker: !!document.getElementById('run-booker'), primaries: [...document.querySelectorAll('#action-bar button.primary')].filter((x) => !x.hidden).length }))
       .then(async (x) => ({ ...x, run: (await page.isVisible('#approve-run')) ? (await page.textContent('#approve-run')).trim() : '' }));
     check(/Run the booker's card/.test(before) && !after.booker && /Run now/.test(after.run) && after.primaries === 1, `the week's Run button follows an inline edit (${before.trim()} → ${after.run})`);
-    // territory 2, week 43: the booker plans a Saturday blowoff; build the loop, keep that feud going, complete and delegate
+    // territory 2, week 47: the booker plans a Saturday blowoff (Feud-first's first, I240); build the loop, keep that feud going, complete and delegate
     await page.click('#reset-cards');
     await page.click('#delegate-run');
-    for (let k = 0; k < 3; k++) { await page.waitForSelector('#confirm-owner', { timeout: 60000 }); if (Number(await page.textContent('.ticker b')) >= 43) break; await page.click('#delegate-run'); }
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // Play ahead to week 47 (the booker runs weeks 41–46 as delegating them would).
+    for (let k = 0; k < 4 && Number(await page.textContent('.ticker b')) < 47; k++) {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => /^Week 47/.test(o.textContent)).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+    }
     await page.click('#confirm-owner');
     await page.waitForSelector('#planned-ends');
     const keepBig = await page.$$eval('#planned-ends li', (els) => els.filter((e) => /Saturday|big/i.test(e.textContent)).map((e) => e.querySelector('button[id^="keep-"]')?.id).filter(Boolean)[0] ?? null);
@@ -2082,7 +2090,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const pair = keepBig.replace(/^keep-/, '').split('-');
       const big = await page.evaluate((p) => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return (s.answers.cards?.big?.matches ?? []).filter((m) => m.wrestlers.includes(p[0]) && m.wrestlers.includes(p[1])).map((m) => m.blowoff === true); }, pair);
       check(big.length > 0 && big.every((x) => !x) && errors.length === 0, `Keep it going holds for the untouched Saturday card when the loop is completed and handed off (${keepBig})`);
-    } else check(false, 'territory 2 week 43 should have a booker-planned Saturday blowoff to keep going');
+    } else check(false, 'territory 2 week 47 should have a booker-planned Saturday blowoff to keep going');
     await ctx.close();
   }
   // The guide resumes a main event the player is already building, and a week delegated from the price step moves it on.
@@ -2688,7 +2696,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds').catch(() => {});
     await page.waitForSelector('#headliner-list');
     const cands = await page.$$eval('#headliner-list > li', (els) => els.map((e) => ({ id: e.id, text: e.textContent })));
-    const wc = cands.find((c) => /Weasel/.test(c.text) && /Calder/.test(c.text)) ?? cands[0];
+    // Feud-first already tops the card with the Weasel and Calder (I240), so the headliner is the shortlist's other pairing.
+    const wc = cands.find((c) => /Phantom Terror/.test(c.text) && /Radford/.test(c.text)) ?? cands[1] ?? cands[0];
     await page.click('#' + wc.id.replace(/^cand-/, 'headline-'));
     await toWeek(page);
     await runCards(page);
@@ -5928,8 +5937,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // forced rebuild keep the Books exactly, the first episode still the owner's pick; the next loop card notes the aired
   // rematches; the station's letters and the judged table give scores to two decimals (the channel-6 review). Played on, it stops for each letter and ends after September's big
   // show with the station's decision, the house and the money.
+  // Under ?legacy (I240): the station's renewal there has room for the owner's no-bout first episode; under Feud-first
+  // the booker's own pilot clears the bar by 0.04, and this check needs the show still on the air at week 27.
   {
     const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?legacy');
     await page.click('#new-game');
     await page.click('#scenario-channel-6');
     await page.click('#start-scenario');
@@ -6111,6 +6123,20 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       same: document.querySelectorAll('#fb-pairs .fb-same').length, differs: document.querySelectorAll('#fb-pairs .fb-differs').length,
       chips: [...document.querySelectorAll('#fb-pairs [id^="fb-pairs-chip-"]')].map((e) => `${e.id}:${e.getAttribute('aria-pressed')}`),
     }));
+    // Then week 48, the week after a big Saturday's blowoffs, for a feud that just ended. Under the style rules (I240)
+    // Harbor City is Feud-first and keeps week 43's hot feuds going, so none ended there; week 47's Saturday blows
+    // three off (I241).
+    await page.click('#tab-week');
+    for (let k = 0; k < 6 && Number(await page.textContent('.ticker b')) < 48; k++) {
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => (os.find((o) => /^Week 48\b/.test(o.textContent)) ?? os.at(-1)).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    }
+    await page.click('#tab-feuds');
+    if (await page.$('#feud-book')) await page.click('#feud-book');
+    await page.waitForSelector('#fb-pairs');
+    feuds.past = await page.$$eval('.fb-past', (es) => es.map((e) => e.textContent));
     let preview = null;
     const pastBtn = await page.$('tr:has(.fb-past:has-text("Restart feud")) button[id^="fb-pair-"]');
     if (pastBtn) { await pastBtn.click(); await page.waitForSelector('#fb-preview'); preview = await page.textContent('#fb-preview-feud'); }
@@ -6619,10 +6645,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 112. The booking philosophy on the page (D158, the style plan's step 3), behind ?style: New Game says Harbor City
+  // 112. The booking philosophy on the page (D158, the style plan's step 3), the game's rules since step 5: New Game says Harbor City
   // books Feud-first and offers the sandbox its two choices; the takeover, the masthead and the week's desk say it, the
   // booker's call names what his style changed with the draw against his usual card on Easy, the save's log never keeps
-  // his line, and Saturday's paper carries the promotion's slogan. Without ?style none of it is there.
+  // his line, and Saturday's paper carries the promotion's slogan. Under ?legacy none of it is there.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(PAGE + '?style');
@@ -6657,9 +6683,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const slogan = await page.textContent('#sf-slogan').catch(() => '');
     const log = JSON.stringify((await saved(page)).log);
     await ctx.close();
-    // Without ?style: no choice at New Game, no philosophy on the masthead, no call.
+    // Under ?legacy (the old rules, for development): no choice at New Game, no philosophy on the masthead, no call.
     const plain = await fresh(browser);
-    await plain.page.goto(PAGE);
+    await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
     const plainSetting = !!(await plain.page.$('#style-setting'));
     await plain.page.click('#start-scenario');
@@ -6673,12 +6699,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && world.style?.version === 1 && world.promotion.featureStyle === 'feud' && world.promotion.rosterStyle === 'mixed'
       && !log.includes('"notes"') && slogan === 'Every grudge settled in the ring'
       && !plainSetting && !plainMast && plainWorld.style === undefined && errors.length === 0 && plain.errors.length === 0,
-      `the booking philosophy behind ?style: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it without ?style (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
+      `the booking philosophy: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
   }
 
-  // 113. A crowd's taste (D158, the style plan's step 4), behind ?style: a new run brings the circuit's crowds (Harbor City
+  // 113. A crowd's taste (D158, the style plan's step 4), the game's rules since step 5: a new run brings the circuit's crowds (Harbor City
   // mark-leaning, Millbrook smart); the takeover names them; on Easy the desk gives the cost of this week's screwy
-  // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Without ?style, no grade.
+  // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Under ?legacy, no grade.
   {
     const crowds = async (lvl) => {
       const { ctx, page, errors } = await fresh(browser);
@@ -6713,7 +6739,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     const easy = await crowds('easy'), hard = await crowds('hard');
     const plain = await fresh(browser);
-    await plain.page.goto(PAGE);
+    await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
     await plain.page.click('#start-scenario');
     await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6730,7 +6756,102 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /: "Millbrook (won't stand for another DQ|is tired of finishes that settle nothing|wants a winner, not a draw)\."$/.test(millbrook(hard))
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
-      `a crowd's taste behind ?style: the takeover names the crowds, Easy's desk gives Millbrook's cost against an ordinary town and the venue cards the grades, Hard the booker's words; no grade without ?style (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+      `a crowd's taste: the takeover names the crowds, Easy's desk gives Millbrook's cost against an ordinary town and the venue cards the grades, Hard the booker's words; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+  }
+
+  // 114. The style plan's acceptance test (D158 step 5, I240), on one sandbox territory (seed 4) with the same draft and
+  // cash in each pair of runs: (1) Ring-first books a different main event from Feud-first, and the booker's line names
+  // the better-working pair he put on top; (2) Develop prospects keeps a signed newcomer and gives him an undercard bout
+  // against a veteran, and the card runs, where Mixed's office lets him go; (3) the same finishes cost Millbrook's smart
+  // crowd more than an ordinary town, and Harbor City's less, on Easy's desk and the venue cards.
+  {
+    const sandbox = async (feature, roster, picks = []) => {
+      const t = await fresh(browser);
+      await t.page.click('#new-game');
+      await t.page.click('#scenario-sandbox-year');
+      await t.page.click('label[for="difficulty-easy"]');
+      await t.page.click(`label[for="feature-style-${feature}"]`);
+      await t.page.click(`label[for="roster-style-${roster}"]`);
+      await t.page.click('#advanced summary');
+      await t.page.fill('#seed', '4');
+      await t.page.click('#start-scenario');
+      await t.page.waitForSelector('#draft-start', { timeout: 60000 });
+      for (const id of picks) await t.page.click(`#draft-pick-${id}`);
+      await t.page.click('#draft-start');
+      await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await t.page.click('#intro-close');
+      return t;
+    };
+    /** The loop card's bouts, main event first, as name pairs. */
+    const bouts = async (page) => {
+      const lines = (await page.$eval('#loop-card', (e) => e.innerText)).split('\n');
+      return lines.flatMap((l, i) => (l === 'vs' ? [[lines[i - 1], lines[i + 1]]] : []));
+    };
+    // 1 and 3: the first week, Ring-first against Feud-first.
+    const first = async (feature) => {
+      const t = await sandbox(feature, 'mixed');
+      await t.page.click('#confirm-owner');
+      await t.page.waitForSelector('#week-choice');
+      const out = { main: (await bouts(t.page))[0], call: await t.page.textContent('#style-call').catch(() => ''),
+        crowds: Object.fromEntries(await t.page.$$eval('#crowd-call p[id^="crowd-"]', (ps) => ps.map((p) => [p.id, p.textContent]))), run: await t.page.$eval('#approve-run, #run-booker', (b) => !b.disabled) };
+      if (feature === 'ring') {
+        await t.page.click('#mast-crest');
+        await t.page.click('#promo-circuit');
+        out.fields = {};
+        for (const id of ['T-A', 'T-B', 'T-C']) {
+          await t.page.click(`#circuit-${id}-venue`);
+          out.fields[id] = await t.page.textContent('#venue-crowd');
+          await t.page.click('#venue-circuit');
+        }
+        await t.page.click('#dialog-close');
+      }
+      out.errors = t.errors;
+      await t.ctx.close();
+      return out;
+    };
+    const ring = await first('ring'), feud = await first('feud');
+    const [ra, rb] = ring.main ?? [];
+    const pct = (s) => (s ?? '').match(/about (\d+\.\d)% off its next house, against (\d+\.\d)%/)?.slice(1).map(Number) ?? [];
+    const [mb, mbPlain] = pct(ring.crowds['crowd-T-B']), [hc, hcPlain] = pct(ring.crowds['crowd-T-A']);
+    const what = (s) => (s ?? '').match(/\): (.+) on the loop card/)?.[1];
+    // 2: a deeper draft (a Star swapped for five $1,000 hands, so the loop can't take everyone), the first newcomer
+    // signed at week 9 once the allowance is spent, and the next week's office and card.
+    const develop = async (roster) => {
+      const t = await sandbox('balanced', roster, ['C0012', 'C0007', 'C0025', 'C0006', 'C0028', 'C0015']);
+      const { page } = t;
+      for (let k = 0; k < 6 && Number(await page.textContent('.ticker b')) < 9; k++) { await playAheadTo(page, 'Week 9 ', '#recap'); await toWeek(page); await takeRenewals(page); }
+      const rookie = Object.values((await saved(page)).world.wrestlers).filter((x) => x.status === 'prospect' && x.careerMatches === 0).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
+      await page.click('#tab-roster');
+      if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+      await page.click(`#sign-${rookie.id}`);
+      await toWeek(page);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#week-choice', { timeout: 60000 });
+      await playAheadTo(page, 'Week 10 ', '#recap');
+      await toWeek(page);
+      await takeRenewals(page);
+      const office = await page.textContent('#talent-summary');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#week-choice', { timeout: 60000 });
+      const world = (await saved(page)).world;
+      const name = world.wrestlers[rookie.id].ringName ?? world.wrestlers[rookie.id].name;
+      const byName = Object.fromEntries(Object.values(world.wrestlers).map((x) => [x.ringName ?? x.name, x]));
+      const bout = (await bouts(page)).find((p) => p.includes(name));
+      const opponent = bout ? byName[bout.find((n) => n !== name)] : null;
+      await runCards(page);
+      await page.waitForSelector('#fp-calls', { timeout: 60000 });
+      const out = { name, office, bout, opponentMatches: opponent?.careerMatches ?? null, week: world.week, errors: t.errors };
+      await t.ctx.close();
+      return out;
+    };
+    const dev = await develop('develop'), mix = await develop('mixed');
+    check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`)
+      && ring.run && feud.run
+      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`)
+      && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
+      && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
+      && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
+      `the acceptance test: Ring-first and Feud-first book different main events and the booker names his pair; Develop keeps and books a newcomer against a veteran where Mixed lets him go; the same finishes cost Millbrook more and Harbor City less than an ordinary town (${JSON.stringify({ ring, feud, dev, mix })})`);
   }
 
   await browser.close();

@@ -366,6 +366,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       ...(x.alignment ? { alignment: x.alignment } : {}),
       ...(characters[id] ? { age: Math.floor(ageAt(characters[id]!, cal.week)) } : {}),
       record: reliabilityBand(x.doBusiness, c),
+      // Career matches are a public record (D158); the office reads them only under a roster philosophy.
+      ...(rosterStyleOf(world) ? { careerMatches: x.careerMatches } : {}),
       est: Object.freeze({
         physicality: book.estimate(ownerId, id, 'physicality', g.physicality.value, ownerSkill),
         storytelling: book.estimate(ownerId, id, 'storytelling', g.storytelling.value, ownerSkill),

@@ -10,7 +10,7 @@ import {
   DEFAULT_HOOKS, bookerViewOf, credibleNewcomer, experienceBand, ownerPolicy, rosterLift, rosterStyleOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
   pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
   HARBOR_STYLE, startRoadToDecember, stepWeek, styleChoiceOf, withStyle, type WeekAnswers,
-  CIRCUIT_TASTE, SMART_FINISH_K, nextBuzz, smartFactor, townFinishCost,
+  CIRCUIT_TASTE, SMART_FINISH_K, nextBuzz, smartFactor, townFinishCost, syntheticWeek, calendarWeek as calWeek,
   type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type OwnerView, type RosterStyle, type SimEvent, type WeekCards, type World,
 } from '../src/index';
 
@@ -231,6 +231,49 @@ describe('the roster philosophy (step 2)', () => {
     expect(rosterLift(view, mid, best)).toBeCloseTo(1 + ROSTER_LIFT / 2);
     expect(rosterLift(view, next, vet)).toBe(1);
     expect(rosterLift({ ...view, rosterStyle: undefined }, best, vet)).toBe(1);
+  });
+
+  it('Develop prospects keeps a weak newcomer\'s regular spot, against a veteran, where Mixed leaves him off (I240)', () => {
+    // Everyone a veteran but one rookie, far below the rest on the booker's estimates.
+    const weak = { physicality: 5, storytelling: 5, persona: 5 };
+    // Four more hands (copies of the first four under new IDs), so the loop can't take everyone.
+    const more = view0.roster.slice(0, 4).map((r, k) => ({ ...r, id: `ZX${k}`, name: `Extra ${k}` }));
+    const rost = [...view0.roster, ...more].map((r, k) => (k === 0 ? { ...r, careerMatches: 0, est: { ...r.est, ...weak } } : { ...r, careerMatches: VETERAN_MATCHES }));
+    const nc = rost[0]!;
+    const card = (rosterStyle?: 'develop') => greedyBooker({ ...view0, roster: rost, ...(rosterStyle ? { rosterStyle } : {}) }, c, openStreams(seedStreams(12)).ai);
+    const on = (wc: WeekCards) => wc.loop.matches.find((m) => m.wrestlers.includes(nc.id));
+    expect(rost.length).toBeGreaterThan(2 * card().loop.matches.length);
+    expect(on(card())).toBeUndefined();
+    const dev = card('develop'), bout = on(dev)!;
+    expect(bout).toBeDefined();
+    expect(experienceBand(rost.find((r) => r.id === bout.wrestlers.find((w) => w !== nc.id))!.careerMatches)).toBe('veteran');
+    expect(dev.notes?.loop).toMatch(/gets his regular spot, with .+ across the ring: a veteran to bring him along\./);
+    expect(dev.loop.matches.length).toBe(card().loop.matches.length);
+    // The booking assistant, filling a card slot by slot, keeps his spot too (after the feuds), and only under Develop.
+    const fill = (rosterStyle?: 'develop') => {
+      const view = { ...view0, roster: rost, ...(rosterStyle ? { rosterStyle } : {}) };
+      const slots: (BoutPlan | null)[] = Array.from({ length: dev.loop.matches.length }, () => null);
+      for (let k = slots.length - 1; k >= 0; k--) slots[k] = suggestBout({ kind: 'loop', view }, slots, k, c);
+      return slots.flatMap((p) => p?.wrestlers ?? []);
+    };
+    expect(fill('develop')).toContain(nc.id);
+    expect(fill()).not.toContain(nc.id);
+  });
+
+  it('under Develop prospects the office never releases a newcomer, even the least value for the money (I240)', () => {
+    // An office losing money below its buffer releases its least value per dollar: here the rookie (no Star Power).
+    const entry = (id: string, sp: number, careerMatches: number): OwnerView['roster'][number] => ({ id, starPower: sp, status: 'active', careerMatches, est: { physicality: 50, storytelling: 50, persona: 50 } });
+    const roster = [entry('R0', 0, 5), ...Array.from({ length: 11 }, (_, k) => entry(`W${k + 10}`, k + 1, VETERAN_MATCHES))];
+    const view = (rosterStyle?: 'develop'): OwnerView => ({
+      calendar: calWeek(6), cash: 3_000_000 as OwnerView['cash'], ticketPrice: 150 as OwnerView['cash'], archetype: 'old_schooler',
+      owner: { talentEvaluation: 50, negotiation: 50, promotion: 50, financialMgmt: 50, lockerRoomLeadership: 50 }, payoffPct: 0.35,
+      roster, pool: [], history: [1, 2, 3, 4, 5].map((wk) => syntheticWeek(wk, 150 as OwnerView['cash'], { outflow: 300_000, net: -10_000 })),
+      ...(rosterStyle ? { rosterStyle } : {}),
+    });
+    expect(ownerPolicy(view(), c).release).toBe('R0');
+    const dev = ownerPolicy(view('develop'), c).release;
+    expect(dev).not.toBeNull();
+    expect(dev).not.toBe('R0');
   });
 
   it('Veteran-led lowers a bout for each newcomer in it, and takes the featured close calls for veterans', () => {

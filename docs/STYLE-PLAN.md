@@ -1,6 +1,6 @@
 # Promotion and circuit style: a booking philosophy, a touring rhythm, a crowd's taste (plan, D158)
 
-**Status (2026-12-05): steps 1 to 4 built (I236, engine 0.33.0; I237, engine 0.34.0; I238, engine 0.35.0; I239, engine 0.36.0); steps 5 on planned.** The four feature styles and the three roster philosophies decide the booker's (and the AI owner's) close calls, the explanation line comes with each change, and `sim style` passes its gates (`docs/STYLE-REPORT.md`). The page starts a game under the rules behind `?style` (Harbor City's scenarios Feud-first, the sandbox's two choices at New Game), shows the booker's call by level, and says the philosophy on the masthead, the takeover and the paper. The style rules bring the circuit's crowds (Millbrook smart, Harbor City mark-leaning), whose Smart grade scales what a finish costs their buzz, shown on the desk and the venue card by level. Without `?style` the page and every save are unchanged.
+**Status (2026-12-05): steps 1 to 5a built (I236, engine 0.33.0; I237, engine 0.34.0; I238, engine 0.35.0; I239, engine 0.36.0; I240, engine 0.37.0); step 5b (the scenario) and step 6 next.** The four feature styles and the three roster philosophies decide the booker's (and the AI owner's) close calls, Develop prospects keeps its newcomer a regular undercard bout, the explanation line comes with each change, and `sim style` passes its gates (`docs/STYLE-REPORT.md`). Since the acceptance test passed (browser check 114), every new game starts under the style rules: Harbor City's scenarios Feud-first, the sandbox's two choices at New Game, the booker's call by level, the philosophy on the masthead, the takeover and the paper, and the circuit's crowds (Millbrook smart, Harbor City mark-leaning), whose Smart grade scales what a finish costs their buzz, shown on the desk and the venue card by level. `?legacy` starts a game under the old rules; a saved game keeps its own.
 - The proposal was reviewed against `main` at `a423bc9`, and its findings hold there (see *What's in the game today*).
 - The designer's choices are D158.
 - Nothing here changes an existing save or an existing start. The new rules belong to a style version that only new starts write. A world without it books, draws and settles exactly as today (see *Saves and versions*).
@@ -107,7 +107,7 @@ How much the line says depends on the level: on Easy, with the forecast change w
 - A new versioned record carries the rules: `world.style?: { version: 1 }`. The choices sit on the promotion (feature style, roster philosophy) and the towns (Smart).
 - Absent means the legacy rules. Worlds and events are byte-for-byte today's, so saves load as they are, and replay rebuilds them the same.
 - Only new starts write the record, through the same start paths as the economy version (Road, the sandbox draft, and later Create a Promotion), and it is kept in the save's record of how the game began.
-- While the steps are built, new starts stay on the legacy rules behind a development option, as the salary plan's `?pay` did until D175 (now `?legacy` keeps the old pay).
+- While the steps were built, new starts stayed on the legacy rules behind `?style`. Since the acceptance test (I240) every new start is under the style rules, and `?legacy` keeps the old ones, pay and style alike, for development.
 - Road to December under the new rules is Feud-first, Mixed, with its Smart towns. Under the legacy rules it is unchanged.
 
 ## The harness (`sim style`)
@@ -146,7 +146,7 @@ Paired runs, as `sim pay` does: the same seeds, the same incoming roster and the
 4. **The Smart grade.** *Built (I239), behind `?style`: Millbrook 75, Harbor City 35, SMART_FINISH_K 1; shown on the desk and the venue card.*
    - Two Harbor towns differ, the finish cost scales, and it is shown by level.
    - The harness's learnability gate.
-5. **The acceptance test, then the scenario.**
+5. **The acceptance test, then the scenario.** *5a built (I240): browser check 114 passes, and the style rules are every new game's (`?legacy` keeps the old ones). The test found Develop prospects never booked a weak rookie and its office released him; the newcomer now keeps one undercard bout against a veteran, and the office keeps him.*
    - The proposal's test, run in the browser suite on the same roster and cash:
      - switch Ring-first to Feud-first and get a different, defensible featured bout or promo;
      - switch to Develop prospects and see one newcomer given a useful slot without breaking the card;
