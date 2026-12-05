@@ -348,7 +348,9 @@ The Harbor City arena's interior crowd reveal (light, strong, sold out), then a 
 
 A one-quarter scenario: a territory that has never crowned a champion announces a belt, crowns its first champion, and books the first defense, with a recovery path for a failed crowning. Then Found a Championship in the sandbox. Planned in `docs/CHAMPION-PLAN.md`; built before Wrestling on Channel 6.
 
-## 50. The booker's 101-minute card at the takeover (raised 2026-12-04, found with D175)
+## 50. The booker's 101-minute card at the takeover (raised 2026-12-04, found with D175; fixed, I233)
+**Fixed in I233 (engine 0.32.1), the same day:** `fitToShow` trims the booker's bouts to the show's running time, and `show-time.test.ts` pins seeds 975 and 1406. Rechecked on engine 0.43.0 (2026-12-05): Road to December sets up on every territory from 1 to 3,000 under New Game's rules, and the sandbox's seed 6 plays under both pay rules, with and without the station. The original report:
+
 Road to December can't start on territories 975 and 1406, under either pay: in the weeks before the handover the AI booker builds a loop card one minute over the 100-minute show (`C10-L` and `C23-L`), and `validateCards` rejects it, so the page says the territory couldn't be set up. A scan of 1–3,000 found only these two. The sandbox hits it too: seed 6's Booker's draft builds a 102-minute card (`C2-L`) under either pay and either station (`sim dealstv`, D175). Find where the booker's length ranges and promo minutes can sum past the show, make it never propose an over-length card, and pin both seeds in a test. An engine change: version, calibration report and save compatibility as usual.
 
 ## 51. Television changes who has leverage (raised 2026-12-05, D178)
