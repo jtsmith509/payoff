@@ -20,6 +20,7 @@ import {
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
 import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -3951,6 +3952,7 @@ function introPanel(): HTMLElement {
     champRun() ? h('p', { id: 'intro-champion' }, `In all that time it has never had a champion. Three Saturdays decide whether it gets one people will pay to see: announce the belt at week ${wkNo(FIRST_CHAMPION.announceWeek)}'s show, crown its first champion at week ${wkNo(FIRST_CHAMPION.crownWeek)}'s, and put it on the line at week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s.`) : null,
     beltRun() ? beltIntro() : null,
     tvRun() ? h('p', { id: 'intro-tv' }, `Nobody has ever put it on television. Channel 6 is watching: expect its offer in week ${wkNo(CHANNEL_SIX.offerWeek)}, a weekly pilot from week ${wkNo(CHANNEL_SIX.pilotWeek)}, and its decision at the end of week ${wkNo(CHANNEL_SIX.decideWeek)}. The year's test is September's big show, week ${wkNo(CHANNEL_SIX.endWeek)}: what airs free mustn't empty the house.`) : null,
+    tvRun() ? presenceIntro() : null,
     introStyle(),
     h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}.${noClassic() ? '' : ` The ${classic()} is in week ${wkNo(classicWeek())}.`}`));
 }
@@ -4880,6 +4882,7 @@ function booksFile(): HTMLElement {
         columnChart('trend-crowd', 'Crowd by week', charted.map((r) => ({ label: label(r), v: weekCrowd(r) })), false, 'crowd'),
         occupancyGrid(charted)) : null),
     g.world.tv && g.world.week >= g.world.tv.offered - (g.world.tv.rolling ? 1 : 0) ? ledgerSection('books-tv', g.world.tv.station.name, null, tvBooks()) : null,
+    g.world.presence ? ledgerSection('books-draws', 'Who draws where', null, drawsPanel()) : null,
     recordsSection(),
     lineage ? ledgerSection('books-title', titleOf(game?.world)!.name, null, lineage) : null,
     scorecard() && g.reviews?.length ? ledgerSection('books-years', 'Past years', null, yearsTable()) : null));
@@ -5814,6 +5817,119 @@ function tvJudged(tv: Television, now: number): HTMLElement | null {
  * The station in the Books (D172; Codex's channel-6 review): this deal first, its money, what the station will judge and
  * who it has made known; every broadcast the run has had, earlier deals included, in an archive of its own.
  */
+/** The town the Books' recognition chart shows (D178 slice 2b); null is the station's home town. */
+let booksKnowTown: string | null = null;
+const seriesMemo = new WeakMap<Television, Map<string, TownSeries | null>>();
+/** A town's chart for this deal, kept while the deal's record is the same object (it's replaced each week). */
+function seriesFor(tv: Television, townId: string): TownSeries | null {
+  const g = game!, memo = seriesMemo.get(tv) ?? new Map<string, TownSeries | null>();
+  seriesMemo.set(tv, memo);
+  const k = `${g.world.week}|${townId}`;
+  if (!memo.has(k)) memo.set(k, townSeries(tv, g.world.week, townId, g.world.promotion?.roster ?? [], [g.scenario.draw, g.scenario.breakout]));
+  return memo.get(k)!;
+}
+/** A short label for a line's end: the billed name's last word, quotes dropped. */
+const shortName = (id: string) => (nameOf(id).replace(/["“”]/g, '').split(/\s+/).at(-1) ?? nameOf(id));
+/**
+ * Who a town knows from the broadcast, week by week (D178 slice 2b): one line for each wrestler the chart follows
+ * (Channel 6's proven draw and overlooked performer first, then whoever the town knows best), a dot on each week he
+ * was on the air, the town's exposure under it. Under the Presence rules only: a deal without them has no record of
+ * its weeks. Hard reads in words.
+ */
+function knownChart(tv: Television): HTMLElement | null {
+  const g = game!;
+  if (!g.world.presence || !tv.presence) return null;
+  const towns = g.world.towns.filter((t) => (tv.station.reach[t.id] ?? 0) > 0);
+  if (!towns.length) return null;
+  const home = stationHome(tv.station);
+  const townId = booksKnowTown && towns.some((t) => t.id === booksKnowTown) ? booksKnowTown : home ?? towns[0]!.id;
+  const s = seriesFor(tv, townId);
+  if (!s || s.weeks.length < 2 || !s.ids.length) return null;
+  const townName = g.world.towns.find((t) => t.id === townId)?.name ?? townId;
+  const W = 360, H = 132, top = 14, bottom = 18, left = 2, right = 84;
+  const n = s.weeks.length, plotW = W - left - right, plotH = H - top - bottom;
+  const maxV = Math.max(0.2, ...s.weeks.flatMap((w) => w.values));
+  const yMax = Math.min(1, Math.ceil(maxV * 10) / 10);
+  const x = (k: number) => left + (n === 1 ? plotW / 2 : (k / (n - 1)) * plotW);
+  const y = (v: number) => top + (1 - v / yMax) * plotH;
+  const val = (v: number) => (blind() ? knownWord(v) : `${Math.round(v * 100)}`);
+  const lines = s.ids.map((id, i) => {
+    const pts = s.weeks.map((w, k) => `${k ? 'L' : 'M'}${x(k).toFixed(1)} ${y(w.values[i]!).toFixed(1)}`).join('');
+    const dots = (s.appeared[id] ?? []).map((wk) => s.weeks.findIndex((w) => w.week === wk)).filter((k) => k >= 0)
+      .map((k) => `<circle class="kc-dot ks-${i + 1}" cx="${x(k).toFixed(1)}" cy="${y(s.weeks[k]!.values[i]!).toFixed(1)}" r="4"><title>${svgText(`${nameOf(id)} on the air, ${weekLabel(s.weeks[k]!.week, false)}`)}</title></circle>`).join('');
+    return `<path class="kc-line ks-${i + 1}" d="${pts}"/>${dots}`;
+  }).join('');
+  // Direct labels at each line's end, pushed apart so they don't overlap.
+  const ends = s.ids.map((id, i) => ({ i, id, y: y(s.weeks.at(-1)!.values[i]!) })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < ends.length; k++) if (ends[k]!.y - ends[k - 1]!.y < 12) ends[k]!.y = ends[k - 1]!.y + 12;
+  const labels = ends.map((e) => `<text class="kc-label" x="${(x(n - 1) + 6).toFixed(1)}" y="${(e.y + 3.5).toFixed(1)}">${svgText(shortName(e.id))}</text>`).join('');
+  // The hover layer: a band for each week with every followed wrestler's figure.
+  const bandW = n > 1 ? plotW / (n - 1) : plotW;
+  const bands = s.weeks.map((w, k) => `<rect class="kc-hit" x="${(x(k) - bandW / 2).toFixed(1)}" y="${top}" width="${bandW.toFixed(1)}" height="${plotH}"><title>${svgText(`${weekLabel(w.week, false)}: ${s.ids.map((id, i) => `${nameOf(id)} ${val(w.values[i]!)}`).join(', ')}`)}</title></rect>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${svgText(`Who ${townName} knows from television, week by week: ${s.ids.map((id, i) => `${nameOf(id)} ${val(s.weeks.at(-1)!.values[i]!)} now`).join(', ')}`)}" focusable="false">`
+    + `<text x="0" y="10" class="tc-tick">${svgText(blind() ? knownWord(yMax) : String(Math.round(yMax * 100)))}</text>`
+    + `<line x1="${left}" x2="${W - right}" y1="${y(0)}" y2="${y(0)}" class="tc-base"/>`
+    + lines + labels + bands
+    + `<text x="${left}" y="${H - 3}" class="tc-tick">${svgText(trendLabel(s.weeks[0]!.week))}</text><text x="${W - right}" y="${H - 3}" text-anchor="end" class="tc-tick">${svgText(trendLabel(s.weeks.at(-1)!.week))}</text>`
+    + '</svg>';
+  const e = s.weeks.at(-1)!.exposure;
+  const pick = towns.length > 1 ? h('div', { class: 'modes kc-towns', role: 'group', 'aria-label': 'Town' },
+    towns.map((t) => h('button', { id: `kc-town-${t.id}`, 'aria-pressed': String(t.id === townId), onclick: () => { booksKnowTown = t.id; focusAfter = `kc-town-${t.id}`; render(); } }, t.name))) : null;
+  const legend = h('ul', { class: 'kc-legend' }, s.ids.map((id, i) => h('li', {}, h('span', { class: `kc-swatch ks-${i + 1}`, 'aria-hidden': 'true' }), who(id),
+    id === g.scenario.draw ? h('span', { class: 'note' }, ' · your draw') : id === g.scenario.breakout ? h('span', { class: 'note' }, ' · the one nobody books on top') : null)),
+    h('li', { class: 'note' }, h('span', { class: 'kc-dot-key', 'aria-hidden': 'true' }), 'on the air that week'));
+  const table = h('details', { class: 'files', id: 'kc-table' }, h('summary', {}, 'The weeks as a table'),
+    h('div', { class: 'scroll' }, h('table', { class: 'ledger-table' }, h('tr', {}, h('th', {}, 'Week'), s.ids.map((id) => h('th', { class: 'r' }, nameOf(id))), h('th', { class: 'r' }, 'Watching')),
+      s.weeks.slice().reverse().map((w) => h('tr', {}, h('td', {}, weekLabel(w.week, false)),
+        s.ids.map((id, i) => h('td', { class: 'r num' }, `${val(w.values[i]!)}${(s.appeared[id] ?? []).includes(w.week) ? ' · on' : ''}`)),
+        h('td', { class: 'r num' }, blind() ? (w.exposure >= 0.35 ? 'long' : w.exposure > 0 ? 'starting' : '—') : `${Math.round(w.exposure * 100)}%`))))));
+  return h('div', { class: 'stack known-chart', id: 'tv-known-chart' },
+    h('span', { class: 'label' }, `Who ${townName} knows`), pick,
+    h('figure', { class: 'trend-chart', id: 'kc-figure' }, raw(svg, 'tc-svg')), legend,
+    h('p', { class: 'note', id: 'kc-exposure' }, `${townName} is ${exposureWords(e)}${level() === 'easy' && e > 0 ? ` (watching ${Math.round(e * 100)}%: a pairing it knows better than your roster's average draws that much more)` : ''}.`),
+    table);
+}
+
+const drawsMemo = new WeakMap<World, TownDraw[]>();
+function drawsNow(): TownDraw[] {
+  const w = game!.world;
+  if (!drawsMemo.has(w)) drawsMemo.set(w, townDraws(w, C));
+  return drawsMemo.get(w)!;
+}
+/** A ratio of two bookings in words (Normal, Hard) or as a share (Easy). */
+function aheadWords(ratio: number): string {
+  const r = ratio >= 1 ? ratio : 1 / ratio;
+  if (level() === 'easy') return r < 1.02 ? 'level' : `${Math.round((r - 1) * 100)}% more`;
+  return r < 1.02 ? 'level' : r < 1.08 ? 'a little more' : r < 1.2 ? 'more' : 'much more';
+}
+/**
+ * Who draws where (D178 slice 2b): each town's best main events this week, by wrestler (his best opponent there, from
+ * the pair's heat, their Star Power, their sides and what the town knows from television), the signal and how long
+ * the town has watched. In Wrestling on Channel 6, the proven draw against the overlooked performer, town by town.
+ */
+function drawsPanel(): HTMLElement | null {
+  const g = game!, w = g.world;
+  if (!w.presence) return null;
+  const draws = drawsNow();
+  if (!draws.some((d) => d.top.length)) return null;
+  const signal = (r: number) => r >= 0.9 ? 'clear' : r >= 0.5 ? 'fair' : r > 0 ? 'faint' : 'none';
+  const { draw, breakout } = g.scenario;
+  const both = draw && breakout && w.wrestlers[draw]?.status === 'active' && w.wrestlers[breakout]?.status === 'active';
+  const vs = both ? w.towns.map((t) => ({ t, c: compareDraws(w, C, breakout!, draw!, t.id) })).filter((x) => x.c) : [];
+  return h('div', { class: 'stack', id: 'draws' },
+    h('p', { class: 'note' }, 'Each town\'s best main events this week: the wrestler, his best opponent there, and what the town knows of them from television. Heat sells everywhere; what a town has watched on the set sells only where the signal reaches.'),
+    h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'draws-table' },
+      h('tr', {}, h('th', {}, 'Town'), h('th', {}, 'Signal'), h('th', {}, 'Best main event'), h('th', {}, 'Next')),
+      draws.map((d) => {
+        const t = w.towns.find((x) => x.id === d.townId)!, [a, b] = d.top;
+        const cell = (x: typeof a) => x ? [who(x.id), h('span', { class: 'note' }, ` vs ${nameOf(x.opponent)}`)] : '—';
+        return h('tr', { id: `draws-${d.townId}` }, h('td', {}, t.name), h('td', { class: 'note' }, `${signal(d.reach)}${d.exposure > 0 && !blind() ? ` · watching ${Math.round(d.exposure * 100)}%` : ''}`), h('td', {}, cell(a)), h('td', {}, cell(b)));
+      }))),
+    vs.length ? h('div', { id: 'draws-crossover' }, h('span', { class: 'label' }, `${nameOf(breakout!)} and ${nameOf(draw!)}`),
+      h('ul', { class: 'plain' }, vs.map(({ t, c }) => h('li', { id: `draws-vs-${t.id}` }, h('b', {}, t.name), h('span', { class: 'note' }, ` · ${signal(w.tv?.station.reach[t.id] ?? 0)} signal`), ': ',
+        c!.ratio >= 0.98 && c!.ratio < 1.02 ? `their best main events draw about the same` : `${nameOf(c!.ahead)}'s best main event draws ${aheadWords(c!.ratio)} than ${nameOf(c!.ahead === breakout ? draw! : breakout!)}'s`)))) : null);
+}
+
 function tvBooks(): HTMLElement | null {
   const g = game!, tv = g.world.tv;
   if (!tv) return null;
@@ -5843,6 +5959,7 @@ function tvBooks(): HTMLElement | null {
     live ? tvJudged(tv, now) : null,
     known.length ? h('div', { id: 'tv-known' }, h('span', { class: 'label' }, 'Known from television'),
       h('ul', { class: 'plain' }, known.slice(0, 5).map((k) => h('li', {}, who(k.id), h('span', { class: 'note' }, ` · ${k.where}`))))) : null,
+    knownChart(tv),
     deal.length ? h('div', { class: 'scroll' }, h('table', { id: 'tv-table', class: 'ledger-table' }, head, rows(deal, false))) : null,
     recovered ? h('p', { class: 'note', id: 'tv-recovered' }, `${Cap(countWord(recovered))} of this deal's episodes ${recovered === 1 ? 'was' : 'were'} saved by an older version without ${recovered === 1 ? 'its' : 'their'} rundown: rebuilt from the station's own record, the money exactly and the names as billed today.`) : null,
     deal.length >= 2 ? h('div', { class: 'trends' }, columnChart('trend-audience', 'Audience by episode', deal.map((r) => ({ label: trendLabel(r.week), v: Math.round(r.tv!.episode!.audience * 10) })), false, 'crowd')) : null,
@@ -7814,6 +7931,17 @@ function presenceLine(read: PresenceRead, he: ReturnType<typeof pro>): { grade: 
   return { grade: lo === hi ? lo : `${lo}–${hi}`, note: `TV Presence ${lo === hi ? lo : `${lo} to ${hi}`} · ${presenceWhy(read, he)} · ${on}` };
 }
 
+/**
+ * Channel 6's letter under the Presence rules (D178 slice 2b): the two men the scenario authored, named. The proven
+ * draw and the one nobody books on top, and where to look: the Talent File's read, the desk, the Books.
+ */
+function presenceIntro(): HTMLElement | null {
+  const g = game!, { draw, breakout } = g.scenario;
+  if (!g.world.presence || !draw || !breakout || !g.world.wrestlers[draw] || !g.world.wrestlers[breakout]) return null;
+  const d = pro(draw), b = pro(breakout);
+  return h('p', { id: 'intro-presence' }, `${nameOf(draw)} is your draw: Star Power ${spOf(draw)}, the best on the roster, and the halls know what ${d.he} brings. Whether the camera does is another matter. ${nameOf(breakout)}, Star Power ${spOf(breakout)}, is the one nobody books on top; on a small screen ${b.he} might be someone else. The Talent File gives the office's read of each one's TV Presence, the broadcast desk puts them on, and the Books show who each town comes to know and who draws where.`);
+}
+
 function wrestlerFile(id: string): HTMLElement {
   const g = game!, name = nameOf(id), pf = profileOf(id), he = pro(id);
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
@@ -7825,6 +7953,9 @@ function wrestlerFile(id: string): HTMLElement {
   const pot = potentialFor(id), potT = pot ? potentialText(pot, level(), divOfId(id)) : null;
   // TV Presence (D178 slice 2): the office's read, only under the Presence rules and only for his own wrestlers.
   const presR = r && g.world.presence ? presenceRead(g.world, id) : null, presT = presR ? presenceLine(presR, he) : null;
+  // Who draws where (D178 slice 2b): the towns where he's the roster's best main event this week.
+  const drawsIn = presT && g.world.promotion?.roster.includes(id) ? drawsBestIn(drawsNow(), id).map((t) => g.world.towns.find((x) => x.id === t)?.name ?? t) : [];
+  const drawsT = drawsIn.length ? `The best main event on the roster in ${listNames(drawsIn)} this week.` : null;
   const grades = r ? [['Ring', grade(r.est.physicality)], ['Talk', grade(r.est.storytelling)], ['Look', grade(r.est.persona)]] as Array<[string, string]> : [];
   const top = grades.length ? Math.max(...grades.map(([, v]) => LETTER_RANK(v))) : -1;
   const best = grades.filter(([, v]) => LETTER_RANK(v) === top).length === 1 ? grades.find(([, v]) => LETTER_RANK(v) === top)![0] : null;
@@ -7850,6 +7981,7 @@ function wrestlerFile(id: string): HTMLElement {
         potT ? scout('Potential', potT.grade, 'card-potential') : null,
         presT ? scout('Presence', presT.grade, 'card-presence') : null),
       presT ? h('p', { class: 'tf-note', id: 'file-presence' }, presT.note) : null,
+      drawsT ? h('p', { class: 'tf-note', id: 'file-draws' }, drawsT) : null,
       potT ? h('p', { class: 'tf-note', id: 'file-potential' }, `Potential ${potT.grade} · ${/^\d/.test(potT.progress) ? `progress ${potT.progress}` : potT.progress} · ${pot!.pace}`) : null,
       h('p', { class: 'tf-note' }, `Ring, talk, look${presT ? ', TV Presence' : ''} and potential are your office's estimates, not the truth. Star Power is the crowd's regard for him today.`)) : null,
     sec('card-feud', 'Current program', feud
@@ -8587,6 +8719,10 @@ const settlesOnAir = (m: MatchBooking) => m.finish === 'clean' || m.finish === '
  * from the booker's forecast and a booked result, the talk, faces known in its home town, and last week's repeats.
  * A bout without a forecast gives none.
  */
+/** The office's read of TV Presence for everyone on the desk's loop card (D178 slice 2b); empty without the rules. */
+function deskReads(d: BroadcastDecision): Map<string, PresenceRead> {
+  return game!.world.presence ? readsFor(game!.world, [...new Set(d.card.matches.flatMap((m) => m.wrestlers))]) : new Map();
+}
 function audienceOutlook(d: BroadcastDecision, pick: BroadcastPick): { low: number; high: number } | null {
   const tv = d.tv, wk = game!.world.week + 1;
   const m = pick.matchId === null ? undefined : d.card.matches.find((x) => x.id === pick.matchId);
@@ -8596,7 +8732,10 @@ function audienceOutlook(d: BroadcastDecision, pick: BroadcastPick): { low: numb
   const last = tv.episodes.at(-1), lastWeek = last?.week === wk - 1;
   const rerunPair = !!(m && lastWeek && last!.bout && samePairs(m.wrestlers, last!.bout.wrestlers));
   const rerunVoice = !!(pick.interview && lastWeek && last!.interview?.wrestlerId === pick.interview);
-  const fixed = AUDIENCE.base + (pick.interview ? AUDIENCE.talk * (d.talk[pick.interview] ?? 0) : 0) + AUDIENCE.familiar * familiar
+  // Under the Presence rules the faces' Presence moves the audience: forecast from the office's read, not the truth.
+  const reads = deskReads(d), mids = faces.map((id) => reads.get(id)).filter((r): r is PresenceRead => !!r).map((r) => 0.5 + readMid(r) / 100);
+  const presence = game!.world.presence && mids.length ? AUDIENCE.presence * (mids.reduce((a, v) => a + v, 0) / mids.length - 1) : 0;
+  const fixed = AUDIENCE.base + presence + (pick.interview ? AUDIENCE.talk * (d.talk[pick.interview] ?? 0) : 0) + AUDIENCE.familiar * familiar
     - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0);
   if (!m) return { low: fixed, high: fixed };
   const st = loopBoutStars(m);
@@ -8731,11 +8870,16 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const lastEp = tv.episodes.at(-1), spokeLast = (id: string) => lastEp?.week === wk - 1 && lastEp.interview?.wrestlerId === id;
   const knownIn = (id: string) => { const v = home ? tv.recognition[id]?.[home] ?? 0 : 0; return v >= 0.5 ? `well known in ${homeName}` : v >= 0.25 ? `known in ${homeName}` : v >= 0.05 ? `a familiar face in ${homeName}` : 'not yet known on television'; };
   const pickBout = pick.matchId === null ? undefined : ms.find((m) => m.id === pick.matchId);
-  const cands = [...new Set([d.proposal.interview, ...voices.slice(0, 3), ...(pickBout ? pickBout.wrestlers : [])].filter((x): x is string => !!x))].slice(0, 5);
+  // TV Presence (D178 slice 2b): the office's read of each wrestler on the card, and the one it reads best on camera
+  // among the speakers, so the owner can try him.
+  const reads = deskReads(d);
+  const camera = [...reads.entries()].sort((a, b) => readMid(b[1]) - readMid(a[1]) || (a[0] < b[0] ? -1 : 1))[0]?.[0];
+  const cands = [...new Set([d.proposal.interview, ...voices.slice(0, 3), ...(camera ? [camera] : []), ...(pickBout ? pickBout.wrestlers : [])].filter((x): x is string => !!x))].slice(0, 6);
+  const presFact = (id: string) => { const r = reads.get(id); return r ? `TV Presence ${presenceLine(r, pro(id)).grade}${id === camera ? ', the best read on the card' : ''}` : null; };
   const speakers = () => h('fieldset', { class: 'stack', id: 'broadcast-speakers' }, h('legend', { class: 'label' }, 'Who talks'),
     cands.map((id) => {
       const bout = ms.find((m) => m.wrestlers.includes(id)), opp = bout ? (bout.wrestlers[0] === id ? bout.wrestlers[1] : bout.wrestlers[0]) : null;
-      const facts = [blind() ? null : `+${(AUDIENCE.talk * (d.talk[id] ?? 0)).toFixed(1)} audience`, bout && opp ? `sells the ${slotWord(bout)} with ${nameOf(opp)}` : null, knownIn(id), spokeLast(id) ? `spoke last week (−${AUDIENCE.rerunVoice} for the repeat)` : null].filter(Boolean).join(' · ');
+      const facts = [blind() ? null : `+${(AUDIENCE.talk * (d.talk[id] ?? 0)).toFixed(1)} audience`, presFact(id), bout && opp ? `sells the ${slotWord(bout)} with ${nameOf(opp)}` : null, knownIn(id), spokeLast(id) ? `spoke last week (−${AUDIENCE.rerunVoice} for the repeat)` : null].filter(Boolean).join(' · ');
       return h('label', { class: 'bc-row', for: `bc-speaker-${id}` },
         h('input', { type: 'radio', name: 'bc-speaker', id: `bc-speaker-${id}`, checked: pick.interview === id, onchange: () => set({ interview: id }) }),
         h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, nameOf(id)), h('span', { class: 'bc-meta' }, ` · ${talkWords(d.talk[id] ?? 0)}`), id === d.proposal.interview ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null),
@@ -8744,6 +8888,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     h('label', { class: 'bc-row', for: 'bc-speaker-none' },
       h('input', { type: 'radio', name: 'bc-speaker', id: 'bc-speaker-none', checked: pick.interview === null, onchange: () => set({ interview: null }) }),
       h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, 'No interview')), h('span', { class: 'bc-effect' }, `Gives up to ${AUDIENCE.talk} points of audience.`))));
+  const boutPresence = (m: MatchBooking) => { const a = reads.get(m.wrestlers[0]), b = reads.get(m.wrestlers[1]); return a && b ? ` · TV Presence ${presenceLine(a, pro(m.wrestlers[0])).grade} and ${presenceLine(b, pro(m.wrestlers[1])).grade}` : ''; };
   const line = (p: BroadcastPick) => {
     const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
     return [m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout', p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
@@ -8756,6 +8901,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     tv.episodes.length ? h('p', { class: 'note', id: 'station-line' }, needs ? `Last week's audience ${tv.episodes.at(-1)!.audience.toFixed(1)}.` : stationLine(tv)) : null,
     h('div', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes' },
       h('p', {}, `The station reaches ${reached.join(', ')}. A good episode draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
+      easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know him, the more his interview sells and the more an appearance does for the pairing. The office reads it from his look and a little of his talk until he\'s been on, and better each time he is.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
@@ -8778,7 +8924,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
           return h('label', { class: 'bc-row', for: `bc-bout-${m.id}` },
             h('input', { type: 'radio', name: 'bc-bout', id: `bc-bout-${m.id}`, checked: on, onchange: () => set({ matchId: m.id }) }),
             h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
-              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`),
+              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}${boutPresence(m)}`),
               m.id === d.proposal.matchId ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null),
               h('span', { class: 'bc-effect' }, airedFinish(m.finish))));
         }),

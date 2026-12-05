@@ -4824,7 +4824,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-books');
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tops: [...document.querySelectorAll('#books-summary .ledger-figure')].map((e) => Math.round(e.getBoundingClientRect().top)) }));
-    const ids = panels.map((x) => x[0]).filter((x) => x !== 'books-visits' && x !== 'books-tv').join(), money = panels.find((x) => x[0] === 'books-money') ?? ['', ''];
+    const ids = panels.map((x) => x[0]).filter((x) => x !== 'books-visits' && x !== 'books-tv' && x !== 'books-draws').join(), money = panels.find((x) => x[0] === 'books-money') ?? ['', ''];
     check(tiles.join('|') === 'Cash on hand|Week\'s net|1952\'s gate' && ids === 'books-money,books-crowds,books-records,books-title' && /^Fullest house last week .+, \d+%/.test(fullest)
       && /^Weekly accounts$/i.test(money[1]) && (panels[0][0] === 'books-visits' || panels[0][0] === 'books-money') && sheet === 'rgb(237, 227, 207)' && colours.gate !== colours.crowd && !rulesOpen && loss.every(([t]) => /^−\$/.test(t))
       && feudBoxes.join() === 'feuds-planner-panel,feuds-running,feuds-board-panel' && phone.wide <= 390 && phone.tops[1] === phone.tops[2] && phone.tops[1] > phone.tops[0] && errors.length === 0,
@@ -7069,9 +7069,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 118. TV Presence (D178, the leverage plan's slice 2a): a new Channel 6 run starts under the Presence rules with the
-  // style rules, and names its overlooked performer. His Talent File gives the office's read of his Presence: a letter
-  // range before he's been on the air, its reason, and that it's a guess until the camera has seen him.
+  // 118. TV Presence (D178, the leverage plan's slices 2a and 2b): a new Channel 6 run starts under the Presence rules
+  // with the style rules, and its letter names the proven draw and the one nobody books on top. The overlooked
+  // performer's Talent File gives the office's read of his Presence: a letter range before he's been on the air, its
+  // reason, a guess until the camera has seen him. At the broadcast desk the speakers carry their reads; after two
+  // episodes the Books show who the home town knows week by week, with the weeks each was on, and who draws where.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(PAGE);
@@ -7079,15 +7081,50 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#scenario-channel-6');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const intro = await page.$eval('#intro-presence', (e) => e.textContent).catch(() => '');
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const run = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const b = s?.scenario?.breakout; const w = b ? s.world.wrestlers[b] : null; return { rules: s?.world?.presence ?? null, tv: !!s?.world?.tv?.presence, breakout: b ?? null, name: w ? (w.ringName ?? w.name) : null }; });
-    await page.click('#tab-roster').catch(() => {});
+    const run = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const nm = (id) => { const w = id ? s.world.wrestlers[id] : null; return w ? (w.ringName ?? w.name) : null; }; return { rules: s?.world?.presence ?? null, tv: !!s?.world?.tv?.presence, breakout: s.scenario.breakout ?? null, draw: s.scenario.draw ?? null, name: nm(s.scenario.breakout), drawName: nm(s.scenario.draw), towns: s.world.towns.length }; });
+    await page.click('#tab-roster');
     const clicked = await page.evaluate((name) => { const b = [...document.querySelectorAll('#view-roster button.name')].find((x) => x.textContent.trim() === name); if (b) b.click(); return !!b; }, run.name);
     await page.waitForSelector('#card-presence', { timeout: 10000 }).catch(() => {});
     const file = await page.evaluate(() => ({ grade: document.querySelector('#card-presence .tf-v')?.textContent ?? '', note: document.querySelector('#file-presence')?.textContent ?? '' }));
+    await page.keyboard.press('Escape');
+    // To the first broadcast week, then two episodes on the booker's picks.
+    const week = () => page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.week);
+    for (let k = 0; k < 6 && (await week()) + 1 < 14; k++) {
+      await page.click('#tab-week');
+      await page.click('#play-ahead summary');
+      await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.at(-1).value));
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 180000 });
+    }
+    const desks = [];
+    for (let k = 0; k < 2; k++) {
+      await page.click('#tab-week');
+      await page.click('#confirm-owner');
+      await runCards(page);
+      await page.waitForSelector('#broadcast', { timeout: 60000 });
+      desks.push(await page.evaluate(() => ({ speakers: [...document.querySelectorAll('#broadcast-speakers .bc-row .bc-effect')].map((e) => e.textContent), stakes: document.querySelector('#broadcast-stakes')?.textContent ?? '' })));
+      await page.click('#broadcast-air');
+      await page.waitForSelector('#run-week', { timeout: 60000 });
+      await page.click('#run-week');
+      await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      if (await page.$('#see-results')) await page.click('#see-results');
+    }
+    await page.click('#tab-books');
+    const books = await page.evaluate(() => ({
+      chart: !!document.querySelector('#kc-figure svg'), lines: document.querySelectorAll('#kc-figure .kc-line').length, dots: document.querySelectorAll('#kc-figure .kc-dot').length,
+      legend: document.querySelector('#tv-known-chart .kc-legend')?.textContent ?? '', exposure: document.querySelector('#kc-exposure')?.textContent ?? '', towns: document.querySelectorAll('#tv-known-chart .kc-towns button').length,
+      rows: document.querySelectorAll('#draws-table tr[id^="draws-"]').length, crossover: document.querySelector('#draws-crossover')?.textContent ?? '' }));
+    const both = !!books.crossover;
     check(run.rules?.version === 1 && run.tv && run.breakout && clicked && /^[A-F][+-]?(–[A-F][+-]?)?$/.test(file.grade)
-      && /^TV Presence [A-F][+-]?( to [A-F][+-]?)? · (the mask reads on a small screen|\w+ look carries on camera|the camera likes \w+|a talker the camera flattens|nothing that stands out on a small screen) · a guess until the camera has seen it$/.test(file.note.trim()) && errors.length === 0,
-      `a new Channel 6 run is under the Presence rules, and its overlooked performer's Talent File gives the office's read (${JSON.stringify({ run, clicked, file, errors })})`);
+      && /^TV Presence [A-F][+-]?( to [A-F][+-]?)? · (the mask reads on a small screen|\w+ look carries on camera|the camera likes \w+|a talker the camera flattens|nothing that stands out on a small screen) · a guess until the camera has seen it$/.test(file.note.trim())
+      && intro.includes(run.drawName) && intro.includes(run.name) && /nobody books on top/.test(intro)
+      && desks.length === 2 && desks.every((d) => d.speakers.some((t) => /TV Presence [A-F]/.test(t)) && d.speakers.some((t) => /the best read on the card/.test(t)))
+      && books.chart && books.lines >= 1 && books.lines <= 3 && books.dots >= 1 && /on the air that week/.test(books.legend) && /is a town/.test(books.exposure) && books.towns >= 2
+      && books.rows === run.towns && (!both || (books.crossover.includes(run.name) && /draws|about the same/.test(books.crossover))) && errors.length === 0,
+      `a new Channel 6 run is under the Presence rules: the letter names its two men, the Talent File reads Presence, the desk carries the reads, the Books chart who the home town knows and who draws where (${JSON.stringify({ run, intro: intro.slice(0, 200), clicked, file, desks: desks.map((d) => d.speakers), books, errors })})`);
     await ctx.close();
   }
 

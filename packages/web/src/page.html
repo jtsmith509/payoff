@@ -1323,6 +1323,21 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .tc-value { font-size: 10px; fill: var(--ink-2); font-weight: 600; font-family: var(--body); }
 .tc-scale { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .tc-ramp { flex: 0 0 90px; height: 8px; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--chart-crowd) 10%, transparent), var(--chart-crowd)); }
+/* Who a town knows (D178 slice 2b): three series on the ledger's paper, validated all-pairs (CVD and normal vision). */
+.known-chart { --ks-1: #245f9e; --ks-2: #c2581f; --ks-3: #1f8a72; }
+.kc-towns { flex-wrap: wrap; }
+.known-chart .trend-chart { max-width: 520px; }
+.kc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.kc-line.ks-1 { stroke: var(--ks-1); } .kc-line.ks-2 { stroke: var(--ks-2); } .kc-line.ks-3 { stroke: var(--ks-3); }
+.kc-dot { stroke: var(--surface); stroke-width: 2; }
+.kc-dot.ks-1 { fill: var(--ks-1); } .kc-dot.ks-2 { fill: var(--ks-2); } .kc-dot.ks-3 { fill: var(--ks-3); }
+.kc-label { font-size: 10px; fill: var(--ink-2); font-weight: 600; font-family: var(--body); }
+.kc-hit { fill: transparent; } .kc-hit:hover { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
+.kc-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; }
+.kc-legend li { display: flex; align-items: center; gap: 6px; }
+.kc-swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.kc-swatch.ks-1 { background: var(--ks-1); } .kc-swatch.ks-2 { background: var(--ks-2); } .kc-swatch.ks-3 { background: var(--ks-3); }
+.kc-dot-key { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--ink-2); }
 /* Closing the loop (D133 L3) */
 .decision-lines { margin: 4px 0 0; display: grid; gap: 2px; font-size: 14px; }
 .season-plans ul { margin: 4px 0 0; display: grid; gap: 3px; }
