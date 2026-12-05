@@ -1062,6 +1062,7 @@ Boundary cases: 7
 
 ```
 buzz_m ← BUZZ_RETENTION × buzz_m + BUZZ_STARS_WEIGHT × (avg_stars_town_week − BUZZ_STARS_PIVOT) × occupancy + Σ finish crowd costs + plug_value;  clamp [−1, 1]
+under the style rules (D158): Σ finish crowd costs × clamp(1 + SMART_FINISH_K × (smart_m − 50)/50, 0, 2), SMART_FINISH_K = 1
 finish crowd cost: clean 0 · dirty −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100)  (spec: 0.85, 0.05, 2.0; 0.015, 0.03, 0.10; dirty and DQ tuned to 0.003 and 0.006, O83)
 plug_value = PLUG_VALUE × (Credibility/100) × (sells / phases called) at that town's show  [override O45]
 a town without a show this week only decays;  the event budget's build-week buzz is added before the clamp  [override O104]
@@ -1077,12 +1078,14 @@ a town without a show this week only decays;  the event budget's build-week buzz
 | `FINISH_COST_NO_CONTEST` | 0.1 |
 | `PLUG_VALUE` | 0.02 |
 
-Boundary cases: 8
+Boundary cases: 10
 
 - a 2★ week with clean finishes and no plugs leaves buzz at 0
 - no show: buzz decays 15%
 - a 4★ show in a full house: +0.05 × 2 × 1
 - a dirty finish and a DQ cost 0.009 (tuned costs 0.003 and 0.006, O83)
+- a smart crowd (75) pays 1.5× for the same finishes (D158, the style plan's step 4)
+- a mark-leaning crowd (35) pays 0.7×
 - a no contest costs 0.10, softened 40% by a top Damage Control
 - half the phases sold by a fully credible announcer: +0.01
 - clamped to 1

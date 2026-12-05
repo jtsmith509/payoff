@@ -1,6 +1,6 @@
 # Promotion style: the booking philosophy against Balanced (D158, step 1)
 
-Engine 0.34.0. Seeds 1–40 (40), 2 years each, the AI office playing. Each seed's stock world and sandbox Booker's draft (with its vacant championship) are played under the legacy rules and under the style rules once per feature style. Each styled week is also booked as Balanced on the same view and draws, so the changes are read week by week. Money in dollars.
+Engine 0.36.0. Seeds 1–40 (40), 2 years each, the AI office playing. Each seed's stock world and sandbox Booker's draft (with its vacant championship) are played under the legacy rules and under the style rules once per feature style. Each styled week is also booked as Balanced on the same view and draws, so the changes are read week by week. Money in dollars.
 
 ## What each style changes
 
@@ -52,6 +52,7 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 | stock | Attraction-led | 0 of 40 | 145,416 | 75,714 | 741 | 225,419 | 1,248 |
 | stock | Veteran-led | 0 of 40 | 145,502 | 75,714 | 761 | 222,341 | 1,255 |
 | stock | Develop prospects | 0 of 40 | 146,165 | 75,714 | 740 | 222,933 | 1,297 |
+| stock | Feud-first with the circuit's crowds | 0 of 40 | 145,253 | 75,719 | 746 | 227,336 | 1,307 |
 | sandbox | legacy rules | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
 | sandbox | Balanced (and Mixed) | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
 | sandbox | Ring-first | 0 of 40 | 154,647 | 76,659 | 815 | 239,464 | 1,373 |
@@ -59,6 +60,20 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 | sandbox | Attraction-led | 0 of 40 | 155,537 | 77,534 | 801 | 240,616 | 1,309 |
 | sandbox | Veteran-led | 0 of 40 | 156,795 | 77,412 | 806 | 233,501 | 1,357 |
 | sandbox | Develop prospects | 0 of 40 | 157,152 | 77,534 | 790 | 240,145 | 1,312 |
+| sandbox | Feud-first with the circuit's crowds | 0 of 40 | 157,628 | 77,148 | 783 | 248,157 | 1,292 |
+
+## Crowd taste (step 4)
+
+The Harbor arm is Feud-first and Mixed with the circuit's crowds (Harbor City Smart 35, Millbrook Smart 75, the others ordinary), read against the Feud-first arm on the same seeds. Year one's mean buzz by town (medians across seeds; the paired gap is Harbor's minus Feud-first's, seed by seed), and over Millbrook's first 4 shows what its finishes cost against an ordinary town's for the same cards.
+
+| World | Arm | Harbor City buzz | Millbrook buzz | Fairview buzz | Millbrook's early cost against an ordinary town |
+|---|---|---|---|---|---|
+| stock | Feud-first | 0.066 | 0.044 | 0.033 | 1.00× (40 of 40 seeds with a screwy finish) |
+| stock | Feud-first with the circuit's crowds | 0.079 | 0.016 | 0.033 | 1.50× (40 of 40 seeds with a screwy finish) |
+| stock | paired gap | +0.013 | -0.028 | -0.000 | |
+| sandbox | Feud-first | 0.092 | 0.072 | 0.057 | 1.00× (40 of 40 seeds with a screwy finish) |
+| sandbox | Feud-first with the circuit's crowds | 0.105 | 0.042 | 0.055 | 1.50× (40 of 40 seeds with a screwy finish) |
+| sandbox | paired gap | +0.014 | -0.028 | -0.000 | |
 
 ## Gates
 
@@ -104,6 +119,10 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 | stock, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 146,165 | pass |
 | stock, Develop prospects: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
 | stock, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 99.9% | pass |
+| stock, Feud-first with the circuit's crowds: year-one folds (D135) | ≤ 2% | 0.0% | pass |
+| stock, Feud-first with the circuit's crowds: median closing cash, year one (D135) | ≥ $100,000 | 145,253 | pass |
+| stock, Feud-first with the circuit's crowds: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,719 | pass |
+| stock, Feud-first with the circuit's crowds: Prestige against Balanced, year one | ≥ 90% | 100.7% | pass |
 | stock: Balanced and Mixed under the style rules play as the legacy rules | every seed | 40 of 40 | pass |
 | sandbox, Ring-first: year-one folds (D135) | ≤ 2% | 0.0% | pass |
 | sandbox, Ring-first: median closing cash, year one (D135) | ≥ $100,000 | 154,647 | pass |
@@ -125,6 +144,16 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 | sandbox, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 157,152 | pass |
 | sandbox, Develop prospects: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,534 | pass |
 | sandbox, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 100.0% | pass |
+| sandbox, Feud-first with the circuit's crowds: year-one folds (D135) | ≤ 2% | 0.0% | pass |
+| sandbox, Feud-first with the circuit's crowds: median closing cash, year one (D135) | ≥ $100,000 | 157,628 | pass |
+| sandbox, Feud-first with the circuit's crowds: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,148 | pass |
+| sandbox, Feud-first with the circuit's crowds: Prestige against Balanced, year one | ≥ 90% | 99.1% | pass |
 | sandbox: Balanced and Mixed under the style rules play as the legacy rules | every seed | 40 of 40 | pass |
+| stock: Millbrook's smart crowd leaves it less buzz than an ordinary crowd would, year one | paired gap ≤ −0.010 | -0.028 | pass |
+| stock: Harbor City's mark-leaning crowd leaves it more buzz, year one | paired gap ≥ +0.005 | 0.013 | pass |
+| stock: Millbrook's finishes cost ≥ 1.25× an ordinary town's within its first 4 shows | ≥ 80.0% of seeds | 100.0% | pass |
+| sandbox: Millbrook's smart crowd leaves it less buzz than an ordinary crowd would, year one | paired gap ≤ −0.010 | -0.028 | pass |
+| sandbox: Harbor City's mark-leaning crowd leaves it more buzz, year one | paired gap ≥ +0.005 | 0.014 | pass |
+| sandbox: Millbrook's finishes cost ≥ 1.25× an ordinary town's within its first 4 shows | ≥ 80.0% of seeds | 100.0% | pass |
 
 Every gate passes.

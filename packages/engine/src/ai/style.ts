@@ -289,8 +289,18 @@ export function withStyle(world: World, choice: StyleChoice | undefined): World 
   if (!choice) return world;
   if (!FEATURE_STYLES.includes(choice.featureStyle) || !ROSTER_STYLES.includes(choice.rosterStyle)) throw new Error(`withStyle: unknown style ${choice.featureStyle}/${choice.rosterStyle}`);
   if (!world.promotion) throw new Error('withStyle: no promotion');
-  return Object.freeze({ ...world, style: Object.freeze({ version: 1 as const }), promotion: Object.freeze({ ...world.promotion, featureStyle: choice.featureStyle, rosterStyle: choice.rosterStyle }) });
+  return Object.freeze({
+    ...world, style: Object.freeze({ version: 1 as const }), promotion: Object.freeze({ ...world.promotion, featureStyle: choice.featureStyle, rosterStyle: choice.rosterStyle }),
+    towns: Object.freeze(world.towns.map((t) => (CIRCUIT_TASTE[t.id] !== undefined ? Object.freeze({ ...t, smart: CIRCUIT_TASTE[t.id]! }) : t))),
+  });
 }
+
+/**
+ * The Harbor circuit's crowds (D158, the style plan's step 4): Millbrook's hall is smart and tired of finishes that settle
+ * nothing; Harbor City's Saturday crowd is mark-leaning and forgives a screwy finish on the way to the rematch. The other
+ * three towns are ordinary (50). Set with the style rules, as part of the circuit.
+ */
+export const CIRCUIT_TASTE: Readonly<Record<string, number>> = Object.freeze({ 'T-A': 35, 'T-B': 75 });
 
 /** A run's style choices, to inherit on a Replay or a rebuild: its choices under the style rules, or null for the legacy rules. */
 export function styleChoiceOf(world: Pick<World, 'style' | 'promotion'> | undefined): StyleChoice | null {

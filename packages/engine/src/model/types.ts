@@ -25,6 +25,11 @@ export interface Town {
   readonly popularity: number;
   /** Promotion reputation in [0, 100]: how far the town's fans trust the promotion to deliver what it advertises (D98, D109) [override O103]. Separate from popularity. */
   readonly reputation: number;
+  /**
+   * The crowd's taste (D158, D110's first piece; the style plan's step 4): its Smart grade on 0–100, how much it wants a
+   * result. Under the style rules a finish's buzz cost scales with it (SMART_FINISH_K); absent means 50, an ordinary crowd.
+   */
+  readonly smart?: number;
 }
 
 /** A town as given to a new world: buzz defaults to 0, popularity and reputation to 50 (spec §5.8: a new promotion). */
