@@ -5890,7 +5890,7 @@ function beltPair(): HTMLElement | null {
   const row = (id: string, role: string, why: string) => h('div', { class: 'fp-head', id: `belt-${role}` }, face(id, 22), h('b', {}, nameOf(id)), h('span', { class: 'note' }, ` · the ${role}, Star Power ${spOf(id)} · ${why}`));
   return h('div', { class: 'belt-pair', id: 'belt-pair' },
     veteran ? row(veteran, 'veteran', 'reliable, and a star already') : null,
-    prospect ? row(prospect, 'prospect', `a newcomer: wins, and a title, make him a star`) : null);
+    prospect ? row(prospect, 'prospect', `a newcomer${spOf(prospect) < VACANT_BELT.starPower ? `, ${VACANT_BELT.starPower - spOf(prospect)} short of the ${VACANT_BELT.starPower} May needs` : ''}: wins, and a title, make him a star`) : null);
 }
 /** The Vacant Belt's line at the Office (D177): the Saturdays the belt can be won on, and May's bars. */
 function beltPriorities(): Priority[] {

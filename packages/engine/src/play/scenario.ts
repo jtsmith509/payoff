@@ -20,6 +20,9 @@ import { channelSix, OFFER, openTelevision } from '../sim/tv';
 import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
 import { withPremises } from '../rel/premise';
 import { newTitle } from '../sim/title';
+import { EstimateBook } from '../core/belief';
+import { withRng } from '../model/world';
+import { estimateGrades, estimateHeatBase } from '../ai/view';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -529,6 +532,9 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   world = withStyle(world, opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
   if (opts.premises) world = withPremises(world);
+  // The booker has scouted the prospect by the takeover (I245), so the planning view has him and his pairings from the
+  // first Office, the veteran's among them; he would otherwise be read only when the first card is booked.
+  world = scoutArrival(world, prospect.id);
   if (world.wrestlers[prospect.id]!.careerMatches >= NEWCOMER_MATCHES) throw new Error('startVacantBelt: the prospect is not a newcomer');
   return {
     world,
@@ -542,6 +548,23 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
  */
 export function belowLine(v: number, target: number, fmt: (x: number) => string, fine: (x: number) => string): string {
   return v < target && fmt(v) === fmt(target) ? `${fine(v)}, ${fine(target - v)} short of ${fmt(target)}` : fmt(v);
+}
+
+/**
+ * The booker's records for a wrestler new to the roster (I245): his grades, then his pairings with everyone active, in
+ * the relationships' order, drawn on the belief stream as the tick would draw them at his first booking. Records the
+ * booker already holds are kept, so it draws only what is missing.
+ */
+export function scoutArrival(world: World, id: string): World {
+  const p = world.promotion!, booker = p.staff.booker;
+  const active = (x: string) => world.wrestlers[x]?.status === 'active' && p.roster.includes(x);
+  const { world: out, result } = withRng(world, (rng) => {
+    const book = new EstimateBook(world.estimates, rng.belief);
+    estimateGrades(book, booker.id, world.wrestlers[id]!, booker.grades.talentEvaluation / 100);
+    for (const r of world.relationships) if (r.heat && (r.a === id || r.b === id) && active(r.a) && active(r.b)) estimateHeatBase(book, booker.id, r, booker.grades.matchMaking);
+    return book.snapshot();
+  });
+  return Object.freeze({ ...out, estimates: result });
 }
 
 /**

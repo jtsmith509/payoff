@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, NEWCOMER_MATCHES, RULESET_VERSION, STANDARD_SCENARIO, VACANT_BELT, VETERAN_MATCHES, belowLine, cents, judgeVacantBelt, startVacantBelt, stepWeek,
+  DEFAULT_HOOKS, ENGINE_VERSION, NEWCOMER_MATCHES, RULESET_VERSION, STANDARD_SCENARIO, VACANT_BELT, VETERAN_MATCHES, belowLine, bookerViewOf, cents, judgeVacantBelt, scoutArrival, startVacantBelt, stepWeek,
   generateWorld, newTitle, takeProposal, tick, worldHash, type SimEvent, type WeekAnswers, type World,
 } from '../src';
 
@@ -111,6 +111,15 @@ describe('the Vacant Belt', () => {
     expect(v.goals[1]!.met).toBe((settled.payload.gate as number) >= VACANT_BELT.houseGate);
     expect(v.goals[2]!.met).toBe(holder !== null && w.wrestlers[holder]!.starPower >= VACANT_BELT.starPower);
     expect(v.won).toBe(v.goals.every((g) => g.met));
+  });
+
+  it('the booker has scouted the prospect by the takeover: the planning view has him and the veteran\'s pairing (I245)', () => {
+    const view = bookerViewOf(start, C)!;
+    expect(view.roster.map((r) => r.id)).toContain(scenario.prospect);
+    const key = [scenario.veteran!, scenario.prospect!].sort().join('|');
+    expect(view.pairs.get(key)).toBeDefined();
+    // Scouting draws only what is missing: a second pass adds nothing.
+    expect(scoutArrival(start, scenario.prospect!).estimates).toEqual(start.estimates);
   });
 
   it('never rounds a miss up to the number it needed (I245)', () => {
