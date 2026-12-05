@@ -10,6 +10,8 @@ export * from './registry/registry';
 export * from './registry/scripted-rng';
 export * from './registry/entries';
 export * from './registry/markdown';
+export * from './registry/interactions';
+export * from './registry/interactions-markdown';
 export * from './model/run-identity';
 export * from './model/world';
 export * from './version';

@@ -1,6 +1,6 @@
 # Feuds that develop, and what the engine can see (plan, D182)
 
-**Status (2026-12-05): release 1 built (I251, engine 0.43.0); release 2 built (I252, engine 0.44.0); release 3 built (I253, engine 0.45.0).** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
+**Status (2026-12-05): release 1 built (I251, engine 0.43.0); release 2 built (I252, engine 0.44.0); release 3 built (I253, engine 0.45.0); the interaction map built (I254).** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
 
 **The finding (two reviews of 0.41.0 and `main`).**
 - **Variety.** Payoff needs more variety in what the booker proposes, how a feud develops and what the paper reports. Match and gate randomness already vary; leave them alone. The clearest repetition is the planner sending every pair through the same story: ten dirty wins for the bigger draw, then one clean finale.
@@ -58,6 +58,8 @@
 ## Then: the interaction map, and title history
 
 - **The interaction map.** For each variable: what it changes directly, what it reaches through other systems, and when the effect is large enough to change a booking. Generated where the formula registry already is, so it stays true.
+**Built (I254): docs/INTERACTIONS.md and docs/MAP-REPORT.md.** The map is declared beside the registry and checked against it by a test; `pnpm sim map` measures what decides the booker's card. The heat decides his main event (one spread of a pair's heat changes it in at least half the weeks), a turn does a third of the time, his grade estimates decide its details (Storytelling the winner, finish and length), and Star Power, Do Business and career matches never change it: he doesn't headline anyone for his name. Title history in demand, next, is where a challenger the town believes in would first matter to his main event.
+
 - **Release 4: title history in demand.** A prestigious belt, a challenger the town believes can win, and a defense it hasn't seen lately sell together; a recycled defense doesn't.
 - **Backlog, each with its four-run matched-seed test:** price sensitivity by town and card (low and high price in low- and high-trust towns, followed through the gate, payday and the next visit); short-term fatigue (workload and Constitution against Saturday's work).
 
