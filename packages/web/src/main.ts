@@ -6831,6 +6831,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     o.raises?.filter((id) => id !== o.release).length ? `raise ${listNames(o.raises.filter((id) => id !== o.release).map((id) => nameOf(id)))}` : null,
     budgetWeek && (Math.round(o.production) !== init.production || Math.round(o.promotion) !== init.promotion) ? `December budget ${dollars(ownerTotal(o) * 100)}` : null,
     !budgetWeek && ((o.prodChange ?? 0) || (o.promoChange ?? 0)) ? 'a change to the December budget' : null,
+    // Answers that commit something whether or not they were changed: a championship announced, the station's offer.
+    o.commission ? `announce the ${o.commission.name}, crowned in week ${wkNo(o.commission.crowning)}` : null,
+    tvOfferDue(game!.world) ? (o.television === 'accept' ? `accept ${game!.world.tv!.station.name}'s pilot` : `decline ${game!.world.tv!.station.name}'s pilot`) : o.television === 'off' && tvAnswerOpen('off') ? 'take the show off the air after this week' : null,
   ].filter(Boolean).join(' · ');
   /** What Confirm will commit (D146), in the bar: the price against today's, the signing and release, the turns and the budget. */
   const commitText = () => [
