@@ -134,6 +134,8 @@ let setupError = '';
 let confirmReplace = false;
 /** An element to focus after the next render (navigation between screens). */
 let focusAfter: string | null = null;
+/** Set when a matchup is picked: the render that follows scrolls the whole bout into view where it fits (the desk review). */
+let boutIntoView = false;
 
 // ---- state -------------------------------------------------------------------
 
@@ -1594,6 +1596,19 @@ function render(): void {
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
   { const t = screen === 'play' ? guideTarget() : null; if (t) document.getElementById(t)?.classList.add('coach-target'); }
+  // A matchup just picked brings its whole bout into view, from its title down to the forecast, where the bout fits
+  // above the bar (the desk review: the forecast was left under it); the focus still goes to the next decision.
+  const wholeBout = boutIntoView; boutIntoView = false;
+  const editor = wholeBout ? document.querySelector<HTMLElement>('.bout-editor') : null;
+  const barH = document.getElementById('action-bar')?.getBoundingClientRect().height ?? 0;
+  if (focusAfter && editor && editor.getBoundingClientRect().height <= window.innerHeight - barH - 64) {
+    const at = document.getElementById(focusAfter);
+    const el = at && at.matches('fieldset, .bout-step') ? at.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? at : at;
+    focusAfter = null;
+    el?.focus({ preventScroll: true });
+    editor.scrollIntoView({ block: 'start' });
+    return;
+  }
   if (focusAfter) {
     const at = document.getElementById(focusAfter);
     // A step or the feud call is a fieldset: focus lands on its first option, so the next choice is one key away (D133 L2).
@@ -6143,6 +6158,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       // D133 L2: the list folds once a pair is picked, by tap, click or key, and focus goes to the next unanswered decision.
       b.listOpen = false;
       focusAfter = nextDecision({ wrestlers: [a, bb] }) ?? 'bout-details';
+      boutIntoView = true;
       delete b.typed;
       set({ wrestlers: [a, bb] });
     };
