@@ -2,7 +2,7 @@
  * The booking philosophy in words (D158, docs/STYLE-PLAN.md step 3): what each choice is called, what it does in one
  * line, and what the promotion's paper says about it. Pure: no DOM or storage.
  */
-import type { FeatureStyle, RosterStyle, StyleChoice } from '@payoff/engine';
+import { letterBand, smartFactor, type FeatureStyle, type FinishType, type RosterStyle, type StyleChoice } from '@payoff/engine';
 
 export interface StyleWords {
   /** "Feud-first" */
@@ -57,4 +57,71 @@ export function styleDrawText(k: number, level: 'easy' | 'standard' | 'hard'): s
   const pct = Math.round((k - 1) * 100);
   if (level === 'easy') return pct === 0 ? ' The office reads it as about the same draw as his usual card.' : ` The office reads it as ${Math.abs(pct)}% ${pct > 0 ? 'more' : 'less'} draw than his usual card.`;
   return Math.abs(k - 1) < 0.03 ? ' The office reads it as about the same draw as his usual card.' : ` The office reads it as a little ${k > 1 ? 'more' : 'less'} draw than his usual card.`;
+}
+
+// ---- a crowd's taste (D158, the style plan's step 4) ----------------------------------------------------------------
+
+/** Nights the promotion has to run in a town before Normal reads its crowd's grade. */
+export const TASTE_READ_NIGHTS = 4;
+
+export type Taste = 'smart' | 'mark' | 'ordinary';
+/** A town's crowd by its Smart grade: smart above 55, mark-leaning below 45, otherwise ordinary (and without a grade). */
+export function tasteOf(smart: number | undefined): Taste {
+  return smart === undefined || Math.abs(smart - 50) < 5 ? 'ordinary' : smart > 50 ? 'smart' : 'mark';
+}
+
+const NUM = ['no', 'a', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+/** "a dirty finish", "two dirty finishes and a DQ": a show's screwy finishes in words (clean ones left out). */
+export function finishWords(finishes: readonly FinishType[]): string {
+  const n = (f: FinishType) => finishes.filter((x) => x === f).length;
+  const part = (k: number, one: string, many: string) => (k === 0 ? null : k === 1 ? `${NUM[1]} ${one}` : `${NUM[k] ?? k} ${many}`);
+  const parts = [part(n('dirty'), 'dirty finish', 'dirty finishes'), part(n('dq'), 'DQ', 'DQs'), part(n('draw'), 'draw', 'draws')].filter((x): x is string => x !== null);
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+}
+
+/** A buzz cost as what it takes off the town's next house: exp(−cost). */
+const houseOff = (cost: number) => `${(100 * (1 - Math.exp(-cost))).toFixed(1)}%`;
+
+export interface TasteNight {
+  readonly town: string;
+  readonly smart: number;
+  /** The card's name as the desk says it: "Loop", "Saturday". */
+  readonly card: string;
+  /** The card's screwy finishes (clean ones left out). */
+  readonly finishes: readonly FinishType[];
+  /** What they cost the town's buzz with its taste, and what they'd cost an ordinary town (both positive). */
+  readonly cost: number;
+  readonly plain: number;
+}
+
+/**
+ * The desk's line for a town whose crowd has a taste and gets a screwy finish this week, by level (the style plan's step
+ * 4): Easy the grade and what the finishes take off its next house against an ordinary town; Normal a letter band once
+ * the promotion has run there TASTE_READ_NIGHTS times (nothing before); Hard the booker's words. Null when there's nothing to say.
+ */
+export function crowdLine(n: TasteNight, level: 'easy' | 'standard' | 'hard', nightsThere: number, booker: string): string | null {
+  const taste = tasteOf(n.smart);
+  if (taste === 'ordinary' || !n.finishes.length) return null;
+  const what = finishWords(n.finishes), on = `${what} on the ${n.card === 'Loop' ? 'loop' : n.card} card`, take = n.finishes.length === 1 ? 'takes' : 'take';
+  if (level === 'easy') return `${n.town}'s crowd is ${taste === 'smart' ? 'smart' : 'mark-leaning'} (Smart ${Math.round(n.smart)}): ${on} ${take} about ${houseOff(n.cost)} off its next house, against ${houseOff(n.plain)} in an ordinary town.`;
+  if (level === 'standard') {
+    if (nightsThere < TASTE_READ_NIGHTS) return null;
+    return `${n.town}'s crowd reads Smart ${letterBand(n.smart)}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
+  }
+  const words = taste === 'mark' ? `${n.town} won't mind a screwy finish on the way to the next one.`
+    : n.finishes.includes('dq') ? `${n.town} won't stand for another DQ.`
+    : n.finishes.includes('dirty') ? `${n.town} is tired of finishes that settle nothing.`
+    : `${n.town} wants a winner, not a draw.`;
+  return `${booker}: "${words}"`;
+}
+
+/** The venue card's Crowd field, by level: Easy the grade and its scale, Normal a letter band once read, Hard the booker's words. */
+export function crowdField(smart: number | undefined, level: 'easy' | 'standard' | 'hard', nightsThere: number): string {
+  const taste = tasteOf(smart), g = smart ?? 50;
+  if (level === 'easy') return taste === 'ordinary' ? `Smart ${Math.round(g)}: an ordinary crowd` : `Smart ${Math.round(g)}: a screwy finish costs ${smartFactor(g).toFixed(1).replace(/\.0$/, '')}× here`;
+  if (level === 'standard') {
+    if (nightsThere < TASTE_READ_NIGHTS) return `Not read yet (${Math.min(nightsThere, TASTE_READ_NIGHTS)} of ${TASTE_READ_NIGHTS} nights)`;
+    return `Smart ${letterBand(g)}${taste === 'smart' ? ' · wants results' : taste === 'mark' ? ' · forgives a screwy finish' : ''}`;
+  }
+  return taste === 'smart' ? 'Knows its wrestling and wants results.' : taste === 'mark' ? 'Comes for the show; forgives a screwy finish.' : 'Takes the cards as they come.';
 }

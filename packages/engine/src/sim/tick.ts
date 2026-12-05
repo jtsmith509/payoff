@@ -1283,7 +1283,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const tw: TownShowWeek | null = show ?? null;
     // A build week's event promotion adds buzz in the tentpole town (Town A), worth what the town believes [override O103].
     const promoBuzz = eventBudget && isBuildWeek(cal, c) && t.id === world.towns[0]!.id ? buildBuzz(promotionPlan(eventBudget.promotion / 100, c).weekly, t.reputation, c) : 0;
-    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz }, c);
+    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz, ...(world.style && t.smart !== undefined ? { smart: t.smart } : {}) }, c);
     const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })) });

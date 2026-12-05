@@ -10,6 +10,7 @@ import {
   DEFAULT_HOOKS, bookerViewOf, credibleNewcomer, experienceBand, ownerPolicy, rosterLift, rosterStyleOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
   pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
   HARBOR_STYLE, startRoadToDecember, stepWeek, styleChoiceOf, withStyle, type WeekAnswers,
+  CIRCUIT_TASTE, SMART_FINISH_K, nextBuzz, smartFactor, townFinishCost,
   type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type OwnerView, type RosterStyle, type SimEvent, type WeekCards, type World,
 } from '../src/index';
 
@@ -308,7 +309,10 @@ describe('starting under the style rules (step 3)', () => {
     expect(styleChoiceOf(feud)).toEqual(HARBOR_STYLE);
     expect(styleChoiceOf(legacy)).toBeNull();
     const { featureStyle: _f, rosterStyle: _r, ...plain } = feud.promotion!;
-    const handed: Record<string, unknown> = { ...feud, promotion: plain };
+    // The circuit's crowds come with the rules (step 4): Harbor City mark-leaning, Millbrook smart, the rest ordinary.
+    expect(feud.towns.map((t) => t.smart)).toEqual([35, 75, undefined, undefined, undefined]);
+    const towns = feud.towns.map(({ smart: _s, ...t }) => t);
+    const handed: Record<string, unknown> = { ...feud, promotion: plain, towns };
     delete handed.style;
     expect(JSON.stringify(handed)).toBe(JSON.stringify(legacy));
   });
@@ -340,5 +344,51 @@ describe('starting under the style rules (step 3)', () => {
       w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
     }
     expect(changed).toBeGreaterThan(0);
+  });
+});
+
+describe('the Smart grade (step 4)', () => {
+  it('scales a finish\'s cost 1.5× at Smart 75 and 0.7× at Smart 35, held to [0, 2], and leaves it alone without a grade', () => {
+    expect(SMART_FINISH_K).toBe(1);
+    expect(smartFactor(undefined)).toBe(1);
+    expect(smartFactor(50)).toBe(1);
+    expect(smartFactor(75)).toBeCloseTo(1.5, 12);
+    expect(smartFactor(35)).toBeCloseTo(0.7, 12);
+    expect(smartFactor(0)).toBe(0);
+    expect(smartFactor(100)).toBe(2);
+    expect(smartFactor(150)).toBe(2);
+    expect(townFinishCost(['dirty', 'dq', 'clean'], 50, 75, c)).toBeCloseTo(-1.5 * (c.FINISH_COST_DIRTY + c.FINISH_COST_DQ), 12);
+    expect(townFinishCost(['dirty', 'dq'], 50, undefined, c)).toBeCloseTo(-(c.FINISH_COST_DIRTY + c.FINISH_COST_DQ), 12);
+    const show = { stars: [2], occupancy: 1, finishes: ['dq'] as const, boothPhases: 0, sells: 0 };
+    expect(nextBuzz({ buzz: 0, show, credibility: 50, damageControl: 50, smart: 75 }, c)).toBeCloseTo(-1.5 * c.FINISH_COST_DQ, 12);
+    expect(nextBuzz({ buzz: 0, show, credibility: 50, damageControl: 50, smart: 50 }, c)).toBe(nextBuzz({ buzz: 0, show, credibility: 50, damageControl: 50 }, c));
+  });
+
+  it('comes with the style rules: Harbor City mark-leaning, Millbrook smart, the rest ordinary', () => {
+    expect(CIRCUIT_TASTE).toEqual({ 'T-A': 35, 'T-B': 75 });
+    const w = withStyle(generateWorld(id(3), c), HARBOR_STYLE);
+    expect(w.towns.map((t) => [t.name, t.smart])).toEqual([['Harbor City', 35], ['Millbrook', 75], ['Fairview', undefined], ['Cedar Falls', undefined], ['Lone Pine', undefined]]);
+  });
+
+  it('does nothing without the style rules, even on a town that carries a grade', () => {
+    const w = play(generateWorld(id(4), c), 3).world;
+    const graded: World = Object.freeze({ ...w, towns: w.towns.map((t) => (t.id === 'T-B' ? { ...t, smart: 90 } : t)) });
+    const a = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world, b = tick(graded, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    expect(b.towns.map((t) => t.buzz)).toEqual(a.towns.map((t) => t.buzz));
+  });
+
+  it('costs Millbrook more buzz and Harbor City less for the same week\'s finishes, and the ordinary towns the same', () => {
+    let tasted = withStyle(play(generateWorld(id(5), c), 4).world, HARBOR_STYLE);
+    let plain: World = Object.freeze({ ...tasted, towns: tasted.towns.map(({ smart: _s, ...t }) => t) });
+    // The same cards on the same draws: a week's buzz differs only by the crowds' tastes, which reach the draw a week later.
+    const r1 = tick(tasted, { constants: c, hooks: DEFAULT_HOOKS }), r2 = tick(plain, { constants: c, hooks: DEFAULT_HOOKS });
+    const screwy = [r1.summary.cards.loop, r1.summary.cards.big].flatMap((cd) => cd?.matches ?? []).filter((m) => m.finish !== 'clean').length;
+    expect(screwy).toBeGreaterThan(0);
+    expect(JSON.stringify(r1.summary.cards)).toBe(JSON.stringify(r2.summary.cards));
+    tasted = r1.world; plain = r2.world;
+    const buzz = (w: World, id: string) => w.towns.find((t) => t.id === id)!.buzz;
+    expect(buzz(tasted, 'T-B')).toBeLessThan(buzz(plain, 'T-B'));
+    expect(buzz(tasted, 'T-A')).toBeGreaterThan(buzz(plain, 'T-A'));
+    for (const t of ['T-C', 'T-D', 'T-E']) expect(buzz(tasted, t)).toBe(buzz(plain, t));
   });
 });

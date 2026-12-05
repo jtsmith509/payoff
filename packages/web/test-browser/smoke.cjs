@@ -6676,6 +6676,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the booking philosophy behind ?style: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it without ?style (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
   }
 
+  // 113. A crowd's taste (D158, the style plan's step 4), behind ?style: a new run brings the circuit's crowds (Harbor City
+  // mark-leaning, Millbrook smart); the takeover names them; on Easy the desk gives the cost of this week's screwy
+  // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Without ?style, no grade.
+  {
+    const crowds = async (lvl) => {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.goto(PAGE + '?style');
+      await page.click('#new-game');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#advanced summary');
+      await page.fill('#seed', '13');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const intro = await page.textContent('#intro-style');
+      await page.click('#intro-close');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#week-choice');
+      const call = await page.evaluate(() => [...document.querySelectorAll('#crowd-call p:not(.label)')].map((p) => [p.id, p.textContent]));
+      const towns = (await saved(page)).world.towns.map((t) => t.smart ?? null);
+      await page.click('#mast-crest');
+      await page.waitForSelector('#promotion-card');
+      await page.click('#promo-circuit');
+      await page.waitForSelector('#circuit-card');
+      const fields = {};
+      for (const id of ['T-A', 'T-B', 'T-C']) {
+        await page.click(`#circuit-${id}-venue`);
+        await page.waitForSelector('#venue-card');
+        fields[id] = await page.textContent('#venue-crowd');
+        await page.click('#venue-circuit');
+        await page.waitForSelector('#circuit-card');
+      }
+      await page.click('#dialog-close');
+      await ctx.close();
+      return { intro, call, towns, fields, errors };
+    };
+    const easy = await crowds('easy'), hard = await crowds('hard');
+    const plain = await fresh(browser);
+    await plain.page.goto(PAGE);
+    await plain.page.click('#new-game');
+    await plain.page.click('#start-scenario');
+    await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await plain.page.click('#intro-close');
+    await plain.page.click('#confirm-owner');
+    await plain.page.waitForSelector('#week-choice');
+    const plainCall = !!(await plain.page.$('#crowd-call'));
+    const plainTowns = (await saved(plain.page)).world.towns.map((t) => t.smart ?? null);
+    await plain.ctx.close();
+    const millbrook = (r) => r.call.find(([id]) => id === 'crowd-T-B')?.[1] ?? '';
+    check(/Millbrook is tired of finishes that settle nothing, and Harbor City will forgive one/.test(easy.intro) && easy.towns.join() === '35,75,,,'
+      && /^Millbrook's crowd is smart \(Smart 75\): .+ on the loop card takes? about \d+\.\d% off its next house, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
+      && easy.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart 50: an ordinary crowd'
+      && /: "Millbrook (won't stand for another DQ|is tired of finishes that settle nothing|wants a winner, not a draw)\."$/.test(millbrook(hard))
+      && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
+      && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
+      `a crowd's taste behind ?style: the takeover names the crowds, Easy's desk gives Millbrook's cost against an ordinary town and the venue cards the grades, Hard the booker's words; no grade without ?style (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

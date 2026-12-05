@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, FIRST_CHAMPION, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
-  calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
+  calendarWeek, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
@@ -23,7 +23,7 @@ import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { Weekday } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
-import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
+import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdLine, posterSlogan, styleDrawText, styleLabel, styleSentence, tasteOf, type StyleWords } from './styles';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -3724,7 +3724,13 @@ function introStyle(): HTMLElement | null {
   const st = runStyle();
   if (!st) return null;
   const what = [st.featureStyle !== 'balanced' || st.rosterStyle === 'mixed' ? FEATURE_WORDS[st.featureStyle].what : null, st.rosterStyle !== 'mixed' ? ROSTER_WORDS[st.rosterStyle].what : null].filter(Boolean).join(' ');
-  return h('p', { id: 'intro-style' }, h('b', {}, `Booking philosophy: ${styleSentence(st)}`), ` ${what} Where his style changed a card, ${bookerName()} says so beside it.`);
+  // The circuit's crowds (step 4): the towns whose taste differs, named on the takeover.
+  const tasted = game!.world.towns.filter((t) => tasteOf(t.smart) !== 'ordinary');
+  const smart = tasted.filter((t) => tasteOf(t.smart) === 'smart').map((t) => t.name), mark = tasted.filter((t) => tasteOf(t.smart) === 'mark').map((t) => t.name);
+  const crowds = tasted.length
+    ? ` The crowds differ, too: ${[smart.length ? `${smart.join(' and ')} ${smart.length > 1 ? 'are' : 'is'} tired of finishes that settle nothing` : null, mark.length ? `${mark.join(' and ')} will forgive one on the way to the rematch` : null].filter(Boolean).join(', and ')}. The desk says when this week's finishes will cost more, or less, in a town.`
+    : '';
+  return h('p', { id: 'intro-style' }, h('b', {}, `Booking philosophy: ${styleSentence(st)}`), ` ${what} Where his style changed a card, ${bookerName()} says so beside it.${crowds}`);
 }
 function introPanel(): HTMLElement {
   const p = profile(), w = game!.world;
@@ -7318,6 +7324,25 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         return h('p', { id: `${x}-style-call` }, which.length > 1 ? h('b', {}, `${cardName(x)}: `) : null, notes[x]!, k === null ? '' : styleDrawText(k, level()));
       }));
   };
+  /**
+   * The crowds (D158, the style plan's step 4): a line for each town whose crowd has a taste and gets a screwy finish from
+   * the cards as they stand, by level (Easy the cost against an ordinary town, Normal a letter band once read, Hard the
+   * booker's words). Only under the style rules.
+   */
+  const crowdCall = (): HTMLElement | null => {
+    const g = game!;
+    if (!g.world.style) return null;
+    const cards = latest(), dc = g.world.promotion?.staff.announcer.grades.damageControl ?? 50;
+    const lines = weekNights(d.view.calendar).flatMap((n) => {
+      const t = g.world.towns[n.townIndex], card = n.card === 'loop' ? cards.loop : cards.big;
+      if (!t || !card || t.smart === undefined || tasteOf(t.smart) === 'ordinary') return [];
+      const finishes = card.matches.map((m) => m.finish).filter((f) => f !== 'clean');
+      const line = crowdLine({ town: t.name, smart: t.smart, card: cardName(n.card === 'loop' ? 'loop' : 'big'), finishes, cost: -townFinishCost(finishes, dc, t.smart, C), plain: -townFinishCost(finishes, dc, undefined, C) },
+        level(), townNights(t.id).length, Cap(bookerName()));
+      return line ? [h('p', { id: `crowd-${t.id}` }, line)] : [];
+    });
+    return lines.length ? h('div', { class: 'style-call crowd-call', id: 'crowd-call' }, h('p', { class: 'label' }, 'The crowds'), lines) : null;
+  };
   const weekChoice = (): HTMLElement | null => {
     if (builds.loop || builds.big) return null;
     const big = latest().big;
@@ -7327,6 +7352,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       big ? showArt(big.kind, big.matches.at(-1)!.wrestlers, 'week') : null,
       big ? null : h('p', { class: 'week-ways', id: 'week-ways' }, h('b', {}, 'Run the booker\'s card'), ' as he booked it, or ', h('b', {}, 'Book the main event'), ` yourself and he fills the other ${countWord(rest)}.`),
       styleCall(),
+      crowdCall(),
       plannedEnds());
   };
   // The card on screen, built first: a card being built sets the builder's bar.
@@ -7611,6 +7637,8 @@ function venueCard(townId: string): HTMLElement {
         h('dl', { class: 'tf-fields', id: 'venue-fields' },
           wcField('Capacity', t.capacity.toLocaleString('en-US'), 'venue-capacity'),
           wcField('Nights', `${usual ? NIGHTS_OF[usual.day] : '—'}${k === 0 ? ', and Saturday for the big shows' : ''}`, 'venue-nights'),
+          // The crowd's taste under the style rules (D158 step 4), by level.
+          g.world.style ? wcField('Crowd', crowdField(t.smart, level(), nights.length), 'venue-crowd') : null,
           wcField('Doors', `${v.doors} · bell ${v.bell}`, 'venue-doors')))),
     wcSec('venue-room', 'The room', h('p', { class: 'tf-blurb' }, b.passage)),
     wcSec('venue-next', 'Next show here', h('p', { id: 'venue-next-show' }, next ? `${nightLabel(next.week, next.day as Weekday)}: ${next.card}` : 'Nothing booked here before the run ends.')),
