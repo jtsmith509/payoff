@@ -580,6 +580,9 @@ legend { padding: 0 0 6px; }
 .sf-where span { font-family: var(--sans); font-size: 12.5px; font-weight: 600; letter-spacing: .02em; text-transform: none; }
 .sf-slot { font-weight: 800; font-size: 12px; letter-spacing: .24em; }
 .sf-billing { color: var(--sf-red); font-weight: 900; font-size: 15px; letter-spacing: .08em; }
+.sf-premise { font-style: italic; font-weight: 700; font-size: 15px; color: var(--sf-red); }
+.sf-prelims .sf-premise, .sf-handbill .sf-premise { font-size: 12px; }
+.sf-handbill .sf-premise { display: block; color: var(--sf-ink); }
 .sf-attraction { justify-self: center; display: inline-block; padding: 1px 8px; background: var(--sf-red); color: var(--sf-paper); font-weight: 800; font-size: 11.5px; letter-spacing: .16em; }
 .sf-main { display: grid; gap: 4px; padding: 6px 0 10px; border-bottom: 2px solid var(--sf-ink); }
 .sf-pair { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
@@ -944,6 +947,27 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 .fb-plan p { margin: 0; }
 .fb-plan .field { max-width: 440px; }
 .fb-held { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+/* Feud premises (D178): the Premise step's three cards, the cards panel and the bout marks. */
+.fb-premise { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.fb-premise h4 { margin: 0; font-family: var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.premise-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.premise-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--surface); }
+.premise-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.premise-card p { margin: 0; }
+.premise-card button { align-self: flex-start; margin-top: auto; }
+.badge.fit-strong { color: var(--ok); border-color: currentColor; }
+.badge.fit-weak { color: var(--bad); border-color: currentColor; }
+.premise-open { font-style: italic; }
+.premise-mark { font-size: 12px; display: block; }
+.premise-mark.route, .premise-mark.payoff { color: var(--ok); }
+.premise-mark.stall, .premise-mark.nopayoff { color: var(--bad); }
+.fp-premise { border-left: 3px solid var(--accent); padding-left: 8px; margin: 4px 0; }
+.fp-premise p { margin: 2px 0; }
+.premise-weeks { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
+.premise-weeks li { display: inline-block; font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.rec-rank.premise-mark, .premise-weeks .premise-mark { display: inline-block; }
+.premise-desk { display: flex; flex-direction: column; gap: 6px; }
+.premise-desk .row { gap: 8px; align-items: center; flex-wrap: wrap; }
 .fb-held p { margin: 0; }
 .event-banner { display: block; line-height: 0; border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
 .event-banner svg { display: block; width: 100%; height: clamp(118px, 12vw, 160px); }

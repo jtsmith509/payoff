@@ -1,6 +1,6 @@
 # Television changes who has leverage (plan, D178)
 
-**Status (2026-12-05): slice 1a built (engine 0.39.0, I243).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a changed from the plan; 1b (the page) is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
+**Status (2026-12-05): slice 1 built: 1a, the engine (0.39.0, I243), and 1b, the page (0.40.0, I244).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a and 1b changed from the plan; slice 2 is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
 
 **The idea.** Television should change who has leverage in the promotion, not just add a revenue line.
 - Before television, the champion carries Harbor City: the town knows him, trusts him, and pays to see him against the right challenger.
@@ -141,6 +141,17 @@ A new engine minor version. `program.premise` is optional, so older worlds have 
 - **A premise can open on a running program that has none.** Every pair that works starts a program, so a premise only on new programs would have shut the owner out of most feuds already running.
 - **No premise on the pair's blowoff week.** A premise is sold before the payoff.
 - **The Old Guard reads experience bands only.** The "rising Star Power" condition was dropped: a veteran against a newcomer is strong, against a mid-career man fair.
+
+### What 1b built (I244)
+
+The page as planned above, with these choices the plan left open:
+
+- **The owner's premises are a desk for the week**, merged into the booker's proposal, so every way of booking the week carries them and the decision log replays unchanged. At the Cards, Premises this week lists them with change, clear and back-to-the-booker controls.
+- **The booking assistant follows premises (engine 0.40.0):** Suggest, Let the booker finish and the handoff book a premise feud's bout to its route, as the AI booker does. Only premise feuds book differently.
+- **Pairs for a premise lists strong and fair fits only,** twelve at most, strong first.
+- **The Courier's clippings are the page's**, built from the week's heat events (after a payoff, a blowoff that wasn't one, or a stalled week), so the engine's inbox is unchanged.
+- **The record book is a Premise Feuds board** in the Records, beside the ended feud's premise and payoff kept in the week report.
+- **Seen in play:** the booker's proposals don't keep an owner's premise feud on the card; it ends in the first week it isn't booked, like any feud. The owner's plans (Keep it going) are how to hold it.
 
 ## Slice 2: TV Presence and one visible shift in town preferences
 

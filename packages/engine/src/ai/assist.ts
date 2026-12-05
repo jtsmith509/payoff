@@ -5,6 +5,7 @@ import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
 import { boutIdeas } from './judgment';
+import { premiseIdea, type ProgramPremise } from '../rel/premise';
 import { closeCall, credibleNewcomer, featuredSlots, newcomerBout, rosterLift } from './style';
 import type { BookerView } from './view';
 
@@ -47,6 +48,11 @@ export interface AssistCard {
   readonly kind: CardKind;
   /** The card's promo segments as proposed; a promo stays only if its wrestlers are booked (PROMO_MINUTES each). */
   readonly segments?: readonly SegmentBooking[];
+  /**
+   * The premises opening on these cards this week (D178), by pair key: the owner's or the booker's. A running program's
+   * premise is read from the view. A premise feud's bout is booked to its route where his two ideas allow.
+   */
+  readonly premises?: ReadonlyMap<string, ProgramPremise>;
 }
 
 export interface FeudOption {
@@ -182,7 +188,11 @@ function details(card: AssistCard, pair: readonly [string, string], index: numbe
   const ownerCall = given.blowoffBy === 'owner' && given.blowoff !== undefined;
   const blowoff = eligible && (ownerCall ? given.blowoff === true : auto.has(pairKey(a, b)));
   // The booker's judgment (D165): the same job, winner, finish and length the greedy booker books.
-  const [idea] = boutIdeas(view, a, b, { label, kind: card.kind, program: program !== null, blowoff }, c);
+  const ideas = boutIdeas(view, a, b, { label, kind: card.kind, program: program !== null, blowoff }, c);
+  // A premise feud (D178): of his two ideas, the one that keeps it on its route, as the booker books his own cards.
+  const prem = program?.premise ?? card.premises?.get(pairKey(a, b));
+  const segment = (card.segments ?? []).some((s) => s.targetId !== undefined && pairKey(s.wrestlerId, s.targetId) === pairKey(a, b));
+  const idea = ideas[prem ? premiseIdea(prem, ideas, blowoff, segment) : 0];
   let winner = idea.winner, finish: FinishType = idea.finish;
   if (given.plannedWinner && pair.includes(given.plannedWinner)) winner = given.plannedWinner;
   if (given.finish) finish = given.finish;
