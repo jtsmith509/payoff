@@ -7,6 +7,7 @@ import { yearName } from './civil';
 import { validShowBill, type ShowBill } from './bill';
 import { validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import { validDesk, type PremiseDesk } from './premise';
+import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
@@ -45,6 +46,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   drafted?: Drafted;
   /** Each wrestler's bouts on this run's cards, by ID, counted as weeks commit (D137; Codex R11): what the office has seen of him. */
   seen?: Record<string, number>;
+  /** The office's checks and pay slips (D179 slice 1): the last eight weeks, the next check's number, each wrestler's keepsakes. */
+  pay?: PayBook;
   /** The week whose results screen is still to be read (D140): set when a week is run by hand, cleared by Continue. */
   resultsDue?: number;
   /** Each wrestler's Star Power peak per season (D162), sampled at the takeover and after each committed week. */
@@ -259,6 +262,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(answersFit && isObj(raw.forecast) && raw.forecast.week === thisWeek && isObj(raw.forecast.value) ? { forecast: raw.forecast as { week: number; value: WeekForecast } } : {}),
       ...(validFacts(raw.year) ? { year: raw.year } : {}),
       ...(isObj(raw.seen) && Object.values(raw.seen).every(isNum) ? { seen: raw.seen as Record<string, number> } : {}),
+      ...(validPayBook(raw.pay) ? { pay: raw.pay } : {}),
       ...(isInt(raw.resultsDue) && (reports as WeekReport[]).some((r) => r.week === raw.resultsDue) ? { resultsDue: raw.resultsDue } : {}),
       ...(validReviews(raw.reviews) && raw.reviews.length ? { reviews: raw.reviews } : {}),
       // Only a year the save has closed can have been read (Codex R9).

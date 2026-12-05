@@ -20,6 +20,7 @@ import {
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
 import { ideaReason, jobTitle, pitchTitle, type IdeaLevel } from './ideas';
@@ -495,7 +496,7 @@ function autoOpenBuilder(d: CardsDecision): void {
   cardTab = d.proposal.big ? 'big' : 'loop';
 }
 /** A file opened over the page: one wrestler, or one past week's report (D119 item 11). */
-let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | WorldCard | null = null;
+let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { kind: 'week'; week: number; night?: string; back?: string } | { kind: 'save' } | { kind: 'plan'; who: string[] } | { kind: 'show'; week: number; back?: string } | { kind: 'pay'; id: string; week: number; back?: string } | WorldCard | null = null;
 /** The world cards (D161 second slice): the promotion's letterhead, the circuit's itinerary, a building's booking sheet. */
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
@@ -1676,6 +1677,8 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
       // The premise the pair was sold on: its program's going into the week, or the one it opened on this week.
       g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined))];
   }
+  // The week's checks from its ledger (D179 slice 1), numbered on from the last.
+  g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
   countSeen(g, result); // before this week's report joins, so an older save's count from its reports isn't doubled
   g.reports.push(rep);
   // A run of many years keeps the last 8 weeks in full and older ones without their inbox and forecasts (D135 S3).
@@ -1797,9 +1800,9 @@ function render(): void {
     if (el) { el.scrollIntoView({ block: at && at !== el ? 'center' : 'nearest' }); return; }
   }
   if (dialogFor && game && (screen === 'play' || screen === 'end')) {
-    const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
-    const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null;
-    const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
+    const back = dialogFor.kind === 'week' || dialogFor.kind === 'wrestler' || dialogFor.kind === 'show' || dialogFor.kind === 'pay' || isWorldCard(dialogFor) ? dialogFor.back : undefined;
+    const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null, pay = dialogFor.kind === 'pay' ? dialogFor : null;
+    const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : pay ? 'file-dialog show-file pay-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
       // The Show File that opened after a big show closes onto the results, drawn now so their pictures reveal (I225).
       if (showFileFirst) { showFileFirst = false; render(); }
@@ -1811,16 +1814,16 @@ function render(): void {
       // After the dialog hands focus back to whatever opened it (a chart cell can't hold it).
       if (to) setTimeout(() => { to.scrollIntoView({ block: 'center' }); to.focus({ preventScroll: true }); }, 0);
     } },
-      file || show || world ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : 'Talent File'}`),
+      file || show || world || pay ? h('div', { class: 'tf-tabs' }, h('span', { class: 'tf-tab label', id: 'card-tab' }, `${profile().shortName} · ${show ? 'Show File' : world ? WORLD_TABS[world.kind] : pay ? 'Pay Envelope' : 'Talent File'}`),
         h('button', { class: 'tf-close', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, ic('close', 13), 'Close')) :
       h('div', { class: 'row', style: 'justify-content: space-between' }, h('span', { class: 'label' }, dialogFor.kind === 'save' ? 'Your saves' : dialogFor.kind === 'plan' ? 'Your plans' : 'Your books'),
         h('button', { class: 'ghost', id: 'dialog-close', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, dialogFor.kind === 'week' && dialogFor.back ? [ic('back', 14), 'Back to the Books'] : 'Close')),
-      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : null) as HTMLDialogElement;
+      dialogFor.kind === 'save' ? saveAsDialog() : dialogFor.kind === 'plan' ? planDialog(dialogFor.who) : dialogFor.kind === 'wrestler' ? wrestlerFile(dialogFor.id) : dialogFor.kind === 'show' ? showFile(dialogFor.week) : dialogFor.kind === 'pay' ? payFile(dialogFor.id, dialogFor.week) : world ? worldCard(world) : dialogFor.kind === 'week' ? weekFile(dialogFor.week) : null) as HTMLDialogElement;
     app.append(dlg);
     dlg.showModal();
     if (dialogFocus) { document.getElementById(dialogFocus)?.focus(); dialogFocus = null; }
     // A talent file opens on its heading, so nothing on the sheet is outlined before it's read (I201).
-    else if (file || show || world) document.getElementById('dialog-title')?.focus();
+    else if (file || show || world || pay) document.getElementById('dialog-title')?.focus();
     if (dialogFor.kind === 'week' && dialogFor.night) {
       const n = document.getElementById(`past-${dialogFor.week}-${dialogFor.night}`) as HTMLDetailsElement | null;
       if (n) { n.open = true; n.scrollIntoView({ block: 'start' }); n.querySelector('summary')?.focus({ preventScroll: true }); n.classList.add('flash'); }
@@ -4526,7 +4529,12 @@ function talentScreen(): HTMLElement {
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
       { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
       ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
-      { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => (x.pay === null ? '—' : dollars(x.pay)) },
+      { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
+        if (x.pay === null) return '—';
+        // Last week's figure opens his check and pay envelope (D179 slice 1).
+        const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
+        return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
+      } },
       ...(d ? [{ key: 'act', label: '', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
@@ -7996,6 +8004,11 @@ function wrestlerFile(id: string): HTMLElement {
           h('ol', { class: 'tf-ledger' }, ledger.slice(SHOWN).map((x, k) => ledgerRow(x, k + SHOWN)))) : null,
         h('p', { class: 'tf-note' }, 'Stars are the ringside critic\'s. A row with several nights opens to each.')]
         : h('p', { class: 'tf-note' }, 'No matches on your cards yet.')),
+    // His pay on paper (D179 slice 1): the latest check, and the ones the file keeps.
+    ((last, kept) => (last || kept.length ? sec('card-pay', 'Pay',
+      last ? payItem(last, `Latest check · week ending ${weekEnding(last.week)} · No. ${last.no}`, 'card-pay-last') : null,
+      kept.length ? h('div', { class: 'pp-kept', id: 'card-keepsakes' }, h('p', { class: 'tf-note' }, 'Kept in the file'),
+        kept.map((k, i) => payItem(k.check, `${k.why.map((x) => KEEP_WORDS[x]).join(' · ')} · week ending ${weekEnding(k.check.week)}`, `card-keep-${i}`))) : null) : null))(latestCheck(g.pay, id), g.pay?.keep[id] ?? []),
     g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon()
       ? h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 13), 'Pin a plan')) : null);
 }
@@ -8131,7 +8144,83 @@ function venueCard(townId: string): HTMLElement {
 function weekFile(week: number): HTMLElement {
   const r = game!.reports.find((x) => x.week === week);
   if (!r) return h('p', { id: 'dialog-title' }, 'That week isn\'t in your books.');
-  return r.archived ? h('div', { class: 'stack' }, weekReportPanel(r, false, 'past'), h('p', { class: 'note', id: 'archived-note' }, 'An older week: its results and money are kept; its inbox and forecasts aren\'t.')) : weekReportPanel(r, false, 'past');
+  return r.archived ? h('div', { class: 'stack' }, weekReportPanel(r, false, 'past'), h('p', { class: 'note', id: 'archived-note' }, 'An older week: its results and money are kept; its inbox and forecasts aren\'t.'), weekPay(week)) : ((pay) => (pay ? h('div', { class: 'stack' }, weekReportPanel(r, false, 'past'), pay) : weekReportPanel(r, false, 'past')))(weekPay(week));
+}
+
+// ---- the office's paper (D179 slice 1): the payoff check and the pay envelope -------------------------------
+
+/** Dollars and cents, as a check and a slip write them. */
+const cents2 = (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** The office's bank: the home town's trust company. */
+const payBank = () => `${homeTown()} Trust Company`;
+/** The circuit as the envelope writes it: "Harbor Circuit". */
+const circuitWord = () => Cap(profile().circuitName.replace(/^the /i, ''));
+const weekEnding = (week: number) => dateShort(saturdayOf(week));
+/** What a payoff line says about its night: the main event, the Classic. */
+function nightWords(n: PayNight): string {
+  const town = game!.world.towns.find((t) => t.id === n.townId)?.name ?? n.townId;
+  const what = n.kind === 'tentpole' ? (n.main ? `${classic()}, main event` : classic()) : n.main ? 'main event' : null;
+  return [`${n.day}. ${town}`, what].filter(Boolean).join(' · ');
+}
+/** The signature on the check: a hand's scrawl over the promotion's name, the same on every check. */
+const signature = () => raw('<svg viewBox="0 0 120 30" width="130" height="30" aria-hidden="true"><path d="M4 22c6-14 10-17 12-12s-4 14 2 9 8-15 12-13-3 13 3 10 6-9 9-8 1 7 5 6 5-6 8-6 0 6 4 5 7-8 11-7-1 8 5 6c5-2 9-7 14-8 4 0 2 5 8 3s9-5 14-5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>', 'pp-sig');
+/**
+ * A wrestler's check and his pay envelope for one week (D179 slice 1): the check on a local bank to his legal name,
+ * numbered, in words and figures, signed for the promotion; the envelope in his billed name, and the slip inside with
+ * the guarantee (or the retainer), a payoff line for each night he worked and the total.
+ */
+function payPaper(c: PayCheck): HTMLElement {
+  const g = game!, w = g.world.wrestlers[c.id], promo = g.world.promotion?.name ?? 'Harbor City Wrestling';
+  const legal = w?.name ?? nameIn(g.world, c.id), billed = nameIn(g.world, c.id);
+  const check = h('div', { class: 'pp-check', id: `check-${c.no}` },
+    h('div', { class: 'pp-top' },
+      h('div', { class: 'pp-maker' }, h('b', {}, promo), h('span', {}, homeTown())),
+      h('div', { class: 'pp-no' }, h('span', { class: 'pp-lbl' }, 'No.'), h('b', { class: 'num' }, String(c.no)), h('span', { class: 'pp-date' }, dateFull(saturdayOf(c.week))))),
+    h('div', { class: 'pp-payee' }, h('span', { class: 'pp-lbl' }, 'Pay to the order of'), h('span', { class: 'pp-hand pp-name' }, legal),
+      h('span', { class: 'pp-fig num', id: `check-${c.no}-amount` }, cents2(c.total))),
+    h('div', { class: 'pp-words' }, h('span', { class: 'pp-hand' }, amountWords(c.total)), h('span', { class: 'pp-lbl' }, 'Dollars')),
+    h('div', { class: 'pp-foot' },
+      h('div', { class: 'pp-bank' }, h('b', {}, payBank()), h('span', {}, `Memo: week ending ${weekEnding(c.week)}`)),
+      h('div', { class: 'pp-sign' }, signature(), h('span', { class: 'pp-lbl' }, promo))));
+  const row = (label: Child, amount: number, cls?: string) => h('tr', cls ? { class: cls } : {}, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, cents2(amount)));
+  const slip = h('table', { class: 'pp-slip', id: `slip-${c.no}` },
+    h('caption', {}, 'Pay slip'),
+    c.retainer ? row('RETAINER', c.retainer) : row('GUARANTEE', c.guarantee),
+    c.nights.map((n) => row(['PAYOFF ', h('span', { class: 'pp-night' }, nightWords(n))], n.amount)),
+    row('TOTAL', c.total, 'pp-total'));
+  const envelope = h('div', { class: 'pp-env' },
+    h('div', { class: 'pp-env-face' }, h('span', { class: 'pp-env-from' }, `${profile().shortName} · ${homeTown()}`), h('span', { class: 'pp-hand pp-env-name' }, billed),
+      h('span', { class: 'pp-env-week' }, `${circuitWord()}, week ending ${weekEnding(c.week)}`)),
+    slip);
+  return h('div', { class: 'pay-paper' }, check, envelope);
+}
+/** The check and envelope a wrestler's pay figure opens (D179 slice 1). */
+function payFile(id: string, week: number): HTMLElement {
+  const g = game!, c = checkFor(g.pay, id, week);
+  if (!c) return h('p', { id: 'dialog-title' }, 'That week\'s check isn\'t in your books.');
+  const he = pronounsOf(g.world.characters[id]), kept = g.pay?.keep[id]?.find((k) => k.check.no === c.no);
+  return h('div', { class: 'sf pay-sheet' },
+    h('header', { class: 'sf-head' }, h('h2', { id: 'dialog-title', tabindex: '-1' }, `${nameIn(g.world, id)}'s pay`),
+      h('p', { class: 'note' }, `Week ending ${dateFull(saturdayOf(week))} · check No. ${c.no}`)),
+    payPaper(c),
+    kept ? h('p', { class: 'note', id: 'pay-kept' }, `Kept in ${he.his} file: ${kept.why.map((x) => KEEP_WORDS[x]).join('; ')}.`) : null,
+    h('p', { class: 'note' }, `${c.retainer ? 'The retainer is' : 'The guarantee is'} paid every week ${he.he} works, booked or not; a payoff is ${he.his} share of a night's gate.`));
+}
+function openPay(id: string, week: number, back: string): void {
+  dialogFor = { kind: 'pay', id, week, back };
+  render();
+}
+/** A check in a list: its line, and the paper when opened. */
+const payItem = (c: PayCheck, label: Child, sid: string) =>
+  h('details', { class: 'pp-item', id: sid }, h('summary', {}, h('span', {}, label), h('span', { class: 'num' }, cents2(c.total))), payPaper(c));
+/** The week's pay envelopes in its file in the Books (D179 slice 1). */
+function weekPay(week: number): HTMLElement | null {
+  const checks = game!.pay?.weeks.find((w) => w.week === week)?.checks ?? [];
+  if (!checks.length) return null;
+  const sum = checks.reduce((a, c) => a + c.total, 0);
+  return h('section', { class: 'pay-week', id: 'pay-week' }, h('h3', {}, 'Pay envelopes'),
+    h('p', { class: 'note' }, `${checks.length} check${checks.length === 1 ? '' : 's'}, No. ${checks[0]!.no}${checks.length > 1 ? `–${checks.at(-1)!.no}` : ''}, ${cents2(sum)} in all.`),
+    checks.map((c) => payItem(c, `${nameIn(game!.world, c.id)} · No. ${c.no}`, `pay-week-${c.id}`)));
 }
 
 // ---- the Show File (I202) ------------------------------------------------------------
