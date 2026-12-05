@@ -4419,3 +4419,4 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
   - Engine: fit.test.ts has 8 tests: the table in either order, the factor and the length, `ringStyleOf` against the profile, a first week's matches with and without the rules (only fitted bouts move), the forecast at 18 and 6 minutes, and nothing reading a style without the rules.
   - Web: fit.test.ts has 11 tests: the words for each phase and either order, no fit, the length's words, and every scenario starting under the rules when asked.
   - Browser: check 122 reads the forecast's line at 6 and 18 minutes and the finish step's note on a fresh Road run, and neither on a pair that doesn't fit.
+  - Check 116 (feud premises) now asks only that the premise's first week, the one booked there, is on its route: with the fits, the booker's third week in that sandbox neither keeps nor stalls it, which he's free to do.
