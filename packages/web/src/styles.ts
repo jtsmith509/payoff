@@ -95,26 +95,32 @@ export interface TasteNight {
 }
 
 /**
- * The desk's line for a town whose crowd has a taste and gets a screwy finish this week, by level (the style plan's step
- * 4): Easy the grade and what the finishes take off its next house against an ordinary town; Normal a letter band once
- * the promotion has run there TASTE_READ_NIGHTS times (nothing before); Hard the booker's words. Null when there's nothing to say.
+ * What the booker says about a town whose crowd has a taste and gets a screwy finish this week (D183: judgment in a
+ * character's voice): a mark-leaning town will wait, a smart one wants a decision. Short enough to join several towns in
+ * one note. Null for an ordinary crowd or a clean card. Normal says it only once the town is read (`crowdHeard`).
  */
-export function crowdLine(n: TasteNight, level: 'easy' | 'standard' | 'hard', nightsThere: number, booker: string): string | null {
+export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[]): string | null {
+  const taste = tasteOf(smart);
+  if (taste === 'ordinary' || !finishes.length) return null;
+  if (taste === 'mark') return `${town} will give us another week.`;
+  return finishes.includes('dq') ? `${town} won't stand for a DQ.` : `${town} wants a decision.`;
+}
+
+/** Whether the booker speaks for a town at this level: Normal only once the promotion has run there TASTE_READ_NIGHTS times. */
+export const crowdHeard = (level: 'easy' | 'standard' | 'hard', nightsThere: number) => level !== 'standard' || nightsThere >= TASTE_READ_NIGHTS;
+
+/**
+ * The figures behind the booker's note, for the Crowd forecast details (D183: mechanics on demand), by level (the style
+ * plan's step 4): Easy the grade and what the finishes do to the town's demand against an ordinary town; Normal a word,
+ * once the town is read; Hard nothing (his note is all he gives). Demand, not attendance (I245): the card's draw, the
+ * town's popularity and a sellout all move the house as well.
+ */
+export function crowdLine(n: TasteNight, level: 'easy' | 'standard' | 'hard', nightsThere: number): string | null {
   const taste = tasteOf(n.smart);
-  if (taste === 'ordinary' || !n.finishes.length) return null;
-  const what = finishWords(n.finishes), on = `${what} on the ${n.card === 'Loop' ? 'loop' : n.card} card`, take = n.finishes.length === 1 ? 'takes' : 'take';
-  // What the finishes alone do to the town's demand (I245): the next card, its popularity and a sellout can all move the
-  // house, so the line says "demand" and "before other changes", never what the house will be.
-  if (level === 'easy') return `${n.town}'s crowd is ${taste === 'smart' ? 'smart' : 'mark-leaning'} (Smart ${Math.round(n.smart)}): ${on} ${take} roughly ${houseOff(n.cost)} off its demand, before other changes, against ${houseOff(n.plain)} in an ordinary town.`;
-  if (level === 'standard') {
-    if (nightsThere < TASTE_READ_NIGHTS) return null;
-    return `${taste === 'smart' ? `${n.town} wants a decisive finish` : `${n.town} forgives a screwy finish`}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
-  }
-  const words = taste === 'mark' ? `${n.town} won't mind a screwy finish on the way to the next one.`
-    : n.finishes.includes('dq') ? `${n.town} won't stand for another DQ.`
-    : n.finishes.includes('dirty') ? `${n.town} is tired of finishes that settle nothing.`
-    : `${n.town} wants a winner, not a draw.`;
-  return `${booker}: "${words}"`;
+  if (taste === 'ordinary' || !n.finishes.length || level === 'hard' || !crowdHeard(level, nightsThere)) return null;
+  const on = `${finishWords(n.finishes)} on the ${n.card === 'Loop' ? 'loop' : n.card} card`;
+  if (level === 'easy') return `${n.town} (Smart ${Math.round(n.smart)}, ${taste === 'smart' ? 'smart' : 'mark-leaning'}): ${on} ${n.finishes.length === 1 ? 'lowers' : 'lower'} demand there by about ${houseOff(n.cost)}, against ${houseOff(n.plain)} in an ordinary town.`;
+  return `${taste === 'smart' ? `${n.town} wants a decisive finish` : `${n.town} forgives a screwy finish`}: ${on} will cost ${taste === 'smart' ? 'more' : 'less'} there than in an ordinary town.`;
 }
 
 /** The venue card's Crowd field, by level: Easy the grade and its scale, Normal a letter band once read, Hard the booker's words. */

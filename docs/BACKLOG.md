@@ -397,6 +397,14 @@ Two reviews: the planner books every feud the same way, and the engine reads lit
 - **Then:** title history in demand.
 - **Waiting, each with a matched-seed test:** price sensitivity by town and card; short-term fatigue; a second route per premise; a town's familiarity-then-fatigue curve and per-town readiness.
 
+## 57. Who says it (raised 2026-12-05, D183)
+
+Facts in the interface, judgment in the characters' voices, mechanics on demand (the shared rules, docs/SHEET-PLAN.md).
+
+- **This Week, first pass (built, I255):** the crowds as one note from the booker with the figures behind Crowd forecast; the card's head as one line with Forecast details; a reason only where it adds; the footer for problems and what changes.
+- **Next:** the booker's reasons in the week's own terms ("Keller gets out on a foul. Save the clean finish for Saturday."); a line when a planned payoff slips ("Settle Keller–Phantom Saturday"); the accountant's voice for the gate in the results.
+- **Then:** the same editing pass, screen by screen, with the sheet slices (Feuds, Roster, the Books, the Office).
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

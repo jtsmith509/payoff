@@ -259,6 +259,14 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .card-head .bill { font-family: var(--display); font-weight: 800; text-transform: uppercase; font-size: 22px; letter-spacing: .02em; line-height: 1; }
 .card-head .runtime { font-size: 13px; }
 .card-head .runtime.error { font-weight: 600; }
+.card-sum { margin: 0; font-size: 13px; text-align: right; }
+.card-sum #loop-expect { color: var(--ink-2, inherit); }
+/* Mechanics on demand (D183): the numbers behind a line, closed until asked for. */
+details.more-details { font-size: 13px; text-align: left; max-width: 46em; }
+details.more-details > summary { cursor: pointer; color: var(--ink-2, inherit); text-decoration: underline; text-underline-offset: 2px; width: max-content; margin-left: auto; }
+.style-call details.more-details > summary { margin-left: 0; }
+details.more-details[open] > summary { margin-bottom: 4px; }
+details.more-details > p { margin: 2px 0; }
 .card-note { font-size: 13px; color: var(--muted); }
 .lineup { display: grid; container: lineup / inline-size; }
 .lineup-head, .bout { display: grid; grid-template-columns: 60px minmax(0, 1fr) 168px 92px 74px 120px 72px; gap: 0 10px; align-items: center; }

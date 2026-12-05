@@ -25,6 +25,7 @@ A schedule, a ledger, a talent file and a gate report should each have a layout 
 | **Links and focus** | Links are underlined. Keyboard focus has a visible ring. |
 | **Icons** | An icon names a state or an object. Text tabs with an underline; no icons on the tabs or the Office → Cards → Run steps. |
 | **Copy** | The decision or the fact goes in the main line. The explanation sits beside the control it affects, or in the detail view. |
+| **Who says it** (D183) | **Facts in the interface, judgment in the characters' voices, mechanics on demand.** Plain labels for the facts (Winner, Finish, Minutes); the booker says why, the office says what happened at the gate; the numbers behind a line wait in a closed, keyboard-reachable details box. The test for every line: does it help choose a bout, a winner, a finish or a time? Then it sits beside that choice. Does it explain a calculation? Then it goes in details. Does it repeat a button or a value already on screen? Then it goes. The first-week guide stays explicit. |
 | **Art and motion** | Pixel art on scenario covers, venues, portraits and objects that open. Short transitions for an action finishing or a document opening. Working screens stay quiet; the reduced-motion setting holds. |
 
 ## Slice 1: the weekly results and the Office as one sheet
