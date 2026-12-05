@@ -20,7 +20,7 @@ if (site !== 'beta') fail(`dist/site is the ${site ?? 'unknown'} site: build the
 if (!build || !/^[0-9a-f]{7}$/.test(build)) fail(`this build names no commit (${build ?? 'none'})`);
 const git = (cmd: string) => execSync(`git ${cmd}`, { cwd: here, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
 if (git('rev-parse --short=7 HEAD') !== build) fail(`dist/site is build ${build}, but the checkout is at ${git('rev-parse --short=7 HEAD')}: rebuild first`);
-if (git('status --porcelain --untracked-files=no -- packages')) fail('the checkout has changes under packages/: the archive would not match its commit');
+if (git('status --porcelain --untracked-files=no -- :/packages')) fail('the checkout has changes under packages/: the archive would not match its commit');
 const out = join(here, '../../beta/builds');
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, `${build}.html`), page);
