@@ -6,7 +6,7 @@ import { defineEntry } from '../registry/types';
 import { calendarWeek } from '../sim/calendar';
 import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
-import { MATCH_MINUTES_MIN, positionLabel, sameDivision, showMinutes } from '../sim/card';
+import { MATCH_MINUTES_MIN, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { DRAW_MIN_MINUTES } from '../sim/stipulation';
 import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
@@ -75,7 +75,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   // no more weeks in his window than dates left; otherwise he's held. On a week he works, the booker leans on him (his
   // pairs' value lifted by ATTRACTION_APPEAL, as the draw forecast reads). The values above are drawn for everyone, so
   // holding him never moves the draws. He never starts a program: he's only in for a few dates.
-  const held = heldAttractions(view);
+  const held = heldAttractions(view, c);
   for (const r of roster) {
     if (!r.attraction || held.has(r.id)) continue;
     for (const o of roster) if (o.id !== r.id) { const k = pairKey(r.id, o.id); value.set(k, value.get(k)! * (1 + ATTRACTION_APPEAL)); }
@@ -285,9 +285,11 @@ export function fitToShow(matches: readonly MatchBooking[], promos: number, kind
 
 /**
  * The Special Attractions the booker holds this week (D164 step 5): on a week without a big show, those with fewer
- * dates left than weeks left in their window.
+ * dates left than weeks left in their window. Never so many that the rest can't make the minimum card (I245): the
+ * tick counts an attraction in his window as available, so holding him when the rest are one bout short would leave the
+ * booker's own cards illegal. He spends the date instead, the attraction with the most dates to spare first.
  */
-export function heldAttractions(view: BookerView): Set<string> {
+export function heldAttractions(view: BookerView, c: Pick<Constants, 'MIN_CARD_MATCHES'>): Set<string> {
   const cal = view.calendar;
   const held = new Set<string>();
   if (cal.isBigShowWeek) return held;
@@ -295,6 +297,13 @@ export function heldAttractions(view: BookerView): Set<string> {
     const att = r.attraction;
     if (att && att.datesLeft !== null && att.datesLeft < att.to - cal.week + 1) held.add(r.id);
   }
+  const spare = (id: string) => view.roster.find((r) => r.id === id)!.attraction!.datesLeft ?? 0;
+  const order = [...held].sort((a, b) => spare(b) - spare(a) || (a < b ? -1 : 1));
+  // On a roster already short of the minimum (a smaller card is legal, §9), holding him costs nothing the rules require.
+  const pairsWithout = () => legalPairCount(view.roster.filter((r) => !held.has(r.id)).map((r) => r.division));
+  const needed = Math.min(c.MIN_CARD_MATCHES, legalPairCount(view.roster.map((r) => r.division)));
+  const fits = () => pairsWithout() >= needed;
+  for (const id of order) { if (fits()) break; held.delete(id); }
   return held;
 }
 
