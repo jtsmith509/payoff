@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, NEWCOMER_MATCHES, RULESET_VERSION, STANDARD_SCENARIO, VACANT_BELT, VETERAN_MATCHES, cents, judgeVacantBelt, startVacantBelt, stepWeek,
+  DEFAULT_HOOKS, ENGINE_VERSION, NEWCOMER_MATCHES, RULESET_VERSION, STANDARD_SCENARIO, VACANT_BELT, VETERAN_MATCHES, belowLine, cents, judgeVacantBelt, startVacantBelt, stepWeek,
   generateWorld, newTitle, takeProposal, tick, worldHash, type SimEvent, type WeekAnswers, type World,
 } from '../src';
 
@@ -111,6 +111,27 @@ describe('the Vacant Belt', () => {
     expect(v.goals[1]!.met).toBe((settled.payload.gate as number) >= VACANT_BELT.houseGate);
     expect(v.goals[2]!.met).toBe(holder !== null && w.wrestlers[holder]!.starPower >= VACANT_BELT.starPower);
     expect(v.won).toBe(v.goals.every((g) => g.met));
+  });
+
+  it('never rounds a miss up to the number it needed (I245)', () => {
+    const one = (v: number) => String(Math.round(v)), tenth = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+    expect(belowLine(499.6, 500, one, tenth)).toBe('499.6, 0.4 short of 500');
+    expect(belowLine(500, 500, one, tenth)).toBe('500');
+    expect(belowLine(512.3, 500, one, tenth)).toBe('512');
+    expect(belowLine(431.7, 500, one, tenth)).toBe('432');
+    const money = (v: number) => `$${Math.round(v / 100)}`, fine = (v: number) => `$${(v / 100).toFixed(2)}`;
+    expect(belowLine(699_960, 700_000, money, fine)).toBe('$6999.60, $0.40 short of $7000');
+  });
+
+  it('credits a belt that changed hands in the run: April\'s champion, then May\'s (I245)', () => {
+    const t = start.promotion!.title!;
+    const [a, b] = start.promotion!.roster.filter((x) => start.wrestlers[x]!.status === 'active');
+    const reign = (holder: string, won: number) => ({ holder, won, day: 'Sat' as const, townId: start.towns[0]!.id, from: null, finish: 'clean' as const, starsRaw: null, defenses: 0 });
+    const lineage = [...t.lineage, { ...reign(a!, VACANT_BELT.aprilWeek), ended: VACANT_BELT.endWeek, endedBy: 'lost' as const }, reign(b!, VACANT_BELT.endWeek)];
+    const w: World = { ...start, week: VACANT_BELT.endWeek, promotion: { ...start.promotion!, title: { ...t, holder: b!, lineage } } };
+    const v = judgeVacantBelt(scenario, w, []);
+    const name = (id: string) => start.wrestlers[id]!.ringName ?? start.wrestlers[id]!.name;
+    expect(v.goals[0]!.detail).toBe(`${name(b!)} won it in week ${VACANT_BELT.endWeek}, after ${name(a!)} (week ${VACANT_BELT.aprilWeek})`);
   });
 
   it('a fold is a loss', () => {
