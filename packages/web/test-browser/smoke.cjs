@@ -48,6 +48,10 @@ function shimResults(page) {
   const wfs = page.waitForSelector.bind(page), click = page.click.bind(page);
   const $ = page.$.bind(page);
   const past = async (sel) => !RESULTS_IDS.test(sel) && !!(await $('#results-continue')) && !(await $(sel));
+  // The Show File that opens by itself after a big show (I225) is closed onto the results before anything behind it is
+  // used, as a player would; a check reading the Show File itself (#sf-…, the dialog) leaves it open.
+  const inFile = (sel) => /^(#sf-|#dialog-|#file-dialog|#card-tab|\.sf|dialog)/.test(sel);
+  const pastFile = async (sel) => { if (typeof sel === 'string' && !inFile(sel) && (await $('#sf-continue'))) { await click('#sf-continue'); await wfs('#file-dialog', { state: 'detached' }); } };
   // On personal deals (D175) any week can open on a contract renewal before the Office: a check waiting for or clicking
   // the Office takes each at the ask (the renewal checks wait for #renewal itself).
   const renewalsFirst = async (sel, opts = {}) => {
@@ -58,18 +62,21 @@ function shimResults(page) {
       await click('#renewal-accept');
     }
   };
+  // Continue past the results, closing a Show File that opened over them first (I225).
+  const cont = async () => { await pastFile('#results-continue'); return click('#results-continue'); };
   page.waitForSelector = async (sel, opts = {}) => {
+    if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
     await wfs(`${sel}, #results-continue`, opts);
-    if (await past(sel)) await click('#results-continue');
+    if (await past(sel)) await cont();
     return wfs(sel, opts);
   };
-  page.click = async (sel, opts) => { await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return click(sel, opts); };
+  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await cont(); return click(sel, opts); };
   // Reads of one element past the screen, presence checks included, continue first too.
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
-    page[m] = async (sel, ...rest) => { if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await click('#results-continue'); return orig(sel, ...rest); };
+    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') await pastFile(sel); if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); return orig(sel, ...rest); };
   }
   return page;
 }
@@ -3583,6 +3590,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 120000 });
+    // A big show run by hand opens its Show File over the paper first (I225); closing it lands on its link in the paper.
+    await page.evaluate(() => document.getElementById('sf-continue')?.click());
+    await page.waitForFunction(() => !document.getElementById('file-dialog'));
     const banner = await page.textContent('#results-title');
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
     const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
@@ -3606,7 +3616,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const back = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
-    check(skipped && /is champion$/i.test(banner.trim()) && focused === 'results-title' && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
+    check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
       && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
       && kept === banner && /is champion\. [+−]\$[\d,]+.*See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
@@ -6232,6 +6242,61 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/offer is in the Inbox/.test(stop1) && /weekly pilot from week 14 of \d{4}: \$[\d,]+ net over its \d+ episodes/.test(offer) && /tapes its first episode this week/.test(stop2)
       && air.box && !air.offer && /still airs and/.test(air.cost) && /welcomes you aboard/.test(letters) && answered && errors.length === 0,
       `Play ahead's stop accepts the pilot and plays on to the first episode (${JSON.stringify({ stop1: stop1.slice(-200), offer, stop2: stop2.slice(-200), air, letters: letters.slice(0, 200), answered, errors })})`);
+  }
+  // 106. The Show File after a big show (I225): a big-show week the player runs opens on its Show File, over the results,
+  // the arena waiting behind it; On to the results closes it onto the results. Play ahead across a big show doesn't
+  // open it. Opened by hand, it says nothing of going on, and its Don't open box turns the auto-open off: the Classic
+  // then goes straight to its results.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const revealedNow = () => page.evaluate(() => (JSON.parse(localStorage.getItem('payoff-road-to-december')).revealed ?? []).length);
+    // Run this week by hand to its results, whatever it asks, without passing the Show File.
+    const runIt = async () => {
+      for (let k = 0; k < 14; k++) {
+        if (await page.$('#run-week')) { await page.click('#run-week'); break; }
+        if (await page.$('#renewal-accept')) await page.click('#renewal-accept');
+        else if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+        else if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+        else if (await page.$('#accept-rest')) await page.click('#accept-rest');
+        else if (await page.$('#run-booker, #approve-run')) await runCards(page);
+        await page.waitForSelector('#run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run, #confirm-owner, #renewal-accept', { timeout: 120000 });
+      }
+    };
+    await playAheadTo(page, 'Week 44 ', '#recap');
+    const acrossBig = !!(await page.$('#file-dialog'));
+    await playAheadTo(page, 'Week 47 ', '#recap');
+    await toWeek(page);
+    const before = await revealedNow();
+    await runIt();
+    await page.waitForSelector('#sf-continue', { timeout: 120000 });
+    const auto = await page.evaluate(() => ({ open: !!document.querySelector('dialog#file-dialog[open].show-file'), title: document.querySelector('#dialog-title')?.textContent ?? '',
+      tally: !!document.querySelector('.sf-after'), behind: !!document.querySelector('#results-screen'), box: document.querySelector('#sf-auto')?.checked ?? null,
+      onward: document.querySelector('#sf-continue')?.textContent ?? '' }));
+    const during = await revealedNow();
+    await page.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForTimeout(300);
+    const closed = await page.evaluate(() => ({ focus: document.activeElement?.id ?? '', results: !!document.querySelector('#results-screen') }));
+    const after = await revealedNow();
+    await page.click('#results-bill');
+    await page.waitForSelector('#sf-auto');
+    const byHand = await page.evaluate(() => ({ onward: !!document.querySelector('#sf-continue'), box: document.querySelector('#sf-auto').checked }));
+    await page.click('#sf-auto');
+    await page.click('#dialog-close');
+    const stored = await page.evaluate(() => localStorage.getItem('payoff-show-file-auto'));
+    await playAheadTo(page, 'Week 51 ', '#recap');
+    await toWeek(page);
+    await runIt();
+    await page.waitForSelector('#results-screen, .verdict', { timeout: 120000 });
+    const classic = !!(await page.$('#file-dialog'));
+    await ctx.close();
+    check(!acrossBig && auto.open && /Saturday night/.test(auto.title) && auto.tally && auto.behind && auto.box === false && /On to the results/.test(auto.onward)
+      && during === before && after > before && closed.results && closed.focus === 'results-bill'
+      && !byHand.onward && byHand.box === false && stored === 'off' && !classic && errors.length === 0,
+      `the Show File opens after a big show you run, over the results, and closes onto them; Play ahead and the Don't open box skip it (${JSON.stringify({ acrossBig, auto, before, during, after, closed, byHand, stored, classic, errors })})`);
   }
   await browser.close();
   server.close();

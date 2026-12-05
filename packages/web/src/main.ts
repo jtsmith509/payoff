@@ -385,6 +385,15 @@ let dialogFor: { kind: 'wrestler'; id: string; back?: string; at?: number } | { 
 type WorldCard = { kind: 'promotion'; back?: string } | { kind: 'circuit'; back?: string } | { kind: 'venue'; townId: string; back?: string };
 /** The Show File's printed piece on view (I202): the wall poster or the handbill. */
 let showSheet: 'poster' | 'handbill' | 'ticket' | 'program' | 'ad' = 'poster';
+/**
+ * The Show File after a big show (I225): a big-show week the player runs opens on its Show File, over the results it
+ * leads to; Play ahead doesn't stop for it. While it's up nothing behind it reveals itself, so the arena and the
+ * marquee still play once it's closed. "Don't open" is a per-browser convenience, turned back on from any Show File.
+ */
+let showFileFirst = false;
+const SHOW_AUTO_KEY = 'payoff-show-file-auto';
+const showAutoOff = (): boolean => { try { return localStorage.getItem(SHOW_AUTO_KEY) === 'off'; } catch { return false; } };
+const setShowAutoOff = (off: boolean): void => { try { localStorage.setItem(SHOW_AUTO_KEY, off ? 'off' : 'on'); } catch { /* this session only */ } };
 let lastOwnerView: OwnerView | null = null;
 /** The booker's latest view, and the week it was taken (the Feuds file only borrows its heat estimates). */
 let lastBookerView: { week: number; view: BookerView } | null = null;
@@ -1553,7 +1562,12 @@ function commitWeek(result: TickResult): void {
   if (game.verdict && game.guide) { delete game.guide; setFlag(GUIDE_KEY); }
   if (!game.guide) game.resultsDue = game.reports.at(-1)!.week;
   resultsOpen = false;
-  if (game.resultsDue !== undefined) focusAfter = 'results-title';
+  const ran = game.reports.at(-1)!;
+  if (game.resultsDue === ran.week && ran.nights.some((n) => n.kind !== 'loop') && !showAutoOff() && billOfWeek(ran.week)) {
+    dialogFor = { kind: 'show', week: ran.week, back: 'results-bill' };
+    showSheet = 'poster';
+    showFileFirst = true;
+  } else if (game.resultsDue !== undefined) focusAfter = 'results-title';
   recap = null;
   afterChange();
   save();
@@ -1611,6 +1625,8 @@ function render(): void {
     const file = dialogFor.kind === 'wrestler' ? dialogFor : null, show = dialogFor.kind === 'show' ? dialogFor : null, world = isWorldCard(dialogFor) ? dialogFor : null;
     const dlg = h('dialog', { class: file ? 'file-dialog talent-file' : show ? 'file-dialog show-file' : world ? `file-dialog talent-file world-card wc-${world.kind}` : 'file-dialog', id: 'file-dialog', 'aria-labelledby': 'dialog-title', onclose: () => {
       dialogFor = null;
+      // The Show File that opened after a big show closes onto the results, drawn now so their pictures reveal (I225).
+      if (showFileFirst) { showFileFirst = false; render(); }
       // Back to the same week in the Books (D159): its row, else the occupancy chart it was opened from.
       // A wrestler card opened from the feud planner goes back to its View profile link (D161); one opened from his
       // name goes back to that name (I201).
@@ -3104,6 +3120,8 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
  */
 const revealed = new Set<string>();
 function firstReveal(key: string): boolean {
+  // Behind the Show File that opens after a big show, a picture waits to reveal itself until it's closed (I225).
+  if (showFileFirst) return false;
   if (revealed.has(key)) return false;
   revealed.add(key);
   if (!/^(inside|marquee|champ):/.test(key) || !game) return true;
@@ -7424,7 +7442,12 @@ function showFile(week: number): HTMLElement {
       r ? marqueeSwapArt(r, true, 'sf-marquee') : null) : null,
     r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), clipping(r, night)) : null,
     r ? ((x) => (x ? h('figure', { class: 'sf-champ', id: 'sf-champ' }, championPhoto(x, false, 'sf-champ-pic'),
-      h('figcaption', {}, h('span', { class: 'label' }, 'On the office wall'), h('b', {}, `${nameOf(x.holder)}, ${titleOf(game!.world)!.name}`), h('span', { class: 'note' }, wonLine(x)))) : null))(reignOf(r)) : null);
+      h('figcaption', {}, h('span', { class: 'label' }, 'On the office wall'), h('b', {}, `${nameOf(x.holder)}, ${titleOf(game!.world)!.name}`), h('span', { class: 'note' }, wonLine(x)))) : null))(reignOf(r)) : null,
+    // After a big show (I225): the way on to the results, and whether the file opens by itself next time.
+    r ? h('div', { class: 'row sf-onward', id: 'sf-onward' },
+      showFileFirst ? h('button', { class: 'primary', id: 'sf-continue', onclick: () => (document.getElementById('file-dialog') as HTMLDialogElement).close() }, 'On to the results') : null,
+      h('label', { class: 'check-row', for: 'sf-auto' }, h('input', { type: 'checkbox', id: 'sf-auto', checked: showAutoOff(), onchange: (e: Event) => setShowAutoOff((e.target as HTMLInputElement).checked) }),
+        h('span', {}, 'Don\'t open the Show File after big shows'))) : null);
 }
 
 /** A small count in words, as the desk says it: "five bouts". */
