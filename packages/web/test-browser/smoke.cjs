@@ -2463,7 +2463,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#week-choice');
     await page.click('#tab-feuds');
     const need = await page.textContent('#headliner-need');
-    check(/Your headliner for Harbor City Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · ends here/.test(status) && /Next: /.test(status) && /Headline Harbor City Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in week \d+: that brings the most heat)/.test(need) && errors.length === 0,
+    check(/Your headliner for Harbor City Lamplight Classic/.test(status) && /Week 43 · /.test(status) && /Lamplight Classic · the payoff · /.test(status) && /Next: /.test(status) && /Headline Harbor City Lamplight Classic with .+ ending it there/.test(strip) && nudgeGone && /(On the card together this week|Book them together|Start it in week \d+: that brings the most heat)/.test(need) && errors.length === 0,
       `the headliner is tracked to the Classic, with each big show and its next need (${need.trim().slice(0, 90)})`);
     await ctx.close();
   }
@@ -4662,7 +4662,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const record = await page.evaluate(() => ({ call: !!document.querySelector('#bout-call'), nights: document.querySelectorAll('#bout-nights tr').length, focus: document.activeElement?.id }));
     await page.click('#dialog-close');
     await page.waitForFunction((id) => document.activeElement?.id === id, opener, { timeout: 5000 }).catch(() => {});
-    const landed = record.call && record.nights >= 2 && record.focus === 'dialog-title' && (await page.evaluate(() => document.activeElement?.id)) === opener && !(await page.$('#bout-file'));
+    record.back = await page.evaluate(() => document.activeElement?.id ?? '');
+    record.closed = await page.evaluate(() => !document.querySelector('#bout-file'));
+    const landed = record.call && record.nights >= 2 && record.focus === 'dialog-title' && record.back === opener && record.closed;
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-loop');
@@ -4939,7 +4941,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const after = who ? { mark: !!(await page.$(`#short-${who}`)), button: !!(await page.$(`#raise-${who}`)), deal: await page.$eval(`#raise-${who}, #release-${who}`, (b) => b.closest('tr').querySelector('.deal-cell .num').textContent) } : null;
     const money = (t) => Number((/\$([\d,]+)/.exec(t ?? '') ?? [])[1]?.replace(/,/g, ''));
     check(buttons.length === 1 && buttons[0].pressed === 'false' && /Re-sign/.test(buttons[0].title) && /^Underpaid/.test(before?.badge ?? '') && /Raise .* at the Office/.test(before?.why ?? '')
-      && !/raise/.test(bar0) && pressed === 'true' && /raise /.test(bar1)
+      && !/raise/i.test(bar0) && pressed === 'true' && /^Raise /.test(bar1)
       && /has a new deal: \$[\d,]+ a week .* up from \$[\d,]+\. That settles/.test(inbox)
       && after && !after.mark && !after.button && money(after.deal) > money(before.deal),
       `Raise re-signs the stale star at his worth (buttons ${JSON.stringify(buttons)}; before ${JSON.stringify(before)}; bar "${bar1}"; after ${JSON.stringify(after)}; memo ${/has a new deal[^.]*\./.exec(inbox)?.[0]})`);

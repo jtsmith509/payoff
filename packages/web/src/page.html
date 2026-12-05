@@ -1529,6 +1529,10 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px);
   .ab-actions > button { flex: 1 1 40%; padding-left: 8px; padding-right: 8px; font-size: 13px; }
   .ab-actions > .primary { flex-basis: 100%; order: 9; }
   .ab-actions > .link { flex: 0 0 auto; order: 10; }
+  /* Delegate… and the primary share the last row, so the bar stays short enough to sit inside the screen (D181). */
+  .ab-actions > .delegate-menu { order: 8; flex: 0 0 auto; }
+  .ab-actions > .delegate-menu + .primary { flex: 1 1 50%; }
+  .ab-actions > .ab-note { flex-basis: 100%; max-width: none; text-align: left; order: 7; }
 }
 
 /* ---- the builder as the centerpiece (D146): the running order beside the bout ---- */
