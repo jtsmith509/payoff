@@ -7,6 +7,7 @@ import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
 import type { Television, TvMarket } from '../sim/tv';
 import type { PremiseRules } from '../rel/premise';
+import type { TownRules } from '../rel/towns';
 import type { PresenceRules } from '../sim/presence';
 
 /**
@@ -104,6 +105,11 @@ export interface World {
    * and a deal's replayable record.
    */
   readonly presence?: PresenceRules;
+  /**
+   * The town rules (D182 release 2, docs/VARIETY-PLAN.md): absent is no town memory, which keeps every older world's hashes;
+   * version 1 lets each town remember the last beat it saw from a pair, and a repeat on its next visit costs a little heat.
+   */
+  readonly townMemory?: TownRules;
 }
 
 /** A world's economy version (D156). */

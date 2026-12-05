@@ -19,6 +19,7 @@ import {
 } from '@payoff/engine';
 import { paperLead, paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
+import { boutRepeat, planRepeats, repeatAdvice, type TownRepeat } from './towns';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
@@ -914,6 +915,8 @@ const STYLE_UNKNOWN = 'it was made with booking rules this version doesn\'t know
 const premisesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /** Presence rules a save carries that this version can run: none, or version 1 (D178 slice 2). */
 const presenceKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
+/** Town rules a save carries that this version can run: none, or version 1 (D182 release 2). */
+const townsKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
@@ -924,6 +927,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
   if (!styleKnown((world as { style?: unknown } | undefined)?.style)) return STYLE_UNKNOWN;
   if (!premisesKnown((world as { premises?: unknown } | undefined)?.premises)) return STYLE_UNKNOWN;
   if (!presenceKnown((world as { presence?: unknown } | undefined)?.presence)) return STYLE_UNKNOWN;
+  if (!townsKnown((world as { townMemory?: unknown } | undefined)?.townMemory)) return STYLE_UNKNOWN;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -1003,14 +1007,17 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!styleKnown((raw.world as { style?: unknown }).style)) throw new Error(STYLE_UNKNOWN);
     if (!premisesKnown((raw.world as { premises?: unknown }).premises)) throw new Error(STYLE_UNKNOWN);
     if (!presenceKnown((raw.world as { presence?: unknown }).presence)) throw new Error(STYLE_UNKNOWN);
+    if (!townsKnown((raw.world as { townMemory?: unknown }).townMemory)) throw new Error(STYLE_UNKNOWN);
     // The run's premise rules (D178): a save without them rebuilds without premises.
     const premises = !!(raw.world as { premises?: unknown }).premises;
     // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
     const presence = !!(raw.world as { presence?: unknown }).presence;
+    // Its town rules (D182 release 2): a save without them rebuilds without them.
+    const townMemory = !!(raw.world as { townMemory?: unknown }).townMemory;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1216,8 +1223,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1237,7 +1244,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const premises = inherit === undefined ? STYLE_ON : inherit.premises;
       // So do the Presence rules (D178 slice 2), which only a run with television takes.
       const presence = inherit === undefined ? STYLE_ON : inherit.presence;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}) });
+      // And the town rules (D182 release 2).
+      const townMemory = inherit === undefined ? STYLE_ON : inherit.townMemory;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -3103,7 +3112,7 @@ function afterScriptChange(): void {
 }
 
 /** One planned week, worked out for the planner: the beat, the bout's kind and forecast, its nights. */
-interface PlannedWeek { wk: number; beat: ScriptBeat; blowoff: boolean; kind: Card['kind']; f: BoutForecast | null; nights: number }
+interface PlannedWeek { wk: number; beat: ScriptBeat; blowoff: boolean; kind: Card['kind']; f: BoutForecast | null; nights: number; /** Under the town rules (D182 release 2): the towns that would see this beat again, if every week runs as planned. */ towns?: TownRepeat; /** The towns the bout runs in. */ townCount?: number }
 function plannedWeeks(s: FeudScript, pv: BookerView | null): PlannedWeek[] {
   const now = game!.world.week + 1, out: PlannedWeek[] = [];
   let fill: Record<string, ScriptBeat> | null = null;
@@ -3128,8 +3137,20 @@ function plannedWeeks(s: FeudScript, pv: BookerView | null): PlannedWeek[] {
       end.f = f0 ? forecastBout({ view }, end.kind, s.who, 0, 6, f0.recommended) : end.f;
     }
   }
+  // The towns' memory (D182 release 2), walked forward from what they remember now.
+  if (game!.world.townMemory) {
+    const g = game!, rel = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(s.who[0], s.who[1]));
+    const townsOf = (x: PlannedWeek) => weekNights(calendarWeek(x.wk)).filter((n) => n.card === (x.blowoff ? 'big' : 'loop')).map((n) => g.world.towns[n.townIndex]!.id);
+    const reps = planRepeats(rel?.townBeats, out.map((x) => ({ wk: x.wk, winner: x.beat.winner, finish: x.beat.finish, blowoff: x.blowoff, townIds: townsOf(x) })));
+    for (const x of out) { const r = reps.get(x.wk); if (r) { x.towns = r; x.townCount = townsOf(x).length; } }
+  }
   return out;
 }
+/** A town's name by ID. */
+const townNameOf = (id: string): string => game!.world.towns.find((t) => t.id === id)?.name ?? id;
+/** A planned week's mark in the strip (D182 release 2): where the towns have seen its beat before. */
+const pwTowns = (x: PlannedWeek, id: string): HTMLElement | null => (x.towns ? h('span', { class: 'pw-towns', id }, ic('alert', 11),
+  ` Seen before in ${x.towns.seen.length === 1 ? townNameOf(x.towns.seen[0]!.townId) : x.towns.seen.length === x.townCount ? 'every town' : `${x.towns.seen.length} towns`}`) : null);
 
 /**
  * The Feuds view's planner (D134 M2, M3): each feud laid out week by week to the show where it ends, with what each week
@@ -3371,7 +3392,7 @@ function planStripStatic(sc: FeudScript, pv: BookerView, id: string): HTMLElemen
         h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
         h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${x.beat.finish === 'dq' ? 'DQ' : x.beat.finish}`),
         q ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(q.heatIn)} paid off` : `heat ${heatWord(q.heatIn)} → ${heatWord(q.heat)}`) : null,
-        !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null));
+        !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null, pwTowns(x, `${id}-towns-${x.wk}`)));
   }));
 }
 /** The booker's laid-out plan in the preview (FEUD-PLAN step 4): his payoff show and why, the weeks, a show picker, and Accept. */
@@ -3745,7 +3766,7 @@ function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
         h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
         h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${finishWord(x.beat.finish)}`),
         p ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(p.heatIn)} paid off` : `heat ${heatWord(p.heatIn)} → ${heatWord(p.heat)}`) : null,
-        !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null));
+        !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null, pwTowns(x, `plan-wk-towns-${x.wk}`)));
   }));
   const detail = open ? weekDetail(s, open, pathOf(open.wk), pv) : null;
   const tooFar = s.state === 'missed'
@@ -3822,6 +3843,7 @@ function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, 
       h('b', {}, `Week ${cal.weekOfYear} · ${x.blowoff ? `the blowoff at ${showWords(x.wk)}` : `the loop, ${nights.length} night${nights.length === 1 ? '' : 's'}`}`),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Winner'), winnerSel),
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Finish'), finishSel)),
+    x.towns ? h('p', { class: 'warn-line', id: 'plan-towns' }, ic('alert', 12), ` ${repeatAdvice(x.towns, townNameOf, x.townCount ?? x.towns.seen.length, nameOf(x.beat.winner), x.beat.finish, !blind())}`) : null,
     h('p', { class: 'note', id: 'plan-week-line' }, [heatLine, !blind() && x.f ? `the booker's forecast ${starRange(x.f)}` : '', !blind() && total >= 0.05 ? `${nameOf(x.beat.winner)} takes about ${spAmount(total)} star power from ${nameOf(loser)}` : ''].filter(Boolean).join(' · ') + '.'),
     h('div', { class: 'plan-nights-wrap' },
       h('div', { class: 'scroll' }, h('table', { class: 'plan-nights', id: 'plan-nights' },
@@ -7781,8 +7803,20 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const hf = pairHeat(s.blowoff === true);
       const advice = lengthAdvice(f, minutes);
       const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
+      // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
+      const towns = ((): HTMLElement | null => {
+        const g = game!;
+        if (!g.world.townMemory || s.blowoff || !s.plannedWinner || !s.finish || s.finish === 'draw' || !(b.active === 0 || (b.active === 1 && size >= 3))) return null;
+        const pair = s.wrestlers!;
+        if ((base.segments ?? []).some((x) => x.targetId !== undefined && pairKeyOf(x.wrestlerId, x.targetId) === pairKeyOf(pair[0], pair[1]))) return null;
+        const ids = weekNights(d.view.calendar).filter((n) => n.card === which).map((n) => g.world.towns[n.townIndex]!.id);
+        const rel = g.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(pair[0], pair[1]));
+        const r = boutRepeat(rel, ids, s.plannedWinner, s.finish, d.view.calendar.week);
+        return r ? h('p', { class: 'warn-line', id: 'bout-towns' }, ic('alert', 12), ` ${repeatAdvice(r, townNameOf, ids.length, name(s.plannedWinner), s.finish, !blind())}`) : null;
+      })();
       return [
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
+        towns,
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
         // Said once, where a forecast is first used to book (the owner's review of the paper), not under every result.

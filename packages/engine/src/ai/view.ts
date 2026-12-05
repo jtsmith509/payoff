@@ -97,6 +97,8 @@ export interface BookerView {
   readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
   /** The premise rules (D178): the booker may sell a program he starts on a premise, and books premises to their route. */
   readonly premises?: true;
+  /** The town rules (D182 release 2): each town remembers a pair's last beat, so the planner avoids repeating it. */
+  readonly townMemory?: true;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
   readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[]; /** Its advertised crowning week (D168): not on the line before it. */ readonly crowning?: number };
 }
@@ -213,7 +215,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}) });
   }
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}) };
+  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}) };
 }
 
 /** The booking philosophy the booker follows in `world` (D158): only under the style rules, and never Balanced. */

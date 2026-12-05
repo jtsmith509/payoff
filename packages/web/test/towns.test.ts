@@ -1,0 +1,72 @@
+/**
+ * A town remembers a feud, on the page (D182 release 2): what a bout or a planned week would show its towns again, in
+ * words, before it costs; and every scenario starts under the town rules when asked.
+ */
+import { describe, expect, it } from 'vitest';
+import { loadPinnedConstants } from '@payoff/constants';
+import { REPEAT_BEAT, type TownBeat } from '@payoff/engine';
+import { boutRepeat, planRepeats, repeatAdvice, seenWords, timesWord } from '../src/towns';
+import { scenarioIds, scenarioDef } from '../src/scenarios';
+
+const C = loadPinnedConstants();
+const names: Record<string, string> = { T1: 'Millbrook', T2: 'Ashby', T3: 'Dover', T4: 'Eastport', T5: 'Fallon' };
+const town = (id: string) => names[id] ?? id;
+const beat = (townId: string, winner: string, kind: 'clean' | 'escape', count: number, week = 10): TownBeat => ({ townId, week, winner, kind, count });
+
+describe('a bout the towns have seen (boutRepeat)', () => {
+  const rel = { townBeats: [beat('T1', 'A', 'escape', 2), beat('T2', 'A', 'clean', 1)] };
+  it('names the towns that would see it again, and its cost', () => {
+    const r = boutRepeat(rel, ['T1', 'T2', 'T3'], 'A', 'dq', 11)!;
+    expect(r.seen).toEqual([{ townId: 'T1', count: 3 }]);
+    expect(r.cost).toBeCloseTo(2 * REPEAT_BEAT, 10);
+    expect(seenWords(r, town, 3, 'Radford', 'dq')).toBe('Millbrook has seen this escape twice');
+    expect(repeatAdvice(r, town, 3, 'Radford', 'dq', true)).toBe('Millbrook has seen this escape twice: Millbrook\'s had enough of this finish, and seeing it a third time costs the feud 0.06 heat. A different winner or finish resets it, and so does an interview between them on the same card.');
+    expect(repeatAdvice(r, town, 3, 'Radford', 'dq', false)).not.toMatch(/heat/);
+  });
+  it('is nothing for a new beat', () => {
+    expect(boutRepeat(rel, ['T1', 'T2'], 'B', 'dirty', 11)).toBeNull();
+    expect(boutRepeat(undefined, ['T1'], 'A', 'dirty', 11)).toBeNull();
+  });
+  it('a clean win, in two towns: "Millbrook and Ashby have seen Radford win clean once"', () => {
+    const r = boutRepeat({ townBeats: [beat('T1', 'A', 'clean', 1), beat('T2', 'A', 'clean', 1)] }, ['T1', 'T2', 'T3'], 'A', 'clean', 11)!;
+    expect(seenWords(r, town, 3, 'Radford', 'clean')).toBe('Millbrook and Ashby have seen Radford win clean once');
+    expect(repeatAdvice(r, town, 3, 'Radford', 'clean', true)).toContain('the towns have had enough of this finish, and seeing it a second time');
+  });
+  it('every town on the loop', () => {
+    const ids = ['T1', 'T2', 'T3', 'T4', 'T5'];
+    const r = boutRepeat({ townBeats: ids.map((t) => beat(t, 'A', 'escape', 1)) }, ids, 'A', 'dirty', 11)!;
+    expect(seenWords(r, town, 5, 'Radford', 'dirty')).toBe('Every loop town has seen this escape once');
+    expect(r.cost).toBeCloseTo(5 * REPEAT_BEAT, 10);
+  });
+  it('counts in words', () => {
+    expect([1, 2, 3, 4].map(timesWord)).toEqual(['once', 'twice', '3 times', '4 times']);
+  });
+});
+
+describe('the planner\'s weeks walked forward (planRepeats)', () => {
+  const towns = ['T1', 'T2'];
+  it('a week that repeats last week\'s beat is marked; a change starts again; the blowoff costs nothing', () => {
+    const r = planRepeats(undefined, [
+      { wk: 10, winner: 'A', finish: 'dirty', blowoff: false, townIds: towns },
+      { wk: 11, winner: 'A', finish: 'dq', blowoff: false, townIds: towns },
+      { wk: 12, winner: 'B', finish: 'dirty', blowoff: false, townIds: towns },
+      { wk: 13, winner: 'B', finish: 'dirty', blowoff: true, townIds: ['T1'] },
+    ]);
+    expect([...r.keys()]).toEqual([11]);
+    expect(r.get(11)!.seen).toEqual([{ townId: 'T1', count: 2 }, { townId: 'T2', count: 2 }]);
+  });
+  it('starts from what the towns remember now', () => {
+    const r = planRepeats([beat('T1', 'A', 'escape', 2, 9)], [{ wk: 10, winner: 'A', finish: 'dirty', blowoff: false, townIds: towns }]);
+    expect(r.get(10)!.seen).toEqual([{ townId: 'T1', count: 3 }]);
+  });
+});
+
+describe('every scenario starts under the town rules when asked', () => {
+  it.each(scenarioIds().filter((x) => x !== 'sandbox'))('%s', (id) => {
+    const def = scenarioDef(id)!;
+    const on = def.start(3, C, undefined, { economy: { version: 1 }, ...(def.defaultStyle ? { style: def.defaultStyle } : {}), premises: true, townMemory: true });
+    const off = def.start(3, C, undefined, { economy: { version: 1 }, ...(def.defaultStyle ? { style: def.defaultStyle } : {}), premises: true });
+    expect(on.world.townMemory).toEqual({ version: 1 });
+    expect(off.world.townMemory).toBeUndefined();
+  });
+});

@@ -442,7 +442,7 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
-**D182. Feuds that develop, and what the engine can see** (two reviews of 0.41.0 and `main`, 2026-12-05; planned in `docs/VARIETY-PLAN.md`) *Release 1 built (I251, engine 0.43.0).*
+**D182. Feuds that develop, and what the engine can see** (two reviews of 0.41.0 and `main`, 2026-12-05; planned in `docs/VARIETY-PLAN.md`) *Release 1 built (I251, engine 0.43.0); release 2 built (I252, engine 0.44.0).*
 - *The finding:* the planner sends every pair through the same story (the bigger draw wins dirty every build week, then one clean finale), and it skips the booker's own judgment. More broadly, the engine's weakest links are between what a fan can see (a style match-up, a town that has seen this finish) and what the simulation reads. Match and gate randomness already vary; they stay as they are.
 - *Release 1, the booker lays out a feud:* the planner walks forward with the booker's legal ideas; three routes (the heel keeps escaping, the rivals trade results, the favourite holds on), the booker's pick with a reason, switchable, every beat editable, close calls broken by a stable seeded key; the premise tiebreak by recent use; the plan's finale forecast at its projected heat (agreeing with the shortlist); the shortlist's spare place to a different reason; the paper's leads by development, chosen by event id. Measured on 20–30 matched seeds against the old planner, with 4★ matches, sellouts and completion alongside.
 - *Release 2:* a town's repeat cost for the same beat on consecutive visits (pair, winner, kind of finish), shown before it costs, read by the planner.
@@ -4379,3 +4379,25 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
   - Media: five tests for the leads.
   - Web: an upset in a match line, kept through packing; a script's route validated.
   - Browser: check 46 reads the route row, switches it and edits a week. The planner checks and check 86 accept any route's beats, and check 86 reads the booker's route reason.
+
+**I252 (2026-12-05). A town remembers a feud: the repeat cost, shown before it costs (D182 release 2; engine 0.44.0).**
+- *The town rules (`rel/towns.ts`, `World.townMemory`):* they start where the style rules start: every New Game, carried from a save like the premise rules. A world without them plays byte-for-byte as 0.43.0's, and 0.43.0's saves load as they are.
+  - Each pair keeps, for every town it has worked in the last 8 weeks, the beat that town saw last (`Relationship.townBeats`) and how many of the town's visits in a row it has seen it.
+  - A beat is a winner and a kind of finish: clean, or an escape (a dirty win and a DQ are one, so swapping them doesn't dodge it). A draw or no contest is no beat, and clears the town.
+  - A visit is the town's last night with the pair that week, in a main event or semi-main. The undercard isn't remembered: the first harness run counted every bout, and nearly all the repeats (and the cost) were the booker's own clean openers, not feuds.
+  - **The cost:** a town that sees the same beat again takes REPEAT_BEAT 0.03 off the pair's heat exponent for each earlier time in a row (the second time 1×, the third 2×), with the exponent kept at 0 or above. The heat event carries `townRepeats` and `townCost`. Registry entry `rel.heat.town_repeat`.
+  - **Resets:** an interview between them in that town (it clears the town first, so a bout on the same card counts as new), or a different result. A blowoff costs nothing and every town forgets the pair.
+- *The booker's routes under the rules:* a beat's score drops TOWN_REPEAT_PENALTY 0.35 for each week past the second that the pair has already shown it, so he varies a third escape in a row. A penalty from the second week cost the routes 12% of their 4★ bouts in a stock year for a cost that small, and was cut back.
+- *On the page:*
+  - The planner's strip marks a week whose towns would see the beat again ("Seen before in Millbrook", or "every town"), walked forward from what the towns remember now. The opened week says it in full: "Millbrook has seen this escape twice: Millbrook's had enough of this finish, and seeing it a third time costs the feud 0.06 heat. A different winner or finish resets it, and so does an interview between them on the same card." The Ask the booker preview's strip carries the same mark.
+  - The bout editor says the same under the booker's forecast, for a main event or semi-main with its winner and finish set, unless an interview between them is on the card.
+  - Hard drops the heat figure.
+- *Tuned (`pnpm sim towns --seeds 1-25`, docs/TOWNS-REPORT.md):* 25 matched seeds, the three layouts of `sim routes`, each without the rules and with them.
+  - **The booker's own play barely moves:** 4★ bouts 224 → 221 on Road to December and 805 → 799 in a stock year, sellouts 266 → 266 and 1451 → 1447.
+  - **The old layout pays the most:** 281 repeated visits in a stock year (8.43 of heat exponent across the 25 runs), against 192 for the routes (5.76) and 97 for the booker (2.91). On Road: 52, 41 and 21.
+  - Doubling REPEAT_BEAT to 0.06 hurt the routes (4★ 733 → 721) more than the old layout (704 → 701), so it stays at 0.03.
+  - Payoff timing, wins (10/25), the house and cash goals and median cash don't move.
+- *Tests:*
+  - Engine: towns.test.ts has 11 tests: a beat, the counts, a different result and a draw, each town's own visit, the promo reset and the blowoff, featured bouts only and forgetting, `wouldSee`, the escape route under the rules, and the tick's record with and without the rules.
+  - Web: towns.test.ts has 12 tests: the bout's repeats and their words, the planner's weeks walked forward, and every scenario starting under the rules when asked.
+  - Browser: check 46 sets a planned week to the week before's beat and reads its strip mark and the opened week's line.

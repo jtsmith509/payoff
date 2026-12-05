@@ -41,6 +41,7 @@ import { boothEntry, sellEntry } from '../match/booth';
 import { allocationEntry } from '../match/allocation';
 import { turnEntry } from '../rel/turn';
 import { affinityMatchEntry, affinityWeeklyEntry, buildupEntry, coopEntry, createEntry, finishBuildEntry, heatEntry, spendEntry, stalenessEntry } from '../rel/relationships';
+import { townRepeatEntry } from '../rel/towns';
 import { bookerFindingEntry, contactAccountEntry, contactTieEntry, lockerRoomReadEntry, unjustFiringEntry } from '../info/contacts';
 import { Registry } from './registry';
 import type { AnyRegistryEntry } from './types';
@@ -54,7 +55,7 @@ const group = (...entries: unknown[]): readonly AnyRegistryEntry[] => entries as
 export const ENTRIES_BY_SECTION: Readonly<Record<string, readonly AnyRegistryEntry[]>> = {
   '1 Foundations': group(gradeScaleEntry, standingScaleEntry, dynamicUpdateEntry, skewedNoiseEntry, beliefEntry),
   '2 Characters': group(generateEntry, deriveWrestlerEntry, agingEntry, deriveStaffEntry, startingWorldEntry),
-  '3 Relationships': group(createEntry, heatEntry, buildupEntry, finishBuildEntry, spendEntry, stalenessEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
+  '3 Relationships': group(createEntry, heatEntry, buildupEntry, finishBuildEntry, spendEntry, stalenessEntry, townRepeatEntry, affinityMatchEntry, affinityWeeklyEntry, coopEntry),
   '4 Matches': group(baseEntry, dilemmaEntry, cooperationEntry, boothEntry, sellEntry, multipliersEntry, turnEntry, allocationEntry, starsEntry, refusalStakesEntry, refusalEntry, responseEntry, doubleCrossEntry, recoveryEntry),
   '5 Calendar, Draw & Money': group(
     calendarEntry, cardPositionEntry, appealEntry, attendanceEntry, buzzEntry, popularityEntry, revenueEntry, payoffPoolEntry, payoffSplitEntry, rentEntry, travelEntry,

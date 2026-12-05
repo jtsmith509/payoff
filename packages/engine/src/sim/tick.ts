@@ -13,6 +13,7 @@ import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinity
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
 import { PREMISE_PAYOFF, openPremise, premiseProblems, readPremise, type PremiseSubject, type ProgramPremise } from '../rel/premise';
+import { REPEAT_BEAT, townWeek } from '../rel/towns';
 import { billedWeight } from '../gen/profile';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
@@ -745,6 +746,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
+    ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
@@ -925,7 +927,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const appearances: Record<string, number> = {};
   const injuryLoss: Record<string, number> = {};
   const nights: NightSummary[] = [];
-  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number }>();
+  const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number; promoTowns?: string[] }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
   /** Every match worked this week, in order, with what end-of-week ratings need. */
   const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean }> = [];
@@ -1012,6 +1014,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
         if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
         const pw = pairWeeks.get(key)!;
         pw.segment = true;
+        // Where they cut it (D182 release 2): a town that hears them out forgets the beat it saw last.
+        if (world.townMemory && !(pw.promoTowns ??= []).includes(town.id)) pw.promoTowns.push(town.id);
         // The speaker's Talk as the week began (D164); the best speaker of the week counts. A wrestler signed this week
         // isn't on the week's opening books: his Talk is the one he works the week with.
         const talk = (world.wrestlers[seg.wrestlerId] ?? frozen.wrestlers[seg.wrestlerId]!).grades.storytelling.value;
@@ -1080,7 +1084,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
-      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(m.stip ? { stip: m.stip } : {}) });
+      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(world.townMemory && (label === 'main' || label === 'semi') ? { featured: true } : {}), ...(m.stip ? { stip: m.stip } : {}) });
       if (m.stip) stipsRun.push({ match: m, outcome });
       if (outcome.choices) {
         const [i, j] = m.wrestlers;
@@ -1179,18 +1183,24 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // A wrestler back from being away gets a head start in his feuds while the return lasts (D150).
     const back = Math.max(frozen.wrestlers[r.a]?.returnFade ?? 0, frozen.wrestlers[r.b]?.returnFade ?? 0);
     const record: PairWeek | null = worked && back > 0 ? { ...worked, returnBoost: RETURN_HEAT * back } : worked;
-    const h = heatWeek(r, cal.week, record, staffForHeat, c, r.program?.premise ? undefined : opening.get(k));
+    const h0 = heatWeek(r, cal.week, record, staffForHeat, c, r.program?.premise ? undefined : opening.get(k));
+    // A town remembers the feud (D182 release 2): a repeat of the beat it saw on its last visit costs a little heat.
+    const tw = world.townMemory && (worked || r.townBeats) ? townWeek(r.townBeats, worked?.matches ?? [], worked?.promoTowns ?? [], cal.week) : null;
+    const townCost = tw && tw.repeats > 0 ? Math.min(h0.heat.exponent, REPEAT_BEAT * tw.repeats) : 0;
+    const h = townCost > 0 ? { ...h0, heat: { base: h0.heat.base, exponent: h0.heat.exponent - townCost } } : h0;
     const pair = [r.a, r.b];
     const pm = h.premise;
     if (pm?.paidOff) paidOff.add(k);
     if (h.programStarted) emit('program_start', null, pair, { key: k, ...(pm?.opened ? { premise: pm.kind, favoured: opening.get(k)!.favoured, fit: opening.get(k)!.fit } : {}) });
-    if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null, ...(pm ? { premise: pm.kind, verdict: pm.verdict, ...(pm.opened ? { opened: true } : {}), ...(pm.paidOff !== undefined ? { paidOff: pm.paidOff } : {}) } : {}) });
+    if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null, ...(tw?.seen.length ? { townRepeats: tw.seen.map((x) => ({ townId: x.townId, winner: x.winner, kind: x.kind, count: x.count })), townCost } : {}), ...(pm ? { premise: pm.kind, verdict: pm.verdict, ...(pm.opened ? { opened: true } : {}), ...(pm.paidOff !== undefined ? { paidOff: pm.paidOff } : {}) } : {}) });
     if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
     const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff })].slice(-MEETINGS_KEPT) : r.meetings;
-    rels[idx] = { ...r, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}) };
+    const { townBeats: _tb, ...rest } = r;
+    const beats = tw ? tw.towns : r.townBeats;
+    rels[idx] = { ...rest, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;
