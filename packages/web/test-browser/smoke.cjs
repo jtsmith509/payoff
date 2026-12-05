@@ -3590,6 +3590,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 120000 });
+    // A big show run by hand opens its Show File over the paper first (I225); closing it lands on its link in the paper.
+    await page.evaluate(() => document.getElementById('sf-continue')?.click());
+    await page.waitForFunction(() => !document.getElementById('file-dialog'));
     const banner = await page.textContent('#results-title');
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
     const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
@@ -3613,7 +3616,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const back = await page.textContent('#results-continue');
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
-    check(skipped && /is champion$/i.test(banner.trim()) && focused === 'results-title' && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
+    check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
       && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
       && kept === banner && /is champion\. [+−]\$[\d,]+.*See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
