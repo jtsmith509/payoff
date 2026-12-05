@@ -410,7 +410,7 @@ export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekE
   const goals: GoalResult[] = [
     {
       id: 'renewed', label: `Earn ${tv?.station.name ?? 'the station'}'s renewal`, met: tv?.status === 'renewed',
-      detail: !renewal ? "the pilot hasn't been judged" : `${renewal.ok ? 'renewed' : 'passed'}: an audience of ${renewal.score.toFixed(2)} over the last ${Math.min(6, renewal.episodes)} episodes against ${renewal.bar.toFixed(2)}`,
+      detail: !renewal ? "the pilot hasn't been judged" : `${renewal.ok ? 'renewed' : 'passed'}: an audience of ${renewal.score.toFixed(2)} over ${renewal.first !== undefined && renewal.by !== undefined ? `weeks ${calendarWeek(renewal.first).weekOfYear}–${calendarWeek(renewal.by).weekOfYear}` : `the last ${Math.min(6, renewal.episodes)} episodes`} against ${renewal.bar.toFixed(2)}`,
     },
     { id: 'cash', label: 'More cash than at the start', met: !folded && cash > scenario.startCash, detail: `${money(cash)} vs ${money(scenario.startCash)}` },
     {

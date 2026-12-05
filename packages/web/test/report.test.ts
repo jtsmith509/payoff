@@ -100,12 +100,12 @@ describe('the week\'s report', () => {
 describe('Channel 6 in the week report (D172)', () => {
   it('files the station\'s offer, review and renewal as letters, and a rundown for each episode', () => {
     let { world } = startChannelSix({ seed: 3, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C);
-    const letters: Record<string, number> = {};
+    const letters: Record<string, number> = {}, bodies: Record<string, string> = {};
     const aired: number[] = [];
     for (let k = 0; k < 26; k++) {
       const r = play(world);
       const rep = weekReport(world, r);
-      for (const it of rep.items) if (it.channel === 'tv_letter') letters[it.id!] = rep.week;
+      for (const it of rep.items) if (it.channel === 'tv_letter') { letters[it.id!] = rep.week; bodies[it.id!] = it.body ?? ''; }
       if (rep.tv?.episode) {
         aired.push(rep.week);
         expect(rep.tv.episode.audience).toBeGreaterThan(0);
@@ -116,6 +116,12 @@ describe('Channel 6 in the week report (D172)', () => {
       world = r.world;
     }
     expect(letters).toEqual({ 'tv-offer': 12, 'tv-review': 20, 'tv-renewal': 26 });
+    // The letters speak the renewal count (D184): the review averages the auditions and names the judged weeks; the
+    // renewal averages weeks 21–26 alone.
+    const eps = world.tv!.episodes, avg = (xs: typeof eps) => (xs.reduce((a, e) => a + e.audience, 0) / xs.length).toFixed(2);
+    const auditions = eps.filter((e) => e.week < 21), judged = eps.filter((e) => e.week >= 21 && e.week <= 26);
+    expect(bodies['tv-review']).toMatch(new RegExp(`^After episode 7 of the pilot, your auditions have averaged an audience of ${avg(auditions)}, .+ They don't count toward our decision: we judge the six episodes from week 21 \\(.+\\) through week 26 \\(.+\\), and renew if they average 20\\.50 or better\\.`));
+    expect(bodies['tv-renewal']).toMatch(new RegExp(`^The six episodes we judged, week 21 \\(.+\\) through week 26 \\(.+\\), averaged ${avg(judged)} against the 20\\.50`));
     expect(aired).toEqual(Array.from({ length: 13 }, (_, k) => 14 + k));
   });
 });

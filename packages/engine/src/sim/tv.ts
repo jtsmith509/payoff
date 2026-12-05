@@ -84,8 +84,15 @@ export interface Episode {
 export interface StationReview {
   readonly week: number;
   readonly kind: 'review' | 'renewal';
-  /** The episodes judged. */
+  /** The episodes aired so far in the deal's window (the letter's "after episode N"). */
   readonly episodes: number;
+  /**
+   * The renewal count's weeks (D184): the score is the average of the `counted` episodes aired in weeks first–by, or,
+   * when none has aired yet (the pilot's halfway review), of the auditions before them. Absent in older saves.
+   */
+  readonly first?: number;
+  readonly by?: number;
+  readonly counted?: number;
   /** The audience the station weighs (the later episodes count more), its first and last thirds, and its bar. */
   readonly score: number;
   readonly early: number;
@@ -490,6 +497,19 @@ export function renewalCount(tv: Television, now: number): RenewalCount | null {
   const toCome = Math.max(0, Math.min(JUDGED_EPISODES - counted.length, by - Math.max(now, first) + 1));
   return { by, first, season, counted, auditions, average: counted.length ? round2(sum / counted.length) : null, toCome,
     need: toCome ? round2((JUDGED_EPISODES * RENEW_BAR - sum) / toCome) : null };
+}
+
+/**
+ * The station's verdict this week (D166, D184), on the renewal count: a renewal averages the judged weeks; a review
+ * averages the judged weeks aired so far, or the auditions when none has. `tv` holds this week's episode; `week` is now.
+ */
+export function stationVerdict(tv: Television, week: number, kind: StationReview['kind']): StationReview {
+  const r = renewalCount(tv, week + 1), all = r ? (r.season ? seasonEpisodes(tv) : pilotEpisodes(tv)) : pilotEpisodes(tv);
+  const s = stationScore(all);
+  const pool = !r ? all.slice(-JUDGED_EPISODES) : kind === 'renewal' || r.counted.length ? r.counted : r.auditions;
+  const score = pool.length ? round2(pool.reduce((a, e) => a + e.audience, 0) / pool.length) : 0;
+  return { week, kind, episodes: s.episodes, score, early: s.early, late: s.late, bar: RENEW_BAR, ok: score >= RENEW_BAR,
+    ...(r ? { first: r.first, by: r.by, counted: r.counted.length } : {}) };
 }
 
 /**
