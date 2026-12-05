@@ -94,19 +94,24 @@ function shimResults(page) {
   };
   // Continue past the results, closing a Show File that opened over them first (I225).
   const cont = async () => { await pastFile('#results-continue'); return click('#results-continue'); };
+  // The hand-off choices sit in the bar's Delegate… (D180): a check using one opens the menu first, as a player would.
+  const IN_MENU = /^#(delegate-run|accept-rest|keep-delegate|complete-delegate|play-keep|play-office|play-go|play-target|play-pause|play-ahead summary)$/;
+  const isVis = page.isVisible.bind(page);
+  const openMenu = async (sel) => { if (typeof sel === 'string' && IN_MENU.test(sel) && (await $('#delegate-menu:not([open])')) && (await $(sel)) && !(await isVis(sel))) await click('#delegate-menu > summary'); };
   page.waitForSelector = async (sel, opts = {}) => {
     if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
+    if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) await cont();
     return wfs(sel, opts);
   };
-  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await cont(); return click(sel, opts); };
+  page.click = async (sel, opts) => { await pastFile(sel); await renewalsFirst(sel, { timeout: 60000 }); if (sel !== '#results-continue' && await past(sel)) await cont(); await openMenu(sel); return click(sel, opts); };
   // Reads of one element past the screen, presence checks included, continue first too.
   for (const m of ['$', '$eval', 'textContent', 'isVisible', 'fill', 'selectOption', 'getAttribute', 'inputValue']) {
     const orig = page[m].bind(page);
-    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') await pastFile(sel); if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); return orig(sel, ...rest); };
+    page[m] = async (sel, ...rest) => { if (m === 'fill' || m === 'selectOption') { await pastFile(sel); await openMenu(sel); } if (typeof sel === 'string' && sel !== '#results-continue' && await past(sel)) await cont(); return orig(sel, ...rest); };
   }
   return page;
 }
@@ -155,7 +160,8 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
     // The target week is no longer offered once the run has reached it (a pause can land on it).
     const target = await page.$$eval('#play-target option', (os, l) => (l ? os.find((o) => o.textContent.startsWith(l)) : os.at(-1))?.value ?? null, label);
-    if (target === null) return;
+    // None left: close Delegate… as a player would, with Escape (D180).
+    if (target === null) { if (await page.$('#delegate-menu[open]')) await page.keyboard.press('Escape'); return; }
     await page.selectOption('#play-target', target);
     await page.click('#play-go');
     await page.waitForSelector(`${until}, #recap`, { timeout: 120000 });
@@ -2647,6 +2653,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Every write checks the autosave is still the one this tab expects: one written behind its back (no storage event,
     // as when it is the same tab) stops it instead of being overwritten.
     await titleTab.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.marker = 'elsewhere'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await titleTab.click('#delegate-menu > summary');
     await titleTab.click('#delegate-run');
     await titleTab.waitForSelector('#reload-tab', { timeout: 30000 });
     const kept = await titleTab.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).marker);
@@ -3657,7 +3664,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner');
     check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
       && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
-      && kept === banner && /is champion\. [+−]\$[\d,]+.*See the results/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
+      && kept === banner && /is champion.*See the results.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
       `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
@@ -4066,11 +4073,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }, id);
     const office = await barState();
     // Ticket price: the reset wakes up and the bar's line names the new price before anything is committed.
-    const resetBefore = await page.$eval('#reset-owner', (b) => b.disabled);
+    // Reset appears only when there's something to reset (D180): absent before a change, enabled after one.
+    const resetBefore = !(await page.$('#reset-owner'));
     const opts = await page.$$eval('#price option', (os) => os.map((o) => o.value));
     const cur = await page.inputValue('#price');
     await page.selectOption('#price', opts[Math.min(opts.indexOf(cur) + 1, opts.length - 1)]);
-    const priced = { reset: await page.$eval('#reset-owner', (b) => b.disabled), line: await page.textContent('#owner-commit-line') };
+    const priced = { reset: (await page.$('#reset-owner')) ? await page.$eval('#reset-owner', (b) => b.disabled) : true, line: await page.textContent('#owner-commit-line') };
     await page.click('#confirm-owner');
     await page.waitForSelector('#book-main');
     const cards = await barState();
@@ -4107,7 +4115,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(one(office, 'confirm-owner') && resetBefore && !priced.reset && /\$/.test(priced.line)
       && (one(cards, 'book-main') || one(cards, 'run-booker')),
       `${tag}: the Office commits in the bar; a price change wakes the reset and names the price (${JSON.stringify(office)} ${priced.line.trim().slice(0, 60)})`);
-    check(/Office confirmed/.test(cards.commit) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
+    check(/The office is set/.test(cards.commit) && layout.current === 'step' && layout.now && (tag === 'phone' || layout.beside),
       `${tag}: the cards say what the Office committed; the running order sits ${tag === 'phone' ? 'above' : 'beside'} the bout with the main event marked as booking now (${cards.commit.trim().slice(0, 60)})`);
     check(one(building, 'lock-bout') && building.suggest && building.complete && /Lock & next/.test(building.lock)
       && /Locked the main event/.test(locked.commit) && /locked/.test(locked.slot.cls) && ((m) => !!m && locked.slot.text.includes(`${m[1]} vs ${m[2]}`))(locked.commit.match(/main event: (.+?) vs (.+?),/)) && locked.nextCurrent === 'step'
@@ -4177,7 +4185,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const set = (els, f) => [...new Set(els.map((e) => Math.round(f(r(e)))))];
       const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value')];
       const help = [...document.querySelectorAll('.form-row > .help')];
-      return { controls: ctl.length, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
+      // The December budget is a grid (D180): its dollar fields share one width, and the grid stays inside the page.
+      const grid = document.getElementById('budget-grid');
+      const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
+      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
         rows: set([...document.querySelectorAll('.form-row')], (b) => b.height), width: document.documentElement.scrollWidth };
     });
     await page.click('#confirm-owner');
@@ -4192,7 +4203,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
         sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
     });
-    const officeOk = office.controls >= 4 && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1)) && office.width <= vp.width;
+    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1)) && office.width <= vp.width;
     const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
@@ -4387,7 +4398,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await (await a.page.$(`#step-${st} .step-opt`)).click();
     }
     const built = { chosen: await bg(a.page, '#step-finish .step-opt[aria-pressed="true"]'), lock: await bg(a.page, '#lock-bout'), order: await bg(a.page, '.running-order'),
-      check: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"] b', (b) => window.getComputedStyle(b, '::before').content) };
+      check: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"] b', (b) => window.getComputedStyle(b, '::before').content),
+      edge: await a.page.$eval('#step-finish .step-opt[aria-pressed="true"]', (e) => window.getComputedStyle(e).boxShadow !== 'none') };
     await a.ctx.close();
     const b = await open();
     await b.page.click('#confirm-owner');
@@ -4395,11 +4407,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await b.page.waitForSelector('#front-page', { timeout: 60000 });
     const paper = await bg(b.page, '#front-page');
     const want = scheme === 'dark'
-      ? { chosen: 'rgb(40, 59, 81)', lock: 'rgb(196, 118, 87)', order: 'rgb(33, 44, 58)' }
-      : { chosen: 'rgb(221, 231, 240)', lock: 'rgb(154, 74, 49)', order: 'rgb(228, 235, 241)' };
-    check(mast === 'rgb(35, 52, 74)' && built.chosen === want.chosen && built.lock === want.lock && built.order === want.order && /✓/.test(built.check) && paper === 'rgb(231, 217, 190)'
+      // One selection treatment (D180): the chosen option keeps the surface and gets an outline and a left mark.
+      ? { chosen: 'rgb(25, 28, 35)', lock: 'rgb(196, 118, 87)', order: 'rgb(33, 44, 58)' }
+      : { chosen: 'rgb(252, 251, 248)', lock: 'rgb(154, 74, 49)', order: 'rgb(228, 235, 241)' };
+    check(mast === 'rgb(35, 52, 74)' && built.chosen === want.chosen && built.edge && built.lock === want.lock && built.order === want.order && /✓/.test(built.check) && paper === 'rgb(231, 217, 190)'
       && a.errors.length === 0 && b.errors.length === 0,
-      `${scheme}: navy header band, slate choices with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
+      `${scheme}: navy header band, chosen options outlined with a check and copper only on Lock & next, a slate running order, and a newsprint Courier (${JSON.stringify({ mast, ...built, paper })})`);
     await b.ctx.close();
   }
 
@@ -7163,6 +7176,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       paper.phone = await page.evaluate(() => { const d = document.getElementById('file-dialog'); return d.scrollWidth <= d.clientWidth; });
       await page.setViewportSize({ width: 1100, height: 900 });
       await page.click('#dialog-close');
+      // The dialog hands focus back on the next tick: wait for it rather than race it.
+      await page.waitForFunction((id) => document.activeElement?.id === id, top.id, { timeout: 3000 }).catch(() => {});
       back = await page.evaluate(() => document.activeElement?.id ?? '');
       const who = top.id.replace(/^pay-/, '');
       await page.click(`button.name[data-wrestler="${who}"]`);
@@ -7179,6 +7194,71 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && paper.phone && /\d\d\/100/.test(paper.words) && paper.payee.length > 0 && /Circuit, week ending /.test(paper.week) && paper.rows.some(([k]) => /^(GUARANTEE|RETAINER)/.test(k)) && paper.rows.some(([k]) => /^PAYOFF/.test(k))
       && back === top.id && file.open && /largest check/i.test(file.kept) && week.items >= 2 && /checks, No\. 1001–\d+, \$[\d,]+\.\d\d in all/.test(week.note) && errors.length === 0,
       `the office's paper: last week's Pay/wk opens the check and the pay envelope (numbered, in words and figures, the slip summing to the total), closes back to the figure, and the Talent File and the week's file keep it (${JSON.stringify({ top, paper, back, file, week })})`);
+    await ctx.close();
+  }
+
+  // 120. This Week as one sheet (D180, I249): the Office as one ruled form with the December budget a compact grid, the
+  // bar's left side only the changes, Reset only when there's something to reset, Review cards as the one primary with
+  // Delegate… beside it, and no icons on the tabs or the steps. Review cards commits nothing: the Office folds to its
+  // line with Change, which reopens it as it was set; the owner's bout survives the change and the booker's are booked
+  // again. After the week, the results line: the headline, then the house and the money on one line.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({
+      primary: document.querySelector('#confirm-owner').textContent.trim(),
+      reset: !!document.querySelector('#reset-owner'),
+      status: (document.querySelector('#owner-commit-line')?.textContent ?? '').trim(),
+      icons: document.querySelectorAll('.views svg, .steps svg').length,
+      grid: [...document.querySelectorAll('#budget-grid tr:first-child th')].map((t) => t.textContent.trim()),
+      rail: window.getComputedStyle(document.querySelector('#budget-set')).borderLeftWidth,
+      menu: !!document.querySelector('.action-bar #delegate-menu:not([open])') && !document.querySelector('#delegate-run').checkVisibility(),
+      beside: [...document.querySelectorAll('.ab-actions > *')].slice(-2).map((e) => e.id).join(' '),
+    }));
+    const prices = await page.$$eval('#price option', (os) => os.map((o) => o.value));
+    const pick = prices[prices.indexOf(await page.inputValue('#price')) + 1];
+    await page.selectOption('#price', pick);
+    const changed = { reset: !!(await page.$('#reset-owner')), status: await page.textContent('#owner-commit-line') };
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#office-fold', { timeout: 60000 });
+    const fold = await page.textContent('#office-line');
+    await buildLoop(page);
+    const pair = await page.$eval('[id^="match-"]', (b) => b.id);
+    await page.click('#' + pair);
+    await pickDetails(page);
+    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    const week = (await saved(page)).world.week;
+    await page.click('#change-office');
+    await page.waitForSelector('#price');
+    const reopened = { price: await page.inputValue('#price'), reset: !!(await page.$('#reset-owner')), week: (await saved(page)).world.week };
+    await page.selectOption('#price', prices[prices.indexOf(pick) - 1]);
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#office-fold', { timeout: 60000 });
+    const notice = (await page.$('#cards-notice')) ? await page.textContent('#cards-notice') : '';
+    const slot = (await saved(page)).build?.loop?.slots?.[0]?.wrestlers ?? [];
+    const kept = slot.length === 2 && pair.includes(slot[0]) && pair.includes(slot[1]);
+    await page.click('#delegate-menu > summary');
+    const opened = await page.isVisible('#complete-delegate');
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => document.scrollingElement.scrollWidth <= 390);
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await page.keyboard.press('Escape');
+    const escClosed = !(await page.$('#delegate-menu[open]')) && (await page.evaluate(() => document.activeElement?.classList.contains('dm-summary')));
+    await page.click('#complete-delegate');
+    await page.waitForSelector('#run-week', { timeout: 60000 });
+    await page.click('#run-week');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const line = { head: await page.textContent('#lw-headline'), figures: await page.textContent('#lw-figures') };
+    check(office.primary === 'Review cards' && !office.reset && office.status === '' && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
+      && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Your changes: tickets /.test(changed.status)
+      && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
+      && kept && /kept as you booked it/.test(notice) && opened && phone && escClosed
+      && line.head.trim().length > 0 && /^[\d,]+ paid · [+−]\$[\d,]+ net$/.test(line.figures.trim()) && errors.length === 0,
+      `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, escClosed, line })}; ${errors.join('; ')})`);
     await ctx.close();
   }
 

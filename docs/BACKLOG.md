@@ -374,7 +374,7 @@ One wrestling night from both sides of the curtain: the payoff check and pay env
 
 ## 54. This Week in the Books' hand (raised 2026-12-05, D180)
 
-The designer's review of 0.41.0: make This Week and Cards read like the Books. Six slices: the shared rules with the results line and the Office as one sheet (editable until Run); Cards as a running order; Feuds; the title screen and New Game; Roster and square portraits; the gate report and the Inbox. Planned in `docs/SHEET-PLAN.md`; the first release (the shared rules and slice 1) is next.
+The designer's review of 0.41.0: make This Week and Cards read like the Books. Six slices: the shared rules with the results line and the Office as one sheet (editable until Run); Cards as a running order; Feuds; the title screen and New Game; Roster and square portraits; the gate report and the Inbox. Planned in `docs/SHEET-PLAN.md`. The first release (the shared rules and slice 1) is built (I249); Cards as a running order is next. Follow-up: keep the held Cards in the save, so a reload while the Office is reopened keeps the owner's bouts.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 

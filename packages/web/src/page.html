@@ -1717,8 +1717,6 @@ button:disabled .kbd-hint { opacity: .5; }
 .masthead button.link { color: var(--harbor-ink-2); text-decoration-color: var(--harbor-line); }
 .masthead button.link:hover { color: #fff; }
 /* December's budget reads as one decision: a navy rule down its side and a navy heading. */
-.form .form-sub, .form .form-sub ~ .form-row { border-left: 3px solid var(--harbor-rule); padding-left: 12px; margin-left: -15px; }
-.form .form-sub .form-row { border-left: 0; padding-left: 0; margin-left: 0; }
 .form .form-sub > h3 { color: var(--harbor-head); }
 
 /* The builder: chosen in slate with a check, the running order on its own surface, "Booking now" on an edge stripe,
@@ -2039,6 +2037,82 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 #step-minutes .step-opt .so-detail { -webkit-line-clamp: 2; min-height: 2.6em; }
 #forecast-length { margin: 0; }
 .bout-editor { scroll-margin-top: 52px; }
+
+/* ---- D180: the shared rules, This Week first (docs/SHEET-PLAN.md) ----
+   Sections are spacing and a rule; a box is for a document, a dialog or a warning; depth only for an overlay.
+   One selection treatment: an outline and a left mark, no fill. Rust is the primary action only; amber a decision that
+   needs attention; red a loss or a broken rule; ordinary statuses in ink, every coloured marker with a word. */
+body { font-size: 14.5px; }
+.note, .help, .form-row .help, .ab-status { font-size: 13px; }
+.label { font-size: 12.5px; }
+table, .num { font-variant-numeric: tabular-nums; }
+button.link, a { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+button.link:hover, a:hover { text-decoration-thickness: 2px; }
+:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.panel.desk { background: transparent; border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; padding: 14px 0 0; }
+.desk > .action-bar:last-child { border-radius: 0; }
+.action-bar { margin: 0; padding-left: 0; padding-right: 0; background: var(--bg); box-shadow: none; }
+.views button[aria-pressed="true"], .card-tabs button[aria-pressed="true"], .modes button[aria-pressed="true"], .tabs .tab[aria-pressed="true"] { border-bottom-color: var(--ink); }
+.steps li.current span { border-bottom-color: var(--ink); }
+.steps li.done { color: var(--ink-2); }
+.good { color: var(--ink); }
+.badge, .badge.mine, .badge.tag-hot, .badge.tag-draw, .badge.tier-regular { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.badge.ok { background: transparent; color: var(--ink); }
+.title-line svg, .tv-line svg { color: var(--ink-2); }
+.summary, .recap { background: transparent; border: 0; border-radius: 0; padding: 10px 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.office-priority { background: transparent; border-radius: 0; }
+.office-priority.tier-1, .plans-strip { border-left-color: var(--warn); }
+.glossary, .week-choice { background: transparent; border-radius: 0; border-top: 1px solid var(--line-2); }
+.classic-strip { background: transparent; border-color: var(--line-2); border-radius: 0; }
+.coach-target { outline-color: var(--warn); }
+/* One selection treatment: outline and a left mark on the surface, with its check. */
+.step-opt.on, .step-opt[aria-pressed="true"], button:not(.tab):not(.primary)[aria-pressed="true"], .chip[aria-pressed="true"], .sim-table .chip.on, .bc-option[aria-pressed="true"], .bc-row:has(input:checked), #tv-consider[aria-pressed="true"] {
+  background: var(--surface); border-color: var(--sel-edge); color: var(--ink); box-shadow: inset 3px 0 0 var(--sel-edge), inset 0 0 0 1px var(--sel-edge); }
+.step-opt.on .note, .step-opt[aria-pressed="true"] .note { color: var(--ink-2); opacity: 1; }
+.slot-row.active, .running-order .slot-row.active { background: transparent; box-shadow: inset 3px 0 0 var(--sel-edge); }
+.slot-row.active .slot-name, .slot-row.active .now { color: var(--ink); }
+/* The guide at its control: a rule and an amber mark, not a floating card. */
+.coach { background: transparent; border-radius: 0; box-shadow: none; border-left: 3px solid var(--warn); padding: 6px 0 6px 12px; }
+.coach-line { display: block; margin: 8px 0 0; }
+.coach-line p { margin: 0; line-height: 1.6; }
+.coach-line .primary { padding: 3px 12px; font-size: 13px; margin: 0 4px; }
+.coach-note { margin: 0 0 6px; padding-left: 10px; border-left: 3px solid var(--warn); font-size: 13.5px; }
+.bout-editor .coach { margin-bottom: 4px; }
+/* The Office as one ruled sheet: rows on rules, the budget a compact grid, no rail. */
+.form.sheet { border-top: 1px solid var(--line-2); }
+.form .form-sub { border-top: 1px solid var(--line-2); margin-top: 6px; padding-top: 12px; }
+.form .form-sub > h3 { color: var(--ink); font-size: 15px; }
+.budget-grid { margin-top: 6px; max-width: 760px; }
+.budget-grid th[scope="row"] { color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.budget-grid td { vertical-align: middle; }
+.budget-grid .bg-field { width: 132px; }
+.budget-grid .bg-total th, .budget-grid .bg-total td { border-bottom: 0; border-top: 1px solid var(--line-2); }
+.dollar-field { display: inline-flex; align-items: center; gap: 4px; }
+.dollar-field .df-sign { color: var(--muted); font-variant-numeric: tabular-nums; }
+.dollar-field input[type="number"] { width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
+/* The Office folded to its line once it's set, with Change. */
+.office-fold { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.office-fold .label { min-width: 80px; }
+/* The results line: the headline, the house and the money, a row a town that needs a look. */
+.last-week-line { padding: 2px 0 10px; border-bottom: 1px solid var(--line-2); }
+.last-week-line .lw-head { font-size: 16px; }
+.last-week-line .lw-head b { font-weight: 650; }
+.last-week-line .lw-head .link { font-size: 13px; margin-left: 6px; }
+.lw-figures { font-size: 14.5px; }
+.lw-towns { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13.5px; }
+.lw-towns li { padding: 3px 0; border-top: 1px solid var(--line); }
+.lw-towns .link { margin-left: 6px; font-size: 13px; }
+/* Delegate…: the hand-off choices, opened over the bar (an overlay, so it has depth). */
+.ab-commit, .ab-commit svg { color: var(--ink-2); }
+.desk-glyph, .desk-glyph.g-done { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line-2); }
+.delegate-menu { position: relative; }
+.delegate-menu > summary { list-style: none; cursor: pointer; padding: 7px 14px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.delegate-menu > summary::-webkit-details-marker { display: none; }
+.delegate-menu[open] > summary { border-color: var(--ink); }
+.delegate-menu .dm-panel { position: absolute; bottom: calc(100% + 8px); right: 0; z-index: 12; width: min(560px, calc(100vw - 32px)); max-height: min(70vh, 640px); overflow: auto;
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 12px 14px; }
+.delegate-menu .delegate { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
+@media (max-width: 640px) { .delegate-menu .dm-panel { position: fixed; left: 16px; right: 16px; width: auto; bottom: calc(var(--bar-h, 120px) + 8px); } }
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
