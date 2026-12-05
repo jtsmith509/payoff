@@ -13,7 +13,7 @@ import {
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
-  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
+  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
@@ -5038,17 +5038,24 @@ function episodeParts(e: Episode, prev: Episode | undefined): Array<{ what: stri
  * what made its audience, their average against the bar, the decision's date, what the episodes still to come must
  * average, and advice from what actually aired.
  */
+function judgedNeed(tv: Television, now: number): { by: number; first: number; left: number; need: number | null; kept: Episode[]; most: number } | null {
+  const season = !!tv.rolling && tv.status === 'renewed';
+  const by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
+  if (by === null) return null;
+  const window = season ? seasonEpisodes(tv) : pilotEpisodes(tv);
+  // Episodes still to air before the decision, this week's included (none before the first broadcast has aired).
+  const left = Math.max(0, by - Math.max(now, tv.from) + 1);
+  const kept = left >= JUDGED_EPISODES ? [] : window.slice(-(JUDGED_EPISODES - left));
+  const need = left ? (JUDGED_EPISODES * RENEW_BAR - kept.reduce((a, e) => a + e.audience, 0)) / left : null;
+  return { by, first: by - JUDGED_EPISODES + 1, left, need, kept, most: AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar };
+}
 function tvJudged(tv: Television, now: number): HTMLElement | null {
   const season = !!tv.rolling && tv.status === 'renewed';
   const by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
   if (by === null) return null;
   const window = season ? seasonEpisodes(tv) : pilotEpisodes(tv), judged = window.slice(-JUDGED_EPISODES), s = stationScore(window);
   const prevOf = (e: Episode) => tv.episodes.find((x) => x.week === e.week - 1);
-  // Episodes still to air before the decision, this week's included (none before the first broadcast has aired).
-  const left = Math.max(0, by - Math.max(now, tv.from) + 1);
-  const most = AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar;
-  const keep = left >= JUDGED_EPISODES ? [] : window.slice(-(JUDGED_EPISODES - left));
-  const need = left ? (JUDGED_EPISODES * RENEW_BAR - keep.reduce((a, e) => a + e.audience, 0)) / left : null;
+  const { left, need, most } = judgedNeed(tv, now)!;
   const advice: string[] = [];
   const recent = judged.slice(-3);
   if (recent.some((e) => episodeParts(e, prevOf(e)).some((p) => p.what.startsWith('the same pairing')))) advice.push(`Featuring the same pairing two weeks running cost ${AUDIENCE.rerunPair} points: rotate the bout.`);
@@ -7650,11 +7657,109 @@ function stationStatus(tv: Television): string {
   }
 }
 
+type BroadcastDecision = Extract<Decision, { kind: 'broadcast' }>;
+/** The week whose broadcast fold the owner opened: it stays open while he picks in it. */
+let broadcastMoreWeek = 0;
+/** The booker's star range for a bout on the week's loop card, as forecast when the cards were approved (null: none). */
+function loopBoutStars(m: MatchBooking): { low: number; high: number } | null {
+  const g = game!, f = g.forecast?.week === g.world.week + 1 ? g.forecast.value.bouts?.[m.id] : undefined;
+  return f ? { low: f.low, high: f.high } : null;
+}
+/** A booked result on the air: a winner, clean or dirty (D166). */
+const settlesOnAir = (m: MatchBooking) => m.finish === 'clean' || m.finish === 'dirty';
 /**
- * The week's broadcast (D166, D172): the bout and the interview the station airs from the loop card, taped at its first
- * night. The booker's pick is ready; the owner can change either.
+ * The audience a pick could draw (the Channel 6 review), counted the way the station counts it (D166): the bout's stars
+ * from the booker's forecast and a booked result, the talk, faces known in its home town, and last week's repeats.
+ * A bout without a forecast gives none.
  */
-function broadcastPanel(d: Extract<Decision, { kind: 'broadcast' }>): HTMLElement {
+function audienceOutlook(d: BroadcastDecision, pick: BroadcastPick): { low: number; high: number } | null {
+  const tv = d.tv, wk = game!.world.week + 1;
+  const m = pick.matchId === null ? undefined : d.card.matches.find((x) => x.id === pick.matchId);
+  const home = stationHome(tv.station);
+  const faces = [...(m ? m.wrestlers : []), ...(pick.interview ? [pick.interview] : [])];
+  const familiar = faces.length && home ? faces.reduce((a, id) => a + (tv.recognition[id]?.[home] ?? 0), 0) / faces.length : 0;
+  const last = tv.episodes.at(-1), lastWeek = last?.week === wk - 1;
+  const rerunPair = !!(m && lastWeek && last!.bout && samePairs(m.wrestlers, last!.bout.wrestlers));
+  const rerunVoice = !!(pick.interview && lastWeek && last!.interview?.wrestlerId === pick.interview);
+  const fixed = AUDIENCE.base + (pick.interview ? AUDIENCE.talk * (d.talk[pick.interview] ?? 0) : 0) + AUDIENCE.familiar * familiar
+    - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0);
+  if (!m) return { low: fixed, high: fixed };
+  const st = loopBoutStars(m);
+  if (!st) return null;
+  const won = settlesOnAir(m) ? AUDIENCE.decisive : 0;
+  return { low: fixed + AUDIENCE.perStar * st.low + won, high: fixed + AUDIENCE.perStar * st.high + won };
+}
+/** The outlook in words (Hard) or as a range (Easy, Normal), against the station's bar. */
+function outlookText(o: { low: number; high: number } | null): string | null {
+  if (!o) return null;
+  if (blind()) {
+    const mid = (o.low + o.high) / 2;
+    return mid >= RENEW_BAR + 1.5 ? 'Likely a strong audience' : mid >= RENEW_BAR - 1.5 ? 'Likely about what the station wants' : mid >= RENEW_BAR - 5 ? 'Likely under what the station wants' : 'Likely a small audience';
+  }
+  const a = o.low.toFixed(1), b = o.high.toFixed(1);
+  return a === b ? `Audience about ${a}` : `Audience about ${a}–${b}`;
+}
+/** Where the broadcast stands in the station's calendar (the Channel 6 review): the pilot's auditions, then its judged six. */
+function tvPhase(tv: Television, wk: number): { label: string; note: string | null; judged: boolean } {
+  const range = (a: number, b: number) => `weeks ${wkNo(a)}–${wkNo(b)}`;
+  if (tv.status === 'pilot') {
+    const first = tv.decide - JUDGED_EPISODES + 1;
+    if (wk < first) return { label: 'Early pilot · Pilot auditions', judged: false, note: `Renewal is decided by ${range(first, tv.decide)}: the station judges those ${countWord(JUDGED_EPISODES)} episodes' average audience. These try out who draws and make your wrestlers known before then.` };
+    return { label: `Renewal window · Episode ${wk - first + 1} of ${JUDGED_EPISODES}`, judged: true, note: null };
+  }
+  if (tv.status === 'renewed' && tv.rolling) {
+    const first = tv.until - JUDGED_EPISODES + 1;
+    if (wk >= first) return { label: `Renewal window · Episode ${wk - first + 1} of ${JUDGED_EPISODES}`, judged: true, note: null };
+    return { label: 'Renewed season', judged: false, note: `The next season is decided by ${range(first, tv.until)}.` };
+  }
+  return { label: `Renewed · on the air to week ${wkNo(tv.until)}`, judged: false, note: null };
+}
+/** What tonight's episode needs, in the judged six (the Channel 6 review): the average still wanted for the six to reach the bar. */
+function tonightNeeds(tv: Television, wk: number): string | null {
+  const n = judgedNeed(tv, wk);
+  if (!n || n.need === null || wk < n.first) return null;
+  const need = Math.max(0, n.need), bar = score2(RENEW_BAR);
+  const so = n.kept.length ? `The judged episodes so far average ${score2(n.kept.reduce((a, e) => a + e.audience, 0) / n.kept.length)}. ` : '';
+  const what = n.left >= JUDGED_EPISODES ? `Tonight opens the judged six: they need to average ${bar}.`
+    : n.left === 1 ? `Tonight, the last of them, needs ${score2(need)} for the six to reach ${bar}`
+    : `Tonight and the ${countWord(n.left - 1)} after it need to average ${score2(need)} for the six to reach ${bar}`;
+  const verdict = n.left >= JUDGED_EPISODES ? '' : need > n.most ? ': out of reach.' : need <= AUDIENCE.base ? ': it would take a collapse to miss.' : '.';
+  return `${so}${what}${verdict}`;
+}
+/**
+ * The September big show from the desk (the Channel 6 review), in the two weeks before it and its own: when it is, who
+ * likely headlines, and which broadcasts reach its gate (a gate counts the two weeks of television before it).
+ */
+function septemberShow(tv: Television, wk: number): { gap: number; when: string; feuds: Array<{ a: string; b: string }> } | null {
+  const B = CHANNEL_SIX.endWeek, gap = B - wk;
+  if (!tvRun() || tv.status !== 'renewed' || gap < 0 || gap > AFTERGLOW.length) return null;
+  const night = weekNights(calendarWeek(B)).find((x) => x.card === 'big');
+  if (!night) return null;
+  const when = `${nightLabel(B, night.day)} in ${game!.world.towns[night.townIndex]?.name ?? ''}`;
+  // The likely headliners: the two hottest running feuds by the booker's heat estimate.
+  const heat = game!.forecast?.week === wk ? game!.forecast.value.heat ?? {} : {};
+  const roster = new Set(game!.world.promotion?.roster ?? []);
+  const feuds = game!.world.relationships.filter((r) => r.program && roster.has(r.a) && roster.has(r.b))
+    .map((r) => ({ a: r.a, b: r.b, h: heat[pairKeyOf(r.a, r.b)] ?? -1 })).sort((x, y) => y.h - x.h || (x.a < y.a ? -1 : 1)).slice(0, 2);
+  return { gap, when, feuds };
+}
+function septemberLeadUp(tv: Television, wk: number): HTMLElement | null {
+  const sh = septemberShow(tv, wk);
+  if (!sh) return null;
+  const { gap, when, feuds } = sh;
+  const reach = gap === 0 ? `Its gate counts the last two weeks' broadcasts, not tonight's: tonight's episode reaches no paid date before the season ends.`
+    : `Its gate counts the two weeks of broadcasts before it: tonight's reaches it ${gap === 1 ? 'at full strength' : `at ${Math.round(AFTERGLOW[1]! * 100)}% (next week's at full)`}.`;
+  return h('div', { class: 'bc-stakes', id: 'broadcast-september' },
+    h('p', {}, h('b', {}, `September's big show: ${when}. `), reach),
+    gap > 0 && feuds.length ? h('p', {}, `Likely headliners: ${feuds.map((f) => `${nameOf(f.a)} vs ${nameOf(f.b)}`).join(' or ')}. To sell them on the air, let one of them talk or air them without a result; a clean result between them now settles it in the station's towns before the show.`) : null);
+}
+
+/**
+ * The week's broadcast (D166, D172; the Channel 6 review): where the pilot stands and what tonight needs, then a
+ * shortlist (the booker's pick, an alternative for a different reason, and an interview only), each with its finish,
+ * the audience it could draw and what it helps; every bout and speaker stay a fold away.
+ */
+function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const tv = d.tv, wk = game!.world.week + 1, ms = d.card.matches, n = ms.length;
   const pick = draftFor<BroadcastPick>(d.key, () => d.proposal);
   const night = weekNights(calendarWeek(wk)).find((x) => x.card === 'loop');
@@ -7669,32 +7774,84 @@ function broadcastPanel(d: Extract<Decision, { kind: 'broadcast' }>): HTMLElemen
   const mineNow = pick.matchId !== d.proposal.matchId || pick.interview !== d.proposal.interview;
   const air = () => answer((a) => ({ ...a, broadcast: pick }));
   const easy = level() === 'easy';
+  const phase = tvPhase(tv, wk), needs = phase.judged ? tonightNeeds(tv, wk) : null;
+  const slotWord = (m: MatchBooking) => { const sl = positionLabel(ms.indexOf(m), n); return sl === 'main' ? 'main event' : sl === 'semi' ? 'semi-main' : sl === 'opener' ? 'opener' : `${sl} bout`; };
+  const net = tv.production - tv.pilotFee;
+  const offAir = tv.status === 'pilot' ? `Keeps every finish off TV · ${dollars(net)} net pilot cost` : 'Keeps every finish off TV';
+  // The next big show the station's towns can see in the next two weeks: a paid date a tease builds toward.
+  const ahead = [1, 2].map((k) => wk + k).find((w) => calendarWeek(w).isBigShowWeek);
+  const bigNight = ahead ? weekNights(calendarWeek(ahead)).find((x) => x.card === 'big') : undefined;
+  const bigTown = bigNight ? game!.world.towns[bigNight.townIndex] : undefined;
+  const paidAhead = ahead && bigNight && bigTown && (tv.station.reach[bigTown.id] ?? 0) > 0 ? `${nightLabel(ahead, bigNight.day)} in ${bigTown.name}` : null;
+  const sept = septemberShow(tv, wk);
+  const headliner = (m: MatchBooking) => !!sept && sept.gap > 0 && sept.feuds.some((f) => samePairs([f.a, f.b], m.wrestlers));
+  const helps = (p: BroadcastPick): string => {
+    const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
+    const parts: string[] = [];
+    if (!m) parts.push(offAir);
+    else if (settlesOnAir(m) && headliner(m)) parts.push(`Settles a likely headliner of September's big show before it: the station's towns pay less to see ${nameOf(m.wrestlers[0])} and ${nameOf(m.wrestlers[1])} again`);
+    else if (settlesOnAir(m)) parts.push(`Makes ${nameOf(m.plannedWinner)} known; settles ${nameOf(m.wrestlers[0])} and ${nameOf(m.wrestlers[1])} in the station's towns for two weeks`);
+    else parts.push(`Builds ${nameOf(m.wrestlers[0])} and ${nameOf(m.wrestlers[1])} toward ${paidAhead ? `${paidAhead}, if they meet there` : 'their rematch in the station\'s towns'}`);
+    if (p.interview) parts.push(`sells ${nameOf(p.interview)}'s bouts there`);
+    return parts.join(' · ');
+  };
+  // The shortlist: his pick, one bout for the other reason (a result where his builds, a tease where his settles), and an
+  // interview only. A bout keeps his speaker.
+  const mid = (m: MatchBooking) => { const st = loopBoutStars(m); return st ? st.low + st.high : 0; };
+  const others = ms.filter((m) => m.id !== d.proposal.matchId);
+  const best = (xs: MatchBooking[]) => [...xs].sort((x, y) => mid(y) - mid(x) || ms.indexOf(y) - ms.indexOf(x))[0];
+  const result = best(others.filter(settlesOnAir)), tease = best(others.filter((m) => !settlesOnAir(m)));
+  const alt = pm && settlesOnAir(pm) ? tease ?? result : result ?? tease;
+  const titleOf = (m: MatchBooking | undefined, same: boolean) => !m ? 'Interview only' : settlesOnAir(m) ? (same ? `Air the ${slotWord(m)} instead` : 'Give the station a result') : `Tease ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`;
+  const options: Array<{ key: string; pick: BroadcastPick; title: string; booker: boolean }> = [{ key: 'booker', pick: d.proposal, title: titleOf(pm, false), booker: true }];
+  if (alt) options.push({ key: 'alt', pick: { matchId: alt.id, interview: d.proposal.interview }, title: titleOf(alt, !!pm && settlesOnAir(pm) === settlesOnAir(alt)), booker: false });
+  if (d.proposal.matchId !== null) options.push({ key: 'talk', pick: { matchId: null, interview: d.proposal.interview }, title: 'Interview only', booker: false });
+  const inList = options.some((o) => o.pick.matchId === pick.matchId && o.pick.interview === pick.interview);
+  const line = (p: BroadcastPick) => {
+    const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
+    return [m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout', p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
+  };
   return h('div', { class: 'stack', id: 'broadcast' },
     h('p', { class: 'lead' }, `${tv.station.name} tapes ${night ? dayName(nightDate(wk, night.day)) : 'the loop card\'s first night'}${town ? ` in ${town}` : ''} for ${what}: one bout and one interview from the loop card.`),
-    h('p', { class: 'note', id: 'station-line' }, stationLine(tv)),
+    h('div', { class: 'bc-phase', id: 'broadcast-phase' }, h('b', { class: 'label' }, phase.label), phase.note ? h('p', { class: 'note' }, phase.note) : null,
+      needs ? h('p', { id: 'broadcast-need' }, needs) : null),
+    septemberLeadUp(tv, wk),
+    tv.episodes.length ? h('p', { class: 'note', id: 'station-line' }, needs ? `Last week's audience ${tv.episodes.at(-1)!.audience.toFixed(1)}.` : stationLine(tv)) : null,
     h('div', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes' },
       h('p', {}, `The station reaches ${reached.join(', ')}. A good episode draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
-    h('fieldset', { class: 'stack', id: 'broadcast-bout' }, h('legend', { class: 'label' }, 'The bout'),
-      ms.map((m, i) => {
-        const slot = positionLabel(i, n), on = pick.matchId === m.id;
-        return h('label', { class: 'bc-row', for: `bc-bout-${m.id}` },
-          h('input', { type: 'radio', name: 'bc-bout', id: `bc-bout-${m.id}`, checked: on, onchange: () => set({ matchId: m.id }) }),
-          h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
-            h('span', { class: 'bc-meta' }, ` · ${slot === 'main' ? 'main event' : slot === 'semi' ? 'semi-main' : slot === 'opener' ? 'opener' : `${slot} bout`} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`),
-            m.id === d.proposal.matchId ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null),
-            h('span', { class: 'bc-effect' }, airedFinish(m.finish))));
-      }),
-      h('label', { class: 'bc-row', for: 'bc-bout-none' },
-        h('input', { type: 'radio', name: 'bc-bout', id: 'bc-bout-none', checked: pick.matchId === null, onchange: () => set({ matchId: null }) }),
-        h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, 'No bout')), h('span', { class: 'bc-effect' }, 'An interview-only episode: it spends nothing, but draws a smaller audience.')))),
-    h('fieldset', { class: 'stack bc-voice', id: 'broadcast-voice' }, h('legend', { class: 'label' }, 'The interview'),
-      h('label', { for: 'bc-voice' }, 'Who talks ',
-        h('select', { id: 'bc-voice', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; set({ interview: v || null }); } },
-          voices.map((id) => h('option', { value: id, selected: pick.interview === id }, `${nameOf(id)}, ${talkWords(d.talk[id]!)}${id === d.proposal.interview ? ' (the booker\'s pick)' : ''}`)),
-          h('option', { value: '', selected: pick.interview === null }, 'No interview'))),
-      h('p', { class: 'note' }, 'A good talker draws an audience and makes the feud known; the same voice week after week draws less.')),
+    h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
+      options.map((o) => {
+        const on = pick.matchId === o.pick.matchId && pick.interview === o.pick.interview, out = outlookText(audienceOutlook(d, o.pick));
+        return h('button', { class: `choice bc-option${o.booker ? ' suggested' : ''}`, id: `bc-option-${o.key}`, 'aria-pressed': String(on), onclick: () => setDraft(d.key, { ...o.pick }) },
+          h('b', {}, o.title), o.booker ? h('span', { class: 'badge' }, 'Booker\'s pick') : h('span', {}),
+          h('span', { class: 'note bc-o-what' }, line(o.pick)),
+          out ? h('span', { class: 'bc-o-outlook num' }, out) : null,
+          h('span', { class: `note bc-o-helps${((m) => m && settlesOnAir(m) && headliner(m))(ms.find((x) => x.id === o.pick.matchId)) ? ' bc-o-warn' : ''}` }, helps(o.pick)));
+      })),
+    h('details', { class: 'bc-more', id: 'broadcast-more', open: !inList || broadcastMoreWeek === wk, ontoggle: (e: Event) => { broadcastMoreWeek = (e.target as HTMLDetailsElement).open ? wk : 0; } },
+      h('summary', {}, 'Choose another bout or speaker'),
+      h('fieldset', { class: 'stack', id: 'broadcast-bout' }, h('legend', { class: 'label' }, 'The bout'),
+        ms.map((m) => {
+          const on = pick.matchId === m.id;
+          return h('label', { class: 'bc-row', for: `bc-bout-${m.id}` },
+            h('input', { type: 'radio', name: 'bc-bout', id: `bc-bout-${m.id}`, checked: on, onchange: () => set({ matchId: m.id }) }),
+            h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`),
+              h('span', { class: 'bc-meta' }, ` · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}`),
+              m.id === d.proposal.matchId ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null),
+              h('span', { class: 'bc-effect' }, airedFinish(m.finish))));
+        }),
+        h('label', { class: 'bc-row', for: 'bc-bout-none' },
+          h('input', { type: 'radio', name: 'bc-bout', id: 'bc-bout-none', checked: pick.matchId === null, onchange: () => set({ matchId: null }) }),
+          h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, 'Interview only')), h('span', { class: 'bc-effect' }, `${offAir}, but draws a smaller audience.`)))),
+      h('fieldset', { class: 'stack bc-voice', id: 'broadcast-voice' }, h('legend', { class: 'label' }, 'The interview'),
+        h('label', { for: 'bc-voice' }, 'Who talks ',
+          h('select', { id: 'bc-voice', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; set({ interview: v || null }); } },
+            voices.map((id) => h('option', { value: id, selected: pick.interview === id }, `${nameOf(id)}, ${talkWords(d.talk[id]!)}${id === d.proposal.interview ? ' (the booker\'s pick)' : ''}`)),
+            h('option', { value: '', selected: pick.interview === null }, 'No interview'))),
+        h('p', { class: 'note' }, 'A good talker draws an audience and makes the feud known; the same voice week after week draws less.')),
+      !inList ? h('p', { class: 'bc-o-outlook num', id: 'broadcast-outlook' }, outlookText(audienceOutlook(d, pick)) ?? '') : null),
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'broadcast-air', onclick: air }, ic('tv', 15), mineNow ? 'Air your pick' : 'Air the booker\'s pick'),
       mineNow ? h('button', { class: 'ghost', id: 'broadcast-reset', onclick: () => setDraft(d.key, d.proposal) }, 'Back to the booker\'s pick') : null));

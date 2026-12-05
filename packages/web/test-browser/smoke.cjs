@@ -5925,7 +5925,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#broadcast', { timeout: 60000 });
     const desk = await page.evaluate(() => ({ title: document.querySelector('#desk-title')?.textContent ?? '', lead: document.querySelector('#broadcast .lead')?.textContent ?? '',
       bouts: document.querySelectorAll('#broadcast-bout input[type=radio]').length, voices: document.querySelectorAll('#bc-voice option').length, booker: document.querySelector('#broadcast-air')?.textContent ?? '',
-      step: [...document.querySelectorAll('.steps li')].map((l) => l.textContent).join(' › '), advice: document.querySelector('#broadcast .advice')?.textContent ?? '' }));
+      step: [...document.querySelectorAll('.steps li')].map((l) => l.textContent).join(' › '), advice: document.querySelector('#broadcast .advice')?.textContent ?? '',
+      // The Channel 6 review: the pilot's phase, and a shortlist with what each airs, the audience it could draw and what it helps.
+      phase: document.querySelector('#broadcast-phase')?.textContent ?? '',
+      options: [...document.querySelectorAll('#broadcast-options .bc-option')].map((b) => ({ title: b.querySelector('b')?.textContent ?? '', booker: !!b.querySelector('.badge'), on: b.getAttribute('aria-pressed'), out: b.querySelector('.bc-o-outlook')?.textContent ?? '', helps: b.querySelector('.bc-o-helps')?.textContent ?? '' })),
+      folded: !document.querySelector('#broadcast-more')?.open }));
+    await page.click('#broadcast-more summary');
     await page.click('#bc-bout-none');
     const voice = await page.$$eval('#bc-voice option', (os) => os.at(-2).value);
     await page.selectOption('#bc-voice', voice);
@@ -6009,6 +6014,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /letter is in the Inbox/.test(stop1) && /offers a weekly pilot/.test(letter) && /pilot starts in week 14/.test(station)
       && /tapes its first episode this week/.test(stop2) && prio === 'tv'
       && desk.title === 'Channel 6\'s broadcast' && /tapes .+ for pilot episode 1/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
+      && /^Early pilot · Pilot auditionsRenewal is decided by weeks 21–26/.test(desk.phase) && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
+      && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && new Set(desk.options.map((o) => o.title)).size === 3
+      && desk.options[2].title === 'Interview only' && /^Keeps every finish off TV · \$200 net pilot cost/.test(desk.options[2].helps)
       && /Air your pick/.test(mine) && /no bout/.test(receipt) && /Channel 6/.test(receipt) && /no bout/.test(rundown) && /Audience/.test(rundown) && !/booker's pick/.test(rundown)
       && /1 episode/.test(books.money) && books.rows === 2
       && stops.some((s) => /letter is in the Inbox/.test(s))
