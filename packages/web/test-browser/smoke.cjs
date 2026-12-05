@@ -75,7 +75,7 @@ async function fresh(browser, init, opts = {}) {
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a
   // newcomer. Set after the first load, then reloaded, so no init script touches storage at document start.
   if (!opts.newcomer) {
-    const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); return true; } catch { return false; } });
+    const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); return true; } catch { return false; } });
     if (set && !opts.opening) await page.reload();
   }
   // Checks built on a territory as opening 2 left it (territory 24's long feud to the Classic) start a new Road run there
@@ -3593,7 +3593,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = shimResults(await ctx.newPage());
     await page.goto(PAGE);
-    await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); });
+    await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); });
     await page.reload();
     await toCards(page);
     await runCards(page);
@@ -4295,7 +4295,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const page = shimResults(await ctx.newPage());
       const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
       await page.goto(PAGE);
-      await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); } catch { /* no storage */ } });
+      await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); } catch { /* no storage */ } });
       await page.reload();
       await newRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4556,6 +4556,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     await page.click('#fp-calls .open-bout');
     const landed = await page.evaluate(() => { const row = document.querySelector('tr.flash'); return !!row && !!row.closest('details[open]') && row.getBoundingClientRect().top < window.innerHeight; });
+    // Under the bout Open bout lands on, one compact line sets the critic against the booker's one-night estimate.
+    const estimate = await page.evaluate(() => document.querySelector('tr.flash .bout-estimate')?.textContent ?? '');
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-loop');
@@ -4583,10 +4585,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent.trim()), tops: [...e.querySelectorAll('.ft-cell')].map((k) => Math.round(k.getBoundingClientRect().right)) })));
     await b.ctx.close();
     const sameRows = fin.length === 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
-    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+\. The critic gave it [\d.]+★, the average of \w+ nights\. The booker's pre-show range, allowing for how a critic's stars vary, was [\d.–]+★( \(his best guess [\d.]+★\))?: (within|under|over) it\./.test(first.text) && first.before && first.lists === 1 && landed
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+ on all \w+ nights\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the \w+-night average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
+      && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
-      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, pay, refusal, fin })})`);
+      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, estimate, pay, refusal, fin })})`);
   }
   // 77. Decision flow, pass 2 (D159), Road on Normal: the Office opens on one line, the most urgent thing first, and on a
   // big week it's Saturday's main event with a way into it at the Cards; the bar says Review before running and Run now;
@@ -5452,6 +5455,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && desk.pick === "Booker's pick" && desk.tableHead.join('|') === 'Finish|Heat|Star Power|Crowd'
       && /^This pair's ideal length is about \d+ minutes; they tire after about \d+\./.test(desk.length),
       `the bout has one header, pitches titled by the decision, the finishes as one table, and the ideal length apart from the pitch (${JSON.stringify(desk)})`);
+    // Ranges are explained once, where the forecast first books a bout (the recap review): a player who hasn't seen it
+    // gets the note under the forecast, Got it puts it away for good.
+    await page.evaluate(() => localStorage.removeItem('payoff-seen-range'));
+    await page.click('#idea-0');
+    const explain = await page.waitForSelector('#range-explain', { timeout: 5000 }).then((e) => e.textContent()).catch(() => '');
+    await page.click('#range-got-it').catch(() => {});
+    await page.click('#idea-1');
+    const gone = !(await page.$('#range-explain')) && await page.evaluate(() => localStorage.getItem('payoff-seen-range') === '1');
+    check(/^Ranges: .*range, not a number/.test(explain) && gone && errors.length === 0, `ranges are explained once beside the forecast and put away with Got it (${JSON.stringify({ explain, gone })})`);
     await ctx.close();
   }
 

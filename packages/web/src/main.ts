@@ -118,7 +118,7 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
   { id: 'hard', title: 'Hard · gut feel', description: 'No projections: letter grades, the booker\'s word and the results. You judge the rest.' },
 ];
 /** The New Game choices, kept for the session: Back and a failed takeover keep them (D120). */
-const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff';
+const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff', RANGE_KEY = 'payoff-seen-range';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
 const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string> } = { scenarioId: ROAD.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set() };
@@ -1372,8 +1372,12 @@ function boutOutcome(rep: WeekReport, id: string, nm: (id: string) => string = n
   const sameBout = !!fc && (!fc.pair || [nm(fc.pair[0]), nm(fc.pair[1])].sort().join('|') === [m1.a, m1.b].sort().join('|'));
   const avg = crit.length ? q4(crit.reduce((x, y) => x + y, 0) / crit.length) : 0;
   const cr = fc && sameBout && !blind() && crit.length ? criticRange(fc, crit.length) : null;
-  const expected = !cr ? '' : `. The booker's pre-show range, allowing for how a critic's stars vary, was ${cr.low === cr.high ? `about ${starText(cr.low)}` : `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`}${level() === 'easy' ? ` (his best guess ${starText(q4(fc!.mid))})` : ''}: ${avg < cr.low ? 'under it' : avg > cr.high ? 'over it' : 'within it'}`;
-  const stars = crit.length ? `. The critic gave it ${starText(avg)}${crit.length > 1 ? `, the average of ${words[crit.length] ?? crit.length} nights` : ''}${expected}` : '';
+  // The recap gives the critic's stars, and the booker's estimate only when the result fell outside it (the owner's
+  // review of the paper): a range already says a rating is uncertain, and an in-range result needs no comment. A bout
+  // over several nights is set against the estimate for their average, and says so.
+  const off = !cr ? null : avg < cr.low ? 'below' : avg > cr.high ? 'above' : null;
+  const est = cr ? (cr.low === cr.high ? `about ${starText(cr.low)}` : `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`) : '';
+  const stars = crit.length ? `. Critic ${starText(avg)}${crit.length > 1 ? ' average' : ''}${off ? ` · ${off === 'below' ? 'Below' : 'Above'} the booker's ${est} estimate${crit.length > 1 ? ` for the ${words[crit.length] ?? crit.length}-night average` : ''}` : ''}` : '';
   const m0 = ms[0]!;
   const all = ms.length > 1 ? ` on all ${words[ms.length] ?? ms.length} nights` : '';
   if (by.size === 1) {
@@ -6516,6 +6520,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),
+        // Said once, where a forecast is first used to book (the owner's review of the paper), not under every result.
+        blind() || flag(RANGE_KEY) ? null : h('p', { class: 'note glossary', id: 'range-explain' }, h('b', {}, 'Ranges: '),
+          'the booker gives a range, not a number, because a match can go better or worse than he reads it. The paper sets the critic\'s stars against it, a little wider, since one critic on one night can be off by half a star. ',
+          h('button', { class: 'link', id: 'range-got-it', onclick: () => { setFlag(RANGE_KEY); refreshBout(); } }, 'Got it')),
         h('p', { class: 'note', id: 'forecast-length' }, `This pair's ideal length is about ${f.recommended} minutes; they tire after about ${Math.floor(f.stamina)}.`,
           pitchLength(minutes, f.recommended)),
         advice ? h('p', { class: 'warn-line', id: 'length-advice' }, advice) : null,
@@ -7790,6 +7798,18 @@ function criticRange(f: { low: number; high: number }, nights: number): { low: n
   const w = (1.2816 * 0.35) / Math.sqrt(Math.max(1, nights));
   return { low: q4(Math.max(0, f.low - w)), high: q4(Math.min(5, f.high + w)) };
 }
+/**
+ * Under a bout the owner's calls point to (Open bout lands on its row): the booker's estimate for one night on the
+ * critic's scale, beside the critic's own stars in the next column, with his best guess on Easy.
+ */
+function estimateLine(r: WeekReport, m: WeekReport['nights'][number]['matches'][number]): HTMLElement | null {
+  if (!m.id || blind() || m.critic === null || !r.decisions?.some((x) => x.bout === m.id)) return null;
+  const fc = r.forecast?.bouts?.[m.id];
+  if (!fc || (fc.pair && [nameOf(fc.pair[0]), nameOf(fc.pair[1])].sort().join('|') !== [m.a, m.b].sort().join('|'))) return null;
+  const cr = criticRange(fc, 1);
+  const est = cr.low === cr.high ? `about ${starText(cr.low)}` : `${starText(cr.low).replace('★', '')}–${starText(cr.high)}`;
+  return h('div', { class: 'note bout-estimate num' }, `Critic ${starText(m.critic)} · booker's estimate ${est}${r.nights.filter((n) => n.matches.some((x) => x.id === m.id)).length > 1 ? ' for one night' : ''}${level() === 'easy' ? ` · best guess ${starText(q4(fc.mid))}` : ''}`);
+}
 /** The main reason a pairing landed where it did against the booker's read, as far as the owner can tell (D125 E5, I126). */
 function boutReason(b: BoutWeek, f: { low: number; high: number; recommended: number } | undefined, avg: number): string | null {
   if (b.broken.length) return `${b.broken.length === 1 ? `${DAY_NAMES[b.broken[0]!] ?? b.broken[0]}'s finish` : `The finish on ${daysText(b.broken, b.days.length)}`} broke down, which caps a match at 2★.`;
@@ -8143,7 +8163,8 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
             h('td', { class: 'note' }, SLOTS[m.slot] ?? m.slot),
             h('td', { class: 'res' }, m.winner ? [whoByName(m.winner), h('span', { class: 'note' }, ' over '), whoByName(m.winner === m.a ? m.b : m.a)] : [whoByName(m.a), h('span', { class: 'note' }, ' vs '), whoByName(m.b)],
               m.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null, m.broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null,
-              m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, 'Ran long: this pair tired before the end, and the match paid for the extra minutes.') : null),
+              m.tiredAfter !== undefined ? h('div', { class: 'note warn ran-long' }, 'Ran long: this pair tired before the end, and the match paid for the extra minutes.') : null,
+              estimateLine(r, m)),
             h('td', { class: 'note' }, FINISH_WORDS[m.finish] ?? m.finish),
             h('td', { class: 'r' }, m.minutes),
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
