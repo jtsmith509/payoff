@@ -46,7 +46,7 @@ import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, ti
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { attractionDone, attractionOpen, attractionWorked } from './attraction';
-import { bookerBroadcast, broadcastProblems, freezeTv, makeEpisode, nextRecognition, OFFER, offerDue, offerFor, onAir, pilotEpisodes, RENEW_BAR, SEASON_WEEKS, seasonEpisodes, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
+import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextRecognition, OFFER, offerDue, offerFor, onAir, pilotEpisodes, RENEW_BAR, SEASON_WEEKS, seasonEpisodes, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
 export const HISTORY_WEEKS = 8;
@@ -854,12 +854,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
   let broadcast: { pick: BroadcastPick; pickedBy: 'owner' | 'booker' } | null = null;
   if (tv0 && onAir(tv0, cal.week)) {
-    const chosen = hooks.chooseBroadcast?.({ constants: c, calendar: cal, card: cards.loop, frozen, tv: tv0 }) ?? null;
+    // Once renewed, the booker keeps the next big show's likely headliners off a result on the air (I234).
+    const protect = protectedOnAir(tv0, cal.week, world.towns[0]?.id, pairs);
+    const chosen = hooks.chooseBroadcast?.({ constants: c, calendar: cal, card: cards.loop, frozen, tv: tv0, protect }) ?? null;
     if (chosen) {
       const problems = broadcastProblems(chosen, cards.loop);
       if (problems.length) throw new DecisionRejected('owner', 'broadcast', `tick: the station can't feature that: ${problems[0]}`);
     }
-    broadcast = chosen ? { pick: chosen, pickedBy: 'owner' } : { pick: bookerBroadcast(cards.loop, frozen), pickedBy: 'booker' };
+    broadcast = chosen ? { pick: chosen, pickedBy: 'owner' } : { pick: bookerBroadcast(cards.loop, frozen, protect), pickedBy: 'booker' };
   }
   let tapedAt: { day: Weekday; townId: string } | null = null;
   let taped: { wrestlers: readonly [string, string]; outcome: MatchOutcome } | null = null;

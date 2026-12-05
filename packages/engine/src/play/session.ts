@@ -107,13 +107,13 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       return answers.cards;
     },
     chooseBroadcast: (input) => {
-      const proposal = base.chooseBroadcast?.(input) ?? bookerBroadcast(input.card, input.frozen);
+      const proposal = base.chooseBroadcast?.(input) ?? bookerBroadcast(input.card, input.frozen, input.protect);
       if (!answers.broadcast) {
         const talk = Object.fromEntries([...new Set(input.card.matches.flatMap((m) => [...m.wrestlers]))].map((id) => [id, talkOf(input.frozen, id)]));
         throw new NeedDecision({ kind: 'broadcast', key: 'broadcast', card: input.card, tv: input.tv, proposal, talk });
       }
       // The booker's own pick, kept, airs as his (the episode records who chose it).
-      const own = answers.broadcast, his = bookerBroadcast(input.card, input.frozen);
+      const own = answers.broadcast, his = bookerBroadcast(input.card, input.frozen, input.protect);
       return own.matchId === his.matchId && own.interview === his.interview && !base.chooseBroadcast ? null : own;
     },
     refusalResponse: (input) => {

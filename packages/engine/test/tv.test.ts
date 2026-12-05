@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   AFTERGLOW, BUILD, SPEND_DIRTY, DEFAULT_HOOKS, DecisionRejected, ENGINE_VERSION, FADE, RECOGNITION_APPEAL, RENEW_BAR, RULESET_VERSION, SELL, SPEND, STANDARD_SCENARIO,
-  CHANNEL_SIX, bookerBroadcast, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
+  CHANNEL_SIX, bookerBroadcast, bookerViewOf, calendarWeek, protectedOnAir, channelSix, generateWorld, judgeChannelSix, startChannelSix, stepWeek, type WeekAnswers, nextRecognition, onAir, openTelevision, stationScore, tick, tvAppealMult, worldHash,
   type Episode, type FrozenTv, type SimHooks, type Television, type World,
 } from '../src/index';
 import { cents } from '../src/core/money';
@@ -238,5 +238,44 @@ describe('Wrestling on Channel 6\'s verdict (D172)', () => {
     expect(v.goals[1]!.met).toBe(end.world.promotion!.cash > start.scenario.startCash);
     expect(v.goals[2]!.met).toBe(gate >= CHANNEL_SIX.houseGate);
     expect(v.won).toBe(v.goals.every((g) => g.met));
+  });
+});
+
+describe('the booker\'s pick before a big show (I234)', () => {
+  const sameP = (x: readonly [string, string], y: readonly [string, string]) => (x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]);
+  /** Channel 6 by the booker to September's big show: each episode with the pairs he protected that week. */
+  const season = (seed: number) => {
+    let world = startChannelSix(id(seed), c, { economy: { version: 1 } }).world;
+    const weeks: Array<{ week: number; status: Television['status']; protect: Array<readonly [string, string]>; e: Episode | undefined }> = [];
+    while (world.week < CHANNEL_SIX.endWeek) {
+      const wk = world.week + 1, tv = world.tv!;
+      const protect = protectedOnAir(tv, wk, world.towns[0]!.id, bookerViewOf(world, c)!.pairs);
+      world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+      weeks.push({ week: wk, status: tv.status, protect, e: world.tv!.episodes.find((x) => x.week === wk) });
+    }
+    return weeks;
+  };
+
+  it('protects nobody during the pilot, and once renewed only in the two weeks before a big show', () => {
+    const weeks = season(2);
+    for (const w of weeks) {
+      if (w.status !== 'renewed') expect(w.protect).toEqual([]);
+      const reaches = [1, 2].some((k) => calendarWeek(w.week + k).isBigShowWeek);
+      if (!reaches) expect(w.protect).toEqual([]);
+    }
+  });
+
+  it('never settles a protected pair on the air with a result', () => {
+    let protectedWeeks = 0;
+    for (const seed of [2, 3, 5, 8]) {
+      for (const w of season(seed)) {
+        if (!w.protect.length || !w.e) continue;
+        protectedWeeks++;
+        expect(w.protect).toHaveLength(2);
+        const b = w.e.bout;
+        expect(!!b && b.decisive && w.protect.some((p) => sameP(p, b.wrestlers))).toBe(false);
+      }
+    }
+    expect(protectedWeeks).toBeGreaterThan(0);
   });
 });

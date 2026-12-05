@@ -28,6 +28,7 @@ import type { Cents } from '../core/money';
 import type { Card, FinishType, MatchOutcome } from '../model/types';
 import type { FrozenWeek } from './hooks';
 import { pairKey } from '../rel/relationships';
+import { calendarWeek } from './calendar';
 
 /** The station's terms and footprint (reusable: the scenario's dates are its own). */
 export interface Station {
@@ -222,20 +223,48 @@ export function talkOf(frozen: FrozenWeek, id: string): number {
   return Math.min(1, Math.max(0, (0.7 * x.grades.storytelling.value + 0.3 * x.charisma) / 100));
 }
 
+/** A pair as the booker's view holds it: his estimate of its heat, and its running program (null when there's none). */
+export interface HeadlinerPair { readonly a: string; readonly b: string; readonly estHeat: number; readonly program: unknown }
+
+/**
+ * The likely headliners of the next big show (I228, I234): the two hottest running feuds by the booker's estimate of
+ * their heat. The desk names them and the booker keeps them off a result on the air.
+ */
+export function likelyHeadliners(pairs: ReadonlyMap<string, HeadlinerPair>): Array<readonly [string, string]> {
+  return [...pairs.values()].filter((p) => p.program)
+    .sort((x, y) => y.estHeat - x.estHeat || (x.a < y.a ? -1 : x.a > y.a ? 1 : x.b < y.b ? -1 : x.b > y.b ? 1 : 0))
+    .slice(0, 2).map((p) => [p.a, p.b] as const);
+}
+
+/**
+ * The pairs the booker won't settle on the air this week (I234): once the station has renewed, the likely headliners of
+ * the next big show while this week's episode still reaches its gate (the two weeks of AFTERGLOW before it, in a town
+ * the station reaches). Empty during the pilot, when the station's audience comes first.
+ */
+export function protectedOnAir(tv: Television, week: number, bigTownId: string | undefined, pairs: ReadonlyMap<string, HeadlinerPair>): Array<readonly [string, string]> {
+  if (tv.status !== 'renewed' || reachOf(tv.station.reach, bigTownId) <= 0) return [];
+  const reaches = AFTERGLOW.some((_, k) => calendarWeek(week + k + 1).isBigShowWeek);
+  return reaches ? likelyHeadliners(pairs) : [];
+}
+
 /**
  * The booker's pick when the owner leaves it (D166): the semi-main event (the main event's result is the house's to
  * sell), and an interview with the best talker in the week's hottest pairing on the card (the best talker on the card
- * when no pairing is hot). Pure: the frozen week and the card.
+ * when no pairing is hot). A bout that would settle a protected pair (`protectedOnAir`) with a clean or dirty result
+ * gives way to the next one down the card, and to no bout when every one below the main event would (I234). Pure: the
+ * frozen week, the card and the protected pairs.
  */
-export function bookerBroadcast(card: Card, frozen: FrozenWeek): BroadcastPick {
+export function bookerBroadcast(card: Card, frozen: FrozenWeek, protect: ReadonlyArray<readonly [string, string]> = []): BroadcastPick {
   const ms = card.matches;
   if (!ms.length) return { matchId: null, interview: null };
-  const bout = ms.length >= 2 ? ms[ms.length - 2]! : ms[0]!;
+  const settles = (m: Card['matches'][number]) => (m.finish === 'clean' || m.finish === 'dirty') && protect.some((p) => samePair(p, m.wrestlers));
+  const order = ms.length >= 2 ? ms.slice(0, -1).reverse() : [ms[0]!];
+  const bout = order.find((m) => !settles(m)) ?? null;
   const heatOf = (a: string, b: string) => frozen.relationships.get(pairKey(a, b))?.heat ?? 0;
   const hottest = [...ms].sort((x, y) => heatOf(...y.wrestlers) - heatOf(...x.wrestlers) || (x.id < y.id ? -1 : 1))[0]!;
   const pool = heatOf(...hottest.wrestlers) > 1 ? [...hottest.wrestlers] : ms.flatMap((m) => [...m.wrestlers]);
   const voice = [...pool].sort((a, b) => talkOf(frozen, b) - talkOf(frozen, a) || (a < b ? -1 : 1))[0] ?? null;
-  return { matchId: bout.id, interview: voice };
+  return { matchId: bout?.id ?? null, interview: voice };
 }
 
 /** What's wrong with a pick against the week's loop card (empty: nothing). */
