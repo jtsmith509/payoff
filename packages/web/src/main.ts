@@ -1728,10 +1728,14 @@ function titleScreen(): HTMLElement[] {
   return [h('section', { class: 'title-screen', 'aria-labelledby': 'title-word' },
     raw(titleArtSvg(), 'title-art-wrap'),
     h('div', { class: 'cover' },
-      h('p', { class: 'kicker' }, 'Official program · Beta'),
+      h('p', { class: 'kicker' }, SITE_MODE === 'demo' ? 'Official program · Demo' : 'Official program · Beta'),
       h('h1', { class: 'title-word', id: 'title-word' }, 'Payoff'),
       h('p', { class: 'tagline' }, 'Every feud. Every card. Every crowd.')),
     h('nav', { class: 'menu', 'aria-label': 'Main menu' },
+      // The public demo (D176 B4): one action into a game, until there's one to continue.
+      SITE_MODE === 'demo' && !saved ? h('div', { class: 'menu-item' },
+        h('button', { class: 'primary', id: 'play-demo', 'aria-describedby': 'play-demo-detail', onclick: playDemo }, ic('play', 16), 'Play Demo'),
+        h('p', { class: 'note', id: 'play-demo-detail' }, `${ROAD.title} on Easy: take over a 1950s territory in October and build to its December show.`)) : null,
       saved ? h('div', { class: 'menu-item' },
         h('button', { class: 'primary', id: 'continue', 'aria-describedby': 'continue-detail', onclick: continueAuto }, ic('play', 16), saved.info.finished ? 'Read the final paper' : 'Continue'),
         h('p', { class: 'note', id: 'continue-detail' }, `${infoLine(saved.info)}${saved.info.status === 'rebuild' ? ' · rebuilt on this version when you continue' : ''}`))
@@ -1744,8 +1748,8 @@ function titleScreen(): HTMLElement[] {
           titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null)(rejectedSave === null ? oldAutosave() : null),
       // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
       h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
-      h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
-      playtestsMenu(),
+      h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
+      SITE_MODE === 'demo' ? null : playtestsMenu(),
       repliesPanel()),
     discardStuck !== null ? discardStuckPanel(discardStuck)
       : ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
@@ -1753,7 +1757,7 @@ function titleScreen(): HTMLElement[] {
     // Ownership, privacy and the typefaces' licence (I146).
     h('footer', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
-      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')]),
+      h('p', { id: 'feedback-note' }, betaMe ? h('button', { class: 'link', id: 'feedback-title', onclick: () => openFeedback('feedback-title') }, 'Give feedback') : ['Feedback and bugs: ', feedbackLink('feedback-title', SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback')]),
       betaMe ? h('p', { id: 'tester-line' }, `Signed in${betaMe.tester.name ? ` as ${betaMe.tester.name}` : ''}${betaMe.tester.cohort ? ` · cohort ${betaMe.tester.cohort}` : ''}`,
         betaMe.tester.owner ? [' · ', h('button', { class: 'link', id: 'owner-open', onclick: openOwner }, 'Reports and testers')] : null) : null,
       h('p', { class: 'note num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
@@ -1982,6 +1986,13 @@ function startScenario(): void {
   begin(n);
 }
 /** Start the chosen scenario: the draft first if it drafts (D135 S4), else straight into the run. */
+/** Play Demo (D176 B4): Road to December on Easy in the standard territory, with the first-week guide for a newcomer. */
+function playDemo(): void {
+  setup.scenarioId = ROAD.id;
+  setup.difficulty = 'easy';
+  setup.seedText = '';
+  begin(CHALLENGE_TERRITORY);
+}
 /** Start a territory: the draft for a scenario that drafts, else the game. `inherit` is a run's own pay rules (D160). */
 function begin(seed: number, inherit?: Economy | null): void {
   if (scenarioDef(setup.scenarioId)?.drafts) openDraft(seed, inherit);
@@ -2346,7 +2357,7 @@ function closeFeedback(): void {
 /** The email a report becomes off the beta (or when its service can't take it): the text and its context. */
 function feedbackMailto(): string {
   const f = feedback!;
-  const subject = f.ctx.assignment ? `Payoff playtest ${f.ctx.assignment}` : 'Payoff playtest feedback';
+  const subject = f.ctx.assignment ? `Payoff playtest ${f.ctx.assignment}` : SITE_MODE === 'demo' ? 'Payoff demo feedback' : 'Payoff playtest feedback';
   const body = `${f.question ? `${f.question}\n\n` : ''}${f.text}\n\n--\n${contextLine(f.ctx)}`;
   return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.slice(0, 1800))}`;
 }

@@ -66,6 +66,17 @@ Until this is done the game works as before, and **Give feedback** writes an ema
 
 Saves stay in each tester's browser. A report carries the build, scenario, difficulty, territory, week and screen, and a copy of the game only when the tester ticks the box.
 
+## 5. The public demo (D176 B4)
+
+A second Worker, `payoff-demo`, serves the same game in demo mode at `https://payoff-demo.jtsmith509.workers.dev`: the title leads with **Play Demo** (Road to December on Easy), there are no playtests or tester features, and feedback is an email. It has no script and no Access. Each push to `main` rebuilds both Workers from the same commit.
+
+1. Dashboard → **Workers & Pages** → **Create** → **Import a repository** → GitHub → `jtsmith509/payoff`.
+2. Name it `payoff-demo` (it must match `name` in `wrangler.demo.jsonc`).
+3. Build settings: build command empty; **Deploy command** `npx wrangler deploy -c wrangler.demo.jsonc`; non-production branch deploys `npx wrangler versions upload -c wrangler.demo.jsonc`; root directory `/`. Add the build variables from step 1.5 if the build complains about pnpm or Node.
+4. Deploy. **Leave Access off** this Worker (its **Domains** tab says "Anyone with this URL can visit"), and check in a private window that the title says *Official program · Demo* and leads with **Play Demo**.
+
+The demo keeps `noindex`, so search engines don't list it; share its address where you want players. Saves belong to each address: a demo game doesn't appear on the beta, and testers can move one with Export and Import.
+
 ## Managing testers
 
 - Testers reach you at **payoffwrestling@gmail.com**: the title screen and the finale both link to it (I148). Once step 4 is done, testers on the beta file reports from the game instead. Use the same address on sign-up posts and forum signatures, never a personal one.

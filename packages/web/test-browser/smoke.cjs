@@ -26,6 +26,8 @@ let PAGE = '';
  * Worker) unless `betaApi` is set. Requests are recorded; `failNext` makes the next report fail as the Worker would.
  */
 let betaApi = null;
+/** Serve the page as the public demo's build (D176 B4): the same build, its document saying it's the demo. */
+let demoSite = false;
 function answerApi(req, res) {
   const api = betaApi;
   if (!api) { res.writeHead(404); res.end(); return; }
@@ -57,7 +59,7 @@ function serve() {
   }
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/api/')) { answerApi(req, res); return; }
-    if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); res.end(fs.readFileSync(path.join(site, 'index.html'))); return; }
+    if (req.url === '/' || req.url.startsWith('/payoff')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...headers }); const html = fs.readFileSync(path.join(site, 'index.html'), 'utf8'); res.end(demoSite ? html.replace('<meta name="payoff-site" content="beta">', '<meta name="payoff-site" content="demo">') : html); return; }
     res.writeHead(404); res.end();
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => { PAGE = `http://127.0.0.1:${server.address().port}/payoff.html`; resolve(server); }));
@@ -6565,6 +6567,34 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `Beta home and owner page: assignments by state, replies read, a fresh campaign, reports with context, a reply, the attached game, a cohort (${JSON.stringify({ home, read, seenPosted, camp, started, ownerMenu, list, filtered, replied, file, posts, backFocus, errors, oerrors: o.errors })})`);
     betaApi = null;
     await o.ctx.close();
+  }
+
+  // 110. The public demo (D176 B4): its title leads with Play Demo (Road to December on Easy) and has no playtests; the
+  // page never calls the beta's API; feedback is the email link; Play Demo starts the run in the standard territory on
+  // Easy, and the title then offers Continue in its place.
+  {
+    demoSite = true;
+    const { ctx, page, errors } = await fresh(browser);
+    const api = [];
+    page.on('request', (q) => { if (new URL(q.url()).pathname.startsWith('/api')) api.push(q.url()); });
+    await page.reload();
+    await page.waitForSelector('#play-demo');
+    const title = await page.evaluate(() => ({
+      kicker: document.querySelector('.kicker')?.textContent ?? '', primary: document.querySelector('#play-demo')?.classList.contains('primary') ?? false,
+      detail: document.querySelector('#play-demo-detail')?.textContent ?? '', newPrimary: document.querySelector('#new-game')?.classList.contains('primary') ?? null,
+      playtests: !!document.querySelector('#playtests'), mail: document.querySelector('a#feedback-title')?.getAttribute('href') ?? '', privacy: document.querySelector('#privacy-note')?.textContent ?? '',
+    }));
+    await page.click('#play-demo');
+    await page.waitForSelector('#to-menu', { timeout: 60000 });
+    const run = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december') ?? 'null'); return { week: document.querySelector('.stat b')?.textContent ?? '', difficulty: g?.difficulty ?? null, scenario: g?.scenario?.id ?? null, seed: g?.world?.identity?.seed ?? null }; });
+    await page.click('#to-menu');
+    await page.waitForSelector('#new-game');
+    const after = await page.evaluate(() => ({ cont: !!document.querySelector('#continue'), demo: !!document.querySelector('#play-demo') }));
+    check(/Demo/.test(title.kicker) && title.primary && /Road to December on Easy/.test(title.detail) && title.newPrimary === false && !title.playtests && /^mailto:payoffwrestling@gmail\.com\?subject=Payoff%20demo%20feedback$/.test(title.mail) && /collects nothing/.test(title.privacy)
+      && run.week === '40' && run.difficulty === 'easy' && run.scenario === 'road-to-december' && run.seed === 2 && after.cont && !after.demo && api.length === 0 && errors.length === 0,
+      `The demo: Play Demo starts Road to December on Easy, no playtests, no API calls (${JSON.stringify({ title, run, after, api, errors })})`);
+    demoSite = false;
+    await ctx.close();
   }
 
   await browser.close();

@@ -1,0 +1,13 @@
+// The public demo (D176 B4): the Worker "payoff-demo", built from the same commit as the beta, in demo mode. Static
+// files only, no script and no Access: the title leads with Play Demo (Road to December on Easy), there are no tester
+// features, and feedback is an email. The site keeps `noindex`. Saves belong to each address, so demo and beta saves
+// never mix. Its Workers Builds deploy command is `npx wrangler deploy -c wrangler.demo.jsonc` (docs/HOSTING.md, step 5).
+{
+  "name": "payoff-demo",
+  "compatibility_date": "2026-11-01",
+  "build": { "command": "PAYOFF_SITE_MODE=demo pnpm build:web" },
+  "assets": {
+    "directory": "./packages/web/dist/site",
+    "not_found_handling": "single-page-application"
+  }
+}
