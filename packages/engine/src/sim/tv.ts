@@ -21,6 +21,12 @@
  *   A halfway letter, and a renewal on the last six episodes of the pilot: one bad episode doesn't end it, one good one
  *   doesn't save it.
  *
+ * - **TV Presence** (D178 slice 2, under the Presence rules: a deal with `presence`): how well a wrestler comes across on
+ *   this broadcast scales what an appearance does (`presenceMult`); each episode records the Presence it aired with. Each
+ *   town's exposure to the broadcast grows on the air and fades off it, and with it recognition's weight in the town's
+ *   appeal (`SHIFT`): where the signal is strong and long-running, the wrestlers people know from the set start to outdraw
+ *   the ones they know from the building.
+ *
  * A world without a television deal (every world before 0.31.0, and every world that never takes one) is unchanged.
  * The magnitudes here are the first pass, to be tuned by the harness (the plan's step 2).
  */
@@ -65,9 +71,11 @@ export interface Episode {
     readonly starsRaw: number | null;
     /** A winner by a clean or dirty finish: it settles the pairing on the air. */
     readonly decisive: boolean;
+    /** The two wrestlers' TV Presence as it aired (0–100), under the Presence rules only. */
+    readonly presence?: readonly [number, number];
   } | null;
-  /** The interviewed wrestler, and how well he talks (0–1: Talk, with some charisma). */
-  readonly interview: { readonly wrestlerId: string; readonly talk: number } | null;
+  /** The interviewed wrestler, and how well he talks (0–1: Talk, with some charisma); his Presence under the rules. */
+  readonly interview: { readonly wrestlerId: string; readonly talk: number; readonly presence?: number } | null;
   /** The station's audience figure, in rating points. */
   readonly audience: number;
 }
@@ -121,6 +129,19 @@ export interface Television {
   readonly reviews: readonly StationReview[];
   /** Local recognition by wrestler id, then town id (0–1); only nonzero entries are kept. */
   readonly recognition: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** The Presence rules' state (D178 slice 2); absent: a deal without them, which plays as before. */
+  readonly presence?: TvPresenceState;
+}
+
+/** Recognition by wrestler id, then town id. */
+export type Recognition = Television['recognition'];
+
+/** A deal's state under the Presence rules (D178 slice 2). */
+export interface TvPresenceState {
+  /** Each town's exposure to the broadcast, 0–1, by town id; only nonzero entries are kept. */
+  readonly exposure: Readonly<Record<string, number>>;
+  /** What the deal opened with: its weeks replay from here (`recognitionSeries`). */
+  readonly start: { readonly recognition: Recognition; readonly exposure: Readonly<Record<string, number>> };
 }
 
 /** The week's TV state as the attendance model reads it (frozen with the week). */
@@ -128,7 +149,15 @@ export interface FrozenTv {
   readonly reach: Readonly<Record<string, number>>;
   readonly recognition: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** Episodes still selling or spending a pairing, newest first: how many weeks ago they aired (1 = last week). */
-  readonly aired: ReadonlyArray<{ readonly age: number; readonly pair: readonly [string, string] | null; readonly finish: FinishType | 'no_contest' | null; readonly interview: string | null; readonly talk: number }>;
+  readonly aired: ReadonlyArray<{
+    readonly age: number; readonly pair: readonly [string, string] | null; readonly finish: FinishType | 'no_contest' | null; readonly interview: string | null; readonly talk: number;
+    /** Under the Presence rules: the pairing's mean Presence multiplier, and the speaker's. */
+    readonly pairM?: number; readonly voiceM?: number;
+  }>;
+  /** Under the Presence rules: each town's exposure to the broadcast (0–1). */
+  readonly exposure?: Readonly<Record<string, number>>;
+  /** Under the Presence rules: the roster's mean recognition in each town, the level the shift redistributes around. */
+  readonly meanRecognition?: Readonly<Record<string, number>>;
 }
 
 // ---- magnitudes (first pass; the harness tunes them) ---------------------------------------------------------------
@@ -152,7 +181,7 @@ export const BUILD = 0.12;
 /** An interview sells the speaker's next paid matches by up to this share. */
 export const SELL = 0.1;
 /** The station's audience: a base, per star, for a decisive result, for the interview at best talk, for familiar faces. */
-export const AUDIENCE = { base: 8, perStar: 3, decisive: 2, talk: 6, familiar: 5, rerunPair: 2.5, rerunVoice: 1 } as const;
+export const AUDIENCE = { base: 8, perStar: 3, decisive: 2, talk: 6, familiar: 5, rerunPair: 2.5, rerunVoice: 1, presence: 2 } as const;
 /** How many of the pilot's last episodes the station judges it on. */
 export const JUDGED_EPISODES = 6;
 /** The renewal bar on the station's audience over the judged episodes. */
@@ -163,6 +192,15 @@ export const SEASON_WEEKS = 13;
 export const OFFER = { firstWeek: 12, homeShare: 0.6, cashWeeks: 13, retryWeeks: 52, minHomeShows: 2, leadWeeks: 2, reviewAfter: 6, decideAfter: 12 } as const;
 /** Recognition below this is dropped (kept sparse). */
 const FLOOR = 0.005;
+/** Under the Presence rules (D178 slice 2): what a week on the air adds to a town's exposure (a share of what's left to 1, × its reach), and what a week off it takes away. */
+export const EXPOSURE = { gain: 0.05, fade: 0.02 } as const;
+/**
+ * Under the Presence rules: a pairing's recognition in a town, against twice the roster's mean there, adds a further
+ * RECOGNITION_APPEAL × SHIFT × the town's exposure to its appeal (negative when it's less known than the average).
+ */
+export const SHIFT = 3;
+/** How much an appearance does for a wrestler of this Presence (0–100): 0.5 to 1.5, an average wrestler 1. */
+export const presenceMult = (presence: number): number => 0.5 + Math.min(100, Math.max(0, presence)) / 100;
 
 /** The Channel 6 station: strong at home (town A), usable at B, weak at C, nothing at D and E. */
 export function channelSix(townIds: readonly string[]): Station {
@@ -187,13 +225,20 @@ export function onAir(tv: Television | undefined, week: number): boolean {
 
 const reachOf = (reach: Readonly<Record<string, number>>, townId: string | undefined): number => (townId === undefined ? 0 : reach[townId] ?? 0);
 
-/** The week's frozen TV state, for the attendance model. */
-export function freezeTv(tv: Television, week: number): FrozenTv {
+/** The week's frozen TV state, for the attendance model; under the Presence rules, `roster` sets each town's mean recognition. */
+export function freezeTv(tv: Television, week: number, roster: readonly string[] = []): FrozenTv {
   const aired = tv.episodes
     .filter((e) => week - e.week >= 1 && week - e.week <= AFTERGLOW.length)
-    .map((e) => ({ age: week - e.week, pair: e.bout ? e.bout.wrestlers : null, finish: e.bout?.finish ?? null, interview: e.interview?.wrestlerId ?? null, talk: e.interview?.talk ?? 0 }))
+    .map((e) => ({
+      age: week - e.week, pair: e.bout ? e.bout.wrestlers : null, finish: e.bout?.finish ?? null, interview: e.interview?.wrestlerId ?? null, talk: e.interview?.talk ?? 0,
+      ...(e.bout?.presence ? { pairM: (presenceMult(e.bout.presence[0]) + presenceMult(e.bout.presence[1])) / 2 } : {}),
+      ...(e.interview?.presence !== undefined ? { voiceM: presenceMult(e.interview.presence) } : {}),
+    }))
     .reverse();
-  return { reach: tv.station.reach, recognition: tv.recognition, aired };
+  if (!tv.presence) return { reach: tv.station.reach, recognition: tv.recognition, aired };
+  const meanRecognition: Record<string, number> = {};
+  for (const t of Object.keys(tv.station.reach).sort()) meanRecognition[t] = roster.length ? roster.reduce((a, id) => a + (tv.recognition[id]?.[t] ?? 0), 0) / roster.length : 0;
+  return { reach: tv.station.reach, recognition: tv.recognition, aired, exposure: tv.presence.exposure, meanRecognition };
 }
 
 /**
@@ -204,14 +249,17 @@ export function freezeTv(tv: Television, week: number): FrozenTv {
 export function tvAppealMult(tv: FrozenTv, i: string, j: string, townId: string | undefined): number {
   if (townId === undefined) return 1;
   const rec = (id: string) => tv.recognition[id]?.[townId] ?? 0;
-  const known = 1 + RECOGNITION_APPEAL * (rec(i) + rec(j));
+  // Under the Presence rules (D178 slice 2), a town long exposed to the broadcast weighs what it knows from the set more:
+  // a pairing better known there than the roster's average gains, one less known loses, and the average draws as before.
+  const tilt = tv.exposure ? SHIFT * (tv.exposure[townId] ?? 0) * (rec(i) + rec(j) - 2 * (tv.meanRecognition?.[townId] ?? 0)) : 0;
+  const known = Math.max(0.5, 1 + RECOGNITION_APPEAL * (rec(i) + rec(j) + tilt));
   const r = reachOf(tv.reach, townId);
   if (r <= 0) return known;
   let story = 0;
   for (const e of tv.aired) {
     const glow = AFTERGLOW[e.age - 1] ?? 0;
-    if (e.pair && e.finish && ((e.pair[0] === i && e.pair[1] === j) || (e.pair[0] === j && e.pair[1] === i))) story += (e.finish === 'clean' ? -SPEND : e.finish === 'dirty' ? -SPEND_DIRTY : BUILD) * r * glow;
-    if (e.interview === i || e.interview === j) story += SELL * e.talk * r * glow;
+    if (e.pair && e.finish && ((e.pair[0] === i && e.pair[1] === j) || (e.pair[0] === j && e.pair[1] === i))) story += (e.finish === 'clean' ? -SPEND : e.finish === 'dirty' ? -SPEND_DIRTY : BUILD) * r * glow * (e.pairM ?? 1);
+    if (e.interview === i || e.interview === j) story += SELL * e.talk * r * glow * (e.voiceM ?? 1);
   }
   return known * Math.max(0.4, 1 + story);
 }
@@ -282,11 +330,14 @@ export function makeEpisode(input: {
   frozen: FrozenWeek; tv: Television;
 }): Episode {
   const { taped, pick, frozen, tv } = input;
+  // Under the Presence rules (D178 slice 2) the episode keeps the Presence it aired with, so its weeks replay exactly.
+  const pres = tv.presence && frozen.presence ? (id: string) => frozen.presence![id] ?? 50 : null;
   const bout = taped && pick.matchId !== null ? {
     matchId: pick.matchId, wrestlers: taped.wrestlers, winnerId: taped.outcome.winnerId, finish: taped.outcome.finish, starsRaw: taped.outcome.starsRaw,
     decisive: taped.outcome.winnerId !== null && (taped.outcome.finish === 'clean' || taped.outcome.finish === 'dirty'),
+    ...(pres ? { presence: Object.freeze([pres(taped.wrestlers[0]), pres(taped.wrestlers[1])] as const) } : {}),
   } : null;
-  const interview = pick.interview !== null ? { wrestlerId: pick.interview, talk: talkOf(frozen, pick.interview) } : null;
+  const interview = pick.interview !== null ? { wrestlerId: pick.interview, talk: talkOf(frozen, pick.interview), ...(pres ? { presence: pres(pick.interview) } : {}) } : null;
   // The faces' familiarity where the signal is strongest.
   const home = Object.entries(tv.station.reach).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
   const faces = [...(bout ? bout.wrestlers : []), ...(interview ? [interview.wrestlerId] : [])];
@@ -298,7 +349,9 @@ export function makeEpisode(input: {
     + (bout ? AUDIENCE.perStar * Math.max(0, bout.starsRaw ?? 0) + (bout.decisive ? AUDIENCE.decisive : 0) : 0)
     + (interview ? AUDIENCE.talk * interview.talk : 0)
     + AUDIENCE.familiar * familiar
-    - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0);
+    - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0)
+    // Under the Presence rules (D178 slice 2): faces that read well on a small screen hold the audience; an average face is 0.
+    + (pres && faces.length ? AUDIENCE.presence * (faces.reduce((a, id) => a + presenceMult(pres(id)), 0) / faces.length - 1) : 0);
   return Object.freeze({ week: input.week, day: input.day, townId: input.townId, pickedBy: input.pickedBy, bout: bout ? Object.freeze(bout) : null, interview: interview ? Object.freeze(interview) : null, audience: round2(audience) });
 }
 
@@ -327,9 +380,12 @@ export function nextRecognition(tv: Television, episode: Episode | null): Televi
   };
   if (episode?.bout) {
     const q = Math.min(1.25, Math.max(0, (episode.bout.starsRaw ?? 0) / 4));
-    for (const id of episode.bout.wrestlers) gain(id, GAIN_BOUT * q * (episode.bout.winnerId === null ? 1 : episode.bout.winnerId === id ? 1.25 : 0.75));
+    episode.bout.wrestlers.forEach((id, k) => {
+      const m = episode.bout!.presence ? presenceMult(episode.bout!.presence[k]!) : 1;
+      gain(id, GAIN_BOUT * q * m * (episode.bout!.winnerId === null ? 1 : episode.bout!.winnerId === id ? 1.25 : 0.75));
+    });
   }
-  if (episode?.interview) gain(episode.interview.wrestlerId, GAIN_TALK * episode.interview.talk);
+  if (episode?.interview) gain(episode.interview.wrestlerId, GAIN_TALK * episode.interview.talk * (episode.interview.presence !== undefined ? presenceMult(episode.interview.presence) : 1));
   const sorted: Record<string, Readonly<Record<string, number>>> = {};
   for (const id of Object.keys(out).sort()) {
     const byTown: Record<string, number> = {};
@@ -337,6 +393,51 @@ export function nextRecognition(tv: Television, episode: Episode | null): Televi
     sorted[id] = Object.freeze(byTown);
   }
   return Object.freeze(sorted);
+}
+
+/**
+ * Each town's exposure after a week (D178 slice 2): a week on the air adds EXPOSURE.gain of what's left to 1, × the
+ * town's reach; a week off it takes EXPOSURE.fade away.
+ */
+export function nextExposure(tv: Pick<Television, 'station'> & { readonly presence?: Pick<TvPresenceState, 'exposure'> }, aired: boolean): Readonly<Record<string, number>> {
+  const before = tv.presence?.exposure ?? {};
+  const out: Record<string, number> = {};
+  for (const t of [...new Set([...Object.keys(before), ...Object.keys(tv.station.reach)])].sort()) {
+    const e = before[t] ?? 0, r = reachOf(tv.station.reach, t);
+    const v = aired && r > 0 ? e + (1 - e) * EXPOSURE.gain * r : e * (1 - EXPOSURE.fade);
+    if (v >= FLOOR) out[t] = round4(v);
+  }
+  return Object.freeze(out);
+}
+
+/** One week of a deal's replayed history (D178 slice 2): recognition and exposure after it. */
+export interface TvWeek { readonly week: number; readonly recognition: Recognition; readonly exposure: Readonly<Record<string, number>> }
+
+/**
+ * A deal's weeks replayed from what it opened with and its episodes (D178 slice 2): recognition and exposure after each
+ * week from its first broadcast week through `toWeek`, as the tick computed them. Null for a deal without the Presence
+ * rules (it has no opening record).
+ */
+export function recognitionSeries(tv: Television, toWeek: number): TvWeek[] | null {
+  if (!tv.presence) return null;
+  const byWeek = new Map(tv.episodes.map((e) => [e.week, e] as const));
+  let recognition = tv.presence.start.recognition, exposure = tv.presence.start.exposure;
+  const out: TvWeek[] = [];
+  for (let week = tv.from; week <= toWeek; week++) {
+    const episode = byWeek.get(week) ?? null;
+    const state = { ...tv, recognition, presence: { ...tv.presence, exposure } };
+    recognition = nextRecognition(state, episode);
+    exposure = nextExposure(state, episode !== null);
+    out.push({ week, recognition, exposure });
+  }
+  return out;
+}
+
+/** A deal under the Presence rules: its exposure and opening record, carried from the deal before it when there was one. */
+export function withTvPresence(tv: Television, before?: Television): Television {
+  if (tv.presence) return tv;
+  const exposure = before?.presence?.exposure ?? {};
+  return Object.freeze({ ...tv, presence: Object.freeze({ exposure, start: Object.freeze({ recognition: tv.recognition, exposure }) }) });
 }
 
 /**
@@ -401,9 +502,11 @@ export function offerDue(market: TvMarket, tv: Television | undefined, week: num
 }
 
 /** The offer's deal (D174): its letter in `week`, the first broadcast OFFER.leadWeeks later, a 13-week pilot, rolling seasons. */
-export function offerFor(market: TvMarket, week: number, before?: Television): Television {
+export function offerFor(market: TvMarket, week: number, before?: Television, presence = false): Television {
   const from = week + OFFER.leadWeeks, decide = from + OFFER.decideAfter;
   const deal = openTelevision({ station: market.station, offered: week, from, review: from + OFFER.reviewAfter, decide, until: decide + SEASON_WEEKS, production: market.production, pilotFee: market.pilotFee, fee: market.fee });
   // What the signal made familiar before still fades from where it was.
-  return Object.freeze({ ...deal, status: 'offered' as const, rolling: true as const, recognition: before?.recognition ?? deal.recognition });
+  const offer: Television = Object.freeze({ ...deal, status: 'offered' as const, rolling: true as const, recognition: before?.recognition ?? deal.recognition });
+  // Under the Presence rules (D178 slice 2) the towns' exposure carries over too, fading from where it was.
+  return presence ? withTvPresence(offer, before) : offer;
 }

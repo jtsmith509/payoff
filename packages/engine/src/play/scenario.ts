@@ -19,6 +19,7 @@ import type { Attraction } from '../sim/attraction';
 import { channelSix, OFFER, openTelevision } from '../sim/tv';
 import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
 import { withPremises } from '../rel/premise';
+import { cameraOf, withPresence } from '../sim/presence';
 import { newTitle } from '../sim/title';
 import { EstimateBook } from '../core/belief';
 import { withRng } from '../model/world';
@@ -60,6 +61,12 @@ export interface ScenarioState {
   readonly prospect?: string;
   /** The Vacant Belt: the AI's big Saturdays with the belt before the takeover, its ticket price and gate each (cents). */
   readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number; readonly capacity?: number }[];
+  /**
+   * Wrestling on Channel 6 under the Presence rules (D178 slice 2): the proven live draw the camera doesn't love, and the
+   * overlooked performer it does, by id.
+   */
+  readonly draw?: string;
+  readonly breakout?: string;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -334,7 +341,31 @@ export function withTvMarket(world: World): World {
 }
 
 /** A fresh territory at week 1, its Channel 6 deal on the scenario's dates (taking the pilot is part of the setup). */
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean } = {}): { world: World; scenario: ScenarioState } {
+/** Channel 6's crossover (D178 slice 2): the proven draw's camera at most this, the breakout's this. */
+export const CROSSOVER_CAMERA = { draw: 30, breakout: 90 } as const;
+
+/**
+ * Wrestling on Channel 6's two men under the Presence rules (D178 slice 2): the proven live draw is the active roster's
+ * top Star Power, an arena worker the camera doesn't love; the overlooked performer is the best Look in the bottom third
+ * by Star Power, and the camera loves him. Null when the roster can't supply both.
+ */
+export function authorCrossover(world: World): { world: World; draw: string; breakout: string } | null {
+  const active = (world.promotion?.roster ?? []).filter((id) => world.wrestlers[id]?.status === 'active');
+  const holder = world.promotion?.title?.holder ?? null;
+  if (active.length < 4) return null;
+  const bySp = [...active].sort((a, b) => world.wrestlers[b]!.starPower - world.wrestlers[a]!.starPower || (a < b ? -1 : 1));
+  const draw = bySp[0]!;
+  const division = (id: string) => world.characters[id]?.division ?? 'men';
+  const low = bySp.slice(-Math.max(1, Math.floor(bySp.length / 3))).filter((id) => id !== draw && id !== holder && division(id) === division(draw));
+  const breakout = [...low].sort((a, b) => world.wrestlers[b]!.grades.persona.value - world.wrestlers[a]!.grades.persona.value || (a < b ? -1 : 1))[0];
+  if (!breakout) return null;
+  const seed = world.identity.seed;
+  const d = world.wrestlers[draw]!, b = world.wrestlers[breakout]!;
+  const wrestlers = { ...world.wrestlers, [draw]: Object.freeze({ ...d, camera: Math.min(CROSSOVER_CAMERA.draw, Math.round(cameraOf(seed, d))) }), [breakout]: Object.freeze({ ...b, camera: CROSSOVER_CAMERA.breakout }) };
+  return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
+}
+
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
@@ -343,7 +374,11 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   world = withStyle(Object.freeze({ ...world, tv }), opts.style);
   // The premise rules (D178) start with the style rules, where the run is handed over.
   if (opts.premises) world = withPremises(world);
-  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash } };
+  // The Presence rules (D178 slice 2), with the two men the scenario is about.
+  const crossover = opts.presence ? authorCrossover(world) : null;
+  if (crossover) world = crossover.world;
+  if (opts.presence) world = withPresence(world);
+  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, ...(crossover ? { draw: crossover.draw, breakout: crossover.breakout } : {}) } };
 }
 
 /**

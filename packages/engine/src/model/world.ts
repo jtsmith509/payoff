@@ -7,6 +7,7 @@ import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
 import type { Television, TvMarket } from '../sim/tv';
 import type { PremiseRules } from '../rel/premise';
+import type { PresenceRules } from '../sim/presence';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -97,6 +98,12 @@ export interface World {
    * world's hashes; version 1 lets a program be sold on a premise, chosen on the week's cards by the owner or the booker.
    */
   readonly premises?: PremiseRules;
+  /**
+   * The Presence rules (D178, docs/LEVERAGE-PLAN.md slice 2): absent is television as before (0.31.0–0.41.0), which keeps
+   * every older world's hashes; version 1 adds TV Presence, each town's exposure to the broadcast and the shift it brings,
+   * and a deal's replayable record.
+   */
+  readonly presence?: PresenceRules;
 }
 
 /** A world's economy version (D156). */

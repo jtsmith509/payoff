@@ -87,6 +87,8 @@ export interface StartOptions {
   readonly style?: StyleChoice;
   /** The premise rules (D178), with the style rules on a new game, and carried from the save like them. */
   readonly premises?: boolean;
+  /** The Presence rules (D178 slice 2), with the style rules on a new game, carried from the save like them; only Channel 6 and the sandbox take them. */
+  readonly presence?: boolean;
 }
 
 /** The identity a run is set up with on this build. */
@@ -155,7 +157,7 @@ export const CHANNEL6: ScenarioDef = {
   firstWeek: CHANNEL_SIX.startWeek,
   guide: true,
   style: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}) }),
+  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.presence ? { presence: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeChannelSix,
@@ -223,7 +225,7 @@ export const SANDBOX: ScenarioDef = {
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     // A new run opens with a vacant championship (D138); a rebuild follows its own record.
     const title = d ? d.title === true : true;
-    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}) });
+    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
     const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },

@@ -120,6 +120,11 @@ export interface WrestlerState {
   readonly name: string;
   /** The name he's billed under, from the naming generator (D118); absent on worlds made before ring names. */
   readonly ringName?: string;
+  /**
+   * His camera term for TV Presence (D178 slice 2), 0–100, when a scenario authored it; absent: drawn from his own stream
+   * (sim/presence.ts). Read only under the Presence rules.
+   */
+  readonly camera?: number;
   readonly alignment: Alignment;
   /** The week the owner last turned him (D128 H4) [override O108]; absent if never. */
   readonly turnedWeek?: number;

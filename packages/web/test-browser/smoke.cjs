@@ -7069,6 +7069,28 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 118. TV Presence (D178, the leverage plan's slice 2a): a new Channel 6 run starts under the Presence rules with the
+  // style rules, and names its overlooked performer. His Talent File gives the office's read of his Presence: a letter
+  // range before he's been on the air, its reason, and that it's a guess until the camera has seen him.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE);
+    await page.click('#new-game');
+    await page.click('#scenario-channel-6');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const run = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const b = s?.scenario?.breakout; const w = b ? s.world.wrestlers[b] : null; return { rules: s?.world?.presence ?? null, tv: !!s?.world?.tv?.presence, breakout: b ?? null, name: w ? (w.ringName ?? w.name) : null }; });
+    await page.click('#tab-roster').catch(() => {});
+    const clicked = await page.evaluate((name) => { const b = [...document.querySelectorAll('#view-roster button.name')].find((x) => x.textContent.trim() === name); if (b) b.click(); return !!b; }, run.name);
+    await page.waitForSelector('#card-presence', { timeout: 10000 }).catch(() => {});
+    const file = await page.evaluate(() => ({ grade: document.querySelector('#card-presence .tf-v')?.textContent ?? '', note: document.querySelector('#file-presence')?.textContent ?? '' }));
+    check(run.rules?.version === 1 && run.tv && run.breakout && clicked && /^[A-F][+-]?(–[A-F][+-]?)?$/.test(file.grade)
+      && /^TV Presence [A-F][+-]?( to [A-F][+-]?)? · (the mask reads on a small screen|\w+ look carries on camera|the camera likes \w+|a talker the camera flattens|nothing that stands out on a small screen) · a guess until the camera has seen it$/.test(file.note.trim()) && errors.length === 0,
+      `a new Channel 6 run is under the Presence rules, and its overlooked performer's Talent File gives the office's read (${JSON.stringify({ run, clicked, file, errors })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

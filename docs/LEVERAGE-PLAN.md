@@ -1,6 +1,6 @@
 # Television changes who has leverage (plan, D178)
 
-**Status (2026-12-05): slice 1 built: 1a, the engine (0.39.0, I243), and 1b, the page (0.40.0, I244).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a and 1b changed from the plan; slice 2 is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
+**Status (2026-12-05): slice 1 built: 1a, the engine (0.39.0, I243), and 1b, the page (0.40.0, I244); slice 2's engine built: 2a (0.42.0, I246).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a and 1b changed from the plan; slice 2 has its detail pass and what 2a changed from it, and 2b, the page, is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
 
 **The idea.** Television should change who has leverage in the promotion, not just add a revenue line.
 - Before television, the champion carries Harbor City: the town knows him, trusts him, and pays to see him against the right challenger.
@@ -172,6 +172,81 @@ The page as planned above, with these choices the plan left open:
   - By the midpoint, the newcomer is the better booking in one covered town, while the veteran is still the safer draw elsewhere.
   - The owner can repackage the veteran, pair the two, or back the breakout.
 - *To settle at its detail pass:* whether Presence is a new hidden grade or derived from Look and Talk with a camera term; the shift's size and speed (harness first); and how a TV-led promotion's top acts change over a year.
+
+### The detail pass (2026-12-05)
+
+**What's in the game that the slice builds on.** Recognition (0–1, by wrestler and town) rises when a wrestler is featured or interviewed where the signal reaches and fades 5% a week. A match's appeal in a town is multiplied by `1 + 0.2 × (the two wrestlers' recognition there)`. Star Power enters a match's appeal only as `1 + 0.15 × (ln(1 + SP_i) + ln(1 + SP_j))`, so between a 600 and a 300 it's worth about 4%; what a proven draw really carries is his feuds' heat. So the shift is in recognition's weight, not in Star Power's.
+
+**The rules.** A world under the Presence rules (`world.presence`, version 1) has all of this. A world without them, every run before this slice, plays exactly as today. New Channel 6 and sandbox runs under the style rules start with them, as with the premise rules.
+
+**TV Presence is derived, not a new stored grade.**
+- `presence = 0.4 × Look + 0.1 × Talk + 0.5 × camera`, on 0–100, shown as a letter.
+- *camera* is a per-wrestler term drawn from his own keyed stream (seed and id: no game stream moves, and a prospect who arrives later gets one): mean 50, spread 20, plus 15 under a mask ("the mask and the walk read on a small screen").
+- An authored wrestler can carry a fixed `camera` (the scenario's crossover). Nothing else is stored, so every existing world keeps its hashes.
+- So it isn't Talk: a masked heel who barely speaks can grade B+, and a fine talker the camera flattens can grade C−.
+
+**What Presence does,** as `m = 0.5 + presence/100` (0.5 to 1.5; an average wrestler is 1, so the average broadcast is unchanged):
+- the recognition an appearance gives him (a featured bout or the interview);
+- the interview's sell of his next paid matches;
+- a featured pairing's free-versus-paid effect (spent, built), by the two men's mean;
+- the episode's audience, a little: `2 × (the faces' mean m − 1)` on top of today's terms.
+
+Each episode records the Presence it aired with, so a week replays exactly.
+
+**The office's read.** The owner doesn't see the number at first. The office reads it as a range of letters: wide before a wrestler has been on the air (±20), narrower after one appearance (±12) and two (±6), and exact after three. The range is centred off the truth by a fixed amount, so the middle of a range doesn't give it away. It comes with a short reason from the largest part of it: the mask, the look, the camera, or a talker the camera flattens.
+
+**The slow shift.**
+- Each town has an *exposure* to the broadcast: it rises each week on the air, by 5% of what's left × the town's reach, and falls 2% a week off it.
+- In a town with exposure, a pairing's recognition there counts `SHIFT × exposure × (its recognition − twice the roster's mean recognition there)` more, with `SHIFT = 3`: the town tilts toward the wrestlers it knows from the set and away from those it doesn't. It's a redistribution: a pairing as well known as the roster's average is unchanged, so the house doesn't grow just because the show has been on.
+- At the home town after half a year on the air (exposure about 0.5), a pairing known twice as well as the average gains about three-quarters again on its recognition. In a town the signal doesn't reach, nothing changes: the proven draw's heat keeps him the safer booking there.
+
+**Recognition over time, for the Books.** A deal under the rules records the recognition it opened with, and `recognitionSeries` replays its weeks from that and its episodes. The page can draw each town's line, and the weeks a wrestler appeared, without the save holding a weekly table.
+
+**Who draws where.** `bookingAppeal` gives a wrestler's best pairing in a town and its appeal: his opponent and their heat, Star Power, sides and television, as the attendance model reads them. The harness measures the crossover with it, and the page can say it.
+
+**The crossover in Wrestling on Channel 6** (under the rules):
+- The proven draw is the active roster's top Star Power. He's an arena worker the camera doesn't love: camera 30 at most.
+- The overlooked performer is the best Look in the bottom third by Star Power, not the champion. He's camera 90.
+- The scenario names both. The letter that introduces them is the page's (2b).
+
+**The booker** keeps his broadcast pick (the semi-main event and the best talker) in 2a. Whether he reads Presence is 2b's call, once the page shows it: the slice's question is whether the *player* finds the new draw.
+
+**The harness (`sim presence`):** Channel 6 (economy 1, Harbor's style, premises), three arms:
+- *legacy:* no Presence rules;
+- *booker:* the rules, the booker's pick;
+- *camera:* the rules, with the camera wrestler's interview every week he's on the loop card, and the booker's bout.
+
+It reports:
+- Presence by letter, and its correlation with Talk and with Look;
+- recognition and exposure by town at weeks 26 and 38;
+- the crossover: the camera wrestler's best booking against the proven draw's, by town;
+- the scenario's goals against legacy.
+
+**Gates:**
+1. Presence correlates with Talk below 0.5.
+2. The booker arm's renewal, cash and September-house rates are within 5 points of legacy.
+3. Under the camera arm, by week 26, among runs where both men are still active, the camera wrestler is at least as good a booking at home as the proven draw (one can be the other's best opponent) in at least half.
+4. Under the camera arm, the proven draw is the better booking in a town the signal doesn't reach as often as under legacy, within 5 points.
+5. Under the booker arm, the crossover at home happens in fewer runs than under the camera arm: it takes the player's choice.
+
+**Releases:**
+- **2a, the engine (0.42.0):** the rules, Presence and its read, the episode's Presence and its effects, exposure and the shift, the recognition series, `bookingAppeal`, Channel 6's crossover, `sim presence`. The page carries the rules on New Game, Replay and rebuilds, and shows Presence only as a line in the Talent File.
+- **2b, the page:** recognition by town over time in the Books, with the weeks each wrestler appeared; Presence at the broadcast desk and the interview choice; who draws where; Channel 6's letter naming the two men; and the booker's reading of Presence, if 2a's harness argues for it.
+
+### What 2a built (0.42.0, I246)
+
+The engine and the harness, as the detail pass has them now, with the numbers the harness settled. On 100 seeds (docs/PRESENCE-REPORT.md) every gate passes.
+
+What changed from the first draft of the detail pass, and why:
+- **The weights** went from 0.45/0.15/0.40 to 0.4/0.1/0.5, and the camera's spread from 15 to 20: at the first numbers Presence correlated 0.48 with Talk, too close to the gate to be a grade of its own. At the settled ones it's 0.27 (0.34 with Look).
+- **The shift is a redistribution.** The first formula raised recognition's weight everywhere the show reached, which put 25 points on the September house in every arm: television simply made the promotion richer. Measured against the roster's mean recognition in the town, the house moves 2 points and the gain goes to who the town knows.
+- **`SHIFT` stays at 3.** At 3, 4 and 6 the crossover rate was the same: heat, which the shift doesn't touch, decides most bookings. The shift decides the close ones.
+- **The camera arm is the interview.** Featuring his bout as well cost the station's renewal (the pilot's bouts are the booker's best), so the arm a player would copy is the interview with the booker's bout. Even so it renews 50% against legacy's 67%: putting the overlooked man on costs the pilot something, which is the trade 2b should show.
+- **The dark-town gate compares with legacy.** The proven draw is the better booking in a dark town 79% of the time in every arm, Presence or not: that's his heat, and the rules leave it alone, which is the point.
+- **Both men active.** The AI office loses the draw or the breakout (injury, a jump, a release) in about a third of runs by week 26, so the crossover is counted where both are still there to compare.
+- **The audience term** was tried at 0, 2 and 4: 2 lets the faces' Presence show in the ratings without moving renewal more than the gate allows.
+
+The page carries the rules on New Game (Channel 6 and the sandbox, with the style rules), Replay, Restart from the same draft and rebuilds, and shows the office's read in the Talent File: a letter range, its reason, and how many more appearances until it's exact.
 
 ## Slice 3: personal deals, the house split and one real outside offer
 
