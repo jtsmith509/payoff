@@ -93,7 +93,7 @@ async function fresh(browser, init, opts = {}) {
   // A returning player: the first-week guide and the blowoff note are already done (D132 K2), unless a check asks for a
   // newcomer. Set after the first load, then reloaded, so no init script touches storage at document start.
   if (!opts.newcomer) {
-    const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); return true; } catch { return false; } });
+    const set = await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); return true; } catch { return false; } });
     if (set && !opts.opening) await page.reload();
   }
   // Checks built on a territory as opening 2 left it (territory 24's long feud to the Classic) start a new Road run there
@@ -724,7 +724,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const forecast = await page.textContent('#bout-forecast');
     const summary = await page.textContent('#bout-summary');
     check(folded.list && folded.change && folded.focus === 'step-winner' && /Choose the winner/.test(firstWhy) && minutesOpen && /Choose whether the feud continues/.test(callWhy) && lockWaits
-      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ → [\d.]+ · ends the feud/.test(forecast) && /He'd book \d+ minutes/.test(forecast) && calmAgain
+      && /Long for this pair: they'll tire after about \d+ minutes/.test(longAdvice) && /The booker's forecast: [\d.–]+★ · heat [\d.]+ → [\d.]+ · ends the feud/.test(forecast) && /ideal length is about \d+ minutes/.test(forecast) && calmAgain
       && /wins · .* · 24 min · ends the feud/.test(summary),
       `picking a feud folds the list; the feud call is required; the forecast, the booker's length and a long-bout warning show (${JSON.stringify(folded)} | ${forecast.trim()} | ${longAdvice.trim().slice(0, 70)} | ${summary.trim()})`);
     const time = await page.textContent('#big-time');
@@ -1342,7 +1342,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
         `Hard: the three steps show no projections, only the booker's call and his reasons (${[...new Set(whys)].join(' | ').slice(0, 120)})`);
     } else {
-      check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat\d\.\d\d \([+−]\d\.\d\d\)|Heatends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
+      check(base && winners.every((t) => /star power/.test(t)) && finishes.every((t) => /Heat.+Star Power.+Crowd/.test(t)) && lengths.every((t) => /★/.test(t)) && finishes.some((t) => /Heat ?\d\.\d\d \([+−]\d\.\d\d\)|Heat ?ends the feud/.test(t)) && (lvl === 'easy' ? lengths.some((t) => /centre/.test(t)) : !lengths.some((t) => /centre/.test(t))),
         `${lvl}: winner, finish and minutes are chosen in turn, chosen steps fold to a line, each option with its outcome (${finishes[1].replace(/\s+/g, ' ')} | ${lengths[0]})`);
     }
     await ctx.close();
@@ -3626,7 +3626,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = shimResults(await ctx.newPage());
     await page.goto(PAGE);
-    await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); });
+    await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); });
     await page.reload();
     await toCards(page);
     await runCards(page);
@@ -4097,6 +4097,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const rows = (els) => { const by = new Map(); for (const e of els) { const k = Math.round(r(e).top); by.set(k, [...(by.get(k) ?? []), e]); } return [...by.values()]; };
       const steps = ['winner', 'finish', 'minutes'].map((st) => {
         const opts = [...document.querySelectorAll(`#step-${st} .step-opt`)];
+        // The finishes are a table's rows (the desk review): one width and height, each column's cells right-aligned in line.
+        if (st === 'finish') {
+          const cols = [0, 1, 2].map((i) => new Set(opts.map((e) => Math.round(r(e.querySelectorAll('.ft-cell')[i]).right))).size);
+          const spill = opts.filter((e) => [...e.querySelectorAll('*')].some((c) => { const a = r(c), b = r(e); return a.width > 1 && (a.right > b.right + 1 || a.left < b.left - 1); })).length;
+          return { st, ok: opts.length === 3 && new Set(opts.map((e) => Math.round(r(e).width))).size === 1 && new Set(opts.map((e) => Math.round(r(e).height))).size === 1 && cols.every((n) => n === 1), spill, rows: opts.length, dims: opts.map((e) => `${Math.round(r(e).width)}x${Math.round(r(e).height)}`).join(' '), cols };
+        }
         const rs = rows(opts).map((row) => ({
           widths: new Set(row.map((e) => Math.round(r(e).width))).size,
           heights: new Set(row.map((e) => Math.round(r(e).height))).size,
@@ -4322,7 +4328,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const page = shimResults(await ctx.newPage());
       const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
       await page.goto(PAGE);
-      await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); } catch { /* no storage */ } });
+      await page.evaluate(() => { try { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); } catch { /* no storage */ } });
       await page.reload();
       await newRun(page);
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -4583,6 +4589,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     });
     await page.click('#fp-calls .open-bout');
     const landed = await page.evaluate(() => { const row = document.querySelector('tr.flash'); return !!row && !!row.closest('details[open]') && row.getBoundingClientRect().top < window.innerHeight; });
+    // Under the bout Open bout lands on, one compact line sets the critic against the booker's one-night estimate.
+    const estimate = await page.evaluate(() => document.querySelector('tr.flash .bout-estimate')?.textContent ?? '');
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-loop');
@@ -4606,13 +4614,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await b.page.waitForSelector('#loop-card.builder');
     await b.page.click('#loop-card button[id^="quick-book-"]');
     await b.page.waitForSelector('#step-finish .step-opt');
-    const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent), tops: [...e.querySelectorAll('.so-k')].map((k) => Math.round(k.getBoundingClientRect().top)) })));
+    // The finishes are a comparison table (the desk review): every row's cells line up under the same columns.
+    const fin = await b.page.$$eval('#step-finish .step-opt', (els) => els.map((e) => ({ keys: [...e.querySelectorAll('.so-k')].map((k) => k.textContent.trim()), tops: [...e.querySelectorAll('.ft-cell')].map((k) => Math.round(k.getBoundingClientRect().right)) })));
     await b.ctx.close();
     const sameRows = fin.length === 3 && fin.every((x) => x.keys.join('|') === 'Heat|Star Power|Crowd') && [0, 1, 2].every((i) => new Set(fin.map((x) => x.tops[i])).size === 1);
-    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+\. The critic gave it [\d.]+★, the average of \w+ nights\. The booker's pre-show range, allowing for how a critic's stars vary, was [\d.–]+★( \(his best guess [\d.]+★\))?: (within|under|over) it\./.test(first.text) && first.before && first.lists === 1 && landed
+    check(/Your calls/.test(first.text) && /Your loop main event: .+ beat .+ on all \w+ nights\. Critic [\d.]+★ average( · (Below|Above) the booker's [\d.–]+★ estimate for the \w+-night average)?/.test(first.text) && !/allowing for|critic's stars vary/.test(first.text)
+      && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
-      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, pay, refusal, fin })})`);
+      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, estimate, pay, refusal, fin })})`);
   }
   // 77. Decision flow, pass 2 (D159), Road on Normal: the Office opens on one line, the most urgent thing first, and on a
   // big week it's Saturday's main event with a way into it at the Cards; the bar says Review before running and Run now;
@@ -5468,6 +5478,26 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const summary = await page.textContent('#builder-bar, .action-bar').catch(() => '');
     check(on[0] === b1.winner && on[1] === b1.finish && (minutes === String(b1.minutes) || summary.includes(`${b1.minutes} min`)) && errors.length === 0,
       `choosing his other idea fills the winner, finish and time (${JSON.stringify({ on, minutes, b1 })})`);
+    // The desk review's first pass: the bout has one header (the two wrestlers, the feud on one line, Change matchup) and
+    // the matchup tabs fold away; the pitches are titled by the decision, not the job; the finishes are one table with its
+    // head once; the forecast gives the pair's ideal length apart from his pitch's.
+    const desk = await page.evaluate(() => ({ heads: document.querySelectorAll('#bout-details .bout-head').length, faces: document.querySelectorAll('.bout-editor .versus').length, modes: !!document.querySelector('.bout-editor .modes'),
+      feud: document.querySelector('#bout-feud')?.textContent ?? '', change: !!document.querySelector('#bout-feud #change-feud'),
+      titles: [...document.querySelectorAll('#booker-ideas .idea .so-top b')].map((b) => b.textContent), pick: document.querySelector('#idea-0 .booker-call')?.textContent ?? '',
+      tableHead: [...document.querySelectorAll('#step-finish .ft-head span')].map((s) => s.textContent), length: document.querySelector('#forecast-length')?.textContent ?? '' }));
+    check(desk.heads === 1 && desk.faces === 1 && !desk.modes && /^(Feud \S+ · week \d+ · |A new pairing)/.test(desk.feud) && desk.change && desk.titles.length === 2 && desk.titles[0] !== desk.titles[1]
+      && desk.titles.every((t) => !/^(Build the feud|Settle the score|Put .+ over)$/.test(t)) && desk.pick === "Booker's pick" && desk.tableHead.join('|') === 'Finish|Heat|Star Power|Crowd'
+      && /^This pair's ideal length is about \d+ minutes; they tire after about \d+\./.test(desk.length),
+      `the bout has one header, pitches titled by the decision, the finishes as one table, and the ideal length apart from the pitch (${JSON.stringify(desk)})`);
+    // Ranges are explained once, where the forecast first books a bout (the recap review): a player who hasn't seen it
+    // gets the note under the forecast, Got it puts it away for good.
+    await page.evaluate(() => localStorage.removeItem('payoff-seen-range'));
+    await page.click('#idea-0');
+    const explain = await page.waitForSelector('#range-explain', { timeout: 5000 }).then((e) => e.textContent()).catch(() => '');
+    await page.click('#range-got-it').catch(() => {});
+    await page.click('#idea-1');
+    const gone = !(await page.$('#range-explain')) && await page.evaluate(() => localStorage.getItem('payoff-seen-range') === '1');
+    check(/^Ranges: .*range, not a number/.test(explain) && gone && errors.length === 0, `ranges are explained once beside the forecast and put away with Got it (${JSON.stringify({ explain, gone })})`);
     await ctx.close();
   }
 

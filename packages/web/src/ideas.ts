@@ -16,6 +16,29 @@ export function jobTitle(job: BoutJob, winner: string): string {
 }
 
 /**
+ * The pitch's heading as the decision it asks for (the desk review): "Give Hale a clean win", "Let Boyle steal one back".
+ * `other` is the booker's other idea for the bout: a protected escape after a run of them reads "escape again".
+ */
+export function pitchTitle(idea: BoutIdea, other: BoutIdea | undefined, name: (id: string) => string): string {
+  const w = name(idea.winner), l = name(idea.why.loser);
+  const byFinish = () => (idea.finish === 'clean' ? `Give ${w} a clean win` : idea.finish === 'dq' ? `${w} wins by DQ` : `Let ${w} steal one`);
+  switch (idea.why.code) {
+    case 'settle_payback': case 'settle_best': case 'settle_upset': return idea.finish === 'clean' ? `${w} ends it, clean` : `${w} ends it`;
+    case 'build_steal': return idea.finish === 'dirty' ? `Let ${w} steal one back` : byFinish();
+    case 'build_momentum': return idea.finish === 'clean' ? `Give ${w} a second clean win` : byFinish();
+    case 'build_protect': {
+      const ranAway = other?.why.code === 'build_turn' && (other.why.escapes ?? 0) >= 2 && other.why.loser === idea.winner;
+      return idea.finish === 'dq' ? `${w} wins by DQ, nothing settled` : ranAway ? `Let ${w} escape again` : byFinish();
+    }
+    case 'build_turn': return idea.finish === 'dirty' ? `${w} finally wins, dirty` : byFinish();
+    case 'over_rematch': return `${w} gets it back`;
+    case 'over_again': return `${w} beats ${l} again`;
+    case 'over_upset': return idea.finish === 'clean' ? `Give ${w} the upset` : byFinish();
+    default: return byFinish();
+  }
+}
+
+/**
  * The reason, one sentence. `name` gives a wrestler's billed name, `pro` his pronouns. `escapes` is shown as evidence
  * except on Hard.
  */
