@@ -1,6 +1,6 @@
 # Television changes who has leverage (plan, D178)
 
-**Status (2026-12-05): planned; nothing built.** Slice 1 (feud premises) is detailed below and goes to the designer's open questions before it's built. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
+**Status (2026-12-05): planned; nothing built.** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions; it's built next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
 
 **The idea.** Television should change who has leverage in the promotion, not just add a revenue line.
 - Before television, the champion carries Harbor City: the town knows him, trusts him, and pays to see him against the right challenger.
@@ -80,7 +80,13 @@ One new, small mechanic. A premise multiplies the week's heat buildup by how the
 - **The payoff the crowd wants,** delivered at a planned blowoff, adds `PREMISE_PAYOFF` (start +0.15) to the blowoff's reset factor (capped at 1, as stipulations are). The crowd got what it paid for, so the feud is cashed in cleanly. That shows in the next morning's paper and in the Star Power the winner takes.
 - The premise lives on the program, as `program.premise: { kind, favoured }`. `favoured` is the underdog, the talker or the prospect, whom the route reads. The weekly update in `heatWeek` reads it.
 - It's chosen by an owner decision, recorded in the decision log and checked like the other feud decisions. A rebuilt save replays it.
-- **The AI booker doesn't choose premises in slice 1.** The stock and sandbox AI play byte-for-byte as today. When the owner hands booking to the booker, he books an owner's premise feud to its route where a close call allows. That uses the same close-call band as the style nudges (D158), and his line names it.
+- **A stall only slows the feud (answered).** It never ends the program or drops the premise; the feud can get back on its route the next week.
+- **The premise rules.** A world carries them (`world.premises`, version 1) or it doesn't. They start where the style rules start (`withStyle`: every New Game, at Road to December's takeover), so the territory handed over, and every scenario's authored start, are the same as today. A world without them has no premises anywhere and plays byte-for-byte as engine 0.38.0: old saves, `?legacy`, the calibration report.
+- **The AI office picks premises too (answered: in slice 1).** Under the premise rules:
+  - **Where it's chosen.** A premise rides on the week's cards decision, for a pair whose program starts that week: the owner's (from Book a Feud) or the booker's. So it's logged and replayed with the card, whoever booked it.
+  - **The booker's pick.** For each new program on his cards, he names the best-fitting premise if its fit is Strong, and none otherwise. No draws, so it doesn't move the dice.
+  - **Who uses it.** AI-owned worlds (the stock circuit, the sandbox's AI weeks, the AI's run in a harness) take his pick. The owner sees it in the booker's proposal ("I'd sell it as Cut Him Down to Size") and keeps, changes or clears it before the cards are run. Handing the week to the booker takes it.
+  - **Booking to the route.** When he books a premise feud (his own or the owner's), a finish that would stall it gives way to the route's finish where that's within his rules (D165's judgment, the close-call band of D158). His line names it.
 
 ### Where the premise shows
 
@@ -92,11 +98,12 @@ One new, small mechanic. A premise multiplies the week's heat buildup by how the
 ### The harness (`sim premise`)
 
 On 40 seeds × 1 year, the stock world and the sandbox draft. The owner's policy picks the best-fitting pair for each premise and books it three ways: to its route, ignoring the route, and with no premise. Gates:
-- **Parity:** no premise is byte-identical to today, on every seed.
+- **Parity:** a world without the premise rules is byte-identical to engine 0.38.0, on every seed and scenario start.
+- **The AI uses them:** under the rules the AI office picks a premise for some programs (report how often, by premise) and books them to their route; it stalls one only when its rules leave no other finish (report how often).
 - **The route pays:** booked to its route, a Strong-fit premise builds more heat by its blowoff than no premise (starting gate: +10% median).
 - **A stall costs:** the route ignored builds less than no premise.
 - **A weak fit opens weaker,** and can still be built.
-- **Not a trap:** D135's money gates hold for an owner booking premise feuds.
+- **Not a trap:** D135's money gates hold for an owner booking premise feuds, and for the AI office under the premise rules.
 
 ### Tests
 
@@ -113,11 +120,16 @@ On 40 seeds × 1 year, the stock world and the sandbox draft. The owner's policy
 
 A new engine minor version. `program.premise` is optional, so older worlds have none and replay identically. `COMPATIBLE_ENGINES` gains the previous version.
 
-### Open questions before building slice 1
+### The designer's answers (2026-12-05)
 
-1. The strength of the three effects (route, stall, payoff). Start at the values above and tune with the harness, or set a different target first?
-2. Should a stall end the program early (the crowd gave up), or only slow it?
-3. Should the AI booker ever choose premises in the sandbox's AI territories, so the circuit shows them too? The plan says not in slice 1.
+1. *The strength:* start at route × 1.15, stall × 0.75 and the payoff + 0.15, and let the harness tune them.
+2. *A stall:* only slows the feud.
+3. *The AI office:* picks premises in slice 1, under the premise rules (above), so AI-run worlds show them too.
+
+### Releases
+
+- **1a, the engine (0.39.0):** the premise rules, the fit tests, the weekly effect, the cards decision's premises, the booker's pick and his route, and `sim premise`. The page shows a premise only as a line in the Feuds tab.
+- **1b, the page:** the Premise step in Book a Feud, Pairs for a premise, the bout-step marks, the paper, posters and record book, and the browser check.
 
 ## Slice 2: TV Presence and one visible shift in town preferences
 
