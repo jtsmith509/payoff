@@ -442,6 +442,14 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D176. An invited beta and a public demo** (the designer, 2026-12-05; `docs/BETA-PLAN.md`).
+- *Public demo, separate address (answered):* a second Worker serves the same build in demo mode, Road to December on Easy with no tester features, still not indexed. The tester area stays behind Cloudflare Access.
+- *Sign-in is Cloudflare Access:* testers already get emailed one-time codes, the gate protects the build itself, and its token carries a stable user ID the Worker keys everything to. No username or password until players need one.
+- *Tester data in D1 (answered):* reports with their context and an optional save, replies, cohorts and assignment progress, behind a small `/api` in the Worker.
+- *Assignments from a file, by cohort (answered):* `beta/assignments.json`, versioned in the repository; testers get a cohort letter, so no email goes in the repository.
+- *Prepared positions are built, not shipped:* a test position is a scenario, seed, difficulty, week and stopping point, played to on the tester's machine with the office's own decisions. It runs under its own autosave, so the tester's campaign is untouched.
+- *Saves stay local for now,* with export and import, and the load screen says so. Cloud saves wait until lost progress or device switching hurts a test.
+
 **D175. Personal deals by default** (the designer, 2026-12-04, after the salary fixes and calibration round 2; `docs/SALARY-PLAN.md`).
 - *Every New Game starts on personal deals:* Road to December, the sandbox, the First Champion and Channel 6. The economy was built, reviewed and fixed (I183–I193), Road's week-45 renewal and the raise lever were made for it, and the First Champion's and Channel 6's goals were tuned on it.
 - *No player-facing choice of the old pay.* The flat retainer stays for development and testing only, behind `?legacy` (or `payoff-dev = legacy`), the way `?pay` worked before.

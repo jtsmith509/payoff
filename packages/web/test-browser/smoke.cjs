@@ -6363,6 +6363,47 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !byHand.onward && byHand.box === false && stored === 'off' && !classic && errors.length === 0,
       `the Show File opens after a big show you run, over the results, and closes onto them; Play ahead and the Don't open box skip it (${JSON.stringify({ acrossBig, auto, before, during, after, closed, byHand, stored, classic, errors })})`);
   }
+  // 107. Prepared test positions (D176): the title's Playtests prepare Channel 6's first broadcast from its seed under a
+  // separate autosave; the banner names the test and asks its question; the desk shows each option's audience; Back to
+  // my game returns to the title with the player's own game untouched (Continue still opens it at its week), and the
+  // test resumes where it was left. The title carries the build stamp.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#to-menu');
+    await page.waitForSelector('#new-game');
+    const ownBefore = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    const stamp = await page.$eval('#build-stamp', (e) => e.textContent);
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w14');
+    await page.waitForSelector('#test-banner', { timeout: 120000 });
+    const test = await page.evaluate(() => ({
+      banner: document.querySelector('#test-banner')?.textContent ?? '', week: document.querySelector('.stat b')?.textContent ?? '',
+      desk: !!document.querySelector('#broadcast-air'), outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent),
+      keys: Object.keys(localStorage).filter((k) => k.startsWith('payoff-test-')), focus: document.activeElement?.id ?? '',
+    }));
+    const ownDuring = await page.evaluate(() => localStorage.getItem('payoff-road-to-december'));
+    await page.click('#test-leave');
+    await page.waitForSelector('#new-game');
+    const back = await page.evaluate(() => ({ resume: document.querySelector('#playtest-open-c6-w14')?.textContent ?? '', cont: !!document.querySelector('#continue') }));
+    await page.click('#continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const ownWeek = await page.$eval('.stat b', (e) => e.textContent);
+    await page.click('#to-menu');
+    await page.waitForSelector('#new-game');
+    await page.click('#playtests summary');
+    await page.click('#playtest-open-c6-w14');
+    await page.waitForSelector('#test-banner', { timeout: 60000 });
+    const resumed = await page.evaluate(() => ({ week: document.querySelector('.stat b')?.textContent ?? '', desk: !!document.querySelector('#broadcast-air') }));
+    check(/^Build \d+\.\d+\.\d+ · ([0-9a-f]{7}|local)$/.test(stamp)
+      && /^Playtest · Channel 6, week 14: the first broadcast/.test(test.banner) && /decisive semi-main or the unresolved main event/.test(test.banner) && /your own game is untouched/.test(test.banner)
+      && test.week === '14' && test.desk && test.outs.length >= 2 && test.outs.every((o) => /^Audience about [\d.]+/.test(o)) && test.keys.length === 1 && test.focus === 'test-banner'
+      && ownDuring === ownBefore && back.resume === 'Resume' && back.cont && ownWeek === '40' && resumed.week === '14' && resumed.desk && errors.length === 0,
+      `Playtests: Channel 6's first broadcast prepared under its own save, the player's game untouched, resumed where it was left (${JSON.stringify({ stamp, test, same: ownDuring === ownBefore, back, ownWeek, resumed, errors })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
