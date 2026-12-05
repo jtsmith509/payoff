@@ -1,5 +1,6 @@
 import { withEconomy } from '../econ/payroll';
 import { withStyle, type StyleChoice } from '../ai/style';
+import { withPresence } from '../sim/presence';
 import { withPremises } from '../rel/premise';
 /**
  * The sandbox draft (D135 S2): a pool of candidates generated once, frozen before any pick, and a starting world built
@@ -484,14 +485,15 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
   if (draftFingerprint(pool, pool.version) !== pool.fingerprint) throw new Error('createDraftWorld: the pool doesn\'t match its fingerprint');
   const world = withStyle(withEconomy(assemble(pool.identity, c, pool, [...picks].sort(), true, opts.title ?? true), opts.economy), opts.style);
-  // The premise rules (D178), with the style rules.
-  return opts.premises ? withPremises(world) : world;
+  // The premise rules (D178), with the style rules; the Presence rules (slice 2) for the station that may come.
+  const premised = opts.premises ? withPremises(world) : world;
+  return opts.presence ? withPresence(premised) : premised;
 }
 
 /**

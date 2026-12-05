@@ -48,7 +48,8 @@ import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, ti
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { attractionDone, attractionOpen, attractionWorked } from './attraction';
-import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextRecognition, OFFER, offerDue, offerFor, onAir, pilotEpisodes, RENEW_BAR, SEASON_WEEKS, seasonEpisodes, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
+import { presenceTable } from './presence';
+import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, pilotEpisodes, RENEW_BAR, SEASON_WEEKS, seasonEpisodes, stationScore, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
 export const HISTORY_WEEKS = 8;
@@ -874,7 +875,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
-    ...(tv0 ? { tv: freezeTv(tv0, cal.week) } : {}),
+    ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster) } : {}),
+    // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
+    ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
   });
 
   // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
@@ -1389,7 +1392,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
       status = 'cancelled';
       emit('tv_cancelled', null, [promo0.staff.owner.id], { station: tv0.station.name, episodes: episodes.filter((e) => e.week >= tv0.from).length });
     }
-    tvNext = deepFreeze({ ...tv0, status, until, episodes, reviews, recognition: cal.week >= tv0.from ? nextRecognition(tv0, episode) : tv0.recognition });
+    const started = cal.week >= tv0.from;
+    // Under the Presence rules (D178 slice 2) each town's exposure moves with the week: up on the air, down off it.
+    const presence = tv0.presence && started ? { presence: { ...tv0.presence, exposure: nextExposure(tv0, episode !== null) } } : {};
+    tvNext = deepFreeze({ ...tv0, status, until, episodes, reviews, recognition: started ? nextRecognition(tv0, episode) : tv0.recognition, ...presence });
   }
   emit('week_settled', null, [], { openingCash, closingCash: cash });
 
@@ -1581,7 +1587,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const ended = tvNext && tvNext.status !== tv0?.status && (tvNext.status === 'declined' || tvNext.status === 'passed' || tvNext.status === 'cancelled');
     if (ended) station = Object.freeze({ ...station, next: cal.week + OFFER.retryWeeks });
     if (offerDue(station, tvNext, cal.week + 1, [...world.history.slice(-(HISTORY_WEEKS - 1)), weekRecord], cash)) {
-      const offer = offerFor(station, cal.week + 1, tvNext);
+      const offer = offerFor(station, cal.week + 1, tvNext, !!world.presence);
       tvNext = deepFreeze(offer);
       emit('tv_offer', null, [promo0.staff.owner.id], { station: offer.station.name, callSign: offer.station.callSign, reach: offer.station.reach, offered: offer.offered, from: offer.from, review: offer.review, decide: offer.decide, until: offer.until, production: offer.production, pilotFee: offer.pilotFee, fee: offer.fee });
     }

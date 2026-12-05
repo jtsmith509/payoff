@@ -12,7 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
+  presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
@@ -909,6 +909,8 @@ const styleKnown = (style: unknown): boolean => style === undefined || (typeof s
 const STYLE_UNKNOWN = 'it was made with booking rules this version doesn\'t know';
 /** Premise rules a save carries that this version can run: none, or version 1 (D178). */
 const premisesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
+/** Presence rules a save carries that this version can run: none, or version 1 (D178 slice 2). */
+const presenceKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
@@ -918,6 +920,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
   if (!economyKnown(world?.economy)) return ECONOMY_UNKNOWN;
   if (!styleKnown((world as { style?: unknown } | undefined)?.style)) return STYLE_UNKNOWN;
   if (!premisesKnown((world as { premises?: unknown } | undefined)?.premises)) return STYLE_UNKNOWN;
+  if (!presenceKnown((world as { presence?: unknown } | undefined)?.presence)) return STYLE_UNKNOWN;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -996,12 +999,15 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     // The run's own style (D158): a save without the style rules rebuilds on the legacy booker.
     if (!styleKnown((raw.world as { style?: unknown }).style)) throw new Error(STYLE_UNKNOWN);
     if (!premisesKnown((raw.world as { premises?: unknown }).premises)) throw new Error(STYLE_UNKNOWN);
+    if (!presenceKnown((raw.world as { presence?: unknown }).presence)) throw new Error(STYLE_UNKNOWN);
     // The run's premise rules (D178): a save without them rebuilds without premises.
     const premises = !!(raw.world as { premises?: unknown }).premises;
+    // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
+    const presence = !!(raw.world as { presence?: unknown }).presence;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1207,8 +1213,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1226,7 +1232,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const style = inherit === undefined ? newGameStyle(def) : inherit.style;
       // The premise rules (D178) come with the style rules on a new game; a run started from another keeps its own.
       const premises = inherit === undefined ? STYLE_ON : inherit.premises;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}) });
+      // So do the Presence rules (D178 slice 2), which only a run with television takes.
+      const presence = inherit === undefined ? STYLE_ON : inherit.presence;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -7795,6 +7803,17 @@ function ledgerRow(r: LedgerRow, k: number): HTMLElement {
  * as the poster has it (portrait, ring name, style, billed from, height, weight), then the office's record, its scouting
  * estimates, his program, a passage from the program and his results. What the office knows, never the truth.
  */
+/** The office's words for why it reads a wrestler's TV Presence as it does (D178 slice 2). */
+function presenceWhy(read: PresenceRead, he: ReturnType<typeof pro>): string {
+  return { mask: 'the mask reads on a small screen', look: `${he.his} look carries on camera`, camera: `the camera likes ${he.him}`, flat: `a talker the camera flattens`, plain: 'nothing that stands out on a small screen' }[read.reason];
+}
+/** His Presence as the office reads it: a letter range until he's been on the air three times, then his letter (D178 slice 2). */
+function presenceLine(read: PresenceRead, he: ReturnType<typeof pro>): { grade: string; note: string } {
+  const lo = grade(read.low), hi = grade(read.high), left = 3 - read.appearances;
+  const on = read.exact ? `seen on the air ${counted(read.appearances, 'time', 'times')}` : read.appearances ? `a closer read after ${counted(left, 'more appearance', 'more appearances')}` : 'a guess until the camera has seen it';
+  return { grade: lo === hi ? lo : `${lo}–${hi}`, note: `TV Presence ${lo === hi ? lo : `${lo} to ${hi}`} · ${presenceWhy(read, he)} · ${on}` };
+}
+
 function wrestlerFile(id: string): HTMLElement {
   const g = game!, name = nameOf(id), pf = profileOf(id), he = pro(id);
   const r = deskRoster()?.entries.find((x) => x.id === id) ?? lastOwnerView?.roster.find((x) => x.id === id) ?? lastOwnerView?.pool.find((x) => x.id === id);
@@ -7804,6 +7823,8 @@ function wrestlerFile(id: string): HTMLElement {
   const sec = (sid: string, title: string, ...body: Child[]) => h('section', { class: 'tf-sec', id: sid, 'aria-labelledby': `${sid}-h` }, h('h4', { class: 'tf-h', id: `${sid}-h` }, title), ...body);
   const att = attractionOf(id);
   const pot = potentialFor(id), potT = pot ? potentialText(pot, level(), divOfId(id)) : null;
+  // TV Presence (D178 slice 2): the office's read, only under the Presence rules and only for his own wrestlers.
+  const presR = r && g.world.presence ? presenceRead(g.world, id) : null, presT = presR ? presenceLine(presR, he) : null;
   const grades = r ? [['Ring', grade(r.est.physicality)], ['Talk', grade(r.est.storytelling)], ['Look', grade(r.est.persona)]] as Array<[string, string]> : [];
   const top = grades.length ? Math.max(...grades.map(([, v]) => LETTER_RANK(v))) : -1;
   const best = grades.filter(([, v]) => LETTER_RANK(v) === top).length === 1 ? grades.find(([, v]) => LETTER_RANK(v) === top)![0] : null;
@@ -7826,9 +7847,11 @@ function wrestlerFile(id: string): HTMLElement {
       h('div', { class: 'tf-scout' },
         grades.map(([k, v]) => scout(k, v, `card-${k.toLowerCase()}`, best === k)),
         scout('Star Power', String(Math.round(r.starPower)), 'card-sp'),
-        potT ? scout('Potential', potT.grade, 'card-potential') : null),
+        potT ? scout('Potential', potT.grade, 'card-potential') : null,
+        presT ? scout('Presence', presT.grade, 'card-presence') : null),
+      presT ? h('p', { class: 'tf-note', id: 'file-presence' }, presT.note) : null,
       potT ? h('p', { class: 'tf-note', id: 'file-potential' }, `Potential ${potT.grade} · ${/^\d/.test(potT.progress) ? `progress ${potT.progress}` : potT.progress} · ${pot!.pace}`) : null,
-      h('p', { class: 'tf-note' }, 'Ring, talk, look and potential are your office\'s estimates, not the truth. Star Power is the crowd\'s regard for him today.')) : null,
+      h('p', { class: 'tf-note' }, `Ring, talk, look${presT ? ', TV Presence' : ''} and potential are your office's estimates, not the truth. Star Power is the crowd's regard for him today.`)) : null,
     sec('card-feud', 'Current program', feud
       ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, nameOf(feud.a === id ? feud.b : feud.a)), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
         h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { view = 'feuds'; dialogFor = null; focusAfter = `feud-item-${pairKey(feud.a, feud.b)}`; render(); } }, 'View feud'))

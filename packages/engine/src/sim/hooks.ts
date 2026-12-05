@@ -84,6 +84,8 @@ export interface FrozenWeek {
   readonly stipFresh?: Readonly<Partial<Record<StipulationKind, number>>>;
   /** A television deal's recognition and recent episodes (D166), for the draw; absent without one. */
   readonly tv?: FrozenTv;
+  /** TV Presence by wrestler id (0–100), under the Presence rules (D178 slice 2) while there's a deal; absent otherwise. */
+  readonly presence?: Readonly<Record<string, number>>;
 }
 
 export interface FrozenRelationship {
