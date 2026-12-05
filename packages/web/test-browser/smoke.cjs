@@ -796,7 +796,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await openList(page);
     const offered = await page.$$eval('#matchups tbody tr', (els) => els.map((e) => e.textContent));
     const busy = offered.filter((t) => /Grim Spectre/.test(t) || /Mike Zeller/.test(t)).length === 0 && offered.length > 0 ? ['is in the main event'] : [];
-    check(/The booker fills \w+ bouts?\./.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
+    check(/Keeps your \d+ locked bouts?\. .+ fills the other \d+\./.test(nextStep) && busy.some((t) => /is in the (main event|semi-main)/.test(t)) && /primary/.test(primary) && !(await page.$eval('#approve-run', (b) => b.disabled === false)),
       `the matchups leave out wrestlers already booked; on a big show, Booker completes the card is the primary action; approval waits (${semi.trim()})`);
     await page.click('#complete-card');
     await page.waitForSelector('#big-card .bout');
@@ -5576,7 +5576,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 94. The booker's hand-off as the routine week's default (D166 polish 2). Week 40 on Road names its two ways. Booking
-  // and locking the main event says "Your main event is locked. The booker fills five bouts." in the builder and its bar;
+  // and locking the main event says "Keeps your 1 locked bout. {Booker} fills the other 5." beside Booker finishes card (D181);
   // the review says whose each main event is, and the paper credits it to the owner. Taking the booker's suggestion for the
   // main event without locking it, or running his card as it stands, is approved on the paper, not booked.
   {
@@ -5600,7 +5600,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
           await page.click('#lock-bout');
           await page.waitForSelector('#handoff-line');
           out.line = await page.textContent('#handoff-line');
-          out.bar = await page.textContent('#lock-why');
+          out.bar = await page.textContent('#handoff-body');
         }
         await page.click('#complete-card');
         await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
@@ -5617,7 +5617,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     const lock = await run('lock'), took = await run('suggest'), booker = await run('booker');
     check(/^Run the booker's card as he booked it, or Book the main event yourself and he fills the other five\.$/.test(lock.ways.trim())
-      && /^Your main event is locked\. The booker fills five bouts\.$/.test((lock.line ?? '').trim()) && /Your main event is locked\. The booker fills five bouts\./.test(lock.bar ?? '')
+      && /^Keeps your 1 locked bout\. .+ fills the other 5\.$/.test((lock.line ?? '').trim()) && /Keeps your 1 locked bout\. .+ fills the other 5\./.test(lock.bar ?? '')
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
       && /on top \(the booker's, approved\)/.test(took.receipt) && /^You approved the booker's loop main event: /.test(took.calls[0] ?? '') && !took.calls.some((t) => /^Your loop main event/.test(t))
       && /^You approved the booker's loop main event: /.test(booker.calls[0] ?? '') && lock.errors + took.errors + booker.errors === 0,
