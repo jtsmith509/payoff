@@ -4120,3 +4120,11 @@ In week 36 of the seed-2 replay the booker's broadcast pick settled one of Septe
 - *Harness (`docs/TV-REPORT.md`, seeds 1–100):* only the `booker` policy moves. Renewed 68% as before; the September show's demand over capacity, median 1.48 → 1.57; Δ cash against no TV, median $809 → $1,031.
 - *Saves:* only renewed Channel 6 runs change; a saved run carries on under the rule from its next week, so 0.32.1's saves load as they are.
 - *Tests:* nobody is protected in the pilot or outside the two weeks before a big show; across four Channel 6 seeds the booker never airs a decisive result between a protected pair (the old pick fails this).
+
+**I235. Holding a playtest on its build (BETA-PLAN, pinning).**
+The last unbuilt piece of the beta plan: a test that runs for weeks keeps the build it started on while later pushes deploy.
+- *Archive:* `pnpm beta:pin` copies the beta page just built (`dist/site/index.html`) to `beta/builds/<build>.html`, named by the seven-character commit every report's stamp carries. It refuses the demo's page, a build without a commit, a build that isn't the checkout's HEAD, and a checkout with changes under `packages/`, so an archive is exactly its commit. The site now names its build in the document (`<meta name="payoff-build">`).
+- *Serve:* every beta build copies each archived page to `dist/site/b/<build>/index.html`, so the Worker's static assets serve it at `/b/<build>/` behind the same Access, with the same `/api`. The demo carries none.
+- *The assignment:* an optional `"build"` (seven hex characters, checked) holds a test on it. On any other build the tester's home shows the test with a note (*held on build abc1234, so everyone plays the same game while it runs*) and *Open on its build*, a link to that page; on its own build it starts as usual. A pinned page is a complete earlier build, so it shows its own tester home, assignments and feedback.
+- *Limits:* pin before testers open the test (a game saved by a newer engine may not load on an older one); only builds from this one on know the `build` field, so older commits can't be pinned usefully.
+- *Tests:* the parser takes and refuses builds; every build named in `beta/assignments.json` is archived; browser check 111 reads the link to another build's page and a normal Start on its own.

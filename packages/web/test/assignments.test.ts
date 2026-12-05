@@ -2,9 +2,11 @@
  * The playtest assignments file (D176 B3): it parses, every assignment opens something this build has, and the parser
  * refuses the mistakes a hand edit makes.
  */
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import file from '../../../beta/assignments.json';
-import { openTo, parseAssignments } from '../src/assignments';
+import { openTo, parseAssignments, pinnedPath } from '../src/assignments';
 import { positionFor } from '../src/positions';
 import { scenarioDef } from '../src/scenarios';
 
@@ -20,6 +22,11 @@ describe('beta/assignments.json', () => {
     }
   });
 
+  it('holds a test only on a build that is archived (BETA-PLAN, pinning)', () => {
+    for (const a of parseAssignments(file)) if (a.build) expect(existsSync(join(__dirname, '../../../beta/builds', `${a.build}.html`)), a.id).toBe(true);
+    expect(pinnedPath('abc1234')).toBe('/b/abc1234/');
+  });
+
   it('refuses a broken file', () => {
     const one = (x: Record<string, unknown>) => () => parseAssignments({ assignments: [{ id: 'x', position: 'c6-w14', cohorts: ['A'], open: true, ...x }] });
     expect(one({})).not.toThrow();
@@ -27,6 +34,10 @@ describe('beta/assignments.json', () => {
     expect(one({ cohorts: ['a'] })).toThrow(/cohorts/);
     expect(one({ cohorts: [] })).toThrow(/cohorts/);
     expect(one({ open: 'yes' })).toThrow(/open/);
+    expect(one({ build: 'abc1234' })).not.toThrow();
+    expect(parseAssignments({ assignments: [{ id: 'x', position: 'c6-w14', cohorts: ['A'], open: true, build: 'abc1234' }] })[0]!.build).toBe('abc1234');
+    expect(one({ build: '0.32.2 · abc1234' })).toThrow(/build/);
+    expect(one({ build: 'ABC1234' })).toThrow(/build/);
     expect(one({ campaign: { scenario: 'channel-6', difficulty: 'easy', seed: 2 } })).toThrow(/not both/);
     expect(one({ position: undefined, campaign: { scenario: 'channel-6', difficulty: 'easy', seed: 2 } })).toThrow(/title and a question/);
     expect(one({ position: undefined, campaign: { scenario: 'channel-6', difficulty: 'normal', seed: 2 }, title: 't', question: 'q' })).toThrow(/difficulty/);

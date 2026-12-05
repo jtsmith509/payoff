@@ -15,11 +15,17 @@ export interface Assignment {
   /** Cohort letters, or `*` for every tester. */
   cohorts: string[];
   open: boolean;
+  /**
+   * The build a long-running test is held on (BETA-PLAN, pinning): its seven-character commit, archived as
+   * `beta/builds/<build>.html` and served at `/b/<build>/`. Without it, the test runs on the current build.
+   */
+  build?: string;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const COHORT = /^([A-Z]|\*)$/;
 const DIFFICULTY = new Set(['easy', 'standard', 'hard']);
+const BUILD = /^[0-9a-f]{7}$/;
 
 /** The file's assignments, or an error naming the first thing wrong with it. */
 export function parseAssignments(raw: unknown): Assignment[] {
@@ -44,10 +50,11 @@ export function parseAssignments(raw: unknown): Assignment[] {
     if (campaign && (typeof a.title !== 'string' || typeof a.question !== 'string')) throw new Error(`${a.id}: a campaign needs a title and a question`);
     if (!Array.isArray(a.cohorts) || !a.cohorts.length || !a.cohorts.every((c) => typeof c === 'string' && COHORT.test(c))) throw new Error(`${a.id}: cohorts must be letters A-Z or *`);
     if (typeof a.open !== 'boolean') throw new Error(`${a.id}: open must be true or false`);
+    if (a.build !== undefined && (typeof a.build !== 'string' || !BUILD.test(a.build))) throw new Error(`${a.id}: build must be a build's seven-character commit, as its report shows it`);
     return {
       id: a.id, ...(typeof a.position === 'string' ? { position: a.position } : {}), ...(campaign ? { campaign } : {}),
       ...(typeof a.title === 'string' ? { title: a.title } : {}), ...(typeof a.question === 'string' ? { question: a.question } : {}),
-      cohorts: a.cohorts as string[], open: a.open,
+      cohorts: a.cohorts as string[], open: a.open, ...(typeof a.build === 'string' ? { build: a.build } : {}),
     };
   });
 }
@@ -55,3 +62,6 @@ export function parseAssignments(raw: unknown): Assignment[] {
 /** What a tester is given: the open assignments for their cohort (`*` for everyone). The owner sees every one. */
 export const openTo = (list: readonly Assignment[], cohort: string | null, owner: boolean): Assignment[] =>
   list.filter((a) => owner || (a.open && (a.cohorts.includes('*') || (cohort !== null && a.cohorts.includes(cohort)))));
+
+/** Where a pinned build is served (BETA-PLAN, pinning). */
+export const pinnedPath = (build: string): string => `/b/${build}/`;

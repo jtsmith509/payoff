@@ -33,7 +33,7 @@ import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, y
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
-import type { Assignment } from './assignments';
+import { pinnedPath, type Assignment } from './assignments';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -2403,7 +2403,8 @@ function feedbackDialog(): HTMLElement {
 
 /** This build (D176): the engine version and the commit it was built from, shown on the title and sent with every report. */
 declare const __BUILD_SHA__: string;
-const BUILD_STAMP = `${ENGINE_VERSION} · ${typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'local'}`;
+const BUILD_SHA = typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'local';
+const BUILD_STAMP = `${ENGINE_VERSION} · ${BUILD_SHA}`;
 /** The test position open now (its own autosave), or null in the player's own game. */
 let testId: string | null = null;
 /** What the busy screen says while a position is prepared. */
@@ -2535,9 +2536,13 @@ function playtestsMenu(): HTMLElement {
       return h('li', { id: `playtest-${p.id}` },
         h('p', {}, h('b', {}, p.title), mark ? h('span', { class: `tag ${state?.finished ? 'ok' : ''}`, id: `playtest-state-${p.id}` }, ` ${mark}`) : null),
         betaMe?.tester.owner && a ? h('p', { class: 'note', id: `playtest-for-${p.id}` }, `For ${a.cohorts.includes('*') ? 'every tester' : `cohort ${a.cohorts.join(', ')}`}${a.open ? '' : ' · closed: testers don\'t see it'}`) : null,
-        h('div', { class: 'row', style: 'justify-content: center' },
-          h('button', { id: `playtest-open-${p.id}`, onclick: () => openPosition(p, false) }, kept ? 'Resume' : 'Start'),
-          kept ? h('button', { class: 'link', id: `playtest-fresh-${p.id}`, onclick: () => openPosition(p, true) }, 'Start over') : null));
+        // A test held on an earlier build (BETA-PLAN, pinning) opens on that build's own page, where it starts as usual.
+        a?.build && a.build !== BUILD_SHA
+          ? [h('p', { class: 'note', id: `playtest-pinned-${p.id}` }, `This test is held on build ${a.build}, so everyone plays the same game while it runs.`),
+            h('div', { class: 'row', style: 'justify-content: center' }, h('a', { class: 'button', id: `playtest-open-${p.id}`, href: pinnedPath(a.build) }, 'Open on its build'))]
+          : h('div', { class: 'row', style: 'justify-content: center' },
+            h('button', { id: `playtest-open-${p.id}`, onclick: () => openPosition(p, false) }, kept ? 'Resume' : 'Start'),
+            kept ? h('button', { class: 'link', id: `playtest-fresh-${p.id}`, onclick: () => openPosition(p, true) }, 'Start over') : null));
     })),
     testError ? h('p', { class: 'error', role: 'alert', id: 'playtest-error' }, testError) : null);
 }
