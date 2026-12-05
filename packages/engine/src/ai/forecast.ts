@@ -18,12 +18,15 @@ import { PHASE_WEIGHTS } from '../sim/phases';
 import { calendarWeek } from '../sim/calendar';
 import { heatValue, heatWeek, pairKey } from '../rel/relationships';
 import type { BookerRosterEntry, BookerView } from './view';
+import { FIT_PHASE_INDEX, fitFactor, styleFit } from '../match/fit';
 
 /**
  * What the dilemma and the booth typically do to a match, as a factor on its base quality: most phases are worked
  * cooperatively and called, with the odd competed phase or sold story. Calibrated on simulated weeks (assist.test).
  */
 export const TYPICAL_WORK_FACTOR = 0.99;
+/** How often a pair works a phase together, as the booker reckons a fit (D182 release 3): most phases are cooperative. */
+export const FIT_COOPERATE = 0.9;
 /** The spread the dilemma and the booth add to a match beyond its execution noise (calibrated with the factor above). */
 export const WORK_SPREAD = 0.06;
 /** On a big show the focus and the booth concentrate on the top bouts, which spreads results wider (calibrated, I126). */
@@ -80,7 +83,10 @@ export function recommendedMinutes(x: BookerRosterEntry, y: BookerRosterEntry, l
 
 function expectedM(view: BookerView, x: BookerRosterEntry, y: BookerRosterEntry, i: BoutForecastInput, minutes: number, c: Constants): number {
   const qb = qbasePair(workOf(x), workOf(y));
-  const raw = PHASE_WEIGHTS.reduce((a, w, k) => a + w * qb[k]!, 0) * TYPICAL_WORK_FACTOR;
+  // Ring styles that fit (D182 release 3): their phase lifts if they work it together, which he expects as usual.
+  const fp = view.styleFit ? styleFit(x.ringStyle, y.ringStyle) : null;
+  const fitK = fp ? FIT_PHASE_INDEX[fp] : -1, fit = fp ? 1 + (fitFactor(fp, minutes, true) - 1) * FIT_COOPERATE : 1;
+  const raw = PHASE_WEIGHTS.reduce((a, w, k) => a + w * qb[k]! * (k === fitK ? fit : 1), 0) * TYPICAL_WORK_FACTOR;
   const same = x.alignment === y.alignment;
   const face = x.alignment === 'face' ? x : y, heel = x.alignment === 'heel' ? x : y;
   const heat = view.pairs.get(pairKey(x.id, y.id))?.estHeat ?? 1;

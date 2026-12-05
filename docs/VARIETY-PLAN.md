@@ -1,6 +1,6 @@
 # Feuds that develop, and what the engine can see (plan, D182)
 
-**Status (2026-12-05): release 1 built (I251, engine 0.43.0); release 2 built (I252, engine 0.44.0); release 3 planned.** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
+**Status (2026-12-05): release 1 built (I251, engine 0.43.0); release 2 built (I252, engine 0.44.0); release 3 built (I253, engine 0.45.0).** Three releases, then an interaction map and title history. The designer's answers are recorded at the end.
 
 **The finding (two reviews of 0.41.0 and `main`).**
 - **Variety.** Payoff needs more variety in what the booker proposes, how a feud develops and what the paper reports. Match and gate randomness already vary; leave them alone. The clearest repetition is the planner sending every pair through the same story: ten dirty wins for the bigger draw, then one clean finale.
@@ -52,6 +52,8 @@
 - **A small, phase-specific interaction for complementary strengths,** only with cooperation and enough time: a Brawler gives a Technician something to sell in the heat; a Technician makes an Aerial wrestler's comeback land. A fraction of a star at most; no universal best pairing to memorise. A pair with a great opening can still have a weak finish.
 - **Shown:** the booker's forecast names it ("Their styles fit: the comeback should land"), and the finish comparison carries it.
 - **Tested** with matched seeds: style and match length together.
+
+**Measured (release 3, docs/STYLEFIT-REPORT.md).** Three pairs fit, each in one phase: Brawler and Technical the heat, Technical and Aerial the comeback, Power and Aerial the finish. The phase takes 5% of the match's quality, only if both cooperate in it, and none of it at 6 minutes or less, all from 14. A full-length fitted bout gains about 0.09★, a short one nothing. On 25 matched seeds of Road to December, 4★ bouts rose from 224 to 250 and wins from 10 to 11; sellouts and cash barely moved. The booker's pairings don't chase it.
 
 ## Then: the interaction map, and title history
 

@@ -14,7 +14,7 @@ import { byKey, employees, ensureRelationships, freezeRelationship } from '../re
 import { traitValue } from '../rel/relationships';
 import { PREMISE_PAYOFF, openPremise, premiseProblems, readPremise, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
-import { billedWeight } from '../gen/profile';
+import { billedWeight, ringStyleOf } from '../gen/profile';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
@@ -739,7 +739,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}), ...(world.styleFit ? { ringStyle: ringStyleOf(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}) });
     })),
     pairs,
     booker: bookerGrades,
@@ -747,6 +747,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
     ...(world.townMemory ? { townMemory: true as const } : {}),
+    ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
@@ -880,6 +881,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster) } : {}),
     // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
     ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
+    // Ring styles (D182 release 3), each the wrestler's program's, under the style rules for the ring.
+    ...(world.styleFit ? { ringStyles: Object.fromEntries(roster.map((id) => [id, ringStyleOf(world.identity.seed, characters[id]!, w(id).attraction?.kind === 'giant')])) } : {}),
   });
 
   // Television (D166): a broadcast week features one bout and one interview from the loop card, taped at its first night.
@@ -1060,7 +1063,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         perf: outcome.perf ?? null, offenders: outcome.offenders ?? [],
         cardId: locked.id, cardKind: locked.kind, index: i, matchCount: card.length,
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}) },
-        shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null,
+        shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
       });
       // A title bout counts only with both wrestlers eligible as they stand tonight (D144); a substitute from the
       // division keeps it, and a missing champion makes it non-title (resolveTitleMatch).

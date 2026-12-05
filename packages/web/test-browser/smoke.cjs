@@ -7389,6 +7389,34 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `release 1's acceptance path: the commit lines, Continue after a reload, Open bout and back, one payoff date on the board and the detail, Lay it out to the Classic (${JSON.stringify({ office, before, after, left, resumed, bout, board: board.slice(0, 3), detail: detail.map((d) => d.next).slice(0, 3), planner })}; ${errors.join('; ')})`);
   }
 
+  // 122. Ring styles that fit (D182 release 3, I253): a fresh Road run's loop card, The Phantom Terror (Power) against
+  // "Flash" Earl Radford (Aerial). The booker's forecast names the fit and what the length gives it (none at 6 minutes,
+  // time for it at 18), and the finish step carries it whichever finish; a pair whose styles don't fit shows neither.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#match-C0007-C0016');
+    await pickDetails(page);
+    await page.fill('#bout-minutes', '6');
+    const short = await page.textContent('#bout-fit').catch(() => '');
+    await page.fill('#bout-minutes', '18');
+    const full = await page.textContent('#bout-fit').catch(() => '');
+    const fin = await page.textContent('#fit-finish').catch(() => '');
+    if (await page.$('#change-feud')) await page.click('#change-feud');
+    await openList(page);
+    await page.click('#match-C0004-C0011');
+    await pickDetails(page);
+    const other = { fit: !!(await page.$('#bout-fit')), fin: !!(await page.$('#fit-finish')) };
+    await ctx.close();
+    const words = /Their styles fit: The Phantom Terror's power against "Flash" Earl Radford's speed should make the finish a moment/;
+    check(words.test(short) && /6 minutes gives it no room\.$/.test(short.trim()) && words.test(full) && /there's time for it\.$/.test(full.trim())
+      && words.test(fin) && /whichever finish you choose/.test(fin) && !other.fit && !other.fin && errors.length === 0,
+      `a pair whose styles fit: the forecast names it and what the length gives it, the finish step carries it, and a pair that doesn't fit shows neither (${short.trim()} | ${full.trim()} | ${JSON.stringify(other)})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

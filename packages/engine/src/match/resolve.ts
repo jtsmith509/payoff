@@ -9,6 +9,7 @@ import { coopProbability } from './dilemma';
 import { occasionLift } from '../econ/event';
 import { alignMult, build, damageControlled, dilemmaMult, heatMult, lengthRange, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
 import { stipStarsMult } from '../sim/stipulation';
+import { FIT_PHASE_INDEX, fitFactor, styleFit } from './fit';
 
 /**
  * The match (spec §4). One call resolves one match on one night.
@@ -93,11 +94,16 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     ...(c.LENGTH_RULE === 1 ? { range: lengthRange(gi, gj, ctx.position) } : {}),
   });
 
+  // Ring styles that fit (D182 release 3): under the rules, one phase lifts if both work it together and there's time.
+  const fitPhase = frozen.ringStyles ? styleFit(frozen.ringStyles[i], frozen.ringStyles[j]) : null;
+  const fitK = fitPhase ? FIT_PHASE_INDEX[fitPhase] : -1;
+  const fit = fitPhase ? fitFactor(fitPhase, match.minutes, ci[fitK]! && cj[fitK]!) : 1;
+
   // §4.8 result.
   let raw = 0;
   PHASES.forEach((_, k) => {
     const dm = damageControlled(dilemmaMult(ci[k]!, cj[k]!), ann.damageControl);
-    raw += PHASE_WEIGHTS[k]! * qb[k]! * dm * boothK[k]!;
+    raw += PHASE_WEIGHTS[k]! * qb[k]! * dm * boothK[k]! * (k === fitK ? fit : 1);
   });
   // The annual tentpole lifts its matches by the event budget's production spend, with diminishing returns [override O103, replacing O98].
   const ev = frozen.eventBudget;
@@ -137,5 +143,6 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     booth: booth as unknown as readonly [BoothChoice, BoothChoice, BoothChoice, BoothChoice],
     perf: { [i]: perfI, [j]: perfJ },
     offenders,
+    ...(fitPhase ? { fit: { phase: fitPhase, factor: fit } } : {}),
   };
 }

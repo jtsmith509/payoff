@@ -431,6 +431,8 @@ export interface MatchOutcome {
   readonly perf?: Readonly<Record<string, number>>;
   /** Wrestlers who competed at the finish, causing a no contest (spec §4.9). */
   readonly offenders?: readonly string[];
+  /** Under the style rules (D182 release 3): the phase their styles fit in, and the factor it took (1: it didn't land). */
+  readonly fit?: { readonly phase: 'heat' | 'comeback' | 'finish'; readonly factor: number };
 }
 
 /** A prospect in the talent pool and the week he arrived (spec §9). */
