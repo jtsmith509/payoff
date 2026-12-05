@@ -5064,7 +5064,7 @@ function desk(): HTMLElement {
   const bar = deskBar as BarSpec | null;
   deskBar = null;
   // The hand-off choices sit in the bar's Delegate… beside the one primary action (D180).
-  const menu = s.kind === 'decision' ? delegateMenu() : null;
+  const menu = s.kind === 'decision' ? delegateMenu(`${game!.world.week}:${s.decision.key}`) : null;
   if (bar && menu) {
     // Just before the primary action, so the two read together; at the end when the bar has none.
     const k = bar.actions.findIndex((x) => x instanceof HTMLElement && x.classList.contains('primary'));
@@ -5072,10 +5072,13 @@ function desk(): HTMLElement {
   }
   return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, officeFold(), guideCoach(), plansStrip(), officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
 }
-/** Whether the bar's Delegate… is open, kept across renders of the same step. */
+/** Whether the bar's Delegate… is open, kept across renders of the same step, and the step it was open on. */
 let delegateOpen = false;
-/** Delegate… (D180): the existing hand-off and play-ahead choices, opened over the bar. */
-function delegateMenu(): HTMLElement {
+let delegateFor = '';
+/** Delegate… (D180): the existing hand-off and play-ahead choices, opened over the bar. It closes when the step changes
+ * (playing ahead moves through weeks without a decision), on Escape, and on a click outside it. */
+function delegateMenu(stepKey: string): HTMLElement {
+  if (stepKey !== delegateFor) { delegateOpen = false; delegateFor = stepKey; }
   return h('details', { class: 'delegate-menu', id: 'delegate-menu', open: delegateOpen, ontoggle: (e: Event) => { delegateOpen = (e.target as HTMLDetailsElement).open; } },
     h('summary', { class: 'dm-summary' }, 'Delegate…'),
     h('div', { class: 'dm-panel' }, delegationBox()));
@@ -9962,6 +9965,22 @@ try {
     if (!t || t.getAttribute('aria-invalid') !== 'true') return;
     const err = (t.getAttribute('aria-describedby') ?? '').split(/\s+/).map((id) => document.getElementById(id)).find((x) => x && !x.hidden && x.offsetParent);
     if (err) window.requestAnimationFrame(() => err.scrollIntoView({ block: 'nearest' }));
+  });
+} catch { /* no document */ }
+
+/** Delegate… is an overlay: Escape or a click outside it closes it, Escape returning focus to its summary. */
+try {
+  const openMenu = (): HTMLDetailsElement | null => { const m = document.getElementById('delegate-menu') as HTMLDetailsElement | null; return m?.open ? m : null; };
+  document.addEventListener('keydown', (e) => {
+    const m = e.key === 'Escape' && !dialogFor ? openMenu() : null;
+    if (!m) return;
+    e.preventDefault();
+    m.open = false;
+    m.querySelector('summary')?.focus();
+  });
+  document.addEventListener('click', (e) => {
+    const m = openMenu();
+    if (m && e.target instanceof Node && e.target.isConnected && !m.contains(e.target)) m.open = false;
   });
 } catch { /* no document */ }
 

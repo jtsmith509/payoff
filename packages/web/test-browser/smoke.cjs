@@ -102,7 +102,7 @@ function shimResults(page) {
     if (opts.state !== 'detached' && opts.state !== 'hidden') await pastFile(sel);
     if (RESULTS_IDS.test(sel) || opts.state === 'detached' || opts.state === 'hidden') return wfs(sel, opts);
     await renewalsFirst(sel, opts);
-    if (typeof sel === 'string' && IN_MENU.test(sel) && !opts.state) opts = { ...opts, state: 'attached' };
+    if (typeof sel === 'string' && sel.split(',').some((x) => IN_MENU.test(x.trim())) && !opts.state) opts = { ...opts, state: 'attached' };
     await wfs(`${sel}, #results-continue`, opts);
     if (await past(sel)) await cont();
     return wfs(sel, opts);
@@ -160,7 +160,8 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
     // The target week is no longer offered once the run has reached it (a pause can land on it).
     const target = await page.$$eval('#play-target option', (os, l) => (l ? os.find((o) => o.textContent.startsWith(l)) : os.at(-1))?.value ?? null, label);
-    if (target === null) return;
+    // None left: close Delegate… as a player would, with Escape (D180).
+    if (target === null) { if (await page.$('#delegate-menu[open]')) await page.keyboard.press('Escape'); return; }
     await page.selectOption('#play-target', target);
     await page.click('#play-go');
     await page.waitForSelector(`${until}, #recap`, { timeout: 120000 });
@@ -7237,6 +7238,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 390, height: 844 });
     const phone = await page.evaluate(() => document.scrollingElement.scrollWidth <= 390);
     await page.setViewportSize({ width: 1100, height: 900 });
+    await page.keyboard.press('Escape');
+    const escClosed = !(await page.$('#delegate-menu[open]')) && (await page.evaluate(() => document.activeElement?.classList.contains('dm-summary')));
     await page.click('#complete-delegate');
     await page.waitForSelector('#run-week', { timeout: 60000 });
     await page.click('#run-week');
@@ -7245,9 +7248,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(office.primary === 'Review cards' && !office.reset && office.status === '' && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
       && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Your changes: tickets /.test(changed.status)
       && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
-      && kept && /kept as you booked it/.test(notice) && opened && phone
+      && kept && /kept as you booked it/.test(notice) && opened && phone && escClosed
       && line.head.trim().length > 0 && /^[\d,]+ paid · [+−]\$[\d,]+ net$/.test(line.figures.trim()) && errors.length === 0,
-      `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, line })}; ${errors.join('; ')})`);
+      `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, escClosed, line })}; ${errors.join('; ')})`);
     await ctx.close();
   }
 
