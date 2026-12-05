@@ -49,6 +49,16 @@ A test should keep its build while testers work through it. For the first tests 
 in every report. When a test needs to outlive later pushes, its build is archived (`beta/builds/<stamp>.html`, served
 at `/b/<stamp>/`) and the assignment names it. Archive only builds an open test uses.
 
+*Built (I235).* To hold a test on the build it starts on, from a clean checkout of that commit:
+
+1. `pnpm build:web`, then `pnpm beta:pin`. It archives the beta page as `beta/builds/<build>.html` (the seven-character
+   commit in every report's stamp) and refuses a build that doesn't match its checkout.
+2. Add `"build": "<build>"` to the test's assignment in `beta/assignments.json`, and commit both.
+
+From the next deploy the beta serves it at `/b/<build>/`. On any other build the tester's home shows the test with
+*Open on its build*, a link to that page, where it starts as usual. Pin before testers open the test: a game saved by a
+newer build may not load on an older one. When the test closes, remove the `build` line and the archived file.
+
 ## Order
 
 B1 positions + build stamp + test autosave key → B2 feedback + Worker API + D1 → B3 assignments file, tester home,
@@ -58,7 +68,7 @@ owner page → B4 demo Worker. Each lands on `main` after the browser suite.
 
 B1–B4 are built and tested (D176; I230–I232 in DECISIONS.md). The beta's feedback service answers once the dashboard steps
 below are done (`docs/HOSTING.md`, steps 4 and 5); until then the page falls back to email, as before. Not built yet:
-pinning a build for a long-running test (below), and the *Later* list.
+the *Later* list. Pinning a build for a long-running test is built too (I235).
 
 ## What you do in the dashboard (once)
 

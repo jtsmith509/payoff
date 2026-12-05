@@ -205,7 +205,7 @@ export interface SimHooks {
    * A broadcast week (D166), once the cards are locked: the bout and the interview the station features from the loop
    * card. Pure: no stream. Optional: a hook set without it, or an answer of null, leaves it to the booker.
    */
-  chooseBroadcast?(input: { constants: Constants; calendar: CalendarWeek; card: Card; frozen: FrozenWeek; tv: Television }): BroadcastPick | null;
+  chooseBroadcast?(input: { constants: Constants; calendar: CalendarWeek; card: Card; frozen: FrozenWeek; tv: Television; protect: ReadonlyArray<readonly [string, string]> }): BroadcastPick | null;
   /** Start of week: the loop card, plus the big-show card in big-show weeks. Stream: ai. */
   bookCards(input: {
     constants: Constants; calendar: CalendarWeek; view: BookerView; rng: RngSource;

@@ -8,7 +8,7 @@ import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, FIRST_CHAMPION, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
-  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
+  cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
@@ -33,7 +33,7 @@ import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, y
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
-import type { Assignment } from './assignments';
+import { pinnedPath, type Assignment } from './assignments';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -2403,7 +2403,8 @@ function feedbackDialog(): HTMLElement {
 
 /** This build (D176): the engine version and the commit it was built from, shown on the title and sent with every report. */
 declare const __BUILD_SHA__: string;
-const BUILD_STAMP = `${ENGINE_VERSION} · ${typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'local'}`;
+const BUILD_SHA = typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'local';
+const BUILD_STAMP = `${ENGINE_VERSION} · ${BUILD_SHA}`;
 /** The test position open now (its own autosave), or null in the player's own game. */
 let testId: string | null = null;
 /** What the busy screen says while a position is prepared. */
@@ -2535,9 +2536,13 @@ function playtestsMenu(): HTMLElement {
       return h('li', { id: `playtest-${p.id}` },
         h('p', {}, h('b', {}, p.title), mark ? h('span', { class: `tag ${state?.finished ? 'ok' : ''}`, id: `playtest-state-${p.id}` }, ` ${mark}`) : null),
         betaMe?.tester.owner && a ? h('p', { class: 'note', id: `playtest-for-${p.id}` }, `For ${a.cohorts.includes('*') ? 'every tester' : `cohort ${a.cohorts.join(', ')}`}${a.open ? '' : ' · closed: testers don\'t see it'}`) : null,
-        h('div', { class: 'row', style: 'justify-content: center' },
-          h('button', { id: `playtest-open-${p.id}`, onclick: () => openPosition(p, false) }, kept ? 'Resume' : 'Start'),
-          kept ? h('button', { class: 'link', id: `playtest-fresh-${p.id}`, onclick: () => openPosition(p, true) }, 'Start over') : null));
+        // A test held on an earlier build (BETA-PLAN, pinning) opens on that build's own page, where it starts as usual.
+        a?.build && a.build !== BUILD_SHA
+          ? [h('p', { class: 'note', id: `playtest-pinned-${p.id}` }, `This test is held on build ${a.build}, so everyone plays the same game while it runs.`),
+            h('div', { class: 'row', style: 'justify-content: center' }, h('a', { class: 'button', id: `playtest-open-${p.id}`, href: pinnedPath(a.build) }, 'Open on its build'))]
+          : h('div', { class: 'row', style: 'justify-content: center' },
+            h('button', { id: `playtest-open-${p.id}`, onclick: () => openPosition(p, false) }, kept ? 'Resume' : 'Start'),
+            kept ? h('button', { class: 'link', id: `playtest-fresh-${p.id}`, onclick: () => openPosition(p, true) }, 'Start over') : null));
     })),
     testError ? h('p', { class: 'error', role: 'alert', id: 'playtest-error' }, testError) : null);
 }
@@ -8191,11 +8196,10 @@ function septemberShow(tv: Television, wk: number): { gap: number; when: string;
   const night = weekNights(calendarWeek(B)).find((x) => x.card === 'big');
   if (!night) return null;
   const when = `${nightLabel(B, night.day)} in ${game!.world.towns[night.townIndex]?.name ?? ''}`;
-  // The likely headliners: the two hottest running feuds by the booker's heat estimate.
-  const heat = game!.forecast?.week === wk ? game!.forecast.value.heat ?? {} : {};
-  const roster = new Set(game!.world.promotion?.roster ?? []);
-  const feuds = game!.world.relationships.filter((r) => r.program && roster.has(r.a) && roster.has(r.b))
-    .map((r) => ({ a: r.a, b: r.b, h: heat[pairKeyOf(r.a, r.b)] ?? -1 })).sort((x, y) => y.h - x.h || (x.a < y.a ? -1 : 1)).slice(0, 2);
+  // The likely headliners: the two hottest running feuds by the booker's heat estimate, the pairs he keeps off a result
+  // on the air (the engine's own rule, I234).
+  const view = bookerOf(game!.world);
+  const feuds = view ? likelyHeadliners(view.pairs).map(([a, b]) => ({ a, b })) : [];
   return { gap, when, feuds };
 }
 function septemberLeadUp(tv: Television, wk: number): HTMLElement | null {
@@ -8206,7 +8210,7 @@ function septemberLeadUp(tv: Television, wk: number): HTMLElement | null {
     : `Its gate counts the two weeks of broadcasts before it: tonight's reaches it ${gap === 1 ? 'at full strength' : `at ${Math.round(AFTERGLOW[1]! * 100)}% (next week's at full)`}.`;
   return h('div', { class: 'bc-stakes', id: 'broadcast-september' },
     h('p', {}, h('b', {}, `September's big show: ${when}. `), reach),
-    gap > 0 && feuds.length ? h('p', {}, `Likely headliners: ${feuds.map((f) => `${nameOf(f.a)} vs ${nameOf(f.b)}`).join(' or ')}. To sell them on the air, let one of them talk or air them without a result; a clean result between them now settles it in the station's towns before the show.`) : null);
+    gap > 0 && feuds.length ? h('p', {}, `Likely headliners: ${feuds.map((f) => `${nameOf(f.a)} vs ${nameOf(f.b)}`).join(' or ')}. To sell them on the air, let one of them talk or air them without a result; a clean result between them now settles it in the station's towns before the show, so the booker won't air one.`) : null);
 }
 
 /**

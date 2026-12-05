@@ -6598,6 +6598,27 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 111. A test held on a build (BETA-PLAN, pinning): on any other build its Start is a link to the held build's page
+  // (/b/<build>/), with a note saying why; on its own build it starts as usual.
+  {
+    const own = /<meta name="payoff-build" content="([^"]+)">/.exec(fs.readFileSync(path.join(__dirname, '..', 'dist', 'site', 'index.html'), 'utf8'))?.[1] ?? 'none';
+    betaApi = { me: { tester: { name: 'Ana', cohort: 'A', owner: false }, sent: 0, assignments: [
+      { id: 'c6-w14', position: 'c6-w14', cohorts: ['*'], open: true, build: own === 'abc1234' ? 'abc1235' : 'abc1234' },
+      { id: 'c6-w26', position: 'c6-w26', cohorts: ['*'], open: true, build: own },
+    ], replies: [], progress: [] }, requests: [], failNext: false };
+    const { ctx, page, errors } = await fresh(browser);
+    await page.waitForSelector('#playtest-c6-w26');
+    const held = await page.evaluate(() => {
+      const away = document.querySelector('#playtest-open-c6-w14'), here = document.querySelector('#playtest-open-c6-w26');
+      return { away: away?.tagName, href: away?.getAttribute('href') ?? '', note: document.querySelector('#playtest-pinned-c6-w14')?.textContent ?? '', here: here?.tagName, hereNote: !!document.querySelector('#playtest-pinned-c6-w26') };
+    });
+    const want = own === 'abc1234' ? 'abc1235' : 'abc1234';
+    check(own !== 'none' && held.away === 'A' && held.href === `/b/${want}/` && held.note.includes(`build ${want}`) && held.here === 'BUTTON' && !held.hereNote && errors.length === 0,
+      `A test held on another build opens on that build's page; one held on this build starts here (${JSON.stringify({ own, held, errors })})`);
+    betaApi = null;
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

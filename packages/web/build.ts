@@ -6,7 +6,7 @@
  *   pnpm --filter @payoff/web build      → packages/web/dist/payoff.html
  */
 import { build } from 'esbuild';
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,6 +80,7 @@ writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="${DESCRIPTION}">
 <meta name="payoff-site" content="${SITE_MODE}">
+<meta name="payoff-build" content="${BUILD_SHA}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Payoff">
 <meta property="og:title" content="Payoff · a wrestling promotion sim">
@@ -97,6 +98,18 @@ writeFileSync(join(siteDir, 'index.html'), `<!doctype html>
 ${page}
 </body></html>
 `);
+/**
+ * Builds held for long-running tests (BETA-PLAN, pinning): each `beta/builds/<build>.html`, archived by `pnpm beta:pin`,
+ * is served at `/b/<build>/` on the beta. The demo carries none.
+ */
+const pinnedDir = join(here, '../../beta/builds');
+const pinned = SITE_MODE === 'beta' && existsSync(pinnedDir) ? readdirSync(pinnedDir).filter((f) => /^[0-9a-f]{7}\.html$/.test(f)) : [];
+rmSync(join(siteDir, 'b'), { recursive: true, force: true });
+for (const f of pinned) {
+  const dir = join(siteDir, 'b', f.slice(0, 7));
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(pinnedDir, f), join(dir, 'index.html'));
+}
 writeFileSync(join(siteDir, '_headers'), `/*
   Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
@@ -104,4 +117,4 @@ writeFileSync(join(siteDir, '_headers'), `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
   X-Robots-Tag: noindex, nofollow
 `);
-console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/`);
+console.log(`wrote dist/payoff.html (${Math.round(page.length / 1024)} KB), dist/payoff-preview.html and dist/site/${pinned.length ? ` with ${pinned.length} pinned build${pinned.length === 1 ? '' : 's'}` : ''}`);

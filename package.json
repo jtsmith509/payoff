@@ -15,6 +15,7 @@
     "smoke": "vitest run --reporter=verbose packages/engine/test/smoke.test.ts",
     "gen:docs": "tsx packages/cli/src/gen-docs.ts",
     "check:docs": "tsx packages/cli/src/gen-docs.ts --check",
+    "beta:pin": "tsx packages/web/pin-build.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm check:docs",
     "sim": "tsx packages/cli/src/sim.ts",
     "build:web": "pnpm --filter @payoff/web build",
