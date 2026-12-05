@@ -1,6 +1,6 @@
 # Close the small gaps (plan, D181)
 
-**Status (2026-12-05): planned, nothing built.** Three releases. The first four items ship together. The designer's answers are recorded at the end.
+**Status (2026-12-05): release 1 built (I250); releases 2 and 3 planned.** Three releases. The first four items ship together. The designer's answers are recorded at the end.
 
 **The finding (from a playtest of 0.41.0).** Payoff feels less finished where the player has to wonder **what just happened, whether it saved, or what to do next**. Close those gaps before adding art or systems.
 
@@ -31,7 +31,7 @@ Each link should land on the right record, each confirmation should say what it 
 1. **Open bout opens the bout.**
    - A bout record over the results: the pairing, then **your call** (winner and finish) at the top, then the nights it ran, grouped, with town, crowd and stars.
    - Closing it returns to the recap where you were, with focus back on **Open bout**.
-   - The same record opens from the Books' week report and from the Feuds board's last result.
+   - The same record opens from the Feuds board's last result. *(Built.)* From the Books' week report: moved to release 2, with the Books' remembered place.
 2. **A link carries what you meant.**
    - **Lay it out** from the Lamplight Classic shortlist fills in the pairing, the Classic's week (51) and the shortlist's best start.
    - The rule everywhere: a link from a town opens that town (already true); a link from a contract opens that wrestler's file; a link from a feud opens that feud.

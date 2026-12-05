@@ -6176,7 +6176,7 @@ function officePriorities(): Priority[] {
   const sore = (v?.roster ?? []).filter((x) => x.deal && shortOf(x.deal) === 'sore' && canRaise(x, now))
     .sort((x, y) => y.deal!.weeksShort - x.deal!.weeksShort || (x.id < y.id ? -1 : 1))[0];
   if (sore) out.push({ tier: 3, kind: 'sore', icon: 'alert', text: `${nameOf(sore.id)} has been paid under ${pro(sore.id).his} worth for ${sore.deal!.weeksShort} weeks, and it's telling on ${pro(sore.id).his} loyalty: raise ${pro(sore.id).him} from the Roster.`,
-    go: { id: 'priority-go', label: 'Open Talent', to: () => { talentTab = 'roster'; openFile('roster'); } } });
+    go: { id: 'priority-go', label: `Open ${nameOf(sore.id)}'s file`, to: () => { dialogFor = { kind: 'wrestler', id: sore.id, back: 'priority-go' }; render(); } } });
   const stale = feudRows().rows.find((x) => x.fresh === 'stale' && x.status !== 'hold');
   if (stale) out.push({ tier: 3, kind: 'stale', icon: 'alert', text: `${nameOf(stale.a)} vs ${nameOf(stale.b)} is going stale: its heat is draining. End it at a big show.`,
     go: { id: 'priority-go', label: 'Open Feuds', to: () => openFile('feuds') } });
@@ -9360,7 +9360,7 @@ function criticRange(f: { low: number; high: number }, nights: number): { low: n
   return { low: q4(Math.max(0, f.low - w)), high: q4(Math.min(5, f.high + w)) };
 }
 /**
- * Under a bout the owner's calls point to (Open bout lands on its row): the booker's estimate for one night on the
+ * In the bout record the owner's calls open (Open bout): the booker's estimate for one night on the
  * critic's scale, beside the critic's own stars in the next column, with his best guess on Easy.
  */
 function estimateLine(r: WeekReport, m: WeekReport['nights'][number]['matches'][number]): HTMLElement | null {
@@ -9631,9 +9631,12 @@ function boutFile(week: number, id: string): HTMLElement {
   return h('div', { class: 'stack bout-file', id: 'bout-file' },
     h('div', { class: 'fp-head' }, first.ids ? pairFaces(first.ids[0], first.ids[1], 28) : null, h('h3', { id: 'dialog-title', tabindex: -1 }, `${first.a} vs ${first.b}`)),
     h('p', { class: 'note' }, `${weekLabel(week, false)} · ${runs.length === 1 ? `${nightLabel(week, runs[0]!.n.day as Weekday)} · ${runs[0]!.n.town}` : `${runs.length} nights`}`),
-    call ? h('p', { class: 'bout-call', id: 'bout-call' }, h('b', {}, 'Your call: '), call) : null,
-    h('p', { class: 'bout-summary', id: 'bout-summary' }, h('b', {}, 'Result: '), summary,
-      crit.length ? ` Critic ${starText(q4(crit.reduce((s, v) => s + v, 0) / crit.length))}${crit.length > 1 ? ' on average' : ''}.` : ''),
+    // Your call, as the recap put it: what you booked and what came of it, its lead ("Your loop main event:") in bold.
+    // A bout you made no call on (opened from a feud's last result) gets the result alone.
+    call ? ((k) => h('p', { class: 'bout-call', id: 'bout-call' }, h('b', {}, call.slice(0, k + 1)), call.slice(k + 1)))(call.indexOf(':'))
+      : h('p', { class: 'bout-summary', id: 'bout-summary' }, h('b', {}, 'Result: '), summary,
+        crit.length ? ` Critic ${starText(q4(crit.reduce((s, v) => s + v, 0) / crit.length))}${crit.length > 1 ? ' on average' : ''}.` : ''),
+    estimateLine(r, first),
     h('div', { class: 'scroll' }, h('table', { class: 'bout-nights', id: 'bout-nights' },
       h('tr', {}, h('th', {}, 'Night'), h('th', { class: 'r' }, 'Paid'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
       runs.map(({ n, m }) => h('tr', {},

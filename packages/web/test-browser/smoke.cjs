@@ -504,7 +504,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const items = await page.$$eval('#view-feuds .item', (els) => els.map((e) => e.textContent));
     const row = items.find((t) => /Grim Spectre vs \S+ Mike Zeller|Mike Zeller vs The Grim Spectre/.test(t)) ?? '';
-    check(/1\d wk built/.test(row) && /Booker: Can end tonight at the Lamplight Classic/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.replace(/^.*?heat/, 'heat').slice(0, 140)})`);
+    check(/1\d wk built/.test(row) && /Booker: Eligible for a payoff tonight at the Lamplight Classic/.test(row), `week 51, territory 24: The Grim Spectre vs "Battling" Mike Zeller (ring names, D118) is ready for this Saturday (${row.replace(/^.*?heat/, 'heat').slice(0, 140)})`);
     await page.click('#tab-roster');
     const roster = (await page.$$eval('#roster-board tbody tr', (els) => els.map((e) => e.textContent))).find((t) => /^The Grim Spectre/.test(t.trim())) ?? '';
     check(/Otis Jansen/.test(roster), `week 51, territory 24: the Roster bills The Grim Spectre and gives his real name (${roster.slice(0, 120)})`);
@@ -1209,7 +1209,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const kept = await page.getAttribute('#feuds-board th[aria-sort]', 'aria-sort').catch(() => null);
     const keptCol = await page.textContent('#feuds-board th[aria-sort]').catch(() => '');
-    check(side.length > 0 && side.length === Number(all.split(' ')[0]) && side.every((x) => x.bars === 2 && x.chip) && /^(\d+) of \1$/.test(all) && statuses.every((t) => /Can end now/.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
+    check(side.length > 0 && side.length === Number(all.split(' ')[0]) && side.every((x) => x.bars === 2 && x.chip) && /^(\d+) of \1$/.test(all) && statuses.every((t) => /Eligible for a payoff/.test(t) && /Next payoff date · /.test(t)) && /^\d+ of \d+$/.test(now) && sortedDesc && kept === 'descending' && /Built/.test(keptCol),
       `the Feuds board sorts by any column, filters by status with a count, and remembers its sort; the sidebar shows bars and chips (${all} → ${now}; weeks ${weeks.join(',')}; side ${JSON.stringify(side)}; ${statuses.map((t) => t.slice(0, 60)).join(' / ')}; ${kept} ${keptCol})`);
     await page.click('#tab-roster');
     await page.waitForSelector('#roster-board');
@@ -1482,7 +1482,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-feuds');
     const strip = (await page.textContent('#classic-strip')).replace(/\s+/g, ' ');
     const spectre = (await page.$$eval('.feud-plan', (els) => els.map((e) => e.textContent))).find((t) => /Grim Spectre/.test(t)) ?? '';
-    check(/this Saturday/.test(strip) && /Can end tonight: /.test(strip) && /The booker would end tonight: /.test(strip) && /Stale, its heat draining: .*Grim Spectre/.test(strip) && !/Save it for/.test(await page.textContent('.feud-list')) && /Can end tonight at the Lamplight Classic, and should/.test(spectre) && errors.length === 0,
+    check(/this Saturday/.test(strip) && /Eligible for a payoff tonight: /.test(strip) && /The booker would end tonight: /.test(strip) && /Stale, its heat draining: .*Grim Spectre/.test(strip) && !/Save it for/.test(await page.textContent('.feud-list')) && /Eligible for a payoff tonight at the Lamplight Classic, and should/.test(spectre) && errors.length === 0,
       `the Classic week separates who can end tonight, whom the booker would end, and the stale feud (${strip.slice(0, 160)})`);
     await ctx.close();
   }
@@ -1607,8 +1607,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await openBig(page);
     const mq = await page.textContent('#matchups-questions');
-    check(tags.filter((t) => t === 'Hottest feud').length === 1 && tags.filter((t) => t === 'Best match on paper').length === 1 && tags.some((t) => /Can end/.test(t)) && /Hottest feud.*Best match on paper/.test(qs)
-      && !/save: \./.test(strip) && /Best match on paper: .*Hottest feud: .*Can end tonight: /.test(mq) && errors.length === 0,
+    check(tags.filter((t) => t === 'Hottest feud').length === 1 && tags.filter((t) => t === 'Best match on paper').length === 1 && tags.some((t) => /Eligible for a payoff/.test(t)) && /Hottest feud.*Best match on paper/.test(qs)
+      && !/save: \./.test(strip) && /Best match on paper: .*Hottest feud: .*Eligible for a payoff tonight: /.test(mq) && errors.length === 0,
       `the hottest feud, the best match on paper and who can end are named apart (${mq.replace(/\s+/g, ' ').slice(0, 140)})`);
     await ctx.close();
   }
@@ -4600,6 +4600,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await toWeek(page);
     await playTo(page, 43);
     const inbox = await viewText(page, 'inbox');
+    // A link from a contract opens that wrestler's file, and closes back to it (D181).
+    const fileLink = await page.$eval('[id^="inbox-file-"]', (b) => ({ id: b.id, text: b.textContent })).catch(() => ({ id: '', text: '' }));
+    let file = { title: '', back: '' };
+    if (fileLink.id) {
+      await page.click('#' + fileLink.id);
+      await page.waitForSelector('#file-dialog[open]');
+      file.title = await page.textContent('#file-dialog');
+      await page.click('#dialog-close');
+      await page.waitForFunction((id) => document.activeElement?.id === id, fileLink.id, { timeout: 3000 }).catch(() => {});
+      file.back = await page.evaluate(() => document.activeElement?.id ?? '');
+    }
+    const fileName = (/^Open (.+)'s file$/.exec(fileLink.text) ?? [])[1] ?? null;
     await page.click('#tab-books');
     await page.waitForSelector('#books-payroll');
     const books = await page.textContent('#payroll-table');
@@ -4616,9 +4628,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const legacyBooks = !!(await legacy.page.$('#books-payroll'));
     await legacy.ctx.close();
     check(head.includes('Deal') && deals.length >= 8 && worth.length === deals.length && overlap === 0 && /deal runs out in week \d+/.test(inbox) && /You'll have to decide that week/.test(inbox)
+      && fileName !== null && file.title.includes(fileName) && file.back === fileLink.id
       && /Guarantees\$[\d,]+/.test(books) && /Payoffs\$[\d,]+/.test(books) && /Renewals/.test(books)
       && !legacyHead.includes('Deal') && !legacyBooks && errors.length === 0 && legacy.errors.length === 0,
-      `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
+      `pay pressure: the Roster's deals with a worth range, the booker's heads-up in the Inbox, the Books' payroll; none of it on ?legacy (${JSON.stringify({ head, deals: deals.length, worth: worth.length, heads: (inbox.match(/[^.]*deal runs out[^.]*\./g) ?? []).slice(0, 2), fileLink, file: { ...file, title: file.title.slice(0, 60) }, overlap, books, legacyHead, legacyBooks, errors, legacyErrors: legacy.errors })})`);
   }
   // 76. From the choice to the paper (D159, flow pass 1), Road on Normal: the owner's loop main event is on the paper's
   // first screen as Your calls, before the nights, with the critic and the booker named apart and Open bout landing on
@@ -4640,10 +4653,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const calls = document.getElementById('fp-calls'), nights = document.getElementById('fp-nights');
       return { text: calls.textContent, before: !!nights && !!(calls.compareDocumentPosition(nights) & 4 /* following */), lists: document.querySelectorAll('#decision-lines').length };
     });
-    await page.click('#fp-calls .open-bout');
-    const landed = await page.evaluate(() => { const row = document.querySelector('tr.flash'); return !!row && !!row.closest('details[open]') && row.getBoundingClientRect().top < window.innerHeight; });
-    // Under the bout Open bout lands on, one compact line sets the critic against the booker's one-night estimate.
-    const estimate = await page.evaluate(() => document.querySelector('tr.flash .bout-estimate')?.textContent ?? '');
+    const opener = await page.$eval('#fp-calls .open-bout', (b) => b.id);
+    await page.click('#' + opener);
+    await page.waitForSelector('#bout-file');
+    // Open bout opens the bout's record (D181): your call, then its nights; one compact line sets the critic against
+    // the booker's one-night estimate; closing it returns to the recap with focus on Open bout.
+    const estimate = await page.evaluate(() => document.querySelector('#bout-file .bout-estimate')?.textContent ?? '');
+    const record = await page.evaluate(() => ({ call: !!document.querySelector('#bout-call'), nights: document.querySelectorAll('#bout-nights tr').length, focus: document.activeElement?.id }));
+    await page.click('#dialog-close');
+    await page.waitForFunction((id) => document.activeElement?.id === id, opener, { timeout: 5000 }).catch(() => {});
+    const landed = record.call && record.nights >= 2 && record.focus === 'dialog-title' && (await page.evaluate(() => document.activeElement?.id)) === opener && !(await page.$('#bout-file'));
     for (let k = 0; k < 2; k++) { await page.click('#delegate-run'); await page.waitForSelector('#confirm-owner', { timeout: 60000 }); }
     await page.click('#confirm-owner');
     await page.waitForSelector('#card-tab-loop');
@@ -4675,7 +4694,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /^Critic [\d.]+★ · booker's estimate ([\d.]+–[\d.]+★|about [\d.]+★) for one night$/.test(estimate) && first.before && first.lists === 1 && landed
       && /Usually keeps the booked finish\. He can still go off-script\./.test(pay) && /refused his loss: you changed the finish/.test(refusal[0] ?? '') && /Open bout/.test(refusal[0] ?? '')
       && sameRows && errors.length === 0 && b.errors.length === 0,
-      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout landing on the row, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, estimate, pay, refusal, fin })})`);
+      `from the choice to the paper: Your calls on the paper's first screen with the critic and the booker named, Open bout opening the bout record and closing back, the payoff's honest wording, the refusal first, and the finish options' labelled rows (${JSON.stringify({ first, landed, record, estimate, pay, refusal, fin })})`);
   }
   // 77. Decision flow, pass 2 (D159), Road on Normal: the Office opens on one line, the most urgent thing first, and on a
   // big week it's Saturday's main event with a way into it at the Cards; the bar says Review before running and Run now;
@@ -7253,13 +7272,89 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#run-week');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const line = { head: await page.textContent('#lw-headline'), figures: await page.textContent('#lw-figures') };
-    check(office.primary === 'Review cards' && !office.reset && office.status === '' && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
-      && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Your changes: tickets /.test(changed.status)
+    check(office.primary === 'Review cards' && !office.reset && (office.status === '' || /^\$[\d,]+ committed to December$/.test(office.status)) && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
+      && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Tickets \$[\d.]+ → \$[\d.]+/.test(changed.status)
       && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
       && kept && /kept as you booked it/.test(notice) && opened && phone && escClosed
       && line.head.trim().length > 0 && /^[\d,]+ paid · [+−]\$[\d,]+ net$/.test(line.figures.trim()) && errors.length === 0,
       `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, escClosed, line })}; ${errors.join('; ')})`);
     await ctx.close();
+  }
+
+  // 121. Release 1 of the finishing plan (D181, I250), its acceptance path: a fresh week from a new run, saying what
+  // each button commits (the Office's "Tickets $a → $b · $X committed to December"; Booker finishes card's "{Booker}
+  // books all 6." and then "Keeps your 1 locked bout. {Booker} fills the other 5."); a reload, and Continue lands on
+  // the stage it left; Open bout opens the bout record (your call and what came of it, then its nights) and closes back to the recap; the
+  // feuds board and a feud's detail give the same next payoff date; the headliner shortlist's Lay it out lands on the
+  // Lamplight Classic with the shortlist's start.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const prices = await page.$$eval('#price option', (os) => os.map((o) => o.value));
+    await page.selectOption('#price', prices[prices.indexOf(await page.inputValue('#price')) + 1]);
+    const office = (await page.textContent('#owner-commit-line')).trim();
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    const before = (await page.textContent('#handoff-line').catch(() => '')).trim();
+    const pair = await page.$eval('[id^="match-"]', (b) => b.id);
+    await page.click('#' + pair);
+    await pickDetails(page);
+    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    await callFeud(page);
+    await page.click('#lock-bout');
+    const after = (await page.textContent('#handoff-line').catch(() => '')).trim();
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
+    await runCards(page);
+    await page.waitForSelector('#fp-calls', { timeout: 60000 });
+    const stage = async () => page.evaluate(() => ({ results: !!document.querySelector('#results-screen'), office: !!document.querySelector('#confirm-owner'), week: document.querySelector('.ticker b')?.textContent ?? '' }));
+    const left = await stage();
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#fp-calls, #confirm-owner', { timeout: 60000 });
+    const resumed = await stage();
+    // Open bout: the record over the results, and back.
+    const opener = await page.$eval('#fp-calls .open-bout', (b) => b.id).catch(() => '');
+    const bout = { opener, call: '', summary: true, nights: 0, label: '', back: '' };
+    if (opener) {
+      await page.click('#' + opener);
+      await page.waitForSelector('#bout-file');
+      bout.call = await page.textContent('#bout-call').catch(() => '');
+      bout.summary = await page.evaluate(() => !!document.querySelector('#bout-summary')); // the call already says what came of it
+      bout.nights = (await page.$$('#bout-nights tr')).length - 1;
+      bout.label = (await page.textContent('#dialog-close')).trim();
+      await page.click('#dialog-close');
+      await page.waitForFunction((id) => document.activeElement?.id === id, opener, { timeout: 5000 }).catch(() => {});
+      bout.back = await page.evaluate(() => document.activeElement?.id ?? '');
+    }
+    if (await page.$('#results-continue')) await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    // The board's next payoff date and the detail's, for every feud that has one.
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#feuds-board');
+    const board = await page.$$eval('#feuds-board tbody tr', (rs) => rs.map((r) => ({ names: r.querySelector('td')?.textContent ?? '', next: r.querySelector('.feud-next')?.textContent ?? '' })).filter((x) => x.next));
+    const detail = await page.$$eval('.feud-plan', (ps) => ps.map((p) => ({ next: (p.querySelector('.fp-next')?.textContent ?? '').replace(/ · $/, '') })).filter((x) => x.next));
+    const agree = board.length > 0 && board.every((b) => detail.some((d) => d.next === b.next));
+    const words = await page.textContent('#view-feuds');
+    // The headliner shortlist: Lay it out on a pairing not yet running.
+    const lay = await page.$$eval('[id^="open-feud-"]', (bs) => bs.filter((b) => b.textContent === 'Lay it out').map((b) => b.id)[0] ?? '');
+    const planner = { lay, end: '', start: '' };
+    if (lay) {
+      await page.click('#' + lay);
+      await page.waitForSelector('#planner-end');
+      planner.end = await page.$eval('#planner-end', (s) => s.selectedOptions[0]?.textContent ?? '');
+      planner.start = await page.textContent('#planner-start').catch(() => '');
+    }
+    await ctx.close();
+    check(/^Tickets \$[\d.]+ → \$[\d.]+ · \$[\d,]+ committed to December$/.test(office)
+      && /^.+ books all \d+\.$/.test(before) && /^Keeps your 1 locked bout\. .+ fills the other \d+\.$/.test(after)
+      && left.results === resumed.results && left.office === resumed.office && left.week === resumed.week
+      && !!opener && /^(Your|You approved)[^:]*: \S/.test(bout.call) && !bout.summary && bout.nights >= 1 && bout.label === 'Back to the results' && bout.back === opener
+      && agree && !/Can end|Ready by December|Too late for December|Stale by then/.test(words)
+      && !!lay && /Lamplight Classic/.test(planner.end) && (planner.start === '' || /^Starts week \d+, the shortlist's best start/.test(planner.start)) && errors.length === 0,
+      `release 1's acceptance path: the commit lines, Continue after a reload, Open bout and back, one payoff date on the board and the detail, Lay it out to the Classic (${JSON.stringify({ office, before, after, left, resumed, bout, board: board.slice(0, 3), detail: detail.map((d) => d.next).slice(0, 3), planner })}; ${errors.join('; ')})`);
   }
 
   await browser.close();
