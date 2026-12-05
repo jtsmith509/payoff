@@ -1,6 +1,6 @@
 # Promotion style: the booking philosophy against Balanced (D158, step 1)
 
-Engine 0.33.0. Seeds 1–40 (40), 2 years each, the AI office playing. Each seed's stock world and sandbox Booker's draft (with its vacant championship) are played under the legacy rules and under the style rules once per feature style. Each styled week is also booked as Balanced on the same view and draws, so the changes are read week by week. Money in dollars.
+Engine 0.34.0. Seeds 1–40 (40), 2 years each, the AI office playing. Each seed's stock world and sandbox Booker's draft (with its vacant championship) are played under the legacy rules and under the style rules once per feature style. Each styled week is also booked as Balanced on the same view and draws, so the changes are read week by week. Money in dollars.
 
 ## What each style changes
 
@@ -15,20 +15,50 @@ Weeks it can act in: every week, and for Attraction-led the big-show weeks. A ch
 | sandbox | Feud-first | 4,160 | 1,229 | 29.5% | 35 | 2 | 1,202 | 66 | 0 | 0 |
 | sandbox | Attraction-led | 960 | 178 | 18.5% | 0 | 178 | 0 | 0 | 0 | 51 |
 
+## What each roster philosophy changes
+
+Played with the feature style at Balanced. Weeks it can act in: those with a newcomer (fewer than NEWCOMER_MATCHES career matches) on the roster. A change is a newcomer's bout or slot on either card; the hires are the AI owner's, read against Mixed's on the same view.
+
+| World | Philosophy | Weeks with a newcomer | Newcomer's assignment changed | Share | Featured bouts changed | Unexplained | Hires | Hires changed | Mean age of hires |
+|---|---|---|---|---|---|---|---|---|---|
+| stock | Mixed | — | — | — | — | — | 172 | — | 21.1 |
+| stock | Veteran-led | 2,269 | 511 | 22.5% | 238 | 0 | 169 | 19 | 21.5 |
+| stock | Develop prospects | 2,231 | 475 | 21.3% | 0 | 0 | 169 | 21 | 21.1 |
+| sandbox | Mixed | — | — | — | — | — | 180 | — | 21.4 |
+| sandbox | Veteran-led | 2,349 | 588 | 25.0% | 195 | 0 | 180 | 25 | 22.3 |
+| sandbox | Develop prospects | 2,345 | 503 | 21.4% | 0 | 0 | 176 | 24 | 21.1 |
+
+## Pay and newcomers by philosophy
+
+Mean weekly pay in the second year; the wrestlers who arrived during the run and are on the roster at its end, and their mean Star Power (medians across seeds).
+
+| World | Arm | Weekly pay, year two | Arrivals still on the roster | Their mean Star Power |
+|---|---|---|---|---|
+| stock | Mixed | 8,761 | 3.5 | 29.2 |
+| stock | Veteran-led | 8,726 | 4.0 | 23.9 |
+| stock | Develop prospects | 8,590 | 4.0 | 34.3 |
+| sandbox | Mixed | 8,809 | 3.0 | 36.1 |
+| sandbox | Veteran-led | 8,779 | 3.0 | 34.4 |
+| sandbox | Develop prospects | 8,743 | 3.5 | 41.5 |
+
 ## Year one and the end of the run
 
 | World | Arm | Folds | Median closing cash, year one | p10 lowest cash, year one | Median Prestige, year one | Median closing cash, end | Median Prestige, end |
 |---|---|---|---|---|---|---|---|
 | stock | legacy rules | 0 of 40 | 145,379 | 75,714 | 741 | 225,481 | 1,249 |
-| stock | Balanced | 0 of 40 | 145,379 | 75,714 | 741 | 225,481 | 1,249 |
+| stock | Balanced (and Mixed) | 0 of 40 | 145,379 | 75,714 | 741 | 225,481 | 1,249 |
 | stock | Ring-first | 0 of 40 | 145,514 | 75,714 | 752 | 226,276 | 1,260 |
 | stock | Feud-first | 0 of 40 | 147,128 | 76,220 | 755 | 227,999 | 1,329 |
 | stock | Attraction-led | 0 of 40 | 145,416 | 75,714 | 741 | 225,419 | 1,248 |
+| stock | Veteran-led | 0 of 40 | 145,502 | 75,714 | 761 | 222,341 | 1,255 |
+| stock | Develop prospects | 0 of 40 | 146,165 | 75,714 | 740 | 222,933 | 1,297 |
 | sandbox | legacy rules | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
-| sandbox | Balanced | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
+| sandbox | Balanced (and Mixed) | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
 | sandbox | Ring-first | 0 of 40 | 154,647 | 76,659 | 815 | 239,464 | 1,373 |
 | sandbox | Feud-first | 0 of 40 | 159,325 | 77,542 | 799 | 246,039 | 1,299 |
 | sandbox | Attraction-led | 0 of 40 | 155,537 | 77,534 | 801 | 240,616 | 1,309 |
+| sandbox | Veteran-led | 0 of 40 | 156,795 | 77,412 | 806 | 233,501 | 1,357 |
+| sandbox | Develop prospects | 0 of 40 | 157,152 | 77,534 | 790 | 240,145 | 1,312 |
 
 ## Gates
 
@@ -46,6 +76,14 @@ Weeks it can act in: every week, and for Attraction-led the big-show weeks. A ch
 | sandbox, Feud-first: every change named by the booker's line | 0 unexplained | 0 | pass |
 | sandbox, Attraction-led: changes something in the weeks it can act in | ≥ 15.0% | 18.5% | pass |
 | sandbox, Attraction-led: every change named by the booker's line | 0 unexplained | 0 | pass |
+| stock, Veteran-led: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 22.5% | pass |
+| stock, Veteran-led: every changed card named by the booker's line | 0 unexplained | 0 | pass |
+| stock, Develop prospects: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 21.3% | pass |
+| stock, Develop prospects: every changed card named by the booker's line | 0 unexplained | 0 | pass |
+| sandbox, Veteran-led: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 25.0% | pass |
+| sandbox, Veteran-led: every changed card named by the booker's line | 0 unexplained | 0 | pass |
+| sandbox, Develop prospects: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 21.4% | pass |
+| sandbox, Develop prospects: every changed card named by the booker's line | 0 unexplained | 0 | pass |
 | stock, Ring-first: year-one folds (D135) | ≤ 2% | 0.0% | pass |
 | stock, Ring-first: median closing cash, year one (D135) | ≥ $100,000 | 145,514 | pass |
 | stock, Ring-first: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
@@ -58,7 +96,15 @@ Weeks it can act in: every week, and for Attraction-led the big-show weeks. A ch
 | stock, Attraction-led: median closing cash, year one (D135) | ≥ $100,000 | 145,416 | pass |
 | stock, Attraction-led: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
 | stock, Attraction-led: Prestige against Balanced, year one | ≥ 90% | 100.0% | pass |
-| stock: Balanced under the style rules plays as the legacy rules | every seed | 40 of 40 | pass |
+| stock, Veteran-led: year-one folds (D135) | ≤ 2% | 0.0% | pass |
+| stock, Veteran-led: median closing cash, year one (D135) | ≥ $100,000 | 145,502 | pass |
+| stock, Veteran-led: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
+| stock, Veteran-led: Prestige against Balanced, year one | ≥ 90% | 102.7% | pass |
+| stock, Develop prospects: year-one folds (D135) | ≤ 2% | 0.0% | pass |
+| stock, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 146,165 | pass |
+| stock, Develop prospects: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
+| stock, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 99.9% | pass |
+| stock: Balanced and Mixed under the style rules play as the legacy rules | every seed | 40 of 40 | pass |
 | sandbox, Ring-first: year-one folds (D135) | ≤ 2% | 0.0% | pass |
 | sandbox, Ring-first: median closing cash, year one (D135) | ≥ $100,000 | 154,647 | pass |
 | sandbox, Ring-first: p10 lowest cash, year one (D135) | ≥ $25,000 | 76,659 | pass |
@@ -71,6 +117,14 @@ Weeks it can act in: every week, and for Attraction-led the big-show weeks. A ch
 | sandbox, Attraction-led: median closing cash, year one (D135) | ≥ $100,000 | 155,537 | pass |
 | sandbox, Attraction-led: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,534 | pass |
 | sandbox, Attraction-led: Prestige against Balanced, year one | ≥ 90% | 101.3% | pass |
-| sandbox: Balanced under the style rules plays as the legacy rules | every seed | 40 of 40 | pass |
+| sandbox, Veteran-led: year-one folds (D135) | ≤ 2% | 0.0% | pass |
+| sandbox, Veteran-led: median closing cash, year one (D135) | ≥ $100,000 | 156,795 | pass |
+| sandbox, Veteran-led: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,412 | pass |
+| sandbox, Veteran-led: Prestige against Balanced, year one | ≥ 90% | 102.0% | pass |
+| sandbox, Develop prospects: year-one folds (D135) | ≤ 2% | 0.0% | pass |
+| sandbox, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 157,152 | pass |
+| sandbox, Develop prospects: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,534 | pass |
+| sandbox, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 100.0% | pass |
+| sandbox: Balanced and Mixed under the style rules play as the legacy rules | every seed | 40 of 40 | pass |
 
 Every gate passes.

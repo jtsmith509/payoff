@@ -170,7 +170,8 @@ describe('AI views (brief §3.9): decisions depend on estimates, never on hidden
 
   it('the booker view carries only estimates and public records', () => {
     const { view } = cardsOf(setup());
-    for (const r of view.roster) expect(Object.keys(r).sort()).toEqual(['alignment', 'doBusiness', 'est', 'id', 'name', 'starPower']);
+    // Career matches are a public record, like Star Power (D158 step 2): a count of matches worked.
+    for (const r of view.roster) expect(Object.keys(r).sort()).toEqual(['alignment', 'careerMatches', 'doBusiness', 'est', 'id', 'name', 'starPower']);
     for (const p of view.pairs.values()) {
       expect(Object.keys(p).filter((k) => k !== 'recent').sort()).toEqual(['a', 'b', 'estBase', 'estHeat', 'exponent', 'program']);
       // Their meetings are public results (D165): week, winner, finish, length, and the kind of show.

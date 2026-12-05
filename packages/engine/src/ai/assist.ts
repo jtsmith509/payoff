@@ -5,7 +5,7 @@ import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, checkCard, divisionProblems, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { matchValue, runningPrograms } from './booker';
 import { boutIdeas } from './judgment';
-import { closeCall, featuredSlots } from './style';
+import { closeCall, featuredSlots, rosterLift } from './style';
 import type { BookerView } from './view';
 
 /**
@@ -97,14 +97,14 @@ const validMinutes = (m: number | undefined) => m !== undefined && Number.isInte
 const isOwnerMinutes = (s: BoutPlan) => s.locked === true || s.minutesBy === 'owner';
 
 /** The booker's choice of pairing from the free wrestlers: his programs first, then his best match by estimated value. */
-function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants, featured = false): readonly [string, string] | null {
+function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | undefined, c: Constants, featured = false, undercard = false): readonly [string, string] | null {
   const view = card.view;
   const roster = view.roster.filter((r) => free.has(r.id) || r.id === anchor).sort((a, b) => (a.id < b.id ? -1 : 1));
   if (roster.length < 2) return null;
   const programs = runningPrograms(view, c).filter((p) => (free.has(p.a) || p.a === anchor) && (free.has(p.b) || p.b === anchor));
   // A featured slot under a philosophy (D158): its close call among every bout he could make here, on the stock booker's
   // ordering score (value × heat, a running feud × 1.5), as the booker's whole-card proposal decides it.
-  if (featured && !anchor && view.style) {
+  if (featured && !anchor && (view.style || view.rosterStyle === 'veteran')) {
     const pick = styledPick(card, roster, programs, c);
     if (pick) return pick;
   }
@@ -118,7 +118,8 @@ function pickPair(card: AssistCard, free: ReadonlySet<string>, anchor: string | 
       if (anchor && x.id !== anchor && y.id !== anchor) continue;
       if (opposite !== (x.alignment !== y.alignment)) continue;
       if (!sameDivision(x.division, y.division)) continue;
-      const v = matchValue(x, y, heat(x.id, y.id), c);
+      // Below the featured bouts, the roster philosophy weighs the close calls by experience (D158, step 2).
+      const v = matchValue(x, y, heat(x.id, y.id), c) * (undercard ? rosterLift(view, x, y) : 1);
       if (!best || v > best[2]) best = [x.id, y.id, v];
     }
     if (best) break;
@@ -207,7 +208,8 @@ export function ringMinutes(card: AssistCard, c: Constants, promos: number): num
 export function suggestBout(card: AssistCard, slots: readonly (BoutPlan | null)[], index: number, c: Constants): BoutPlan | null {
   const given = slots[index] ?? {};
   const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(slots, index).has(id)));
-  const pair = given.wrestlers ?? pickPair(card, free, given.one, c, index < featuredSlots(card.view.style, card.kind));
+  const featured = featuredSlots(card.view, card.kind);
+  const pair = given.wrestlers ?? pickPair(card, free, given.one, c, index < featured, index >= Math.max(1, featured));
   if (!pair) return null;
   const d = details(card, pair, index, slots.length, { ...given, one: undefined }, autoBlowoffs(card, slots.map((s, k) => (k === index ? null : s)), c), c);
   if (d.minutesBy === 'owner') return { ...d, one: undefined };
@@ -300,7 +302,8 @@ export function completeCard(card: AssistCard, slots: readonly (BoutPlan | null)
       const s = work[k];
       if (s?.locked || s?.wrestlers) continue;
       const free = new Set(card.view.roster.map((r) => r.id).filter((id) => !taken(work, k).has(id) && !avoid.has(id)));
-      const pair = pickPair(card, free, s?.one, c, k < featuredSlots(card.view.style, card.kind));
+      const featured = featuredSlots(card.view, card.kind);
+      const pair = pickPair(card, free, s?.one, c, k < featured, k >= Math.max(1, featured));
       work[k] = pair ? { ...(s ?? {}), one: undefined, wrestlers: pair } : null;
     }
     const filled = work.map((s, k) => ({ s, k })).filter((x): x is { s: BoutPlan; k: number } => x.s !== null);
