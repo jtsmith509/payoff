@@ -1,5 +1,6 @@
 import type { Constants } from '@payoff/constants';
-import type { CardKind } from '../model/types';
+import type { CardKind, FeatureStyle, RosterStyle } from '../model/types';
+import type { World } from '../model/world';
 import { qbasePair } from '../match/quality';
 import { pairKey } from '../rel/relationships';
 import { calendarWeek } from '../sim/calendar';
@@ -267,4 +268,32 @@ export function styleNote(view: BookerView, decision: StyleDecision): string | n
     return `Proven hands first: ${name(a)} and ${name(b)} get the spot ahead of a newcomer.`;
   }
   return null;
+}
+
+/** A promotion's two style choices (D158) as a run starts with them: what it features and how it builds its roster. */
+export interface StyleChoice {
+  readonly featureStyle: FeatureStyle;
+  readonly rosterStyle: RosterStyle;
+}
+export const FEATURE_STYLES: readonly FeatureStyle[] = ['balanced', 'ring', 'feud', 'attraction'];
+export const ROSTER_STYLES: readonly RosterStyle[] = ['mixed', 'veteran', 'develop'];
+/** Harbor City Wrestling under the style rules (D158): Feud-first, matching "long-running grudges and big Saturday rematches", with a mixed roster. */
+export const HARBOR_STYLE: StyleChoice = Object.freeze({ featureStyle: 'feud', rosterStyle: 'mixed' });
+
+/**
+ * A world under the style rules (D158, the style plan's step 3): version 1, with the promotion's two choices. `undefined`
+ * leaves the world as it is (the legacy rules). Applied where a run hands over to the player, so the territory's past is
+ * the same either way.
+ */
+export function withStyle(world: World, choice: StyleChoice | undefined): World {
+  if (!choice) return world;
+  if (!FEATURE_STYLES.includes(choice.featureStyle) || !ROSTER_STYLES.includes(choice.rosterStyle)) throw new Error(`withStyle: unknown style ${choice.featureStyle}/${choice.rosterStyle}`);
+  if (!world.promotion) throw new Error('withStyle: no promotion');
+  return Object.freeze({ ...world, style: Object.freeze({ version: 1 as const }), promotion: Object.freeze({ ...world.promotion, featureStyle: choice.featureStyle, rosterStyle: choice.rosterStyle }) });
+}
+
+/** A run's style choices, to inherit on a Replay or a rebuild: its choices under the style rules, or null for the legacy rules. */
+export function styleChoiceOf(world: Pick<World, 'style' | 'promotion'> | undefined): StyleChoice | null {
+  if (!world?.style || !world.promotion) return null;
+  return { featureStyle: world.promotion.featureStyle ?? 'balanced', rosterStyle: world.promotion.rosterStyle ?? 'mixed' };
 }

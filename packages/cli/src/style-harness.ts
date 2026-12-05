@@ -27,8 +27,8 @@ import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, experienceBand, featuredSlots, generateDraftPool, generateWorld, greedyBooker,
-  officeDraft, pairKey, tick,
-  type BookerView, type Card, type FeatureStyle, type RosterStyle, type RngSource, type SimEvent, type SimHooks, type WeekCards, type World,
+  officeDraft, pairKey, RngRecorder, RngReplay, tick,
+  type BookerView, type Card, type FeatureStyle, type RosterStyle, type SimEvent, type SimHooks, type WeekCards, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 
@@ -59,28 +59,6 @@ export interface StyleRun {
   payY2: number; arrivals: number; arrivalsStar: number;
   /** A hash of every event, for the parity gate. */
   eventsHash: string;
-}
-
-/** Records every draw it hands out, so the same draws can be replayed to a second booking. */
-class Recorder implements RngSource {
-  readonly log: Array<['u' | 'f' | 'n', number]> = [];
-  constructor(private readonly src: RngSource) {}
-  nextUint32(): number { const v = this.src.nextUint32(); this.log.push(['u', v]); return v; }
-  nextFloat(): number { const v = this.src.nextFloat(); this.log.push(['f', v]); return v; }
-  normal(): number { const v = this.src.normal(); this.log.push(['n', v]); return v; }
-}
-/** Hands out a recorded sequence again, refusing any other order of calls. */
-class Replay implements RngSource {
-  private i = 0;
-  constructor(private readonly log: ReadonlyArray<['u' | 'f' | 'n', number]>) {}
-  private next(kind: 'u' | 'f' | 'n'): number {
-    const e = this.log[this.i++];
-    if (!e || e[0] !== kind) throw new Error('sim style: Balanced drew differently from the style (a style must never move the draws)');
-    return e[1];
-  }
-  nextUint32(): number { return this.next('u'); }
-  nextFloat(): number { return this.next('f'); }
-  normal(): number { return this.next('n'); }
 }
 
 const pairOf = (card: Card | undefined) => { const m = card?.matches.at(-1); return m ? pairKey(m.wrestlers[0], m.wrestlers[1]) : null; };
@@ -120,9 +98,9 @@ export function playStyle(start: World, years: number, c: Constants, arm: StyleA
     bookCards: (input) => {
       const view = input.view;
       if (!view.style && !view.rosterStyle) return DEFAULT_HOOKS.bookCards(input);
-      const rec = new Recorder(input.rng);
+      const rec = new RngRecorder(input.rng);
       const styled = greedyBooker(view, input.constants, rec);
-      const balanced = greedyBooker({ ...view, style: undefined, rosterStyle: undefined }, input.constants, new Replay(rec.log));
+      const balanced = greedyBooker({ ...view, style: undefined, rosterStyle: undefined }, input.constants, new RngReplay(rec.log));
       const cal = view.calendar;
       // Every changed card carries the booker's line.
       const loopCard = order(styled.loop) !== order(balanced.loop) || speakers(styled.loop) !== speakers(balanced.loop);

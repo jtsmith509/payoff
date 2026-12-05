@@ -6619,6 +6619,63 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 112. The booking philosophy on the page (D158, the style plan's step 3), behind ?style: New Game says Harbor City
+  // books Feud-first and offers the sandbox its two choices; the takeover, the masthead and the week's desk say it, the
+  // booker's call names what his style changed with the draw against his usual card on Easy, the save's log never keeps
+  // his line, and Saturday's paper carries the promotion's slogan. Without ?style none of it is there.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.goto(PAGE + '?style');
+    await page.click('#new-game');
+    const fixed = await page.textContent('#style-setting #style-fixed');
+    await page.click('#scenario-sandbox-year');
+    const choices = await page.evaluate(() => ({ feature: [...document.querySelectorAll('#feature-style input')].map((i) => i.value), roster: [...document.querySelectorAll('#roster-style input')].map((i) => i.value) }));
+    await page.click('label[for="roster-style-develop"]');
+    const develop = await page.textContent('#roster-style-what');
+    const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    await page.click('#scenario-road-to-december');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#advanced summary');
+    // Territory 13: Feud-first changes the booker's cards in the takeover week (in some territories not until later).
+    await page.fill('#seed', '13');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const intro = await page.textContent('#intro-style');
+    const mast = await page.textContent('#mast-style');
+    await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice');
+    const call = await page.textContent('#style-call').catch(() => '');
+    const world = (await saved(page)).world;
+    await runCards(page);
+    await page.waitForSelector('#fp-calls', { timeout: 60000 });
+    await playTo(page, 43);
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+    await page.waitForSelector('#week-choice #view-bill');
+    await page.click('#week-choice #view-bill');
+    await page.waitForSelector('#sf-poster');
+    const slogan = await page.textContent('#sf-slogan').catch(() => '');
+    const log = JSON.stringify((await saved(page)).log);
+    await ctx.close();
+    // Without ?style: no choice at New Game, no philosophy on the masthead, no call.
+    const plain = await fresh(browser);
+    await plain.page.goto(PAGE);
+    await plain.page.click('#new-game');
+    const plainSetting = !!(await plain.page.$('#style-setting'));
+    await plain.page.click('#start-scenario');
+    await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const plainMast = !!(await plain.page.$('#mast-style')) || !!(await plain.page.$('#intro-style'));
+    const plainWorld = (await saved(plain.page)).world;
+    await plain.ctx.close();
+    check(/Feud-first, with a mixed roster/.test(fixed) && choices.feature.join() === 'balanced,ring,feud,attraction' && choices.roster.join() === 'mixed,veteran,develop' && /newcomer/.test(develop) && fits
+      && /Booking philosophy: Feud-first/.test(intro) && mast === 'Feud-first'
+      && /call/.test(call) && /The office reads it as (about the same draw|\d+% (more|less) draw) than his usual card|about the same draw as his usual card/.test(call)
+      && world.style?.version === 1 && world.promotion.featureStyle === 'feud' && world.promotion.rosterStyle === 'mixed'
+      && !log.includes('"notes"') && slogan === 'Every grudge settled in the ring'
+      && !plainSetting && !plainMast && plainWorld.style === undefined && errors.length === 0 && plain.errors.length === 0,
+      `the booking philosophy behind ?style: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it without ?style (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

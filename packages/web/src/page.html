@@ -569,6 +569,7 @@ legend { padding: 0 0 6px; }
 .sf-sheet p { margin: 0; }
 .sf-poster { display: grid; gap: 6px; padding: 22px 24px 16px; border: 3px solid var(--sf-ink); outline: 1px solid var(--sf-ink); outline-offset: -9px; }
 .sf-presents { font-weight: 800; font-size: 13px; letter-spacing: .18em; }
+.sf-slogan { font-style: italic; font-size: 12px; letter-spacing: .04em; margin-top: 2px !important; }
 .sf-event { color: var(--sf-red); font-weight: 900; font-size: 24px; letter-spacing: .06em; }
 .sf-word { color: var(--sf-red); font-weight: 900; font-size: clamp(50px, 12vw, 86px); line-height: .88; letter-spacing: .05em; }
 .sf-when { font-weight: 900; font-size: clamp(20px, 4.6vw, 30px); line-height: 1.05; letter-spacing: .03em; }
@@ -1869,6 +1870,14 @@ fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .segmented .seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .segmented .seg.selected { background: var(--ink); color: var(--bg); }
 .segmented .seg:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.segmented.seg-wrap { display: flex; flex-wrap: wrap; width: auto; }
+.segmented.seg-wrap .seg { flex: 1 1 auto; text-align: center; }
+.segmented.seg-wrap .seg + .seg { border-left: 1px solid var(--line-2); }
+.style-setting { gap: 10px; }
+.style-setting .note { margin: 4px 0 0; max-width: 60ch; }
+.style-call { border-left: 3px solid var(--line-2); padding: 2px 0 2px 10px; margin: 6px 0; }
+.style-call p { margin: 2px 0; }
+.mast-style::before { content: '· '; }
 #difficulty-note { margin: 6px 0 0; max-width: 40rem; }
 .setup-strip input[type="checkbox"] { accent-color: var(--ink); }
 .setup-strip .territory { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }

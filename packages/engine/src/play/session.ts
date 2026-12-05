@@ -13,6 +13,8 @@ import { DecisionRejected } from '../sim/errors';
 import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
 import type { Card } from '../model/types';
 import { bookerBroadcast, talkOf, type BroadcastPick, type Television } from '../sim/tv';
+import { greedyBooker } from '../ai/booker';
+import { RngRecorder, RngReplay } from '../core/rng';
 
 /**
  * The playable owner (D102): one week per turn. The player owns the owner's decisions; the AI booker proposes every
@@ -27,7 +29,18 @@ import { bookerBroadcast, talkOf, type BroadcastPick, type Television } from '..
 
 export type Decision =
   | { readonly kind: 'owner'; readonly key: 'owner'; readonly view: OwnerView; readonly proposal: OwnerDecisions }
-  | { readonly kind: 'cards'; readonly key: 'cards'; readonly view: BookerView; readonly proposal: WeekCards }
+  | {
+    readonly kind: 'cards'; readonly key: 'cards'; readonly view: BookerView;
+    /** The booker's cards, without his notes: the answer the player approves as it stands. */
+    readonly proposal: WeekCards;
+    /** The booker's one line for each card his style changed (D158), kept out of the cards so no save stores it. */
+    readonly notes?: NonNullable<WeekCards['notes']>;
+    /**
+     * The cards the booker would have booked on the same draws without his style (D158, the style plan's step 3): set
+     * only when his style changed a card (the proposal carries his line for it), so the page can say what it cost or earned.
+     */
+    readonly usual?: WeekCards;
+  }
   | { readonly kind: 'refusal'; readonly key: string; readonly view: OwnerView; readonly situation: RefusalSituation; readonly proposal: RefusalResponse }
   | { readonly kind: 'recovery'; readonly key: string; readonly view: OwnerView; readonly incident: Incident; readonly items: readonly InboxItem[]; readonly proposal: RecoveryPlan }
   /** A deal that ends this week (D156, D157): accept his ask, counter or let him go. Keyed by the expiring deal's key. */
@@ -94,7 +107,10 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       return answers.owner;
     },
     bookCards: (input) => {
-      const proposal = base.bookCards(input); // always drawn, so the ai stream advances the same way
+      // Always drawn, so the ai stream advances the same way. Under a style the draws are recorded (passed through
+      // unchanged), so the usual cards can be booked again on them.
+      const rec = !answers.cards && (input.view.style || input.view.rosterStyle) ? new RngRecorder(input.rng) : null;
+      const proposal = base.bookCards(rec ? { ...input, rng: rec } : input);
       if (!answers.cards) {
         // The booker's proposal is checked against the week's rules before it is offered: if it breaks them, that's a
         // simulation fault, not the player's (I114, I116).
@@ -102,7 +118,9 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
           if (e instanceof DecisionRejected) throw new ProposalFault(`the booker proposed cards the rules don't allow: ${e.message}`);
           throw e;
         }
-        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal });
+        const { notes, ...cards } = proposal;
+        const usual = rec && notes ? greedyBooker({ ...input.view, style: undefined, rosterStyle: undefined }, input.constants, new RngReplay(rec.log)) : undefined;
+        throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal: cards, ...(notes ? { notes } : {}), ...(usual ? { usual } : {}) });
       }
       return answers.cards;
     },

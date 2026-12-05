@@ -8,7 +8,8 @@ import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
-  type DraftPool, type Economy, type ScenarioState, type ScenarioVerdict, type SimEvent, type World,
+  HARBOR_STYLE,
+  type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 import { yearName } from './civil';
 
@@ -38,6 +39,11 @@ export interface ScenarioDef {
   readonly guide: boolean;
   /** The player drafts the roster before the run starts (D135 S4). */
   readonly drafts?: boolean;
+  /**
+   * The promotion's style under the style rules (D158): authored for a scenario in a written territory (Harbor City is
+   * Feud-first). Absent: the player chooses it at New Game.
+   */
+  readonly style?: StyleChoice;
   /**
    * Set up a run in territory `seed`. A drafted scenario returns its draft, and is given it back to rebuild the same
    * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
@@ -72,6 +78,11 @@ export interface StartOptions {
    * older run never gets an offer. Omitted: no station.
    */
   readonly tvOffers?: boolean;
+  /**
+   * The style rules and the promotion's choices (D158, the style plan's step 3), carried from the save on a rebuild,
+   * Replay or Restart from the same draft. Omitted: the legacy rules.
+   */
+  readonly style?: StyleChoice;
 }
 
 /** The identity a run is set up with on this build. */
@@ -91,7 +102,8 @@ export const ROAD: ScenarioDef = {
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
   guide: true,
-  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}) }),
+  style: HARBOR_STYLE,
+  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}), ...(opts?.style ? { style: opts.style } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeRoadToDecember,
@@ -116,7 +128,8 @@ export const FIRST: ScenarioDef = {
   goals: 'verdict',
   firstWeek: FIRST_CHAMPION.startWeek,
   guide: true,
-  start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, opts?.economy ? { economy: opts.economy } : {}),
+  style: HARBOR_STYLE,
+  start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeFirstChampion,
@@ -137,7 +150,8 @@ export const CHANNEL6: ScenarioDef = {
   goals: 'verdict',
   firstWeek: CHANNEL_SIX.startWeek,
   guide: true,
-  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, opts?.economy ? { economy: opts.economy } : {}),
+  style: HARBOR_STYLE,
+  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeChannelSix,
@@ -178,7 +192,7 @@ export const SANDBOX: ScenarioDef = {
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     // A new run opens with a vacant championship (D138); a rebuild follows its own record.
     const title = d ? d.title === true : true;
-    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}) });
+    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}) });
     const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },

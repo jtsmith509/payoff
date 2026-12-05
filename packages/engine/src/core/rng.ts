@@ -185,3 +185,25 @@ export function snapshotStreams(streams: RngStreams): RngStates {
   for (const name of STREAM_NAMES) out[name] = streams[name].snapshot();
   return Object.freeze(out);
 }
+
+/** Records every draw it hands out from `src`, unchanged, so the same draws can be replayed to a second computation. */
+export class RngRecorder implements RngSource {
+  readonly log: Array<['u' | 'f' | 'n', number]> = [];
+  constructor(private readonly src: RngSource) {}
+  nextUint32(): number { const v = this.src.nextUint32(); this.log.push(['u', v]); return v; }
+  nextFloat(): number { const v = this.src.nextFloat(); this.log.push(['f', v]); return v; }
+  normal(): number { const v = this.src.normal(); this.log.push(['n', v]); return v; }
+}
+/** Hands out a recorded sequence again, refusing any other order of calls. */
+export class RngReplay implements RngSource {
+  private i = 0;
+  constructor(private readonly log: ReadonlyArray<readonly ['u' | 'f' | 'n', number]>) {}
+  private next(kind: 'u' | 'f' | 'n'): number {
+    const e = this.log[this.i++];
+    if (!e || e[0] !== kind) throw new Error('RngReplay: drawn in a different order from the recording');
+    return e[1];
+  }
+  nextUint32(): number { return this.next('u'); }
+  nextFloat(): number { return this.next('f'); }
+  normal(): number { return this.next('n'); }
+}
