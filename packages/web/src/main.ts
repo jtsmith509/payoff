@@ -56,14 +56,13 @@ const LEGACY_DEV = (() => {
   try { return new URLSearchParams(location.search).has('legacy') || localStorage.getItem('payoff-dev') === 'legacy'; } catch { return false; }
 })();
 /**
- * The style rules (D158, docs/STYLE-PLAN.md step 3) are for development and review until the style plan's acceptance
- * test (step 5): a new game starts under them only when the page is opened with `?style` or the browser holds
- * `payoff-dev = style`. Then Harbor City's scenarios are Feud-first, and the sandbox's New Game offers the two choices.
- * A run keeps its own rules either way (a Replay, a redraft or a rebuild inherits them).
+ * The style rules (D158, docs/STYLE-PLAN.md) are the game's rules since the style plan's acceptance test (step 5): every
+ * new game starts under them: Harbor City's scenarios Feud-first, the sandbox's New Game offering the two choices, the
+ * circuit's crowds. `?legacy` (or `payoff-dev = legacy`) starts a new game under the old rules, pay and style alike, for
+ * development and testing. (`?style`, the old way in, is now the default and changes nothing.) A run keeps its own
+ * rules either way (a Replay, a redraft or a rebuild inherits them).
  */
-const STYLE_DEV = (() => {
-  try { return new URLSearchParams(location.search).has('style') || localStorage.getItem('payoff-dev') === 'style'; } catch { return false; }
-})();
+const STYLE_ON = !LEGACY_DEV;
 /**
  * Road's opening for a new run, for development and review (D164): `?opening=N` or `payoff-opening = N` starts a new
  * Road run on an earlier opening (the browser checks built on opening 2's territories use it). Otherwise a new run opens
@@ -1110,8 +1109,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  */
 interface RunRules { economy: Economy | null; style: StyleChoice | null }
 const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined) });
-/** The style a fresh New Game starts with: none, unless the style rules are on (`?style`); then the scenario's own, or the player's. */
-const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_DEV ? def.style ?? setup.style : null);
+/** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
+const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
 function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: () => void): void {
   const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit.economy;
@@ -2183,7 +2182,7 @@ function ageOf(id: string): number {
 }
 
 /**
- * The booking philosophy at New Game (D158, the style plan's step 3), under the style rules (`?style`): a written
+ * The booking philosophy at New Game (D158, the style plan's step 3), under the style rules (every new game but `?legacy`): a written
  * territory's own, said; the sandbox's two choices, each with what it does.
  */
 function styleSetting(sc: ScenarioDef): HTMLElement {
@@ -2246,7 +2245,7 @@ function setupScreen(): HTMLElement[] {
               h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
               h('span', {}, x.title.split(' · ')[0]!)))),
             DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
-          STYLE_DEV ? styleSetting(sc) : null,
+          STYLE_ON ? styleSetting(sc) : null,
           h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
             h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
           h('div', { class: 'territory' },

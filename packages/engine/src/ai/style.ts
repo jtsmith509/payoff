@@ -23,8 +23,10 @@ import type { BookerPair, BookerRosterEntry, BookerView } from './view';
  *
  * The roster philosophy (step 2) works the same way, by experience band (`experienceBand`, from career matches):
  * - Develop prospects: one credible newcomer (the best on the booker's estimates) gets a regular undercard slot, paired
- *   with a veteran where one fits: in the undercard's close calls his bouts are lifted by ROSTER_LIFT (half that against
- *   someone who isn't a veteran). The featured bouts are untouched.
+ *   with a veteran where one fits (`newcomerBout`): once the feuds and a touring attraction are on, his bout is kept
+ *   before the rest of the undercard is filled, so a rookie well below the rest still works (the acceptance test, I240).
+ *   In the undercard's other close calls his bouts are lifted by ROSTER_LIFT (half that against someone who isn't a
+ *   veteran). The featured bouts are untouched.
  * - Veteran-led: the featured bouts' close calls go to veterans (when the feature style has no preference of its own),
  *   and in the undercard's close calls a bout with a newcomer gives way (lowered by ROSTER_LIFT for each).
  * - Mixed (the view carries no roster style): nothing changes.
@@ -69,6 +71,17 @@ export function credibleNewcomer(view: BookerView): BookerRosterEntry | null {
     credible.set(view, best);
   }
   return credible.get(view)!;
+}
+/**
+ * Develop prospects' regular spot (D158, I240): the credible newcomer's bout among the candidates (a pair and the booker's
+ * value for it), against a veteran where one fits, else his best-valued opponent; ties by ID. Null when none includes him.
+ */
+export function newcomerBout<T extends readonly [string, string, number]>(view: BookerView, nc: BookerRosterEntry, candidates: readonly T[]): T | null {
+  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
+  const mine = candidates.filter(([a, b]) => a === nc.id || b === nc.id);
+  const veteran = (t: T) => { const o = byId.get(t[0] === nc.id ? t[1] : t[0]); return !!o && experienceBand(o.careerMatches) === 'veteran'; };
+  const best = (ts: T[]) => ts.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0))[0] ?? null;
+  return best(mine.filter(veteran)) ?? best([...mine]);
 }
 /**
  * The roster philosophy's weight on an undercard bout in the booker's close calls (D158): Develop prospects lifts the

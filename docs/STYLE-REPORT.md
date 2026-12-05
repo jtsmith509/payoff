@@ -1,6 +1,6 @@
 # Promotion style: the booking philosophy against Balanced (D158, step 1)
 
-Engine 0.36.0. Seeds 1–40 (40), 2 years each, the AI office playing. Each seed's stock world and sandbox Booker's draft (with its vacant championship) are played under the legacy rules and under the style rules once per feature style. Each styled week is also booked as Balanced on the same view and draws, so the changes are read week by week. Money in dollars.
+Engine 0.37.0. Seeds 1–40 (40), 2 years each, the AI office playing. Each seed's stock world and sandbox Booker's draft (with its vacant championship) are played under the legacy rules and under the style rules once per feature style. Each styled week is also booked as Balanced on the same view and draws, so the changes are read week by week. Money in dollars.
 
 ## What each style changes
 
@@ -23,10 +23,10 @@ Played with the feature style at Balanced. Weeks it can act in: those with a new
 |---|---|---|---|---|---|---|---|---|---|
 | stock | Mixed | — | — | — | — | — | 172 | — | 21.1 |
 | stock | Veteran-led | 2,269 | 511 | 22.5% | 238 | 0 | 169 | 19 | 21.5 |
-| stock | Develop prospects | 2,231 | 475 | 21.3% | 0 | 0 | 169 | 21 | 21.1 |
+| stock | Develop prospects | 2,244 | 1,248 | 55.6% | 16 | 0 | 175 | 23 | 21.1 |
 | sandbox | Mixed | — | — | — | — | — | 180 | — | 21.4 |
 | sandbox | Veteran-led | 2,349 | 588 | 25.0% | 195 | 0 | 180 | 25 | 22.3 |
-| sandbox | Develop prospects | 2,345 | 503 | 21.4% | 0 | 0 | 176 | 24 | 21.1 |
+| sandbox | Develop prospects | 2,349 | 1,250 | 53.2% | 6 | 0 | 166 | 24 | 21.3 |
 
 ## Pay and newcomers by philosophy
 
@@ -36,10 +36,10 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 |---|---|---|---|---|
 | stock | Mixed | 8,761 | 3.5 | 29.2 |
 | stock | Veteran-led | 8,726 | 4.0 | 23.9 |
-| stock | Develop prospects | 8,590 | 4.0 | 34.3 |
+| stock | Develop prospects | 8,691 | 4.0 | 51.3 |
 | sandbox | Mixed | 8,809 | 3.0 | 36.1 |
 | sandbox | Veteran-led | 8,779 | 3.0 | 34.4 |
-| sandbox | Develop prospects | 8,743 | 3.5 | 41.5 |
+| sandbox | Develop prospects | 8,591 | 3.0 | 59.8 |
 
 ## Year one and the end of the run
 
@@ -51,7 +51,7 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 | stock | Feud-first | 0 of 40 | 147,128 | 76,220 | 755 | 227,999 | 1,329 |
 | stock | Attraction-led | 0 of 40 | 145,416 | 75,714 | 741 | 225,419 | 1,248 |
 | stock | Veteran-led | 0 of 40 | 145,502 | 75,714 | 761 | 222,341 | 1,255 |
-| stock | Develop prospects | 0 of 40 | 146,165 | 75,714 | 740 | 222,933 | 1,297 |
+| stock | Develop prospects | 0 of 40 | 141,412 | 75,714 | 757 | 214,758 | 1,259 |
 | stock | Feud-first with the circuit's crowds | 0 of 40 | 145,253 | 75,719 | 746 | 227,336 | 1,307 |
 | sandbox | legacy rules | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
 | sandbox | Balanced (and Mixed) | 0 of 40 | 157,152 | 77,534 | 790 | 230,843 | 1,310 |
@@ -59,7 +59,7 @@ Mean weekly pay in the second year; the wrestlers who arrived during the run and
 | sandbox | Feud-first | 0 of 40 | 159,325 | 77,542 | 799 | 246,039 | 1,299 |
 | sandbox | Attraction-led | 0 of 40 | 155,537 | 77,534 | 801 | 240,616 | 1,309 |
 | sandbox | Veteran-led | 0 of 40 | 156,795 | 77,412 | 806 | 233,501 | 1,357 |
-| sandbox | Develop prospects | 0 of 40 | 157,152 | 77,534 | 790 | 240,145 | 1,312 |
+| sandbox | Develop prospects | 0 of 40 | 155,572 | 77,534 | 783 | 209,532 | 1,291 |
 | sandbox | Feud-first with the circuit's crowds | 0 of 40 | 157,628 | 77,148 | 783 | 248,157 | 1,292 |
 
 ## Crowd taste (step 4)
@@ -93,11 +93,11 @@ The Harbor arm is Feud-first and Mixed with the circuit's crowds (Harbor City Sm
 | sandbox, Attraction-led: every change named by the booker's line | 0 unexplained | 0 | pass |
 | stock, Veteran-led: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 22.5% | pass |
 | stock, Veteran-led: every changed card named by the booker's line | 0 unexplained | 0 | pass |
-| stock, Develop prospects: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 21.3% | pass |
+| stock, Develop prospects: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 55.6% | pass |
 | stock, Develop prospects: every changed card named by the booker's line | 0 unexplained | 0 | pass |
 | sandbox, Veteran-led: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 25.0% | pass |
 | sandbox, Veteran-led: every changed card named by the booker's line | 0 unexplained | 0 | pass |
-| sandbox, Develop prospects: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 21.4% | pass |
+| sandbox, Develop prospects: changes a newcomer's assignment in the weeks it can act in | ≥ 15.0% | 53.2% | pass |
 | sandbox, Develop prospects: every changed card named by the booker's line | 0 unexplained | 0 | pass |
 | stock, Ring-first: year-one folds (D135) | ≤ 2% | 0.0% | pass |
 | stock, Ring-first: median closing cash, year one (D135) | ≥ $100,000 | 145,514 | pass |
@@ -116,9 +116,9 @@ The Harbor arm is Feud-first and Mixed with the circuit's crowds (Harbor City Sm
 | stock, Veteran-led: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
 | stock, Veteran-led: Prestige against Balanced, year one | ≥ 90% | 102.7% | pass |
 | stock, Develop prospects: year-one folds (D135) | ≤ 2% | 0.0% | pass |
-| stock, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 146,165 | pass |
+| stock, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 141,412 | pass |
 | stock, Develop prospects: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,714 | pass |
-| stock, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 99.9% | pass |
+| stock, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 102.2% | pass |
 | stock, Feud-first with the circuit's crowds: year-one folds (D135) | ≤ 2% | 0.0% | pass |
 | stock, Feud-first with the circuit's crowds: median closing cash, year one (D135) | ≥ $100,000 | 145,253 | pass |
 | stock, Feud-first with the circuit's crowds: p10 lowest cash, year one (D135) | ≥ $25,000 | 75,719 | pass |
@@ -141,9 +141,9 @@ The Harbor arm is Feud-first and Mixed with the circuit's crowds (Harbor City Sm
 | sandbox, Veteran-led: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,412 | pass |
 | sandbox, Veteran-led: Prestige against Balanced, year one | ≥ 90% | 102.0% | pass |
 | sandbox, Develop prospects: year-one folds (D135) | ≤ 2% | 0.0% | pass |
-| sandbox, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 157,152 | pass |
+| sandbox, Develop prospects: median closing cash, year one (D135) | ≥ $100,000 | 155,572 | pass |
 | sandbox, Develop prospects: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,534 | pass |
-| sandbox, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 100.0% | pass |
+| sandbox, Develop prospects: Prestige against Balanced, year one | ≥ 90% | 99.1% | pass |
 | sandbox, Feud-first with the circuit's crowds: year-one folds (D135) | ≤ 2% | 0.0% | pass |
 | sandbox, Feud-first with the circuit's crowds: median closing cash, year one (D135) | ≥ $100,000 | 157,628 | pass |
 | sandbox, Feud-first with the circuit's crowds: p10 lowest cash, year one (D135) | ≥ $25,000 | 77,148 | pass |

@@ -6619,10 +6619,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
-  // 112. The booking philosophy on the page (D158, the style plan's step 3), behind ?style: New Game says Harbor City
+  // 112. The booking philosophy on the page (D158, the style plan's step 3), the game's rules since step 5: New Game says Harbor City
   // books Feud-first and offers the sandbox its two choices; the takeover, the masthead and the week's desk say it, the
   // booker's call names what his style changed with the draw against his usual card on Easy, the save's log never keeps
-  // his line, and Saturday's paper carries the promotion's slogan. Without ?style none of it is there.
+  // his line, and Saturday's paper carries the promotion's slogan. Under ?legacy none of it is there.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.goto(PAGE + '?style');
@@ -6657,9 +6657,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const slogan = await page.textContent('#sf-slogan').catch(() => '');
     const log = JSON.stringify((await saved(page)).log);
     await ctx.close();
-    // Without ?style: no choice at New Game, no philosophy on the masthead, no call.
+    // Under ?legacy (the old rules, for development): no choice at New Game, no philosophy on the masthead, no call.
     const plain = await fresh(browser);
-    await plain.page.goto(PAGE);
+    await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
     const plainSetting = !!(await plain.page.$('#style-setting'));
     await plain.page.click('#start-scenario');
@@ -6673,12 +6673,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && world.style?.version === 1 && world.promotion.featureStyle === 'feud' && world.promotion.rosterStyle === 'mixed'
       && !log.includes('"notes"') && slogan === 'Every grudge settled in the ring'
       && !plainSetting && !plainMast && plainWorld.style === undefined && errors.length === 0 && plain.errors.length === 0,
-      `the booking philosophy behind ?style: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it without ?style (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
+      `the booking philosophy: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
   }
 
-  // 113. A crowd's taste (D158, the style plan's step 4), behind ?style: a new run brings the circuit's crowds (Harbor City
+  // 113. A crowd's taste (D158, the style plan's step 4), the game's rules since step 5: a new run brings the circuit's crowds (Harbor City
   // mark-leaning, Millbrook smart); the takeover names them; on Easy the desk gives the cost of this week's screwy
-  // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Without ?style, no grade.
+  // finishes against an ordinary town and the venue card the grade; on Hard the booker's words. Under ?legacy, no grade.
   {
     const crowds = async (lvl) => {
       const { ctx, page, errors } = await fresh(browser);
@@ -6713,7 +6713,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     };
     const easy = await crowds('easy'), hard = await crowds('hard');
     const plain = await fresh(browser);
-    await plain.page.goto(PAGE);
+    await plain.page.goto(PAGE + '?legacy');
     await plain.page.click('#new-game');
     await plain.page.click('#start-scenario');
     await plain.page.waitForSelector('#confirm-owner', { timeout: 60000 });
@@ -6730,7 +6730,102 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /: "Millbrook (won't stand for another DQ|is tired of finishes that settle nothing|wants a winner, not a draw)\."$/.test(millbrook(hard))
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
-      `a crowd's taste behind ?style: the takeover names the crowds, Easy's desk gives Millbrook's cost against an ordinary town and the venue cards the grades, Hard the booker's words; no grade without ?style (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+      `a crowd's taste: the takeover names the crowds, Easy's desk gives Millbrook's cost against an ordinary town and the venue cards the grades, Hard the booker's words; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+  }
+
+  // 114. The style plan's acceptance test (D158 step 5, I240), on one sandbox territory (seed 4) with the same draft and
+  // cash in each pair of runs: (1) Ring-first books a different main event from Feud-first, and the booker's line names
+  // the better-working pair he put on top; (2) Develop prospects keeps a signed newcomer and gives him an undercard bout
+  // against a veteran, and the card runs, where Mixed's office lets him go; (3) the same finishes cost Millbrook's smart
+  // crowd more than an ordinary town, and Harbor City's less, on Easy's desk and the venue cards.
+  {
+    const sandbox = async (feature, roster, picks = []) => {
+      const t = await fresh(browser);
+      await t.page.click('#new-game');
+      await t.page.click('#scenario-sandbox-year');
+      await t.page.click('label[for="difficulty-easy"]');
+      await t.page.click(`label[for="feature-style-${feature}"]`);
+      await t.page.click(`label[for="roster-style-${roster}"]`);
+      await t.page.click('#advanced summary');
+      await t.page.fill('#seed', '4');
+      await t.page.click('#start-scenario');
+      await t.page.waitForSelector('#draft-start', { timeout: 60000 });
+      for (const id of picks) await t.page.click(`#draft-pick-${id}`);
+      await t.page.click('#draft-start');
+      await t.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      await t.page.click('#intro-close');
+      return t;
+    };
+    /** The loop card's bouts, main event first, as name pairs. */
+    const bouts = async (page) => {
+      const lines = (await page.$eval('#loop-card', (e) => e.innerText)).split('\n');
+      return lines.flatMap((l, i) => (l === 'vs' ? [[lines[i - 1], lines[i + 1]]] : []));
+    };
+    // 1 and 3: the first week, Ring-first against Feud-first.
+    const first = async (feature) => {
+      const t = await sandbox(feature, 'mixed');
+      await t.page.click('#confirm-owner');
+      await t.page.waitForSelector('#week-choice');
+      const out = { main: (await bouts(t.page))[0], call: await t.page.textContent('#style-call').catch(() => ''),
+        crowds: Object.fromEntries(await t.page.$$eval('#crowd-call p[id^="crowd-"]', (ps) => ps.map((p) => [p.id, p.textContent]))), run: await t.page.$eval('#approve-run, #run-booker', (b) => !b.disabled) };
+      if (feature === 'ring') {
+        await t.page.click('#mast-crest');
+        await t.page.click('#promo-circuit');
+        out.fields = {};
+        for (const id of ['T-A', 'T-B', 'T-C']) {
+          await t.page.click(`#circuit-${id}-venue`);
+          out.fields[id] = await t.page.textContent('#venue-crowd');
+          await t.page.click('#venue-circuit');
+        }
+        await t.page.click('#dialog-close');
+      }
+      out.errors = t.errors;
+      await t.ctx.close();
+      return out;
+    };
+    const ring = await first('ring'), feud = await first('feud');
+    const [ra, rb] = ring.main ?? [];
+    const pct = (s) => (s ?? '').match(/about (\d+\.\d)% off its next house, against (\d+\.\d)%/)?.slice(1).map(Number) ?? [];
+    const [mb, mbPlain] = pct(ring.crowds['crowd-T-B']), [hc, hcPlain] = pct(ring.crowds['crowd-T-A']);
+    const what = (s) => (s ?? '').match(/\): (.+) on the loop card/)?.[1];
+    // 2: a deeper draft (a Star swapped for five $1,000 hands, so the loop can't take everyone), the first newcomer
+    // signed at week 9 once the allowance is spent, and the next week's office and card.
+    const develop = async (roster) => {
+      const t = await sandbox('balanced', roster, ['C0012', 'C0007', 'C0025', 'C0006', 'C0028', 'C0015']);
+      const { page } = t;
+      for (let k = 0; k < 6 && Number(await page.textContent('.ticker b')) < 9; k++) { await playAheadTo(page, 'Week 9 ', '#recap'); await toWeek(page); await takeRenewals(page); }
+      const rookie = Object.values((await saved(page)).world.wrestlers).filter((x) => x.status === 'prospect' && x.careerMatches === 0).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
+      await page.click('#tab-roster');
+      if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+      await page.click(`#sign-${rookie.id}`);
+      await toWeek(page);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#week-choice', { timeout: 60000 });
+      await playAheadTo(page, 'Week 10 ', '#recap');
+      await toWeek(page);
+      await takeRenewals(page);
+      const office = await page.textContent('#talent-summary');
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#week-choice', { timeout: 60000 });
+      const world = (await saved(page)).world;
+      const name = world.wrestlers[rookie.id].ringName ?? world.wrestlers[rookie.id].name;
+      const byName = Object.fromEntries(Object.values(world.wrestlers).map((x) => [x.ringName ?? x.name, x]));
+      const bout = (await bouts(page)).find((p) => p.includes(name));
+      const opponent = bout ? byName[bout.find((n) => n !== name)] : null;
+      await runCards(page);
+      await page.waitForSelector('#fp-calls', { timeout: 60000 });
+      const out = { name, office, bout, opponentMatches: opponent?.careerMatches ?? null, week: world.week, errors: t.errors };
+      await t.ctx.close();
+      return out;
+    };
+    const dev = await develop('develop'), mix = await develop('mixed');
+    check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`)
+      && ring.run && feud.run
+      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`)
+      && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
+      && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
+      && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
+      `the acceptance test: Ring-first and Feud-first book different main events and the booker names his pair; Develop keeps and books a newcomer against a veteran where Mixed lets him go; the same finishes cost Millbrook more and Harbor City less than an ordinary town (${JSON.stringify({ ring, feud, dev, mix })})`);
   }
 
   await browser.close();

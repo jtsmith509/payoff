@@ -106,6 +106,8 @@ export interface OwnerRosterEntry {
   readonly alignment?: Alignment;
   readonly age?: number;
   readonly record?: 'reliable' | 'doubts' | 'trouble';
+  /** Career matches, a public record (D158), under a roster philosophy only: Develop prospects keeps its newcomers (I240). */
+  readonly careerMatches?: number;
   readonly starPower: number;
   readonly status: WrestlerState['status'];
   /** The owner's estimates (skill: Talent Evaluation). */
