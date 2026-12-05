@@ -1,6 +1,6 @@
 # Television changes who has leverage (plan, D178)
 
-**Status (2026-12-05): slice 1 built: 1a, the engine (0.39.0, I243), and 1b, the page (0.40.0, I244); slice 2's engine built: 2a (0.42.0, I246).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a and 1b changed from the plan; slice 2 has its detail pass and what 2a changed from it, and 2b, the page, is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
+**Status (2026-12-05): slice 1 built: 1a, the engine (0.39.0, I243), and 1b, the page (0.40.0, I244); slice 2 built: 2a, the engine (0.42.0, I246), and 2b, the page (I247).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a and 1b changed from the plan; slice 2 has its detail pass and what 2a and 2b built. Slice 3 is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
 
 **The idea.** Television should change who has leverage in the promotion, not just add a revenue line.
 - Before television, the champion carries Harbor City: the town knows him, trusts him, and pays to see him against the right challenger.
@@ -247,6 +247,14 @@ What changed from the first draft of the detail pass, and why:
 - **The audience term** was tried at 0, 2 and 4: 2 lets the faces' Presence show in the ratings without moving renewal more than the gate allows.
 
 The page carries the rules on New Game (Channel 6 and the sandbox, with the style rules), Replay, Restart from the same draft and rebuilds, and shows the office's read in the Talent File: a letter range, its reason, and how many more appearances until it's exact.
+
+### What 2b built (the page, engine unchanged at 0.42.0, I247)
+
+- **Channel 6's letter names the two men** under the rules: the proven draw (his Star Power, the best on the roster: "whether the camera does is another matter") and the one nobody books on top, and where to look: the Talent File, the desk, the Books.
+- **The broadcast desk carries Presence.** Each speaker's row gives the office's read ("TV Presence C–B"), and the wrestler on the card it reads best on camera is always among the speakers ("the best read on the card"), so the owner can try him without opening the fold. The fold's bout rows give both men's reads. The audience outlook adds the faces' Presence from the read's middle, never the truth, so it's as good as the office's read. On Easy, the stakes say what Presence is and that it isn't talk.
+- **Who a town knows, in the Books:** under the station's section, a line for each of up to three wrestlers (Channel 6's draw and overlooked performer first, then whoever the town knows best now), week by week from the deal's first, a dot on each week he was on the air, the town picked from the station's towns. Under it, how long the town has watched, in words (Easy adds the figure and what it does), and the weeks as a table. Hard reads it in words. Three series because three hues on the ledger's paper pass every colour check with lines crossing (four don't).
+- **Who draws where, in the Books:** each town's two best main events this week (one per pairing), with the signal and how long it has watched; in Channel 6, the overlooked performer against the proven draw, town by town ("draws more", or on Easy the share). The Talent File says where a wrestler is the roster's best main event.
+- **The booker doesn't read Presence.** 2a's harness argues against it: left to him the rules barely move a run (renewal 63% against 67%), and the crossover is the owner's to find (24% of runs under the booker, 53% with the interview). If he read it, the scenario would play itself. His broadcast pick stays the semi-main and the best talker; the desk shows the read beside it.
 
 ## Slice 3: personal deals, the house split and one real outside offer
 

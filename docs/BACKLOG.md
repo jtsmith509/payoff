@@ -353,7 +353,7 @@ Road to December can't start on territories 975 and 1406, under either pay: in t
 
 ## 51. Television changes who has leverage (raised 2026-12-05, D178)
 
-Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV Presence and one visible shift in what covered towns pay for; the house split as the owner's decision, with one real outside offer; backstage consequences and Legit in The First Champion; the association and a barnstorming scenario. Planned in `docs/LEVERAGE-PLAN.md`. Slice 1 is built (0.39.0, 0.40.0); slice 2's engine is built (2a, 0.42.0, docs/PRESENCE-REPORT.md), and 2b, the page, is next: recognition by town over time in the Books, Presence at the broadcast desk, who draws where, Channel 6's letter naming the two men, and whether the booker reads Presence.
+Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV Presence and one visible shift in what covered towns pay for; the house split as the owner's decision, with one real outside offer; backstage consequences and Legit in The First Champion; the association and a barnstorming scenario. Planned in `docs/LEVERAGE-PLAN.md`. Slice 1 is built (0.39.0, 0.40.0); slice 2 is built (2a, the engine, 0.42.0, docs/PRESENCE-REPORT.md; 2b, the page). Slice 3 (the house split and one real outside offer) is next, with its own detail pass.
 
 ## 52. After the 0.38.0 review (raised 2026-12-05, I245)
 
