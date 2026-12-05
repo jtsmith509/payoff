@@ -8,7 +8,7 @@ import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
-  HARBOR_STYLE,
+  HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt,
   type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 import { yearName } from './civil';
@@ -44,6 +44,8 @@ export interface ScenarioDef {
    * Feud-first). Absent: the player chooses it at New Game.
    */
   readonly style?: StyleChoice;
+  /** The booking philosophy New Game starts on when the player chooses it (absent: Balanced and Mixed). */
+  readonly defaultStyle?: StyleChoice;
   /**
    * Set up a run in territory `seed`. A drafted scenario returns its draft, and is given it back to rebuild the same
    * world (D135 S2: the picks, with the pool's version and fingerprint, so a changed pool is caught, not replayed).
@@ -158,6 +160,33 @@ export const CHANNEL6: ScenarioDef = {
 };
 
 /**
+ * The Vacant Belt (D177, the style plan's step 5b): Harbor City in spring, its champion gone to another office and the
+ * belt vacant after three Saturdays whose gate slipped. Two Saturdays to crown a champion the crowd will pay to see: a
+ * reliable veteran, or a prospect worth building. The booking philosophy is the player's, Harbor City's own to start.
+ */
+const money = (c: number) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
+export const VACANT: ScenarioDef = {
+  id: VACANT_BELT.id, title: VACANT_BELT.title, badge: 'Beta scenario', era: 'The 1950s', span: 'April and May, year one',
+  description: 'Take over a territory in April whose champion just jumped to another office, leaving the belt vacant. The Saturday gate has slipped three shows running. You have a veteran who does business and a prospect worth building: crown one of them, or someone else, by May\'s Saturday, and make the crowd pay to see him.',
+  pitch: 'Crown a new champion and stop the Saturday slide.',
+  challenge: 'Crown a champion. Stop the slide. Make him a star.',
+  startLabel: `Start ${VACANT_BELT.title}`,
+  victory: [
+    `Crown a new champion by May's Saturday (week ${VACANT_BELT.endWeek}). A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.`,
+    `May's Saturday grosses ${money(VACANT_BELT.houseGate)} or more.`,
+    `The champion has Star Power ${VACANT_BELT.starPower} or more after May's Saturday.`,
+  ],
+  goals: 'verdict',
+  firstWeek: VACANT_BELT.startWeek,
+  guide: true,
+  defaultStyle: HARBOR_STYLE,
+  start: (seed, c, _saved, opts) => startVacantBelt(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}) }),
+  horizon: (scenario) => scenario.endWeek,
+  over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
+  judge: judgeVacantBelt,
+};
+
+/**
  * The scenarios New Game offers (D120), in order. One today; the screen lays out a list, so the sandbox (D135) slots in
  * without a redesign. A save names its scenario by `id`; only these load.
  */
@@ -255,7 +284,7 @@ export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy)
   return frozen;
 }
 
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, SANDBOX];
+export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, VACANT, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 

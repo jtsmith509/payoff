@@ -56,6 +56,12 @@ describe('the Vacant Belt', () => {
     expect(gates[1]!).toBeLessThan(gates[0]!);
     expect(gates[2]!).toBeLessThan(gates[1]!);
     expect(start.promotion!.title!.lineage[0]!.won).toBe(4);
+    // The takeover letter quotes them: the start records each Saturday's price and gate, and the office he went to.
+    expect(scenario.slip!.map((n) => n.week)).toEqual([4, 8, 12]);
+    expect(scenario.slip!.map((n) => n.gate)).toEqual(gates);
+    expect(scenario.slip![1]!.price).toBeLessThan(scenario.slip![0]!.price);
+    expect(scenario.slip![2]!.price).toBeLessThan(scenario.slip![1]!.price);
+    expect(scenario.departedTo).toMatch(/ office$/);
   });
 
   it('gives the owner a reliable veteran and a prospect worth building', () => {

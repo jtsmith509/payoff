@@ -50,8 +50,12 @@ export interface ScenarioState {
   readonly attraction?: string;
   /** The Vacant Belt (D177): the champion who jumped, the reliable veteran and the prospect worth building, by id. */
   readonly departed?: string;
+  /** The Vacant Belt: the office he jumped to, as the page names it ("the Lakeshore office"). */
+  readonly departedTo?: string;
   readonly veteran?: string;
   readonly prospect?: string;
+  /** The Vacant Belt: the AI's big Saturdays with the belt before the takeover, its ticket price and gate each (cents). */
+  readonly slip?: readonly { readonly week: number; readonly price: Cents; readonly gate: Cents; readonly attendance: number }[];
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -476,7 +480,17 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   const x = VACANT_BELT;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
-  const run = (to: number) => { while (world.week < to && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world; };
+  // The AI's big Saturdays with the belt, for the takeover letter: what it charged and what it took.
+  const slip: { week: number; price: Cents; gate: Cents; attendance: number }[] = [];
+  const run = (to: number) => {
+    while (world.week < to && world.status === 'running') {
+      const r = tick(world, { constants: c, hooks: DEFAULT_HOOKS });
+      world = r.world;
+      const show = r.events.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+      const night = show ? r.events.find((e) => e.type === 'night_settled' && e.day === show.day) : undefined;
+      if (show && night) slip.push({ week: world.week, price: show.payload.price as Cents, gate: night.payload.gate as Cents, attendance: show.payload.attendance as number });
+    }
+  };
   run(x.lastReignWeek);
   if (world.status !== 'running' || !world.promotion) throw new Error(`startVacantBelt: seed ${identity.seed} folded before week ${x.startWeek}`);
   // The champion: the AI's, or (if no title match ever had a winner) the roster's biggest star, given the reign.
@@ -509,7 +523,7 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   if (world.wrestlers[prospect.id]!.careerMatches >= NEWCOMER_MATCHES) throw new Error('startVacantBelt: the prospect is not a newcomer');
   return {
     world,
-    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, departed: champ, ...(veteran ? { veteran } : {}), prospect: prospect.id },
+    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, departed: champ, ...(office ? { departedTo: office.office } : {}), ...(veteran ? { veteran } : {}), prospect: prospect.id, slip: Object.freeze(slip.filter((n) => n.week <= x.lastReignWeek).map((n) => Object.freeze(n))) },
   };
 }
 
