@@ -31,7 +31,8 @@ import { buildingOf, companyOf } from './places';
 import { bestMatches, biggestCrowds, newRecords, peakStars, recordSeasons, runWeek, sampleStars, seasonOfWeek, startRun, validRunRecord, type RunRecord } from './records';
 import { ROAD, SCENARIOS, nextTentpole, runIdentity, scenarioDef, scenarioIds, yearEnd, type Drafted, type ScenarioDef } from './scenarios';
 import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, planText, scriptActive, scriptBeats, scriptConflicts, settlePlans, settleScripts, validPlans, withScriptConflicts, validScripts, type FeudScript, type Plan, type PlanConflict, type PlanContext, type PlanKind, type ScriptBeat } from './plans';
-import { backUp, BACKUPS, clearAuto, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, safeFileName, writeAuto, writeSlot, AUTO_KEY, type SlotMeta } from './slots';
+import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
+import { POSITIONS, positionById, type Position } from './positions';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -744,7 +745,7 @@ let lastWritten: string | null = null;
 let heldBackups = new Set<string>();
 try {
   window.addEventListener('storage', (e) => {
-    if (e.key !== AUTO_KEY) return;
+    if (e.key !== autosaveKey()) return;
     // The title and Load Game describe the autosave as it is now, never as it was when they were drawn (Codex R8).
     if (!game && (screen === 'title' || screen === 'load')) { render(); return; }
     if (!game || otherTab || e.newValue === lastWritten) return;
@@ -1081,7 +1082,7 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
 /** A run's own pay rules, as a choice to inherit: its economy, or explicitly legacy. */
 const economyOf = (w: { economy?: Economy } | undefined): Economy | null => w?.economy ?? null;
 
-function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null): void {
+function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null, started?: () => void): void {
   const economy = inherit === undefined ? NEW_GAME_ECONOMY : inherit;
   screen = 'busy';
   startNotice = '';
@@ -1112,7 +1113,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null): voi
       savedWeek = null;
       otherTab = false;
       lastWritten = old;
-      try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
+      if (testId === null) try { localStorage.setItem(LAST_KEY, String(seed)); } catch { /* a convenience only */ }
       rejectedSave = null;
       resetViews();
       afterChange();
@@ -1133,6 +1134,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: Economy | null): voi
       focusAfter = 'seed';
     }
     render();
+    // A prepared position plays on from here (D176); it checks for itself whether the run started.
+    started?.();
   }, 30);
 }
 
@@ -1610,7 +1613,7 @@ function render(): void {
   }
   applyMotion();
   if (ARENA_PREVIEW && !game) { app.replaceChildren(arenaPreview()); return; }
-  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status' }, 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
+  app.replaceChildren(...(screen === 'title' ? titleScreen() : screen === 'load' ? loadScreen() : screen === 'setup' ? setupScreen() : screen === 'busy' ? [h('p', { class: 'loading-screen', role: 'status', id: 'busy' }, busyText ?? 'Setting up the territory…')] : screen === 'draft' ? draftScreen() : screen === 'end' ? (lastPaperDue() ? playScreen() : endScreen()) : playScreen()));
   watchBar();
   if (screen === 'setup' && confirmReplace) { app.append(replaceDialog()); (document.getElementById('replace-dialog') as HTMLDialogElement).showModal(); return; }
   // The guide's control is outlined on every render, before any early return (D132 K2).
@@ -1705,7 +1708,7 @@ function autosaveProblem(): string | null {
   const i = infoOf(parsed);
   return i.status === 'damaged' || i.status === 'dev' || i.status === 'redraft' ? i.reason ?? 'it is damaged' : null;
 }
-function goTitle(focus: string): void { screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
+function goTitle(focus: string): void { leaveTest(); screen = 'title'; dialogFor = null; confirmReplace = false; focusAfter = focus; render(); window.scrollTo({ top: 0 }); }
 function goSetup(): void { screen = 'setup'; focusAfter = 'setup-title'; render(); window.scrollTo({ top: 0 }); }
 
 /** The title (D120): the wordmark, one line, and the menu framed by a thin rule. Continue leads when there is a game to resume. */
@@ -1730,7 +1733,8 @@ function titleScreen(): HTMLElement[] {
           titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null)(rejectedSave === null ? oldAutosave() : null),
       // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
       h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
-      h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game'))),
+      h('div', { class: 'menu-item' }, h('button', { class: saved ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
+      playtestsMenu()),
     discardStuck !== null ? discardStuckPanel(discardStuck)
       : ((why) => (why ? h('div', { class: 'stack', role: 'alert', style: 'justify-items: center' }, h('p', { class: 'error' }, `Your saved game couldn't be loaded: ${why}.`),
         h('button', { id: 'discard-save', onclick: () => { discardAuto(); render(); } }, 'Discard it (a backup is kept in Load Game)')) : null))(rejectedSave ?? autosaveProblem()),
@@ -1738,6 +1742,7 @@ function titleScreen(): HTMLElement[] {
     h('footer', { class: 'title-foot', id: 'title-foot' },
       h('p', {}, `© 2026 ${COPYRIGHT}. All rights reserved.`),
       h('p', { id: 'feedback-note' }, 'Feedback and bugs: ', feedbackLink('feedback-title', 'Payoff playtest feedback')),
+      h('p', { class: 'note num', id: 'build-stamp' }, `Build ${BUILD_STAMP}`),
       h('p', { id: 'privacy-note' }, 'Payoff collects nothing: your games are saved only in this browser.'),
       h('p', {}, h('button', { class: 'link', id: 'motion-toggle', 'aria-pressed': String(motionOn()), onclick: () => { setMotion(!motionOn()); focusAfter = 'motion-toggle'; render(); } },
         `Motion: ${motionOn() ? 'on' : 'off'}`), h('span', { class: 'note' }, motionOn() ? ' · scenes play once, then hold still' : ' · scenes are drawn still')),
@@ -2254,6 +2259,7 @@ function playScreen(): HTMLElement[] {
   return [masthead(),
     storageWarning ? h('p', { class: 'msg bad', role: 'alert' }, storageWarning) : null,
     unsavedPanel(),
+    testBanner(),
     startNotice && game ? h('p', { class: 'msg', role: 'status' }, startNotice) : null,
     h('nav', { class: 'views', 'aria-label': 'Views' }, VIEWS.map(([v, label, icon]) =>
       h('button', { id: `tab-${v}`, class: 'tab', 'aria-pressed': String(view === v), onclick: () => openFile(v) }, ic(icon), label))),
@@ -2265,6 +2271,118 @@ function playScreen(): HTMLElement[] {
         // While the first-week guide shows how it went, the full review stays on the desk; otherwise one line (D140).
         last ? (game!.guide?.step === 'result' && step?.kind === 'decision' && step.decision.kind === 'owner' ? weekReview(last, recap) : lastWeekLine(last)) : null, desk(), goalsPanel()),
     )].filter((x): x is HTMLElement => x !== null);
+}
+
+// ---- prepared test positions (D176) ------------------------------------------------------------------------------------
+
+/** This build (D176): the engine version and the commit it was built from, shown on the title and sent with every report. */
+declare const __BUILD_SHA__: string;
+const BUILD_STAMP = `${ENGINE_VERSION} · ${typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : 'local'}`;
+/** The test position open now (its own autosave), or null in the player's own game. */
+let testId: string | null = null;
+/** What the busy screen says while a position is prepared. */
+let busyText: string | null = null;
+/** Why the last position couldn't be prepared, shown on the title. */
+let testError = '';
+/** The New Game choices as the player left them, put back once a position has started. */
+let setupBefore: Pick<typeof setup, 'scenarioId' | 'difficulty' | 'guide'> | null = null;
+function restoreSetup(): void { if (setupBefore) Object.assign(setup, setupBefore); setupBefore = null; }
+
+/** Back to the player's own autosave. The test's autosave stays, to resume later. */
+function leaveTest(): void {
+  if (testId === null) return;
+  testId = null;
+  useAutosave(null);
+  game = null;
+}
+/** Open a position: resume its autosave, or prepare it from the start when there is none (or `fresh`). */
+function openPosition(p: Position, fresh: boolean): void {
+  if (fresh) clearTest(p.id);
+  const kept = readTest(p.id);
+  testId = p.id;
+  useAutosave(p.id);
+  testError = '';
+  if (kept) { loadRaw(kept, true); if (screen === 'title') failPosition(p, rejectedSave ?? 'its save could not be read'); return; }
+  setupBefore = { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide };
+  setup.scenarioId = p.scenarioId;
+  setup.difficulty = p.difficulty;
+  setup.guide = false;
+  busyText = `Preparing the test: ${p.title}…`;
+  newGame(p.seed, undefined, undefined, () => advancePosition(p, 0));
+}
+function failPosition(p: Position, why: string): void {
+  rejectedSave = null;
+  leaveTest();
+  restoreSetup();
+  busyText = null;
+  testError = `${p.title} couldn't be prepared: ${why}.`;
+  goTitle('playtests');
+}
+/**
+ * Play the office's own decisions toward the position a few weeks at a time, saying how far it has got, then answer
+ * the position's week up to its stopping decision (D176).
+ */
+function advancePosition(p: Position, stuck: number): void {
+  if (testId !== p.id) return;
+  if (!game || screen === 'setup' || screen === 'title') { failPosition(p, setupError || 'the scenario did not start'); return; }
+  if (game.world.week + 1 < p.week) {
+    const before = game.world.week;
+    playAhead(Math.min(p.week, game.world.week + 5), false, (a) => a, 'accept');
+    if (!game || testId !== p.id) return;
+    if (screen === 'end') { failPosition(p, 'the scenario ended before it'); return; }
+    if (game.world.week === before && stuck > 2) { failPosition(p, recap?.stop || 'the office could not play on'); return; }
+    screen = 'busy';
+    busyText = `Preparing the test: week ${game.world.week + 1} of ${p.week}…`;
+    render();
+    setTimeout(() => advancePosition(p, game!.world.week === before ? stuck + 1 : 0), 0);
+    return;
+  }
+  let a = game.answers;
+  for (let k = 0; k < 24; k++) {
+    const st = stepScripted(game.world, a);
+    if (st.kind !== 'decision' || st.decision.kind === p.stop) break;
+    a = withProposal(a, st.decision);
+  }
+  restoreSetup();
+  // As at an approval: the booker's forecast of the cards as answered, which the desk's outlooks read.
+  snapshotForecast(a);
+  game.answers = a;
+  delete game.resultsDue;
+  recap = null;
+  turnFor = null;
+  introDismissed = true;
+  busyText = null;
+  screen = 'play';
+  afterChange();
+  save();
+  focusAfter = 'test-banner';
+  render();
+  window.scrollTo({ top: 0 });
+}
+/** The banner over a test position: what it is, the question, and the way back to the player's own game. */
+function testBanner(): HTMLElement | null {
+  const p = testId ? positionById(testId) : undefined;
+  if (!p) return null;
+  return h('section', { class: 'test-banner', id: 'test-banner', tabindex: -1, 'aria-label': 'Playtest' },
+    h('p', {}, h('b', {}, 'Playtest · '), p.title, h('span', { class: 'note' }, ' · a separate save: your own game is untouched')),
+    h('p', { class: 'test-question' }, p.question),
+    h('div', { class: 'row' },
+      feedbackLink('test-feedback', `Payoff playtest ${p.id} · build ${BUILD_STAMP} · week ${game ? game.world.week + 1 : p.week}`, 'Send your answer'),
+      h('button', { class: 'link', id: 'test-leave', onclick: () => goTitle('playtests') }, 'Back to my game')));
+}
+/** The title's playtests: each position, resumed where the tester left it or prepared fresh. */
+function playtestsMenu(): HTMLElement {
+  return h('details', { class: 'menu-item playtests', id: 'playtests', ...(testError ? { open: true } : {}) },
+    h('summary', {}, 'Playtests'),
+    h('ul', { class: 'stack', style: 'gap: 8px; list-style: none; padding: 0' }, POSITIONS.map((p) => {
+      const kept = readTest(p.id);
+      return h('li', { id: `playtest-${p.id}` },
+        h('p', {}, h('b', {}, p.title)),
+        h('div', { class: 'row', style: 'justify-content: center' },
+          h('button', { id: `playtest-open-${p.id}`, onclick: () => openPosition(p, false) }, kept ? 'Resume' : 'Start'),
+          kept ? h('button', { class: 'link', id: `playtest-fresh-${p.id}`, onclick: () => openPosition(p, true) }, 'Start over') : null));
+    })),
+    testError ? h('p', { class: 'error', role: 'alert', id: 'playtest-error' }, testError) : null);
 }
 
 // ---- the week turn (D167 slice 2) -------------------------------------------------------------------------------------

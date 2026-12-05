@@ -12,6 +12,27 @@
 
 /** The autosave: the run Continue resumes (the key every earlier version used). */
 export const AUTO_KEY = 'payoff-road-to-december';
+/** A prepared test position's autosave (D176): `payoff-test-<id>`, apart from the player's own game. */
+export const TEST_PREFIX = 'payoff-test-';
+/** The autosave in use: the player's own, or a test's while one is open. */
+let autoKey = AUTO_KEY;
+/**
+ * Play a test position under its own autosave (`id`), or go back to the player's own (null). A test writes no rolling
+ * backups: it can always be prepared again.
+ */
+export function useAutosave(id: string | null): void { autoKey = id === null ? AUTO_KEY : TEST_PREFIX + id; }
+/** The key of the autosave in use. */
+export const autosaveKey = (): string => autoKey;
+/** In a test position's autosave. */
+const inTest = (): boolean => autoKey !== AUTO_KEY;
+/** The raw text of a test position's autosave, or null. */
+export function readTest(id: string): string | null {
+  try { return store()?.getItem(TEST_PREFIX + id) ?? null; } catch { return null; }
+}
+/** Forget a test position's autosave (Start over). */
+export function clearTest(id: string): void {
+  try { store()?.removeItem(TEST_PREFIX + id); } catch { /* nothing to remove */ }
+}
 /** D132 K1's index of slot descriptions: read for slots it wrote, never written now. */
 const LEGACY_INDEX = 'payoff-saves';
 const PREFIX = 'payoff-save-';
@@ -73,7 +94,7 @@ export function readSlot(id: string): string | null {
 }
 /** The raw text of the autosave, or null. */
 export function readAuto(): string | null {
-  try { return store()?.getItem(AUTO_KEY) ?? null; } catch { return null; }
+  try { return store()?.getItem(autoKey) ?? null; } catch { return null; }
 }
 
 /** Drop the oldest backup that isn't in `keep`; false if there is none to drop. */
@@ -98,7 +119,7 @@ export function writeSlot(meta: SlotMeta, data: string, keep: ReadonlySet<string
 }
 /** Write the autosave, dropping the oldest backups not in `keep` if it doesn't fit. */
 export function writeAuto(data: string, keep: ReadonlySet<string> = new Set()): boolean {
-  return writeKey(AUTO_KEY, data, keep);
+  return writeKey(autoKey, data, keep);
 }
 
 export function deleteSlot(id: string): void {
@@ -114,6 +135,8 @@ export const newSlotId = (kind: SlotMeta['kind']): string => `${kind}-${Date.now
  * couldn't be stored: a caller about to replace or clear the autosave must stop then (Codex, I141).
  */
 export function backUp(raw: string, keep: ReadonlySet<string> = new Set()): string | null {
+  // A test position keeps no backups: it is prepared again on request (D176). The ID names nothing stored.
+  if (inTest()) return 'test-no-backup';
   const id = newSlotId('backup');
   if (!writeSlot({ id, kind: 'backup', name: 'Backup', savedAt: Date.now() }, raw, keep)) return null;
   for (const old of listSlots().filter((m) => m.kind === 'backup' && m.id !== id && !keep.has(m.id)).slice(BACKUPS - 1)) deleteSlot(old.id);
@@ -123,8 +146,8 @@ export function backUp(raw: string, keep: ReadonlySet<string> = new Set()): stri
 export function clearAuto(expected: string): boolean {
   try {
     const st = store();
-    if (!st || st.getItem(AUTO_KEY) !== expected) return false;
-    st.removeItem(AUTO_KEY);
+    if (!st || st.getItem(autoKey) !== expected) return false;
+    st.removeItem(autoKey);
     return true;
   } catch { return false; }
 }

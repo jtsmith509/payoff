@@ -7,11 +7,19 @@
  */
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** The commit this build is made from (D176): Workers Builds names it; locally, git does. Shown on the title and sent with reports. */
+const BUILD_SHA = ((): string => {
+  const ci = process.env.WORKERS_CI_COMMIT_SHA;
+  if (ci) return ci.slice(0, 7);
+  try { return execSync('git rev-parse --short=7 HEAD', { cwd: here, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'local'; } catch { return 'local'; }
+})();
 const out = await build({
+  define: { __BUILD_SHA__: JSON.stringify(BUILD_SHA) },
   entryPoints: [join(here, 'src/main.ts')],
   bundle: true,
   format: 'iife',
