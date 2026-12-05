@@ -5973,17 +5973,39 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#confirm-owner');
       await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
       const rematch = await page.$eval('#loop-tv', (e) => e.textContent).catch(() => '');
+      // Consider for TV (the Channel 6 review): a loop bout marked in the builder says what airing its finish does, and
+      // starts the desk as the owner's pick beside the booker's.
+      await page.click('#book-main');
+      await page.waitForSelector('#loop-card.builder');
+      // the matchups say which pairs Channel 6 aired lately, and how
+      const tags = await page.$$eval('#quick-picks .quick-pick', (els) => els.filter((e) => e.querySelector('.mu-tv')).map((e) => [e.querySelector('b')?.textContent ?? '', e.querySelector('.mu-tv').textContent]));
+      await page.click('#loop-card button[id^="quick-book-"]');
+      await page.waitForSelector('#tv-consider');
+      await page.click('#tv-consider');
+      const flag = await page.evaluate(() => ({ pressed: document.querySelector('#tv-consider')?.getAttribute('aria-pressed'), effect: document.querySelector('#tv-consider-effect')?.textContent ?? '', pair: document.querySelector('#bout-details .bout-head')?.textContent ?? '' }));
+      for (const st of ['winner', 'finish', 'minutes']) {
+        if (await page.$(`#step-${st} .step-opt[aria-pressed="true"]`)) continue;
+        await ((await page.$(`#step-${st} .step-opt:has(.booker-call)`)) ?? (await page.$(`#step-${st} .step-opt`))).click();
+      }
+      await page.click('#lock-bout');
+      await page.click('#complete-card');
+      await page.waitForSelector('#loop-card:not(.builder)');
+      let flagDesk = null;
       for (let k = 0; k < 12; k++) {
         if (await page.$('#run-week')) { await page.click('#run-week'); break; }
-        if (await page.$('#broadcast-air')) await page.click('#broadcast-air');
+        if (await page.$('#broadcast-air')) {
+          flagDesk ??= await page.evaluate(() => ({ marks: [...document.querySelectorAll('.bc-option')].map((b) => [b.id, b.querySelector('.badge')?.textContent ?? '', b.getAttribute('aria-pressed')]), speakers: document.querySelectorAll('#broadcast-speakers input[type=radio]').length, facts: document.querySelector('#broadcast-speakers .bc-effect')?.textContent ?? '' }));
+          await page.click('#broadcast-air');
+        }
+        // the owner's own cards, not the booker's for the rest (that keeps his broadcast pick)
+        else if (await page.isVisible('#run-booker').catch(() => false) || await page.isVisible('#approve-run').catch(() => false)) await runCards(page);
         else if (await page.$('#accept-rest')) await page.click('#accept-rest');
-        else if (await page.$('#run-booker, #approve-run')) await runCards(page);
         await page.waitForSelector('#run-week, #broadcast-air, #accept-rest, #run-booker, #approve-run', { timeout: 120000 });
       }
       await page.waitForSelector('#see-results, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) await page.click('#results-continue');
       if (await page.$('#see-results')) await page.click('#see-results');
-      return { before, reloaded, rebuilt, rebuiltNote, known, rematch };
+      return { before, reloaded, rebuilt, rebuiltNote, known, rematch, tags, flag, flagDesk };
     };
     // At each stop, the station's letters and the Books' judged episodes (the pilot's, while it runs).
     const stops = [], judged = [];
@@ -6022,6 +6044,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && stops.some((s) => /letter is in the Inbox/.test(s))
       && kept && kept.before.rows.length >= 11 && JSON.stringify(kept.reloaded) === JSON.stringify(kept.before) && kept.rebuiltNote && JSON.stringify(kept.rebuilt) === JSON.stringify(kept.before)
       && /no bout/.test(kept.before.rows.at(-1)) && /talks/.test(kept.before.rows.at(-1)) && /settled it .*% in /.test(kept.rematch) && /Known from television/.test(kept.before.known) && kept.known.length > 0
+      && kept.flag && kept.flag.pressed === 'true' && /^If it airs( with the booker's finish)?: .+\. After the cards it starts on the broadcast desk as your pick, beside the booker's\.$/.test(kept.flag.effect)
+      && kept.flagDesk && kept.flagDesk.marks.length >= 1 && (kept.flagDesk.marks[0][0] === 'bc-option-yours' ? kept.flagDesk.marks[0][1] === 'Your pick' && kept.flagDesk.marks[0][2] === 'true' && kept.flagDesk.marks.some((m) => m[0] === 'bc-option-booker') : kept.flagDesk.marks[0][0] === 'bc-option-booker')
+      && kept.flagDesk.speakers >= 2
+      && kept.tags.length >= 1 && kept.tags.every(([pair, tag]) => / vs /.test(pair) && /^ (Settled|Built) on Channel 6 (last week|two weeks ago)$/.test(tag))
+      && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Taped Mon in /.test(rundown.trim())
       && /After episode \d+ of the pilot/.test(review) && /averaged an audience of \d+\.\d\d.*renew at \d+\.\d\d/.test(review)
       && judged.length > 0 && judged.every((j) => /^\d+\.\d\d$/.test(j.mean) && /need to average|averag/.test(j.need)) && /an audience of \d+\.\d\d over .* against \d+\.\d\d$/.test(end.goals[0]) && /\d+\.\d\d against \d+\.\d\d/.test(end.station)
       && /^(Wrestling stays on Channel 6|Channel 6 passed|On the air, .+)$/.test(end.heading) && end.goals.length === 3 && /Channel 6's renewal/.test(end.goals[0]) && /(Renewed|Passed)/.test(end.station) && /\$/.test(end.house) && errors.length === 0,

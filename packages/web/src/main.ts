@@ -5082,10 +5082,27 @@ function tvPriorities(): Priority[] {
 function tvRundown(t: WeekTv | undefined, id: string): HTMLElement | null {
   const e = t?.episode;
   if (!t || !e) return null;
-  const bout = e.bout ? `${e.bout.winner ? `${e.bout.winner} over ${e.bout.winner === e.bout.a ? e.bout.b : e.bout.a}` : `${e.bout.a} vs ${e.bout.b}`}, ${FINISH_TEXT[e.bout.finish] ?? e.bout.finish}${e.bout.decisive ? ' (settled on the air)' : ' (it builds)'}` : 'no bout';
-  return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station}, taped ${e.day} in ${e.town}: `),
-    `${bout}; ${e.interview ? `${e.interview.name} talked, ${talkWords(e.interview.talk).replace(' on the microphone', '')}` : 'no interview'}. `,
-    h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)} · production −${dollars(e.production)}, fee +${dollars(e.rights)}`), e.pickedBy === 'booker' ? h('span', { class: 'note' }, ' · the booker\'s pick') : null);
+  const b = e.bout;
+  const boutText = b ? `${b.winner ? `${b.winner} over ${b.winner === b.a ? b.b : b.a}` : `${b.a} vs ${b.b}`}, ${FINISH_TEXT[b.finish] ?? b.finish}` : null;
+  const aired = boutText ? `${boutText}${e.interview ? `, and ${e.interview.name} talking` : ''}` : e.interview ? `no bout, an interview with ${e.interview.name}` : 'no bout and no interview';
+  // The Channel 6 review: what aired, how it drew against the station's bar, and one reason, before the money.
+  return h('p', { class: 'tv-line', id }, ic('tv', 14), ' ', h('b', {}, `${t.station} aired ${aired}. `),
+    h('span', { class: 'num' }, `Audience ${e.audience.toFixed(1)}`), `, ${e.audience >= RENEW_BAR ? 'over' : 'under'} the ${score2(RENEW_BAR)} the station wants: ${tvReason(e)} `,
+    h('span', { class: 'note' }, `Taped ${e.day} in ${e.town}${b ? b.decisive ? ' · settled on the air' : ' · it builds' : ''} · production −${dollars(e.production)}, fee +${dollars(e.rights)}${e.pickedBy === 'booker' ? ' · the booker\'s pick' : ''}`));
+}
+/** The one reason an episode drew what it did (the Channel 6 review), from the station's own sum (D166). */
+function tvReason(e: NonNullable<WeekTv['episode']>): string {
+  const b = e.bout, star = b ? AUDIENCE.perStar * Math.max(0, b.stars ?? 0) : 0, talk = e.interview ? AUDIENCE.talk * e.interview.talk : 0;
+  if (e.audience >= RENEW_BAR) {
+    if (b && star >= talk) return `mostly the bout's ${starText(b.stars)} (${AUDIENCE.perStar} points a star).`;
+    if (e.interview) return `mostly ${e.interview.name}'s talk.`;
+    return 'faces the towns know.';
+  }
+  if (!b) return `with no bout, an episode has only its interview and the faces the towns know.`;
+  if ((b.stars ?? 0) < 2.5) return `the bout's ${starText(b.stars)} held it back (${AUDIENCE.perStar} points a star).`;
+  if (!e.interview) return `no interview: a natural on the microphone is worth up to ${AUDIENCE.talk} points.`;
+  if (e.interview.talk < 0.45) return `${e.interview.name} is stiff on the microphone.`;
+  return 'a repeat from the week before, or faces the towns don\'t know yet.';
 }
 
 /** A week in text with its year, "week 14 of 1953" (Codex, channel-6 review: a future week's number alone read as this year's). */
@@ -5120,20 +5137,31 @@ function tvRematchLine(card: Card, week: number): string {
     const eps = fr.aired.filter((e) => e.pair && e.finish && samePairs(e.pair, m.wrestlers));
     if (!eps.length || !covered.length) continue;
     const e = eps[0]!, who = `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`;
-    const said = e.finish === 'clean' ? 'settled it clean' : e.finish === 'dirty' ? 'settled it with a dirty finish' : 'left it unsettled';
-    const when = e.age === 1 ? 'last week' : 'two weeks ago';
-    if (blind()) { out.push(`The booker: "${town(covered[0]!)} saw ${who} ${e.finish === 'clean' || e.finish === 'dirty' ? 'settle it' : 'leave it unsettled'} on ${tv.station.name} ${when}."`); continue; }
+    const saidOf = (x: typeof e) => x.finish === 'clean' ? 'settled it clean' : x.finish === 'dirty' ? 'settled it with a dirty finish' : 'left it unsettled';
+    const whenOf = (x: typeof e) => x.age === 1 ? 'last week' : 'two weeks ago';
+    // Two broadcasts of the same pairing both still count (the Channel 6 review: a figure that added both read as one):
+    // each is named, with how much of it is left.
+    const said = eps.map((x) => `${saidOf(x)} ${whenOf(x)}${eps.length > 1 ? ` (${Math.round((AFTERGLOW[x.age - 1] ?? 0) * 100)}% of it still counts)` : ''}`).join(' and ');
+    if (blind()) { out.push(`The booker: "${town(covered[0]!)} saw ${who} ${e.finish === 'clean' || e.finish === 'dirty' ? 'settle it' : 'leave it unsettled'} on ${tv.station.name} ${whenOf(e)}."`); continue; }
     const by = covered.map((t) => {
       const r = tv.station.reach[t]!;
       const story = eps.reduce((a, x) => a + (x.finish === 'clean' ? -SPEND : x.finish === 'dirty' ? -SPEND_DIRTY : BUILD) * r * (AFTERGLOW[x.age - 1] ?? 0), 0);
       return { t, pct: Math.round((Math.max(0.4, 1 + story) - 1) * 100) };
     }).filter((x) => x.pct !== 0);
     if (!by.length) continue;
-    out.push(`${who}: ${tv.station.name} ${said} ${when}, so this bout draws ${by.map((x) => `${x.pct > 0 ? '+' : '−'}${Math.abs(x.pct)}% in ${town(x.t)}`).join(', ')} against what the office's range assumes.`);
+    out.push(`${who}: ${tv.station.name} ${said}, so ${eps.length > 1 ? 'together they make this bout draw' : 'this bout draws'} ${by.map((x) => `${x.pct > 0 ? '+' : '−'}${Math.abs(x.pct)}% in ${town(x.t)}`).join(', ')} against what the office's range assumes.`);
   }
   return out.join(' ');
 }
 
+/** A pairing's broadcast in the last two weeks, for its matchup row (the Channel 6 review): "Settled on Channel 6 last week". */
+function tvTag(a: string, b: string, week: number): string | null {
+  const tv = game?.world.tv;
+  if (!tv) return null;
+  const e = freezeTv(tv, week).aired.find((x) => x.pair && x.finish && samePairs(x.pair, [a, b]));
+  if (!e) return null;
+  return `${e.finish === 'clean' || e.finish === 'dirty' ? 'Settled' : 'Built'} on ${tv.station.name} ${e.age === 1 ? 'last week' : 'two weeks ago'}`;
+}
 /** What made an episode's audience (D166's figure, taken apart): the bout's stars, a result, the interview, repeats, known faces. */
 function episodeParts(e: Episode, prev: Episode | undefined): Array<{ what: string; v: number }> {
   const parts: Array<{ what: string; v: number }> = [];
@@ -5505,8 +5533,10 @@ function pendingEdit(): { valid: boolean; apply: (a: WeekAnswers) => WeekAnswers
     case 'refusal': return null;
     case 'renewal': return null;
     case 'broadcast': {
-      const p = v as BroadcastPick;
+      const p = v as BroadcastPick, st = deskStart(d);
       if (p.matchId === d.proposal.matchId && p.interview === d.proposal.interview) return null;
+      // The desk's start from Consider for TV isn't an edit: handing off keeps the booker's pick (the Channel 6 review).
+      if (p.matchId === st.matchId && p.interview === st.interview) return null;
       return { valid: true, apply: (a) => ({ ...a, broadcast: p }) };
     }
   }
@@ -6477,7 +6507,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             return h('button', { class: on ? 'chip on' : 'chip', id: `match-${m.a}-${m.b}`, 'aria-pressed': String(on), 'aria-label': `Book ${name(m.a)} vs ${name(m.b)}`, onclick: () => pickPair(m.a, m.b) }, on ? 'Booked ✓' : 'Book');
           } },
           { key: 'pair', label: 'Matchup', cls: 'mu-pair', sort: (p, q) => (name(p.a) < name(q.a) ? 1 : -1), cell: (m) => h('span', { class: 'mu-who', title: `${name(m.a)} vs ${name(m.b)}` }, pairFaces(m.a, m.b, 22),
-            h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''))) },
+            h('span', { class: 'mu-names' }, h('b', {}, `${name(m.a)} vs ${name(m.b)}`), h('span', { class: 'note' }, [sideOf.get(m.a), sideOf.get(m.b)].join(' vs '), m.same ? ' · same side' : ''),
+              ((tag) => tag ? h('span', { class: 'note mu-tv' }, ' · ', ic('tv', 12), tag) : null)(tvTag(m.a, m.b, d.view.calendar.week)))) },
           ...(blind() ? [] : [{ key: 'stars', label: 'Proj. stars', title: level() === 'easy' ? 'The booker\'s projection at his length: a central planning range (about the middle half of his forecast) and its centre' : 'The booker\'s projection at his length: the middle 80% range', cls: 'r num mu-stars', sort: (p: MatchupRow, q: MatchupRow) => p.f.stars.mid - q.f.stars.mid, cell: (m: MatchupRow) => h('span', { title: level() === 'easy' ? `Centre ${m.f.stars.mid.toFixed(2)}★` : undefined }, starRangeShort(m.f)) }]),
           { key: 'heat', label: 'Heat', title: blind() ? 'The feud\'s heat now, by the booker\'s estimate' : 'The feud\'s heat now, and after this week if booked here with a clean finish (this card only), by the booker\'s estimate', cls: 'r mu-heat', sort: (p, q) => (blind() ? (p.prog ? p.hf?.now ?? 0 : 0) - (q.prog ? q.hf?.now ?? 0 : 0) : (p.hf?.after ?? 0) - (q.hf?.after ?? 0)), cell: heatCell },
           ...(!anyFeud ? [] : [{ key: 'feud', label: 'Feud', cls: 'mu-feud', sort: (p, q) => (p.prog?.weeks ?? -1) - (q.prog?.weeks ?? -1), cell: (m) => (m.prog ? h('span', { class: 'mu-feudline' }, h('span', { class: 'num' }, `${m.prog.weeks} wk`), m.prog.canBlowoff ? h('span', { class: 'badge ok', title: 'Can end tonight' }, ic('bell', 12), 'Can end') : h('span', { class: 'note' }, base.kind === 'loop' ? 'builds' : `${Math.max(0, C.BLOWOFF_MIN_WEEKS - m.prog.weeks)} more wk`)) : h('span', { class: 'note' }, '—')) },
@@ -6526,6 +6557,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
             h('span', { class: 'label' }, c.label),
             h('div', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(c.a, c.b, 24), h('b', {}, `${name(c.a)} vs ${name(c.b)}`)),
             h('p', { class: 'note num' }, prog ? `A feud, ${prog.weeks} wk built · heat ${prog.grade}${prog.canBlowoff ? ' · can end tonight' : ''}` : 'A new pairing', f && !blind() ? ` · ${starRange(f)} at ${f0!.recommended} min` : ''),
+            ((tag) => tag ? h('p', { class: 'note mu-tv' }, ic('tv', 12), ` ${tag}`) : null)(tvTag(c.a, c.b, d.view.calendar.week)),
             h('button', { class: 'secondary', id: `quick-book-${c.a}-${c.b}`, onclick: () => pickPair(c.a, c.b) }, 'Book this pairing'));
         }),
         h('button', { class: 'link', id: 'choose-another', onclick: () => { b.listOpen = true; focusAfter = 'matchups-search'; render(); } }, 'Choose another matchup'));
@@ -6534,7 +6566,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
      * The bout's details as three steps (D129): Winner, Finish, Minutes, nothing prefilled, the booker's call marked on
      * each, and each option's outcome by difficulty: Easy the likeliest figure, Normal the fogged range, Hard none.
      */
-    const boutSteps = (minutesBox: HTMLElement): HTMLElement[] => {
+    const boutSteps = (minutesBox: HTMLElement): Array<HTMLElement | null> => {
       const s = live(), pair = s.wrestlers!;
       const call = ((x) => x ?? null)(suggestBout(assist, b.slots.map((y, k) => (k === b.active ? { wrestlers: pair } : y)), b.active, C));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
@@ -6610,6 +6642,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
         h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, '2'), 'Finish'), finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null),
         step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
+        which === 'loop' ? tvConsider(pair, s.finish, call?.finish ?? recIdea.finish, d.view.calendar.week) : null,
       ];
     };
     /**
@@ -7776,6 +7809,37 @@ function stationStatus(tv: Television): string {
 }
 
 type BroadcastDecision = Extract<Decision, { kind: 'broadcast' }>;
+/** The loop bout the owner marked Consider for TV this week, on the card the station tapes (the Channel 6 review). */
+function tvFlagged(d: BroadcastDecision): MatchBooking | undefined {
+  const f = game!.tvFlag;
+  return f && f.week === game!.world.week + 1 ? d.card.matches.find((m) => samePairs(m.wrestlers, f.pair)) : undefined;
+}
+/** Where the desk starts: the owner's flagged bout with the booker's speaker, or the booker's pick. */
+function deskStart(d: BroadcastDecision): BroadcastPick {
+  const f = tvFlagged(d);
+  return f ? { matchId: f.id, interview: d.proposal.interview } : d.proposal;
+}
+/**
+ * The builder's Consider for TV (the Channel 6 review): mark a loop bout for the broadcast desk, where it starts as the
+ * owner's pick beside the booker's; marked, it says what airing its finish does. Play ahead and the booker's hand-off
+ * keep the booker's pick.
+ */
+function tvConsider(pair: readonly [string, string], finish: FinishType | undefined, bookers: FinishType | undefined, wk: number): HTMLElement | null {
+  const g = game!, tv = g.world.tv;
+  if (!tv || !onAir(tv, wk)) return null;
+  const on = !!g.tvFlag && g.tvFlag.week === wk && samePairs(g.tvFlag.pair, pair);
+  return h('div', { class: 'tv-consider', id: 'tv-consider-box' },
+    h('button', { class: 'ghost', id: 'tv-consider', 'aria-pressed': String(on), onclick: () => {
+      if (on) delete g.tvFlag; else g.tvFlag = { week: wk, pair: [pair[0], pair[1]] };
+      save();
+      const next = tvConsider(pair, finish, bookers, wk);
+      if (next) { document.getElementById('tv-consider-box')?.replaceWith(next); document.getElementById('tv-consider')?.focus(); }
+    } },
+      ic('tv', 14), on ? `Considered for ${tv.station.name}` : `Consider for ${tv.station.name}`),
+    h('p', { class: 'note', id: 'tv-consider-effect' }, on
+      ? `${finish ? `If it airs: ${airedFinish(finish)}` : bookers ? `If it airs with the booker's finish: ${airedFinish(bookers)}` : 'Choose a finish to see what airing it does.'} After the cards it starts on the broadcast desk as your pick, beside the booker's.`
+      : `Mark it to start the broadcast desk on this bout after the cards.`));
+}
 /** The week whose broadcast fold the owner opened: it stays open while he picks in it. */
 let broadcastMoreWeek = 0;
 /** The booker's star range for a bout on the week's loop card, as forecast when the cards were approved (null: none). */
@@ -7879,7 +7943,7 @@ function septemberLeadUp(tv: Television, wk: number): HTMLElement | null {
  */
 function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const tv = d.tv, wk = game!.world.week + 1, ms = d.card.matches, n = ms.length;
-  const pick = draftFor<BroadcastPick>(d.key, () => d.proposal);
+  const pick = draftFor<BroadcastPick>(d.key, () => deskStart(d));
   const night = weekNights(calendarWeek(wk)).find((x) => x.card === 'loop');
   const town = night ? game!.world.towns[night.townIndex]?.name : undefined;
   const reached = Object.entries(tv.station.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => game!.world.towns.find((t) => t.id === id)?.name ?? id);
@@ -7921,10 +7985,33 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const result = best(others.filter(settlesOnAir)), tease = best(others.filter((m) => !settlesOnAir(m)));
   const alt = pm && settlesOnAir(pm) ? tease ?? result : result ?? tease;
   const titleOf = (m: MatchBooking | undefined, same: boolean) => !m ? 'Interview only' : settlesOnAir(m) ? (same ? `Air the ${slotWord(m)} instead` : 'Give the station a result') : `Tease ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`;
-  const options: Array<{ key: string; pick: BroadcastPick; title: string; booker: boolean }> = [{ key: 'booker', pick: d.proposal, title: titleOf(pm, false), booker: true }];
-  if (alt) options.push({ key: 'alt', pick: { matchId: alt.id, interview: d.proposal.interview }, title: titleOf(alt, !!pm && settlesOnAir(pm) === settlesOnAir(alt)), booker: false });
-  if (d.proposal.matchId !== null) options.push({ key: 'talk', pick: { matchId: null, interview: d.proposal.interview }, title: 'Interview only', booker: false });
-  const inList = options.some((o) => o.pick.matchId === pick.matchId && o.pick.interview === pick.interview);
+  // The owner's flagged bout leads, marked his, with the booker's pick beside it (answered: preselect it on the desk).
+  const flagged = tvFlagged(d), yours = flagged && flagged.id !== d.proposal.matchId ? flagged : undefined;
+  const options: Array<{ key: string; matchId: string | null; title: string; mark: string | null }> = [];
+  if (yours) options.push({ key: 'yours', matchId: yours.id, title: titleOf(yours, !!pm && settlesOnAir(pm) === settlesOnAir(yours)), mark: 'Your pick' });
+  options.push({ key: 'booker', matchId: d.proposal.matchId, title: titleOf(pm, false), mark: 'Booker\'s pick' });
+  if (alt && !yours) options.push({ key: 'alt', matchId: alt.id, title: titleOf(alt, !!pm && settlesOnAir(pm) === settlesOnAir(alt)), mark: null });
+  if (d.proposal.matchId !== null) options.push({ key: 'talk', matchId: null, title: 'Interview only', mark: null });
+  const inList = options.some((o) => o.matchId === pick.matchId);
+  // Who talks (the Channel 6 review): each likely speaker's talk, what he's selling, whether the station's towns know him
+  // and whether he spoke last week. The booker's speaker, the best talkers and the chosen bout's two; the rest in the fold.
+  const home = stationHome(tv.station), homeName = game!.world.towns.find((t) => t.id === home)?.name ?? 'the home town';
+  const lastEp = tv.episodes.at(-1), spokeLast = (id: string) => lastEp?.week === wk - 1 && lastEp.interview?.wrestlerId === id;
+  const knownIn = (id: string) => { const v = home ? tv.recognition[id]?.[home] ?? 0 : 0; return v >= 0.5 ? `well known in ${homeName}` : v >= 0.25 ? `known in ${homeName}` : v >= 0.05 ? `a familiar face in ${homeName}` : 'not yet known on television'; };
+  const pickBout = pick.matchId === null ? undefined : ms.find((m) => m.id === pick.matchId);
+  const cands = [...new Set([d.proposal.interview, ...voices.slice(0, 3), ...(pickBout ? pickBout.wrestlers : [])].filter((x): x is string => !!x))].slice(0, 5);
+  const speakers = () => h('fieldset', { class: 'stack', id: 'broadcast-speakers' }, h('legend', { class: 'label' }, 'Who talks'),
+    cands.map((id) => {
+      const bout = ms.find((m) => m.wrestlers.includes(id)), opp = bout ? (bout.wrestlers[0] === id ? bout.wrestlers[1] : bout.wrestlers[0]) : null;
+      const facts = [blind() ? null : `+${(AUDIENCE.talk * (d.talk[id] ?? 0)).toFixed(1)} audience`, bout && opp ? `sells the ${slotWord(bout)} with ${nameOf(opp)}` : null, knownIn(id), spokeLast(id) ? `spoke last week (−${AUDIENCE.rerunVoice} for the repeat)` : null].filter(Boolean).join(' · ');
+      return h('label', { class: 'bc-row', for: `bc-speaker-${id}` },
+        h('input', { type: 'radio', name: 'bc-speaker', id: `bc-speaker-${id}`, checked: pick.interview === id, onchange: () => set({ interview: id }) }),
+        h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, nameOf(id)), h('span', { class: 'bc-meta' }, ` · ${talkWords(d.talk[id] ?? 0)}`), id === d.proposal.interview ? [' ', h('span', { class: 'badge' }, 'Booker\'s pick')] : null),
+          h('span', { class: 'bc-effect' }, facts)));
+    }),
+    h('label', { class: 'bc-row', for: 'bc-speaker-none' },
+      h('input', { type: 'radio', name: 'bc-speaker', id: 'bc-speaker-none', checked: pick.interview === null, onchange: () => set({ interview: null }) }),
+      h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, 'No interview')), h('span', { class: 'bc-effect' }, `Gives up to ${AUDIENCE.talk} points of audience.`))));
   const line = (p: BroadcastPick) => {
     const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
     return [m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout', p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
@@ -7941,15 +8028,18 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
-        const on = pick.matchId === o.pick.matchId && pick.interview === o.pick.interview, out = outlookText(audienceOutlook(d, o.pick));
-        return h('button', { class: `choice bc-option${o.booker ? ' suggested' : ''}`, id: `bc-option-${o.key}`, 'aria-pressed': String(on), onclick: () => setDraft(d.key, { ...o.pick }) },
-          h('b', {}, o.title), o.booker ? h('span', { class: 'badge' }, 'Booker\'s pick') : h('span', {}),
-          h('span', { class: 'note bc-o-what' }, line(o.pick)),
+        // A bout keeps the speaker chosen below (the Channel 6 review: the interview is a choice of its own).
+        const op: BroadcastPick = { matchId: o.matchId, interview: pick.interview };
+        const on = pick.matchId === o.matchId, out = outlookText(audienceOutlook(d, op));
+        return h('button', { class: `choice bc-option${o.key === 'booker' ? ' suggested' : ''}`, id: `bc-option-${o.key}`, 'aria-pressed': String(on), onclick: () => set({ matchId: o.matchId }) },
+          h('b', {}, o.title), o.mark ? h('span', { class: `badge${o.key === 'yours' ? ' mine' : ''}` }, o.mark) : h('span', {}),
+          h('span', { class: 'note bc-o-what' }, line(op)),
           out ? h('span', { class: 'bc-o-outlook num' }, out) : null,
-          h('span', { class: `note bc-o-helps${((m) => m && settlesOnAir(m) && headliner(m))(ms.find((x) => x.id === o.pick.matchId)) ? ' bc-o-warn' : ''}` }, helps(o.pick)));
+          h('span', { class: `note bc-o-helps${((m) => m && settlesOnAir(m) && headliner(m))(ms.find((x) => x.id === o.matchId)) ? ' bc-o-warn' : ''}` }, helps(op)));
       })),
+    speakers(),
     h('details', { class: 'bc-more', id: 'broadcast-more', open: !inList || broadcastMoreWeek === wk, ontoggle: (e: Event) => { broadcastMoreWeek = (e.target as HTMLDetailsElement).open ? wk : 0; } },
-      h('summary', {}, 'Choose another bout or speaker'),
+      h('summary', {}, 'Every bout and speaker on the card'),
       h('fieldset', { class: 'stack', id: 'broadcast-bout' }, h('legend', { class: 'label' }, 'The bout'),
         ms.map((m) => {
           const on = pick.matchId === m.id;
