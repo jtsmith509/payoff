@@ -107,7 +107,7 @@ How much the line says depends on the level: on Easy, with the forecast change w
 - A new versioned record carries the rules: `world.style?: { version: 1 }`. The choices sit on the promotion (feature style, roster philosophy) and the towns (Smart).
 - Absent means the legacy rules. Worlds and events are byte-for-byte today's, so saves load as they are, and replay rebuilds them the same.
 - Only new starts write the record, through the same start paths as the economy version (Road, the sandbox draft, and later Create a Promotion), and it is kept in the save's record of how the game began.
-- While the steps are built, new starts stay on the legacy rules behind a development option, as the salary plan's `?pay` does.
+- While the steps are built, new starts stay on the legacy rules behind a development option, as the salary plan's `?pay` did until D175 (now `?legacy` keeps the old pay).
 - Road to December under the new rules is Feud-first, Mixed, with its Smart towns. Under the legacy rules it is unchanged.
 
 ## The harness (`sim style`)
