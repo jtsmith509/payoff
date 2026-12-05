@@ -123,6 +123,10 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bc-option .bc-o-what, .bc-option .bc-o-outlook, .bc-option .bc-o-helps { grid-column: 1 / -1; }
 .bc-o-outlook { font-weight: 600; font-size: 14px; }
 .bc-option .bc-o-warn { color: var(--warn); }
+.tv-consider { display: grid; gap: 4px; justify-items: start; padding: 10px 0 0; border-top: 1px dashed var(--line); }
+.tv-consider p { margin: 0; }
+#tv-consider[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.badge.mine { background: var(--accent-soft); }
 .bc-more > summary { cursor: pointer; padding: 6px 0; }
 .bc-more[open] > summary { margin-bottom: 8px; }
 .tv-line { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; margin: 6px 0; }
