@@ -36,6 +36,10 @@ export const POSITIONS: readonly Position[] = [
     id: 'c6-w26', title: 'Channel 6, week 26: the renewal episode', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.decideWeek, stop: 'broadcast',
     question: 'Before you confirm: what does tonight\'s episode need to score, and what would you air?',
   },
+  {
+    id: 'c6-w38', title: 'Channel 6, week 38: September\'s big show', scenarioId: CHANNEL_SIX.id, seed: 2, difficulty: 'standard', week: CHANNEL_SIX.endWeek, stop: 'owner',
+    question: 'Before you confirm: what ticket price can make the $7,000, and how full does the hall have to be?',
+  },
 ];
 
 export const positionById = (id: string): Position | undefined => POSITIONS.find((p) => p.id === id);

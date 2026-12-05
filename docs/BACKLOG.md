@@ -405,6 +405,15 @@ Facts in the interface, judgment in the characters' voices, mechanics on demand 
 - **Next:** the booker's reasons in the week's own terms ("Keller gets out on a foul. Save the clean finish for Saturday."); a line when a planned payoff slips ("Settle Keller–Phantom Saturday"); the accountant's voice for the gate in the results.
 - **Then:** the same editing pass, screen by screen, with the sheet slices (Feuds, Roster, the Books, the Office).
 
+## 58. Channel 6's numbers beside the decisions (raised 2026-12-05, D184)
+
+A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisions; let the letters, Stan and the box-office slips carry the period voice.
+
+- **1–2 (built, I256):** one renewal count on every screen, auditions apart; Saturday's ceiling and the paid house beside the price.
+- **3:** one TV effect, from the live draw model with what the office may see: bout appeal in the row (Stan's line, the towns a click away), a whole-card gate estimate apart; a Saturday attendance estimate for the office.
+- **4:** Review broadcast → Set broadcast → Run the week; Stan's line on the set before leaving Cards; audience, live-gate effect and interview together in the picker.
+- **5:** "Pilot terms confirmed"; recording and air dates on the letter and the rundown, in 1952's words (a live telecast, a filmed kinescope).
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

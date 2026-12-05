@@ -14,7 +14,7 @@ import {
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, legalPairCount, ROAD_OPENINGS, type Attraction,
-  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
+  CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperLead, paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
@@ -669,6 +669,22 @@ function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string 
   const diff = pct === 0 ? 'about the same' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)}%`;
   return { line: `Expected crowd with this card: about ${crowdRange(fMine.crowd)} on the loop, against ${crowdRange(fBase.crowd)} with the booker's (${diff}).${basis}`,
     short: ` · ${crowdRange(fMine.crowd)} expected (${pct === 0 ? 'about the same as his card' : `${diff} on his card`})` };
+}
+/**
+ * The scenario's gate goal beside the ticket price, in its big show's own week (the Channel 6 playtest, D184): what a full
+ * hall grosses at this price against the target, and the paid house it takes. The office's forecast covers the loop,
+ * not Saturday, so this is the arithmetic the price decides. Null in any other week.
+ */
+function gateGoalLine(pr: number): { text: string; short: boolean } | null {
+  const now = game!.world.week + 1;
+  const goal = tvRun() && now === CHANNEL_SIX.endWeek ? CHANNEL_SIX.houseGate : beltRun() && now === VACANT_BELT.endWeek ? VACANT_BELT.houseGate : null;
+  const night = goal === null ? undefined : weekNights(calendarWeek(now)).find((x) => x.card === 'big');
+  const town = night ? game!.world.towns[night.townIndex] : undefined;
+  if (goal === null || !town || pr <= 0) return null;
+  const cap = town.capacity, ceiling = cap * pr, paid = Math.ceil(goal / pr);
+  const head = `Saturday's ceiling at ${price(pr)}: ${dollars(ceiling)} from ${cap.toLocaleString('en-US')} seats · target ${dollars(goal)}`;
+  return ceiling < goal ? { text: `${head}. A sellout falls short at this price.`, short: true }
+    : { text: `${head} · ${paid.toLocaleString('en-US')} paid needed.`, short: false };
 }
 function attendanceLine(v: OwnerView, chosen: number): string {
   const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
@@ -4112,8 +4128,8 @@ function introPanel(): HTMLElement {
 function goalsPanel(): HTMLElement {
   if (scorecard()) return yearPanel();
   if (tvRun()) {
-    const tv = game!.world.tv, s = tv ? stationScore(tv.episodes) : null;
-    const status = !tv || tv.status === 'pilot' ? (s && s.episodes ? `: the last ${Math.min(JUDGED_EPISODES, s.episodes)} average ${score2(s.score)}, against ${score2(RENEW_BAR)}` : '') : tv.status === 'renewed' ? ': renewed ✓' : ': it passed ✗';
+    const tv = game!.world.tv, now = game!.world.week + 1, r = tv ? renewalCount(tv, now) : null;
+    const status = !tv || tv.status === 'pilot' ? (r && tv!.episodes.length ? `: ${renewalStatus(r, now)}` : '') : tv.status === 'renewed' ? ': renewed ✓' : ': it passed ✗';
     return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
       h('div', { class: 'goals', id: 'tv-goals' },
         h('div', { class: 'goal' }, h('i', {}, '·'), h('span', {}, `Earn Channel 6's renewal at week ${wkNo(CHANNEL_SIX.decideWeek)}${status}`)),
@@ -5994,45 +6010,46 @@ function episodeParts(e: Episode, prev: Episode | undefined): Array<{ what: stri
   return parts;
 }
 
+/** The best audience an episode can draw (the station's own parts, all at their top). */
+const AUDIENCE_MOST = AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar;
 /**
- * The episodes the station will judge next (Codex, channel-6 review): the last six of the pilot or this season, each with
- * what made its audience, their average against the bar, the decision's date, what the episodes still to come must
- * average, and advice from what actually aired.
+ * The renewal count in one line, the same on every screen (the Channel 6 playtest, D184): how many of the judged six
+ * have aired, their average, and what the rest need. "5 of 6 counted · 20.86 average · 18.70 needed tonight".
  */
-function judgedNeed(tv: Television, now: number): { by: number; first: number; left: number; need: number | null; kept: Episode[]; most: number } | null {
-  const season = !!tv.rolling && tv.status === 'renewed';
-  const by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
-  if (by === null) return null;
-  const window = season ? seasonEpisodes(tv) : pilotEpisodes(tv);
-  // Episodes still to air before the decision, this week's included (none before the first broadcast has aired).
-  const left = Math.max(0, by - Math.max(now, tv.from) + 1);
-  const kept = left >= JUDGED_EPISODES ? [] : window.slice(-(JUDGED_EPISODES - left));
-  const need = left ? (JUDGED_EPISODES * RENEW_BAR - kept.reduce((a, e) => a + e.audience, 0)) / left : null;
-  return { by, first: by - JUDGED_EPISODES + 1, left, need, kept, most: AUDIENCE.base + AUDIENCE.perStar * 5 + AUDIENCE.decisive + AUDIENCE.talk + AUDIENCE.familiar };
+function renewalLine(r: RenewalCount): string {
+  const of = `${r.counted.length} of ${JUDGED_EPISODES} counted`, avg = r.average !== null ? ` · ${score2(r.average)} average` : '';
+  if (r.need === null) return `${of}${avg}`;
+  const need = Math.max(0, r.need);
+  const what = !r.counted.length ? `the six need to average ${score2(RENEW_BAR)}` : r.toCome === 1 ? `${score2(need)} needed tonight` : `${score2(need)} average needed over the ${countWord(r.toCome)} to come`;
+  const verdict = !r.counted.length ? '' : need > AUDIENCE_MOST ? ' (out of reach)' : need <= AUDIENCE.base ? ' (only a collapse misses it)' : '';
+  return `${of}${avg} · ${what}${verdict}`;
+}
+/** Before the judged six: the auditions, and when the judging runs. */
+function renewalStatus(r: RenewalCount, now: number): string {
+  return now < r.first ? `auditions; the station judges weeks ${wkNo(r.first)}–${wkNo(r.by)}, which need to average ${score2(RENEW_BAR)}` : renewalLine(r);
 }
 function tvJudged(tv: Television, now: number): HTMLElement | null {
-  const season = !!tv.rolling && tv.status === 'renewed';
-  const by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
-  if (by === null) return null;
-  const window = season ? seasonEpisodes(tv) : pilotEpisodes(tv), judged = window.slice(-JUDGED_EPISODES), s = stationScore(window);
+  const r = renewalCount(tv, now);
+  if (!r) return null;
   const prevOf = (e: Episode) => tv.episodes.find((x) => x.week === e.week - 1);
-  const { left, need, most } = judgedNeed(tv, now)!;
   const advice: string[] = [];
-  const recent = judged.slice(-3);
+  const recent = [...r.auditions, ...r.counted].slice(-3);
   if (recent.some((e) => episodeParts(e, prevOf(e)).some((p) => p.what.startsWith('the same pairing')))) advice.push(`Featuring the same pairing two weeks running cost ${AUDIENCE.rerunPair} points: rotate the bout.`);
   if (recent.some((e) => !e.interview)) advice.push(`An episode without an interview gives up to ${AUDIENCE.talk} points: a natural on the microphone is worth nearly all of them.`);
   else if (recent.some((e) => e.interview && e.interview.talk < 0.45)) advice.push(`A stiff talker adds little: ${AUDIENCE.talk} points go to the best talk. Put your best talker on.`);
   if (recent.length && recent.reduce((a, e) => a + (e.bout?.starsRaw ?? 0), 0) / recent.length < 2.5) advice.push(`Each star the featured bout earns adds ${AUDIENCE.perStar} points: feature the card's best match, not its biggest.`);
   if (recent.some((e) => e.bout && !e.bout.decisive)) advice.push(`A result on the air adds ${AUDIENCE.decisive} points, but a settled pairing sells fewer tickets in the station's towns for two weeks.`);
+  const row = (e: Episode) => h('tr', {}, h('td', {}, weekLabel(e.week, false)), h('td', { class: 'r num' }, e.audience.toFixed(2)),
+    h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${p.v >= 0 ? '+' : '−'}${Math.abs(p.v).toFixed(1)} ${p.what}`)].join(' · ')));
+  const head = () => h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Audience'), h('th', {}, 'What made it'));
+  // One count for every screen (D184): the judged six by their weeks; earlier episodes are auditions and count for nothing.
   return h('div', { class: 'stack', id: 'tv-judged' },
-    h('span', { class: 'label' }, `What the station judges${season ? ' this season' : ''}: the last ${JUDGED_EPISODES} episodes at the end of ${wkDated(by)}`),
-    judged.length ? h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'tv-judged-table' },
-      h('tr', {}, h('th', {}, 'Week'), h('th', { class: 'r' }, 'Audience'), h('th', {}, 'What made it')),
-      judged.map((e) => h('tr', {}, h('td', {}, weekLabel(e.week, false)), h('td', { class: 'r num' }, e.audience.toFixed(2)),
-        h('td', { class: 'note' }, [`${AUDIENCE.base} base`, ...episodeParts(e, prevOf(e)).map((p) => `${p.v >= 0 ? '+' : '−'}${Math.abs(p.v).toFixed(1)} ${p.what}`)].join(' · ')))),
-      h('tr', { class: 'ledger-total' }, h('th', { scope: 'row' }, `Average of ${judged.length}`), h('td', { class: 'r num', id: 'tv-judged-mean' }, score2(s.score)), h('td', { class: 'note' }, `the station wants ${score2(RENEW_BAR)}`)))) : h('p', { class: 'note' }, 'No episodes yet.'),
-    need !== null ? h('p', { class: 'note', id: 'tv-need' }, left >= JUDGED_EPISODES ? `All ${JUDGED_EPISODES} judged episodes are still to come: they need to average ${score2(RENEW_BAR)}.`
-      : `${left === 1 ? 'The last episode' : `The ${countWord(left)} episodes`} still to come before the decision need ${left === 1 ? '' : 'to average '}${score2(Math.max(0, need))} for the six to reach ${score2(RENEW_BAR)}${need > most ? ': out of reach' : need <= AUDIENCE.base ? ': it would take a collapse to miss' : ''}.`) : null,
+    h('span', { class: 'label' }, `What the station judges${r.season ? ' this season' : ''}: weeks ${wkNo(r.first)}–${wkNo(r.by)}, decided at the end of ${wkDated(r.by)}`),
+    h('p', { class: 'num', id: 'tv-need' }, now < r.first ? Cap(renewalStatus(r, now)) + '.' : `${Cap(renewalLine(r))}.`),
+    r.counted.length ? h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'tv-judged-table' }, head(), r.counted.map(row),
+      h('tr', { class: 'ledger-total' }, h('th', { scope: 'row' }, `Average of ${r.counted.length} counted`), h('td', { class: 'r num', id: 'tv-judged-mean' }, score2(r.average!)), h('td', { class: 'note' }, `the station wants ${score2(RENEW_BAR)} over all six`)))) : null,
+    r.auditions.length ? h('div', { class: 'stack', id: 'tv-auditions' }, h('span', { class: 'label' }, `Auditions (not counted): ${r.auditions.length} episode${r.auditions.length === 1 ? '' : 's'}`),
+      h('div', { class: 'scroll' }, h('table', { class: 'ledger-table', id: 'tv-auditions-table' }, head(), r.auditions.map(row)))) : null,
     advice.length ? h('ul', { class: 'plain', id: 'tv-advice' }, advice.map((x) => h('li', { class: 'note' }, x))) : null);
 }
 
@@ -7067,7 +7084,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       guideCoach('office'),
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-        h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`))),
+        h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`),
+          ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text)] : null)(gateGoalLine(o.price)))),
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
         h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
@@ -9154,6 +9172,9 @@ function stationLine(tv: Television): string {
   const eps = tv.episodes, last = eps.at(-1), season = tv.rolling && tv.status === 'renewed';
   const s = stationScore(season ? seasonEpisodes(tv) : eps), by = tv.status === 'pilot' ? tv.decide : season ? tv.until : null;
   if (!last) return `No episodes yet. ${tv.station.name} judges the pilot's last ${JUDGED_EPISODES} episodes at the end of ${wkDated(tv.decide)}: an average audience of ${score2(RENEW_BAR)} or better renews it.`;
+  // The same count as the Office, the Books and the desk (D184).
+  const now = game!.world.week + 1, r = renewalCount(tv, now);
+  if (r) return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. ${Cap(renewalStatus(r, now))}${now < r.first ? '' : `, decided at the end of ${wkDated(r.by)}`}.`;
   if (season && !s.episodes) return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. This season is judged on its last ${JUDGED_EPISODES} episodes at the end of ${wkDated(tv.until)}: ${score2(RENEW_BAR)} or better renews it.`;
   return `${eps.length} episode${eps.length === 1 ? '' : 's'} aired; last week's audience ${last.audience.toFixed(1)}. The last ${Math.min(JUDGED_EPISODES, season ? s.episodes : eps.length)}${season ? ' this season' : ''} average ${score2(s.score)}${by !== null ? `, against the ${score2(RENEW_BAR)} the station wants by the end of ${wkDated(by)}` : ''}.`;
 }
@@ -9266,17 +9287,10 @@ function tvPhase(tv: Television, wk: number): { label: string; note: string | nu
   }
   return { label: `Renewed · on the air to week ${wkNo(tv.until)}`, judged: false, note: null };
 }
-/** What tonight's episode needs, in the judged six (the Channel 6 review): the average still wanted for the six to reach the bar. */
+/** What tonight's episode needs, in the judged six (the Channel 6 review): the same count as every screen (D184). */
 function tonightNeeds(tv: Television, wk: number): string | null {
-  const n = judgedNeed(tv, wk);
-  if (!n || n.need === null || wk < n.first) return null;
-  const need = Math.max(0, n.need), bar = score2(RENEW_BAR);
-  const so = n.kept.length ? `The judged episodes so far average ${score2(n.kept.reduce((a, e) => a + e.audience, 0) / n.kept.length)}. ` : '';
-  const what = n.left >= JUDGED_EPISODES ? `Tonight opens the judged six: they need to average ${bar}.`
-    : n.left === 1 ? `Tonight, the last of them, needs ${score2(need)} for the six to reach ${bar}`
-    : `Tonight and the ${countWord(n.left - 1)} after it need to average ${score2(need)} for the six to reach ${bar}`;
-  const verdict = n.left >= JUDGED_EPISODES ? '' : need > n.most ? ': out of reach.' : need <= AUDIENCE.base ? ': it would take a collapse to miss.' : '.';
-  return `${so}${what}${verdict}`;
+  const r = renewalCount(tv, wk);
+  return r && wk >= r.first ? `${Cap(renewalLine(r))}.` : null;
 }
 /**
  * The September big show from the desk (the Channel 6 review), in the two weeks before it and its own: when it is, who
