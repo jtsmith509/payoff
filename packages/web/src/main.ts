@@ -2337,16 +2337,15 @@ function advancePosition(p: Position, stuck: number): void {
     setTimeout(() => advancePosition(p, game!.world.week === before ? stuck + 1 : 0), 0);
     return;
   }
-  let a = game.answers;
+  // One decision at a time, as in play: each is shown to the page (its views kept) before the office's answer, and the
+  // booker's forecast is kept as at an approval, which the desk's outlooks read.
   for (let k = 0; k < 24; k++) {
-    const st = stepScripted(game.world, a);
-    if (st.kind !== 'decision' || st.decision.kind === p.stop) break;
-    a = withProposal(a, st.decision);
+    afterChange();
+    if (step?.kind !== 'decision' || step.decision.kind === p.stop) break;
+    game.answers = withProposal(game.answers, step.decision);
+    snapshotForecast(game.answers);
   }
   restoreSetup();
-  // As at an approval: the booker's forecast of the cards as answered, which the desk's outlooks read.
-  snapshotForecast(a);
-  game.answers = a;
   delete game.resultsDue;
   recap = null;
   turnFor = null;
