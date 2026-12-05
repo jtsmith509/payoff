@@ -8170,7 +8170,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
             final && !r.folded ? h('td', { class: 'r stars' }, starText(m.official)) : null,
             h('td', { class: 'r stars' }, starText(m.critic)))))));
     })),
-    final ? null : h('p', { class: 'note' }, 'Open a night for its card. The critic\'s stars can be off by up to half a star.'));
+    final ? null : h('p', { class: 'note' }, 'Open a night for its card.'));
 }
 
 /** The end (D119 item 14): the deciding match, the house and the money first, then the goals and the tentpole week. */
