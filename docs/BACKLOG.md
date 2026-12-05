@@ -351,6 +351,10 @@ A one-quarter scenario: a territory that has never crowned a champion announces 
 ## 50. The booker's 101-minute card at the takeover (raised 2026-12-04, found with D175)
 Road to December can't start on territories 975 and 1406, under either pay: in the weeks before the handover the AI booker builds a loop card one minute over the 100-minute show (`C10-L` and `C23-L`), and `validateCards` rejects it, so the page says the territory couldn't be set up. A scan of 1–3,000 found only these two. The sandbox hits it too: seed 6's Booker's draft builds a 102-minute card (`C2-L`) under either pay and either station (`sim dealstv`, D175). Find where the booker's length ranges and promo minutes can sum past the show, make it never propose an over-length card, and pin both seeds in a test. An engine change: version, calibration report and save compatibility as usual.
 
+## 51. Television changes who has leverage (raised 2026-12-05, D178)
+
+Five slices: feud premises (Cut Him Down to Size, Last Word, The Old Guard); TV Presence and one visible shift in what covered towns pay for; the house split as the owner's decision, with one real outside offer; backstage consequences and Legit in The First Champion; the association and a barnstorming scenario. Planned in `docs/LEVERAGE-PLAN.md`; slice 1 is detailed there and waits on the designer's open questions.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

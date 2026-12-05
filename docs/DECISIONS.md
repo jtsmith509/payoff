@@ -442,6 +442,19 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D178. Television changes who has leverage** (the designer, 2026-12-05; planned in `docs/LEVERAGE-PLAN.md`, nothing built yet).
+- *The thesis:* television should change who has leverage in the promotion, not just add a revenue line. Before it, the champion carries Harbor City; after it, an undercard wrestler with a look and a knack for the camera draws in towns that barely knew him, a rival office notices, and the champion wants a better deal. The first end-to-end story: pick a feud that fits, put the overlooked wrestler on television, watch him draw in a new town, decide what he's worth when another office calls.
+- *When (answered: after the style plan's step 6):* planned once the step 6 review packet and test report were sent; each slice gets a detail pass before it's built.
+- *Five slices, in the designer's order:*
+  1. feud premises;
+  2. TV Presence and one visible shift in what covered towns pay for (the broadcast's feedback fixed first);
+  3. personal deals calibrated, the house split as the owner's decision, and one real outside offer;
+  4. backstage consequences and early title credibility (Legit, tested in The First Champion);
+  5. the association and a barnstorming scenario, each an authored start with its own rules.
+- *Slice 1's premises (answered):* **Cut Him Down to Size**, **Last Word** and **The Old Guard**, since each reads what the game already keeps (size and Star Power, Talk, the experience bands). One Fall to Settle It overlaps Ring-first's featured-match call (D158) and Bad Blood needs a remembered incident in the save; both come later.
+- *The house split (answered: set per term, override per show):* today's payoff dial (46%, 51% or 56% of the gate, by the owner's archetype) becomes the owner's, for a term, with special terms for one show (a featured guest, a big date). It's shown at a weak, an expected and a sold-out house. The archetype stays the default; no weekly slider.
+- *Principles:* TV Presence (how a wrestler comes across on this broadcast) is separate from TV recognition (how many have seen him); losing a wrestler to an outside offer can be the right decision; Legit becomes a grade on every card only after The First Champion shows it earns its place; nothing reaches the sandbox from the association or an earlier era before its scenario works.
+
 **D177. The Vacant Belt** (the designer, 2026-12-05, D158's step 5b and BACKLOG 37's hand-built scenario; harness in `docs/BELT-REPORT.md`).
 - *Where and when (answered: Harbor City, a vacant belt):* the stock Harbor City territory, handed over before week 14 with its belt vacant. The AI ran it with a title from January, crowned on its first Saturday. The hall sells out every Saturday, so the office kept it full by cutting the price, and the Saturday gate slipped three shows running ($6,000, $5,000, $4,000 on seed 2). At week 12 the champion jumped to another office (a jump the tick already records: the belt is vacated the next week). The run is eight weeks to May's Saturday, week 21, with April's Saturday (week 17) between.
 - *The style is the player's (answered: chosen at the start):* New Game asks for the feature style and roster philosophy, as the sandbox does; Feud-first and Mixed are preselected, Harbor City's own.
