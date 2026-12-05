@@ -8,6 +8,7 @@ import type { World } from '../model/world';
 import type { RefusalSituation } from '../ai/backstage';
 import type { RecoveryPlan, RefusalResponse } from '../sim/refusal';
 import { DEFAULT_HOOKS, type SimHooks } from '../sim/hooks';
+import { keptPremises } from '../rel/premise';
 import { tick, type TickResult } from '../sim/tick';
 import { DecisionRejected } from '../sim/errors';
 import { PAYROLL, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
@@ -122,7 +123,8 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
         const usual = rec && notes ? greedyBooker({ ...input.view, style: undefined, rosterStyle: undefined }, input.constants, new RngReplay(rec.log)) : undefined;
         throw new NeedDecision({ kind: 'cards', key: 'cards', view: input.view, proposal: cards, ...(notes ? { notes } : {}), ...(usual ? { usual } : {}) });
       }
-      return answers.cards;
+      // A premise follows its pair (D178): rebooking a pairing away drops its premise rather than refusing the cards.
+      return keptPremises(answers.cards);
     },
     chooseBroadcast: (input) => {
       const proposal = base.chooseBroadcast?.(input) ?? bookerBroadcast(input.card, input.frozen, input.protect);

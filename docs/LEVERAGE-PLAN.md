@@ -1,6 +1,6 @@
 # Television changes who has leverage (plan, D178)
 
-**Status (2026-12-05): planned; nothing built.** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions; it's built next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
+**Status (2026-12-05): slice 1a built (engine 0.39.0, I243).** Slice 1 (feud premises) is detailed below, with the designer's answers to its three questions and what 1a changed from the plan; 1b (the page) is next. Slices 2–5 are outlined, and each gets its own detail pass before it starts. Nothing here changes an existing save: every new rule belongs to a world that records it, and a world without it plays exactly as today.
 
 **The idea.** Television should change who has leverage in the promotion, not just add a revenue line.
 - Before television, the champion carries Harbor City: the town knows him, trusts him, and pays to see him against the right challenger.
@@ -129,7 +129,18 @@ A new engine minor version. `program.premise` is optional, so older worlds have 
 ### Releases
 
 - **1a, the engine (0.39.0):** the premise rules, the fit tests, the weekly effect, the cards decision's premises, the booker's pick and his route, and `sim premise`. The page shows a premise only as a line in the Feuds tab.
-- **1b, the page:** the Premise step in Book a Feud, Pairs for a premise, the bout-step marks, the paper, posters and record book, and the browser check.
+- **1b, the page:** the Premise step in Book a Feud, Pairs for a premise, the bout-step marks, the paper, posters and record book, and the browser check. Also: the booking assistant and Let the booker finish keep a premise feud on its route, and the owner sees, keeps or clears the week's premises (in 1a a premise rides along unseen, and drops when its pairing is rebooked).
+
+### What 1a built, and where it differs from the above (I243)
+
+`sim premise` (docs/PREMISE-REPORT.md) tuned the plan's starting values and showed where the design was too narrow:
+
+- **The route is × 1.2, not × 1.15.** At 1.15 a strong fit kept on its route for six weeks gained 8.6% heat exponent over no premise, under the 10% gate.
+- **The booker takes a fair fit when there's no strong one.** On strong fits alone the AI sold a premise in too few runs for the circuit to show them.
+- **The payoff goes to the winner's Star Power from the blowoff (+15%), not the reset.** A bigger reset only spends more of the feud's heat: a cost, not a reward.
+- **A premise can open on a running program that has none.** Every pair that works starts a program, so a premise only on new programs would have shut the owner out of most feuds already running.
+- **No premise on the pair's blowoff week.** A premise is sold before the payoff.
+- **The Old Guard reads experience bands only.** The "rising Star Power" condition was dropped: a veteran against a newcomer is strong, against a mid-career man fair.
 
 ## Slice 2: TV Presence and one visible shift in town preferences
 
