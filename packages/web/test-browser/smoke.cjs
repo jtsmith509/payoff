@@ -4088,7 +4088,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await runCards(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
     const results = await barState('results-bar');
-    await page.click('#results-screen details.night:not([open]) summary');
+    // The town's name, not the summary's middle: the venue link sits there, and on some fonts the middle lands on it.
+    await page.click('#results-screen details.night:not([open]) summary .with-venue > b');
     const townOpen = await page.$$eval('#results-screen details.night[open]', (els) => els.length);
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
