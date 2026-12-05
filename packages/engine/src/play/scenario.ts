@@ -17,6 +17,7 @@ import { generateProspect } from '../sim/talent';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
 import type { Attraction } from '../sim/attraction';
 import { channelSix, OFFER, openTelevision } from '../sim/tv';
+import { withStyle, type StyleChoice } from '../ai/style';
 
 /**
  * "Road to December", the first playable scenario (D102 E2, D113): the player takes over a 1950s promotion at the start
@@ -61,7 +62,7 @@ export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
 export const ROAD_OPENING = 3;
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number } = {}): { world: World; scenario: ScenarioState } {
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice } = {}): { world: World; scenario: ScenarioState } {
   const opening = opts.opening ?? ROAD_OPENING;
   if (!ROAD_OPENINGS.includes(opening)) throw new Error(`startRoadToDecember: this engine has no opening ${opening}`);
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
@@ -74,6 +75,8 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   const giant = opening >= 3 ? authorRoadAttraction(world) : null;
   if (giant) world = giant.world;
   if (world.economy) world = authorRoadDeals(world);
+  // The style rules from the takeover (D158): the territory's past is the AI's under either rules.
+  world = withStyle(world, opts.style);
   return {
     world,
     scenario: {
@@ -271,12 +274,13 @@ export const FIRST_CHAMPION = {
 } as const;
 
 /** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
-export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy } = {}): { world: World; scenario: ScenarioState } {
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
   if (world.promotion.title) throw new Error('startFirstChampion: the territory already has a championship');
   if (world.economy) world = squareDeals(world, FIRST_CHAMPION.endWeek);
+  world = withStyle(world, opts.style);
   return { world, scenario: { id: FIRST_CHAMPION.id, seed: identity.seed, startWeek: FIRST_CHAMPION.startWeek, endWeek: FIRST_CHAMPION.endWeek, startCash: world.promotion!.cash } };
 }
 
@@ -313,13 +317,13 @@ export function withTvMarket(world: World): World {
 }
 
 /** A fresh territory at week 1, its Channel 6 deal on the scenario's dates (taking the pilot is part of the setup). */
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy } = {}): { world: World; scenario: ScenarioState } {
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
   const x = CHANNEL_SIX;
   const tv = openTelevision({ station: channelSix(world.towns.map((t) => t.id)), offered: x.offerWeek, from: x.pilotWeek, review: x.reviewWeek, decide: x.decideWeek, until: x.endWeek, production: x.production, pilotFee: x.pilotFee, fee: x.fee });
-  world = Object.freeze({ ...world, tv });
+  world = withStyle(Object.freeze({ ...world, tv }), opts.style);
   return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash } };
 }
 

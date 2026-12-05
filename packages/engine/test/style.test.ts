@@ -9,6 +9,7 @@ import {
   ENGINE_VERSION, FEUD_PROVEN_HEAT, NEWCOMER_MATCHES, ROSTER_LIFT, RULESET_VERSION, SPEAKER_MARGIN, STANDARD_SCENARIO, STYLE_BAND, FEUD_SPEAKER_MARGIN, VETERAN_MATCHES,
   DEFAULT_HOOKS, bookerViewOf, credibleNewcomer, experienceBand, ownerPolicy, rosterLift, rosterStyleOf, calendarWeek, closeCall, featuredSlots, feudRunsOn, generateWorld, greedyBooker, matchValue, openStreams,
   pairKey, pairQuality, promoSpeaker, seedStreams, styleNote, styledOrder, styleOf, suggestBout, tick,
+  HARBOR_STYLE, startRoadToDecember, stepWeek, styleChoiceOf, withStyle, type WeekAnswers,
   type BookerRosterEntry, type BookerView, type BoutPlan, type FeatureStyle, type OwnerView, type RosterStyle, type SimEvent, type WeekCards, type World,
 } from '../src/index';
 
@@ -278,5 +279,66 @@ describe('the roster philosophy (step 2)', () => {
     expect(est(mixed)).toBe(top);
     expect(view.pool.find((p) => p.id === hire('develop'))!.age).toBe(Math.min(...close.map((p) => p.age!)));
     expect(view.pool.find((p) => p.id === hire('veteran'))!.age).toBe(Math.max(...close.map((p) => p.age!)));
+  });
+});
+
+describe('starting under the style rules (step 3)', () => {
+  /** The world's cards decision on the office's own answers before it. */
+  const cardsDecision = (w: World) => {
+    let answers: WeekAnswers = {};
+    for (let g = 0; g < 10; g++) {
+      const s = stepWeek(w, c, answers);
+      if (s.kind !== 'decision') throw new Error(s.kind);
+      const d = s.decision;
+      if (d.kind === 'cards') return d;
+      if (d.kind === 'owner') answers = { ...answers, owner: d.proposal };
+      else if (d.kind === 'recovery') answers = { ...answers, recoveries: { ...answers.recoveries, [d.key]: d.proposal } };
+      else if (d.kind === 'renewal') answers = { ...answers, renewals: { ...answers.renewals, [d.key]: d.proposal } };
+      else throw new Error(`unexpected ${d.kind} before the cards`);
+    }
+    throw new Error('no cards decision');
+  };
+  const legacyOf = (w: World): World => { const { style: _s, ...rest } = w; return rest as World; };
+
+  it('hands over the same territory, under the rules from the takeover with Harbor City\'s style', () => {
+    const legacy = startRoadToDecember(id(7), c).world, feud = startRoadToDecember(id(7), c, { style: HARBOR_STYLE }).world;
+    expect(feud.style).toEqual({ version: 1 });
+    expect(styleOf(feud)).toBe('feud');
+    expect(rosterStyleOf(feud)).toBeUndefined();
+    expect(styleChoiceOf(feud)).toEqual(HARBOR_STYLE);
+    expect(styleChoiceOf(legacy)).toBeNull();
+    const { featureStyle: _f, rosterStyle: _r, ...plain } = feud.promotion!;
+    const handed: Record<string, unknown> = { ...feud, promotion: plain };
+    delete handed.style;
+    expect(JSON.stringify(handed)).toBe(JSON.stringify(legacy));
+  });
+
+  it('refuses a style it doesn\'t know, and leaves a world alone without one', () => {
+    expect(withStyle(base, undefined)).toBe(base);
+    expect(() => withStyle(base, { featureStyle: 'loud' as FeatureStyle, rosterStyle: 'mixed' })).toThrow(/unknown style/);
+  });
+
+  it('offers the booker\'s line apart from the cards, with the cards he\'d have booked without his style on the same draws', () => {
+    // Territory 11: Feud-first decides most of its weeks (in some territories it decides none).
+    let w = startRoadToDecember(id(11), c, { style: HARBOR_STYLE }).world;
+    let changed = 0;
+    for (let k = 0; k < 4; k++) {
+      const d = cardsDecision(w);
+      expect('notes' in d.proposal).toBe(false);
+      const legacy = cardsDecision(legacyOf(w));
+      expect(legacy.notes).toBeUndefined();
+      expect(legacy.usual).toBeUndefined();
+      if (d.notes) {
+        changed++;
+        // The usual cards are exactly the legacy booker's on this world, and the style's cards differ from them.
+        expect(JSON.stringify(d.usual)).toBe(JSON.stringify(legacy.proposal));
+        expect(JSON.stringify(d.proposal)).not.toBe(JSON.stringify(legacy.proposal));
+      } else {
+        expect(d.usual).toBeUndefined();
+        expect(JSON.stringify(d.proposal)).toBe(JSON.stringify(legacy.proposal));
+      }
+      w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    }
+    expect(changed).toBeGreaterThan(0);
   });
 });

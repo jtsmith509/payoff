@@ -50,6 +50,8 @@ export interface ShowBill {
   promotion: string; short: string;
   /** The event's own name, for the tentpole. */
   event?: string;
+  /** The promotion's line under its name (D158): its booking philosophy, under the style rules. */
+  slogan?: string;
   bouts: BillBout[];
   /** False when an older save's bill is set from the night's results: what ran, not what was advertised. */
   advertised: boolean;
@@ -60,6 +62,8 @@ export interface BillSource {
   week: number; kind: 'big' | 'tentpole';
   townId: string; town: string; capacity: number; price: number;
   promotion: string; short: string; event?: string;
+  /** The promotion's line under its name, if its philosophy has one (D158). */
+  slogan?: string;
   /** A wrestler's name as billed that week. */
   name: (id: string) => string;
   /** The title billing of a bout, if it's for the championship. */
@@ -75,7 +79,7 @@ export interface BillSource {
 export function billOf(matches: readonly Pick<MatchBooking, 'id' | 'wrestlers' | 'title' | 'stip'>[], src: BillSource, advertised = true): ShowBill {
   return {
     v: 1, week: src.week, kind: src.kind, date: isoDay(saturdayOf(src.week)), townId: src.townId, town: src.town, venue: venueOf(src.townId, src.town), capacity: src.capacity,
-    price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), advertised,
+    price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), ...(src.slogan ? { slogan: src.slogan } : {}), advertised,
     bouts: matches.slice().reverse().map((m) => {
       const title = src.title(m as MatchBooking);
       return {
@@ -130,6 +134,7 @@ export function validShowBill(x: unknown): x is ShowBill {
   const v = x.venue;
   if (!isObj(v) || !isStr(v.name) || !isStr(v.street) || !isStr(v.bell) || !isStr(v.doors)) return false;
   if (x.event !== undefined && !isStr(x.event)) return false;
+  if (x.slogan !== undefined && !isStr(x.slogan)) return false;
   return Array.isArray(x.bouts) && x.bouts.every((b) => isObj(b) && isStr(b.id) && isStr(b.a) && isStr(b.b) && Array.isArray(b.ids) && b.ids.length === 2 && b.ids.every(isStr)
     && (b.title === undefined || isStr(b.title)) && (b.stip === undefined || isStr(b.stip)) && (b.attraction === undefined || b.attraction === true));
 }

@@ -1,6 +1,6 @@
 # Promotion and circuit style: a booking philosophy, a touring rhythm, a crowd's taste (plan, D158)
 
-**Status (2026-12-05): steps 1 and 2 built (I236, engine 0.33.0; I237, engine 0.34.0), in the engine and the harness only; steps 3 on planned.** The four feature styles and the three roster philosophies decide the booker's (and the AI owner's) close calls, the explanation line comes with each change, and `sim style` passes its gates (`docs/STYLE-REPORT.md`). No start writes the style rules yet, so the page and every save are unchanged.
+**Status (2026-12-05): steps 1 to 3 built (I236, engine 0.33.0; I237, engine 0.34.0; I238, engine 0.35.0); steps 4 on planned.** The four feature styles and the three roster philosophies decide the booker's (and the AI owner's) close calls, the explanation line comes with each change, and `sim style` passes its gates (`docs/STYLE-REPORT.md`). The page starts a game under the rules behind `?style` (Harbor City's scenarios Feud-first, the sandbox's two choices at New Game), shows the booker's call by level, and says the philosophy on the masthead, the takeover and the paper. Without `?style` the page and every save are unchanged.
 - The proposal was reviewed against `main` at `a423bc9`, and its findings hold there (see *What's in the game today*).
 - The designer's choices are D158.
 - Nothing here changes an existing save or an existing start. The new rules belong to a style version that only new starts write. A world without it books, draws and settles exactly as today (see *Saves and versions*).
@@ -139,7 +139,7 @@ Paired runs, as `sim pay` does: the same seeds, the same incoming roster and the
    - Experience bands from career matches in the booker's and owner's views.
    - Booking assignments and hiring by philosophy.
    - Pay by philosophy in the report.
-3. **The page.**
+3. **The page.** *Built (I238), behind `?style`; all three Harbor City scenarios are Feud-first.*
    - The two choices where a game starts. Until BACKLOG 37's Create a Promotion exists, they go in New Game's settings for the sandbox. Road is authored Feud-first and Mixed.
    - The booker's one line at the point of decision, by level.
    - The masthead, takeover and posters say the philosophy the player chose.
