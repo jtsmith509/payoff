@@ -116,6 +116,15 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bc-stakes { background: var(--sunken); border-radius: 6px; padding: 10px 12px; }
 .bc-stakes p { margin: 0; }
 .bc-stakes p + p { margin-top: 6px; }
+.bc-phase { display: grid; gap: 4px; }
+.bc-phase p { margin: 0; }
+#broadcast-need { font-weight: 600; }
+.bc-option[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.bc-option .bc-o-what, .bc-option .bc-o-outlook, .bc-option .bc-o-helps { grid-column: 1 / -1; }
+.bc-o-outlook { font-weight: 600; font-size: 14px; }
+.bc-option .bc-o-warn { color: var(--warn); }
+.bc-more > summary { cursor: pointer; padding: 6px 0; }
+.bc-more[open] > summary { margin-bottom: 8px; }
 .tv-line { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; margin: 6px 0; }
 .tv-line svg { flex: none; color: var(--accent-text); align-self: center; }
 .title-line { display: flex; gap: 6px; align-items: baseline; margin: 6px 0; font-weight: 600; } .title-line svg { flex: none; color: var(--accent-text); align-self: center; }
