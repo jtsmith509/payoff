@@ -12,7 +12,7 @@ import {
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
   type RefusalResponse, type StepResult, type TickResult, type WeekAnswers, type WeekCards, type World, type WrestlerState,
-  styleChoiceOf, type StyleChoice,
+  styleChoiceOf, type StyleChoice, PREMISE_TITLE,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, pilotEpisodes, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type Television,
   DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterProblem, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
@@ -817,6 +817,8 @@ const ECONOMY_UNKNOWN = 'it was made with pay rules this version doesn\'t know';
 /** Style rules a save carries that this version can run: none (the legacy booker) or version 1 (D158). */
 const styleKnown = (style: unknown): boolean => style === undefined || (typeof style === 'object' && style !== null && (style as { version?: unknown }).version === 1);
 const STYLE_UNKNOWN = 'it was made with booking rules this version doesn\'t know';
+/** Premise rules a save carries that this version can run: none, or version 1 (D178). */
+const premisesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
@@ -825,6 +827,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
   const world = raw.world as { identity?: { seed?: unknown }; economy?: unknown } | undefined;
   if (!economyKnown(world?.economy)) return ECONOMY_UNKNOWN;
   if (!styleKnown((world as { style?: unknown } | undefined)?.style)) return STYLE_UNKNOWN;
+  if (!premisesKnown((world as { premises?: unknown } | undefined)?.premises)) return STYLE_UNKNOWN;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -902,10 +905,13 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!economyKnown(economy)) throw new Error(ECONOMY_UNKNOWN);
     // The run's own style (D158): a save without the style rules rebuilds on the legacy booker.
     if (!styleKnown((raw.world as { style?: unknown }).style)) throw new Error(STYLE_UNKNOWN);
+    if (!premisesKnown((raw.world as { premises?: unknown }).premises)) throw new Error(STYLE_UNKNOWN);
+    // The run's premise rules (D178): a save without them rebuilds without premises.
+    const premises = !!(raw.world as { premises?: unknown }).premises;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1111,8 +1117,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined) });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1128,7 +1134,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
     try {
       const def = scenarioDef(setup.scenarioId) ?? ROAD;
       const style = inherit === undefined ? newGameStyle(def) : inherit.style;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}) });
+      // The premise rules (D178) come with the style rules on a new game; a run started from another keeps its own.
+      const premises = inherit === undefined ? STYLE_ON : inherit.premises;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -4024,7 +4032,7 @@ function slotsThisWeek(): Map<string, string[]> {
 }
 
 /** A running feud as the boards show it (D125 E3): heat and its change, weeks built, status, freshness, last result, this week's slot. */
-interface FeudRow { a: string; b: string; key: string; weeks: number; heat: number | null; prev: number | null; status: 'hold' | 'now' | 'december' | 'late'; statusText: string; fresh: ReturnType<typeof freshness>; last: { stars: number | null; text: string; short: string } | null; slot: string | null }
+interface FeudRow { a: string; b: string; key: string; weeks: number; heat: number | null; prev: number | null; status: 'hold' | 'now' | 'december' | 'late'; statusText: string; fresh: ReturnType<typeof freshness>; last: { stars: number | null; text: string; short: string } | null; slot: string | null; /** The premise it's sold on (D178), as a line: its title and how the weeks have gone. */ premise: string | null }
 function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekReport['feudsEnded'] } {
   const w = game!.world;
   const week = w.week + 1;
@@ -4053,7 +4061,9 @@ function feudRows(): { rows: FeudRow[]; heatWeek: number | null; ended: WeekRepo
       last = { stars: m.critic, text: `${m.winner ?? 'nobody'} won, ${FINISH_WORDS[m.finish] ?? m.finish} (${weekLabel(rep.week, false)})`, short: `${m.winner ?? 'no winner'}, ${FINISH_WORDS[m.finish] ?? m.finish}` };
       break outer;
     }
-    return { a: r.a, b: r.b, key, weeks, heat: bv?.view.pairs.get(key)?.estHeat ?? null, prev: prevHeat?.[key] ?? null, status, statusText, fresh: freshness(weeks, C), last, slot: slots.get(key)?.join(', ') ?? null };
+    const pm = r.program!.premise;
+    const premise = pm ? `${PREMISE_TITLE[pm.kind]} · ${pm.routes} week${pm.routes === 1 ? '' : 's'} on its route${pm.stalls ? ` · stalled ${pm.stalls}` : ''}` : null;
+    return { a: r.a, b: r.b, key, weeks, heat: bv?.view.pairs.get(key)?.estHeat ?? null, prev: prevHeat?.[key] ?? null, status, statusText, fresh: freshness(weeks, C), last, slot: slots.get(key)?.join(', ') ?? null, premise };
   });
   rows.sort((x, y) => (y.heat ?? 0) - (x.heat ?? 0) || y.weeks - x.weeks);
   return { rows, heatWeek: bv ? calendarWeek(bv.week).weekOfYear : null, ended: game!.reports.at(-1)?.feudsEnded ?? [] };
@@ -4080,7 +4090,7 @@ function feudsBoard(): HTMLElement {
     h('h2', { id: 'feuds-board-title' }, 'All feuds'),
     ended.length ? h('p', { class: 'note' }, `Ended last week: ${ended.map((e) => `${e.a} vs ${e.b} (${e.how === 'blowoff' ? 'blown off' : 'stopped working together'})`).join('; ')}.`) : null,
     simTable<FeudRow>('feuds-board', rows, [
-      { key: 'feud', label: 'Feud', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b))) },
+      { key: 'feud', label: 'Feud', sort: (x, y) => (nameOf(y.a) < nameOf(x.a) ? 1 : -1), cell: (r) => h('span', { class: 'row', style: 'gap: 6px; flex-wrap: nowrap' }, pairFaces(r.a, r.b, 24), h('span', { class: 'cell-stack' }, h('span', {}, who(r.a), h('span', { class: 'note' }, ' vs '), who(r.b)), r.premise ? h('span', { class: 'note feud-premise', title: 'The premise this feud is sold on' }, r.premise) : null)) },
       { key: 'heat', label: 'Heat', title: 'The booker\'s estimate, and its change since last week', sort: (x, y) => (x.heat ?? 0) - (y.heat ?? 0), cell: heatBar },
       { key: 'weeks', label: 'Built', title: 'Completed weeks; marks where it can end and where it goes stale', sort: (x, y) => x.weeks - y.weeks, cell: (r) => builtBar(r.weeks) },
       { key: 'status', label: 'Status', sort: (x, y) => ['hold', 'late', 'december', 'now'].indexOf(x.status) - ['hold', 'late', 'december', 'now'].indexOf(y.status), cell: (r) => h('span', { class: 'cell-stack' }, h('span', { class: `fresh ${STATUS_CHIP[r.status][1]}`, title: r.statusText }, STATUS_CHIP[r.status][0]), h('span', { class: `fresh ${r.fresh}` }, FRESHNESS_WORDS[r.fresh])) },

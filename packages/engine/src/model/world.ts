@@ -6,6 +6,7 @@ import type { Disposition, OutsideContact } from '../info/contacts';
 import type { InboxItem } from '../info/channels';
 import type { EstimateEntry } from '../core/belief';
 import type { Television, TvMarket } from '../sim/tv';
+import type { PremiseRules } from '../rel/premise';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -91,6 +92,11 @@ export interface World {
    * version 1 lets the promotion's booking philosophy (`Promotion.featureStyle`) decide the booker's close calls.
    */
   readonly style?: StyleRules;
+  /**
+   * The premise rules (D178, docs/LEVERAGE-PLAN.md slice 1): absent is no premises anywhere, which keeps every older
+   * world's hashes; version 1 lets a program be sold on a premise, chosen on the week's cards by the owner or the booker.
+   */
+  readonly premises?: PremiseRules;
 }
 
 /** A world's economy version (D156). */

@@ -12,6 +12,8 @@ import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBoo
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
 import { byKey, employees, ensureRelationships, freezeRelationship } from '../rel/employment';
 import { traitValue } from '../rel/relationships';
+import { PREMISE_PAYOFF, openPremise, premiseProblems, readPremise, type PremiseSubject, type ProgramPremise } from '../rel/premise';
+import { billedWeight } from '../gen/profile';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
 import { checkAllocation, defaultAllocation, renormalize } from '../match/allocation';
@@ -735,12 +737,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     calendar: cal,
     roster: Object.freeze(activeRoster.map((id) => {
       const x = w(id);
-      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}) });
+      return Object.freeze({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: Object.freeze(estimateGrades(book, bookerId, x, bookerGrades.talentEvaluation / 100)), ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(mixed ? { division: divisionOf(characters[id]) } : {}), ...(x.attraction ? { attraction: bookerAttraction(x.attraction, cal.week)! } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, characters[id]!, x.attraction?.kind === 'giant') } : {}) });
     })),
     pairs,
     booker: bookerGrades,
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
+    ...(world.premises ? { premises: true as const } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
@@ -750,6 +753,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
     validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]), (id) => characters[id]?.division);
+    // Premises for programs starting this week (D178).
+    const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
+    const wrong = premiseProblems(cards.premises, world.premises !== undefined, bouts, programOf);
+    if (wrong.length) throw cardRejected(`tick: ${wrong.join('; ')}`);
   };
   const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai, check: checkCards });
   checkCards(proposed);
@@ -823,7 +830,21 @@ export function tick(world: World, ctx: TickContext): TickResult {
   };
   const loopCard = resolveRefusals(proposed.loop);
   const bigCard = proposed.big ? resolveRefusals(proposed.big) : undefined;
-  const cards: WeekCards = bigCard ? { loop: loopCard, big: bigCard } : { loop: loopCard };
+  const cards: WeekCards = { loop: loopCard, ...(bigCard ? { big: bigCard } : {}), ...(proposed.premises?.length ? { premises: proposed.premises } : {}) };
+  /**
+   * The premises opening this week (D178), by pair key: who each favours and how well it fits, by the booker's read (his
+   * estimates and the public record), fixed as the cards lock.
+   */
+  const opening = new Map<string, ProgramPremise>();
+  if (cards.premises?.length) {
+    const entry = new Map(view.roster.map((r) => [r.id, r] as const));
+    const subject = (id: string): PremiseSubject => {
+      const r = entry.get(id);
+      if (!r) throw cardRejected(`tick: premise: ${id} isn't on the active roster`);
+      return { id, alignment: r.alignment, starPower: r.starPower, careerMatches: r.careerMatches, est: r.est, ...(r.weightLb !== undefined ? { weightLb: r.weightLb } : {}), ...(r.division === 'women' ? { women: true } : {}) };
+    };
+    for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
+  }
   validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]), (id) => characters[id]?.division);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
@@ -1145,6 +1166,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // Heat: one update per pair (spec §3.2; brief §3a). Pairs of current employees only.
   const staffForHeat = { longTermPlanning: promo0.staff.booker.grades.longTermPlanning, framing: promo0.staff.announcer.grades.framing };
+  /** Pairs whose blowoff gave the crowd the premise's payoff this week (D178): the winner takes more Star Power. */
+  const paidOff = new Set<string>();
   for (const idx of active) {
     const r = rels[idx]!;
     if (!r.heat) continue;
@@ -1153,10 +1176,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // A wrestler back from being away gets a head start in his feuds while the return lasts (D150).
     const back = Math.max(frozen.wrestlers[r.a]?.returnFade ?? 0, frozen.wrestlers[r.b]?.returnFade ?? 0);
     const record: PairWeek | null = worked && back > 0 ? { ...worked, returnBoost: RETURN_HEAT * back } : worked;
-    const h = heatWeek(r, cal.week, record, staffForHeat, c);
+    const h = heatWeek(r, cal.week, record, staffForHeat, c, r.program?.premise ? undefined : opening.get(k));
     const pair = [r.a, r.b];
-    if (h.programStarted) emit('program_start', null, pair, { key: k });
-    if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null });
+    const pm = h.premise;
+    if (pm?.paidOff) paidOff.add(k);
+    if (h.programStarted) emit('program_start', null, pair, { key: k, ...(pm?.opened ? { premise: pm.kind, favoured: opening.get(k)!.favoured, fit: opening.get(k)!.fit } : {}) });
+    if (record) emit('heat', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, chapter: h.chapter, reset: h.reset, stale: h.stale, rated: h.rated, programWeeks: h.program?.weeks ?? null, ...(pm ? { premise: pm.kind, verdict: pm.verdict, ...(pm.opened ? { opened: true } : {}), ...(pm.paidOff !== undefined ? { paidOff: pm.paidOff } : {}) } : {}) });
     if (h.programEnded === 'blowoff') emit('blowoff', null, pair, { key: k, exponentBefore: h.before, exponentAfter: h.heat.exponent, reset: h.reset });
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
@@ -1190,7 +1215,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const winner = wm.outcome.winnerId;
     if (winner !== null) {
       const loser = winner === i ? j : i;
-      const t = starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
+      // The payoff the crowd wanted, at a premise's blowoff (D178): the winner takes more from it.
+      const lift = wm.match.blowoff && paidOff.has(pairKey(i, j)) ? 1 + PREMISE_PAYOFF : 1;
+      const t = lift * starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
       spOf(winner).transfer += t + c.WIN_BONUS * (winner === i ? gi : gj);
       spOf(loser).transfer -= t;
     }

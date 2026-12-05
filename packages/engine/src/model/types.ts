@@ -7,6 +7,7 @@
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
 import type { Attraction } from '../sim/attraction';
+import type { PremiseChoice, ProgramPremise } from '../rel/premise';
 
 export type Alignment = 'face' | 'heel';
 export type Weekday = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
@@ -389,6 +390,11 @@ export interface WeekCards {
   readonly big?: Card;
   /** The booker's one line for each card where his booking philosophy changed something (D158). Never stored. */
   readonly notes?: { readonly loop?: string; readonly big?: string };
+  /**
+   * Premises for programs that start this week (D178), under the premise rules only: the owner's from Book a Feud, or
+   * the booker's pick. Each pair must be booked against each other this week, and a running program keeps its premise.
+   */
+  readonly premises?: readonly PremiseChoice[];
 }
 
 /** One wrestler's choice in each of the four phases (opening, heat, comeback, finish): true = cooperate. */
@@ -525,8 +531,11 @@ export interface Relationship {
   readonly affinity: PairValues;
   /** Wrestler pairs only. */
   readonly coopMemory: PairValues | null;
-  /** The pair's current program: the week it started and how many weeks it has run. */
-  readonly program: { readonly startWeek: number; readonly weeks: number } | null;
+  /**
+   * The pair's current program: the week it started and how many weeks it has run, and the premise it's sold on under the
+   * premise rules (D178; absent: none).
+   */
+  readonly program: { readonly startWeek: number; readonly weeks: number; readonly premise?: ProgramPremise } | null;
   /** Weeks left in a double-cross story angle (spec §4.13; step 9). */
   readonly storyAngleWeeksLeft: number;
   readonly lastWorkedWeek: number | null;

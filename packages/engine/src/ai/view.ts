@@ -8,6 +8,7 @@ import { divisionOf, type Alignment, type BookerGrades, type Division, type Feat
 import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
+import { billedWeight } from '../gen/profile';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -42,6 +43,8 @@ export interface BookerRosterEntry {
   readonly division?: Division;
   /** A Special Attraction in his window (D164 step 5), a public fact: the hook, the market, the window and the dates left. */
   readonly attraction?: BookerAttraction;
+  /** His billed weight, under the premise rules only (D178): Cut Him Down to Size reads it. */
+  readonly weightLb?: number;
 }
 
 /** A Special Attraction as the booker sees him (D164 step 5). */
@@ -92,6 +95,8 @@ export interface BookerView {
   readonly style?: Exclude<FeatureStyle, 'balanced'>;
   /** How the promotion builds its roster under the style rules (D158, step 2); absent is Mixed, which books as before. */
   readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
+  /** The premise rules (D178): the booker may sell a program he starts on a premise, and books premises to their route. */
+  readonly premises?: true;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
   readonly title?: { readonly id: string; readonly holder: string | null; readonly eligible?: readonly string[]; /** Its advertised crowning week (D168): not on the line before it. */ readonly crowning?: number };
 }
@@ -196,7 +201,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const est: Partial<Record<(typeof GRADES)[number], number>> = {};
     for (const gr of GRADES) { const r = idx.get(estimateKey(bookerId, id, gr)); if (r) est[gr] = estimateValue(x.grades[gr].value, r, skill); }
     if (GRADES.some((gr) => est[gr] === undefined)) continue;
-    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}) });
+    roster.push({ id, name: x.ringName ?? x.name, alignment: x.alignment, starPower: x.starPower, doBusiness: x.doBusiness, careerMatches: x.careerMatches, est: est as GradeEstimates, ...(x.turnedWeek !== undefined ? { turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}), ...(world.divisions ? { division: divisionOf(world.characters[id]) } : {}), ...(att ? { attraction: att } : {}), ...(world.premises ? { weightLb: billedWeight(world.identity.seed, world.characters[id]!, x.attraction?.kind === 'giant') } : {}) });
   }
   const here = new Set(roster.map((r) => r.id));
   const pairs = new Map<string, BookerPair>();
@@ -208,7 +213,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}) });
   }
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}) };
+  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}) };
 }
 
 /** The booking philosophy the booker follows in `world` (D158): only under the style rules, and never Balanced. */

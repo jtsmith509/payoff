@@ -254,20 +254,39 @@ function chooseStyle(rng: RngStream, t: Character['traits'], weightZ: number): R
  * A wrestler's profile. Every draw comes from his own keyed stream, in a fixed order: body, style, hometown, then the
  * lines, so a later change to one line's list moves only what follows it. The catalog's version is in the key.
  */
-export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
-  const ch = s.character, t = ch.traits, women = ch.division === 'women';
-  const rng = new RngStream(seedKeyedStream(s.seed, 'profile', `v${PROFILE_CATALOG_VERSION}/${ch.id}`));
-  // body: height from a normal draw, weight from height, constitution and athleticism
+/** A profile's own seeded stream: with the world's seed and his ID, it fixes everything in it. */
+const profileStream = (seed: number, id: string) => new RngStream(seedKeyedStream(seed, 'profile', `v${PROFILE_CATALOG_VERSION}/${id}`));
+
+/**
+ * His billed body, the profile's first two draws: height from a normal draw, weight from height, constitution and
+ * athleticism. A billed giant (D164 step 5): the program adds to the man, as it did; the same draws either way.
+ */
+function bodyOf(rng: RngStream, ch: Character, giantRole: boolean): { heightIn: number; weightLb: number; weightZ: number } {
+  const t = ch.traits, women = ch.division === 'women';
   const hz = rng.normal(), wz = rng.normal();
-  const giant = s.role?.kind === 'giant' && !women;
+  const giant = giantRole && !women;
   const naturalIn = Math.round(women ? clamp(66 + 2 * hz, 61, 72) : clamp(71 + 2.3 * hz + 0.4 * z(t.constitution.start), 66, 81));
-  // A billed giant (D164 step 5): the program adds to the man, as it did; the same draws either way.
   const heightIn = giant ? clamp(naturalIn + GIANT.ADD_IN, GIANT.MIN_IN, GIANT.MAX_IN) : naturalIn;
   const weightRaw = women
     ? 140 + 4 * (heightIn - 66) + 6 * z(t.constitution.start) - 4 * z(t.athleticism.start) + 9 * wz
     : 224 + 8 * (heightIn - 71) + 14 * z(t.constitution.start) - 9 * z(t.athleticism.start) + 26 * wz;
   const weightLb = Math.round(women ? clamp(weightRaw, 115, 190) : giant ? clamp(weightRaw, GIANT.MIN_LB + GIANT.LB_PER_IN * (heightIn - GIANT.MIN_IN), 460) : clamp(weightRaw, 170, 400));
-  const weightZ = women ? (weightLb - 140) / 15 : (weightLb - 224) / 32;
+  return { heightIn, weightLb, weightZ: women ? (weightLb - 140) / 15 : (weightLb - 224) / 32 };
+}
+
+/**
+ * His billed weight, the same number as his profile's (D178: Cut Him Down to Size reads it). A Special Attraction billed
+ * as a giant (`giant`) is billed as one. Draws only from the profile's own stream, never a game stream.
+ */
+export function billedWeight(seed: number, character: Character, giant: boolean): number {
+  return bodyOf(profileStream(seed, character.id), character, giant).weightLb;
+}
+
+export function wrestlerProfile(s: ProfileSubject): WrestlerProfile {
+  const ch = s.character, t = ch.traits, women = ch.division === 'women';
+  const rng = profileStream(s.seed, ch.id);
+  const giant = s.role?.kind === 'giant' && !women;
+  const { heightIn, weightLb, weightZ } = bodyOf(rng, ch, s.role?.kind === 'giant');
   const style = chooseStyle(rng, t, weightZ);
   // hometown: a mask is billed from Parts Unknown; the draw is made either way, so the lines after it never move
   const masked = isMaskedRingName(s.billedName);

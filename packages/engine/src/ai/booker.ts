@@ -12,6 +12,7 @@ import { crowningFinish } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 import { boutIdeas, protectedStarsOf } from './judgment';
+import { PREMISE_TITLE, bookerPremise, openPremise, premiseIdea, type PremiseChoice, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { FEUD_SPEAKER_MARGIN, credibleNewcomer, featuredSlots, feudRunsOn, newcomerBout, promoSpeaker, rosterLift, styleNote, styledOrder } from './style';
 
 /**
@@ -107,6 +108,23 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
   }
 
+  // Under the premise rules (D178), each program he starts is sold on the first premise that fits it strongly, if any.
+  const subject = (r: BookerRosterEntry): PremiseSubject => ({ id: r.id, alignment: r.alignment, starPower: r.starPower, careerMatches: r.careerMatches, est: r.est, ...(r.weightLb !== undefined ? { weightLb: r.weightLb } : {}), ...(r.division === 'women' ? { women: true } : {}) });
+  const picked: PremiseChoice[] = [];
+  const premiseOn = new Map<string, ProgramPremise>();
+  if (view.premises) {
+    for (const p of programs) {
+      const running = view.pairs.get(pairKey(p.a, p.b))?.program;
+      if (running?.premise) { premiseOn.set(pairKey(p.a, p.b), running.premise); continue; }
+      if (p.weeks !== 0) continue;
+      const read = bookerPremise(subject(byId.get(p.a)!), subject(byId.get(p.b)!));
+      if (!read) continue;
+      const [a, b] = p.a < p.b ? [p.a, p.b] : [p.b, p.a];
+      picked.push({ a, b, kind: read.kind });
+      premiseOn.set(pairKey(a, b), openPremise(read));
+    }
+  }
+
   // 2. Fill the card: a Special Attraction the booker isn't holding goes on first, against his best-valued opponent
   // (across the alignments if he can, D164 step 5), so a date he's spending is never left off. His opponent is someone
   // not in a feud, a stale one included, so a touring date never breaks up a story; anyone, if everyone is feuding.
@@ -187,9 +205,15 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     const { order, decided, moved } = orderFor(kind);
     const speakers: Array<readonly [string, string]> = [];
     // Each bout's job, winner, finish and length: the booker's judgment (D165), shared with the booking assistant.
+    const onTrack: Array<readonly [string, string]> = [];
     const matches: MatchBooking[] = order.map((p, k) => {
       const blowoff = kind !== 'loop' && p.blowoff;
-      const [idea] = boutIdeas(view, p.a, p.b, { label: positionLabel(k, n), kind, program: p.program, blowoff }, c, protectedStars);
+      const ideas = boutIdeas(view, p.a, p.b, { label: positionLabel(k, n), kind, program: p.program, blowoff }, c, protectedStars);
+      // A premise feud is booked to its route where his rules allow (D178); a program's loop week carries its promo.
+      const prem = p.program ? premiseOn.get(pairKey(p.a, p.b)) : undefined;
+      const pick = prem ? premiseIdea(prem, ideas, blowoff, kind === 'loop') : 0;
+      if (pick) onTrack.push([p.a, p.b]);
+      const idea = ideas[pick];
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     const segments: SegmentBooking[] = kind === 'loop'
@@ -213,7 +237,14 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     }
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.
-    const note = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
+    const styled = styleNote(view, { featured: decided.map((p) => [p.a, p.b] as const), extended, speakers, roster: [...rosterChanged, ...moved.filter((p) => !rosterChanged.some((q) => q[0] === p[0] && q[1] === p[1]))] });
+    // His premise lines (D178): what he's selling a feud he starts on (on the loop), and a bout he booked to its route.
+    const name = (id: string) => byId.get(id)?.name ?? id;
+    const lines = [
+      ...(kind === 'loop' ? picked.map((q) => `I'd sell ${name(q.a)} and ${name(q.b)} as ${PREMISE_TITLE[q.kind]}.`) : []),
+      ...onTrack.map(([a, b]) => `I booked ${name(a)} and ${name(b)} to keep ${PREMISE_TITLE[premiseOn.get(pairKey(a, b))!.kind]} on track.`),
+    ];
+    const note = lines.length ? [styled, ...lines].filter(Boolean).join(' ') : styled;
     return { card: kind === 'tentpole' ? { ...card, ...concentrate(n) } : card, note };
   };
 
@@ -227,7 +258,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const loop = book('loop');
   const big = cal.isBigShowWeek ? book(cal.isTentpole ? 'tentpole' : 'big') : null;
   const notes = { ...(loop.note ? { loop: loop.note } : {}), ...(big?.note ? { big: big.note } : {}) };
-  return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}) };
+  return { loop: loop.card, ...(big ? { big: big.card } : {}), ...(loop.note || big?.note ? { notes } : {}), ...(picked.length ? { premises: picked } : {}) };
 }
 
 /**

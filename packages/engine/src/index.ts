@@ -54,6 +54,7 @@ export * from './sim/talent';
 export * from './score/method-b';
 export * from './sim/phases';
 export * from './rel/relationships';
+export * from './rel/premise';
 export * from './rel/employment';
 export * from './match/quality';
 export * from './match/dilemma';

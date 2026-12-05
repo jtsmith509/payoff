@@ -5,6 +5,7 @@ import { assertFinite, clamp } from '../core/numeric';
 import type { Character, FinishType, PairValues, PhaseChoices, Relationship, TraitName, WrestlerState } from '../model/types';
 import { PHASE_WEIGHTS } from '../sim/phases';
 import { DRAW_HEAT_BUILD, stipReset, type StipulationKind } from '../sim/stipulation';
+import { PREMISE_OPEN, premiseFactor, premisePaidOff, premiseWeek, type PremiseKind, type PremiseVerdict, type ProgramPremise } from './premise';
 
 /**
  * Relationships (spec §3): creation, heat, Affinity and private cooperation
@@ -355,6 +356,11 @@ export interface HeatWeekResult {
   readonly rated: boolean;
   readonly programStarted: boolean;
   readonly programEnded: 'blowoff' | 'apart' | null;
+  /**
+   * The premise's week (D178), when the program is sold on one: how the week was booked against it (null in a blowoff week
+   * or before ratings), whether it opened this week, and at a blowoff whether the crowd got the payoff it wanted.
+   */
+  readonly premise?: { readonly kind: PremiseKind; readonly verdict: PremiseVerdict | null; readonly opened: boolean; readonly paidOff?: boolean };
 }
 
 /**
@@ -374,6 +380,8 @@ export function heatWeek(
   record: PairWeek | null,
   staff: { longTermPlanning: number; framing: number },
   c: Constants,
+  /** A premise chosen for this pair this week (D178): it opens with the program, or on a running one that has none. */
+  opening?: ProgramPremise,
 ): HeatWeekResult {
   if (!rel.heat) throw new Error('heatWeek: this pair has no heat (not two wrestlers)');
   const before = rel.heat.exponent;
@@ -388,7 +396,11 @@ export function heatWeek(
     };
   }
   const programStarted = rel.program === null;
-  const program = rel.program ? { startWeek: rel.program.startWeek, weeks: rel.program.weeks + 1 } : { startWeek: week, weeks: 1 };
+  // The premise (D178): the running program's, or one opening this week (with the program, or on one that has none).
+  const opened = !rel.program?.premise && opening !== undefined;
+  const p0 = rel.program?.premise ?? opening;
+  let premise = p0;
+  let premiseWeekResult: HeatWeekResult['premise'];
   const rated = record.matches.every((m) => m.stars !== null);
   const blow = record.matches.find((m) => m.blowoff);
   let e = before;
@@ -401,7 +413,20 @@ export function heatWeek(
     // The finish shapes an ongoing feud's buildup [override O106]; a blowoff week is judged by its spend instead.
     const ongoing = blow ? [] : record.matches;
     const fb = ongoing.length ? ongoing.reduce((x, m) => x + finishBuild(m.finish, c), 0) / ongoing.length : 1;
-    e = buildup({ exponent: e, chapter: chapter * fb * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
+    // A premise's week (D178): the route builds more, a stall less, and the opening week follows the fit.
+    let pf = 1;
+    if (p0) {
+      if (blow) {
+        premiseWeekResult = { kind: p0.kind, verdict: null, opened, paidOff: premisePaidOff(p0, blow) };
+      } else {
+        const pw = premiseWeek(p0, record);
+        pf = premiseFactor(pw.verdict);
+        premise = Object.freeze({ ...p0, streak: pw.streak, routes: p0.routes + (pw.verdict === 'route' ? 1 : 0), stalls: p0.stalls + (pw.verdict === 'stall' ? 1 : 0) });
+        premiseWeekResult = { kind: p0.kind, verdict: pw.verdict, opened };
+      }
+      if (opened) pf *= PREMISE_OPEN[p0.fit];
+    }
+    e = buildup({ exponent: e, chapter: chapter * fb * pf * (1 + (record.returnBoost ?? 0)), longTermPlanning: staff.longTermPlanning, storyAngle: rel.storyAngleWeeksLeft > 0 }, c);
     if (blow) reset = blowoffReset(blow.stars!, blow.finish, c, blow.stip);
     else {
       const ms = record.matches.filter((m) => !m.blowoff);
@@ -416,6 +441,10 @@ export function heatWeek(
   const towns = new Map<string, number>();
   for (const m of record.matches) towns.set(m.townId, (towns.get(m.townId) ?? 0) + 1);
   const repeats = [...towns.values()].reduce((x, n) => x + Math.max(0, n - 1), 0);
+  const program = rel.program
+    ? { startWeek: rel.program.startWeek, weeks: rel.program.weeks + 1, ...(premise ? { premise } : {}) }
+    : { startWeek: week, weeks: 1, ...(premise ? { premise } : {}) };
+  if (p0 && !premiseWeekResult) premiseWeekResult = { kind: p0.kind, verdict: null, opened };
   const stale = !blow && program.weeks > c.MAX_RUN;
   e = staleAndDecay(e, blow ? null : program.weeks, true, repeats, c);
   return {
@@ -423,6 +452,7 @@ export function heatWeek(
     program: blow ? null : program,
     before, chapter, reset, blowoff: blow !== undefined, stale, rated, programStarted,
     programEnded: blow ? 'blowoff' : null,
+    ...(premiseWeekResult ? { premise: premiseWeekResult } : {}),
   };
 }
 
