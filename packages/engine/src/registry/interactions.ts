@@ -100,6 +100,7 @@ export const VARIABLES = {
   'o.style': v('Booking philosophy', 'promotion', 'public'),
   'o.rosterStyle': v('Roster philosophy', 'promotion', 'public'),
   'o.station': v('A television station\'s reach', 'promotion', 'public'),
+  'o.hallTerms': v('Hall rent terms (a rate a seat, a share of the gate)', 'promotion', 'public'),
   // The staff.
   's.matchMaking': v('Booker: Match Making', 'staff', 'hidden'),
   's.longTermPlanning': v('Booker: Long-Term Planning', 'staff', 'hidden'),
@@ -151,7 +152,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -219,6 +220,9 @@ export const LINKS: readonly Link[] = [
   { id: 'econ.costs.payoff_pool', reads: [['n.gate', 'gate'], ['o.payoffDial', 'dial'], ['s.negotiation', 'negotiation']], writes: ['n.payoffs'] },
   { id: 'econ.costs.payoff_split', reads: [['n.payoffs', 'pool'], ['b.position', 'recipients'], ['w.starPower', 'recipients']], writes: ['w.pay', 'o.cash'] },
   { id: 'econ.costs.rent', reads: [['n.gate', 'gate']], writes: ['n.costs', 'o.cash'] },
+  // The hall rules (D198; the 0.53.0 review): a hall's seats and the rate set its rent, a night's cost against its take, so
+  // the runway the owner hires against (ai.owner.budget) and the cash a promotion folds at.
+  { id: 'module:hallFee', rules: 'halls', what: 'under the hall rules, a hall charges by its seats (D198)', reads: ['t.capacity', 'o.hallTerms'], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.travel', reads: [['s.financialMgmt', 'financialMgmt']], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.production', reads: [['o.productionDial', 'dial']], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.retainer', reads: [['s.negotiation', 'negotiation']], writes: ['n.costs', 'o.cash'] },

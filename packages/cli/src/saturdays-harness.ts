@@ -20,11 +20,11 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, cents, judgeThreeSaturdays, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
+  ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, barsOf, cents, judgeThreeSaturdays, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
   type Card, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
 } from '@payoff/engine';
 import { bookTop } from './belt-harness';
-import { pageRules } from './rules';
+import { pageRules, pageWorld } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type SaturdaysPolicy = 'none' | 'office' | 'cash' | 'cash-counter' | 'local' | 'local-loss' | 'town0' | 'town1' | 'town2' | 'town3';
@@ -224,11 +224,14 @@ export const HOUSE_GRID = [1_800, 2_000, 2_100, 2_200, 2_400] as const;
 const GROUPS: readonly { policy: SaturdaysPolicy; price: number }[] = SATURDAYS_POLICIES.flatMap((p): { policy: SaturdaysPolicy; price: number }[] => (priced(p) ? CASH_PRICES.map((price) => ({ policy: p, price })) : [{ policy: p, price: 0 }]));
 
 export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: readonly number[], c: Constants): string {
-  const x = THREE_SATURDAYS;
+  // The bars these runs are judged on: the move and hall rules' bars when the harness ran under them (the 0.53.0 review).
+  const x = barsOf(THREE_SATURDAYS, pageWorld());
+  const pw = pageWorld();
+  const rules = pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
   const n = (v: number) => Math.round(v).toLocaleString('en-US');
   const out: string[] = [];
   out.push('# Three Saturdays — terms, lift and bars', '');
-  out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1; weeks ${x.startWeek}–${x.endWeek}, his dates in weeks ${x.dates.join(', ')}, judged on the final Saturday (week ${x.endWeek}). His terms: ${money(x.deal.guarantee)} plus ${Math.round(x.deal.share * 100)}% of each gate over ${money(x.deal.over)}; the counter ${money(x.counter.guarantee)} plus ${Math.round(x.counter.share * 100)}%. His lift ${x.appeal} (the touring giant's 0.125). His manager puts a local over at the last date for ${money(x.manager.fee)} after a first meeting of ${x.manager.stars}★ before ${n(x.manager.house)}. The shipped bars: money ${money(x.money)} over three full houses at the takeover's price without him; a local in the final main event ${x.starGain} Star Power up on the takeover, before ${n(x.starHouse)}; Millbrook's final house ${n(x.townHouse)}.`, '');
+  out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1; weeks ${x.startWeek}–${x.endWeek}, his dates in weeks ${x.dates.join(', ')}, judged on the final Saturday (week ${x.endWeek}). His terms: ${money(x.deal.guarantee)} plus ${Math.round(x.deal.share * 100)}% of each gate over ${money(x.deal.over)}; the counter ${money(x.counter.guarantee)} plus ${Math.round(x.counter.share * 100)}%. His lift ${x.appeal} (the touring giant's 0.125). His manager puts a local over at the last date for ${money(x.manager.fee)} after a first meeting of ${x.manager.stars}★ before ${n(x.manager.house)}. The shipped bars${rules}: money ${money(x.money)} over three full houses at the takeover's price without him; a local in the final main event ${x.starGain} Star Power up on the takeover, before ${n(x.starHouse)}; Millbrook's final house ${n(x.townHouse)}.`, '');
   out.push('`none` takes his dates away (the baseline: the same Saturdays as the office books them without him). The **line** is what the money ending measures against: three full Harbor City houses at the takeover\'s price.', '');
   out.push('## By policy', '', '| Policy | His dates net p25 / median / p75 | Over the line, median | Below the line | Baseline − line, median | His fee median | Demand ÷ capacity: Harbor City / Millbrook | Final house median (town) | Judged headliner (faced him): found, gain median, prospect | Prospect SP start → end | Manager | Refusals | Fallbacks | Money / star / town / won (shipped) |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   for (const g of GROUPS) {

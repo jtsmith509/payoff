@@ -33,7 +33,7 @@ export function renderInteractionsMarkdown(links: readonly Link[] = LINKS): stri
     '',
     '- **Seen:** *public*, a record anyone reads; *estimated*, the booker\'s or the office\'s read of a hidden value; *hidden*, read by no one; *chosen*, a booking decision; *a result*, what a night produces.',
     '- **The booking:** *the booker reads it*, his own decision reads it (`ai.booker`, his judgment of a bout, his length, his close calls, his premise, his broadcast pick); *through …*, the shortest chain by which it reaches something he reads (a week or more later: a night\'s result moves a record, and the record moves his next card); *never*, it reaches nothing he reads.',
-    '- **Rules:** a link marked *(style)*, *(premise)*, *(town)*, *(fit)*, *(presence)*, *(tv)*, *(economy)* or *(moves)* applies only in a world under those rules.',
+    '- **Rules:** a link marked *(style)*, *(premise)*, *(town)*, *(fit)*, *(presence)*, *(tv)*, *(economy)*, *(moves)* or *(halls)* applies only in a world under those rules.',
     '',
   ];
 

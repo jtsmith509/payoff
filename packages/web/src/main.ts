@@ -38,6 +38,7 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, c
 import { cardFrontSvg, championCard, guestCard, masterCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, hallRateOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -1565,19 +1566,22 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     if (!p) return null;
     const active = p.roster.filter((id) => game!.world.wrestlers[id]?.status === 'active').length;
     if (active < C.ROSTER_FLOOR) return { kind: 'roster', text: `your roster is down to ${active} active wrestlers` };
-    const recent = game!.world.history.slice(-4), outflow = recent.length ? recent.reduce((x, w) => x + w.outflow, 0) / recent.length : 0;
-    if (outflow > 0 && p.cash < C.FLOOR_RUNWAY_WEEKS * outflow) return { kind: 'cash', text: `cash is down to ${dollars(p.cash)}, under ${C.FLOOR_RUNWAY_WEEKS} weeks of costs` };
+    // On recurring costs (the 0.53.0 review): a one-time payment doesn't make the runway look shorter than it is.
+    if (under(p.cash, weeklyCost(game!.world.history), C.FLOOR_RUNWAY_WEEKS)) return { kind: 'cash', text: `cash is down to ${dollars(p.cash)}, under ${C.FLOOR_RUNWAY_WEEKS} weeks of costs` };
     return null;
   };
   let shortAtStart = scorecard() ? shortOf() : null;
   // Pressed before any week has run, there are no costs yet to judge the runway by: the first week's stand in, against
   // the cash at the press, so a runway that was short from the opening (the hall rules' $50,000, I286) isn't news.
   const cashAtPress = game.world.promotion?.cash ?? 0, unseen = game.world.history.length === 0;
+  // The emergency (the 0.53.0 review) isn't excused by that stand-in: only cash already under two weeks of costs at the
+  // press is old news, and a severe drop always stops.
+  const thinAtPress = under(cashAtPress, weeklyCost(game.world.history), EMERGENCY_WEEKS);
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
     if (unseen && rows.length === 1 && !shortAtStart) {
       const w = game.world.history.at(-1);
-      if (w && w.outflow > 0 && cashAtPress < C.FLOOR_RUNWAY_WEEKS * w.outflow) shortAtStart = { kind: 'cash', text: '' };
+      if (w && under(cashAtPress, recurring(w), C.FLOOR_RUNWAY_WEEKS)) shortAtStart = { kind: 'cash', text: '' };
     }
     if (scorecard() && rows.length) { const short = shortOf(); if (short && short.kind !== shortAtStart?.kind) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${short.text}.`; break; } }
     if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
@@ -1634,6 +1638,10 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
       ...(rep.plans ?? []).map((p) => `your plan ${p.met ? 'kept' : 'missed'}: ${p.why}`),
     ];
     rows.push({ label: weekLabel(rep.week, false), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
+    // A severe drop, or cash newly under two weeks of costs, stops any run (the 0.53.0 review).
+    const books = s.result.world.history.at(-1);
+    const sos = books && s.result.world.status === 'running' ? emergency(rep.cashBefore, rep.cashAfter, books, weeklyCost(s.result.world.history), thinAtPress) : null;
+    if (sos) { stop = `Paused after ${weekLabel(rep.week)}: ${sos.kind === 'drop' ? `the week lost ${dollars(sos.loss)}, a quarter or more of the cash, leaving ${dollars(rep.cashAfter)}` : `cash is down to ${dollars(rep.cashAfter)}, under ${EMERGENCY_WEEKS} weeks of costs`}. The Books show where it went.`; break; }
     // A new champion or a vacancy is worth seeing as it happens, not found months later (Codex R11, D136).
     if (s.result.events.some((e) => e.type === 'title_change' || e.type === 'title_vacated')) { stop = `Paused after ${weekLabel(s.result.summary.calendar.week)}: ${titleOf(s.result.world)?.holder ? `${nameIn(s.result.world, titleOf(s.result.world)!.holder)} is the new champion` : `the ${titleOf(s.result.world)?.name ?? 'championship'} is vacant`}.`; break; }
     // The year's end is a checkpoint (D135 S3): playing stops at its review.

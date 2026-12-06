@@ -138,6 +138,8 @@ function main(argv: readonly string[]): number | Promise<number> {
     const hl = arg(args_(argv), 'halls');
     if (hl === 'on' || hl === 'off') setHarnessHalls(hl === 'on');
     else if (hl !== undefined) { console.error('--halls takes on or off'); return 2; }
+    // Halls without the move rules has no calibrated bars (the 0.53.0 review): its runs are judged on the old ones.
+    if (hl === 'on' && m === 'off') console.error('note: --halls on with --moves off is uncalibrated: no scenario sets bars for hall rules without the move rules, so its runs are judged on the bars before both');
   }
   if (cmd === 'tv') {
     const rest = args_(argv);
