@@ -4282,17 +4282,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const r = f.getBoundingClientRect();
         return { id: f.id, field: r.top >= 0 && r.bottom <= bar.top + 1, error: !err.hidden && e.top >= 0 && e.bottom <= bar.top + 1, bar: Math.round(bar.height) };
       });
+      // The page scrolls the field and its error clear of the bar after focus; under a loaded machine that can take
+      // longer than a frame or two, so wait up to 2 s for it rather than a fixed 100 ms.
+      const settled = async () => {
+        for (let k = 0; k < 20; k++) { const x = await clear(); if (x.id === 'bout-minutes' && x.field && x.error) return x; await page.waitForTimeout(100); }
+        return clear();
+      };
       const behindBar = () => page.evaluate(() => { const f = document.getElementById('bout-minutes').getBoundingClientRect(), bar = document.getElementById('action-bar').getBoundingClientRect(); window.scrollBy(0, f.top - (bar.top + 8)); });
       await page.focus('#step-minutes .step-opt >> nth=-1');
       await behindBar();
       await page.keyboard.press('Tab');
-      await page.waitForTimeout(100);
-      const tab = await clear();
+      const tab = await settled();
       await page.keyboard.press('Tab');
       await behindBar();
       await page.keyboard.press('Shift+Tab');
-      await page.waitForTimeout(100);
-      const back = await clear();
+      const back = await settled();
       keys = { ok: tab.id === 'bout-minutes' && tab.field && tab.error && back.id === 'bout-minutes' && back.field && back.error, tab, back };
     }
     check(picks.length <= 1 && !picks.some((id) => id.startsWith('quick-book-')) && /Reopened the main event/.test(reopened.commit) && !/Locked/.test(reopened.commit)
