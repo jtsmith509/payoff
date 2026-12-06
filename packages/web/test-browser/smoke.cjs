@@ -3098,7 +3098,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const y2 = await page.textContent('.ticker');
     const s2 = await saved(page);
-    check(/Imported/.test(imported) && /Normal · Week 52, 1952 · 1952 review pending/.test(pendingRow) && /-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
+    check(/Imported/.test(imported) && /Normal · Week 52, 1952 · 1952 review pending/.test(pendingRow) && /^payoff-year-one-done-.+-week-52\.json$/.test(fileName) && packedSlots >= 2 && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(y2) && s2.world.week === 52 && s2.lastReviewedYear === 1 && s2.reviews.length === 1 && s2.drafted.picks.length === 14
       && s2.reports.filter((r) => r.packed === 1).length === 44 && errors.length === 0,
       `the review survives a reload, Save As, export and import; Continue opens year 2's week 1 (${fileName}; ${s2.reports.length} weeks kept, 44 packed)`);
     // the save list names the year; a rebuild by replay crosses the year's end and keeps the review read
@@ -7601,6 +7601,38 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && menu.review === 'Review changes' && /^Restore .+'s card$/.test(menu.reset) && menu.shown && errors.length === 0,
       `the Cards open on the show and its running order: one line for the office, the main event billed, most of the card above the bar, one primary, More… for the rest (${JSON.stringify({ ...sheet, menu })})`);
   }
+  // 126. A roster draft survives a refresh (save test, 0.46.0): every pick is kept apart from any campaign, the title
+  // screen offers Resume roster draft with what it holds, and starting the run clears it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '4');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    const firstOn = await page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.find((x) => x.checked).id);
+    await page.click('#' + firstOn);
+    const picks = () => page.$$eval('#draft-table input[type=checkbox]', (xs) => xs.filter((x) => x.checked).map((x) => x.id).sort().join());
+    const before = { picks: await picks(), left: (await page.textContent('#draft-left')).trim() };
+    await page.reload();
+    await page.waitForSelector('#resume-draft');
+    const title = { note: (await page.textContent('#resume-draft-detail')).trim(), primary: /primary/.test(await page.getAttribute('#resume-draft', 'class')), newGame: /primary/.test(await page.getAttribute('#new-game', 'class')) };
+    await page.click('#resume-draft');
+    await page.waitForSelector('#draft-table', { timeout: 60000 });
+    const after = { picks: await picks(), left: (await page.textContent('#draft-left')).trim() };
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.reload();
+    await page.waitForSelector('#continue');
+    const cleared = !(await page.$('#resume-draft'));
+    check(before.picks.split(',').length === 13 && after.picks === before.picks && after.left === before.left && !/^\$0 /.test(after.left)
+      && /territory 4 · 13 picks · \$[\d,]+ left · Easy/.test(title.note) && title.primary && !title.newGame && cleared && errors.length === 0,
+      `a refreshed roster draft resumes from the title screen with its picks and allowance, and starting the run clears it (${title.note}; ${after.left})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

@@ -331,6 +331,35 @@ export const MIXED_RULES_ENGINE = '0.21.0';
 export const MIXED_REDRAFT_REASON = 'it was played under the first mixed rules, when bouts could cross divisions. Restart from the same draft to play it under the current rules. You can still export it';
 /** The draft a save was started from, when it has a valid one (for a restart from the same draft). */
 export const draftedOf = (raw: unknown): Drafted | null => (isObj(raw) && validDrafted(raw.drafted) ? raw.drafted : null);
+/** A running-order slot's name as the builder shows it: main event, semi-main, then by number, the last the opener. */
+function slotWord(k: number, n: number): string {
+  if (k === 0) return 'main event';
+  if (k === 1 && n > 2) return 'semi-main';
+  if (k === n - 1) return 'opener';
+  return `${['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth'][k] ?? `${k + 1}th`} bout`;
+}
+/**
+ * Where a save past the Office resumes (save test, 0.46.0): "Booking the loop · 1 bout locked · editing the semi-main",
+ * so two versions of one week can be told apart before either is loaded. Null when nothing is being built.
+ */
+function bookingStage(r: Record<string, unknown>): string | null {
+  const b = isObj(r.build) ? r.build : null;
+  if (b && (b.week === r.answersWeek || r.answersWeek === undefined)) {
+    const tab = b.tab === 'big' ? 'big' : 'loop';
+    const card = isObj(b[tab]) ? b[tab] : null;
+    if (card && Array.isArray(card.slots)) {
+      const slots = card.slots as unknown[], n = slots.length;
+      const locked = slots.filter((x) => isObj(x) && x.locked === true).length;
+      const k = Number.isInteger(card.active) ? card.active as number : -1;
+      const at = k >= 0 && k < n ? slots[k] : undefined;
+      const where = tab === 'big' ? 'Booking Saturday' : 'Booking the loop';
+      const lockWords = `${locked} bout${locked === 1 ? '' : 's'} locked`;
+      const doing = at === undefined || (isObj(at) && at.locked === true) ? null : `${isObj(at) ? 'editing' : 'picking'} the ${slotWord(k, n)}`;
+      return [where, lockWords, doing].filter(Boolean).join(' · ');
+    }
+  }
+  return isObj(r.draft) ? 'Changing the booker\'s cards' : null;
+}
 export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number) => { year: number; weekOfYear: number }): SaveInfo {
   const r = isObj(raw) ? raw : {};
   const w = isObj(r.world) ? r.world : {};
@@ -349,7 +378,7 @@ export function saveInfo(raw: unknown, id: SaveIdentity, when: (absWeek: number)
   let week: number | null = null, year: number | null = null;
   if (wk !== null) { try { const c = when(finished || reviewPending ? wk : wk + 1); week = c.weekOfYear; year = c.year; } catch { week = null; } }
   const answers = isObj(r.answers) ? r.answers : {};
-  const stage = reviewPending ? `${yearName(lastReview!.year)} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? 'Office done' : wk !== null ? 'At the Office' : null;
+  const stage = reviewPending ? `${yearName(lastReview!.year)} review pending` : paperDue ? 'Final paper unread' : finished ? (isObj(r.verdict) && r.verdict.finished === true ? 'Classic finished' : 'Season over') : answers.cards ? 'Cards approved' : answers.owner ? bookingStage(r) ?? 'Office done' : wk !== null ? 'At the Office' : null;
   const base = {
     stage, name: isStr(r.name) && r.name.trim() ? r.name.trim().slice(0, 60) : null,
     promotion: promo && isStr(promo.name) ? promo.name : null, scenarioId: isStr(sc.id) ? sc.id : null, territory: Number.isInteger(ident.seed) ? ident.seed as number : null,
