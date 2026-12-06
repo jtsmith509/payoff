@@ -102,8 +102,8 @@ export interface TasteNight {
 export function crowdSay(town: string, smart: number | undefined, finishes: readonly FinishType[]): string | null {
   const taste = tasteOf(smart);
   if (taste === 'ordinary' || !finishes.length) return null;
-  if (taste === 'mark') return `${town} will give us another week.`;
-  return finishes.includes('dq') ? `${town} won't stand for a DQ.` : `${town} wants a decision.`;
+  if (taste === 'mark') return `${town} will forgive one on the way to the rematch.`;
+  return `${town}'s tired of finishes that settle nothing. ${finishes.includes('dq') ? 'It won\'t stand for a DQ.' : 'It wants a decision.'}`;
 }
 
 /** Whether the booker speaks for a town at this level: Normal only once the promotion has run there TASTE_READ_NIGHTS times. */

@@ -486,3 +486,4 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Weight-limited championships:** a cruiserweight or light heavyweight belt's limit belongs to the belt's eligibility, not the wrestler's style.
 - **Specialists in other eras and promotions:** the talent mix by scenario is a design choice for each era as it's authored.
 - **Watch the elite tentpole 5★ rate:** after the speaker's promo (I194) it reads 10.1%, at the floor of its 10–25% target. Most of the drop is run-to-run swing, but read it again once step 3's specialists land.
+- **Opening note (built, I283):** the year from scratch opens on the booker's short note; the cold start, feuds and finish flavor moved to the price, the Feuds page and booking. Apply the same rule (explanation where it changes a decision, flavor where it marks a consequence) to the other scenarios' takeovers as they're revisited.

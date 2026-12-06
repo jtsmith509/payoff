@@ -34,7 +34,7 @@ import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport
 import type { Weekday } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
-import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, tasteOf, type StyleWords } from './styles';
+import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, masterCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
@@ -4250,38 +4250,17 @@ function courierPhoto(r: WeekReport): HTMLElement | null {
 }
 
 /** The takeover (D128 H1): who the promotion is, before the first week. */
-/** Whether the player opened or closed the takeover's philosophy note (null: as the screen's width has it). */
-let introStyleOpen: boolean | null = null;
-/** The run's booking philosophy at the takeover (D158): what it is, and what the booker does with it. */
-function introStyle(): HTMLElement | null {
-  const st = runStyle();
-  if (!st) return null;
-  const what = [st.featureStyle !== 'balanced' || st.rosterStyle === 'mixed' ? FEATURE_WORDS[st.featureStyle].what : null, st.rosterStyle !== 'mixed' ? ROSTER_WORDS[st.rosterStyle].what : null].filter(Boolean).join(' ');
-  // The circuit's crowds (step 4): the towns whose taste differs, named on the takeover.
-  const tasted = game!.world.towns.filter((t) => tasteOf(t.smart) !== 'ordinary');
-  const smart = tasted.filter((t) => tasteOf(t.smart) === 'smart').map((t) => t.name), mark = tasted.filter((t) => tasteOf(t.smart) === 'mark').map((t) => t.name);
-  const crowds = tasted.length
-    ? ` The crowds differ, too: ${[smart.length ? `${smart.join(' and ')} ${smart.length > 1 ? 'are' : 'is'} tired of finishes that settle nothing` : null, mark.length ? `${mark.join(' and ')} will forgive one on the way to the rematch` : null].filter(Boolean).join(', and ')}. The desk says when this week's finishes will cost more, or less, in a town.`
-    : '';
-  // Folded to its first line on a phone (I240), so the takeover leaves the Office's bar on the screen.
-  let phone = false;
-  try { phone = matchMedia('(max-width: 640px)').matches; } catch { /* no media queries */ }
-  const open = introStyleOpen ?? !phone;
-  return h('details', { id: 'intro-style', class: 'intro-style', ...(open ? { open: true } : {}), ontoggle: (e: Event) => { introStyleOpen = (e.target as HTMLDetailsElement).open; } },
-    h('summary', {}, h('b', {}, `Booking philosophy: ${styleSentence(st)}`)), h('p', {}, `${what} Where his style changed a card, ${bookerName()} says so beside it.${crowds}`));
-}
 function introPanel(): HTMLElement {
   const p = profile(), w = game!.world;
   if (scorecard()) {
-    const roster = w.promotion?.roster.length ?? 0;
+    const roster = w.promotion?.roster.length ?? 0, first = (() => { for (let wk = w.week + 1; wk <= horizon(); wk++) if (calendarWeek(wk).isBigShowWeek) return wk; return 0; })();
     return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
       h('div', { class: 'row section-head', style: 'justify-content: space-between' },
         h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
           h('div', {}, h('h3', {}, `You've opened ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, 'January, year one: a territory from scratch.'))),
         h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
-      h('p', {}, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers with the opening allowance. Nobody is feuding yet: a feud starts when two of them work together, and you can lay any of them out in the Feuds tab.`),
-      introStyle(),
-      h('p', { class: 'note', id: 'intro-cold' }, `The office has no crowds to go on yet, so its first weeks' forecasts are guesses. The first big show is Saturday of week 4; a feud started this week can be blown off at week 8's. ${Cap(classicShort())} is in week ${wkNo(classicWeek())}, and each December closes the year with a review.`));
+      h('p', { id: 'intro-opening' }, `${game!.drafted?.mine ? 'You' : Cap(bookerName())} drafted ${roster} wrestlers.${first ? ` Your first big show is ${dayName(saturdayOf(first))}, ${dateFull(saturdayOf(first)).replace(/, \d{4}$/, '')}, in ${w.towns[0]?.name ?? 'the home town'}.` : ''}`),
+      h('blockquote', { class: 'advice', id: 'intro-booker' }, h('p', {}, '“I\'ve set an opening ticket price and put together a card. We\'ll see what each town draws this week.”'), h('p', { class: 'note' }, `${bookerName()}, your booker`)));
   }
   return h('section', { class: 'panel intro', id: 'intro', tabindex: -1, 'aria-label': 'Your promotion', style: `--brand-a: ${p.brand.primary}; --brand-b: ${p.brand.secondary}` },
     h('div', { class: 'row section-head', style: 'justify-content: space-between' },
@@ -4295,7 +4274,6 @@ function introPanel(): HTMLElement {
     bidsRun() ? bidsIntro() : null,
     tvRun() ? h('p', { id: 'intro-tv' }, `Nobody has ever put it on television. Channel 6 is watching: expect its offer in week ${wkNo(CHANNEL_SIX.offerWeek)}, a weekly pilot from week ${wkNo(CHANNEL_SIX.pilotWeek)}, and its decision at the end of week ${wkNo(CHANNEL_SIX.decideWeek)}. The year's test is September's big show, week ${wkNo(CHANNEL_SIX.endWeek)}: what airs free mustn't empty the house.`) : null,
     tvRun() ? presenceIntro() : null,
-    introStyle(),
     h('p', { class: 'note' }, `Known for: ${p.bookingIdentity.charAt(0).toLowerCase()}${p.bookingIdentity.slice(1)}. Home: ${w.towns.find((t) => t.id === p.homeTownId)?.name ?? '?'}, on ${p.circuitName}.${noClassic() ? '' : ` The ${classic()} is in week ${wkNo(classicWeek())}.`}`));
 }
 
@@ -4676,7 +4654,7 @@ function feudsFile(): HTMLElement {
   const endedList = ended.length ? h('div', { class: 'item' }, h('b', {}, 'Ended last week'), ended.map((e) => h('p', { class: 'note' }, `${e.a} vs ${e.b}: ${e.how === 'blowoff' ? 'blown off' : 'over, because they stopped working together'}`))) : null;
   // The Feuds board sits below this list in the Feuds view (D134 M1), so there is nothing to open.
   const open = null;
-  if (!rows.length) return h('div', { class: 'list' }, endedList, h('p', { class: 'note' }, 'No feuds are running. The booker starts them on the cards; a blowoff needs one that has run four weeks.'));
+  if (!rows.length) return h('div', { class: 'list' }, endedList, h('p', { class: 'note' }, 'No feuds are running. A feud starts when two wrestlers work together on a card: the booker starts them, or lay one out yourself with Book a feud. A blowoff needs one that has run four weeks.'));
   const pv = plannerView();
   const plans = rows.map((r) => ({ r, path: r.path }));
   const classicOf = (x: { path: readonly HeatPathWeek[] }) => x.path.find((p) => p.week === end);
@@ -6787,9 +6765,9 @@ function guideCoach(place: GuidePlace = 'head'): HTMLElement | null {
   if (g.step === 'price' && at === 'owner') {
     title = 'Step 1 of 4 · The office';
     text = scorecard() && !game!.reports.length
-      ? 'Your office has filled in a ticket price. It has no crowds to go on yet, so this first one is the standard price: a higher one earns more a seat but draws fewer people. Keep it and confirm.'
-      : `Your office has filled in a ticket price${noClassic() ? '' : ' and a December budget'}. A higher price earns more a seat but draws fewer people. Keep the suggestion${noClassic() ? '' : 's'} and confirm.`;
-    why = scorecard() && !game!.reports.length ? 'After a month of crowds the office starts setting its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
+      ? 'Set your opening ticket price, then select Review cards.'
+      : `Your office has filled in a ticket price${noClassic() ? '' : ' and a December budget'}. A higher price earns more a seat but draws fewer people. Keep the suggestion${noClassic() ? '' : 's'} and select Review cards.`;
+    why = scorecard() && !game!.reports.length ? 'A higher price earns more a seat but draws fewer people. After a month of crowds the office sets its price from them, balancing the house against the gate.' : 'The office sets its price from the last few weeks of crowds, so it balances the house against the gate.';
   } else if (g.step === 'book' && at === 'cards') {
     const main = step.kind === 'decision' && step.decision.kind === 'cards' ? step.decision.proposal.loop.matches.at(-1)! : null;
     title = 'Step 2 of 4 · Your main event';
@@ -7473,13 +7451,15 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       pendingEdit() ? resetButton() : null,
       h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
-    h('p', { class: 'note' }, v.history.length ? `Lately about ${dollars(gate4)} a week at the gate.` : 'No shows yet, so no gate to go on.'),
+    v.history.length ? h('p', { class: 'note' }, `Lately about ${dollars(gate4)} a week at the gate.`) : null,
     payrollReceipt(v),
     h('div', { class: 'form sheet', id: 'office-sheet' },
       guideCoach('office'),
       h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, 'Ticket price'),
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-        h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, attendanceLine(v, o.price)), h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`),
+        h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, v.history.length ? attendanceLine(v, o.price) : 'Opening price. We\'ll have attendance to go on next week.'),
+          // The opening week's price before any change says nothing the field doesn't (the opening note).
+          v.history.length || o.price !== v.ticketPrice ? [h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)] : null,
           ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(o.price)),
           ((road) => road ? [h('br', {}), h('span', { class: 'note', id: 'price-road' }, road)] : null)(roadLastVisits(v.calendar)))),
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
