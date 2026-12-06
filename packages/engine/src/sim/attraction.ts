@@ -30,6 +30,8 @@ export interface Attraction {
   readonly dates?: number;
   /** The weeks he has worked in the window, in order. */
   readonly worked?: readonly number[];
+  /** His own lift to a show's appeal (D192): a national star draws more than a touring giant. Absent: ATTRACTION_APPEAL. */
+  readonly appeal?: number;
 }
 
 /**
@@ -56,6 +58,11 @@ export function attractionOpen(a: Attraction | undefined, week: number): boolean
 }
 
 /** Whether the attraction lifts a show in `week` in this town (open, and in the market; no town: the whole circuit only). */
+/** His lift to a show's appeal where he's advertised this week (D192): 0 where he isn't. */
+export function attractionLift(a: Attraction | undefined, week: number, townId?: string): number {
+  return attractionHere(a, week, townId) ? a!.appeal ?? ATTRACTION_APPEAL : 0;
+}
+
 export function attractionHere(a: Attraction | undefined, week: number, townId?: string): boolean {
   if (!a || !attractionOpen(a, week)) return false;
   return !a.market || (townId !== undefined && a.market.includes(townId));
@@ -78,14 +85,15 @@ const ADVERTISED = 3;
 /**
  * The card's appeals with the attraction's lift: one effect per show, on the most appealing match (ties to the later
  * slot) that has an attraction in it (`lifted[k]` says whether match k has one). He's on the poster, so that match is
- * raised to at least the advertised third's appeal, then lifted by ATTRACTION_APPEAL × the advertised sum: the sum of
- * the three most appealing matches becomes exactly (1 + ATTRACTION_APPEAL) × what it was.
+ * raised to at least the advertised third's appeal, then lifted by its lift × the advertised sum: the sum of the three
+ * most appealing matches becomes exactly (1 + lift) × what it was. `lifted[k]` is match k's lift (ATTRACTION_APPEAL
+ * unless the attraction carries his own, D192), 0 without one.
  */
-export function withAttraction(appeals: readonly number[], lifted: readonly boolean[]): number[] {
+export function withAttraction(appeals: readonly number[], lifted: readonly number[]): number[] {
   let best = -1;
-  appeals.forEach((v, k) => { if (lifted[k] && (best < 0 || v >= appeals[best]!)) best = k; });
+  appeals.forEach((v, k) => { if (lifted[k]! > 0 && (best < 0 || v >= appeals[best]!)) best = k; });
   if (best < 0) return [...appeals];
   const top = [...appeals].sort((a, b) => b - a).slice(0, ADVERTISED);
   const sum = top.reduce((a, b) => a + b, 0), third = top.at(-1)!;
-  return appeals.map((v, k) => (k === best ? Math.max(v, third) + ATTRACTION_APPEAL * sum : v));
+  return appeals.map((v, k) => (k === best ? Math.max(v, third) + lifted[best]! * sum : v));
 }

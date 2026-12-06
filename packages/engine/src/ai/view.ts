@@ -58,13 +58,15 @@ export interface BookerAttraction {
   readonly to: number;
   /** Dates left from this week on, this week's included (null: every week of the window). */
   readonly datesLeft: number | null;
+  /** His own lift (D192), when it isn't ATTRACTION_APPEAL. */
+  readonly appeal?: number;
 }
 
 /** The booker's entry for an attraction this week: absent when he has none; null when he can't be booked (outside his window, or his dates spent). */
 export function bookerAttraction(a: Attraction | undefined, week: number): BookerAttraction | null | undefined {
   if (!a) return undefined;
   if (!attractionOpen(a, week)) return null;
-  return Object.freeze({ hook: a.hook, ...(a.market ? { market: a.market } : {}), from: a.from, to: a.to, datesLeft: attractionDatesLeft(a, week) });
+  return Object.freeze({ hook: a.hook, ...(a.market ? { market: a.market } : {}), from: a.from, to: a.to, datesLeft: attractionDatesLeft(a, week), ...(a.appeal !== undefined ? { appeal: a.appeal } : {}) });
 }
 
 export interface BookerPair {

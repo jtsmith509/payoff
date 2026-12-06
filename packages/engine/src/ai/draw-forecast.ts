@@ -29,8 +29,8 @@ export function cardDrawEstimate(view: BookerView, card: Card, c: Constants): nu
   const shares = card.allocation ?? defaultAllocation(labels, c);
   const raw = card.matches.map((m, k) => boutAppeal(view, m.wrestlers, labels[k]!, fHype(shares[k]!.hype, n, view.pairs.get(pairKey(m.wrestlers[0], m.wrestlers[1]))?.storyAngle === true), c));
   // A Special Attraction (D164 step 5): one lift per card, on its most appealing match with one.
-  const lifted = card.matches.map((m) => hasAttraction(view, m.wrestlers));
-  const appeals = lifted.some(Boolean) ? withAttraction(raw, lifted) : raw;
+  const lifted = card.matches.map((m) => attractionLiftIn(view, m.wrestlers));
+  const appeals = lifted.some((x) => x > 0) ? withAttraction(raw, lifted) : raw;
   return [...appeals].sort((a, b) => b - a).slice(0, ADVERTISED_MATCHES).reduce((a, b) => a + b, 0);
 }
 
@@ -41,10 +41,16 @@ export function cardDrawEstimate(view: BookerView, card: Card, c: Constants): nu
  */
 export function boutDrawEstimate(view: BookerView, wrestlers: readonly [string, string], label: PositionLabel, hype: number, c: Constants, heat?: number): number {
   const v = boutAppeal(view, wrestlers, label, hype, c, heat);
-  return hasAttraction(view, wrestlers) ? v * (1 + ATTRACTION_APPEAL) : v;
+  return v * (1 + attractionLiftIn(view, wrestlers));
 }
 
 /** Whether a bout has a Special Attraction the booker can advertise circuit-wide this week (D164 step 5). */
+/** The lift an attraction in the bout gives it, by the booker's view (D192): the larger of the two, 0 without one. */
+export function attractionLiftIn(view: BookerView, wrestlers: readonly string[]): number {
+  let lift = 0;
+  for (const r of view.roster) if (wrestlers.includes(r.id) && r.attraction !== undefined && !r.attraction.market) lift = Math.max(lift, r.attraction.appeal ?? ATTRACTION_APPEAL);
+  return lift;
+}
 export function hasAttraction(view: BookerView, wrestlers: readonly string[]): boolean {
   return view.roster.some((r) => wrestlers.includes(r.id) && r.attraction !== undefined && !r.attraction.market);
 }

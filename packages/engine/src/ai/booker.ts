@@ -79,7 +79,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   const held = heldAttractions(view, c);
   for (const r of roster) {
     if (!r.attraction || held.has(r.id)) continue;
-    for (const o of roster) if (o.id !== r.id) { const k = pairKey(r.id, o.id); value.set(k, value.get(k)! * (1 + ATTRACTION_APPEAL)); }
+    for (const o of roster) if (o.id !== r.id) { const k = pairKey(r.id, o.id); value.set(k, value.get(k)! * (1 + (r.attraction.appeal ?? ATTRACTION_APPEAL))); }
   }
   // What a recent payoff settled (D187): the rematch is worth less to him while it lasts. After the draws, so it never moves them.
   if (view.settledMemory === true) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) value.set(k, settledValue(value.get(k)!, p.settledCost));

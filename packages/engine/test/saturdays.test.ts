@@ -10,7 +10,7 @@ import {
 } from '../src';
 
 const C = loadPinnedConstants();
-const id = (seed: number) => ({ seed, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C), scenario: STANDARD_SCENARIO });
+const id = (seed: number) => ({ seed, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C), scenarioId: STANDARD_SCENARIO });
 const days = (week: number, s?: Parameters<typeof calendarWeek>[1]) => weekNights(calendarWeek(week, s)).map((n) => `${n.day}:${'ABCDE'[n.townIndex]}${n.card === 'big' ? '*' : ''}`).join(' ');
 
 describe('the calendar with added Saturdays', () => {
