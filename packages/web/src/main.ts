@@ -139,6 +139,8 @@ const satNext = (week: number): { label: string; week: number } => {
   return week <= a ? { label: 'To his first Saturday', week: a } : week <= b ? { label: 'To his second Saturday', week: b } : week <= c ? { label: 'To his last Saturday', week: c } : { label: 'To the Saturday after', week: THREE_SATURDAYS.endWeek };
 };
 /** Three Saturdays' visiting star (D192): his id and record while he's on the roster with his terms. */
+/** The top of Three Saturdays' price menu: the harness's highest cash-in price (I270). */
+const SAT_TOP_PRICE = 400;
 const satVisitor = (): { id: string; a: Attraction } | null => {
   const g = game, id = g?.scenario.visitor, a = id ? g!.world.wrestlers[id]?.attraction : undefined;
   return satRun() && id && a?.deal && g!.world.promotion?.roster.includes(id) ? { id, a } : null;
@@ -7337,7 +7339,10 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const o = draftFor<OwnerDraft>('owner', () => ownerInit(p));
   const budgetWeek = isEventBudgetWeek(v.calendar, C);
   const stepC = Math.round(C.PRICE_STEP * 100);
-  const prices = Array.from({ length: 9 }, (_, k) => o.price + (k - 4) * stepC).filter((x) => isValidPrice(x as Cents, C));
+  // Four steps either way. Three Saturdays (D192, I270) offers every price up to his cash-in prices ($4.00), so his
+  // dates can be priced from the takeover's Office and the Saturday after he leaves can go back to the old price.
+  const lo = satRun() ? Math.round(C.PRICE_FLOOR * 100) : o.price - 4 * stepC, hi = satRun() ? Math.max(SAT_TOP_PRICE, o.price + 4 * stepC) : o.price + 4 * stepC;
+  const prices = Array.from({ length: Math.round((hi - lo) / stepC) + 1 }, (_, k) => lo + k * stepC).filter((x) => isValidPrice(x as Cents, C));
   const active = v.roster.filter((r) => r.status === 'active');
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);

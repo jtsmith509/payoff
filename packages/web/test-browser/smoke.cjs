@@ -7747,6 +7747,62 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
   }
+  // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` wins each approach, each is
+  // played through the page to its own ending and no other. Money: $3.50 on his dates from the takeover's Office (the
+  // menu reaches it in one visit) and back to the old price after. A local star: the prospect against him on each date
+  // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. A town: his last
+  // date and the Saturday after in Millbrook.
+  for (const approach of ['money', 'star', 'town']) {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('#customize summary');
+    await page.fill('#seed', '2');
+    await page.click('#start-scenario');
+    const bookBig = async (winner, loser, finish) => {
+      await page.click('#card-tab-big');
+      if (!(await page.$('#big-card.builder'))) { if (await page.$('#build-big')) await page.click('#build-big'); else if (await page.$('#book-main')) await page.click('#book-main'); }
+      await page.waitForSelector('#bout-title');
+      await page.click('#pick-wrestlers');
+      await page.selectOption('#bout-a', winner);
+      await page.selectOption('#bout-b', loser);
+      await page.click(`#winner-${winner}`);
+      if (await page.$('#change-finish')) await page.click('#change-finish');
+      await page.click(`#finish-${finish}`);
+      if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+      await callFeud(page);
+      await page.click('#lock-bout');
+      await page.click('#complete-card');
+      await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    };
+    let ids = null, price0 = null, top = '';
+    const seen = { reply: '', dates: [] };
+    for (let wk = 23; wk <= 28; wk++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      if (wk === 23) { price0 = await page.inputValue('#price'); top = await page.$eval('#price', (e) => e.options[e.options.length - 1].textContent); }
+      if (approach === 'money') await page.selectOption('#price', wk >= 25 && wk <= 27 ? '350' : price0);
+      if (approach === 'town' && wk === 23) { await page.selectOption('#visitor-town-27', '1'); await page.selectOption('#visitor-town-28', '1'); }
+      if (approach === 'star' && wk === 27) await page.check(`#visitor-loss-${ids.p}`);
+      await page.click('#confirm-owner');
+      await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      seen.reply ||= (await page.textContent('#manager-reply').catch(() => '')) ?? '';
+      if (approach === 'star' && wk >= 25) await bookBig(wk === 25 ? ids.v : ids.p, wk === 25 ? ids.p : wk === 28 ? ids.c : ids.v, wk === 25 ? 'dirty' : wk === 26 ? 'dq' : 'clean');
+      await runCards(page);
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+      const res = await page.textContent('#visitor-lines').catch(() => '');
+      if (res) seen.dates.push(res);
+      ids ??= await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('payoff-road-to-december')).scenario; return { v: x.visitor, p: x.prospect, c: x.champion }; });
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
+    const want = { money: /His dates net \$2,000 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
+    const heading = { money: /money/, star: /a local star/, town: /Millbrook crowd/ }[approach];
+    check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0,
+      `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
