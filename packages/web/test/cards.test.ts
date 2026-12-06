@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardFrontSvg, championCard, nextNumber, openingSeries, OPENING_SERIES, sponsorLine, validCard, type CardNight, type CardSubject } from '../src/cards';
+import { cardFrontSvg, championCard, guestCard, nextCard, nextNumber, openingSeries, OPENING_SERIES, sponsorLine, validCard, type CardNight, type CardSubject } from '../src/cards';
 
 const subject = (id: string, name = `Name ${id}`): CardSubject => ({
   id, name, line: 'Technician', from: 'Pittsburgh, Pennsylvania', height: '6 ft 1 in', weight: '228 lb',
@@ -48,5 +48,21 @@ describe('picture cards (D194)', () => {
     const ch = championCard([c!], night(21), subject('a'), 21, 'Harbor City Heavyweight Championship')!;
     expect(cardFrontSvg(ch, '<g/>', 'x')).toContain('>CHAMPION<');
     expect(sponsorLine(7, 'Harbor City')).toMatch(/^Compliments of .+, Harbor City$/);
+  });
+
+  it('gives a visiting star one guest card, and the local who faced him his next card with the summer in its pitch', () => {
+    const first = openingSeries([], night(24), [subject('a', 'Sam Calder')], []);
+    const g = guestCard(first, night(25), subject('v', 'Jack Vane'))!;
+    expect(g).toMatchObject({ no: 2, kind: 'guest', name: 'Jack Vane', line: 'Guest Star', week: 25 });
+    expect(guestCard([...first, g], night(26), subject('v', 'Jack Vane'))).toBeNull();
+    expect(validCard(JSON.parse(JSON.stringify(g)))).toBe(true);
+    expect(cardFrontSvg(g, '<g/>', 'x')).toContain('>GUEST<');
+    const n = nextCard([...first, g], night(28), subject('a', 'Sam Calder'), 'Stood in with Jack Vane twice this summer.')!;
+    expect(n).toMatchObject({ no: 3, kind: 'portrait', week: 28 });
+    expect(n.pitch[0]).toBe('Stood in with Jack Vane twice this summer.');
+    expect(n.pitch).toHaveLength(2);
+    expect(nextCard([...first, g, n], night(28), subject('a'), 'x')).toBeNull();
+    // the opening card stays as printed
+    expect(first[0]!.pitch).not.toContain('Stood in with Jack Vane twice this summer.');
   });
 });

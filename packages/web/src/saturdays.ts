@@ -88,3 +88,36 @@ export function visitorEventLine(p: { wrestlerId?: string; towns?: readonly Sat[
 /** His date, as the week's results tell it: the house, the gate, his cut and what the office kept. */
 export const visitorDateLine = (who: string, d: { townName: string; attendance: number; gate: number; fee: number; net: number }): string =>
   `${who} in ${d.townName}: ${n(d.attendance)} paid ${dollars(d.gate)}; his cut ${dollars(d.fee)}, and the office netted ${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))} on the night.`;
+
+/** One line of the accountant's settlement: money in is positive, money out negative. */
+export interface SettlementRow { readonly key: string; readonly label: string; readonly cents: number }
+
+/**
+ * The accountant's settlement of one of his dates (D192 paper): the gate and concessions in; the boys' payoff, the
+ * hall, his guarantee, his share over the line and any fee for the finish out; what the office kept. The same sum the
+ * engine nets in `visitorDates`.
+ */
+export function settlementRows(show: { gate: number; concessions: number; payoffPool: number; rent: number }, deal: AttractionDeal, lossFee: number, who: string): SettlementRow[] {
+  const share = feeFor(deal, show.gate) - deal.guarantee || 0;
+  const over = Math.max(0, show.gate - deal.over);
+  const rows: SettlementRow[] = [
+    { key: 'gate', label: 'Gate', cents: show.gate },
+    { key: 'concessions', label: 'Concessions', cents: show.concessions },
+    { key: 'payoff', label: 'The boys\' payoff', cents: -show.payoffPool },
+    { key: 'rent', label: 'Rent of the hall', cents: -show.rent },
+    { key: 'guarantee', label: `${who}'s guarantee`, cents: -deal.guarantee },
+    { key: 'share', label: over > 0 ? `${who}'s share: ${Math.round(deal.share * 100)}% of ${dollars(over)} over ${dollars(deal.over)}` : `${who}'s share: the gate didn't pass ${dollars(deal.over)}`, cents: share ? -share : 0 },
+  ];
+  if (lossFee > 0) rows.push({ key: 'loss', label: 'His manager\'s fee for the finish', cents: -lossFee });
+  rows.push({ key: 'net', label: 'The office kept', cents: rows.reduce((s, r) => s + r.cents, 0) });
+  return rows;
+}
+
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+/** The Courier on one of his dates: "Jack Vane drew 4,000 to Harbor City, the second of his three Saturdays here." */
+export const courierVisitorLine = (who: string, k: number, of: number, town: string, attendance: number): string =>
+  `${who} drew ${n(attendance)} to ${town}, the ${ORDINAL[k] ?? `${k + 1}th`} of his ${COUNT[of] ?? of} Saturdays here.`;
+/** The Courier on the first Saturday after he left: the house without him, against his average. */
+export const courierAfterLine = (who: string, town: string, attendance: number, withHim: number): string =>
+  `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday while he was here.`;
