@@ -15,6 +15,7 @@ import { drawName } from '../gen/names';
 import { billedName } from '../gen/ring';
 import { generateProspect } from '../sim/talent';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
+import { payoffDialForArchetype, payoffPool, rent, showRevenue } from '../econ/settlement';
 import { attractionFee, type Attraction, type AttractionDeal, type ManagerBars } from '../sim/attraction';
 import type { AddedSaturday } from '../sim/calendar';
 import { channelSix, OFFER, openTelevision } from '../sim/tv';
@@ -74,6 +75,10 @@ export interface ScenarioState {
   /** Three Saturdays (D192): the visiting star and the local champion at the takeover, by id (the prospect is `prospect`). */
   readonly visitor?: string;
   readonly champion?: string;
+  /** Three Saturdays: what one full Harbor City Saturday nets at the takeover's price, without him (the money ending's line). */
+  readonly without?: Cents;
+  /** Three Saturdays: the roster's Star Power at the takeover (the star ending measures the headliner's gain from it). */
+  readonly takeoverStarPower?: Readonly<Record<string, number>>;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -668,8 +673,10 @@ export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekE
  * plus a share of each date's gate above a line, or the manager's one counteroffer.
  *
  * Judged once the final Saturday has run; each ending met is named, and the run is won if at least one is:
- * - money: his three dates' net to the office after his cut is at least `money`;
- * - a local star: the final Saturday's headliner has Star Power `star` or more before a house of `starHouse`;
+ * - money: his dates' net to the office after his cut beats three full Harbor City Saturdays at the takeover's price,
+ *   without him, by `money` or more;
+ * - a local star: a local in the final Saturday's main event who faced him on one of his dates has gained `starGain`
+ *   Star Power or more since the takeover, before a house of `starHouse`;
  * - a town: one of his dates was in Millbrook, and the final Saturday is in Millbrook before a house of `townHouse`.
  */
 export const THREE_SATURDAYS = {
@@ -682,20 +689,24 @@ export const THREE_SATURDAYS = {
   endWeek: 28,
   /** Millbrook, the second town: the town ending's. */
   townIndex: 1,
-  /** The telegram's terms and the manager's counteroffer (provisional until `sim saturdays`, the plan's step 2). */
-  deal: { guarantee: cents(150_000), share: 0.25, over: cents(500_000) } as AttractionDeal,
-  counter: { guarantee: cents(75_000), share: 0.4, over: cents(500_000) } as AttractionDeal,
+  /**
+   * The telegram's terms and the manager's counteroffer (`sim saturdays`): a share of each date's gate above a full
+   * Harbor City house at the old price, so his cut grows only with what a raised price brings in; the counter trades
+   * the guarantee for a larger share.
+   */
+  deal: { guarantee: cents(100_000), share: 0.15, over: cents(700_000) } as AttractionDeal,
+  counter: { guarantee: cents(25_000), share: 0.3, over: cents(700_000) } as AttractionDeal,
   /** His lift to a show's appeal: a national name (the touring giant's is ATTRACTION_APPEAL, 0.125). */
-  appeal: 0.6,
+  appeal: 1.5,
   /** What the manager reads before putting a local over, and his fee for it. */
-  manager: { house: 3_500, stars: 2.5, fee: cents(100_000) } as ManagerBars,
+  manager: { house: 3_500, stars: 1.6, fee: cents(50_000) } as ManagerBars,
   /** His Star Power over the roster's best, and his career. */
   starPowerOverBest: 1.35,
   careerMatches: 1_200,
-  /** The endings' bars (provisional until `sim saturdays`). */
-  money: cents(1_500_000),
-  star: 500,
-  starHouse: 3_200,
+  /** The endings' bars (`sim saturdays`): money over three full houses without him, a local's Star Power gained. */
+  money: cents(200_000),
+  starGain: 10,
+  starHouse: 3_000,
   townHouse: 2_200,
 } as const;
 
@@ -779,10 +790,19 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
   if (opts.settledMemory) world = withSettledMemory(world);
   // The booker has scouted both new men by the takeover (I245).
   world = scoutArrival(scoutArrival(world, prospect.id), visitor.id);
+  const takeoverStarPower = Object.freeze(Object.fromEntries(world.promotion!.roster.filter((id) => id !== visitor.id).map((id) => [id, world.wrestlers[id]!.starPower])));
   return {
     world,
-    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, visitor: visitor.id, champion: champ, prospect: prospect.id },
+    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, visitor: visitor.id, champion: champ, prospect: prospect.id, without: fullSaturday(world, c), takeoverStarPower },
   };
+}
+
+/** What one full Harbor City Saturday nets at the current price, before production and travel: the gate and
+ * concessions less the payoffs and the rent (D192's line for the money ending). */
+function fullSaturday(world: World, c: Constants): Cents {
+  const promo = world.promotion!;
+  const rev = showRevenue({ attendance: world.towns[0]!.capacity, ticketPrice: promo.ticketPrice }, c);
+  return cents(rev.gate + rev.concessions - payoffPool(rev.gate, payoffDialForArchetype(promo.staff.owner.archetype), c, promo.staff.owner.grades.negotiation) - rent(rev.gate, c));
 }
 
 /** One of his dates as the office's books read it (D192): the Saturday's net after his cut. */
@@ -812,17 +832,23 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
   const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;
   const dates = scenario.visitor ? visitorDates(world, scenario.visitor) : [];
   const net = dates.reduce((s, d) => s + d.net, 0);
+  const without = (scenario.without ?? 0) * x.dates.length;
   const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
   const house = (show?.payload.attendance as number | undefined) ?? 0;
   const main = show ? lastWeekEvents.filter((e) => e.type === 'match_result' && e.payload.cardId === show.payload.cardId).sort((a, b) => (b.payload.index as number) - (a.payload.index as number))[0] : undefined;
-  const headliner = main ? [...main.participants].sort((a, b) => (world.wrestlers[b]?.starPower ?? 0) - (world.wrestlers[a]?.starPower ?? 0))[0] : undefined;
+  // The local in the main event who faced him on one of his dates and gained the most since the takeover.
+  const gain = (id: string) => (world.wrestlers[id]?.starPower ?? 0) - (scenario.takeoverStarPower?.[id] ?? world.wrestlers[id]?.starPower ?? 0);
+  const faced = new Set((scenario.visitor ? world.wrestlers[scenario.visitor]?.attraction?.met ?? [] : []).map((m) => m.id));
+  const headliner = main ? [...main.participants].filter((id) => id !== scenario.visitor && faced.has(id)).sort((a, b) => gain(b) - gain(a) || (a < b ? -1 : 1))[0] : undefined;
   const sp = headliner ? world.wrestlers[headliner]?.starPower ?? 0 : 0;
+  const up = headliner ? gain(headliner) : 0;
+  const signed = (v: number) => `${v < 0 ? '−' : '+'}${Math.round(Math.abs(v))}`;
   const town = world.towns[x.townIndex];
   const wentThere = !!town && dates.some((d) => d.townId === town.id);
   const finalThere = !!town && show?.payload.townId === town.id;
   const goals: GoalResult[] = [
-    { id: 'money', label: `His dates net ${money(x.money)} or more after his cut`, met: !folded && dates.length > 0 && net >= x.money, detail: dates.length ? `${money(net)} from ${dates.length} date${dates.length === 1 ? '' : 's'}` : 'he worked no dates' },
-    { id: 'star', label: `A local headliner with Star Power ${x.star} or more before ${x.starHouse.toLocaleString('en-US')}`, met: !folded && !!headliner && sp >= x.star && house >= x.starHouse, detail: headliner ? `${name(headliner)}: ${belowLine(sp, x.star, (v) => String(Math.round(v)), (v) => (Math.round(v * 10) / 10).toFixed(1))}, before ${house.toLocaleString('en-US')}` : 'the final Saturday did not run' },
+    { id: 'money', label: `His dates net ${money(x.money)} more after his cut than ${x.dates.length} full houses without him`, met: !folded && dates.length > 0 && net - without >= x.money, detail: dates.length ? `${money(net)} from ${dates.length} date${dates.length === 1 ? '' : 's'}, against ${money(without)} without him (${net >= without ? '+' : '−'}${money(Math.abs(net - without))})` : 'he worked no dates' },
+    { id: 'star', label: `A local who faced him headlines ${x.starGain} Star Power better than at the takeover, before ${x.starHouse.toLocaleString('en-US')}`, met: !folded && !!headliner && up >= x.starGain && house >= x.starHouse, detail: headliner ? `${name(headliner)}: ${signed(up)} Star Power (now ${Math.round(sp)}), before ${house.toLocaleString('en-US')}` : show ? 'no one who faced him is in the main event' : 'the final Saturday did not run' },
     { id: 'town', label: `A ${town?.name ?? 'second'} Saturday of its own, ${x.townHouse.toLocaleString('en-US')} or more`, met: !folded && wentThere && finalThere && house >= x.townHouse, detail: !wentThere ? `none of his dates was in ${town?.name ?? 'the second town'}` : finalThere ? `${house.toLocaleString('en-US')} in ${town!.name}` : `the final Saturday wasn't in ${town!.name}` },
   ];
   const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];
