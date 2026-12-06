@@ -7,7 +7,7 @@
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
-  DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
+  DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
@@ -95,12 +95,16 @@ export interface StartOptions {
   readonly styleFit?: boolean;
   /** The settled rules (D187): the sandbox only for now; the authored scenarios' goals were measured without them. */
   readonly settledMemory?: boolean;
-  /** The move rules (D196): the sandbox only for now, as the settled rules; the authored scenarios' goals were measured without them (I272). */
+  /** The move rules (D196), with the style rules on a new game, and carried from the save like them: every scenario takes them, its goals retuned to the old win rates (I276). */
   readonly moves?: boolean;
 }
 
 /** The identity a run is set up with on this build. */
 export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
+
+/** The bars a new game is judged on: a new game starts under the move rules (D196), so its goals are theirs (I276). */
+const NEW_GAME = { moves: true } as const;
+const NEW_ROAD = barsOf(ROAD_TO_DECEMBER, NEW_GAME);
 
 export const ROAD: ScenarioDef = {
   id: ROAD_TO_DECEMBER.id, title: ROAD_TO_DECEMBER.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
@@ -110,14 +114,14 @@ export const ROAD: ScenarioDef = {
   startLabel: `Start ${ROAD_TO_DECEMBER.title}`,
   victory: [
     'Blow off a feud at the December tentpole (week 51) in a match rated 4★ or better. The official rating counts, not the critic\'s.',
-    'Draw 90% of the house at the tentpole.',
+    NEW_ROAD.houseShare >= 1 ? 'Sell out the tentpole.' : `Draw ${Math.round(100 * NEW_ROAD.houseShare)}% of the house at the tentpole.`,
     'End the year with more cash than you started with.',
   ],
   goals: 'verdict',
   firstWeek: ROAD_TO_DECEMBER.startWeek,
   guide: true,
   style: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}) }),
+  start: (seed, c, _saved, opts) => startRoadToDecember(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.opening !== undefined ? { opening: opts.opening } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeRoadToDecember,
@@ -136,14 +140,14 @@ export const FIRST: ScenarioDef = {
   startLabel: `Start ${FIRST_CHAMPION.title}`,
   victory: [
     'Crown the first champion. A title is won only on a clean or a dirty finish: a DQ, a draw or a no contest leaves it vacant.',
-    `On the June Saturday (week ${FIRST_CHAMPION.defenseWeek}), put the title on the line in a match rated ${FIRST_CHAMPION.defenseStars}★ or better. A new champion that night counts, if the match delivers.`,
+    `On the June Saturday (week ${FIRST_CHAMPION.defenseWeek}), put the title on the line in a match rated ${barsOf(FIRST_CHAMPION, NEW_GAME).defenseStars}★ or better. A new champion that night counts, if the match delivers.`,
     'End with more cash than you started with.',
   ],
   goals: 'verdict',
   firstWeek: FIRST_CHAMPION.startWeek,
   guide: true,
   style: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}) }),
+  start: (seed, c, _saved, opts) => startFirstChampion(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeFirstChampion,
@@ -165,7 +169,7 @@ export const CHANNEL6: ScenarioDef = {
   firstWeek: CHANNEL_SIX.startWeek,
   guide: true,
   style: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}) }),
+  start: (seed, c, _saved, opts) => startChannelSix(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeChannelSix,
@@ -192,7 +196,7 @@ export const VACANT: ScenarioDef = {
   firstWeek: VACANT_BELT.startWeek,
   guide: true,
   defaultStyle: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startVacantBelt(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}) }),
+  start: (seed, c, _saved, opts) => startVacantBelt(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.moves ? { moves: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeVacantBelt,
@@ -220,7 +224,7 @@ export const SATURDAYS: ScenarioDef = {
   firstWeek: THREE_SATURDAYS.startWeek,
   guide: false,
   defaultStyle: HARBOR_STYLE,
-  start: (seed, c, _saved, opts) => startThreeSaturdays(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}) }),
+  start: (seed, c, _saved, opts) => startThreeSaturdays(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.moves ? { moves: true } : {}) }),
   horizon: (scenario) => scenario.endWeek,
   over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
   judge: judgeThreeSaturdays,

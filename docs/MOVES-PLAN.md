@@ -1,6 +1,6 @@
 # Signature moves: the one move a crowd learns to look for (plan, D196)
 
-**Status (2026-12-06): steps 1 (the engine, I271, engine 0.49.0), 2 (`sim moves`, I272, docs/MOVES-REPORT.md), 3 (the page, I273; the rules on in new sandbox runs), 4 (the paper, I274) and 5 (acceptance, I275, browser check 131) built: the plan is done.** The designer proposed it after Three Saturdays' page. This plan sets the model, the first release and the steps.
+**Status (2026-12-06): steps 1 (the engine, I271, engine 0.49.0), 2 (`sim moves`, I272, docs/MOVES-REPORT.md), 3 (the page, I273; the rules on in new sandbox runs), 4 (the paper, I274) and 5 (acceptance, I275, browser check 131) built: the plan is done. Since I276 (engine 0.50.0) every authored scenario starts a new game under the rules too, with Road's and the First Champion's bars raised to their old win rates.** The designer proposed it after Three Saturdays' page. This plan sets the model, the first release and the steps.
 
 **The idea.** Every wrestler has one move the crowd learns to look for. Veterans arrive with a hold or a throw they're known for. With a prospect, part of the fun is finding the move that gets people out of their seats, and then deciding when to let it win a big match.
 

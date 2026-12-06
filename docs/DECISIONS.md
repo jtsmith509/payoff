@@ -4703,3 +4703,14 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Against the plan's ready-when:* the man is a veteran with a new move rather than a prospect, since the sandbox's draft has no prospects by June; switching is how a sandbox player teaches a move, and a prospect learns the same way, slower.
 - *Where the rules are on:* still new sandbox runs only (I273). Turning them on in an authored scenario re-judges its goals first.
 
+
+**I276 (2026-12-06). The move rules in every authored scenario, each goal retuned to its old win rate (D196; engine 0.50.0).**
+- *The owner's answers:* every scenario (Road to December, Wrestling on Channel 6, The First Champion, Three Saturdays, The Vacant Belt) starts a new game under the move rules; a goal the rules make easier is raised until a booker wins about as often as before; a run already saved keeps its rules and its bars; the master card stays the owner's call (I274); the sandbox's draft is unchanged.
+- *How it was measured:* each scenario's harness takes `--moves on|off` and starts as a new game does (the style, premise, town and ring-style rules, Channel 6's Presence, Three Saturdays' settled rules), with and without the move rules, on the same seeds. Road has a new harness, `sim road`: the office books every week to the Classic, judged as the page judges it, with a win grid over the blowoff's stars and the house.
+- *Road to December* (seeds 1–100): 29% won without the rules, 37% with them at the old bars (a 4★ blowoff, 90% of the house). Stars come in quarters, and 4.25★ drops it to 18%; asking the Classic to sell out instead keeps the 4★ blowoff and wins 35%. New bar: **the Classic sells out**.
+- *The First Champion* (seeds 1–40, 3★ defense): the main-event booker 50% → 60% with the rules, the office 35% → 38%. At 3.25★ they win 45% and 33%. New bar: **a 3.25★ defense**.
+- *Wrestling on Channel 6* (seeds 1–40, all three goals at a $7,000 gate): booker 40% → 33%, builds 35% → 30%, tease 48% → 48%. The gate moves in $2,000 price steps and the rules don't raise it; bars unchanged.
+- *The Vacant Belt* (seeds 1–40): won within a seed or two either way (office 38% → 40%, prospect 35–38% → 38%, veteran unchanged); bars unchanged.
+- *Three Saturdays* (seeds 1–25): every ending's rate identical. Six weeks is too short for a move to become a finish; bars unchanged.
+- *Old saves:* the bars are per run (`barsOf`: a scenario's `withMoves` bars apply only when the world has the move rules), so a saved Road or First Champion run, which has none, is still judged on 90% and 3★, and 0.49.0's saves load as they are.
+- *Tests:* packages/engine/test/scenario-moves.test.ts (each start takes the rules only when asked; the bars per run; Road's house goal). Reports: `pnpm sim road|champion|belt|tv|saturdays --moves on|off`.

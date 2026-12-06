@@ -25,6 +25,7 @@ import {
   ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, VACANT_BELT, cents, judgeVacantBelt, startVacantBelt, stepWeek, takeProposal,
   type Card, type MatchBooking, type RosterStyle, type SimEvent, type WeekAnswers, type World,
 } from '@payoff/engine';
+import { pageRules } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type BeltPolicy = 'office' | 'veteran' | 'prospect' | 'prospect-may';
@@ -151,7 +152,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
 
 export function runBelt(seed: number, c: Constants, policy: BeltPolicy, price: number, rosterStyle: RosterStyle = 'mixed'): BeltRun {
   const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  const { world: start, scenario } = startVacantBelt(identity, c, { economy: { version: 1 }, style: { featureStyle: 'feud', rosterStyle } });
+  const { world: start, scenario } = startVacantBelt(identity, c, { economy: { version: 1 }, ...pageRules(), style: { featureStyle: 'feud', rosterStyle } });
   const vet = scenario.veteran!, pro = scenario.prospect!;
   const x: Ctx = { c, policy, price, vet, pro, titleId: start.promotion!.title!.id ?? 'heavyweight', tally: { fallbacks: 0 } };
   let w = start, last: readonly SimEvent[] = [], gateApril = 0, refusals = 0;

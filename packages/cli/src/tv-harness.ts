@@ -25,6 +25,7 @@ import {
   CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, onAir, pairKey, startChannelSix, talkOf, tick,
   type BroadcastPick, type Card, type FrozenWeek, type SimEvent, type SimHooks, type World,
 } from '@payoff/engine';
+import { pageRules } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type TvPolicy = 'none' | 'booker' | 'builds' | 'tease' | 'gives';
@@ -71,7 +72,7 @@ export function pickFor(policy: TvPolicy, card: Card, frozen: FrozenWeek): Broad
 
 export function runTv(seed: number, c: Constants, policy: TvPolicy): TvRun {
   const identity = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  const { world: start, scenario } = startChannelSix(identity, c, { economy: { version: 1 } });
+  const { world: start, scenario } = startChannelSix(identity, c, { economy: { version: 1 }, ...pageRules(), ...(Object.keys(pageRules()).length ? { presence: true } : {}) });
   let w: World = policy === 'none' ? (({ tv: _tv, ...rest }) => Object.freeze(rest) as World)(start) : start;
   const onAirNow = () => !!w.tv && onAir(w.tv, w.week + 1);
   const hooks: SimHooks = {
