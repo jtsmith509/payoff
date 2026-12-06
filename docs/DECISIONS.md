@@ -442,6 +442,13 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D194. Picture cards: a Harbor City Wrestling series** (the designer, 2026-12-06: "I'd make wrestler cards one of Payoff's signature artifacts. Programs remember the night. Trading cards remember who the promotion was selling at the time"; planned in `docs/PICTURE-CARDS-PLAN.md`; the first pass is next).
+- *The series:* a fictional HCW picture-card series handed out at selected Saturday shows, after the Exhibit Supply Company's arcade cards and Parkhurst's 1954–55 set, with a local sponsor on the back.
+- *The card:* a large portrait in one ink on a cream border, the ring name and a number, readable at about 128 × 176; the back in the promotion's public voice (billed hometown, height and weight, a two-sentence pitch, the issue date). Kept as issued: a lost belt or a new name never reprints it.
+- *Issues:* six on the opening series, a champion's card when the belt changes hands, later a Classic two-shot, a new portrait after a change of billing, and a visiting star's guest card (D192).
+- *Where:* a Picture card among the Show File's printed pieces, the wrestler's printings in his file, and the printer's checklist as the collection.
+- *First pass:* the six opening cards and the belt-winner variant. Its test: does the player go looking for Calder's first card after seeing his champion's?
+
 **D192. Three Saturdays: what the territory has when a national star leaves** (the designer, 2026-12-06, proposing a scenario: "A nationally known wrestler's tour has a gap, and his manager offers Harbor City three dates… Your job is to decide what you want the territory to have when he leaves"; planned in `docs/THREE-SATURDAYS-PLAN.md`; answered, nothing built yet).
 - *The scenario:* a telegram offers Vane for three Saturdays at a guarantee plus a share of the gate. Money and dates are agreed up front; opponents and finishes stay open to negotiation after each show. It ends one Saturday after he leaves, with the accountant's settlement and the newspaper.
 - *Three ways to win, each with its own ending:* cash in (his dates' net after his cut), make a local star (the headliner of the Saturday after he leaves, by Star Power and house), or build a second Saturday town (Millbrook's house without him).
