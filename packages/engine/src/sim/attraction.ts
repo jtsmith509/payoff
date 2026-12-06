@@ -15,6 +15,16 @@
  * A world without the record (every stock world, Road to December before opening 3, every sandbox recipe) is unchanged.
  */
 
+import { cents, type Cents } from '../core/money';
+
+/**
+ * A visiting star's terms (D192): paid from each night he works, in that night's settlement, in place of a payoff and
+ * of any weekly pay: the guarantee, plus a share of the gate above a line.
+ */
+export interface AttractionDeal { readonly guarantee: Cents; readonly share: number; readonly over: Cents }
+/** What a night he works pays him under his terms. */
+export const attractionFee = (d: AttractionDeal, gate: Cents): Cents => cents(d.guarantee + Math.round(d.share * Math.max(0, gate - d.over)));
+
 /** A Special Attraction's record (D164 step 5). */
 export interface Attraction {
   /** The hook, in one line, for the card and the forecast: "a touring giant on a limited tour of the territory". */
@@ -30,6 +40,8 @@ export interface Attraction {
   readonly dates?: number;
   /** The weeks he has worked in the window, in order. */
   readonly worked?: readonly number[];
+  /** His terms (D192): a guarantee and a share of each night's gate, in place of the promotion's pay. */
+  readonly deal?: AttractionDeal;
   /** His own lift to a show's appeal (D192): a national star draws more than a touring giant. Absent: ATTRACTION_APPEAL. */
   readonly appeal?: number;
 }

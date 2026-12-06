@@ -94,6 +94,8 @@ export type LedgerAccount =
   | 'retainer'
   /** A wrestler's weekly guarantee under his deal, in place of the retainer (D156); economy-1 worlds only. */
   | 'guarantee'
+  /** A visiting star's fee for a night he works (D192): his guarantee and his share of the gate. */
+  | 'attraction_fee'
   | 'staff_booker'
   | 'staff_announcer'
   | 'promotion'

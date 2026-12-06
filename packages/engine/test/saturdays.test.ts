@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, calendarOf, calendarWeek, generateWorld, tick, weekNights,
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionFee, calendarOf, cents, calendarWeek, generateWorld, tick, weekNights,
   type SimEvent, type World,
 } from '../src';
 
@@ -56,5 +56,25 @@ describe('a world with added Saturdays', () => {
   it('a world without them plays exactly as before', () => {
     const a = play(generateWorld(id(4), C), 6), b = play({ ...generateWorld(id(4), C), saturdays: [] }, 6);
     expect(JSON.stringify(b.events)).toBe(JSON.stringify(a.events));
+  });
+});
+
+describe('a visiting star\'s terms (D192)', () => {
+  it('pays his guarantee and share of the gate for each night he works, in place of his payoff and weekly pay', () => {
+    const base = generateWorld(id(5), C);
+    const star = base.promotion!.roster[0]!;
+    const deal = { guarantee: cents(40000), share: 0.2, over: cents(100000) };
+    const world: World = { ...base, wrestlers: { ...base.wrestlers, [star]: { ...base.wrestlers[star]!, attraction: { hook: 'a national star', from: 1, to: 1, dates: 1, appeal: 0.6, deal } } } };
+    const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+    const mine = r.ledger.filter((e) => e.party === star);
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((e) => e.account === 'attraction_fee')).toBe(true);
+    for (const e of mine) {
+      const gate = r.ledger.find((x) => x.account === 'gate' && x.day === e.day)!.amount;
+      expect(-e.amount).toBe(attractionFee(deal, gate));
+    }
+    const settled = r.events.filter((e) => e.type === 'night_settled' && e.payload.attractionFee);
+    expect(settled.length).toBe(mine.length);
+    expect(r.world.promotion!.cash - world.promotion!.cash).toBe(r.ledger.reduce((a, e) => a + e.amount, 0));
   });
 });

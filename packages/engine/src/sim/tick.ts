@@ -49,7 +49,7 @@ import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
-import { attractionDone, attractionOpen, attractionWorked } from './attraction';
+import { attractionDone, attractionFee, attractionOpen, attractionWorked } from './attraction';
 import { presenceTable } from './presence';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
@@ -266,7 +266,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // Deals (D156, D157), economy-1 worlds only: the market this week, from the books so far.
   const payroll = world.economy ? payrollOf(world.economy) : null;
   const market = payroll ? marketOf(world, payroll) : 1;
-  if (payroll) for (const id of roster) if (!w(id).deal) throw new Error(`tick: ${id} is on an economy-1 roster without a deal`);
+  if (payroll) for (const id of roster) if (!w(id).deal && !w(id).attraction?.deal) throw new Error(`tick: ${id} is on an economy-1 roster without a deal`);
   let rosterPrecedent = promo0.rosterPrecedent;
   /** Do Business events (§4.12–4.13), applied after the week's per-match updates and shocks (§6.3 order). */
   const dbEvents = new Map<string, number>();
@@ -385,7 +385,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       ...(x.turnedWeek !== undefined ? { turnedWeek: x.turnedWeek, turnShare: turnShare(x.turnedWeek, cal.week, c) } : {}),
       ...(x.deal && payroll ? { deal: Object.freeze({ guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek, worth: worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee, weeksShort: x.weeksShort ?? 0 }) } : {}),
       // A prospect's ask (D157): the deal he'd sign for this week, shown before you sign him.
-      ...(!x.deal && payroll && characters[id] ? { ask: Object.freeze((({ guarantee, points }) => ({ guarantee, points }))(worthOf(world.identity.seed, x, characters[id]!, market, payroll))) } : {}),
+      ...(!x.deal && !x.attraction?.deal && payroll && characters[id] ? { ask: Object.freeze((({ guarantee, points }) => ({ guarantee, points }))(worthOf(world.identity.seed, x, characters[id]!, market, payroll))) } : {}),
       ...(payroll && x.pendingDeparture && x.leaving === 'not_renewed' ? { leaving: true as const } : {}),
     });
   };
@@ -549,7 +549,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const r = worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee / x.deal.guarantee;
       emit('deal', null, [ownerId, id], { kind: 'ending', key: x.deal.key, wrestlerId: id, endsWeek: x.deal.endsWeek, guarantee: x.deal.guarantee, points: x.deal.points, trend: r > 1.1 ? 'more' : r < 0.9 ? 'less' : 'same' });
     }
-    const due = roster.filter((id) => w(id).status === 'active' && w(id).deal!.endsWeek <= cal.week).sort((a, b) => (w(a).deal!.key < w(b).deal!.key ? -1 : 1));
+    const due = roster.filter((id) => w(id).status === 'active' && w(id).deal !== undefined && w(id).deal!.endsWeek <= cal.week).sort((a, b) => (w(a).deal!.key < w(b).deal!.key ? -1 : 1));
     let committed = 0;
     for (const id of due) {
       const x = w(id), from = x.deal!, key = `renewal:${from.key}`;
@@ -1035,6 +1035,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
 
     const recipients: Array<{ id: string; wPos: number; starPower: number }> = [];
+    const wrestledTonight = new Set<string>();
     const incidents: Array<{ match: MatchBooking; offenders: readonly string[] }> = [];
     let boothPhases = 0, sells = 0;
     card.forEach((m, i) => {
@@ -1105,10 +1106,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }
       for (const id of m.wrestlers) {
         appearances[id] = (appearances[id] ?? 0) + 1;
+        wrestledTonight.add(id);
         const x = w(id);
         x.careerMatches += 1;
         x.lifetimeAppearances += 1;
-        recipients.push({ id, wPos: positionWeight(label, c), starPower: frozen.wrestlers[id]?.starPower ?? x.starPower, ...(payroll ? { points: x.deal!.points } : {}) });
+        // A visiting star is paid his own terms (D192), not a share of the night's pool.
+        if (!x.attraction?.deal) recipients.push({ id, wPos: positionWeight(label, c), starPower: frozen.wrestlers[id]?.starPower ?? x.starPower, ...(payroll ? { points: x.deal!.points } : {}) });
       }
       for (const inj of hooks.rollInjuries({ constants: c, match: m, outcome, night, frozen, rng: rng.longevity })) {
         if (!m.wrestlers.includes(inj.wrestlerId)) throw new Error(`tick: injury to ${inj.wrestlerId}, who was not in ${m.id}`);
@@ -1138,8 +1141,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
     post('rent', cents(-rentC), night.day, town.id);
     post('travel', cents(-travelC), night.day, town.id);
     post('production', cents(-prodC), night.day, town.id);
-    const net = cents(rev.gate + rev.concessions - pool - rentC - travelC - prodC);
-    emit('night_settled', night.day, [], { townId: town.id, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC, travel: travelC, production: prodC, net });
+    // A visiting star's terms (D192): his guarantee and his share of tonight's gate, for each night he works.
+    let feeC = 0;
+    for (const id of [...new Set(card.flatMap((m) => m.wrestlers))].sort()) {
+      const d = w(id).attraction?.deal;
+      if (!d || !wrestledTonight.has(id)) continue;
+      const fee = attractionFee(d, rev.gate);
+      post('attraction_fee', cents(-fee), night.day, town.id, id);
+      feeC += fee;
+    }
+    const net = cents(rev.gate + rev.concessions - pool - rentC - travelC - prodC - feeC);
+    emit('night_settled', night.day, [], { townId: town.id, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC, travel: travelC, production: prodC, ...(feeC ? { attractionFee: feeC } : {}), net });
     tally.boothPhases = boothPhases;
     tally.sells = sells;
     // What the advertised matches delivered, credited by replacement (D112) [override O104]: as advertised, its stars; with a
@@ -1357,10 +1369,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   );
   if (payroll) {
     // His deal's guarantee in place of the retainer (D156), on the same terms: not while suspended or away.
-    for (const id of roster) if (!sidelined(w(id).status)) post('guarantee', cents(-w(id).deal!.guarantee), null, null, id);
+    for (const id of roster) if (!sidelined(w(id).status) && w(id).deal) post('guarantee', cents(-w(id).deal!.guarantee), null, null, id);
   } else {
     const retainerC = retainer(promo0.staff.owner.grades.negotiation, c);
-    for (const id of roster) if (!sidelined(w(id).status)) post('retainer', cents(-retainerC), null, null, id);
+    for (const id of roster) if (!sidelined(w(id).status) && !w(id).attraction?.deal) post('retainer', cents(-retainerC), null, null, id);
   }
   const staff = staffSalaries(c);
   post('staff_booker', cents(-staff.booker), null, null, promo0.staff.booker.id);
@@ -1464,7 +1476,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     rosterPrecedent *= PRECEDENT_WEEKLY_DECAY;
     // Promoter Loyalty (§6.6): pay rank this week (payoffs + retainer), card position, being left off the card.
     const pay: Record<string, number> = {};
-    for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
+    for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee' || e.account === 'attraction_fee')) pay[e.party] = (pay[e.party] ?? 0) - e.amount;
     const payRank = rankPercentile(roster.map((id) => ({ id, v: pay[id] ?? 0 })));
     // Underpay (D157), economy-1 worlds only: how far his guarantee is under his worth this week; past the grace period
     // it pulls his Promoter Loyalty in place of the pay-rank term, and the pay-caused share of the loss is kept (fading
@@ -1545,7 +1557,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
-  for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
+  for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee' || e.account === 'attraction_fee')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);
   const weekRecord: WeekRecord = Object.freeze({
     week: cal.week, shows: Object.freeze(showRecords),
     outflow: cents(-ledger.reduce((a, e) => a + Math.min(0, e.amount), 0)), net: cents(cash - openingCash), pay: Object.freeze(weekPay),
