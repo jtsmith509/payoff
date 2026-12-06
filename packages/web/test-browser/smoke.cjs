@@ -7803,6 +7803,66 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
     await ctx.close();
   }
+
+  // 130. Signature moves on the page (D196 step 3): a new sandbox run carries the move rules. Its first Office: a roster
+  // man's talent file shows his move, how sure he is of it and each town's read as grades, his record, and the switch to
+  // Stan's other idea, which the office line then says. The main event's bout has the optional fourth step, each man's
+  // move with Stan's call, Try it and Save it; a call made there reaches the week's booked card, and the results say the switch.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const rules = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.moves ?? null);
+    await page.click('#tab-roster');
+    const who = await page.evaluate(() => { const b = document.querySelector('#view-roster button.name'); const t = b?.textContent.trim() ?? ''; b?.click(); return t; });
+    await page.waitForSelector('#card-move', { timeout: 10000 });
+    const file = await page.evaluate(() => ({
+      name: document.querySelector('#move-name')?.textContent ?? '',
+      sure: document.querySelector('#move-reliability .tf-v')?.textContent ?? '',
+      towns: document.querySelectorAll('#move-grades [id^="move-town-"]').length,
+      record: document.querySelector('#move-record')?.textContent ?? '',
+      switchBtn: document.querySelector('[id^="move-switch-"]:not(#move-switch-row)')?.id ?? '',
+    }));
+    const id = file.switchBtn.replace('move-switch-', '');
+    await page.click(`#${file.switchBtn}`);
+    const pressed = await page.getAttribute(`#${file.switchBtn}`, 'aria-pressed');
+    await page.keyboard.press('Escape');
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    const office = (await page.textContent('#office-line').catch(() => '')) ?? '';
+    // The main event's bout: the fourth step, and a call that reaches the card.
+    await buildLoop(page);
+    const pair = await page.$$eval('[id^="match-"]', (els) => els.map((e) => e.id).find((x) => /^match-[^-]+-[^-]+$/.test(x)) ?? '');
+    await page.click(`#${pair}`);
+    await pickDetails(page);
+    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    const step = await page.evaluate(() => ({ on: !!document.querySelector('#step-moves'), calls: [...document.querySelectorAll('#step-moves .move-call')].map((x) => x.id), labels: [...document.querySelectorAll('#step-moves .step-opt b')].map((b) => b.textContent) }));
+    const man = step.calls[0]?.replace('move-call-', '') ?? '';
+    await page.click(`#move-${man}-try`);
+    const tried = await page.getAttribute(`#move-${man}-try`, 'aria-pressed');
+    const words = (await page.textContent(`#move-words-${man}`).catch(() => '')) ?? '';
+    await callFeud(page);
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    const lines = (await page.textContent('#move-lines').catch(() => '')) ?? '';
+    const after = await page.evaluate((x) => { const g = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { booked: g.log?.at(-1)?.answers?.cards?.loop?.matches?.flatMap((m) => Object.entries(m.moves ?? {})) ?? null, move: g.world.wrestlers[x]?.move?.id ?? null, switched: g.log?.at(-1)?.answers?.owner?.moves ?? null }; }, id);
+    const booked = after.booked;
+    await ctx.close();
+    check(rules?.version === 1 && /^[A-Z].+ · a (hold|throw|strike|high-flying move)$/.test(file.name.trim()) && /^[A-F][+-]?$/.test(file.sure) && file.towns === 5
+      && /^(Not tried yet|Tried in)/.test(file.record) && !!id && pressed === 'true' && /switch .+ to the /.test(office)
+      && step.on && step.calls.length >= 1 && step.labels.includes('Stan\'s call') && step.labels.includes('Save it') && tried === 'true' && words.length > 0
+      && Array.isArray(booked) && booked.some(([w, c]) => w === man && c === 'try') && after.switched?.[0]?.id === id && after.move === after.switched[0].move
+      && /will work on the .+ instead of the .+; he starts it over\./.test(lines) && errors.length === 0,
+      `a sandbox run's talent file shows a man's move, its grades and record and switches it at the Office; the main event's fourth step calls a man's move and the call reaches the card; the week's results say the switch (${JSON.stringify({ rules, who, file, pressed, office, pair, step, tried, words, after, lines, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

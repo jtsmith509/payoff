@@ -25,6 +25,7 @@ import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
+import { callWords, bookerCall, finishIn, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, townRead, type MoveChoice } from './moves';
 import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -1003,6 +1004,8 @@ const townsKnown = (p: unknown): boolean => p === undefined || (typeof p === 'ob
 const fitKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /** Settled rules a save carries that this version can run: none, or version 1 (D187). */
 const settledKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
+/** Move rules a save carries that this version can run: none, or version 1 (D196). */
+const movesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
@@ -1016,6 +1019,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
   if (!townsKnown((world as { townMemory?: unknown } | undefined)?.townMemory)) return STYLE_UNKNOWN;
   if (!fitKnown((world as { styleFit?: unknown } | undefined)?.styleFit)) return STYLE_UNKNOWN;
   if (!settledKnown((world as { settledMemory?: unknown } | undefined)?.settledMemory)) return STYLE_UNKNOWN;
+  if (!movesKnown((world as { moves?: unknown } | undefined)?.moves)) return STYLE_UNKNOWN;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -1098,6 +1102,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!townsKnown((raw.world as { townMemory?: unknown }).townMemory)) throw new Error(STYLE_UNKNOWN);
     if (!fitKnown((raw.world as { styleFit?: unknown }).styleFit)) throw new Error(STYLE_UNKNOWN);
     if (!settledKnown((raw.world as { settledMemory?: unknown }).settledMemory)) throw new Error(STYLE_UNKNOWN);
+    if (!movesKnown((raw.world as { moves?: unknown }).moves)) throw new Error(STYLE_UNKNOWN);
     // The run's premise rules (D178): a save without them rebuilds without premises.
     const premises = !!(raw.world as { premises?: unknown }).premises;
     // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
@@ -1108,10 +1113,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const styleFit = !!(raw.world as { styleFit?: unknown }).styleFit;
     // Its settled rules (D187), likewise.
     const settledMemory = !!(raw.world as { settledMemory?: unknown }).settledMemory;
+    // Its move rules (D196), likewise.
+    const moves = !!(raw.world as { moves?: unknown }).moves;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1317,8 +1324,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187). */ settledMemory: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: !!w?.settledMemory });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187). */ settledMemory: boolean; /** The move rules (D196). */ moves: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: !!w?.settledMemory, moves: !!w?.moves });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1343,7 +1350,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       // And the style rules for the ring (D182 release 3).
       const styleFit = inherit === undefined ? STYLE_ON : inherit.styleFit;
       const settledMemory = inherit === undefined ? STYLE_ON : inherit.settledMemory;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}) });
+      // And the move rules (D196): only the sandbox starts under them for now.
+      const moves = inherit === undefined ? STYLE_ON : inherit.moves;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -4795,7 +4804,7 @@ function talentTurn(id: string): void {
 }
 const otherSide = (a: string | undefined) => (a === 'face' ? 'heel' : 'face');
 /** What the Office's draft does this week, in words: signing, release and turns. */
-const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : [])].join(' · ');
+const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
 /** Raise him to his worth this week, or take it back, in the Office's draft (D163). */
 function talentRaise(id: string): void {
   const d = officeStep();
@@ -4805,6 +4814,15 @@ function talentRaise(id: string): void {
   if (o.release === id && !raises.includes(id)) return; // he's being released: no raise
   const next = raises.includes(id) ? raises.filter((x) => x !== id) : [...raises, id].sort();
   setDraft('owner', { ...o, raises: next });
+}
+/** Switch his move to Stan's other suggestion, or take the switch back, in the Office's draft (D196). */
+function talentMoveSwitch(id: string, to: string): void {
+  const d = officeStep();
+  if (!d) return;
+  const o = draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal));
+  const moves = { ...(o.moves ?? {}) };
+  if (moves[id] === to) delete moves[id]; else moves[id] = to;
+  setDraft('owner', { ...o, moves });
 }
 /** Sign or release from the Talent screen, into the Office's draft (one of each a week, as the office allows). */
 function talentPick(kind: 'hire' | 'release', id: string | null): void {
@@ -7007,6 +7025,7 @@ function officeLine(o: OwnerDecisions, cards = false): string {
     o.commission ? `announce the ${o.commission.name}` : null,
     o.television === 'accept' ? 'accept the pilot' : o.television === 'decline' ? 'decline the pilot' : o.television === 'off' ? 'take the show off the air' : null,
     visitorWords(o.visitor),
+    o.moves?.length ? o.moves.map((x) => `${nameOf(x.id)} to the ${moveName(x.move)}`).join(', ').replace(/^/, 'switch ') : null,
   ].filter(Boolean).join(' · ');
 }
 /** The Office folded to its line, with Change (D180), on every step after it until the week runs. */
@@ -7158,7 +7177,7 @@ function decisionPanel(d: Decision): Child {
 
 // ---- the office ---------------------------------------------------------------------
 
-interface OwnerDraft { /** The First Champion's belt, announced this week (D168), or null. */ commission?: { name: string; crowning: number } | null; /** The sandbox's station (D174): the answer to its offer, or taking the show off the air. */ television?: 'accept' | 'decline' | 'off' | null; price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[]; /** Three Saturdays (D192): the owner's word on the visiting star. */ visitor?: VisitorDraft }
+interface OwnerDraft { /** The First Champion's belt, announced this week (D168), or null. */ commission?: { name: string; crowning: number } | null; /** The sandbox's station (D174): the answer to its offer, or taking the show off the air. */ television?: 'accept' | 'decline' | 'off' | null; price: number; hire: string | null; release: string | null; production: number; promotion: number; /** Signed dollar changes to a committed event budget (D127 G4); 0 or absent means none. */ prodChange?: number; promoChange?: number; /** Wrestlers to turn this week (D128 H4). */ turns?: string[]; /** Wrestlers to raise to their worth this week (D163). */ raises?: string[]; /** Three Saturdays (D192): the owner's word on the visiting star. */ visitor?: VisitorDraft; /** Signature moves (D196): wrestlers switched to Stan's other suggestion this week, by ID. */ moves?: Record<string, string> }
 
 const ownerInit = (p: OwnerDecisions): OwnerDraft => ({ ...(p.commission ? { commission: { name: p.commission.name, crowning: p.commission.crowning } } : {}), price: p.ticketPrice, hire: p.hire, release: p.release, production: Math.round((p.eventBudget?.production ?? 0) / 100), promotion: Math.round((p.eventBudget?.promotion ?? 0) / 100) });
 /** The Office's draft from a decision already made (D180), so Change reopens it as it was set. */
@@ -7168,6 +7187,7 @@ const ownerDraftOf = (o: OwnerDecisions): OwnerDraft => ({
   ...(o.turns?.length ? { turns: [...o.turns] } : {}), ...(o.raises?.length ? { raises: [...o.raises] } : {}),
   ...(o.television ? { television: o.television } : {}),
   ...(o.visitor ? { visitor: visitorDraftOf(o.visitor) } : {}),
+  ...(o.moves?.length ? { moves: Object.fromEntries(o.moves.map((x) => [x.id, x.move])) } : {}),
 });
 const ownerTotal = (o: OwnerDraft) => Math.max(0, Math.round(o.production)) + Math.max(0, Math.round(o.promotion));
 /** The committed event budget for this year, in cents (from the promotion's record), or zeros. */
@@ -7192,7 +7212,17 @@ function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft)
     ...(o.commission ? { commission: { name: o.commission.name, crowning: o.commission.crowning } } : {}),
     ...(o.television && tvAnswerOpen(o.television) ? { television: o.television } : {}),
     ...((ask) => (ask ? { visitor: ask } : {}))(visitorAsk(o.visitor)),
+    ...((xs) => (xs.length ? { moves: xs } : {}))(moveSwitchesOf(o)),
   };
+}
+/** The Office's move switches (D196) the engine can take this week: his own man, not released, to Stan's other suggestion. */
+function moveSwitchesOf(o: OwnerDraft): Array<{ id: string; move: string }> {
+  const w = game?.world;
+  if (!w?.moves) return [];
+  return Object.entries(o.moves ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([id, move]) => {
+    const m = moveOf(w, id);
+    return m && id !== o.release && w.promotion?.roster.includes(id) && m.choices.includes(move) && move !== m.id ? [{ id, move }] : [];
+  });
 }
 /** Whether this week's Office can give that answer to the station (D174): its offer this week, or a show on the air. */
 const tvAnswerOpen = (x: 'accept' | 'decline' | 'off'): boolean => { const w = game?.world; return !!w && (x === 'off' ? !!w.tvMarket && onAir(w.tv, w.week + 1) : tvOfferDue(w)); };
@@ -8191,6 +8221,40 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; set({ ...live(), minutes: m, minutesBy: 'owner' }); });
       });
       const minWhy = `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+      // 4. Signature moves (D196), on a feature bout under the move rules: each man's move, Stan's call or the owner's.
+      const moveStep = ((): HTMLElement | null => {
+        const g = game!, label = positionLabel(size - 1 - b.active, size);
+        if (!g.world.moves || !(base.kind !== 'loop' || label === 'main' || label === 'semi')) return null;
+        const towns = weekNights(d.view.calendar).filter((n) => n.card === which).map((n) => g.world.towns[n.townIndex]!).filter(Boolean);
+        const rows = pair.flatMap((w) => { const m = moveOf(g.world, w); return m ? [{ w, m }] : []; });
+        if (!rows.length || !towns.length) return null;
+        const choose = (w: string, c: MoveChoice) => {
+          const moves = { ...(live().moves ?? {}) };
+          if (c === 'booker') delete moves[w]; else moves[w] = c;
+          focusAfter = `move-${w}-${c}`;
+          const { moves: _m, ...rest } = live();
+          set(Object.keys(moves).length ? { ...rest, moves } : rest);
+        };
+        return h('fieldset', { class: 'bout-step', id: 'step-moves' }, h('legend', {}, h('span', { class: 'step-n' }, '4'), 'Signature moves ', h('span', { class: 'note' }, '(optional)')),
+          rows.map(({ w, m }) => {
+            const he = pro(w), wins = s.plannedWinner === w && s.finish === 'clean';
+            const mine = s.moves?.[w];
+            const calls = towns.map((t) => ({ t, c: bookerCall(m, t.id, wins) }));
+            const tries = calls.filter((x) => x.c === 'try').map((x) => x.t.name), saves = calls.filter((x) => x.c === 'save').map((x) => x.t.name);
+            const stan = !saves.length ? 'tries it' : !tries.length ? 'saves it' : `tries it in ${listNames(tries)} and saves it in ${listNames(saves)}`;
+            const finishTowns = towns.filter((t) => finishIn(m, t.id)).map((t) => t.name);
+            const read = finishTowns.length ? `a finish in ${finishTowns.length === towns.length ? (towns.length === 1 ? finishTowns[0] : 'every town tonight') : listNames(finishTowns)}` : towns.every((t) => townRead(m, t.id) === 'hasn\'t seen it') ? `new to ${towns.length === 1 ? towns[0]!.name : 'these towns'}` : 'still being learned here';
+            const t0 = towns[0]!.id;
+            const words = mine ? callWords(mine, m, t0, wins, he) : null;
+            return h('div', { class: 'move-call', id: `move-call-${w}` },
+              h('p', { class: 'move-who' }, h('b', {}, `${name(w)}: ${moveName(m.id)}`), h('span', { class: 'note' }, ` · ${read} · sure of it ${moveGrade(m.reliability, level())}`)),
+              h('div', { class: 'step-options', style: '--cols: 3' },
+                opt(`move-${w}-booker`, !mine, false, 'Stan\'s call', `he ${stan}`, () => choose(w, 'booker')),
+                opt(`move-${w}-try`, mine === 'try', false, wins ? 'Win with it' : 'Try it', wins ? `if ${he.he} hits it, ${he.he} wins with it` : finishIn(m, t0) ? 'a known finish that won\'t win' : 'shows it to the crowd', () => choose(w, 'try')),
+                opt(`move-${w}-save`, mine === 'save', false, 'Save it', 'for a night that matters', () => choose(w, 'save'))),
+              words ? h('p', { class: 'note', id: `move-words-${w}` }, words) : null);
+          }));
+      })();
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
@@ -8202,6 +8266,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
         step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
+        moveStep,
         which === 'loop' ? tvConsider(pair, s.finish, call?.finish ?? recIdea.finish, d.view.calendar.week) : null,
       ];
     };
@@ -8814,6 +8879,7 @@ function wrestlerFile(id: string): HTMLElement {
       drawsT ? h('p', { class: 'tf-note', id: 'file-draws' }, drawsT) : null,
       potT ? h('p', { class: 'tf-note', id: 'file-potential' }, `Potential ${potT.grade} · ${/^\d/.test(potT.progress) ? `progress ${potT.progress}` : potT.progress} · ${pot!.pace}`) : null,
       h('p', { class: 'tf-note' }, `Ring, talk, look${presT ? ', TV Presence' : ''} and potential are your office's estimates, not the truth. Star Power is the crowd's regard for him today.`)) : null,
+    ((m) => (m ? moveSection(id, m, sec) : null))(r && g.world.promotion?.roster.includes(id) ? moveOf(g.world, id) : null),
     sec('card-feud', 'Current program', feud
       ? h('div', { class: 'tf-program' }, h('p', {}, h('b', {}, nameOf(feud.a === id ? feud.b : feud.a)), ` · ${counted(feud.program!.weeks, 'week', 'weeks')} completed`),
         h('button', { class: 'tf-btn', id: 'card-view-feud', onclick: () => { view = 'feuds'; dialogFor = null; focusAfter = `feud-item-${pairKey(feud.a, feud.b)}`; render(); } }, 'View feud'))
@@ -8834,6 +8900,31 @@ function wrestlerFile(id: string): HTMLElement {
         kept.map((k, i) => payItem(k.check, `${k.why.map((x) => KEEP_WORDS[x]).join(' · ')} · week ending ${weekEnding(k.check.week)}`, `card-keep-${i}`))) : null) : null))(latestCheck(g.pay, id), g.pay?.keep[id] ?? []),
     g.world.promotion?.roster.includes(id) && g.world.week + 1 <= horizon()
       ? h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: `pin-${id}`, onclick: () => { planForm = null; dialogFor = { kind: 'plan', who: [id] }; dialogFocus = 'plan-pin'; render(); } }, ic('flag', 13), 'Pin a plan')) : null);
+}
+
+/**
+ * His signature move in the talent file (D196): the move and its kind, how surely he hits it and how well each town
+ * knows it as grades (D195; on Hard the office's range), his record with it as numbers, and, at the Office, the switch
+ * to Stan's other suggestion.
+ */
+function moveSection(id: string, m: NonNullable<ReturnType<typeof moveOf>>, sec: (sid: string, title: string, ...body: Child[]) => HTMLElement): HTMLElement {
+  const g = game!, he = pro(id), other = otherChoice(m);
+  const d = officeStep(), o = d ? draftFor<OwnerDraft>('owner', () => ownerInit(d.proposal)) : null;
+  const pending = o?.moves?.[id] === other;
+  const grade = (label: string, value: string, sid: string) => h('div', { class: 'tf-grade', id: sid }, h('span', { class: 'tf-k' }, label), h('b', { class: 'tf-v' }, value));
+  return sec('card-move', 'Signature move',
+    h('p', { class: 'tf-move', id: 'move-name' }, h('b', {}, Cap(moveName(m.id))), ` · ${moveKindWords(m.id)}`),
+    h('div', { class: 'tf-scout', id: 'move-grades' },
+      grade('Sure of it', moveGrade(m.reliability, level()), 'move-reliability'),
+      g.world.towns.map((t) => grade(t.name, (m.towns[t.id] ?? 0) > 0 ? moveGrade(m.towns[t.id]!, level()) : '—', `move-town-${t.id}`))),
+    h('p', { class: 'tf-note', id: 'move-towns' }, moveTownsLine(m, g.world.towns, he)),
+    h('p', { class: 'tf-note num', id: 'move-record' }, moveRecord(m, m.since ? `week ${wkNo(m.since)}` : 'the start')),
+    d && g.world.week + 1 <= horizon()
+      ? h('div', { class: 'tf-program', id: 'move-switch-row' },
+        h('p', { class: 'tf-note' }, pending ? `${he.He} switches to the ${moveName(other)} this week.` : `Stan's other idea for ${he.him}: the ${moveName(other)}, ${moveKindWords(other)}. A switch starts it over: no town knows it, and ${he.he} keeps half ${he.his} experience.`),
+        h('button', { class: 'tf-btn', id: `move-switch-${id}`, 'aria-pressed': String(pending), onclick: () => { talentMoveSwitch(id, other); focusAfter = `move-switch-${id}`; render(); } }, pending ? `Switching to the ${moveName(other)} ✓` : `Try the ${moveName(other)} instead`))
+      : h('p', { class: 'tf-note', id: 'move-other' }, `Stan's other idea for ${he.him} is the ${moveName(other)}; the Office can switch ${he.him} to it.`),
+    h('p', { class: 'tf-note' }, `How sure ${he.he} is of it and how well a town knows it are the office's reads. A town learns it only where it sees ${he.him} hit it; a move it knows lifts the bout, and wins a blowoff a bigger payoff.`));
 }
 
 // ---- the world cards (D161 second slice) ---------------------------------------------
@@ -10224,6 +10315,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     opts.headline === false ? null : callLines(r),
     opts.headline === false ? null : titleLines(r, 'title-lines'),
     opts.headline === false ? null : visitorLines(r, 'visitor-lines'),
+    opts.headline === false ? null : moveLines(r, 'move-lines'),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
     takeaways[0] ? h('p', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].text, takeLinks(takeaways[0].links, 'lead')) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
@@ -10432,6 +10524,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
       next),
     titleLines(r, 'title-lines'),
     visitorLines(r, 'visitor-lines'),
+    moveLines(r, 'move-lines'),
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
         h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, nightLines(r).map((x) => h('li', {}, x))),
@@ -10512,6 +10605,10 @@ function titleLines(r: WeekReport, id: string): HTMLElement | null {
 function visitorLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.visitor) && r.visitor.length ? h('p', { class: 'title-line', id }, ic('ticket', 14), ' ', r.visitor.join(' ')) : null;
 }
+/** The road's word on signature moves (D196): a town catching on or knowing a move, and the office's switches. */
+function moveLines(r: WeekReport, id: string): HTMLElement | null {
+  return Array.isArray(r.moves) && r.moves.length ? h('ul', { class: 'move-lines', id }, r.moves.map((x) => h('li', { class: 'title-line' }, ic('spark', 14), ' ', x))) : null;
+}
 function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLElement {
   const heading = final ? (r.folded ? 'The week it ended' : noClassic() ? 'The last week, with the official ratings' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
   const net = r.cashAfter - r.cashBefore;
@@ -10524,6 +10621,7 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
     // The week's championship news, in an older week's report too (Codex R11).
     titleLines(r, `${prefix}-title-lines`),
     visitorLines(r, `${prefix}-visitor-lines`),
+    moveLines(r, `${prefix}-move-lines`),
     tvRundown(r.tv, `${prefix}-tv-line`),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {
