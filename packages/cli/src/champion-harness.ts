@@ -21,7 +21,7 @@ import {
   ENGINE_VERSION, FIRST_CHAMPION, RULESET_VERSION, barsOf, STANDARD_SCENARIO, cents, firstChampionCommission, judgeFirstChampion, startFirstChampion, stepWeek, takeProposal,
   type MatchBooking, type SimEvent, type WeekAnswers, type World,
 } from '@payoff/engine';
-import { pageRules } from './rules';
+import { pageRules, pageWorld } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type ChampionPolicy = 'office' | 'main' | 'main-cheap' | 'main-dear' | 'main-dearer';
@@ -130,7 +130,7 @@ const defenseOk = (r: ChampionRun, stars: number, house: number) => r.defended &
 export function renderChampionReport(runs: readonly ChampionRun[], seeds: readonly number[], c: Constants): string {
   const out: string[] = [];
   out.push('# The First Champion — threshold harness', '');
-  out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1, the belt commissioned at week ${FIRST_CHAMPION.announceWeek} and crowned at week ${FIRST_CHAMPION.crownWeek}; the shipped bar is a title match rated ${barsOf(FIRST_CHAMPION, { moves: pageRules().moves }).defenseStars}★ or better (${FIRST_CHAMPION.defenseStars}★ without the move rules; the house is not judged).`, '');
+  out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1, the belt commissioned at week ${FIRST_CHAMPION.announceWeek} and crowned at week ${FIRST_CHAMPION.crownWeek}; the shipped bar is a title match rated ${barsOf(FIRST_CHAMPION, pageWorld()).defenseStars}★ or better (${FIRST_CHAMPION.defenseStars}★ without the move rules; the house is not judged).`, '');
   out.push('## By policy', '', '| Policy | Crowned | Crowned at week 21 | Defended at week 25 | Stars p25 / median / p75 | House p10 / median | Crowning house median | Defense gate ÷ April gate, median | Cash up | Won (shipped) | Fallbacks |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const p of CHAMPION_POLICIES) {
     const rs = runs.filter((r) => r.policy === p), st = rs.filter((r) => r.stars !== null).map((r) => r.stars!), sh = rs.map((r) => r.share);

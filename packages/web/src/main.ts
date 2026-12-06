@@ -31,7 +31,7 @@ import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, counterOpen as bidCounterOpen, givenList, marketOpen, marketWeeks, moneyText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
-import type { Weekday } from '@payoff/engine';
+import type { HallRate, Weekday } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
@@ -1018,6 +1018,10 @@ const fitKnown = (p: unknown): boolean => p === undefined || (typeof p === 'obje
 const settledKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /** Move rules a save carries that this version can run: none, or version 1 (D196). */
 const movesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
+/** Hall rules a save carries that this version can run: none, or version 1 with a rate a seat and a share (D198). */
+const hallsKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1 && typeof (p as { perSeat?: unknown }).perSeat === 'number' && typeof (p as { gateShare?: unknown }).gateShare === 'number');
+/** A save's hall rate, to rebuild it on its own terms, or null for none. */
+const hallRateOf = (p: unknown): HallRate | null => (p && hallsKnown(p) ? { perSeat: (p as HallRate).perSeat, gateShare: (p as HallRate).gateShare } : null);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
@@ -1032,6 +1036,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
   if (!fitKnown((world as { styleFit?: unknown } | undefined)?.styleFit)) return STYLE_UNKNOWN;
   if (!settledKnown((world as { settledMemory?: unknown } | undefined)?.settledMemory)) return STYLE_UNKNOWN;
   if (!movesKnown((world as { moves?: unknown } | undefined)?.moves)) return STYLE_UNKNOWN;
+  if (!hallsKnown((world as { halls?: unknown } | undefined)?.halls)) return STYLE_UNKNOWN;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -1115,6 +1120,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!fitKnown((raw.world as { styleFit?: unknown }).styleFit)) throw new Error(STYLE_UNKNOWN);
     if (!settledKnown((raw.world as { settledMemory?: unknown }).settledMemory)) throw new Error(STYLE_UNKNOWN);
     if (!movesKnown((raw.world as { moves?: unknown }).moves)) throw new Error(STYLE_UNKNOWN);
+    if (!hallsKnown((raw.world as { halls?: unknown }).halls)) throw new Error(STYLE_UNKNOWN);
     // The run's premise rules (D178): a save without them rebuilds without premises.
     const premises = !!(raw.world as { premises?: unknown }).premises;
     // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
@@ -1127,10 +1133,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const settledMemory = !!(raw.world as { settledMemory?: unknown }).settledMemory;
     // Its move rules (D196), likewise.
     const moves = !!(raw.world as { moves?: unknown }).moves;
+    // Its hall rules (D198), at its own rate, likewise.
+    const halls = hallRateOf((raw.world as { halls?: unknown }).halls);
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1336,8 +1344,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187). */ settledMemory: boolean; /** The move rules (D196). */ moves: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: !!w?.settledMemory, moves: !!w?.moves });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187). */ settledMemory: boolean; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: !!w?.settledMemory, moves: !!w?.moves, halls: hallRateOf(w?.halls) });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1364,7 +1372,9 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const settledMemory = inherit === undefined ? STYLE_ON : inherit.settledMemory;
       // And the move rules (D196): every scenario, its goals set for them (I276).
       const moves = inherit === undefined ? STYLE_ON : inherit.moves;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}) });
+      // And the hall rules (D198): every scenario, its goals set for them; a year from scratch opens with less cash.
+      const halls = inherit === undefined ? STYLE_ON : inherit.halls;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}), ...(moves ? { moves } : {}), ...(halls ? { halls } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -5862,7 +5872,7 @@ const shortlistBackLink = () => (shortlistBack ? h('button', { class: 'link', id
  * first match's house and stars (what his manager reads) and their Star Power since the takeover (the star ending).
  */
 function visitorPanel(): HTMLElement | null {
-  const g = game!, sc = g.scenario, x = THREE_SATURDAYS, id = sc.visitor;
+  const g = game!, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world), id = sc.visitor;
   const a = id ? g.world.wrestlers[id]?.attraction : undefined;
   if (!id || !a) return null;
   const worked = new Set(a.worked ?? []);
@@ -6499,7 +6509,7 @@ function satMoney(): { dates: number; net: number; without: number } {
 }
 /** The telegram, the terms and the office's voices (D192). */
 function satIntro(): HTMLElement {
-  const g = game!, sc = g.scenario, x = THREE_SATURDAYS, hall = g.world.towns[0]!, second = townAtIndex(g.world, x.townIndex);
+  const g = game!, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world), hall = g.world.towns[0]!, second = townAtIndex(g.world, x.townIndex);
   const { visitor, champion, prospect } = satMen();
   const a = sc.visitor ? g.world.wrestlers[sc.visitor]?.attraction : undefined;
   const [d1, , d3] = x.dates as [number, number, number];
@@ -6519,7 +6529,7 @@ function satIntro(): HTMLElement {
 }
 /** Three Saturdays' goals (D192), each with where it stands. */
 function satGoals(): HTMLElement {
-  const g = game!, x = THREE_SATURDAYS, second = townAtIndex(g.world, x.townIndex), now = g.world.week + 1;
+  const g = game!, x = barsOf(THREE_SATURDAYS, g.world), second = townAtIndex(g.world, x.townIndex), now = g.world.week + 1;
   const m = satMoney();
   const v = g.scenario.visitor, a = v ? g.world.wrestlers[v]?.attraction : undefined;
   const best = (a?.met ?? []).filter((f) => g.world.promotion?.roster.includes(f.id)).sort((p, q) => satGain(q.id) - satGain(p.id))[0];
@@ -6535,7 +6545,7 @@ function satGoals(): HTMLElement {
 }
 /** Three Saturdays' lines at the Office (D192): the counteroffer before his first date, his dates, the last date's ask. */
 function satPriorities(): Priority[] {
-  const g = game!, now = g.world.week + 1, x = THREE_SATURDAYS, out: Priority[] = [];
+  const g = game!, now = g.world.week + 1, x = barsOf(THREE_SATURDAYS, g.world), out: Priority[] = [];
   const sv = satVisitor();
   const toOffice = (label: string) => ({ id: 'priority-go', label, to: () => { const el = document.getElementById('visitor'); el?.scrollIntoView({ block: 'start' }); (el?.querySelector('input, select') as HTMLElement | null)?.focus({ preventScroll: true }); } });
   if (sv && counterOpen(sv.a) && now < x.dates[0]!) out.push({ tier: 2, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)}'s first date is week ${wkNo(x.dates[0]!)}. His manager's counteroffer and the towns of his dates are set at the Office.`, short: `${nameOf(sv.id)} · ${saturdayWords(x.dates[0]!)}`, go: toOffice('See his terms') });
@@ -10868,7 +10878,7 @@ function beltEnd(): HTMLElement[] {
 
 /** Three Saturdays' finale (D192): what he left behind, his three dates by the books, the Saturday after; then the last week. */
 function satEnd(): HTMLElement[] {
-  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, x = THREE_SATURDAYS;
+  const g = game!, v = g.verdict!, seed = g.world.identity.seed, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world);
   const folded = g.world.status === 'folded' || !g.world.promotion;
   const last = g.reports.at(-1);
   const final = last?.week === x.endWeek ? last.nights.find((n) => n.kind !== 'loop' && n.capacity > 0) : undefined;

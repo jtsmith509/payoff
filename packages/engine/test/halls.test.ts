@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, HALL_GATE_SHARE, HALL_PER_SEAT, RULESET_VERSION, STANDARD_SCENARIO, cents, generateWorld, hallFee, rent, startRoadToDecember, tick, withHalls, worldHash,
+  DEFAULT_HOOKS, ENGINE_VERSION, FIRST_CHAMPION, ROAD_TO_DECEMBER, THREE_SATURDAYS, barsOf, startFirstChampion, startThreeSaturdays, HALL_GATE_SHARE, HALL_OPENING_CASH, HALL_PER_SEAT, RULESET_VERSION, STANDARD_SCENARIO, cents, createDraftWorld, generateDraftPool, generateWorld, hallFee, officeDraft, toCents, rent, startRoadToDecember, tick, withHalls, worldHash,
   type World,
 } from '../src';
 
@@ -43,5 +43,39 @@ describe('the hall rules (D198)', () => {
     expect(worldHash({ ...halls, halls: undefined } as unknown as World)).not.toBe(worldHash(halls));
     const { halls: _h, ...rest } = halls;
     expect(worldHash(rest as World)).toBe(worldHash(plain));
+  });
+});
+
+describe('a year from scratch under the hall rules (D198)', () => {
+  it('opens with the smaller bank, and only under the rules', () => {
+    const pool = generateDraftPool(id(5), C);
+    const picks = officeDraft(pool, 'booker');
+    const plain = createDraftWorld(pool, picks, C, { moves: true });
+    const halls = createDraftWorld(pool, picks, C, { moves: true, halls: true });
+    expect(plain.promotion!.cash).toBe(toCents(C.STARTING_CASH));
+    expect(halls.promotion!.cash).toBe(toCents(HALL_OPENING_CASH));
+    expect(halls.halls).toEqual({ version: 1, perSeat: HALL_PER_SEAT, gateShare: HALL_GATE_SHARE });
+    expect(halls.promotion!.allowance).toEqual(plain.promotion!.allowance);
+  });
+});
+
+describe('the written scenarios\' bars under the hall rules (D198)', () => {
+  it('takes a scenario\'s hall bars only on a run with both the move and the hall rules', () => {
+    expect(barsOf(FIRST_CHAMPION, {}).defenseStars).toBe(3);
+    expect(barsOf(FIRST_CHAMPION, { moves: true }).defenseStars).toBe(3.25);
+    expect(barsOf(FIRST_CHAMPION, { moves: true, halls: true }).defenseStars).toBe(3);
+    expect(barsOf(THREE_SATURDAYS, { moves: true }).money).toBe(cents(200_000));
+    expect(barsOf(THREE_SATURDAYS, { moves: true, halls: true })).toMatchObject({ money: cents(450_000), townHouse: 2_200, starGain: 10 });
+    expect(barsOf(ROAD_TO_DECEMBER, { moves: true, halls: true })).toEqual(barsOf(ROAD_TO_DECEMBER, { moves: true }));
+  });
+
+  it('starts each written scenario under the hall rules only when asked, its own cash untouched', () => {
+    for (const start of [startFirstChampion, startThreeSaturdays]) {
+      const plain = start(id(7), C, { economy: { version: 1 }, moves: true }).world;
+      const halls = start(id(7), C, { economy: { version: 1 }, moves: true, halls: true }).world;
+      expect(plain.halls).toBeUndefined();
+      expect(halls.halls?.perSeat).toBe(HALL_PER_SEAT);
+      expect(halls.promotion!.cash).toBe(plain.promotion!.cash);
+    }
   });
 });

@@ -60,9 +60,11 @@ export const houseWords = (share: number): string => (share >= 1 ? 'sells out' :
 /**
  * The bars a run is judged on (I276): a run under the move rules (D196) takes its scenario's `withMoves` bars, set by
  * the scenario harnesses so a booker wins about as often as before them; a run started without them keeps the old bars.
+ * A run under the hall rules too (D198) then takes its `withHalls` bars, set the same way against the move rules' bars.
  */
-export function barsOf<T extends { readonly withMoves?: object }>(x: T, world: { readonly moves?: unknown }): T {
-  return world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
+export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown }): T {
+  const moved = world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
+  return world.moves && world.halls && x.withHalls ? ({ ...moved, ...x.withHalls } as T) : moved;
 }
 
 export interface ScenarioState {
@@ -333,6 +335,8 @@ export const FIRST_CHAMPION = {
   defenseStars: 3,
   /** The bar under the move rules (D196, I276): a feud ended on a known finish rates higher, so the defense needs 3.25★. */
   withMoves: { defenseStars: 3.25 },
+  /** The bar under the hall rules too (D198): the rent costs the office cash it needed to finish ahead, so the defense is back to 3★ (`sim champion --halls on|off`). */
+  withHalls: { defenseStars: 3 },
   /** The belt's name as the office proposes it. */
   name: 'Heavyweight Championship',
 } as const;
@@ -746,6 +750,11 @@ export const THREE_SATURDAYS = {
   starGain: 10,
   starHouse: 3_000,
   townHouse: 2_100,
+  /**
+   * The bars under the hall rules (D198, `sim saturdays --halls on|off`): with no share of the gate to the hall, a raised
+   * price keeps more of his dates' gates than of the line's, so the money ending asks $4,500; Millbrook's ending asks 2,200.
+   */
+  withHalls: { money: cents(450_000), townHouse: 2_200 },
 } as const;
 
 /**
@@ -867,7 +876,7 @@ export function visitorDates(world: World, id: string): VisitorDate[] {
  * first. Won when at least one is met; a fold is a loss.
  */
 export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
-  const x = THREE_SATURDAYS;
+  const x = barsOf(THREE_SATURDAYS, world);
   const folded = world.status === 'folded' || !world.promotion;
   const finished = folded || world.week >= scenario.endWeek;
   const name = (id: string) => world.wrestlers[id]?.ringName ?? world.wrestlers[id]?.name ?? id;

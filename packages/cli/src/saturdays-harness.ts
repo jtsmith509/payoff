@@ -145,7 +145,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
 /** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}) });
+  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}) });
 }
 
 /** The start with his dates taken away: he never works, and the four Saturdays are the office's. */
@@ -217,7 +217,7 @@ function quantile(xs: readonly number[], q: number): number {
 const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;
 const label = (r: Pick<SaturdaysRun, 'policy' | 'price'>) => `${r.policy}${r.price ? ` at $${(r.price / 100).toFixed(2)}` : ''}`;
 /** The bars the report tries: money over the line (cents), a local's gain, and the town's house. */
-export const MONEY_GRID = [0, 100_000, 150_000, 200_000, 250_000, 300_000] as const;
+export const MONEY_GRID = [0, 100_000, 150_000, 200_000, 250_000, 300_000, 350_000, 400_000, 450_000, 500_000] as const;
 export const GAIN_GRID = [5, 8, 10, 12, 15] as const;
 export const STAR_HOUSE_GRID = [2_600, 2_800, 3_000, 3_200] as const;
 export const HOUSE_GRID = [1_800, 2_000, 2_100, 2_200, 2_400] as const;

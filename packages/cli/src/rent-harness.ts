@@ -35,7 +35,8 @@ export function rentYear(seed: number, rate: HallRate | null, c: Constants, star
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   const pool = generateDraftPool(id, c);
   let w: World = withTvMarket(createDraftWorld(pool, officeDraft(pool, 'booker'), c, { ...NEW_GAME, ...(rate !== null ? { halls: rate } : {}) }));
-  if (startDollars !== undefined) w = Object.freeze({ ...w, promotion: Object.freeze({ ...w.promotion!, cash: cents(Math.round(startDollars * 100)) }) });
+  // The same bank for every rate unless asked (the draft under the hall rules opens with HALL_OPENING_CASH).
+  w = Object.freeze({ ...w, promotion: Object.freeze({ ...w.promotion!, cash: cents(Math.round((startDollars ?? c.STARTING_CASH) * 100)) }) });
   const start = w.promotion!.cash;
   let lowest: number = start, foldWeek: number | null = null, high: number = start, worstFall = 0, below = 0, prev: number = start;
   const nets: number[] = [];
