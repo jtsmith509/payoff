@@ -131,6 +131,12 @@ export interface World {
    */
   readonly moves?: MoveRules;
   /**
+   * The hall rules (D198, docs/RENT-PLAN.md): absent is the flat rent a show (`RENT_PER_SHOW`), which keeps every older
+   * world's hashes; version 1 sets each show's flat rent by its hall's seats, at `perSeat` dollars a seat, and the venue's share of the
+   * gate at `gateShare`.
+   */
+  readonly halls?: HallRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -150,6 +156,13 @@ export interface World {
 /** A world's economy version (D156). */
 export interface Economy {
   readonly version: 1;
+}
+
+/** The hall rules' version (D198): each hall's flat rent a show is `perSeat` dollars a seat, and it takes `gateShare` of the gate. */
+export interface HallRules {
+  readonly version: 1;
+  readonly perSeat: number;
+  readonly gateShare: number;
 }
 
 /** The style rules' version (D158). */

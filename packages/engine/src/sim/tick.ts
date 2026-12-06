@@ -6,7 +6,7 @@ import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { RAISE_CLEAR_WEEKS, renewalPolicy } from '../ai/owner';
-import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
+import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
 import { affinityMatchDelta, coopPrivate, heatValue, heatWeek, pairKey, affinityDrift, type PairWeek, type PairWeekMatch } from '../rel/relationships';
@@ -400,6 +400,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pool: Object.freeze(talentPool.map((e) => ownerEntry(e.id))),
     history: world.history,
     lastTentpole: promo0.lastTentpole,
+    // The hall rules (D198): the forecast nets each hall's own rent.
+    ...(world.halls ? { halls: world.halls } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
     ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),
@@ -499,7 +501,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (plan.fire && offenders.length) popularity = 5;
     else if (plan.makeItRight) {
       popularity = 5;
-      makeItRightCosts.push({ townId: town.id, day: null, cost: cents(makeItRightCost(rent(cents(0), c), travel(p.crew, promo0.staff.owner.grades.financialMgmt, c), production(promo0.dials.production, c))) });
+      makeItRightCosts.push({ townId: town.id, day: null, cost: cents(makeItRightCost(rent(cents(0), c, hallFee(world.halls, town.capacity)), travel(p.crew, promo0.staff.owner.grades.financialMgmt, c), production(promo0.dials.production, c))) });
     } else popularity = -8;
     townEvents.set(town.id, (townEvents.get(town.id) ?? 0) + popularity);
     const { verify: _v, ...shown } = plan;
@@ -1244,7 +1246,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     post('concessions', rev.concessions, night.day, town.id);
     const pool = payoffPool(rev.gate, payoffDial, c, promo0.staff.owner.grades.negotiation);
     for (const p of splitPayoffs(pool, recipients)) post('payoff', cents(-p.amount), night.day, town.id, p.id);
-    const rentC = rent(rev.gate, c);
+    const rentC = rent(rev.gate, c, hallFee(world.halls, town.capacity));
     const travelC = travel(recipients.length + 2, promo0.staff.owner.grades.financialMgmt, c);
     const prodC = production(promo0.dials.production, c);
     post('rent', cents(-rentC), night.day, town.id);

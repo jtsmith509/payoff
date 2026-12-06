@@ -35,6 +35,7 @@ import { runChampionHarness } from './champion-harness';
 import { runBeltHarness } from './belt-harness';
 import { runSaturdaysHarness } from './saturdays-harness';
 import { BIDS_POLICIES, runBidsHarness, type BidsPolicy } from './bids-harness';
+import { runRentHarness } from './rent-harness';
 import { runRoadHarness } from './road-harness';
 import { setHarnessMoves } from './rules';
 import { runTalentHarness } from './talent-harness';
@@ -176,6 +177,16 @@ function main(argv: readonly string[]): number | Promise<number> {
     const only = arg(rest, 'policies')?.split(',') as BidsPolicy[] | undefined;
     if (only?.some((p) => !BIDS_POLICIES.includes(p))) { console.error(`--policies takes ${BIDS_POLICIES.join(',')}`); return 2; }
     const { report } = runBidsHarness(seeds, c, arg(rest, 'out') ?? 'out/bids', only ?? BIDS_POLICIES);
+    console.log(report);
+    return 0;
+  }
+  if (cmd === 'rent') {
+    const rest = args_(argv);
+    const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-50');
+    // Each rate is dollars a seat and the venue's share of the gate, e.g. 0.4/0 or 0.25/0.1.
+    const rates = (arg(rest, 'rates') ?? '0.25/0.1,0.4/0,0.5/0').split(',').map((x) => { const [p, g] = x.split('/').map(Number); return { perSeat: p!, gateShare: g ?? 0.1 }; });
+    if (rates.some((r) => !(r.perSeat > 0) || !(r.gateShare >= 0 && r.gateShare < 1))) { console.error('--rates takes dollars a seat and a gate share, e.g. 0.4/0,0.25/0.1'); return 2; }
+    const { report } = runRentHarness(seeds, rates, c, arg(rest, 'out') ?? 'out/rent');
     console.log(report);
     return 0;
   }

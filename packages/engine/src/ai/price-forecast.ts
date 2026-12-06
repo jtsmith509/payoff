@@ -13,7 +13,7 @@ import type { Constants } from '@payoff/constants';
 import { clamp } from '../core/numeric';
 import { cents, type Cents } from '../core/money';
 import type { ShowRecord } from '../model/types';
-import { rent } from '../econ/settlement';
+import { hallFee, rent } from '../econ/settlement';
 import type { OwnerView } from './view';
 
 /** Week-to-week change in a town's crowd beyond the night's own noise: the card, the town's buzz (calibrated). */
@@ -90,7 +90,7 @@ export function priceForecast(view: OwnerView, price: Cents, c: Constants, sched
   const gateOf = (n: number) => n * price;
   const takeOf = (pick: (t: TownPriceForecast) => number) => sum((t) => {
     const gate = gateOf(pick(t));
-    return gate + Math.round(pick(t) * c.CONCESSION_PER_HEAD * 100) - Math.round(gate * payoffShare) - rent(cents(Math.round(gate)), c);
+    return gate + Math.round(pick(t) * c.CONCESSION_PER_HEAD * 100) - Math.round(gate * payoffShare) - rent(cents(Math.round(gate)), c, hallFee(view.halls, t.capacity));
   });
   return {
     price, towns, crowd,

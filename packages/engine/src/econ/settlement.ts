@@ -153,8 +153,20 @@ export const payoffSplitEntry = defineEntry<{ pool: Cents; recipients: PayoffRec
   ],
 });
 
-export function rent(gate: Cents, c: Constants): Cents {
-  return toCents(c.RENT_PER_SHOW + c.RENT_GATE_SHARE * (gate / 100));
+/** A hall's terms under the hall rules (D198): its flat fee a show in dollars, and the venue's share of the gate. */
+export interface HallTerms { readonly flat: number; readonly share: number }
+
+/**
+ * A show's rent: the hall's flat fee plus the venue's share of the gate. `hall` is the hall's own terms under the hall
+ * rules (D198, `hallFee`); without it every hall charges `RENT_PER_SHOW` and `RENT_GATE_SHARE`.
+ */
+export function rent(gate: Cents, c: Constants, hall?: HallTerms): Cents {
+  return toCents((hall?.flat ?? c.RENT_PER_SHOW) + (hall?.share ?? c.RENT_GATE_SHARE) * (gate / 100));
+}
+
+/** The hall rules (D198): a hall's terms by its seats; `undefined` (the flat `RENT_PER_SHOW` and `RENT_GATE_SHARE`) without them. */
+export function hallFee(halls: { readonly perSeat: number; readonly gateShare: number } | undefined, seats: number): HallTerms | undefined {
+  return halls ? { flat: Math.round(halls.perSeat * seats), share: halls.gateShare } : undefined;
 }
 
 export const rentEntry = defineEntry<{ gate: Cents }, Cents>({
