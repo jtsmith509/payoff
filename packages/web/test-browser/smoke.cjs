@@ -8005,6 +8005,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         letters: [...document.querySelectorAll('#bids .bid-letter')].map((e) => e.id), prio: document.querySelector('#office-priority')?.dataset.kind ?? null,
         radios: [...document.querySelectorAll('#bids-answer input')].map((e) => e.id), checked: document.querySelector('#bids-answer input:checked')?.id ?? null,
         house: document.querySelector('#bids-goal-house')?.textContent ?? '' }));
+      // The paper (step 4): the Office's letter opens the letter itself in the Inbox.
+      await page.click('#bid-challenger-read');
+      const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger b')?.textContent ?? '',
+        body: document.querySelector('#inbox-bids-offer-challenger .note')?.textContent ?? '', n: document.querySelectorAll('[id^="inbox-bids-offer-"]').length }));
+      await toWeek(page);
       await page.click('#bids-counter');
       const opts = await page.$$eval('#bids-counter-term option', (os) => os.map((o) => o.value));
       const slot = opts.find((v) => v.startsWith('network:')) ?? opts[0];
@@ -8022,6 +8027,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const w41 = await handWeek(page);
       await next(page);
       const prio42 = await page.evaluate(() => ({ kind: document.querySelector('#office-priority')?.dataset.kind ?? null, text: document.querySelector('#office-priority')?.textContent ?? '' }));
+      await page.click('#tab-inbox');
+      const mail42 = await page.$$eval('[id^="inbox-bids-"]', (es) => es.map((e) => e.id));
+      await toWeek(page);
       const s = await saved(page);
       check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
         && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && office.prio === 'bids'
@@ -8030,8 +8038,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
         && weeks.length > 0 && /Port Adair|never run/.test(mhelp) && /took the Meridian Broadcasting Company's offer/.test(w41.lines) && /booked a Saturday in Port Adair/.test(w41.lines)
         && (Number(weeks[0]) > 42 || (prio42.kind === 'bids-market' && /Port Adair/.test(prio42.text)))
-        && s.world.bids?.chosen?.offer === 'network' && s.world.bids?.market?.week === Number(weeks[0]) && errors.length === 0,
-        `Television Bids, run A: the entry, the letter, the Office's three letters; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday (${JSON.stringify({ entry, intro, office, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
+        && s.world.bids?.chosen?.offer === 'network' && s.world.bids?.market?.week === Number(weeks[0])
+        && read.focused === 'inbox-bids-offer-challenger' && /Keystone Television Network offers/.test(read.head) && /26 weeks at \$1,100 a week/.test(read.body) && read.n === 2
+        && ['inbox-bids-welcome-network', 'inbox-bids-regret-challenger', 'inbox-bids-local', 'inbox-bids-counter'].every((x) => mail42.includes(x)) && errors.length === 0,
+        `Television Bids, run A: the entry, the letter, the Office's three letters and the letters themselves in the Inbox; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday, and its welcome and the others' letters follow (${JSON.stringify({ entry, intro, office, read, mail42, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
       await ctx.close();
     }
     // Run B: the challenger's hour, its second bout, the Feuds panel, the Books, the finale.
@@ -8051,7 +8061,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await next(page);
       await page.click('#tab-feuds');
       const panel = await page.evaluate(() => ({ status: document.querySelector('#bids-status')?.textContent ?? '', classic: document.querySelector('#bids-classic')?.textContent ?? '',
-        given: document.querySelector('#bids-given, #bids-given-none')?.textContent ?? '', face: document.querySelector('#bids-face')?.textContent ?? '' }));
+        given: document.querySelector('#bids-given, #bids-given-none')?.textContent ?? '', face: document.querySelector('#bids-face')?.textContent ?? '',
+        listing: document.querySelector('#bids-listings-clip tr.ours')?.textContent ?? '', head: document.querySelector('#bids-listings-clip .sf-clip-head')?.textContent ?? '' }));
       await page.click('#tab-books');
       const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
       await toWeek(page);
@@ -8065,13 +8076,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       }
       await page.waitForSelector('#end-goals', { timeout: 120000 });
       const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', classic: document.querySelector('#end-classic')?.textContent ?? '',
-        money: document.querySelector('#end-money')?.textContent ?? '', deal: document.querySelector('#end-deal')?.textContent ?? '', goals: document.querySelectorAll('#end-goals .goal').length }));
+        money: document.querySelector('#end-money')?.textContent ?? '', deal: document.querySelector('#end-deal')?.textContent ?? '', goals: document.querySelectorAll('#end-goals .goal').length,
+        acct: [...document.querySelectorAll('#end-accountant tr')].map((r) => r.id), notes: document.querySelector('#acct-notes')?.textContent ?? '', net: document.querySelector('#acct-net td')?.textContent ?? '',
+        listing: document.querySelector('#end-listings tr.ours')?.textContent ?? '' }));
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
         && w41.desk && /^The Keystone Television Network tapes .*episode 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
+        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WKHC'
+        && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
+        && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books)
         && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$[\d,]+/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
-        `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the Feuds panel; the Books' deal line; the finale (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
+        `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the Feuds panel and its listings clipping; the Books' deal line; the finale with the accountant's report and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
       await ctx.close();
     }
   }

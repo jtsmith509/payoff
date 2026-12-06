@@ -4762,3 +4762,21 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
   - The face ending's detail reads "The Weasel, known in Millbrook, Fairview" (a text change in the judge; nothing it decides changes).
 - *Tests:* packages/web/test/bids.test.ts (7): the start at the letters with the Classic's line recorded; when the letters and the counter are open; the draft becomes an ask only where the bids allow (a counter alone, the market only on a deal that reaches it), and Change reopens it; the market weeks; each letter's reach and money and its weeks after the Classic; what the air gave away, as the engine counts it; the week's lines. packages/engine/test/bids.test.ts gains the hour's second bout in the broadcast decision (17). Browser check 132 plays two runs. In the first, a counter on the network goes out and its answer comes back; the network is taken at the deadline with Port Adair's Saturday, which the Office then lists. In the second, the challenger's hour is taken at the letters. The next week's desk offers the second bout, and the run continues through the Feuds panel and the Books' deal line to the finale.
 - *Next:* step 4, the paper (the listings clipping, the networks' letters, the accountant's report).
+
+**I281 (2026-12-06). The Television Bids, step 4: the paper (D197).**
+- *The letters* (`packages/web/src/bidspaper.ts`, pure): the office files the bids' letters in the Inbox, newest first, the way it files the station letters (I257).
+  - Each network's offer comes in the week of the letters. It gives the slot, the bouts, the stations by call sign and town (the network's ten stations beyond the territory as "ten more stations in cities where you have never run"), the first broadcast, the guaranteed weeks, the fee and production, the one point it will discuss, and the deadline's date.
+  - The answer to a counter comes the week after it, and only once it is answered. It agrees, or it declines with Channel 6's audience against the bar, both to two decimals.
+  - The week after the choice brings three letters: the chosen network's welcome (first broadcast, stations, guaranteed through a date, fee), the other's regrets ("We did not hear from you by …" when the deadline lapsed), and Channel 6's word, either taking its leave or glad to keep you.
+  - The Office's letter cards link to their letters ("Read the letter").
+- *The listings clipping* (`listingsClip`): the Courier's Saturday television column for the station that reaches home. It lists the evening's programmes (fictional, of the period, 6:00 to sign-off), with the show in its slot pushing out what it overlaps. Its line names the town, the two bouts or one, and the interview. It appears on the Feuds panel ("Saturday's listings in the Courier", folded) and at the finale with the Classic's date.
+- *The accountant's report* (`accountantReport`, at the finale beside the listings):
+  - Television's money from the letters through the Classic, deal by deal: Channel 6's fees and production until the switch, then the network's.
+  - The guaranteed weeks still to come after the Classic, and the total.
+  - Four notes: the Classic's gate against the line; what the air gave away; who became known away from home; and Port Adair's Saturday.
+- *Fixed on the way:* the listings' line reads "for the Keystone Television Network" (lower-case "the" mid-sentence); the giveaway note reads "vs."; the Office's counter line prints the bar to two decimals beside the score.
+- *Tests:* packages/web/test/bidspaper.test.ts (6) covers the offer letters, the counter letter only once answered, the choice letters' order and words, filing by week, the listings for the hour and the local half-hour, and the accountant's rows for a network and a local deal. Browser check 132 now also checks the following:
+  - Run A: reads the challenger's letter from the Office and finds the welcome, the regrets, Channel 6's leave and the counter's answer in week 42's Inbox.
+  - Run B: checks the listings line on the Feuds panel and its station.
+  - The finale: checks the report's rows, its total and its notes, and the listings at the finale.
+- *Next:* step 5, acceptance: one browser run per ending (money, a face, Port Adair).
