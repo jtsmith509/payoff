@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays, tick, visitorDates,
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, THREE_SATURDAYS, VISIT_BUZZ, judgeThreeSaturdays, startThreeSaturdays, tick, visitorDates,
   type SimEvent, type SimHooks, type VisitorAsk, type World,
 } from '../src';
 
@@ -33,6 +33,11 @@ describe('Three Saturdays (D192)', () => {
     expect(world.wrestlers[v]!.starPower).toBeGreaterThan(Math.max(...others));
     expect(world.wrestlers[v]!.attraction).toMatchObject({ from: 25, to: 27, dates: 3, deal: THREE_SATURDAYS.deal, counter: THREE_SATURDAYS.counter, manager: THREE_SATURDAYS.manager });
     expect(world.wrestlers[v]!.deal).toBeUndefined();
+    // The money ending's line: one full Harbor City house at the takeover's price, after the payoffs and the rent.
+    expect(scenario.without).toBeGreaterThan(0);
+    expect(scenario.without).toBeLessThan(world.towns[0]!.capacity * world.promotion!.ticketPrice);
+    expect(scenario.takeoverStarPower![scenario.prospect!]).toBe(world.wrestlers[scenario.prospect!]!.starPower);
+    expect(scenario.takeoverStarPower![v]).toBeUndefined();
   });
   it('is the same territory for the same seed', () => {
     expect(JSON.stringify(start(1).world)).toBe(JSON.stringify(world));
@@ -51,7 +56,11 @@ describe('Three Saturdays (D192)', () => {
     expect(verdict.goals.map((g) => g.id).sort()).toEqual(['money', 'star', 'town']);
     expect(verdict.won).toBe(verdict.goals.some((g) => g.met));
     const money = verdict.goals.find((g) => g.id === 'money')!;
-    expect(money.met).toBe(dates.reduce((s, d) => s + d.net, 0) >= THREE_SATURDAYS.money);
+    expect(money.met).toBe(dates.reduce((s, d) => s + d.net, 0) - 3 * scenario.without! >= THREE_SATURDAYS.money);
+    // The star ending's headliner faced him on one of his dates.
+    const star = verdict.goals.find((g) => g.id === 'star')!;
+    const faced = (r.world.wrestlers[v]!.attraction!.met ?? []).map((m) => r.world.wrestlers[m.id]!.ringName ?? r.world.wrestlers[m.id]!.name);
+    if (star.met) expect(faced.some((n) => star.detail.startsWith(`${n}:`))).toBe(true);
     expect(verdict.goals.find((g) => g.id === 'town')!.met).toBe(false);
   });
   it('a date and the final Saturday moved to Millbrook are judged for the town ending', () => {
@@ -63,5 +72,10 @@ describe('Three Saturdays (D192)', () => {
     const town = judgeThreeSaturdays(scenario, r.world, r.last).goals.find((g) => g.id === 'town')!;
     expect(town.met).toBe((show.payload.attendance as number) >= THREE_SATURDAYS.townHouse);
     expect(town.detail).toContain('Millbrook');
+  });
+  it('his date leaves its town talking: Millbrook\'s buzz after his date there', () => {
+    const at = (hooks?: SimHooks) => playOut(world, 27, hooks).world.towns[1]!.buzz;
+    const moved = at(asking({ 23: { id: v, towns: [{ week: 27, townIndex: 1 }] } }));
+    expect(moved - at()).toBeGreaterThan(VISIT_BUZZ * 0.5);
   });
 });

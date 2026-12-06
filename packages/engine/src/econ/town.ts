@@ -92,7 +92,7 @@ export const buzzEntry = defineEntry<BuzzInput, number>({
     'under the style rules (D158): Σ finish crowd costs × clamp(1 + SMART_FINISH_K × (smart_m − 50)/50, 0, 2), SMART_FINISH_K = 1',
     'finish crowd cost: clean 0 · dirty −FINISH_COST_DIRTY · DQ −FINISH_COST_DQ · no contest −FINISH_COST_NO_CONTEST × (1 − 0.4 × DamageControl/100)  (spec: 0.85, 0.05, 2.0; 0.015, 0.03, 0.10; dirty and DQ tuned to 0.003 and 0.006, O83)',
     'plug_value = PLUG_VALUE × (Credibility/100) × (sells / phases called) at that town\'s show  [override O45]',
-    'a town without a show this week only decays;  the event budget\'s build-week buzz is added before the clamp  [override O104]',
+    'a town without a show this week only decays;  the event budget\'s build-week buzz is added before the clamp  [override O104],  and so is a visiting star\'s date: VISIT_BUZZ (0.3) × that house\'s occupancy  [D192]',
   ].join('\n'),
   constants: ['BUZZ_RETENTION', 'BUZZ_STARS_WEIGHT', 'BUZZ_STARS_PIVOT', 'FINISH_COST_DIRTY', 'FINISH_COST_DQ', 'FINISH_COST_NO_CONTEST', 'PLUG_VALUE'],
   compute: (i: BuzzInput, c: Constants) => nextBuzz(i, c),

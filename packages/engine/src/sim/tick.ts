@@ -49,7 +49,7 @@ import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
-import { applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
+import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { presenceTable } from './presence';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
@@ -983,6 +983,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const townPromises = new Map<string, Array<ShowPromise & { kind: Card['kind'] }>>();
 
   const feePaid = new Set<string>();
+  // The buzz a visiting star's date leaves in its town this week (D192).
+  const visitBuzz = new Map<string, number>();
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
     if (!town) throw new Error(`tick: no town at loop position ${night.townIndex}`);
@@ -1176,6 +1178,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       // Once a date (D192): from the Saturday's settlement in a big-show week, else from his first night.
       if (!d || !wrestledTonight.has(id) || feePaid.has(id) || (cal.isBigShowWeek && night.card !== 'big')) continue;
       feePaid.add(id);
+      visitBuzz.set(town.id, (visitBuzz.get(town.id) ?? 0) + VISIT_BUZZ * (town.capacity > 0 ? attendance / town.capacity : 0));
       // A loss his manager agreed this week is paid with his terms (D192).
       const agreed = w(id).attraction?.lossAgreed;
       const fee = attractionFee(d, rev.gate) + (agreed?.week === cal.week ? agreed.fee : 0);
@@ -1385,7 +1388,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const tw: TownShowWeek | null = show ?? null;
     // A build week's event promotion adds buzz in the tentpole town (Town A), worth what the town believes [override O103].
     const promoBuzz = eventBudget && isBuildWeek(cal, c) && t.id === world.towns[0]!.id ? buildBuzz(promotionPlan(eventBudget.promotion / 100, c).weekly, t.reputation, c) : 0;
-    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz, ...(world.style && t.smart !== undefined ? { smart: t.smart } : {}) }, c);
+    const buzz = nextBuzz({ buzz: t.buzz, show: tw, credibility: promo0.staff.announcer.grades.credibility, damageControl: promo0.staff.announcer.grades.damageControl, promotionBuzz: promoBuzz + (visitBuzz.get(t.id) ?? 0), ...(world.style && t.smart !== undefined ? { smart: t.smart } : {}) }, c);
     const popularity = nextPopularity(t.popularity, buzz, townEvents.get(t.id) ?? 0, rng.town.normal(), c); // events: make it right +5, declined −8 (§4.13)
     const reputation = nextReputation(t.reputation, townPromises.get(t.id) ?? [], c);
     townSummaries.push({ townId: t.id, buzzBefore: t.buzz, buzzAfter: buzz, popularityBefore: t.popularity, popularityAfter: popularity, reputationBefore: t.reputation, reputationAfter: reputation, promises: (townPromises.get(t.id) ?? []).map((p) => ({ kind: p.kind, spend: p.spend, advertisedAppeal: p.advertisedAppeal, delivered: p.delivered, gap: promiseGap(p, c), cancelled: p.cancelled ?? false })) });

@@ -73,6 +73,13 @@ export interface AgreedLoss { readonly week: number; readonly fee: Cents }
  */
 export const ATTRACTION_APPEAL = 0.125;
 
+/**
+ * A visiting star's date leaves the town talking (D192, `sim saturdays`): buzz of VISIT_BUZZ × the house's occupancy,
+ * added to the town's week like the event budget's build-week buzz, and fading with it (BUZZ_RETENTION a week). Only a
+ * visitor with terms (a deal); the touring giant leaves nothing behind.
+ */
+export const VISIT_BUZZ = 0.3;
+
 /** Dates left in the window from `week` on (null: no limit). */
 export function attractionDatesLeft(a: Attraction, week: number): number | null {
   if (a.dates === undefined) return null;

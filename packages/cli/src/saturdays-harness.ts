@@ -1,0 +1,283 @@
+/**
+ * `sim saturdays` (D192, docs/THREE-SATURDAYS-PLAN.md step 2): Three Saturdays' terms, lift and bars. Each seed starts
+ * the scenario as the page does (economy 1) once, then plays weeks 23–28 under each policy:
+ *
+ * - `none`: the baseline: his dates taken away (he never works), the same four Saturdays booked by the office.
+ * - `office`: every proposal as made, at the office's price.
+ * - `cash`: the office's cards, his three Saturdays at $2.50, $3.00 or $3.50.
+ * - `local`: the prospect against him on top of each date (he wins dirty, then the prospect wins by DQ twice), then the
+ *   prospect on top of the final Saturday against the best man left, winning clean.
+ * - `local-loss`: the same, asking his manager at the last date to put the prospect over; agreed, the prospect wins clean.
+ * - `town1` … `town3`: the office's cards, his first, second or third date in Millbrook, and the final Saturday there.
+ *
+ *   pnpm sim saturdays --seeds 1-25 [--out out/saturdays]
+ *
+ * Writes saturdays.csv (a row per run) and saturdays-report.md: what his dates netted after his cut against the
+ * baseline's Saturdays, the demand he brought, the final Saturday's headliner and house, the manager's answers, and the
+ * share of runs meeting each ending over a grid of bars.
+ */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { constantsHash, type Constants } from '@payoff/constants';
+import {
+  ENGINE_VERSION, RULESET_VERSION, THREE_SATURDAYS, cents, judgeThreeSaturdays, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
+  type Card, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
+} from '@payoff/engine';
+import { bookTop } from './belt-harness';
+import { CsvWriter, ensureDir } from './outputs';
+
+export type SaturdaysPolicy = 'none' | 'office' | 'cash' | 'cash-counter' | 'local' | 'local-loss' | 'town0' | 'town1' | 'town2' | 'town3';
+export const SATURDAYS_POLICIES: readonly SaturdaysPolicy[] = ['none', 'office', 'cash', 'cash-counter', 'local', 'local-loss', 'town0', 'town1', 'town2', 'town3'];
+/** The cash-in prices for his Saturdays, in cents. */
+export const CASH_PRICES: readonly number[] = [250, 300, 350, 400];
+const priced = (p: SaturdaysPolicy) => p === 'cash' || p === 'cash-counter';
+
+export interface SaturdaysRun {
+  seed: number; policy: SaturdaysPolicy; price: number;
+  folded: boolean;
+  /**
+   * His dates: their net after his cut, his fee, the shipped line (three full Harbor City houses at the takeover's
+   * price, without him), the margin over it, and the baseline's same Saturdays as actually played without him.
+   */
+  net: number; fee: number; without: number; margin: number; baseline: number; dates: number;
+  /** The dates' demand over capacity, mean, in Harbor City and in Millbrook (0: none there). */
+  demandHC: number; demandMB: number;
+  /** The final Saturday: its town, house and capacity. */
+  finalTown: string; finalHouse: number; finalCapacity: number;
+  /** The main event's local with the largest gain (whether or not he faced him): Star Power now, its gain, and whether the prospect. */
+  headlinerSp: number; headlinerGain: number; headlinerIsProspect: boolean;
+  /** The judged headliner: the same among the main event's locals who faced him on his dates (−1000: none did), and whether the prospect. */
+  metGain: number; metIsProspect: boolean;
+  /** The prospect's Star Power at the start and the end. */
+  pro0: number; pro: number;
+  /** The prospect's first meeting with him: its house and the critic's stars (0: never met). */
+  firstHouse: number; firstStars: number;
+  /** The manager's answer to a loss asked for: '' (not asked), 'agreed', or his reason. */
+  manager: string;
+  refusals: number; fallbacks: number;
+  /** The shipped verdict: each ending met, and won. */
+  money: boolean; star: boolean; town: boolean; won: boolean;
+}
+
+interface Ctx { c: Constants; policy: SaturdaysPolicy; price: number; price0: number; v: string; pro: string; tally: { fallbacks: number }; holder: () => string | null }
+
+/** Titles only where they still hold: the champion in it and the visitor out of it. */
+function cleanTitles(matches: readonly MatchBooking[], holder: string | null, v: string): MatchBooking[] {
+  return matches.map((m) => {
+    if (!m.title || (holder && m.wrestlers.includes(holder) && !m.wrestlers.includes(v))) return m;
+    const { title: _t, ...rest } = m;
+    return rest as MatchBooking;
+  });
+}
+
+function withMatches(card: Card, matches: MatchBooking[]): Card {
+  const on = new Set(matches.flatMap((m) => m.wrestlers));
+  const segments = card.segments?.filter((g) => on.has(g.wrestlerId) && (g.targetId === undefined || on.has(g.targetId)));
+  return { ...card, matches, ...(card.segments ? { segments } : {}) };
+}
+
+/** The best man on the card for the prospect's final main event: not the prospect, by Star Power. */
+function finalOpponent(world: World, matches: readonly MatchBooking[], pro: string): string | null {
+  const on = [...new Set(matches.flatMap((m) => m.wrestlers))].filter((id) => id !== pro);
+  return on.sort((a, b) => (world.wrestlers[b]?.starPower ?? 0) - (world.wrestlers[a]?.starPower ?? 0) || (a < b ? -1 : 1))[0] ?? null;
+}
+
+function editCards(answers: WeekAnswers, world: World, wk: number, x: Ctx, lossAgreed: boolean): WeekAnswers {
+  const cards = answers.cards;
+  if (!cards?.big || (x.policy !== 'local' && x.policy !== 'local-loss')) return answers;
+  const dates = THREE_SATURDAYS.dates;
+  let ms: MatchBooking[];
+  if (dates.includes(wk)) {
+    const k = dates.indexOf(wk);
+    const [winner, finish]: [string, MatchBooking['finish']] = k === 0 ? [x.v, 'dirty'] : k === dates.length - 1 && lossAgreed ? [x.pro, 'clean'] : [x.pro, 'dq'];
+    ms = bookTop(cards.big.matches, x.pro, x.v, winner, finish);
+  } else if (wk === THREE_SATURDAYS.endWeek) {
+    const opp = finalOpponent(world, cards.big.matches, x.pro);
+    if (!opp) return answers;
+    ms = bookTop(cards.big.matches, x.pro, opp, x.pro, 'clean');
+  } else return answers;
+  return { ...answers, cards: { ...cards, big: withMatches(cards.big, cleanTitles(ms, x.holder(), x.v)) } };
+}
+
+/** The owner's word for the week: the dates' towns at the takeover, the loss at the last date. */
+function visitorAsk(wk: number, x: Ctx): VisitorAsk | null {
+  const t = /^town(\d)$/.exec(x.policy);
+  if (t && wk === THREE_SATURDAYS.startWeek) {
+    const k = Number(t[1]), final = { week: THREE_SATURDAYS.endWeek, townIndex: THREE_SATURDAYS.townIndex };
+    return { id: x.v, towns: k ? [{ week: THREE_SATURDAYS.dates[k - 1]!, townIndex: THREE_SATURDAYS.townIndex }, final] : [final] };
+  }
+  if (x.policy === 'cash-counter' && wk === THREE_SATURDAYS.startWeek) return { id: x.v, counter: true };
+  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1)) return { id: x.v, loss: { local: x.pro } };
+  return null;
+}
+
+function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEvent[] } {
+  const wk = world.week + 1;
+  let answers: WeekAnswers = {};
+  let fellBack = false;
+  for (let guard = 0; guard < 60; guard++) {
+    const step = stepWeek(world, x.c, answers);
+    if (step.kind === 'done') return { world: step.result.world, events: step.result.events };
+    if (step.kind === 'invalid' && answers.cards && !fellBack) {
+      fellBack = true; x.tally.fallbacks++;
+      answers = { ...answers, cards: undefined };
+      continue;
+    }
+    if (step.kind !== 'decision') throw new Error(`week ${wk}: ${step.message}`);
+    let next = takeProposal(answers, step.decision);
+    if (step.decision.kind === 'owner' && next.owner) {
+      const ask = visitorAsk(wk, x);
+      // Cashing in raises the price on his dates only; the Saturday after he leaves goes back to the takeover's.
+      const price = !x.price ? null : THREE_SATURDAYS.dates.includes(wk) ? x.price : wk === THREE_SATURDAYS.endWeek ? x.price0 : null;
+      if (ask || price) next = { ...next, owner: { ...next.owner, ...(ask ? { visitor: ask } : {}), ...(price ? { ticketPrice: cents(price) } : {}) } };
+    }
+    if (step.decision.kind === 'cards' && !fellBack) {
+      // The manager's answer is this week's: the booker's view carries it, the world before the tick doesn't yet.
+      const agreed = step.decision.view.roster.find((r) => r.id === x.v)?.attraction?.lossAgreed === true;
+      next = editCards(next, world, wk, x, agreed);
+    }
+    answers = next;
+  }
+  throw new Error('too many decisions');
+}
+
+/** The scenario's start for a seed, once. */
+export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
+  const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
+  return startThreeSaturdays(identity, c, { economy: { version: 1 } });
+}
+
+/** The start with his dates taken away: he never works, and the four Saturdays are the office's. */
+function withoutHim(world: World, v: string): World {
+  const w = world.wrestlers[v]!;
+  return Object.freeze({ ...world, wrestlers: Object.freeze({ ...world.wrestlers, [v]: Object.freeze({ ...w, attraction: Object.freeze({ ...w.attraction!, dates: 0 }) }) }) });
+}
+
+/** The Saturdays' net in weeks `weeks` from the books, before any fee. */
+function saturdaysNet(world: World, weeks: readonly number[]): number {
+  return weeks.reduce((s, week) => {
+    const sh = world.history.find((h) => h.week === week)?.shows.find((x) => x.kind !== 'loop');
+    return s + (sh ? sh.gate + sh.concessions - sh.payoffPool - sh.rent : 0);
+  }, 0);
+}
+
+export function runSaturdays(seed: number, c: Constants, policy: SaturdaysPolicy, price: number, start: { world: World; scenario: ScenarioState }, baseline: number): SaturdaysRun {
+  const { scenario } = start;
+  const v = scenario.visitor!, pro = scenario.prospect!;
+  let w = policy === 'none' ? withoutHim(start.world, v) : start.world;
+  const x: Ctx = { c, policy, price, price0: start.world.promotion!.ticketPrice, v, pro, tally: { fallbacks: 0 }, holder: () => w.promotion?.title?.holder ?? null };
+  let last: readonly SimEvent[] = [], refusals = 0, manager = '';
+  const demand = { hc: [] as number[], mb: [] as number[] };
+  const mb = start.world.towns[THREE_SATURDAYS.townIndex]!.id;
+  while (w.week < scenario.endWeek && w.status === 'running') {
+    const r = playWeek(w, x);
+    w = r.world; last = r.events;
+    refusals += last.filter((e) => e.type === 'refusal').length;
+    const ans = last.find((e) => e.type === 'visitor' && e.payload.local !== undefined);
+    if (ans) manager = ans.payload.agreed ? 'agreed' : String(ans.payload.reason);
+    if (THREE_SATURDAYS.dates.includes(w.week)) {
+      const sh = last.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+      if (sh) (sh.payload.townId === mb ? demand.mb : demand.hc).push((sh.payload.demand as number) / (sh.payload.capacity as number));
+    }
+  }
+  const verdict = judgeThreeSaturdays(scenario, w, last);
+  const dates = visitorDates(w, v);
+  const show = last.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+  const main = show ? last.filter((e) => e.type === 'match_result' && e.payload.cardId === show.payload.cardId).sort((a, b) => (b.payload.index as number) - (a.payload.index as number))[0] : undefined;
+  const gain = (id: string) => (w.wrestlers[id]?.starPower ?? 0) - (scenario.takeoverStarPower?.[id] ?? w.wrestlers[id]?.starPower ?? 0);
+  const headliner = main ? [...main.participants].filter((id) => id !== v).sort((a, b) => gain(b) - gain(a) || (a < b ? -1 : 1))[0] : undefined;
+  const first = w.wrestlers[v]?.attraction?.met?.find((m) => m.id === pro);
+  const metIds = new Set((w.wrestlers[v]?.attraction?.met ?? []).map((m) => m.id));
+  const metHead = main ? [...main.participants].filter((id) => id !== v && metIds.has(id)).sort((a, b) => gain(b) - gain(a) || (a < b ? -1 : 1))[0] : undefined;
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const met = (id: string) => verdict.goals.find((g) => g.id === id)?.met ?? false;
+  const net = policy === 'none' ? saturdaysNet(w, THREE_SATURDAYS.dates) : dates.reduce((s, d) => s + d.net, 0);
+  const without = (scenario.without ?? 0) * THREE_SATURDAYS.dates.length;
+  return {
+    seed, policy, price, folded: w.status === 'folded' || !w.promotion,
+    net, fee: dates.reduce((s, d) => s + d.fee, 0), without, margin: net - without, baseline, dates: dates.length,
+    demandHC: mean(demand.hc), demandMB: mean(demand.mb),
+    finalTown: w.towns.find((t) => t.id === show?.payload.townId)?.name ?? '', finalHouse: (show?.payload.attendance as number | undefined) ?? 0, finalCapacity: (show?.payload.capacity as number | undefined) ?? 0,
+    headlinerSp: headliner ? w.wrestlers[headliner]?.starPower ?? 0 : 0, headlinerGain: headliner ? gain(headliner) : 0, headlinerIsProspect: headliner === pro,
+    metGain: metHead ? gain(metHead) : -1000, metIsProspect: metHead === pro,
+    pro0: start.world.wrestlers[pro]!.starPower, pro: w.wrestlers[pro]?.starPower ?? 0,
+    firstHouse: first?.house ?? 0, firstStars: first?.stars ?? 0,
+    manager, refusals, fallbacks: x.tally.fallbacks,
+    money: met('money'), star: met('star'), town: met('town'), won: verdict.won,
+  };
+}
+
+const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : '—');
+function quantile(xs: readonly number[], q: number): number {
+  if (!xs.length) return NaN;
+  const s = [...xs].sort((a, b) => a - b), i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  return s[lo]! + (s[hi]! - s[lo]!) * (i - lo);
+}
+const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;
+const label = (r: Pick<SaturdaysRun, 'policy' | 'price'>) => `${r.policy}${r.price ? ` at $${(r.price / 100).toFixed(2)}` : ''}`;
+/** The bars the report tries: money over the line (cents), a local's gain, and the town's house. */
+export const MONEY_GRID = [0, 100_000, 150_000, 200_000, 250_000, 300_000] as const;
+export const GAIN_GRID = [5, 8, 10, 12, 15] as const;
+export const STAR_HOUSE_GRID = [2_600, 2_800, 3_000, 3_200] as const;
+export const HOUSE_GRID = [1_800, 2_000, 2_200, 2_400] as const;
+const GROUPS: readonly { policy: SaturdaysPolicy; price: number }[] = SATURDAYS_POLICIES.flatMap((p): { policy: SaturdaysPolicy; price: number }[] => (priced(p) ? CASH_PRICES.map((price) => ({ policy: p, price })) : [{ policy: p, price: 0 }]));
+
+export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: readonly number[], c: Constants): string {
+  const x = THREE_SATURDAYS;
+  const n = (v: number) => Math.round(v).toLocaleString('en-US');
+  const out: string[] = [];
+  out.push('# Three Saturdays — terms, lift and bars', '');
+  out.push(`Engine ${ENGINE_VERSION}, ruleset ${RULESET_VERSION}, constants \`${constantsHash(c)}\`. ${seeds.length} territories (seeds ${seeds[0]}–${seeds.at(-1)}), economy 1; weeks ${x.startWeek}–${x.endWeek}, his dates in weeks ${x.dates.join(', ')}, judged on the final Saturday (week ${x.endWeek}). His terms: ${money(x.deal.guarantee)} plus ${Math.round(x.deal.share * 100)}% of each gate over ${money(x.deal.over)}; the counter ${money(x.counter.guarantee)} plus ${Math.round(x.counter.share * 100)}%. His lift ${x.appeal} (the touring giant's 0.125). His manager puts a local over at the last date for ${money(x.manager.fee)} after a first meeting of ${x.manager.stars}★ before ${n(x.manager.house)}. The shipped bars: money ${money(x.money)} over three full houses at the takeover's price without him; a local in the final main event ${x.starGain} Star Power up on the takeover, before ${n(x.starHouse)}; Millbrook's final house ${n(x.townHouse)}.`, '');
+  out.push('`none` takes his dates away (the baseline: the same Saturdays as the office books them without him). The **line** is what the money ending measures against: three full Harbor City houses at the takeover\'s price.', '');
+  out.push('## By policy', '', '| Policy | His dates net p25 / median / p75 | Over the line, median | Below the line | Baseline − line, median | His fee median | Demand ÷ capacity: Harbor City / Millbrook | Final house median (town) | Judged headliner (faced him): found, gain median, prospect | Prospect SP start → end | Manager | Refusals | Fallbacks | Money / star / town / won (shipped) |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const g of GROUPS) {
+    const rs = runs.filter((r) => r.policy === g.policy && r.price === g.price);
+    if (!rs.length) continue;
+    const med = (f: (r: SaturdaysRun) => number) => quantile(rs.map(f), 0.5);
+    const towns = [...new Set(rs.map((r) => r.finalTown))].join(', ');
+    const answers = [...new Set(rs.map((r) => r.manager).filter(Boolean))].map((a) => `${a} ${rs.filter((r) => r.manager === a).length}`).join(', ') || '—';
+    const hc = rs.filter((r) => r.demandHC > 0), mbr = rs.filter((r) => r.demandMB > 0);
+    out.push(`| ${label(g)} | ${[0.25, 0.5, 0.75].map((q) => money(quantile(rs.map((r) => r.net), q))).join(' / ')} | ${money(med((r) => r.margin))} | ${pct(rs.filter((r) => r.margin < 0).length, rs.length)} | ${money(med((r) => r.baseline - r.without))} | ${money(med((r) => r.fee))} | ${hc.length ? quantile(hc.map((r) => r.demandHC), 0.5).toFixed(2) : '—'} / ${mbr.length ? quantile(mbr.map((r) => r.demandMB), 0.5).toFixed(2) : '—'} | ${n(med((r) => r.finalHouse))} (${towns}) | ${(() => { const f = rs.filter((r) => r.metGain > -1000); return `${f.length}/${rs.length}, ${f.length ? quantile(f.map((r) => r.metGain), 0.5).toFixed(1) : '—'}, ${pct(rs.filter((r) => r.metIsProspect).length, rs.length)}`; })()} | ${n(med((r) => r.pro0))} → ${n(med((r) => r.pro))} | ${answers} | ${rs.reduce((s, r) => s + r.refusals, 0)} | ${rs.reduce((s, r) => s + r.fallbacks, 0)} | ${pct(rs.filter((r) => r.money).length, rs.length)} / ${pct(rs.filter((r) => r.star).length, rs.length)} / ${pct(rs.filter((r) => r.town).length, rs.length)} / ${pct(rs.filter((r) => r.won).length, rs.length)} |`);
+  }
+  const by = (p: SaturdaysPolicy) => runs.filter((r) => r.policy === p);
+  out.push('', '## Each ending over its bars', '', '*Money:* his dates net at least the column over the line.', '', `| Policy | ${MONEY_GRID.map(money).join(' | ')} |`, `|---|${MONEY_GRID.map(() => '---').join('|')}|`);
+  for (const g of GROUPS.filter((q) => q.policy !== 'none')) {
+    const rs = runs.filter((r) => r.policy === g.policy && r.price === g.price);
+    out.push(`| ${label(g)} | ${MONEY_GRID.map((m) => pct(rs.filter((r) => !r.folded && r.dates > 0 && r.margin >= m).length, rs.length)).join(' | ')} |`);
+  }
+  out.push('', `*A local star:* the judged headliner (a local in the main event who faced him on his dates) up the row's Star Power on the takeover, before the column's house.`, '');
+  for (const p of ['office', 'local', 'local-loss'] as const) {
+    const rs = by(p);
+    out.push(`**${p}**`, '', `| Gain | ${STAR_HOUSE_GRID.map(n).join(' | ')} |`, `|---|${STAR_HOUSE_GRID.map(() => '---').join('|')}|`);
+    for (const gn of GAIN_GRID) out.push(`| +${gn} | ${STAR_HOUSE_GRID.map((h) => pct(rs.filter((r) => !r.folded && r.metGain >= gn && r.finalHouse >= h).length, rs.length)).join(' | ')} |`);
+    out.push('');
+  }
+  out.push('*A town:* the final Saturday in Millbrook at or above the column (`town0` has none of his dates there: the town ending needs one).', '', `| Policy | ${HOUSE_GRID.map(n).join(' | ')} |`, `|---|${HOUSE_GRID.map(() => '---').join('|')}|`);
+  for (const p of ['town0', 'town1', 'town2', 'town3'] as const) {
+    const rs = by(p);
+    out.push(`| ${p} | ${HOUSE_GRID.map((h) => pct(rs.filter((r) => !r.folded && r.finalTown === 'Millbrook' && r.finalHouse >= h).length, rs.length)).join(' | ')} |`);
+  }
+  return out.join('\n');
+}
+
+export function runSaturdaysHarness(seeds: readonly number[], c: Constants, outDir: string): { runs: SaturdaysRun[]; report: string } {
+  ensureDir(outDir);
+  const runs: SaturdaysRun[] = [];
+  const cols: (keyof SaturdaysRun)[] = ['seed', 'policy', 'price', 'folded', 'net', 'fee', 'without', 'margin', 'baseline', 'dates', 'demandHC', 'demandMB', 'finalTown', 'finalHouse', 'finalCapacity', 'headlinerSp', 'headlinerGain', 'headlinerIsProspect', 'metGain', 'metIsProspect', 'pro0', 'pro', 'firstHouse', 'firstStars', 'manager', 'refusals', 'fallbacks', 'money', 'star', 'town', 'won'];
+  const csv = new CsvWriter(outDir, 'saturdays.csv', cols, `three saturdays harness: one row per run; engine ${ENGINE_VERSION}`);
+  for (const seed of seeds) {
+    const start = saturdaysStart(seed, c);
+    const none = runSaturdays(seed, c, 'none', 0, start, 0);
+    const baseline = none.net;
+    const rows = [{ ...none, baseline }];
+    for (const g of GROUPS) if (g.policy !== 'none') rows.push(runSaturdays(seed, c, g.policy, g.price, start, baseline));
+    for (const r of rows) {
+      runs.push(r);
+      csv.row({ ...r, demandHC: r.demandHC.toFixed(3), demandMB: r.demandMB.toFixed(3), headlinerSp: r.headlinerSp.toFixed(1), headlinerGain: r.headlinerGain.toFixed(1), metGain: r.metGain.toFixed(1), firstStars: r.firstStars.toFixed(2), pro0: r.pro0.toFixed(1), pro: r.pro.toFixed(1) });
+    }
+  }
+  csv.close();
+  const report = renderSaturdaysReport(runs, seeds, c);
+  writeFileSync(join(outDir, 'saturdays-report.md'), report);
+  return { runs, report };
+}
