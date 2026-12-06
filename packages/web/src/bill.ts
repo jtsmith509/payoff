@@ -38,6 +38,8 @@ export interface BillBout {
   attraction?: true;
   /** The feud's premise as the poster sells it (D178): "Can anyone cut the Giant down to size?" */
   premise?: string;
+  /** Each man's signature move the town knew going in (D196), by wrestler ID, for the program to name. */
+  moves?: Record<string, string>;
 }
 /** A Saturday's bill as the promotion put it out. */
 export interface ShowBill {
@@ -74,6 +76,8 @@ export interface BillSource {
   attraction: (id: string) => boolean;
   /** The tagline of the feud's premise, if the pair is sold on one (D178). */
   premise?: (a: string, b: string) => string | undefined;
+  /** The signature move the town knows him for going in, if any (D196). */
+  move?: (id: string) => string | undefined;
 }
 /**
  * The bill for a card: its bouts from the main event down (the card runs opener first), each with the names as billed
@@ -86,11 +90,12 @@ export function billOf(matches: readonly Pick<MatchBooking, 'id' | 'wrestlers' |
     price: src.price, promotion: src.promotion, short: src.short, ...(src.event ? { event: src.event } : {}), ...(src.slogan ? { slogan: src.slogan } : {}), advertised,
     bouts: matches.slice().reverse().map((m) => {
       const title = src.title(m as MatchBooking), premise = src.premise?.(m.wrestlers[0], m.wrestlers[1]);
+      const moves = Object.fromEntries(m.wrestlers.flatMap((id) => ((x) => (x ? [[id, x] as const] : []))(src.move?.(id))));
       return {
         id: m.id, a: src.name(m.wrestlers[0]), b: src.name(m.wrestlers[1]), ids: [m.wrestlers[0], m.wrestlers[1]],
         ...(title ? { title } : {}), ...(m.stip ? { stip: STIPULATION_RULES[m.stip].billing } : {}),
         ...(m.wrestlers.some((x) => src.attraction(x)) ? { attraction: true as const } : {}),
-        ...(premise ? { premise } : {}),
+        ...(premise ? { premise } : {}), ...(Object.keys(moves).length ? { moves } : {}),
       };
     }),
   };
@@ -141,7 +146,8 @@ export function validShowBill(x: unknown): x is ShowBill {
   if (x.event !== undefined && !isStr(x.event)) return false;
   if (x.slogan !== undefined && !isStr(x.slogan)) return false;
   return Array.isArray(x.bouts) && x.bouts.every((b) => isObj(b) && isStr(b.id) && isStr(b.a) && isStr(b.b) && Array.isArray(b.ids) && b.ids.length === 2 && b.ids.every(isStr)
-    && (b.title === undefined || isStr(b.title)) && (b.stip === undefined || isStr(b.stip)) && (b.attraction === undefined || b.attraction === true) && (b.premise === undefined || isStr(b.premise)));
+    && (b.title === undefined || isStr(b.title)) && (b.stip === undefined || isStr(b.stip)) && (b.attraction === undefined || b.attraction === true) && (b.premise === undefined || isStr(b.premise))
+    && (b.moves === undefined || (typeof b.moves === 'object' && b.moves !== null && Object.values(b.moves).every(isStr))));
 }
 
 /** Admission as the bill prints it: "$1.50", "75¢". */

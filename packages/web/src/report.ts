@@ -10,7 +10,7 @@ import { visitorDateLine, visitorEventLine } from './saturdays';
 import { moveChangeLine, moveTownLine } from './moves';
 import { weekSpan } from './civil';
 
-export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true }
+export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true; /** The winner took the deciding fall with his signature move, this one (D196). */ fall?: string }
 export interface NightLine { day: string; town: string; /** The town's ID (D162; absent in older saves), beside its name as it was that night. */ townId?: string; kind: string; attendance: number; capacity: number; gate: number; matches: MatchLine[] }
 export interface WeekReport {
   week: number; label: string; nights: NightLine[]; cancelled: string[]; cashBefore: number; cashAfter: number;
@@ -136,6 +136,7 @@ export function matchLine(w: World, e: SimEvent, seed: number, before?: World): 
     ...(a && b ? { ids: [a, b] as [string, string] } : {}),
     ...ranLong(w, a, b, Number(p.minutes)),
     ...(upsetIn(before, p.winnerId, p.winnerId === a ? b : a) ? { upset: true as const } : {}),
+    ...((f) => (f ? { fall: f.move } : {}))((p.moves as Array<{ move: string; deciding: boolean }> | undefined)?.find((x) => x.deciding)),
   };
 }
 /** Whether `winner` came in the smaller name than `loser` by public Star Power (D182). */

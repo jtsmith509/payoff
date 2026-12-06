@@ -449,7 +449,8 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Order:** engine, harness (`sim moves`), page, paper, acceptance; after Three Saturdays.
 - *Engine built (I271, 0.49.0):* the move rules, Stan's two suggestions by style, reliability and each town's recognition, the hit and its lift, the booker's routine, the owner's switch and calls, the blowoff payoff.
 - *Harness run (I272, docs/MOVES-REPORT.md):* the lift set to ×1.08 at full recognition (+0.056★ a matched bout with a hit); a prospect's move reliable in about two months and known in his first town in a spring; no move dominates.
-- *Page built (I273):* the rules on in a new sandbox run; the talent file's move, grades, record and switch; the Office's switch line; the feature bout's optional fourth step (Stan's call, Try it, Save it); the road line in the week's results. Next: the paper.
+- *Page built (I273):* the rules on in a new sandbox run; the talent file's move, grades, record and switch; the Office's switch line; the feature bout's optional fourth step (Stan's call, Try it, Save it); the road line in the week's results.
+- *Paper built (I274):* the Courier's how-he-won line; the program's "Famed here for his ..." once the town knows it; the "Master of the ..." picture card after a blowoff won with the move. Next: the acceptance check.
 
 ## 63. Picture cards (raised 2026-12-06, D194)
 - **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).

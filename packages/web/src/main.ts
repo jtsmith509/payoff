@@ -25,7 +25,7 @@ import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
-import { callWords, bookerCall, finishIn, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, townRead, type MoveChoice } from './moves';
+import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
@@ -33,7 +33,7 @@ import type { Weekday } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, tasteOf, type StyleWords } from './styles';
-import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
+import { cardFrontSvg, championCard, guestCard, masterCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -1797,7 +1797,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
     g.bills = [...(g.bills ?? []).filter((b) => b.week !== rep.week), billOf(big.matches, billSource(rep.week, big.kind === 'tentpole' ? 'tentpole' : 'big', price,
       // The premise the pair was sold on: its program's going into the week, or the one it opened on this week.
       g.world.premises ? (a, b) => premiseOf(g.world.relationships.find((r) => r.key === pairKeyOf(a, b))) ?? premiseOpened(result.events, a, b) : undefined))];
-    issueCards(g, result, rep.week);
+    issueCards(g, result, rep);
   }
   // The week's checks from its ledger (D179 slice 1), numbered on from the last.
   g.pay = recordPay(g.pay, rep.week, result.ledger, result.events);
@@ -9155,6 +9155,7 @@ function billSource(week: number, kind: 'big' | 'tentpole', price: number, premi
     title: (m) => (belt && carriesTitle(m, belt) ? (belt.holder === null && !belt.lineage.length ? `${belt.name}: First Champion to Be Crowned` : `For the ${belt.holder === null ? 'vacant ' : ''}${belt.name}`) : undefined),
     attraction: (id) => { const a = g.world.wrestlers[id]?.attraction; return !!a && attractionOpen(a, week); },
     ...(premise ? { premise: (a: string, b: string) => { const p = premise(a, b); return p ? premiseTagline(p, a, b, (id) => nameIn(g.world, id)) : undefined; } } : {}),
+    ...(g.world.moves ? { move: (id: string) => { const m = g.world.wrestlers[id]?.move; return m && townRead(m, town.id) === 'knows it' ? m.id : undefined; } } : {}),
   };
 }
 /**
@@ -9189,7 +9190,8 @@ function cardSubject(id: string): CardSubject | null {
  * What the printer issues as a Saturday's week commits (D194): the opening series at the first Saturday (its card's
  * names in billing order, topped up to six by Star Power), and a champion's card at the first Saturday of a new reign.
  */
-function issueCards(g: NonNullable<typeof game>, result: TickResult, week: number): void {
+function issueCards(g: NonNullable<typeof game>, result: TickResult, rep: WeekReport): void {
+  const week = rep.week;
   const bill = g.bills?.find((b) => b.week === week);
   if (!bill) return;
   const night: CardNight = { week, series: calendarWeek(week).year, date: bill.date, venue: bill.venue.name, town: bill.town };
@@ -9225,6 +9227,21 @@ function issueCards(g: NonNullable<typeof game>, result: TickResult, week: numbe
       const times = (a.met ?? []).filter((m) => m.id === local).length;
       const nc = nextCard(cards, night, ls, `Stood in with ${nameOf(id)} ${times > 1 ? `${countWord(times)} times` : 'once'} this summer.`);
       if (nc) cards = [...cards, nc];
+    }
+  }
+  // A master's card (D196 step 4): a man who ended a feud with his signature move, since his last card, gets the next
+  // printing billed with it, once a move. Once the series is running, so the opening six show the men before.
+  if (cards.length && result.world.moves) {
+    const reports = [...g.reports, rep];
+    for (const id of result.world.promotion?.roster ?? []) {
+      const mv = result.world.wrestlers[id]?.move;
+      if (!mv || guest(id) || cards.some((c) => c.id === id && c.move === mv.id)) continue;
+      const since = Math.max(-1, ...cards.filter((c) => c.id === id).map((c) => c.week));
+      const won = reports.filter((x) => x.week > since && x.week >= mv.since).flatMap((x) => x.nights.flatMap((n) => n.matches))
+        .filter((m) => m.blowoff && m.fall === mv.id && winnerIdOf(m) === id).at(-1);
+      const s = won ? cardSubject(id) : null;
+      const mc = s && won ? masterCard(cards, night, s, mv.id, masterLine(mv.id), masterPitch(mv.id, won.winner === won.a ? won.b : won.a)) : null;
+      if (mc) cards = [...cards, mc];
     }
   }
   if (cards.length) g.cards = cards;
@@ -9452,7 +9469,8 @@ function programSheet(b: ShowBill): HTMLElement {
   const reign = reignAt(b.week), belt = titleOf(game?.world), next = nextShowAfter(b.week);
   const corner = (id: string, name: string, k: number) => h('div', { class: 'sf-p-corner', id: `sf-p-corner-${k}` }, portrait(id), h('p', { class: 'sf-p-name' }, name),
     ((pf) => (pf ? h('dl', { class: 'sf-p-dl' }, h('dt', {}, 'Billed from'), h('dd', {}, pf.billedFrom), h('dt', {}, 'Height'), h('dd', {}, heightText(pf.heightIn)), h('dt', {}, 'Weight'), h('dd', {}, `${pf.weightLb} lb`), h('dt', {}, 'Style'), h('dd', {}, styleLine(pf))) : null))(id ? profileOf(id) : null),
-    id ? h('p', { class: 'sf-p-rec' }, cardsLine(id, b.week)) : null);
+    id ? h('p', { class: 'sf-p-rec' }, cardsLine(id, b.week)) : null,
+    id && main?.moves?.[id] ? h('p', { class: 'sf-p-move', id: `sf-p-move-${k}` }, programMoveLine(main.moves[id]!, pro(id))) : null);
   return h('article', { class: `sf-program${classicNight ? ' sf-livery' : ''}`, id: 'sf-program', 'aria-label': classicNight ? 'Souvenir program' : 'Program' },
     h('section', { class: 'sf-p-page sf-p-cover', id: 'sf-p-cover', 'aria-label': 'Cover' },
       h('p', { class: 'sf-p-promo' }, b.promotion),
@@ -9622,7 +9640,8 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
-    h('figcaption', {}, weekHeadline(r, forecastMisses(r))));
+    h('figcaption', {}, weekHeadline(r, forecastMisses(r))),
+    ((m) => { const w = m ? winnerIdOf(m) : null; return m?.fall && w ? h('p', { class: 'sf-clip-fall', id: 'sf-clip-fall' }, fallLine(m.winner!, m.fall, m.minutes, pro(w))) : null; })(f?.m));
 }
 /**
  * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any
@@ -10425,14 +10444,17 @@ function forecastMisses(r: WeekReport): number | null {
   return r.nights.filter((n) => n.kind === 'loop').filter((n) => { const f = fc[n.town]; return !!f && (n.attendance < f.low || (!f.floorOnly && n.attendance > f.high)); }).length;
 }
 type Night = WeekReport['nights'][number];
+/** A bout's winner by ID, from the names the report printed (null: no winner, or a report too old to have IDs). */
+const winnerIdOf = (m: Night['matches'][number]): string | null => (m.winner === null || !m.ids ? null : m.winner === m.a ? m.ids[0] : m.winner === m.b ? m.ids[1] : null);
 /**
  * Each night's main event, in a line (D140): loop nights with the same main event and result fold into one line (Codex
  * R12), with any sold-out town called out; a big show stands alone.
  */
 function nightLines(r: WeekReport): string[] {
   const house = (att: number, cap: number) => (att >= cap ? 'a full house' : `${att.toLocaleString('en-US')} of ${cap.toLocaleString('en-US')}`);
-  const how = (m: NonNullable<Night['matches'][number]>) => (m.winner === null ? `${m.a} and ${m.b} went to no contest` : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}, ${FINISH_WORDS[m.finish] ?? m.finish}`);
-  const key = (n: Night) => { const m = n.matches.at(-1); return n.kind === 'loop' && m ? [m.a, m.b, m.winner, m.finish].join('|') : null; };
+  const how = (m: NonNullable<Night['matches'][number]>) => (m.winner === null ? `${m.a} and ${m.b} went to no contest`
+    : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}${((w) => (m.fall && w ? ` with ${pro(w).his} ${moveName(m.fall)}` : `, ${FINISH_WORDS[m.finish] ?? m.finish}`))(winnerIdOf(m))}`);
+  const key = (n: Night) => { const m = n.matches.at(-1); return n.kind === 'loop' && m ? [m.a, m.b, m.winner, m.finish, m.fall ?? ''].join('|') : null; };
   const groups: Night[][] = [];
   for (const n of r.nights) {
     const g = groups.at(-1);

@@ -52,6 +52,13 @@ describe('the ringside critic', () => {
     expect(matchLine(start, bout(big.id), 2, start).upset).toBeUndefined();
     expect(matchLine(start, bout(small.id), 2).upset).toBeUndefined();
   });
+
+  it('keeps the move that took the deciding fall, and only that one (D196)', () => {
+    const bout = (moves: unknown) => ({ id: 'E3', week: 40, day: 'Sat', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: ['A', 'B'], payload: { matchId: 'M', position: 'main', winnerId: 'A', finish: 'clean', minutes: 14, starsRaw: 3, starsDisplay: 3, booked: { blowoff: true }, ...(moves ? { moves } : {}) } } as unknown as SimEvent);
+    expect(matchLine(start, bout([{ id: 'B', move: 'sleeper', hit: true, deciding: false }, { id: 'A', move: 'airplane_spin', hit: true, deciding: true }]), 2).fall).toBe('airplane_spin');
+    expect(matchLine(start, bout([{ id: 'A', move: 'airplane_spin', hit: false, deciding: false }]), 2).fall).toBeUndefined();
+    expect(matchLine(start, bout(null), 2).fall).toBeUndefined();
+  });
 });
 
 describe('the week\'s report', () => {

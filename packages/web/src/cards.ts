@@ -28,6 +28,8 @@ export interface PictureCard {
   portrait: CardPortrait;
   /** A champion's card: the week his reign began, so it's issued once a reign. */
   reign?: number;
+  /** A master's card (D196): the signature move it bills him with, so it's issued once a move. */
+  move?: string;
 }
 
 /** One series ink per year, so a second year's cards look like a new issue. */
@@ -80,6 +82,15 @@ export function nextCard(cards: readonly PictureCard[], night: CardNight, local:
   return card(nextNumber(cards), night, 'portrait', { ...local, pitch: [faced, ...local.pitch] });
 }
 
+/**
+ * A master's card (D196 step 4): the next printing for a man who ended a feud with his move, billed "Master of the
+ * Airplane Spin" and its pitch saying how. Once a move for a man, and once a night.
+ */
+export function masterCard(cards: readonly PictureCard[], night: CardNight, s: CardSubject, move: string, line: string, pitch: string): PictureCard | null {
+  if (cards.some((c) => c.id === s.id && (c.move === move || c.week === night.week))) return null;
+  return { ...card(nextNumber(cards), night, 'portrait', { ...s, line, pitch: [pitch, ...s.pitch] }), move };
+}
+
 export const nextNumber = (cards: readonly PictureCard[]): number => cards.reduce((m, c) => Math.max(m, c.no), 0) + 1;
 
 function card(no: number, n: CardNight, kind: PictureCard['kind'], s: CardSubject): PictureCard {
@@ -95,7 +106,7 @@ export function validCard(x: unknown): x is PictureCard {
   return c.v === 1 && isInt(c.no) && (c.no as number) >= 1 && isInt(c.series) && isInt(c.week) && isStr(c.date) && isStr(c.venue) && isStr(c.town)
     && (c.kind === 'portrait' || c.kind === 'champion' || c.kind === 'guest') && isStr(c.id) && isStr(c.name) && isStr(c.line) && isStr(c.from) && isStr(c.height) && isStr(c.weight)
     && Array.isArray(c.pitch) && c.pitch.every(isStr) && typeof p === 'object' && p !== null && (p.alignment === 'face' || p.alignment === 'heel') && typeof p.masked === 'boolean'
-    && (c.reign === undefined || isInt(c.reign));
+    && (c.reign === undefined || isInt(c.reign)) && (c.move === undefined || isStr(c.move));
 }
 
 /**

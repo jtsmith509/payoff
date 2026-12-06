@@ -4690,3 +4690,10 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Tests:* packages/web/test/moves.test.ts (the words, grades and reads; a sandbox start under the rules); browser check 130 (the file, the switch and its office line, the fourth step's call reaching the logged card, the results' switch line).
 - *Next:* step 4, the paper: the Courier's how-he-won line, the card's billing, the program's mention.
 
+**I274 (2026-12-06). Signature moves, step 4: the paper (D196; engine 0.49.0).**
+- *How he won:* a bout's report line keeps the move that took the deciding fall (`MatchLine.fall`, from the result's move rows). The front page's night lines say it in place of the finish ("Calder beat Rourke with his airplane spin"), and the Show File's clipping adds the Courier's line under the photograph: "Calder took the deciding fall with his airplane spin in 14 minutes." Minutes, not seconds: the engine books whole minutes, and the paper prints what it was told.
+- *The program:* the bill keeps, for each man, the move the town knew going in (`BillBout.moves`, frozen as the bill is), and the program's main event names it under his record: "Famed here for his airplane spin." A man the town doesn't know for it yet gets no line.
+- *The picture card:* a man who ends a feud with his move (the blowoff's deciding fall) gets the next printing at the following Saturday, or that night's if it was the Saturday: billed "Master of the Airplane Spin", its pitch "Took the deciding fall from Otto Rourke with the airplane spin to end their feud." Once a move for a man, and only once the series is running; his earlier cards stay as issued, so the opening six show the men before their moves.
+- *Tests:* packages/web/test/moves.test.ts (the words, the bill's moves, the master's card), report.test.ts (the deciding fall). The browser path is step 5's acceptance check.
+- *Next:* step 5, the acceptance check.
+
