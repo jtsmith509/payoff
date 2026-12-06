@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
-import { CHANNEL6, VACANT, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
+import { CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
@@ -17,7 +17,7 @@ const when = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: (
 
 describe('the scenario registry and the calendar dates', () => {
   it('registers Road to December, which starts in week 40 and runs to the Classic', () => {
-    expect(scenarioIds()).toEqual([ROAD.id, FIRST.id, CHANNEL6.id, VACANT.id, SANDBOX.id]);
+    expect(scenarioIds()).toEqual([ROAD.id, FIRST.id, CHANNEL6.id, VACANT.id, SATURDAYS.id, SANDBOX.id]);
     expect(scenarioDef(ROAD.id)).toBe(ROAD);
     expect(scenarioDef('nope')).toBeUndefined();
     expect(ROAD).toMatchObject({ goals: 'verdict', firstWeek: 40, guide: true });
@@ -31,6 +31,16 @@ describe('the scenario registry and the calendar dates', () => {
     expect(VACANT.style).toBeUndefined();
     expect(VACANT.horizon(a.scenario, 14)).toBe(21);
     expect(VACANT.over(a.scenario, { ...a.world, week: 21 })).toBe(true);
+  });
+  it('registers Three Saturdays (D192): Harbor City before week 23 with the visiting star, judged the Saturday after his last date', () => {
+    const a = SATURDAYS.start(2, C, undefined, { economy: { version: 1 }, style: SATURDAYS.defaultStyle! });
+    expect(a.world.week).toBe(22);
+    expect(a.scenario).toMatchObject({ id: 'three-saturdays', startWeek: 23, endWeek: 28 });
+    expect(a.world.wrestlers[a.scenario.visitor!]!.attraction!.deal).toBeDefined();
+    expect(SATURDAYS).toMatchObject({ goals: 'verdict', firstWeek: 23 });
+    expect(SATURDAYS.horizon(a.scenario, 23)).toBe(28);
+    expect([SATURDAYS.over(a.scenario, a.world), SATURDAYS.over(a.scenario, { ...a.world, week: 28 } as World)]).toEqual([false, true]);
+    expect(scenarioDef(SATURDAYS.id)).toBe(SATURDAYS);
   });
   it('registers the First Champion (D168): Road\'s territory in April with no belt, judged by a verdict at its third Saturday', () => {
     const a = FIRST.start(2, C);

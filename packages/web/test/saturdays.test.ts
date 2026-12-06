@@ -1,0 +1,60 @@
+/**
+ * Three Saturdays at the Office (D192): the draft becomes the engine's ask only where it changes something, Change
+ * reopens it, and the manager's answer and the results say what happened.
+ */
+import { describe, expect, it } from 'vitest';
+import { loadPinnedConstants } from '@payoff/constants';
+import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
+import { SATURDAYS } from '../src/scenarios';
+import { answerFor, counterOpen, feeFor, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+
+const C = loadPinnedConstants();
+const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
+const v = scenario.visitor!;
+const a = world.wrestlers[v]!.attraction!;
+
+describe('Three Saturdays at the Office', () => {
+  it('says his terms and what a gate pays him', () => {
+    expect(termsText(THREE_SATURDAYS.deal)).toBe('$1,000 a date, plus 15% of each gate over $7,000');
+    expect(feeFor(THREE_SATURDAYS.deal, 1_400_000)).toBe(100_000 + 105_000);
+    expect(feeFor(THREE_SATURDAYS.deal, 500_000)).toBe(100_000);
+  });
+  it('asks only for what the draft changes, and Change reopens it', () => {
+    const sats = world.saturdays!;
+    expect(movableSaturdays(sats, 23).map((s) => s.week)).toEqual([25, 26, 27, 28]);
+    expect(visitorAskOf(v, undefined, a, sats, 23)).toBeNull();
+    expect(visitorAskOf(v, { towns: { 27: 0 } }, a, sats, 23)).toBeNull();
+    const ask = visitorAskOf(v, { towns: { 27: 1, 28: 1 }, counter: true, loss: 'x' }, a, sats, 23)!;
+    // The loss isn't open before his last date.
+    expect(ask).toEqual({ id: v, towns: [{ week: 27, townIndex: 1 }, { week: 28, townIndex: 1 }], counter: true });
+    expect(visitorDraftOf(ask)).toEqual({ towns: { 27: 1, 28: 1 }, counter: true });
+    // A date this week or past can't move.
+    expect(visitorAskOf(v, { towns: { 25: 1 } }, a, sats, 25)).toBeNull();
+  });
+  it('opens the counter before his first date and the loss on his last', () => {
+    expect(counterOpen(a)).toBe(true);
+    expect(counterOpen({ ...a, worked: [25] })).toBe(false);
+    expect(counterOpen({ ...a, countered: true })).toBe(false);
+    expect(lossOpen(a, 23)).toBe(false);
+    const last: Attraction = { ...a, worked: [25, 26] };
+    expect(lossOpen(last, 27)).toBe(true);
+    expect(lossOpen({ ...last, lossAsked: true }, 27)).toBe(false);
+  });
+  it('works out the manager\'s answer from the first meeting he reads', () => {
+    const m = THREE_SATURDAYS.manager;
+    const met = (house: number, stars: number): Attraction => ({ ...a, worked: [25, 26], met: [{ id: 'p', week: 25, house, stars }] });
+    expect(answerFor(met(m.house, m.stars), 'p', 27)).toEqual({ agreed: true, fee: m.fee });
+    const poor = answerFor(met(m.house - 1, m.stars), 'p', 27)!;
+    expect(poor).toEqual({ agreed: false, reason: 'drew_poorly' });
+    expect(refusalWords('drew_poorly', met(m.house - 1, m.stars), 'p', () => 'Pat')).toBe(`Pat's first match with his man drew ${(m.house - 1).toLocaleString('en-US')}; he wanted ${m.house.toLocaleString('en-US')}.`);
+    expect(answerFor(met(m.house, m.stars), 'q', 27)).toEqual({ agreed: false, reason: 'never_met' });
+  });
+  it('tells the results what was done and what his date took', () => {
+    const name = (id: string) => (id === v ? 'Vane' : 'Pat');
+    expect(visitorEventLine({ wrestlerId: v, towns: [{ week: 27, townIndex: 1 }], counter: true, deal: THREE_SATURDAYS.counter }, name, () => 'Millbrook'))
+      .toBe('Week 27\'s Saturday moved to Millbrook. The office took Vane\'s counteroffer: $250 a date, plus 30% of each gate over $7,000.');
+    expect(visitorEventLine({ wrestlerId: v, local: 'p', agreed: true, fee: 50_000 }, name, () => '')).toBe('Vane\'s manager agreed to put Pat over, for $500.');
+    expect(visitorDateLine('Vane', { townName: 'Harbor City', attendance: 4000, gate: 1_400_000, fee: 205_000, net: -10_000 }))
+      .toBe('Vane in Harbor City: 4,000 paid $14,000; his cut $2,050, and the office netted −$100 on the night.');
+  });
+});

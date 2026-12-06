@@ -4555,7 +4555,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 5
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 6
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
@@ -7666,6 +7666,68 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(issue && rows === 6 && sheet.pressed === 'true' && sheet.items === 6 && sheet.label.startsWith(`Picture card No. 1: ${cards[0].name}`) && /6 picture cards/.test(sheet.lede)
       && back.includes('Picture Card No. 1') && back.includes(cards[0].from) && /Compliments of /.test(back) && focus === 'pc-1' && /No\. 1/.test(prints) && errors.length === 0,
       `the first Saturday issues six picture cards, listed in the Books, turned over in the Show File, and in the wrestler's file (${JSON.stringify({ issue, rows, sheet, back: back.slice(0, 120), focus, prints: prints.slice(0, 60) })})`);
+    await ctx.close();
+  }
+  // 128. Three Saturdays (D192): the manager's wire, his terms and the three endings at the takeover; the Office moves his
+  // last date and the Saturday after to Millbrook and takes the counteroffer, said on the commit line and the folded
+  // office; the Feuds tab shows him in person. Played week by week on the booker's cards: his card line says his cut and his manager's rule, the results say his gate and cut, his last date offers
+  // the loss to a local who faced him and the Cards say the manager's answer; the finale has his dates by the books.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    const ng = await page.evaluate(() => ({ title: document.querySelector('#scenario-title')?.textContent ?? '', victory: [...document.querySelectorAll('.victory li')].map((e) => e.textContent) }));
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const start = await page.evaluate(() => ({ wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
+      endings: document.querySelectorAll('#intro-endings li').length, goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-sat')?.textContent ?? '',
+      visitor: document.querySelector('#visitor-terms')?.textContent ?? '', counter: !!document.querySelector('#visitor-counter'), dates: document.querySelectorAll('#visitor-dates select').length,
+      prio: document.querySelector('#office-priority, .office-priority')?.textContent ?? '' }));
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.selectOption('#visitor-town-27', '1');
+    await page.selectOption('#visitor-town-28', '1');
+    await page.check('#visitor-counter');
+    const commit = await page.textContent('#owner-commit-line');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+    const fold = await page.textContent('#office-line');
+    await page.click('#tab-feuds');
+    await page.waitForSelector('#visitor-panel');
+    const panel = await page.textContent('#visitor-panel');
+    await page.click('#tab-week');
+    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000/.test(start.terms) && start.endings === 3
+      && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4 && /first date is week 25/.test(start.prio)
+      && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
+      `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, commit, fold, panel })})`);
+    const seen = { lines: [], results: [], loss: '', reply: '' };
+    for (let wk = 23; wk <= 28; wk++) {
+      if (wk > 23) {
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        const loss = await page.$('#visitor-loss');
+        if (loss) {
+          seen.loss = await loss.textContent();
+          const ids = await page.$$eval('#visitor-loss input[type=radio]', (rs) => rs.map((r) => r.id));
+          if (ids[1]) await page.check(`#${ids[1]}`);
+        }
+        await page.click('#confirm-owner');
+        await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      }
+      seen.reply ||= (await page.textContent('#manager-reply').catch(() => '')) ?? '';
+      const line = (await page.textContent('.attraction-line, #attraction-line').catch(() => '')) ?? '';
+      if (/^In person: /.test(line)) seen.lines.push(line);
+      await page.click((await page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+      const res = await page.textContent('#visitor-lines').catch(() => '');
+      if (res) seen.results.push(res);
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
+      dates: document.querySelectorAll('#end-dates tr').length, money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
+    check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l)) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3
+      && /He puts a local over once, on the last date/.test(seen.loss) && /manager (agreed|said no)/.test(seen.reply)
+      && end.goals.length === 3 && end.dates === 4 && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
+      `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ seen, end })})`);
     await ctx.close();
   }
   await browser.close();

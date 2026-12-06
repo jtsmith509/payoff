@@ -8,7 +8,7 @@ import { constantsHash, type Constants } from '@payoff/constants';
 import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
-  HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt,
+  HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 import { yearName } from './civil';
@@ -197,6 +197,34 @@ export const VACANT: ScenarioDef = {
 };
 
 /**
+ * Three Saturdays (D192, docs/THREE-SATURDAYS-PLAN.md): Harbor City in early summer, and a national star's manager
+ * offering three Saturdays in a row for a guarantee and a share of the gate. Decide what the territory has when he
+ * leaves: money, a local star, or a second Saturday town. Judged on the Saturday after his last date.
+ */
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+export const SATURDAYS: ScenarioDef = {
+  id: THREE_SATURDAYS.id, title: THREE_SATURDAYS.title, badge: 'Beta scenario', era: 'The 1950s', span: 'June and July, year one',
+  description: `Take over Harbor City in June. A nationally known wrestler's tour has a gap, and his manager offers three Saturdays in a row: ${money(THREE_SATURDAYS.deal.guarantee)} a date plus ${pct(THREE_SATURDAYS.deal.share)} of the gate over ${money(THREE_SATURDAYS.deal.over)}. He fills a hall on his name alone. Decide what the territory should have when he leaves: more money, a local star, or a second Saturday town. One Saturday after his last date settles it.`,
+  pitch: 'A national star for three Saturdays. What does he leave behind?',
+  challenge: 'Cash in, build a local, or open a town.',
+  startLabel: `Start ${THREE_SATURDAYS.title}`,
+  victory: [
+    `Any one of three, judged on the Saturday after he leaves (week ${THREE_SATURDAYS.endWeek}):`,
+    `Money: his dates net ${money(THREE_SATURDAYS.money)} more after his cut than ${THREE_SATURDAYS.dates.length} full Harbor City houses at the old price.`,
+    `A local star: a local who faced him on one of his dates headlines that Saturday, ${THREE_SATURDAYS.starGain} Star Power up on the takeover, before ${THREE_SATURDAYS.starHouse.toLocaleString('en-US')} or more.`,
+    `A town: one of his dates was in Millbrook, and that Saturday runs there before ${THREE_SATURDAYS.townHouse.toLocaleString('en-US')} or more.`,
+  ],
+  goals: 'verdict',
+  firstWeek: THREE_SATURDAYS.startWeek,
+  guide: false,
+  defaultStyle: HARBOR_STYLE,
+  start: (seed, c, _saved, opts) => startThreeSaturdays(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}) }),
+  horizon: (scenario) => scenario.endWeek,
+  over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
+  judge: judgeThreeSaturdays,
+};
+
+/**
  * The scenarios New Game offers (D120), in order. One today; the screen lays out a list, so the sandbox (D135) slots in
  * without a redesign. A save names its scenario by `id`; only these load.
  */
@@ -294,7 +322,7 @@ export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy)
   return frozen;
 }
 
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, VACANT, SANDBOX];
+export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 
