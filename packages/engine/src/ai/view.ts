@@ -227,7 +227,7 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)) });
   }
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}) };
+  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}) };
 }
 
 /** The pair's settled cost in `week` under the settled rules (D187), as a BookerPair field: empty when there is none. */

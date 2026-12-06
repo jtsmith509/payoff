@@ -974,6 +974,8 @@ const presenceKnown = (p: unknown): boolean => p === undefined || (typeof p === 
 const townsKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /** Ring-style rules a save carries that this version can run: none, or version 1 (D182 release 3). */
 const fitKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
+/** Settled rules a save carries that this version can run: none, or version 1 (D187). */
+const settledKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
@@ -986,6 +988,7 @@ function rebuildProblem(raw: Record<string, unknown>): string | null {
   if (!presenceKnown((world as { presence?: unknown } | undefined)?.presence)) return STYLE_UNKNOWN;
   if (!townsKnown((world as { townMemory?: unknown } | undefined)?.townMemory)) return STYLE_UNKNOWN;
   if (!fitKnown((world as { styleFit?: unknown } | undefined)?.styleFit)) return STYLE_UNKNOWN;
+  if (!settledKnown((world as { settledMemory?: unknown } | undefined)?.settledMemory)) return STYLE_UNKNOWN;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -1067,6 +1070,7 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!presenceKnown((raw.world as { presence?: unknown }).presence)) throw new Error(STYLE_UNKNOWN);
     if (!townsKnown((raw.world as { townMemory?: unknown }).townMemory)) throw new Error(STYLE_UNKNOWN);
     if (!fitKnown((raw.world as { styleFit?: unknown }).styleFit)) throw new Error(STYLE_UNKNOWN);
+    if (!settledKnown((raw.world as { settledMemory?: unknown }).settledMemory)) throw new Error(STYLE_UNKNOWN);
     // The run's premise rules (D178): a save without them rebuilds without premises.
     const premises = !!(raw.world as { premises?: unknown }).premises;
     // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
@@ -1075,10 +1079,12 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const townMemory = !!(raw.world as { townMemory?: unknown }).townMemory;
     // Its ring-style rules (D182 release 3), likewise.
     const styleFit = !!(raw.world as { styleFit?: unknown }).styleFit;
+    // Its settled rules (D187), likewise.
+    const settledMemory = !!(raw.world as { settledMemory?: unknown }).settledMemory;
     const style = styleChoiceOf(raw.world as World);
     // Road's opening (D164): the run's own, so the rebuilt roster is the one its decisions were made on; none is opening 1.
     const opening = (raw.scenario as { opening?: unknown } | undefined)?.opening;
-    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}) });
+    const { world, scenario, drafted } = def.start(w.identity.seed, C, { drafted: raw.drafted as Drafted | undefined }, { ...(economy ? { economy: economy as Economy } : {}), opening: typeof opening === 'number' ? opening : 1, tvOffers: !!(raw.world as { tvMarket?: unknown }).tvMarket, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}) });
     const difficulty: Difficulty = raw.difficulty === 'easy' || raw.difficulty === 'hard' ? raw.difficulty : 'standard';
     const plans = validPlans(raw.plans) ? raw.plans.map(({ result: _r, ...p }) => p) : [];
     const scripts = validScripts(raw.scripts) ? raw.scripts : [];
@@ -1284,8 +1290,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187). */ settledMemory: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: !!w?.settledMemory });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -1309,7 +1315,8 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
       const townMemory = inherit === undefined ? STYLE_ON : inherit.townMemory;
       // And the style rules for the ring (D182 release 3).
       const styleFit = inherit === undefined ? STYLE_ON : inherit.styleFit;
-      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}) });
+      const settledMemory = inherit === undefined ? STYLE_ON : inherit.settledMemory;
+      const { world, scenario, drafted } = def.start(seed, C, drafted0 ? { drafted: drafted0 } : undefined, { ...(economy ? { economy } : {}), ...(def === ROAD && OPENING_DEV !== null ? { opening: OPENING_DEV } : {}), tvOffers: true, ...(style ? { style } : {}), ...(premises ? { premises } : {}), ...(presence ? { presence } : {}), ...(townMemory ? { townMemory } : {}), ...(styleFit ? { styleFit } : {}), ...(settledMemory ? { settledMemory } : {}) });
       // The game being replaced is kept as a backup first; if it can't be, nothing is replaced (Codex, I141).
       const old = readAuto();
       const kept = old ? backUp(old, heldBackups) : null;
@@ -3315,6 +3322,18 @@ function fbPair(pv: BookerView, a: string, b: string): FbPair {
 
 /** How long ago a week was, from the week being played: "last week", "3 weeks ago". */
 const agoWords = (wk: number): string => { const n = game!.world.week + 1 - wk; return n <= 0 ? 'this week' : n === 1 ? 'last week' : `${n} weeks ago`; };
+/**
+ * What a recent payoff settled (D187), in words: who won it clean and when, what the crowd holds back for the rematch
+ * (a share on Normal and Easy, words on Hard) and what would reopen it. Null without the settled rules or nothing settled.
+ */
+const settledWords = (view: BookerView, a: string, b: string, name: (id: string) => string): string | null => {
+  const cost = view.pairs.get(pairKey(a, b))?.settledCost;
+  const st = cost ? game!.world.relationships.find((r) => pairKey(r.a, r.b) === pairKey(a, b))?.settled : undefined;
+  if (!cost || !st) return null;
+  const loser = st.winner === a ? b : a;
+  const less = blind() ? 'a good deal less' : `about ${Math.round(cost * 100)}% less`;
+  return `Settled ${agoWords(st.week)}: ${name(st.winner)} beat ${name(loser)} clean in the blowoff. The crowd pays ${less} to see it again; that fades over the months, and a turn or a new champion between them reopens it.`;
+};
 /** A pair that has history without a running feud (the review after I218): "Restart feud · ended last week", "Rematch · met 3 weeks ago". */
 const pastWords = (p: FbPair): string | null => (p.ended !== null ? `Restart feud · ended ${agoWords(p.ended)}` : p.met !== null ? `Rematch · met ${agoWords(p.met)}` : null);
 const pastPair = (p: FbPair): boolean => p.weeks === null && (p.ended !== null || p.met !== null);
@@ -3354,6 +3373,9 @@ function pairRead(pv: BookerView, p: FbPair): { makes: string[]; limits: string[
     makes.push(`a running feud, ${p.weeks} week${p.weeks === 1 ? '' : 's'} built${blind() ? `, heat ${feudGrade(p.heat)}` : `, heat ${p.heat.toFixed(2)}`}`);
     if (fr === 'stale' || fr === 'peaking') limits.push(fr === 'stale' ? 'the feud is going stale' : 'the feud is peaking');
   } else if (p.ended !== null) makes.push(`a feud blown off ${agoWords(p.ended)}: a restart, not a new story`);
+  // What the payoff settled (D187): the crowd holds some of the rematch back.
+  const cost = pv.pairs.get(pairKey(p.a, p.b))?.settledCost;
+  if (cost && p.weeks === null) limits.push(blind() ? 'they settled it in the blowoff: the crowd pays a good deal less for the rematch' : `they settled it in the blowoff: the crowd pays about ${Math.round(cost * 100)}% less for the rematch`);
   else if (p.met !== null) makes.push(`a rematch: they met ${agoWords(p.met)}`);
   else makes.push('a new pairing');
   if (ra && rb && Math.max(ra.starPower, rb.starPower) > 1.4 * Math.max(1, Math.min(ra.starPower, rb.starPower))) {
@@ -7924,9 +7946,11 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         return r ? h('p', { class: 'warn-line', id: 'bout-towns' }, ic('alert', 12), ` ${repeatAdvice(r, townNameOf, ids.length, name(s.plannedWinner), s.finish, !blind())}`) : null;
       })();
       const fit = pairFit(d.view, s.wrestlers);
+      const settled = settledWords(d.view, s.wrestlers[0], s.wrestlers[1], name);
       return [
         ...ws.map((w) => h('p', { class: 'warn-line booking-warn' }, ic('alert', 12), ` ${w.text}`)),
         towns,
+        settled ? h('p', { class: 'warn-line', id: 'bout-settled' }, ic('alert', 12), ` ${settled}`) : null,
         fit ? h('p', { class: 'note', id: 'bout-fit' }, ic('spark', 12), ` ${fitLine(fit, minutes, name)}`) : null,
         blind() ? h('p', {}, h('b', {}, 'The booker\'s read: '), `${bookerWords(f)}${heatLine(hf) ? `; ${heatLine(hf)}` : ''}.`)
           : h('p', { class: 'num' }, h('b', {}, 'The booker\'s forecast: '), `${starRange(f)}${heatLine(hf) ? ` · ${heatLine(hf)}` : ''}`),

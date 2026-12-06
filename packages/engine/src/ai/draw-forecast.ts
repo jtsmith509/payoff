@@ -56,7 +56,8 @@ function boutAppeal(view: BookerView, wrestlers: readonly [string, string], labe
   const pair = view.pairs.get(pairKey(wrestlers[0], wrestlers[1]));
   const same = wi.alignment === wj.alignment;
   const face = wi.alignment === 'face' ? wi : wj, heel = wi.alignment === 'heel' ? wi : wj;
-  return matchAppeal({
+  // A settled rematch draws less while it lasts (D187).
+  return (1 - (pair?.settledCost ?? 0)) * matchAppeal({
     label,
     heat: heat ?? pair?.estHeat ?? 1,
     starPowerI: wi.starPower,

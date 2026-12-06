@@ -730,13 +730,15 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // A Special Attraction outside his window, or with his dates spent, can't be booked (D164 step 5).
   const activeRoster = roster.filter((id) => w(id).status === 'active' && attractionOpen(w(id).attraction, cal.week));
   const activeSet = new Set(activeRoster);
+  /** The share of a pair's draw a recent settlement withholds this week (D187): 0 without the settled rules. */
+  const settledShare = (r: Relationship): number => (world.settledMemory ? settledCost(r.settled, cal.week, world.settledMemory, [r.a, r.b], (id) => w(id).turnedWeek, title?.holder ?? null) : 0);
   const pairs = new Map<string, BookerPair>();
   for (const i of active) {
     const r = rels[i]!;
     if (!r.heat || !activeSet.has(r.a) || !activeSet.has(r.b)) continue;
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
-    // What a recent payoff settled (D187): the booker values the rematch less while it lasts.
-    const settled = world.settledMemory ? settledCost(r.settled, cal.week, world.settledMemory, [r.a, r.b], (id) => w(id).turnedWeek, title?.holder ?? null) : 0;
+    // What a recent payoff settled (D187): the crowd pays less for the rematch while it lasts, and the booker knows it.
+    const settled = settledShare(r);
     pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}) }));
   }
   const view: BookerView = Object.freeze({
@@ -751,7 +753,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
     ...(world.townMemory ? { townMemory: true as const } : {}),
-    ...(world.settledMemory ? { settledMemory: true as const } : {}),
+    ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
@@ -879,7 +881,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     relationships: new Map(
       active.map((i) => {
         const r = rels[i]!; // frozen: its affinity and memory objects can be shared, not copied
-        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory })] as const;
+        return [r.key, Object.freeze({ a: r.a, b: r.b, heat: r.heat ? heatValue(r.heat.base, r.heat.exponent) : null, storyAngle: r.storyAngleWeeksLeft > 0, affinity: r.affinity, coopMemory: r.coopMemory, ...(settledShare(r) > 0 ? { settled: settledShare(r) } : {}) })] as const;
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),

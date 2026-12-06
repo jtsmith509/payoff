@@ -21,6 +21,7 @@ import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '
 import { withPremises } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
 import { withStyleFit } from '../match/fit';
+import { withSettledMemory } from '../rel/settled';
 import { cameraOf, withPresence } from '../sim/presence';
 import { newTitle } from '../sim/title';
 import { EstimateBook } from '../core/belief';
@@ -84,7 +85,7 @@ export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
 export const ROAD_OPENING = 3;
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const opening = opts.opening ?? ROAD_OPENING;
   if (!ROAD_OPENINGS.includes(opening)) throw new Error(`startRoadToDecember: this engine has no opening ${opening}`);
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
@@ -104,6 +105,8 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
+  // The settled rules (D187) too.
+  if (opts.settledMemory) world = withSettledMemory(world);
   return {
     world,
     scenario: {
@@ -301,7 +304,7 @@ export const FIRST_CHAMPION = {
 } as const;
 
 /** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
-export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
@@ -313,6 +316,8 @@ export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { 
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
+  // The settled rules (D187) too.
+  if (opts.settledMemory) world = withSettledMemory(world);
   return { world, scenario: { id: FIRST_CHAMPION.id, seed: identity.seed, startWeek: FIRST_CHAMPION.startWeek, endWeek: FIRST_CHAMPION.endWeek, startCash: world.promotion!.cash } };
 }
 
@@ -373,7 +378,7 @@ export function authorCrossover(world: World): { world: World; draw: string; bre
   return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
 }
 
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
@@ -385,6 +390,8 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
+  // The settled rules (D187) too.
+  if (opts.settledMemory) world = withSettledMemory(world);
   // The Presence rules (D178 slice 2), with the two men the scenario is about.
   const crossover = opts.presence ? authorCrossover(world) : null;
   if (crossover) world = crossover.world;
@@ -532,7 +539,7 @@ export function authorBeltProspect(world: World): { world: World; id: string } {
  * champion jump to an outside office (he leaves at the start of week 13, and the title is vacated), plays week 13 on
  * the AI, then authors the prospect, makes the veteran reliable, squares the contracts and applies the style.
  */
-export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = VACANT_BELT;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -581,6 +588,8 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   // The town rules (D182 release 2) start there too.
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
+  // The settled rules (D187) too.
+  if (opts.settledMemory) world = withSettledMemory(world);
   // The booker has scouted the prospect by the takeover (I245), so the planning view has him and his pairings from the
   // first Office, the veteran's among them; he would otherwise be read only when the first card is booked.
   world = scoutArrival(world, prospect.id);

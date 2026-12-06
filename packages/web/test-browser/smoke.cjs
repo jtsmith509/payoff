@@ -7471,6 +7471,52 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a pair whose styles fit: the forecast names it and what the length gives it, the finish step carries it, and a pair that doesn't fit shows neither (${short.trim()} | ${full.trim()} | ${JSON.stringify(other)})`);
   }
 
+  // 123. A payoff settles something (D187, I260): a new sandbox run carries the settled rules. Played ahead show by show
+  // until the booker has blown a feud off clean, that pair's bout says what was settled, what the crowd holds back and
+  // what reopens it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const rules = await page.evaluate(() => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.settledMemory ?? null);
+    let settled = [];
+    for (let k = 0; k < 10 && !settled.length; k++) {
+      await toWeek(page);
+      await page.click('#play-ahead summary');
+      await page.click('#play-go');
+      await page.waitForSelector('#recap', { timeout: 120000 });
+      const recap = await page.textContent('#recap');
+      if (/Channel 6's offer (is in the Inbox|needs your answer)/.test(recap)) { await toWeek(page); await page.click('#tv-decline'); await page.click('#confirm-owner'); }
+      settled = await page.evaluate(() => {
+        const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world;
+        const on = new Set((w.promotion?.roster ?? []).filter((id) => w.wrestlers[id]?.status === 'active'));
+        return w.relationships.filter((r) => r.settled && on.has(r.a) && on.has(r.b)).map((r) => [r.a, r.b, r.settled.week]);
+      });
+    }
+    await toWeek(page);
+    if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
+    await buildLoop(page);
+    let line = '', pair = null;
+    for (const [a, b] of settled) {
+      if (!(await page.$(`#match-${a}-${b}`))) continue;
+      await page.click(`#match-${a}-${b}`);
+      await pickDetails(page);
+      line = await page.textContent('#bout-settled').catch(() => '');
+      pair = [a, b];
+      break;
+    }
+    await ctx.close();
+    check(rules?.version === 1 && settled.length > 0 && !!pair
+      && /^ ?Settled (last week|\d+ weeks ago): .+ beat .+ clean in the blowoff\. The crowd pays about \d+% less to see it again; that fades over the months, and a turn or a new champion between them reopens it\.$/.test(line.trim() ? ` ${line.trim()}` : '')
+      && errors.length === 0,
+      `a settled pair's bout says what was settled, what the crowd holds back and what reopens it (${JSON.stringify({ rules, settled: settled.length, pair, line: line.trim() })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

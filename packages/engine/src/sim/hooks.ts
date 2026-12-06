@@ -98,6 +98,8 @@ export interface FrozenRelationship {
   readonly storyAngle: boolean;
   readonly affinity: PairValues;
   readonly coopMemory: PairValues | null;
+  /** Under the settled rules (D187): the share of the pair's draw the crowd withholds, a recent blowoff having settled it. Absent: none. */
+  readonly settled?: number;
 }
 
 export type { BookerView, OwnerView } from '../ai/view';
