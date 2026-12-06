@@ -4211,9 +4211,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   // 67. Standard sizes in the lists and forms (D147). In the Office every control is one width and one height in one
-  // column, every note starts in one column, and on a desktop every row is one height; in the Matchups table every row
-  // is one height, every cell stays inside its row, and each matchup's sides line sits at the same height; at a desktop
-  // and a phone width.
+  // column, every note starts in one column, and on a desktop every row is one height but the price's, whose note shows in
+  // full (I287) and so is never shorter; in the Matchups table every row is one height, every cell stays inside its row,
+  // and each matchup's sides line sits at the same height; at a desktop and a phone width.
   for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const { ctx, page, errors } = await fresh(browser);
     await page.setViewportSize(vp);
@@ -4228,7 +4228,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const grid = document.getElementById('budget-grid');
       const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
       return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
-        rows: set([...document.querySelectorAll('.form-row')], (b) => b.height), width: document.documentElement.scrollWidth };
+        rows: set([...document.querySelectorAll('.form-row')].filter((e) => !e.querySelector('#price')), (b) => b.height),
+        priceRow: (() => { const e = document.getElementById('price')?.closest('.form-row'); return e ? Math.round(r(e).height) : 0; })(), width: document.documentElement.scrollWidth };
     });
     await page.click('#confirm-owner');
     await page.click('#book-main');
@@ -4242,7 +4243,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
         sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
     });
-    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1)) && office.width <= vp.width;
+    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRow >= office.rows[0])) && office.width <= vp.width;
     const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
@@ -8218,6 +8219,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const need = (line, name) => Number((line.match(new RegExp(`${name} ([\\d,]+) of`))?.[1] ?? 'NaN').replace(/,/g, ''));
     const p0 = Number(await page.inputValue('#price'));
     const line0 = (await page.textContent('#price-halls').catch(() => '')) ?? '';
+    // The whole line shows: the Office's notes are clamped to three lines, and the price's isn't (I287).
+    const unclipped = await page.evaluate(() => { const n = document.querySelector('#price-now'), l = document.querySelector('#price-halls'); return !!n && !!l && n.scrollHeight <= n.clientHeight + 1 && l.getBoundingClientRect().bottom <= n.getBoundingClientRect().bottom + 1; });
     const p1 = await page.$$eval('#price option', (os, p) => Number(os.map((o) => o.value).find((v) => Number(v) > p) ?? p), p0);
     await page.selectOption('#price', String(p1));
     const line1 = (await page.textContent('#price-halls').catch(() => '')) ?? '';
@@ -8285,12 +8288,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const oldShown = await page.$$eval('.night-rent', (es) => es.length);
     await ctx.close();
     check(start.halls?.version === 1 && start.halls.perSeat === 0.27 && start.halls.gateShare === 0 && start.cash === 5_000_000
-      && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && /^To cover the hall at \$/.test(line0)
+      && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && /^To cover the hall at \$/.test(line0) && unclipped
       && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n === start.towns[k][0] && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
       && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk
       && !!box && box.rent === `−${usd(Math.round(0.27 * harbor[1]) * 100)}` && !!bigShow && box.after.replace(/^−/, '') === usd(Math.abs(bigShow.gate - bigShow.rent)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
       && !oldLine && /Every hall rents for \$250 a show and 10% of the gate/.test(oldNote) && !old.world.halls && oldRents.every((d) => Math.abs(d) <= 1) && oldShown === 0 && errors.length === 0,
-      `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report puts its rent beside the gate; the big Saturday's box office shows the rent; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), box, bigShow, oldLine, oldNote, oldRents, errors })})`);
+      `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report puts its rent beside the gate; the big Saturday's box office shows the rent; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, unclipped, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), box, bigShow, oldLine, oldNote, oldRents, errors })})`);
   }
   await browser.close();
   server.close();
