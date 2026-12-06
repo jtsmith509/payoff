@@ -951,7 +951,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
-    ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster) } : {}),
+    ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster, world.bids?.letters) } : {}),
     // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
     ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
     // Ring styles (D182 release 3), each the wrestler's program's, under the style rules for the ring.
@@ -1049,7 +1049,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The show's promise [overrides O103, O104]: the advertised matches and their appeal as the card was announced
     // (before tonight's substitutions and drops), and the promotion selling it (at the tentpole, the whole event budget's).
     const lockedLabels = locked.matches.map((_, i) => positionLabel(i, locked.matches.length));
-    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id });
+    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id, tentpole: night.cardKind === 'tentpole' });
     const advertised = advertisedIndices(lockedAppeals);
     const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
     const promise = { spend: promiseSpend, advertisedAppeal: advertised.reduce((a, k) => a + lockedAppeals[k]!, 0) };
@@ -1083,7 +1083,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
-    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id });
+    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole' });
     /** Unrounded stars by tonight's running order (null: not rated). */
     const starsTonight: Array<number | null> = card.map(() => null);
 

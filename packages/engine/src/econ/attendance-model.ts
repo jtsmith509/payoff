@@ -12,6 +12,8 @@ import { tvAppealMult } from '../sim/tv';
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
   /** Tonight's town, for a Special Attraction's market (D164 step 5); absent: only a circuit-wide attraction lifts. */
   readonly townId?: string;
+  /** The December tentpole tonight: the Television Bids' memory of what the air gave away applies (I278). */
+  readonly tentpole?: boolean;
 };
 
 /** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype, and any stipulation or return (D150). */
@@ -31,7 +33,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
     // A stipulation (faded by how recently it ran) and a wrestler's return from being away lift the match's draw (D150).
     // Television (D166): his recognition in this town, and the pairing's recent episodes.
     // A settled rematch (D187): the crowd has seen how it ends, until something reopens it.
-    const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId) : 1);
+    const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId, ctx.tentpole === true) : 1);
     return lift * matchAppeal({
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,
@@ -66,7 +68,7 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
   const c = ctx.constants;
   const { frozen } = ctx;
   const appeal = showAppeal({
-    matchAppeals: cardAppeals({ ...ctx, townId: ctx.town.id }),
+    matchAppeals: cardAppeals({ ...ctx, townId: ctx.town.id, tentpole: ctx.night.cardKind === 'tentpole' }),
     prestige: frozen.prestige,
     ownerPromotion: frozen.staff.owner.grades.promotion,
     promoSpend: nightPromoSpend(frozen, ctx.night, c),

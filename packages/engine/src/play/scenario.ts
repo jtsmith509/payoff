@@ -94,6 +94,8 @@ export interface ScenarioState {
   readonly without?: Cents;
   /** Three Saturdays: the roster's Star Power at the takeover (the star ending measures the headliner's gain from it). */
   readonly takeoverStarPower?: Readonly<Record<string, number>>;
+  /** The Television Bids (I278): a full Classic at the ticket price when the letters came (the home floor's line, cents). */
+  readonly classicLine?: Cents;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -891,7 +893,9 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
  * come in `letters`; the office answers by the end of `deadline` (`sim/bids.ts`). The run ends at the December Classic.
  *
  * Judged at the Classic; each ending met is named, best first, and the run is won if at least one is, with the Classic's
- * house at `homeFloor` of the building or better (the home gate the deal mustn't cost; at 1, a sell-out):
+ * gate at `classicFloor` times its line or better (the home gate the deal mustn't cost): the line is a full Classic at
+ * the ticket price when the letters came, so the floor asks for a raised price the hall still fills, and a broadcast
+ * that gave away what the hall was selling lowers the price it will bear:
  * - money: the office's net over the run, with the deal's guaranteed weeks after it, is `money` or more;
  * - a face across the towns: one wrestler known (`faceRecognition` or more) in `faceTowns` towns besides Harbor City;
  * - a new market: the new market's Saturday drew `marketHouse` or more.
@@ -908,13 +912,14 @@ export const TV_BIDS = {
   localUntil: 52,
   /**
    * The endings' bars (`sim bids`, I278): the net a quarter of Channel 6's seeds reach, a face the hour makes when it
-   * builds one, the new market's house when the broadcast shows it the card's stars, and the Classic selling out.
+   * builds one, the new market's house when the broadcast shows it the card's stars, and the Classic's gate.
    */
   money: cents(2_800_000),
   faceRecognition: 0.45,
   faceTowns: 3,
   marketHouse: 1_800,
-  homeFloor: 1,
+  /** The Classic's gate over its line (a full house at the letters' price). */
+  classicFloor: 1,
 } as const;
 
 /** Channel 6 renewed, its season running to TV_BIDS.localUntil and rolling on from there (D197's authored start). */
@@ -952,7 +957,13 @@ export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: {
   // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
   if (opts.moves) world = withMoves(world);
   if (opts.presence) world = withPresence(world);
-  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash } };
+  const classicLine = cents(world.towns[0]!.capacity * world.promotion!.ticketPrice);
+  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, classicLine } };
+}
+
+/** The Television Bids' home floor: the Classic's gate it needs (cents), from the line recorded at the start. */
+export function classicFloorGate(scenario: ScenarioState): Cents {
+  return cents(Math.round(TV_BIDS.classicFloor * (scenario.classicLine ?? 0)));
 }
 
 /** The wrestler known in the most circuit towns besides the first (D197's face ending): his towns at `bar` or better. */
@@ -981,7 +992,9 @@ export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastW
   const name = (id: string) => world.wrestlers[id]?.ringName ?? world.wrestlers[id]?.name ?? id;
   const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind === 'tentpole');
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
-  const home = !folded && capacity > 0 && attendance >= x.homeFloor * capacity;
+  const price = (show?.payload.price as number | undefined) ?? 0;
+  const gate = Math.round(attendance * price), bar = classicFloorGate(scenario);
+  const home = !folded && !!show && gate >= bar;
   const after = guaranteedAfter(world.tv, scenario.endWeek);
   const run = (world.promotion?.cash ?? 0) - scenario.startCash;
   const net = run + after.net;
@@ -998,7 +1011,8 @@ export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastW
       detail: !mk ? `no Saturday was booked in ${market?.name ?? 'the new market'}` : marketShow ? `${marketShow.attendance.toLocaleString('en-US')} of ${marketShow.capacity.toLocaleString('en-US')}` : 'the Saturday did not run' },
   ];
   const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];
-  const floor: GoalResult = { id: 'house', label: `The Classic ${houseWords(x.homeFloor)} (every ending needs it)`, met: home,
-    detail: show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round((100 * attendance) / Math.max(1, capacity))}%)` : 'the Classic did not run' };
+  const cost = (v: number) => `$${(v / 100).toFixed(2)}`;
+  const floor: GoalResult = { id: 'house', label: `The Classic grosses ${money(bar)} or more (every ending needs it)`, met: home,
+    detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} at ${cost(price)}; a full house at week ${x.startWeek}'s price was ${money(scenario.classicLine ?? 0)}` : 'the Classic did not run' };
   return { finished, won: finished && !folded && home && goals.some((g) => g.met), goals: [...ordered, floor] };
 }

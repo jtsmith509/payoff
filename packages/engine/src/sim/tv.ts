@@ -200,6 +200,11 @@ export interface FrozenTv {
   readonly exposure?: Readonly<Record<string, number>>;
   /** Under the Presence rules: the roster's mean recognition in each town, the level the shift redistributes around. */
   readonly meanRecognition?: Readonly<Record<string, number>>;
+  /**
+   * The Television Bids (I278): what the air has given away of each pairing's big-show rematch since the letters, by
+   * `givenKey` (a share of its appeal at the tentpole, GIVEN_CLEAN a clean result, GIVEN_DIRTY a dirty one, to GIVEN_CAP).
+   */
+  readonly given?: Readonly<Record<string, number>>;
 }
 
 // ---- magnitudes (first pass; the harness tunes them) ---------------------------------------------------------------
@@ -218,6 +223,16 @@ export const AFTERGLOW = [1, 0.6] as const;
 export const SPEND = 0.5;
 /** A dirty result on the air spends this share: settled, but with a grievance left. */
 export const SPEND_DIRTY = 0.25;
+/**
+ * The Television Bids (I278): the December Classic remembers. Every time a pairing was settled on the air since the
+ * letters, its Classic draws this share less (a clean result) or GIVEN_DIRTY less (a dirty one), to GIVEN_CAP, at the
+ * deal's reach in the Classic's town. Only that scenario's worlds have it.
+ */
+export const GIVEN_CLEAN = 0.15;
+export const GIVEN_DIRTY = 0.075;
+export const GIVEN_CAP = 0.6;
+/** The `given` key of a pairing: its two ids, sorted. */
+export const givenKey = (i: string, j: string): string => (i < j ? `${i}|${j}` : `${j}|${i}`);
 /** A disqualification, a draw or a no contest on the air builds the pairing's paid appeal by this share. */
 export const BUILD = 0.12;
 /** An interview sells the speaker's next paid matches by up to this share. */
@@ -269,8 +284,25 @@ export function onAir(tv: Television | undefined, week: number): boolean {
 
 const reachOf = (reach: Readonly<Record<string, number>>, townId: string | undefined): number => (townId === undefined ? 0 : reach[townId] ?? 0);
 
-/** The week's frozen TV state, for the attendance model; under the Presence rules, `roster` sets each town's mean recognition. */
-export function freezeTv(tv: Television, week: number, roster: readonly string[] = []): FrozenTv {
+/** What the air settled of each pairing in weeks `since` to `week` − 1 (the Television Bids' memory, I278), by `givenKey`. */
+export function givenSince(tv: Television, since: number, week: number): Record<string, number> {
+  const given: Record<string, number> = {};
+  for (const e of tv.episodes) {
+    if (e.week < since || e.week >= week) continue;
+    for (const b of [e.bout, e.second ?? null]) {
+      if (!b || (b.finish !== 'clean' && b.finish !== 'dirty')) continue;
+      const k = givenKey(b.wrestlers[0], b.wrestlers[1]);
+      given[k] = Math.min(GIVEN_CAP, (given[k] ?? 0) + (b.finish === 'clean' ? GIVEN_CLEAN : GIVEN_DIRTY));
+    }
+  }
+  return given;
+}
+
+/**
+ * The week's frozen TV state, for the attendance model; under the Presence rules, `roster` sets each town's mean
+ * recognition. With `since` (the Television Bids' letters), it carries what the air has given away since (`given`).
+ */
+export function freezeTv(tv: Television, week: number, roster: readonly string[] = [], since?: number): FrozenTv {
   const aired = tv.episodes
     .filter((e) => week - e.week >= 1 && week - e.week <= AFTERGLOW.length)
     .flatMap((e) => [{
@@ -284,18 +316,19 @@ export function freezeTv(tv: Television, week: number, roster: readonly string[]
       ...(e.second.presence ? { pairM: (presenceMult(e.second.presence[0]) + presenceMult(e.second.presence[1])) / 2 } : {}),
     }] : [])])
     .reverse();
-  if (!tv.presence) return { reach: tv.station.reach, recognition: tv.recognition, aired };
+  const given = since === undefined ? {} : { given: Object.freeze(givenSince(tv, since, week)) };
+  if (!tv.presence) return { reach: tv.station.reach, recognition: tv.recognition, aired, ...given };
   const meanRecognition: Record<string, number> = {};
   for (const t of Object.keys(tv.station.reach).sort()) meanRecognition[t] = roster.length ? roster.reduce((a, id) => a + (tv.recognition[id]?.[t] ?? 0), 0) / roster.length : 0;
-  return { reach: tv.station.reach, recognition: tv.recognition, aired, exposure: tv.presence.exposure, meanRecognition };
+  return { reach: tv.station.reach, recognition: tv.recognition, aired, exposure: tv.presence.exposure, meanRecognition, ...given };
 }
 
 /**
  * What television does to one match's appeal in one town (D166): his recognition there, and the pairing's recent
  * episodes (spent by a clean or dirty result, built by one left unsettled, sold by an interview). 1 where there's no signal and
- * nobody knows them.
+ * nobody knows them. At the `tentpole`, in the Television Bids, what the air gave away since the letters (`given`, I278).
  */
-export function tvAppealMult(tv: FrozenTv, i: string, j: string, townId: string | undefined): number {
+export function tvAppealMult(tv: FrozenTv, i: string, j: string, townId: string | undefined, tentpole = false): number {
   if (townId === undefined) return 1;
   const rec = (id: string) => tv.recognition[id]?.[townId] ?? 0;
   // Under the Presence rules (D178 slice 2), a town long exposed to the broadcast weighs what it knows from the set more:
@@ -310,7 +343,8 @@ export function tvAppealMult(tv: FrozenTv, i: string, j: string, townId: string 
     if (e.pair && e.finish && ((e.pair[0] === i && e.pair[1] === j) || (e.pair[0] === j && e.pair[1] === i))) story += (e.finish === 'clean' ? -SPEND : e.finish === 'dirty' ? -SPEND_DIRTY : BUILD) * r * glow * (e.pairM ?? 1);
     if (e.interview === i || e.interview === j) story += SELL * e.talk * r * glow * (e.voiceM ?? 1);
   }
-  return known * Math.max(0.4, 1 + story);
+  const given = tentpole && tv.given ? (tv.given[givenKey(i, j)] ?? 0) * r : 0;
+  return known * Math.max(0.4, 1 + story) * (1 - given);
 }
 
 /** How well a wrestler talks on the air, 0–1: his Talk, with some of his charisma. */

@@ -16,6 +16,9 @@
  *
  *   pnpm sim bids --seeds 1-40 [--out out/bids]
  *
+ * Every policy prices the Classic's week at what the hall will bear: the week is run at each price on a ladder (from
+ * $0.50 under the office's price to $2.50 over it) and the best Classic gate kept, as a player reading the forecast would.
+ *
  * Writes bids.csv (a row per run) and bids-report.md: each policy's net with its guaranteed weeks, the Classic's house,
  * the best-known wrestler away from home, the new market's house, the counter's answers, and the wins over grids of bars.
  */
@@ -25,7 +28,7 @@ import { constantsHash, type Constants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
   startTelevisionBids, tick,
-  type BidsDecision, type BroadcastPick, type Card, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
+  type BidsDecision, type BroadcastPick, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 import { harnessMoves, pageRules, setHarnessMoves } from './rules';
@@ -41,6 +44,10 @@ export interface BidsRun {
   run: number; after: number; net: number;
   /** The Classic: its house over capacity, and its demand over capacity (above 1, seats it could have sold again). */
   classic: number; classicDemand: number;
+  /** The Classic's price (cents), its gate (cents), and the gate over the line (a full house at week 40's price). */
+  classicPrice: number; classicGate: number; classicOverLine: number;
+  /** The deal's episodes from week 40 that aired the Classic's main-event pairing, and those that settled it on the air. */
+  classicAired: number; classicSettled: number;
   /** The best-known wrestler away from home: his recognition in his TV_BIDS.faceTowns-th best town besides Harbor City. */
   face: number;
   /** Whether the face is the policy's prospect. */
@@ -115,6 +122,24 @@ function faceLevel(world: World, k: number): { level: number; id: string | null 
   return best;
 }
 
+const tentpoleGate = (events: readonly SimEvent[]): number => {
+  const s = events.find((e) => e.type === 'show' && e.payload.kind === 'tentpole');
+  return s ? Math.round((s.payload.attendance as number) * (s.payload.price as number)) : -1;
+};
+
+/** The Classic's week at the price on the ladder that grosses the most there (ties to the lower price). */
+function bestClassic(world: World, c: Constants, hooks: SimHooks): ReturnType<typeof tick> {
+  let best: ReturnType<typeof tick> | null = null, bestGate = -Infinity;
+  const base = world.promotion!.ticketPrice, step = Math.round(c.PRICE_STEP * 100), floor = Math.round(c.PRICE_FLOOR * 100);
+  for (let p = Math.max(floor, base - 2 * step); p <= base + 10 * step; p += step) {
+    const h: SimHooks = { ...hooks, ownerDecisions: (i) => ({ ...hooks.ownerDecisions(i), ticketPrice: p as Cents }) };
+    const r = tick(world, { constants: c, hooks: h });
+    const g = tentpoleGate(r.events);
+    if (g > bestGate) { best = r; bestGate = g; }
+  }
+  return best!;
+}
+
 export function playBids(start: { world: World; scenario: ScenarioState }, policy: BidsPolicy, c: Constants, prospect: string | null): BidsRun {
   const plan = PLANS[policy];
   let world = start.world;
@@ -127,7 +152,7 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
       ownerDecisions: (i) => ({ ...DEFAULT_HOOKS.ownerDecisions(i), ...(plan[wk] ? { bids: plan[wk] } : {}) }),
       chooseBroadcast: (i) => (i.tv.network ? pickFor(policy, prospect, i.card, i.frozen, i.protect, i.tv.network.slot.bouts) : null),
     };
-    const r = tick(world, { constants: c, hooks });
+    const r = wk === start.scenario.endWeek ? bestClassic(world, c, hooks) : tick(world, { constants: c, hooks });
     world = r.world; last = r.events;
     const ans = r.events.find((e) => e.type === 'tv_bid_answer');
     if (ans) { counter = ans.payload.agreed ? 'agreed' : 'refused'; record = ans.payload.score as number; }
@@ -142,9 +167,16 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
   const mk = world.bids?.market, market = world.market;
   const marketShow = mk && market ? world.history.find((h) => h.week === mk.week)?.shows.find((s) => s.townId === market.id) : undefined;
   const eps = (world.tv?.episodes ?? []).filter((e) => e.week >= TV_BIDS.startWeek);
+  const mainEvent = last.find((e) => e.type === 'match_result' && e.payload.cardKind === 'tentpole' && e.payload.index === (e.payload.matchCount as number) - 1);
+  const key = (ws: readonly string[]) => [...ws].sort().join('|');
+  const mk2 = mainEvent ? key(mainEvent.participants) : '';
+  const aired = eps.flatMap((e) => [e.bout, e.second ?? null]).filter((b) => b && key(b.wrestlers) === mk2);
   return {
     seed: start.scenario.seed, policy, folded: world.status === 'folded' || !world.promotion,
     run, after, net: run + after, classic: cap > 0 ? ((show?.payload.attendance as number | undefined) ?? 0) / cap : 0,
+    classicPrice: (show?.payload.price as number | undefined) ?? 0, classicGate: Math.max(0, tentpoleGate(last)),
+    classicOverLine: start.scenario.classicLine ? Math.round((Math.max(0, tentpoleGate(last)) / start.scenario.classicLine) * 1000) / 1000 : 0,
+    classicAired: aired.length, classicSettled: aired.filter((b) => b!.decisive).length,
     classicDemand: cap > 0 ? Math.round((((show?.payload.demand as number | null | undefined) ?? 0) / cap) * 100) / 100 : 0,
     face: Math.round(face.level * 1000) / 1000, faceIsProspect: !!prospect && face.id === prospect, market: marketShow?.attendance ?? 0,
     counter, record, audience: eps.length ? Math.round((eps.reduce((a, e) => a + e.audience, 0) / eps.length) * 100) / 100 : 0,
@@ -160,26 +192,26 @@ const pct = (k: number, n: number) => `${Math.round((100 * k) / Math.max(1, n))}
 const MONEY_BARS = [1_600_000, 2_000_000, 2_400_000, 2_800_000, 3_200_000, 3_600_000];
 const FACE_BARS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 const MARKET_BARS = [1_200, 1_500, 1_800, 2_100, 2_400];
-const FLOORS = [0.85, 0.9, 0.95, 0.98, 1];
+const FLOORS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
 export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly number[]): string {
   const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);
   const x = TV_BIDS;
   const lines = [
     '# sim bids: the Television Bids\' terms and bars (D197)', '',
-    `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.money)}, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic at ${Math.round(100 * x.homeFloor)}%.`, '',
+    `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.money)}, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic's gate at ${x.classicFloor === 1 ? '' : `${x.classicFloor} times `}a full house at week ${x.startWeek}'s price; the Classic's week priced at what the hall will bear.`, '',
     '## By policy', '',
-    '| Policy | Runs | Net (median) | Net (mean) | Guaranteed after | Classic (mean) | Classic demand ÷ seats (median) | ≥ floor | Face (mean) | Face is prospect | Market (mean) | Audience | Counter agreed | Won |',
-    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    '| Policy | Runs | Net (median) | Net (mean) | Guaranteed after | Classic (mean) | Classic demand ÷ seats (median) | Classic price (median) | Gate ÷ line (median) | Classic main event aired (runs, episodes) | ≥ floor | Face (mean) | Face is prospect | Market (mean) | Audience | Counter agreed | Won |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
     ...BIDS_POLICIES.map((p) => {
       const rs = by(p), n = rs.length;
       const ct = rs.filter((r) => r.counter);
-      return `| ${p} | ${n} | ${dollars(median(rs.map((r) => r.net)))} | ${dollars(mean(rs.map((r) => r.net)))} | ${dollars(mean(rs.map((r) => r.after)))} | ${(100 * mean(rs.map((r) => r.classic))).toFixed(1)}% | ${median(rs.map((r) => r.classicDemand)).toFixed(2)} | ${pct(rs.filter((r) => r.floor).length, n)} | ${mean(rs.map((r) => r.face)).toFixed(3)} | ${pct(rs.filter((r) => r.faceIsProspect).length, n)} | ${Math.round(mean(rs.filter((r) => r.market > 0).map((r) => r.market)))} | ${mean(rs.map((r) => r.audience)).toFixed(2)} | ${ct.length ? `${pct(ct.filter((r) => r.counter === 'agreed').length, ct.length)} (record ${mean(ct.map((r) => r.record)).toFixed(2)})` : '–'} | ${pct(rs.filter((r) => r.won).length, n)} |`;
+      return `| ${p} | ${n} | ${dollars(median(rs.map((r) => r.net)))} | ${dollars(mean(rs.map((r) => r.net)))} | ${dollars(mean(rs.map((r) => r.after)))} | ${(100 * mean(rs.map((r) => r.classic))).toFixed(1)}% | ${median(rs.map((r) => r.classicDemand)).toFixed(2)} | $${(median(rs.map((r) => r.classicPrice)) / 100).toFixed(2)} | ${median(rs.map((r) => r.classicOverLine)).toFixed(2)} | ${pct(rs.filter((r) => r.classicAired > 0).length, n)}, ${mean(rs.map((r) => r.classicAired)).toFixed(1)} (${mean(rs.map((r) => r.classicSettled)).toFixed(1)} settled) | ${pct(rs.filter((r) => r.floor).length, n)} | ${mean(rs.map((r) => r.face)).toFixed(3)} | ${pct(rs.filter((r) => r.faceIsProspect).length, n)} | ${Math.round(mean(rs.filter((r) => r.market > 0).map((r) => r.market)))} | ${mean(rs.map((r) => r.audience)).toFixed(2)} | ${ct.length ? `${pct(ct.filter((r) => r.counter === 'agreed').length, ct.length)} (record ${mean(ct.map((r) => r.record)).toFixed(2)})` : '–'} | ${pct(rs.filter((r) => r.won).length, n)} |`;
     }),
     '', '## Endings met at the shipped bars (each with the floor)', '',
     '| Policy | Money | Face | Market | Won |', '|---|---:|---:|---:|---:|',
     ...BIDS_POLICIES.map((p) => { const rs = by(p), n = rs.length; return `| ${p} | ${pct(rs.filter((r) => r.money).length, n)} | ${pct(rs.filter((r) => r.faceMet).length, n)} | ${pct(rs.filter((r) => r.marketMet).length, n)} | ${pct(rs.filter((r) => r.won).length, n)} |`; }),
-    '', `## Money: net with guaranteed weeks at or above the bar, with the Classic at ${Math.round(100 * x.homeFloor)}%`, '',
+    '', `## Money: net with guaranteed weeks at or above the bar, with the floor`, '',
     `| Policy | ${MONEY_BARS.map(dollars).join(' | ')} |`, `|---|${MONEY_BARS.map(() => '---:').join('|')}|`,
     ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${MONEY_BARS.map((b) => pct(rs.filter((r) => r.floor && r.net >= b).length, rs.length)).join(' | ')} |`; }),
     '', `## A face: recognition in ${x.faceTowns} towns besides Harbor City at or above the bar, with the floor`, '',
@@ -188,9 +220,12 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
     '', '## The new market: its Saturday at or above the bar, with the floor', '',
     `| Policy | ${MARKET_BARS.map((b) => b.toLocaleString('en-US')).join(' | ')} |`, `|---|${MARKET_BARS.map(() => '---:').join('|')}|`,
     ...BIDS_POLICIES.filter((p) => p.startsWith('late')).map((p) => { const rs = by(p); return `| ${p} | ${MARKET_BARS.map((b) => pct(rs.filter((r) => r.floor && r.market >= b).length, rs.length)).join(' | ')} |`; }),
-    '', '## The Classic\'s floor', '',
-    `| Policy | ${FLOORS.map((f) => `${Math.round(100 * f)}%`).join(' | ')} |`, `|---|${FLOORS.map(() => '---:').join('|')}|`,
-    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classic >= f).length, rs.length)).join(' | ')} |`; }),
+    '', '## The Classic\'s floor: its gate at or above the line times', '',
+    `| Policy | ${FLOORS.map((f) => `×${f}`).join(' | ')} |`, `|---|${FLOORS.map(() => '---:').join('|')}|`,
+    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classicOverLine >= f).length, rs.length)).join(' | ')} |`; }),
+    '', '## Won at each floor (the other bars as shipped)', '',
+    `| Policy | ${FLOORS.map((f) => `×${f}`).join(' | ')} |`, `|---|${FLOORS.map(() => '---:').join('|')}|`,
+    ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classicOverLine >= f && (r.net >= x.money || r.face >= x.faceRecognition || r.market >= x.marketHouse)).length, rs.length)).join(' | ')} |`; }),
     '', 'Per run: bids.csv.',
   ];
   return lines.join('\n') + '\n';
@@ -198,7 +233,7 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
 
 export function runBidsHarness(seeds: readonly number[], c: Constants, outDir: string, policies: readonly BidsPolicy[] = BIDS_POLICIES): { runs: BidsRun[]; report: string } {
   ensureDir(outDir);
-  const cols: Array<keyof BidsRun> = ['seed', 'policy', 'folded', 'run', 'after', 'net', 'classic', 'classicDemand', 'face', 'faceIsProspect', 'market', 'counter', 'record', 'audience', 'money', 'faceMet', 'marketMet', 'floor', 'won'];
+  const cols: Array<keyof BidsRun> = ['seed', 'policy', 'folded', 'run', 'after', 'net', 'classic', 'classicDemand', 'classicPrice', 'classicGate', 'classicOverLine', 'classicAired', 'classicSettled', 'face', 'faceIsProspect', 'market', 'counter', 'record', 'audience', 'money', 'faceMet', 'marketMet', 'floor', 'won'];
   const csv = new CsvWriter(outDir, 'bids.csv', cols, 'sim bids');
   const runs: BidsRun[] = [];
   for (const seed of seeds) {

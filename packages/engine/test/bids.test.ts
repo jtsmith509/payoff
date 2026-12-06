@@ -1,13 +1,14 @@
 /**
  * The Television Bids (D197): the two offers, the counter answered by the record, a network replacing Channel 6, the
- * hour's second bout, the new market's Saturday, guaranteed weeks, and the scenario's judge.
+ * hour's second bout, the new market's Saturday, guaranteed weeks, the Classic's memory of what the air gave away, and the
+ * scenario's judge.
  */
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  COUNTER_BAR, DEFAULT_HOOKS, ENGINE_VERSION, MARKET, MARKET_INDEX, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS,
-  bidOffers, bidsProblems, calendarWeek, guaranteedAfter, judgeTelevisionBids, marketHouse, networkDeal, networkStation,
-  offerTerms, onAir, openBids, startTelevisionBids, tick, townAtIndex, weekNights,
+  COUNTER_BAR, DEFAULT_HOOKS, ENGINE_VERSION, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, MARKET, MARKET_INDEX, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS,
+  bidOffers, bidsProblems, calendarWeek, classicFloorGate, freezeTv, givenKey, givenSince, guaranteedAfter, judgeTelevisionBids, marketHouse, networkDeal, networkStation,
+  offerTerms, onAir, openBids, startTelevisionBids, tick, townAtIndex, tvAppealMult, weekNights,
   type BidsDecision, type SimEvent, type Television, type World,
 } from '../src';
 
@@ -182,5 +183,33 @@ describe('The Television Bids in play', () => {
     expect(v.won).toBe(floor && v.goals.slice(0, -1).some((g) => g.met));
     const money = v.goals.find((g) => g.id === 'money')!;
     expect(money.detail).toMatch(/guaranteed week/);
+    // The floor is the Classic's gate against a full house at week 40's price, recorded at the start.
+    const show = last.find((e) => e.type === 'show' && e.payload.kind === 'tentpole')!;
+    const gate = Math.round((show.payload.attendance as number) * (show.payload.price as number));
+    expect(start.scenario.classicLine).toBe(start.world.towns[0]!.capacity * start.world.promotion!.ticketPrice);
+    expect(classicFloorGate(start.scenario)).toBe(Math.round(TV_BIDS.classicFloor * start.scenario.classicLine!));
+    expect(floor).toBe(gate >= classicFloorGate(start.scenario));
+    expect(v.goals.at(-1)!.detail).toMatch(/a full house at week 40's price was \$/);
+  });
+
+  it('the Classic remembers what the air settled since the letters, and only at the tentpole', () => {
+    const ep = (week: number, a: string, b: string, finish: 'clean' | 'dirty' | 'dq') => ({
+      week, day: 'Tue', townId: 'T-A', pickedBy: 'owner' as const, interview: null, audience: 20,
+      bout: { matchId: `m${week}`, wrestlers: [a, b] as const, winnerId: a, finish, starsRaw: 3, decisive: finish !== 'dq' },
+    });
+    const tv0 = start.world.tv!;
+    const tv = { ...tv0, episodes: [...tv0.episodes, ep(40, 'W-1', 'W-2', 'clean'), ep(41, 'W-2', 'W-1', 'dirty'), ep(42, 'W-1', 'W-3', 'dq'), ep(43, 'W-1', 'W-2', 'clean')] } as Television;
+    // Before the letters nothing counts; a disqualification settles nothing; this week's episode isn't in yet.
+    expect(givenSince(tv, 40, 43)).toEqual({ [givenKey('W-1', 'W-2')]: GIVEN_CLEAN + GIVEN_DIRTY });
+    const many = { ...tv, episodes: Array.from({ length: 10 }, (_, k) => ep(40 + k, 'W-1', 'W-2', 'clean')) } as Television;
+    expect(givenSince(many, 40, 51)[givenKey('W-2', 'W-1')]).toBe(GIVEN_CAP);
+    // Applied at the tentpole only, at the deal's reach in the town; without the letters, no memory at all.
+    const frozen = freezeTv(tv, 44, [], 40), home = start.world.towns[0]!.id;
+    const r = tv.station.reach[home] ?? 0;
+    expect(r).toBeGreaterThan(0);
+    const plain = tvAppealMult(frozen, 'W-1', 'W-2', home);
+    expect(tvAppealMult(frozen, 'W-1', 'W-2', home, true)).toBeCloseTo(plain * (1 - (GIVEN_CLEAN * 2 + GIVEN_DIRTY) * r), 12);
+    expect(freezeTv(tv, 44, []).given).toBeUndefined();
+    expect(tvAppealMult(freezeTv(tv, 44, []), 'W-1', 'W-2', home, true)).toBe(plain);
   });
 });
