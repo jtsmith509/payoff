@@ -198,7 +198,7 @@ export function heatPath(view: BookerView, a: string, b: string, fromWeek: numbe
   let rel = { heat: { base: pair.estBase, exponent: pair.exponent }, program: pair.program, storyAngleWeeksLeft: 0 };
   const out: HeatPathWeek[] = [];
   for (let wk = fromWeek; wk <= toWeek; wk++) {
-    const cal = calendarWeek(wk);
+    const cal = calendarWeek(wk, view.saturdays);
     const n = Math.max(1, nightsOf(wk));
     const r = heatWeek(rel, wk, { matches: Array.from({ length: n }, (_, k) => ({ stars, finish: 'dirty' as const, blowoff: false, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = (r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1);
@@ -234,7 +234,7 @@ export function scriptedHeatPath(view: BookerView, a: string, b: string, weeks: 
   for (const w of [...weeks].sort((x, y) => x.week - y.week)) {
     if (prev !== null && w.week !== prev + 1) break;
     prev = w.week;
-    const cal = calendarWeek(w.week);
+    const cal = calendarWeek(w.week, view.saturdays);
     const n = Math.max(1, w.nights);
     const r = heatWeek(rel, w.week, { matches: Array.from({ length: n }, (_, k) => ({ stars: w.stars, finish: w.finish, blowoff: w.blowoff && k === n - 1, townId: `town-${k}` })), segment: false }, { longTermPlanning: view.booker.longTermPlanning, framing: 50 }, c);
     const built = r.program?.weeks ?? (rel.program?.weeks ?? 0) + 1;

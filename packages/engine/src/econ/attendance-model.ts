@@ -6,7 +6,7 @@ import { ADVERTISED_MATCHES, attendanceFrom, demand, fans, matchAppeal, promoSpe
 import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
 import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
-import { attractionHere, withAttraction } from '../sim/attraction';
+import { attractionLift, withAttraction } from '../sim/attraction';
 import { tvAppealMult } from '../sim/tv';
 
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
@@ -20,7 +20,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
   const { frozen, card } = ctx;
   const n = card.length;
   // A Special Attraction (D164 step 5): one lift per show, on the most appealing match he's in.
-  const lifted = card.map((m) => m.wrestlers.some((id) => attractionHere(frozen.wrestlers[id]?.attraction, frozen.calendar.week, ctx.townId)));
+  const lifted = card.map((m) => Math.max(0, ...m.wrestlers.map((id) => attractionLift(frozen.wrestlers[id]?.attraction, frozen.calendar.week, ctx.townId))));
   const appeals = card.map((m, k) => {
     const [i, j] = m.wrestlers;
     const wi = frozen.wrestlers[i], wj = frozen.wrestlers[j];
@@ -41,7 +41,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
       fHype: fHype(ctx.shares[k]!.hype, n, rel?.storyAngle ?? false),
     }, c);
   });
-  return lifted.some(Boolean) ? withAttraction(appeals, lifted) : appeals;
+  return lifted.some((x) => x > 0) ? withAttraction(appeals, lifted) : appeals;
 }
 
 /** The advertised matches: the three highest-appeal matches, by card index (ties to the later slot) [override O44]. */

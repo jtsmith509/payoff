@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  ATTRACTION_APPEAL, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionDatesLeft, attractionDone, attractionHere, attractionOpen,
+  ATTRACTION_APPEAL, DEFAULT_HOOKS, attractionLift, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionDatesLeft, attractionDone, attractionHere, attractionOpen,
   attractionWorked, bookerAttraction, calendarWeek, createDraftWorld, generateDraftPool, officeDraft, ROAD_ATTRACTION, SPECIALIST, startRoadToDecember, tick, withAttraction,
   HARBOR_STYLE, stepWeek, takeProposal, type Attraction, type SimEvent, type SimHooks, type WeekAnswers, type World,
 } from '../src/index';
@@ -49,14 +49,14 @@ describe('the record', () => {
 
   it('lifts one match per show, the most appealing with him in it, and puts it on the poster', () => {
     const top3 = (xs: number[]) => [...xs].sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0);
-    expect(withAttraction([1, 3, 2], [true, false, true])).toEqual([1, 3, 2 + ATTRACTION_APPEAL * 6]);
-    expect(withAttraction([2, 2], [true, true])).toEqual([2, 2 + ATTRACTION_APPEAL * 4]);
+    expect(withAttraction([1, 3, 2], [ATTRACTION_APPEAL, 0, ATTRACTION_APPEAL])).toEqual([1, 3, 2 + ATTRACTION_APPEAL * 6]);
+    expect(withAttraction([2, 2], [ATTRACTION_APPEAL, ATTRACTION_APPEAL])).toEqual([2, 2 + ATTRACTION_APPEAL * 4]);
     // Bottom of the card: raised to the advertised third's appeal, then lifted; the advertised sum is (1 + A) × as it was.
     const raw = [0.5, 1, 2, 4, 8];
-    const out = withAttraction(raw, [true, false, false, false, false]);
+    const out = withAttraction(raw, [ATTRACTION_APPEAL, 0, 0, 0, 0]);
     expect(out[0]).toBeCloseTo(2 + ATTRACTION_APPEAL * 14, 12);
     expect(top3(out)).toBeCloseTo((1 + ATTRACTION_APPEAL) * top3(raw), 12);
-    expect(withAttraction(raw, raw.map(() => false))).toEqual(raw);
+    expect(withAttraction(raw, raw.map(() => 0))).toEqual(raw);
   });
 
   it('shows the booker his window and dates left, and hides him when closed', () => {
@@ -203,5 +203,18 @@ describe('Road to December\'s opening 3: the touring giant (D164 step 5)', () =>
     }
     expect(w.week).toBe(r9.scenario.endWeek);
     expect(spent44).toBe(true);
+  });
+});
+
+describe('an attraction with his own lift (D192)', () => {
+  const vane: Attraction = { hook: 'a national star on three Saturdays', from: 23, to: 26, dates: 3, appeal: 0.6 };
+  it('lifts his match by his own appeal, and only where he is advertised', () => {
+    expect(withAttraction([1, 3, 2], [0.6, 0, 0])).toEqual([1 + 0.6 * 6, 3, 2]);
+    expect(attractionLift(vane, 24)).toBe(0.6);
+    expect(attractionLift(vane, 27)).toBe(0);
+    expect(attractionLift({ ...vane, appeal: undefined }, 24)).toBe(ATTRACTION_APPEAL);
+    expect(attractionLift({ ...vane, market: ['t2'] }, 24, 't1')).toBe(0);
+    expect(bookerAttraction(vane, 24)).toMatchObject({ appeal: 0.6 });
+    expect(bookerAttraction({ ...vane, appeal: undefined }, 24)).not.toHaveProperty('appeal');
   });
 });

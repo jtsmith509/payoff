@@ -1,6 +1,6 @@
 # Three Saturdays: a national star's three dates (plan, D192)
 
-**Status (2026-12-06): planned and answered, nothing built.** The designer proposed the scenario; this plan checks it against the game as it stands. The designer answered the four choices that shape the engine with the recommendations; the other two take the recommended default.
+**Status (2026-12-06): step 1 (the engine) built, I266, engine 0.47.0; next, the harness (`sim saturdays`).** The designer proposed the scenario; this plan checks it against the game as it stands. The designer answered the four choices that shape the engine with the recommendations; the other two take the recommended default.
 
 **The idea.** A nationally known wrestler's tour has a gap, and his manager offers Harbor City three Saturdays. He fills a hall on his name alone. The player decides what the territory should have when he leaves: more money, a local star, or a second Saturday town. It's the mirror of The Vacant Belt: there the player had a wrestler the public didn't yet care about; here the public already cares about the man just signed.
 
@@ -56,7 +56,7 @@ Checked against `81a114f`:
 
 ## Choices for the designer (answered 2026-12-06)
 
-1. **The dates.** *Answered: three in a row.* three Saturdays in a row (weeks n, n+1, n+2), then the final Saturday at n+3, all added Saturdays, so the run is four or five weeks long. *Alternative:* the next three monthly Saturdays, which needs no calendar change but makes the run three months long and puts every date in Harbor City unless a monthly show is moved.
+1. **The dates.** *Answered: three in a row.* Four Saturdays in a row always cover one month's big-show week; there the scenario's Saturday is that month's show, moved to its town (the designer, 2026-12-06: "Replace that month's show is fine"). three Saturdays in a row (weeks n, n+1, n+2), then the final Saturday at n+3, all added Saturdays, so the run is four or five weeks long. *Alternative:* the next three monthly Saturdays, which needs no calendar change but makes the run three months long and puts every date in Harbor City unless a monthly show is moved.
 2. **Where it starts.** *Answered: Harbor City in summer.* the stock Harbor City territory in early summer (week 23), handed over with its champion (a veteran) and an authored prospect (a face newcomer, as The Vacant Belt's), so a player has an obvious local candidate and can still pick another.
 3. **How the manager answers a loss.** *Answered: earned, on the last date, for a fee.* only on the last date, only for a local whose first match with Vane drew well, and for a fee. *Alternatives:* never (the local can only earn it with a strong showing), or always for a fee.
 4. **The counteroffer.** *Default taken:* one choice of split (higher guarantee or higher share), no haggling.

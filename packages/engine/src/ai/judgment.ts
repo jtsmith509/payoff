@@ -47,6 +47,8 @@ export interface IdeaWhy {
   readonly hold?: true;
   /** The loser can't be booked to lose here (Do Business under 40), so the booking was changed. */
   readonly business?: true;
+  /** A visiting star's manager protects him (D192): the idea's loser was swapped to the winner. */
+  readonly manager?: true;
 }
 
 export interface BoutIdea {
@@ -142,7 +144,11 @@ export function boutIdeas(view: BookerView, a: string, b: string, ctx: BoutConte
       if (swapOk) w = vs(w); else f = 'dq';
       business = true;
     }
-    return { job, winner: w, finish: f, minutes: length(pull), why: { code, winner: w, loser: vs(w), ...(escapes ? { escapes } : {}), ...(business ? { business: true as const } : {}) } };
+    // A visiting star with terms wins unless his manager agreed a loss this week (D192); a DQ or a draw protects him too.
+    const visitor = byId.get(vs(w))?.attraction;
+    const manager = !!visitor?.terms && !visitor.lossAgreed && f !== 'dq' && f !== 'draw';
+    if (manager) w = vs(w);
+    return { job, winner: w, finish: f, minutes: length(pull), why: { code, winner: w, loser: vs(w), ...(escapes ? { escapes } : {}), ...(business ? { business: true as const } : {}), ...(manager ? { manager: true as const } : {}) } };
   };
 
   if (ctx.blowoff) {
@@ -177,7 +183,7 @@ export function boutIdeas(view: BookerView, a: string, b: string, ctx: BoutConte
   if (last?.winner && last.winner === best && gap < REMATCH_GAP) rec = idea('over', other, 'clean', 0, 'over_rematch', undefined, true);
   else if (last?.winner && last.winner === best) rec = idea('over', best, 'clean', squash, 'over_again', undefined, true);
   else rec = idea('over', best, 'clean', squash, 'over_better', undefined, true);
-  if (rec.winner !== (rec.why.code === 'over_rematch' ? other : best) && !rec.why.business) rec = { ...rec, why: { ...rec.why, code: 'over_protected' } };
+  if (rec.winner !== (rec.why.code === 'over_rematch' ? other : best) && !rec.why.business && !rec.why.manager) rec = { ...rec, why: { ...rec.why, code: 'over_protected' } };
   const alt = idea('over', vs(rec.winner), 'clean', 0, 'over_upset');
   return [rec, alt.winner === rec.winner && alt.finish === rec.finish ? { ...alt, finish: rec.finish === 'clean' ? 'dirty' : 'clean' } : alt];
 }

@@ -204,7 +204,7 @@ export function routeBeats(
     const program = { startWeek, weeks: builtBefore + (w.week - first), ...(prem ? { premise: prem } : {}) };
     const pairs = new Map(view.pairs);
     pairs.set(key, { ...(pair ?? { a, b, estBase: 1, exponent: 1, estHeat: 1 }), program, recent: [...recent] } as NonNullable<ReturnType<typeof view.pairs.get>>);
-    const sim: BookerView = { ...view, calendar: calendarWeek(w.week), pairs };
+    const sim: BookerView = { ...view, calendar: calendarWeek(w.week, view.saturdays), pairs };
     const ideas = boutIdeas(sim, a, b, { label, kind: w.kind, program: true, blowoff: w.blowoff }, c, stars);
     const asBeat = (i: BoutIdea, n: 0 | 1) => ({ winner: i.winner, finish: (FINISHES.includes(i.finish as RouteFinish) ? i.finish : 'dirty') as RouteFinish, idea: n as 0 | 1 | null, code: i.why.code });
     const cands: Array<{ winner: string; finish: RouteFinish; idea: 0 | 1 | null; code?: string }> = [asBeat(ideas[0], 0), asBeat(ideas[1], 1)];

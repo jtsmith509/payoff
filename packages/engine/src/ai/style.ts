@@ -3,7 +3,7 @@ import type { CardKind, FeatureStyle, RosterStyle } from '../model/types';
 import type { World } from '../model/world';
 import { qbasePair } from '../match/quality';
 import { pairKey } from '../rel/relationships';
-import { calendarWeek } from '../sim/calendar';
+import { calendarWeek, type AddedSaturday } from '../sim/calendar';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 
 /**
@@ -212,8 +212,8 @@ export function promoSpeaker(x: BookerRosterEntry, y: BookerRosterEntry, margin:
 }
 
 /** Weeks from `week` to the next big show after it. */
-function weeksToNextBigShow(week: number): number {
-  for (let k = 1; k < 20; k++) if (calendarWeek(week + k).isBigShowWeek) return k;
+function weeksToNextBigShow(week: number, saturdays?: readonly AddedSaturday[]): number {
+  for (let k = 1; k < 20; k++) if (calendarWeek(week + k, saturdays).isBigShowWeek) return k;
   return 20;
 }
 
@@ -224,7 +224,7 @@ function weeksToNextBigShow(week: number): number {
 export function feudRunsOn(view: BookerView, p: Pick<BookerPair, 'estHeat' | 'program'>, c: Constants): boolean {
   const cal = view.calendar;
   if (view.style !== 'feud' || !p.program || !cal.isBigShowWeek || cal.isTentpole) return false;
-  return p.estHeat >= FEUD_PROVEN_HEAT && p.program.weeks + weeksToNextBigShow(cal.week) <= c.MAX_RUN;
+  return p.estHeat >= FEUD_PROVEN_HEAT && p.program.weeks + weeksToNextBigShow(cal.week, view.saturdays) <= c.MAX_RUN;
 }
 
 /** What the philosophy decided on one card, against the booker's usual choice: the input to his one line. */
