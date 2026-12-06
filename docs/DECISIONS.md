@@ -4715,3 +4715,8 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Three Saturdays* (seeds 1–25): every ending's rate identical. Six weeks is too short for a move to become a finish; bars unchanged.
 - *Old saves:* the bars are per run (`barsOf`: a scenario's `withMoves` bars apply only when the world has the move rules), so a saved Road or First Champion run, which has none, is still judged on 90% and 3★, and 0.49.0's saves load as they are.
 - *Tests:* packages/engine/test/scenario-moves.test.ts (each start takes the rules only when asked; the bars per run; Road's house goal). Reports: `pnpm sim road|champion|belt|tv|saturdays --moves on|off`.
+
+**I279 (2026-12-06). The public demo on the game's own domain.**
+- *The domain:* the designer registered `payoffwrestling.com` with Cloudflare's registrar on the account that runs the Workers ($11.17 a year, at cost).
+- *Attached:* `payoffwrestling.com` and `www.payoffwrestling.com` to the `payoff-demo` Worker, as custom domains in `wrangler.demo.jsonc`, so Workers Builds keeps them on every deploy and Cloudflare manages their DNS records and certificates. The demo's link preview now names `https://payoffwrestling.com`. The workers.dev addresses stay.
+- *Held:* `beta.payoffwrestling.com` for the invited beta waits until the `payoff` Access application covers it; attached first, the tester build would be open to anyone. docs/HOSTING.md, step 6, has the steps.

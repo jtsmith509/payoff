@@ -2,9 +2,15 @@
 // files only, no script and no Access: the title leads with Play Demo (Road to December on Easy), there are no tester
 // features, and feedback is an email. The site keeps `noindex`. Saves belong to each address, so demo and beta saves
 // never mix. Its Workers Builds deploy command is `npx wrangler deploy -c wrangler.demo.jsonc` (docs/HOSTING.md, step 5).
+// Its own domain (I279; docs/HOSTING.md, step 6): payoffwrestling.com and www, registered on this Cloudflare account, so
+// each deploy keeps them attached and Cloudflare makes their DNS records and certificates. The workers.dev address stays.
 {
   "name": "payoff-demo",
   "compatibility_date": "2026-11-01",
+  "routes": [
+    { "pattern": "payoffwrestling.com", "custom_domain": true },
+    { "pattern": "www.payoffwrestling.com", "custom_domain": true }
+  ],
   "build": { "command": "PAYOFF_SITE_MODE=demo pnpm build:web" },
   "assets": {
     "directory": "./packages/web/dist/site",

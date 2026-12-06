@@ -79,6 +79,14 @@ A second Worker, `payoff-demo`, serves the same game in demo mode at `https://pa
 
 The demo keeps `noindex`, so search engines don't list it; share its address where you want players. Saves belong to each address: a demo game doesn't appear on the beta, and testers can move one with Export and Import.
 
+## 6. The game's own domain (I279)
+
+`payoffwrestling.com` is registered with Cloudflare's registrar on this account (December 2026, renewing at cost each year; leave auto-renew on). Its DNS is on Cloudflare, so a Worker can claim a hostname in its Wrangler file and every deploy keeps it:
+
+- **`payoffwrestling.com` and `www.payoffwrestling.com` serve the public demo** (`routes` in `wrangler.demo.jsonc`, `custom_domain: true`). Cloudflare creates the DNS records and the certificates on the first deploy after the change; allow a few minutes. The demo's link preview points at `https://payoffwrestling.com` (`packages/web/build.ts`). `payoff-demo.jtsmith509.workers.dev` still works, but saves belong to each address, so a game started there stays there (Export and Import move it).
+- **`beta.payoffwrestling.com` for the testers' build: not attached yet.** Attaching it before Access covers it would leave the beta open to anyone. First, in **Zero Trust → Access → Applications**, open the `payoff` application and add `beta.payoffwrestling.com` as a public hostname (or make a self-hosted application for it with the same policy). Then the route `{ "pattern": "beta.payoffwrestling.com", "custom_domain": true }` goes in `wrangler.jsonc`, `PAYOFF_SITE_URL` follows it, and a private window should show the Access sign-in, not the game.
+- **If a deploy fails on the routes** ("zone not found" or a hostname already in use), check that the domain shows as **Active** under **Domains → Overview**, and that no DNS record already exists for that hostname; delete a leftover record and redeploy.
+
 ## Managing testers
 
 - Testers reach you at **payoffwrestling@gmail.com**: the title screen and the finale both link to it (I148). Once step 4 is done, testers on the beta file reports from the game instead. Use the same address on sign-up posts and forum signatures, never a personal one.
