@@ -147,7 +147,7 @@ const DIFFICULTIES: readonly DifficultyEntry[] = [
 const GUIDE_KEY = 'payoff-guide-done', BLOWOFF_KEY = 'payoff-seen-blowoff', RANGE_KEY = 'payoff-seen-range';
 const flag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const setFlag = (k: string) => { try { localStorage.setItem(k, '1'); } catch { /* a convenience only */ } };
-const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string>; /** The sandbox's booking philosophy under the style rules (D158). */ style: StyleChoice } = { scenarioId: ROAD.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set(), style: { featureStyle: 'balanced', rosterStyle: 'mixed' } };
+const setup: { scenarioId: string; seedText: string; difficulty: Difficulty; guide: boolean; /** Disclosures the player opened, kept through redraws (D154). */ open: Set<string>; /** The sandbox's booking philosophy under the style rules (D158). */ style: StyleChoice; /** The territory Random territory last picked, so the line can say so (D189). */ rolled?: string } = { scenarioId: ROAD.id, seedText: '', difficulty: 'standard', guide: !flag(GUIDE_KEY), open: new Set(), style: { featureStyle: 'balanced', rosterStyle: 'mixed' } };
 /** This run's difficulty (D128 H3). */
 const level = (): Difficulty => game?.difficulty ?? 'standard';
 /** Hard: no projected numbers anywhere. */
@@ -2204,7 +2204,7 @@ function chosenTerritory(): number | null {
 }
 const territoryLine = () => {
   const n = chosenTerritory();
-  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · ${scenarioDef(setup.scenarioId)?.goals === 'scorecard' ? 'the standard territory' : 'the guided challenge'}` : n ? `Territory ${n} · from Advanced setup` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
+  return !setup.seedText.trim() ? `Territory ${CHALLENGE_TERRITORY} · ${scenarioDef(setup.scenarioId)?.goals === 'scorecard' ? 'the standard territory' : 'the guided challenge'}` : n ? `Territory ${n} · ${setup.rolled === setup.seedText.trim() ? 'picked at random' : 'your choice'}` : 'Enter a whole number from 1 to 99,999 under Advanced setup';
 };
 
 /** Start scenario: check the territory, ask before replacing a game in progress, then take it over. */
@@ -2408,9 +2408,15 @@ function setupScreen(): HTMLElement[] {
     const err = document.getElementById('seed-error'), line = document.getElementById('territory-choice');
     if (err) { err.hidden = true; err.textContent = ''; }
     (e.target as HTMLInputElement).setAttribute('aria-invalid', 'false');
-    if (line) line.textContent = territoryLine();
+    if (line) { line.textContent = territoryLine(); line.hidden = setup.seedText.trim() === ''; }
   };
   const useSeed = (v: string) => () => { setup.seedText = v; setupError = ''; focusAfter = 'seed'; render(); };
+  // Any of the 99,999 territories but the one already chosen (D189); the same number always sets up the same one.
+  const roll = () => {
+    let n = CHALLENGE_TERRITORY;
+    while (String(n) === setup.seedText.trim() || n === CHALLENGE_TERRITORY) n = 1 + Math.floor(Math.random() * 99999);
+    setup.seedText = setup.rolled = String(n); setupError = ''; focusAfter = 'random-territory'; render();
+  };
   const keepOpen = (k: string) => (e: Event) => { if ((e.target as HTMLDetailsElement).open) setup.open.add(k); else setup.open.delete(k); };
   return [h('section', { class: 'setup', 'aria-labelledby': 'setup-title' },
     h('div', { class: 'setup-head' },
@@ -2437,24 +2443,28 @@ function setupScreen(): HTMLElement[] {
           h('p', { class: 'lead' }, sc.description),
           h('p', { class: 'note span' }, Cap(sc.span)),
           h('details', { class: 'victory', open: setup.open.has('victory'), ontoggle: keepOpen('victory') }, h('summary', {}, sc.goals === 'scorecard' ? 'How it\'s scored' : 'Victory conditions'), h('ul', {}, sc.victory.map((v) => h('li', {}, v))))),
-        // The setup beside Start (D154): the level in one row (its meaning for screen readers only), the guide, the territory.
+        // The setup beside Start (D154, D189): the level in one row (its meaning for screen readers only), the territory, and Customize.
         h('div', { class: 'setup-strip' },
           h('fieldset', { class: 'setting level' }, h('legend', { class: 'label' }, 'Difficulty'),
             h('div', { class: 'segmented', id: 'difficulty' }, DIFFICULTIES.map((x) => h('label', { class: `seg${setup.difficulty === x.id ? ' selected' : ''}`, for: `difficulty-${x.id}`, title: x.title },
               h('input', { type: 'radio', name: 'difficulty', id: `difficulty-${x.id}`, 'aria-describedby': `difficulty-desc-${x.id}`, value: x.id, checked: setup.difficulty === x.id, onchange: () => { setup.difficulty = x.id; focusAfter = `difficulty-${x.id}`; render(); } }),
               h('span', {}, x.title.split(' · ')[0]!)))),
             DIFFICULTIES.map((x) => h('span', { class: 'sr-only', id: `difficulty-desc-${x.id}` }, `${x.title}. ${x.description}`))),
-          STYLE_ON ? styleSetting(sc) : null,
-          h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
-            h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
+          // The territory (D189): the challenge's, or one picked at random, said when it isn't the challenge's.
           h('div', { class: 'territory' },
-            h('p', { id: 'territory-choice', class: 'note' }, territoryLine()),
-            h('details', { class: 'advanced', id: 'advanced', open: custom || setupError !== '' || setup.open.has('advanced'), ontoggle: keepOpen('advanced') },
-              h('summary', {}, 'Advanced setup'),
-              h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Enter a territory number'),
+            h('button', { class: 'link', id: 'random-territory', 'aria-describedby': 'territory-choice', onclick: roll }, ic('shuffle', 13), 'Random territory'),
+            h('p', { id: 'territory-choice', class: 'note', 'aria-live': 'polite', hidden: !custom }, territoryLine())),
+          // Everything but the level, behind one disclosure (D189): the philosophy, the guide, a territory by number.
+          h('details', { class: 'customize', id: 'customize', open: setupError !== '' || setup.open.has('customize'), ontoggle: keepOpen('customize') },
+            h('summary', {}, 'Customize'),
+            h('div', { class: 'stack customize-body' },
+              STYLE_ON ? styleSetting(sc) : null,
+              h('label', { class: 'check-row', for: 'guide-on' }, h('input', { type: 'checkbox', id: 'guide-on', checked: setup.guide, onchange: (e: Event) => { setup.guide = (e.target as HTMLInputElement).checked; } }),
+                h('span', {}, 'Show me around my first week', h('span', { class: 'note' }, ' · four short steps; skip any time'))),
+              h('div', { class: 'field' }, h('label', { class: 'label', for: 'seed' }, 'Territory number'),
                 h('input', { type: 'number', id: 'seed', inputmode: 'numeric', min: 1, max: 99999, step: 1, value: setup.seedText, placeholder: String(CHALLENGE_TERRITORY), 'aria-invalid': String(setupError !== ''), 'aria-describedby': 'seed-error seed-help', oninput: onSeed }),
                 h('p', { class: 'error', id: 'seed-error', role: 'alert', hidden: !setupError }, setupError),
-                h('p', { class: 'note', id: 'seed-help' }, 'The same number always sets up the same territory, so a run can be reproduced. Leave it empty for the guided challenge.'),
+                h('p', { class: 'note', id: 'seed-help' }, `The same number always sets up the same territory, so a run can be reproduced. Leave it empty for territory ${CHALLENGE_TERRITORY}.`),
                 custom || (last && last !== CHALLENGE_TERRITORY) ? h('div', { class: 'row' },
                   custom ? h('button', { class: 'link', id: 'seed-clear', onclick: useSeed('') }, `Use territory ${CHALLENGE_TERRITORY}`) : null,
                   last && last !== CHALLENGE_TERRITORY && setup.seedText.trim() !== String(last) ? h('button', { class: 'link', id: 'seed-last', onclick: useSeed(String(last)) }, `Last played: territory ${last}`) : null) : null))),

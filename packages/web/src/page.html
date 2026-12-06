@@ -1355,8 +1355,9 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .scenarios { min-width: 0; }
 .detail .victory > summary { font-weight: 600; }
 .victory ul { padding-left: 18px; margin-top: 6px; display: grid; gap: 3px; }
-.advanced > summary { font-weight: 600; font-size: 13px; color: var(--ink-2); }
-.advanced > .field { margin-top: 8px; max-width: 22rem; }
+.customize > summary { font-weight: 600; font-size: 14px; color: var(--ink-2); }
+.customize-body { margin-top: 10px; gap: 14px; }
+.customize-body > .field { max-width: 22rem; }
 
 .loading-screen { font-family: var(--display); font-weight: 800; font-size: 26px; text-transform: uppercase; padding: 40px 0; }
 @media (prefers-reduced-motion: no-preference) { .panel.desk { animation: rise .2s ease-out; } @keyframes rise { from { opacity: .6; } to { opacity: 1; } } }
@@ -1982,7 +1983,7 @@ button:disabled .kbd-hint { opacity: .5; }
 .detail .victory > summary { font-weight: 600; }
 .setup-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; align-items: end; margin-top: 14px; padding: 14px 20px 18px; border-top: 1px solid var(--line); background: var(--bg); }
 .setup-strip > :not(.setup-actions) { grid-column: 1; }
-.setup-strip > .setup-actions { grid-column: 2; grid-row: 1 / span 3; align-self: end; }
+.setup-strip > .setup-actions { grid-column: 2; grid-row: 1 / span 3; align-self: start; }
 fieldset.setting { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset.setting > legend { padding: 0; margin-bottom: 6px; }
 .segmented { display: inline-flex; width: max-content; max-width: 100%; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); }

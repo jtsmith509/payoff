@@ -442,6 +442,18 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D190. A keyboard-only playtest of 0.45.0: what gets in the way** (a playtester, 2026-12-06; recorded as backlog 61, the first item to be built next).
+- *Short windows:* at 640×360 the sticky bars hide what has focus. The results headline sits under the Continue panel; the booking bar takes 176 of 360 pixels; Edit buttons take focus behind the top navigation. The playtester's first fix: one compact row for the primary action, the secondary actions out of the sticky area, and a focused control always scrolled clear of both bars.
+- *Delegate → Play ahead* opens partly offscreen at 640×360: a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.
+- *Run the booker's card* is 47 Tabs from the heading: a "Jump to card actions" link by the heading that moves focus to the action bar.
+- *The roster at 390px* is a 1,499-pixel table in a 332-pixel scroller, and tabbing to pay pushes the name offscreen: a compact roster at narrow widths (name, program, availability), with pay in the talent file, or a frozen name column.
+- *Keep:* the talent file and the pay envelope focus their titles, and Escape returns to the control that opened them. That's the model for the others.
+
+**D189. New Game shows the level and Start; the rest is under Customize** (the designer, 2026-12-06, on The Vacant Belt's setup: "Other than difficulty, I don't want any of these shown. I want a button or a menu that says "customize", and they can be hidden there. But I do want a button that randomly selects one of the seeded worlds."; built, I262).
+- *Shown:* the level, Random territory (with the territory it picked, once it has picked one), and Start.
+- *Under Customize* (closed by default, and opened by the page only to show an error in the territory number): what you feature and how you build the roster, Show me around my first week, and the territory number with its help and links. It replaces Advanced setup.
+- *Random territory* picks any of the 99,999 territories but the challenge's and the one already chosen; the line beside it says "Territory 47922 · picked at random", and a typed number says "your choice". The number is also in Customize, so a random territory can be noted and played again.
+
 **D188. The crowd remembers what a payoff settled** (the designer, 2026-12-06, on D187's choices: "make the crowd remember too"; built, I261, engine 0.46.0; docs/SETTLED-PLAN.md step 2).
 - *The rule:* a settled rematch's appeal loses a share, 0.5 the week after the blowoff and fading to nothing over 26 weeks, on every card (the owner's as well as the booker's), until a turn or a new champion reopens it. The booker's forecast of the bout's draw and his value of the pair read the same share.
 - *Why 0.5:* below about 0.3 a discounted rematch still out-draws the next pairing, so remembering costs the booker money; at 0.5 his memory earns $23,000 a year over booking as if he'd forgotten, in all 25 seeds. Returns within 26 weeks fall from 73% to 14%; a year has 4.8 champions instead of 2.8, and the two commonest hold 55% of the reigns instead of 87%.
@@ -4524,3 +4536,7 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
 - *Measured:* `sim settled` compares today, the crowd alone and the crowd with the booker at several shares, and plays each authored scenario without and with the rules (docs/SETTLED-PLAN.md).
 - *Registry:* `p.settled` and three links under the `settled` rules (`settlementOf`, `settledCost`, `settledValue`), docs/INTERACTIONS.md regenerated.
 - *Tests:* `test/settled.test.ts` (the forecast's share, the booker giving up the main event to the next pairing); browser check 123 (a new sandbox run played to its first clean blowoff: the settled pair's bout says what was settled and what reopens it).
+
+**I262 (2026-12-06). New Game: the level and Start, Customize, Random territory (D189).**
+- *Page:* `setupScreen` keeps the Difficulty row in view, then a territory row (`#random-territory`, and `#territory-choice` shown only when a territory other than the challenge's is chosen), then `details#customize` (summary "Customize", kept open through redraws by `setup.open`) holding `styleSetting`, `#guide-on` and the `#seed` field. `setup.rolled` remembers the territory the dice picked so the line can say so. Start keeps its place beside the strip (the low bar on phones). A `shuffle` icon.
+- *Tests:* browser check 124 (before Customize opens only the level, Random territory and Start are visible; a random territory is named, focus stays on the button, Customize shows the rest, and the run starts on that territory). The checks that set a territory or a philosophy open Customize instead of Advanced setup.
