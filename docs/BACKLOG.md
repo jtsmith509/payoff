@@ -429,6 +429,10 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Book for Saturday from the shortlist:** the winner, finish and time open with both names filled in; the faces warning stays.
 - **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
 
+## 62. Three Saturdays: a national star's three dates (raised 2026-12-06, D192)
+- **Plan:** `docs/THREE-SATURDAYS-PLAN.md`. Engine (added Saturdays, Vane's record, guarantee plus share, the manager's answers, the judge), then the harness (`sim saturdays`) that sets his lift and the three bars, then the page, then paper (telegram, settlement, Courier, trading cards).
+- *Answered (D192):* three Saturdays in a row, Harbor City in summer, Vane's loss earned on the last date for a fee, no title matches. Next: the engine step.
+
 ## 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
 - **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
 - **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.

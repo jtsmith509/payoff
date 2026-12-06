@@ -442,6 +442,17 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D192. Three Saturdays: what the territory has when a national star leaves** (the designer, 2026-12-06, proposing a scenario: "A nationally known wrestler's tour has a gap, and his manager offers Harbor City three dates… Your job is to decide what you want the territory to have when he leaves"; planned in `docs/THREE-SATURDAYS-PLAN.md`; answered, nothing built yet).
+- *The scenario:* a telegram offers Vane for three Saturdays at a guarantee plus a share of the gate. Money and dates are agreed up front; opponents and finishes stay open to negotiation after each show. It ends one Saturday after he leaves, with the accountant's settlement and the newspaper.
+- *Three ways to win, each with its own ending:* cash in (his dates' net after his cut), make a local star (the headliner of the Saturday after he leaves, by Star Power and house), or build a second Saturday town (Millbrook's house without him).
+- *Paper:* the telegram, the settlement, the Courier, and the first trading cards: Vane's guest card, and the local's next card if the local headlines the last Saturday.
+- *What it needs that the game lacks:* Saturdays outside the monthly big show (and in a town other than Harbor City), a national attraction's larger lift, a guarantee-plus-share deal paid from the gate, and the manager's answer to a requested finish. *The designer's answers (2026-12-06):*
+  - **Dates:** three Saturdays in a row, added to the calendar (any can be in Millbrook), then the Saturday after he leaves; about five weeks.
+  - **Start:** the stock Harbor City territory in summer, with a veteran champion and an authored face prospect.
+  - **A loss for Vane:** only on his last date, only for a local whose first match with him drew well, and for a fee; otherwise the manager refuses and says why.
+  - **The belt:** Vane is a non-title guest.
+  - *Defaults taken:* one choice of split (higher guarantee or higher share), no haggling; the trading cards start here, as Vane's guest card and the local's next card.
+
 **D191. The Cards read as a booker's running order** (the designer, 2026-12-06: "The card is the thing you came here to book, and it starts halfway down the screen", asking for a private running order a 1952 booker would work from; the first pass: "the shorter header, the compact running order, and the one-action footer. Judge it at 1280 × 720"; built, I263).
 - *The head:* the circuit and the week's dates, in the display face. One line under it: the admission (it opens the Office) and the week's date to watch ("Vacant title · April 26"), each its own control. "No signings" goes.
 - *The booker's notes:* his note on a town stays on the bout it's about; promos sit on the running order beside their bout; why he proposed the card moves into Forecast details.
