@@ -1,6 +1,6 @@
 # Three Saturdays: a national star's three dates (plan, D192)
 
-**Status (2026-12-06): planned and answered, nothing built.** The designer proposed the scenario; this plan checks it against the game as it stands. The designer answered the four choices that shape the engine with the recommendations; the other two take the recommended default.
+**Status (2026-12-06): step 1 (the engine) built, I266, engine 0.47.0; next, the harness (`sim saturdays`).** The designer proposed the scenario; this plan checks it against the game as it stands. The designer answered the four choices that shape the engine with the recommendations; the other two take the recommended default.
 
 **The idea.** A nationally known wrestler's tour has a gap, and his manager offers Harbor City three Saturdays. He fills a hall on his name alone. The player decides what the territory should have when he leaves: more money, a local star, or a second Saturday town. It's the mirror of The Vacant Belt: there the player had a wrestler the public didn't yet care about; here the public already cares about the man just signed.
 
