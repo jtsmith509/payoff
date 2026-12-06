@@ -7633,6 +7633,41 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
 
+  // 127. Picture cards (D194, I265): the first Saturday issues the opening series, six cards with the main event's pair
+  // first, kept with the save; the Books' checklist lists them by number and opens the Show File on the cards, each
+  // front turns over to its back (the billing, the issue and the sponsor), and the wrestler's file shows the printing.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await playTo(page, 44);
+    const s = await saved(page);
+    const cards = s.cards ?? [], bill = (s.bills ?? []).at(-1);
+    const main = bill?.bouts[0]?.ids ?? [];
+    const issue = cards.length === 6 && cards.every((c, i) => c.no === i + 1 && c.kind === 'portrait' && c.week === bill.week) && cards[0].id === main[0] && cards[1].id === main[1]
+      && new Set(cards.map((c) => c.id)).size === 6;
+    if (await page.$('#file-dialog[open]')) await page.keyboard.press('Escape');
+    await page.click('#tab-books');
+    await page.waitForSelector('#rec-cards');
+    const rows = await page.$$eval('#rec-cards .rec-row', (els) => els.length);
+    await page.click('#rec-card-1-show');
+    await page.waitForSelector('#file-dialog.show-file[open] #sf-cards');
+    const sheet = await page.evaluate(() => ({
+      pressed: document.querySelector('#sf-cards-tab')?.getAttribute('aria-pressed'), items: document.querySelectorAll('.pc-item').length,
+      label: document.querySelector('.pc-item svg.pc-front')?.getAttribute('aria-label') ?? '', lede: document.querySelector('.pc-lede')?.textContent ?? '' }));
+    await page.click('#pc-1');
+    const back = await page.textContent('#pc-back-1');
+    const focus = await page.evaluate(() => document.activeElement?.id);
+    await page.keyboard.press('Escape');
+    if (await page.$('#file-dialog[open]')) await page.keyboard.press('Escape');
+    await page.click('#rec-card-1-name');
+    await page.waitForSelector('#card-printings');
+    const prints = await page.textContent('#card-printings');
+    check(issue && rows === 6 && sheet.pressed === 'true' && sheet.items === 6 && sheet.label.startsWith(`Picture card No. 1: ${cards[0].name}`) && /6 picture cards/.test(sheet.lede)
+      && back.includes('Picture Card No. 1') && back.includes(cards[0].from) && /Compliments of /.test(back) && focus === 'pc-1' && /No\. 1/.test(prints) && errors.length === 0,
+      `the first Saturday issues six picture cards, listed in the Books, turned over in the Show File, and in the wrestler's file (${JSON.stringify({ issue, rows, sheet, back: back.slice(0, 120), focus, prints: prints.slice(0, 60) })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
