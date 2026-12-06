@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterProblem, marketOf, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
+  DEFAULT_HOOKS, ENGINE_VERSION, PAYROLL, ROAD_RENEWAL_WEEK, ROAD_TO_DECEMBER, autoWeek, calendarWeek, counterChance, counterDraw, counterGap, counterPoints, counterProblem, marketOf, offerablePoints, renewalKey, renewalPolicy, stepWeek, syntheticWeek, traitValue, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, dealFor, generateDraftPool, generateWorld, marketFactor, nextSigning,
   officeDraft, ownerPolicy, raisePolicy, RAISE_CLEAR_WEEKS, DIVISION_DEPTH, personalFactor, seedKeyedStream, splitPayoffs, shortfall, isShort, underpayPull, jumpedForMoney, startRoadToDecember, temperament, tick, withEconomy, worldHash, worth, cents,
   type Decision, type Division, type Economy, type OwnerView, type RenewalSituation, type SimHooks, type TickResult, type WeekAnswers, type World,
 } from '../src/index';
@@ -308,6 +308,19 @@ describe('renewals: the owner\'s decision (D156, D157; step 2)', () => {
     const same = stepWeek(firstDue, c, { renewals: { [key]: { kind: 'counter', guarantee: situation.ask.guarantee, points: situation.ask.points } } });
     expect(same).toMatchObject({ kind: 'invalid', key });
     expect(counterProblem(situation.ask, { guarantee: 150, points: 1 })).toMatch(/whole number of dollars/);
+  });
+  it('checks a counter\'s points as the office offers them, to the hundredth (the Year From Scratch playtest)', () => {
+    // Tully's ask was 1.716 points, shown as 1.72; a counter of $130 and 1.72 was turned away as above his ask.
+    const ask = { guarantee: cents(14_000), points: 1.716 };
+    expect(offerablePoints(1.716)).toBe(1.72);
+    expect(counterProblem(ask, { guarantee: 13_000, points: 1.72 })).toBeNull();
+    expect(counterPoints(ask, 1.72)).toBe(1.716);
+    expect(counterProblem(ask, { guarantee: 13_000, points: 1.73 })).toMatch(/above his ask/);
+    expect(counterProblem(ask, { guarantee: 14_000, points: 1.72 })).toMatch(/his ask: accept it/);
+    // An ask that rounds down: his 1.714 reads 1.71, and anything up to his exact points is under it.
+    const low = { guarantee: cents(14_000), points: 1.714 };
+    expect(counterProblem(low, { guarantee: 13_000, points: 1.713 })).toBeNull();
+    expect(counterProblem(low, { guarantee: 13_000, points: 1.72 })).toMatch(/above his ask/);
   });
   it('decides each renewal against next week\'s roster: one let go is leaving in the next ask\'s view and the owner\'s (D160)', () => {
     // Four deals due in one week: the batch Codex found could each count the same opening roster.

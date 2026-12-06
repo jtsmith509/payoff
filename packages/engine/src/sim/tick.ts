@@ -4,7 +4,7 @@ import { BAND_EDGES } from '../core/grades';
 import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
-import { counterDraw, counterChance, counterGap, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
+import { counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
 import { RAISE_CLEAR_WEEKS, renewalPolicy } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
@@ -563,12 +563,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
       } else if (a.kind === 'counter') {
         const problem = counterProblem(ask, a);
         if (problem) throw new DecisionRejected('renewal', key, `tick: the counter to ${id}: ${problem}`);
-        const p = counterChance({ promoterLoyalty: x.promoterLoyalty, loyalty: traitValue(characters[id]!, 'loyalty'), gap: counterGap(ask, a, payroll) }, payroll);
+        const points = counterPoints(ask, a.points);
+        const p = counterChance({ promoterLoyalty: x.promoterLoyalty, loyalty: traitValue(characters[id]!, 'loyalty'), gap: counterGap(ask, { guarantee: a.guarantee, points }, payroll) }, payroll);
         const offer = { guarantee: a.guarantee, points: a.points };
         if (counterDraw(world.identity.seed, from.key) < p) {
-          x.deal = Object.freeze({ ...ask, guarantee: cents(a.guarantee), points: a.points });
+          x.deal = Object.freeze({ ...ask, guarantee: cents(a.guarantee), points });
           committed += a.guarantee - from.guarantee;
-          emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'countered', ...base, offer, newKey: ask.key, guarantee: a.guarantee, points: a.points, endsWeek: ask.endsWeek });
+          emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'countered', ...base, offer, newKey: ask.key, guarantee: a.guarantee, points, endsWeek: ask.endsWeek });
         } else {
           x.pendingDeparture = true;
           x.leaving = 'not_renewed';

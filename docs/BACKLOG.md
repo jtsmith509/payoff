@@ -414,6 +414,21 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **4:** Review broadcast → Set broadcast → Run the week; Stan's line on the set before leaving Cards; audience, live-gate effect and interview together in the picker.
 - **5:** "Pilot terms confirmed"; recording and air dates on the letter and the rundown, in 1952's words (a live telecast, a filmed kinescope).
 
+## 59. A year from scratch: the booking's memory and the office's screens (raised 2026-12-05, D185)
+- **Stan remembers what a payoff settled.** A longer record of settled pairs than the town rules' (a blowoff clears those): a recent settlement costs a pair when Stan starts a feud or picks a challenger; a title claim, a disputed result or another identifiable development lifts it, and becomes the Courier's headline when the pair returns. The test case: one pair holding all five reigns of a year, and a pair blown off twice still billed "finally catches". Measure first, as D182 did: how often a settled pair returns, and how soon.
+- **Stan spreads the payoffs.** On a big show, which feud the night sells, which finishes underneath, which waits for another town or month (roster, crowd and calendar pressure); a second or third payoff still makes the card when it earns it. Today a feud due ends on the next big show (`runningPrograms`).
+- **Development as an assignment.** "Give Logan six minutes with a steady hand on the road for a month", then a short report: did he earn another look. And the trade on the books between dates for tomorrow's draw and the names who fill the hall now.
+- **Balance, over several starts:** cash doubled and every renewal kept in one Normal run; check across seeds before tuning.
+- **The December budget leads with the house:** the projected house and the last comparable gate first; the production multiplier in the detail.
+- **Reserve the main event and the title bout from the feud plan;** and the results credit the owner's main event when the owner moved it (the results said "his main event" after the player put the payoff on top and added the title).
+- **The year-end review as an artifact:** the accountant's close, the title's lineage, the December clipping, Most Improved with before and after; name the critic's and the official stars wherever both appear.
+
+## 60. The Vacant Belt's underdog (raised 2026-12-05, D186)
+- **A prospect's plan from Stan, with a checkpoint:** who he works with, who talks, where, for how long, and what to look for; afterwards what changed, and the player's call to move him up. One tool with backlog 59's development assignment. Run the authored prospect route over several starts before changing the 500 target.
+- **Price Saturday apart from the road:** one ticket price covers the week, so a Saturday priced for 4,000 seats prices the road's small halls out (Lone Pine 189 of 600 at $2). An engine change: the owner's decision, the forecast, the ledger and the AI owner's pricing.
+- **Book for Saturday from the shortlist:** the winner, finish and time open with both names filled in; the faces warning stays.
+- **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.

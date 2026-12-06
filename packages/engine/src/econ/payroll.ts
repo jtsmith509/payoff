@@ -270,14 +270,27 @@ export const counterEntry = defineEntry<{ promoterLoyalty: number; loyalty: numb
   ],
 });
 
-/** Whole dollars, positive, at most the ask; points finite, positive, at most the ask; and not the ask itself. */
+/**
+ * Points as an office offers them, and as the page shows them: to the hundredth (the Year From Scratch playtest). An
+ * ask is worked out to the thousandth, so his 1.716 reads 1.72, and a counter of 1.72 is his ask's points, not above it.
+ */
+export const offerablePoints = (p: number): number => Math.round(p * 100) / 100;
+
+/**
+ * Whole dollars, positive, at most the ask; points finite, positive, at most the ask as offered (to the hundredth); and
+ * not the ask itself. A counter that matches his points as shown signs at his exact points (`counterPoints`).
+ */
 export function counterProblem(ask: DealTerms, offer: { readonly guarantee: number; readonly points: number }): string | null {
   if (!Number.isSafeInteger(offer.guarantee) || offer.guarantee <= 0 || offer.guarantee % 100 !== 0) return 'the guarantee must be a whole number of dollars above nothing';
   if (!Number.isFinite(offer.points) || offer.points <= 0) return 'the points must be a number above nothing';
-  if (offer.guarantee > ask.guarantee || offer.points > ask.points) return 'a counter can\'t be above his ask';
-  if (offer.guarantee === ask.guarantee && offer.points === ask.points) return 'that\'s his ask: accept it instead';
+  const above = offer.points > ask.points && offerablePoints(offer.points) > offerablePoints(ask.points);
+  if (offer.guarantee > ask.guarantee || above) return 'a counter can\'t be above his ask';
+  if (offer.guarantee === ask.guarantee && counterPoints(ask, offer.points) === ask.points) return 'that\'s his ask: accept it instead';
   return null;
 }
+
+/** The points a valid counter signs at: what was offered, or his exact ask when the offer is his points as shown. */
+export const counterPoints = (ask: DealTerms, points: number): number => Math.min(points, ask.points);
 
 /** His one draw for a counter on this deal, keyed by its key: the same counter gets the same answer. */
 export function counterDraw(seed: number, dealKey: string): number {
