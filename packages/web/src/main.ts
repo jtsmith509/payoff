@@ -25,14 +25,14 @@ import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
-import { answerFor, counterOpen, facedHim, feeFor, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { Weekday } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, tasteOf, type StyleWords } from './styles';
-import { cardFrontSvg, championCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
+import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
@@ -9097,8 +9097,11 @@ function issueCards(g: NonNullable<typeof game>, result: TickResult, week: numbe
   const bill = g.bills?.find((b) => b.week === week);
   if (!bill) return;
   const night: CardNight = { week, series: calendarWeek(week).year, date: bill.date, venue: bill.venue.name, town: bill.town };
-  const subjects = (ids: readonly string[]) => ids.map(cardSubject).filter((x): x is CardSubject => x !== null);
-  const billed = subjects(bill.bouts.flatMap((b) => b.ids).filter(Boolean));
+  // A visiting star (D192) isn't one of the promotion's own: he gets a guest card, never a place in the series.
+  const guest = (id: string) => !!result.world.wrestlers[id]?.attraction?.deal;
+  const subjects = (ids: readonly string[]) => ids.filter((id) => !guest(id)).map(cardSubject).filter((x): x is CardSubject => x !== null);
+  const onBill = bill.bouts.flatMap((b) => b.ids).filter((id): id is string => !!id);
+  const billed = subjects(onBill);
   const roster = (result.world.promotion?.roster ?? []).filter((id) => result.world.wrestlers[id]?.status === 'active');
   const others = subjects(roster.slice().sort((a, b) => (result.world.wrestlers[b]?.starPower ?? 0) - (result.world.wrestlers[a]?.starPower ?? 0)));
   let cards = [...(g.cards ?? []), ...openingSeries(g.cards ?? [], night, billed, others)];
@@ -9109,11 +9112,30 @@ function issueCards(g: NonNullable<typeof game>, result: TickResult, week: numbe
     const c = holder ? championCard(cards, night, holder, reign.won, t.name) : null;
     if (c) cards = [...cards, c];
   }
+  // The visiting star's guest card at his first Saturday, and the local who faced him and headlines the first
+  // Saturday after he left gets his next card.
+  for (const id of Object.keys(result.world.wrestlers)) {
+    const a = result.world.wrestlers[id]?.attraction;
+    if (!a?.deal || !(a.worked ?? []).length) continue;
+    const s = (a.worked ?? []).includes(week) ? cardSubject(id) : null;
+    const gc = s ? guestCard(cards, night, s) : null;
+    if (gc) cards = [...cards, gc];
+    const last = Math.max(...(a.worked ?? []));
+    const between = (g.bills ?? []).some((b) => b.week > last && b.week < week);
+    const top = bill.bouts[0]?.ids ?? [];
+    const local = week > last && !between ? top.find((x) => x && (a.met ?? []).some((m) => m.id === x)) : undefined;
+    const ls = local ? cardSubject(local) : null;
+    if (ls) {
+      const times = (a.met ?? []).filter((m) => m.id === local).length;
+      const nc = nextCard(cards, night, ls, `Stood in with ${nameOf(id)} ${times > 1 ? `${countWord(times)} times` : 'once'} this summer.`);
+      if (nc) cards = [...cards, nc];
+    }
+  }
   if (cards.length) g.cards = cards;
 }
 const cardsOfWeek = (week: number): PictureCard[] => (game?.cards ?? []).filter((c) => c.week === week);
 const cardsOf = (id: string): PictureCard[] => (game?.cards ?? []).filter((c) => c.id === id);
-const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${c.name}, ${c.kind === 'champion' ? `champion, ${c.line}` : c.line}`;
+const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${c.name}, ${c.kind === 'champion' ? `champion, ${c.line}` : c.kind === 'guest' ? 'guest star' : c.line}`;
 /** A card's front, drawn from what was printed: the portrait as it was then, in its series' ink. */
 const cardFront = (c: PictureCard, cls = 'pc-card'): HTMLElement =>
   raw(cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM), cardLabel(c)), cls);
@@ -9136,10 +9158,11 @@ const cardsLink = (c: PictureCard, bid: string, text: string): HTMLElement =>
 /** The Show File's picture cards (D194): the week's issue, each front with its back on request. */
 function cardsSheet(week: number): HTMLElement {
   const list = cardsOfWeek(week);
-  const champ = list.find((c) => c.kind === 'champion');
+  const champ = list.find((c) => c.kind === 'champion'), guest = list.find((c) => c.kind === 'guest');
+  const special = champ ? `a champion's card for ${champ.name}` : guest ? `a guest card for ${guest.name}` : null;
   return h('div', { class: 'pc-sheet', id: 'sf-cards' },
-    h('p', { class: 'note pc-lede' }, champ && list.length === 1 ? `Handed out at the door: a champion's card for ${champ.name}.`
-      : `Handed out at the door: ${list.length} picture card${list.length === 1 ? '' : 's'}${champ ? `, with a champion's card for ${champ.name}` : ''}.`),
+    h('p', { class: 'note pc-lede' }, special && list.length === 1 ? `Handed out at the door: ${special}.`
+      : `Handed out at the door: ${list.length} picture card${list.length === 1 ? '' : 's'}${special ? `, with ${special}` : ''}.`),
     h('ul', { class: 'pc-grid plain' }, list.map((c) => h('li', { class: 'pc-item' },
       h('button', { class: 'pc-turn', id: `pc-${c.no}`, 'aria-pressed': String(pcTurned === c.no), 'aria-label': `${cardLabel(c)}. ${pcTurned === c.no ? 'Show the front' : 'Turn it over'}`,
         onclick: () => { pcTurned = pcTurned === c.no ? null : c.no; dialogFocus = `pc-${c.no}`; render(); } },
@@ -9152,7 +9175,7 @@ function cardPrintings(id: string): HTMLElement | null {
   if (!list.length) return null;
   return h('ul', { class: 'pc-prints plain', id: 'card-printings' }, list.map((c) => h('li', { class: 'pc-print' },
     cardFront(c, 'pc-card pc-small'),
-    h('span', { class: 'pc-cap' }, h('b', {}, `No. ${c.no}${c.kind === 'champion' ? ' · Champion' : ''}`), h('small', { class: 'note' }, cardsLink(c, `card-print-${c.no}`, `${dateShort(fromIsoDay(c.date))}, ${c.town}`))))));
+    h('span', { class: 'pc-cap' }, h('b', {}, `No. ${c.no}${c.kind === 'champion' ? ' · Champion' : c.kind === 'guest' ? ' · Guest' : ''}`), h('small', { class: 'note' }, cardsLink(c, `card-print-${c.no}`, `${dateShort(fromIsoDay(c.date))}, ${c.town}`))))));
 }
 
 /** A week's bill: as advertised when its week committed, set from the night for an older save, or this week's proof. */
@@ -9460,6 +9483,38 @@ function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
       record ? row('House record', h('b', { class: 'good' }, ic('star', 12), 'A new house record'), 'sf-record')
         : best ? row('House record', `${best.n.attendance.toLocaleString('en-US')}, ${when(best)}`, 'sf-record') : null));
 }
+/**
+ * The visiting star's part in a week (D192 paper): which of his dates it was (k, from 0) with the night's books, or
+ * the first Saturday after he left (k = -1, `after`). Null for any other week or scenario.
+ */
+function visitorWeek(week: number): { id: string; a: Attraction; k: number; after: boolean; show: World['history'][number]['shows'][number] | undefined } | null {
+  const g = game!, id = g.scenario.visitor, a = id ? g.world.wrestlers[id]?.attraction : undefined;
+  const worked = a?.worked ?? [];
+  if (!id || !a?.deal || !worked.length) return null;
+  const show = g.world.history.find((x) => x.week === week)?.shows.find((sh) => sh.kind !== 'loop');
+  const k = worked.indexOf(week), last = Math.max(...worked);
+  const after = k < 0 && week > last && !g.reports.some((x) => x.week > last && x.week < week && x.nights.some((n) => n.kind !== 'loop' && n.capacity > 0));
+  return k >= 0 || after ? { id, a, k, after, show } : null;
+}
+/** The Courier's line on him that week: the house he drew, or the first house without him. */
+function visitorCourier(week: number, town: string, attendance: number): string | null {
+  const v = visitorWeek(week);
+  if (!v) return null;
+  if (v.k >= 0) return courierVisitorLine(nameOf(v.id), v.k, v.a.dates ?? (v.a.worked ?? []).length, town, attendance);
+  const ds = visitorDates(game!.world, v.id);
+  return ds.length ? courierAfterLine(nameOf(v.id), town, attendance, Math.round(ds.reduce((s, d) => s + d.attendance, 0) / ds.length)) : null;
+}
+/** The accountant's settlement of his date (D192 paper): what came in, what went out, and what the office kept. */
+function settlementSlip(week: number): HTMLElement | null {
+  const v = visitorWeek(week);
+  if (!v || v.k < 0 || !v.show) return null;
+  const rows = settlementRows(v.show, v.a.deal!, v.a.lossAgreed?.week === week ? v.a.lossAgreed.fee : 0, nameOf(v.id));
+  const money = (c: number) => `${c < 0 ? '−' : ''}${dollars(Math.abs(c))}`;
+  return h('section', { class: 'sf-tally sf-settle', id: 'sf-settlement', 'aria-labelledby': 'sf-settle-title' },
+    h('h3', { id: 'sf-settle-title' }, ic('books', 14), 'The accountant\'s settlement'),
+    h('table', {}, rows.map((x) => h('tr', { id: `sf-settle-${x.key}`, ...(x.key === 'net' ? { class: 'total' } : {}) },
+      h('th', { scope: 'row' }, x.label), h('td', { class: `num${x.key === 'net' && x.cents < 0 ? ' bad' : ''}` }, money(x.cents))))));
+}
 /** The Courier's clipping of the night (I202): the morning's headline and lead, with its photograph. */
 function clipping(r: WeekReport, night: Night): HTMLElement {
   const f = featuredBout(night);
@@ -9468,6 +9523,7 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
   return h('figure', { class: 'sf-clip', id: 'sf-clip' },
     h('p', { class: 'sf-clip-mast' }, paperName(game!.world.towns[0]?.name ?? 'Harbor City'), h('span', {}, `${dayName(sun)}, ${dateFull(sun)}`)),
     h('p', { class: 'sf-clip-head' }, frontHeadline(r)),
+    ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
     h('figcaption', {}, weekHeadline(r, forecastMisses(r))));
 }
@@ -9500,7 +9556,7 @@ function showFile(week: number): HTMLElement {
       h('p', { class: 'sf-slip-lede' }, 'The management announces these changes to the card as advertised.'),
       h('ul', { class: 'plain' }, changes.map((x) => h('li', {}, x))),
       r ? marqueeSwapArt(r, true, 'sf-marquee') : null) : null,
-    r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), clipping(r, night)) : null,
+    r && night ? h('div', { class: 'sf-after' }, boxOffice(r, night, bill), settlementSlip(week), clipping(r, night)) : null,
     r ? ((x) => (x ? h('figure', { class: 'sf-champ', id: 'sf-champ' }, championPhoto(x, false, 'sf-champ-pic'),
       h('figcaption', {}, h('span', { class: 'label' }, 'On the office wall'), h('b', {}, `${nameOf(x.holder)}, ${titleOf(game!.world)!.name}`), h('span', { class: 'note' }, wonLine(x)))) : null))(reignOf(r)) : null,
     // After a big show (I225): the way on to the results, and whether the file opens by itself next time.
@@ -10660,10 +10716,14 @@ function satEnd(): HTMLElement[] {
         h('div', { id: 'end-money' }, h('span', { class: 'label' }, 'His dates, after his cut'), h('b', { class: `num ${met('money') ? 'good' : 'bad'}` }, `${over >= 0 ? '+' : '−'}${dollars(Math.abs(over))}`), h('span', { class: 'note num' }, `over full houses without him; ${dollars(x.money)} wanted`)),
         h('div', { id: 'end-final' }, h('span', { class: 'label' }, 'The Saturday after'), final ? [h('b', { class: 'num' }, final.attendance.toLocaleString('en-US')), h('span', { class: 'note num' }, `in ${final.town}, ${dollars(final.gate)}`)] : h('span', { class: 'note' }, 'not run')),
         h('div', {}, h('span', { class: 'label' }, 'Cash'), h('b', { class: `num ${gained >= 0 ? 'good' : 'bad'}` }, `${gained >= 0 ? '+' : '−'}${dollars(Math.abs(gained))}`), h('span', { class: 'note num' }, `${dollars(cash)} from ${dollars(sc.startCash)}`))) : null,
-      dates.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-books', id: 'end-dates' },
+      final ? ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'end-courier' }, h('b', {}, `${paperName(g.world.towns[0]?.name ?? 'Harbor City')}: `), x) : null))(visitorCourier(x.endWeek, final.town, final.attendance)) : null,
+      dates.length ? h('h3', { id: 'end-dates-title' }, 'The accountant\'s settlement of his dates') : null,
+      dates.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-books', id: 'end-dates', 'aria-labelledby': 'end-dates-title' },
         h('tr', {}, h('th', {}, 'His date'), h('th', {}, 'Town'), h('th', { class: 'r' }, 'House'), h('th', { class: 'r' }, 'Gate'), h('th', { class: 'r' }, 'His cut'), h('th', { class: 'r' }, 'Office net')),
         dates.map((d) => h('tr', {}, h('th', { scope: 'row' }, `${nightLabel(d.week, 'Sat')} · week ${wkNo(d.week)}`), h('td', {}, townIn(g.world, d.townId)), h('td', { class: 'r num' }, d.attendance.toLocaleString('en-US')),
-          h('td', { class: 'r num' }, dollars(d.gate)), h('td', { class: 'r num' }, dollars(d.fee)), h('td', { class: `r num ${d.net >= 0 ? '' : 'bad'}` }, `${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))}`))))) : null,
+          h('td', { class: 'r num' }, dollars(d.gate)), h('td', { class: 'r num' }, dollars(d.fee)), h('td', { class: `r num ${d.net >= 0 ? '' : 'bad'}` }, `${d.net < 0 ? '−' : ''}${dollars(Math.abs(d.net))}`))),
+        ((t) => h('tr', { class: 'total', id: 'end-dates-total' }, h('th', { scope: 'row' }, 'His run'), h('td', {}, ''), h('td', { class: 'r num' }, t.attendance.toLocaleString('en-US')), h('td', { class: 'r num' }, dollars(t.gate)), h('td', { class: 'r num' }, dollars(t.fee)),
+          h('td', { class: `r num ${t.net >= 0 ? '' : 'bad'}` }, `${t.net < 0 ? '−' : ''}${dollars(Math.abs(t.net))}`)))(dates.reduce((a, d) => ({ attendance: a.attendance + d.attendance, gate: a.gate + d.gate, fee: a.fee + d.fee, net: a.net + d.net }), { attendance: 0, gate: 0, fee: 0, net: 0 })))) : null,
       h('div', { class: 'goals', id: 'end-goals' }, v.goals.map((y) => h('div', { class: `goal ${y.met ? 'met' : 'miss'}` }, h('i', {}, y.met ? '✓' : '✗'), h('span', {}, `${y.label}: ${folded ? 'never reached' : y.detail}`)))),
       unsavedPanel(),
       h('div', { class: 'row' },

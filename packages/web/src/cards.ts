@@ -17,7 +17,7 @@ export interface PictureCard {
   week: number; date: string;
   /** The hall that handed it out. */
   venue: string; town: string;
-  kind: 'portrait' | 'champion';
+  kind: 'portrait' | 'champion' | 'guest';
   /** The wrestler, and everything printed, as of that week. */
   id: string; name: string;
   /** The line under the name: "Young Contender", "Technical Wrestler", or the title's name on a champion's card. */
@@ -65,6 +65,21 @@ export function championCard(cards: readonly PictureCard[], night: CardNight, ho
   return { ...card(nextNumber(cards), night, 'champion', { ...holder, line: title }), reign };
 }
 
+/** A visiting star's guest card (D192): once, at his first Saturday. */
+export function guestCard(cards: readonly PictureCard[], night: CardNight, guest: CardSubject): PictureCard | null {
+  if (cards.some((c) => c.kind === 'guest' && c.id === guest.id)) return null;
+  return card(nextNumber(cards), night, 'guest', { ...guest, line: 'Guest Star' });
+}
+
+/**
+ * A local's next card (D192): a new printing for the man who faced the visiting star and headlines the first Saturday
+ * after he left, its pitch saying so. Once a night for a man.
+ */
+export function nextCard(cards: readonly PictureCard[], night: CardNight, local: CardSubject, faced: string): PictureCard | null {
+  if (cards.some((c) => c.id === local.id && c.week === night.week)) return null;
+  return card(nextNumber(cards), night, 'portrait', { ...local, pitch: [faced, ...local.pitch] });
+}
+
 export const nextNumber = (cards: readonly PictureCard[]): number => cards.reduce((m, c) => Math.max(m, c.no), 0) + 1;
 
 function card(no: number, n: CardNight, kind: PictureCard['kind'], s: CardSubject): PictureCard {
@@ -78,7 +93,7 @@ export function validCard(x: unknown): x is PictureCard {
   if (typeof x !== 'object' || x === null) return false;
   const c = x as Record<string, unknown>, p = c.portrait as Record<string, unknown> | null;
   return c.v === 1 && isInt(c.no) && (c.no as number) >= 1 && isInt(c.series) && isInt(c.week) && isStr(c.date) && isStr(c.venue) && isStr(c.town)
-    && (c.kind === 'portrait' || c.kind === 'champion') && isStr(c.id) && isStr(c.name) && isStr(c.line) && isStr(c.from) && isStr(c.height) && isStr(c.weight)
+    && (c.kind === 'portrait' || c.kind === 'champion' || c.kind === 'guest') && isStr(c.id) && isStr(c.name) && isStr(c.line) && isStr(c.from) && isStr(c.height) && isStr(c.weight)
     && Array.isArray(c.pitch) && c.pitch.every(isStr) && typeof p === 'object' && p !== null && (p.alignment === 'face' || p.alignment === 'heel') && typeof p.masked === 'boolean'
     && (c.reign === undefined || isInt(c.reign));
 }
@@ -122,6 +137,10 @@ export function cardFrontSvg(c: PictureCard, portrait: string, label: string): s
   }
   // the number, in a white circle on the portrait's corner
   s += `<circle cx="113" cy="15" r="9" fill="${CARD_CREAM}" stroke="${ink}" stroke-width="1.2"/><text x="113" y="18.6" text-anchor="middle" class="pc-no" fill="${ink}">${c.no}</text>`;
+  if (c.kind === 'guest') {
+    // the guest's ribbon across the portrait's top corner
+    s += `<path d="M6 30L30 6h14L6 44z" fill="${CARD_CREAM}"/><text x="18" y="26" transform="rotate(-45 18 26)" text-anchor="middle" class="pc-line" fill="${ink}">GUEST</text>`;
+  }
   s += `<text x="64" y="${c.kind === 'champion' ? 141 : 143}" text-anchor="middle" class="pc-name" font-size="${size}"${fit} fill="${ink}">${esc(name)}</text>`;
   s += `<text x="64" y="${c.kind === 'champion' ? 155 : 158}" text-anchor="middle" class="pc-line" fill="${ink}">${esc(c.kind === 'champion' ? 'CHAMPION' : c.line.toUpperCase())}</text>`;
   if (c.kind === 'champion') s += `<text x="64" y="166" text-anchor="middle" class="pc-line pc-title" fill="${ink}">${esc(c.line)}</text>`;
