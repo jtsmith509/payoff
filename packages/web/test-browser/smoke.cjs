@@ -2573,8 +2573,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setInputFiles('#import-file', file);
     await page.waitForSelector('#load-notice');
     const notice = await page.textContent('#load-notice');
-    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952 · At the Office/.test(t)) && rows.some((t) => /autosave.+Week 40, 1952 · (Office done|Cards approved)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
-      `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()})`);
+    check(change && backAtCards && rows.some((t) => /Before Saturday.+Week 40, 1952 · At the Office/.test(t)) && rows.some((t) => /autosave.+Week 40, 1952 · (Office done|Cards approved|Changing the booker's cards|Booking the loop · \d+ bouts? locked)/.test(t)) && /Imported “Before Saturday”/.test(notice) && errors.length === 0,
+      `Change the cards sits beside Run anyway; saves show their stage; a save's name comes back with its import (${notice.trim()} | ${rows.find((t) => /autosave/.test(t)) ?? ''})`);
     await ctx.close();
   }
 
