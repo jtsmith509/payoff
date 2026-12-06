@@ -1,6 +1,6 @@
 # Signature moves: the one move a crowd learns to look for (plan, D196)
 
-**Status (2026-12-06): planned; not started.** The designer proposed it after Three Saturdays' page. This plan sets the model, the first release and the steps. The engine step waits for Three Saturdays (D192) to finish.
+**Status (2026-12-06): steps 1 (the engine, I271, engine 0.49.0), 2 (`sim moves`, I272, docs/MOVES-REPORT.md) and 3 (the page, I273; the rules on in new sandbox runs) built.** The designer proposed it after Three Saturdays' page. This plan sets the model, the first release and the steps.
 
 **The idea.** Every wrestler has one move the crowd learns to look for. Veterans arrive with a hold or a throw they're known for. With a prospect, part of the fun is finding the move that gets people out of their seats, and then deciding when to let it win a big match.
 
@@ -55,6 +55,6 @@
 
 ## Open
 
-- How many dates make a move reliable, and how fast a town learns it (the harness sets both).
+- *(Answered, I272)* How many dates make a move reliable, and how fast a town learns it: a working prospect's move is reliable in about two months, and his first town knows it in a spring.
 - Whether a rival can learn to counter a known move (the Phantom Terror's survivor) in the first release or later.
 - Whether a turn or a new billing keeps the move (likely yes; a new ring name keeps the man).

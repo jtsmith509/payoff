@@ -126,6 +126,11 @@ export interface MatchContext {
   readonly announcerEstimate: (wrestlerId: string, grade: 'physicality' | 'storytelling' | 'persona') => number;
   /** A called bluff decided tonight (§4.12): this wrestler's finish-phase choice is forced (true = does business). */
   readonly forcedFinish?: { readonly wrestlerId: string; readonly cooperate: boolean };
+  /**
+   * Signature moves tonight (D196), drawn by the tick: the bout's factor from both men's tries, and each man's own (a hit
+   * lifts his performance too). Absent: no move rules, or neither tried.
+   */
+  readonly moves?: { readonly lift: number; readonly perf: Readonly<Record<string, number>> };
 }
 
 /** One backstage refusal check (spec §4.12): the booked loser of a significant match. */

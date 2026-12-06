@@ -50,6 +50,7 @@ import { billedName } from './ring';
 import { cardRankScore } from './rank';
 import { OWNER_ARCHETYPES, measureTypicalWeeklyGain, rankPercentiles } from './world';
 import { newTitle } from '../sim/title';
+import { withMoves } from '../sim/moves';
 import { SPECIALIST, SPECIALIST_SKILLS, makeSpecialist, type SpecialistSkill } from './specialist';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
@@ -488,7 +489,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
@@ -500,7 +501,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const premised1 = opts.townMemory ? withTownMemory(premised0) : premised0;
   const premised2 = opts.styleFit ? withStyleFit(premised1) : premised1;
   // The settled rules (D187), with them.
-  const premised = opts.settledMemory ? withSettledMemory(premised2) : premised2;
+  const premised3 = opts.settledMemory ? withSettledMemory(premised2) : premised2;
+  // The move rules (D196), with them.
+  const premised = opts.moves ? withMoves(premised3) : premised3;
   return opts.presence ? withPresence(premised) : premised;
 }
 

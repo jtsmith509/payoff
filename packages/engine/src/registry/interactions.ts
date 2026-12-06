@@ -59,6 +59,8 @@ export const VARIABLES = {
   'w.weeksShort': v('Weeks paid under his worth', 'wrestler', 'public'),
   'w.weeksUnbooked': v('Weeks left off the card', 'wrestler', 'public'),
   'w.ringStyle': v('Ring style', 'wrestler', 'public'),
+  'w.move': v('Signature move', 'wrestler', 'public'),
+  'w.moveReliability': v('How surely he hits his move', 'wrestler', 'hidden'),
   'w.weight': v('Billed weight', 'wrestler', 'public'),
   'w.presence': v('TV Presence', 'wrestler', 'estimated'),
   'w.recognition': v('Recognition by town', 'wrestler', 'public'),
@@ -83,6 +85,7 @@ export const VARIABLES = {
   't.smart': v('Smart grade', 'town', 'public'),
   't.capacity': v('Venue capacity', 'town', 'public'),
   't.exposure': v('TV exposure', 'town', 'public'),
+  't.moveRecognition': v('How well the town knows his move', 'town', 'hidden'),
   // The promotion.
   'o.prestige': v('Prestige', 'promotion', 'public'),
   'o.cash': v('Cash', 'promotion', 'public'),
@@ -125,6 +128,7 @@ export const VARIABLES = {
   'b.titleMatch': v('The title on the line', 'booking', 'chosen'),
   'b.cardKind': v('A loop night, a big show or the tentpole', 'booking', 'chosen'),
   'b.broadcast': v('What goes on the air', 'booking', 'chosen'),
+  'b.moveCall': v('Go for his move, or save it', 'booking', 'chosen'),
   // A night.
   'n.cooperation': v('Who cooperates in each phase', 'night', 'result'),
   'n.boothCall': v('The announcer calls or sells', 'night', 'result'),
@@ -138,6 +142,7 @@ export const VARIABLES = {
   'n.refusal': v('A refusal backstage', 'night', 'result'),
   'n.doubleCross': v('A double-cross', 'night', 'result'),
   'n.injury': v('An injury', 'night', 'result'),
+  'n.moveHit': v('He hit his move', 'night', 'result'),
 } as const satisfies Record<string, Variable>;
 
 export type VarId = keyof typeof VARIABLES;
@@ -146,7 +151,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -189,6 +194,8 @@ export const LINKS: readonly Link[] = [
   { id: 'rel.coop_history', reads: [['p.coopMemory', 'memory'], ['n.cooperation', 'cj']], writes: ['p.coopMemory'] },
   // 4 Matches
   { id: 'match.base', reads: via(['w.physicality', 'w.storytelling', 'w.persona'], 'i'), writes: ['n.quality'] },
+  { id: 'match.move.hit', reads: [['w.moveReliability', 'reliability'], ['w.storytelling', 'opponentStory'], ['b.minutes', 'minutes']], writes: ['n.moveHit'], rules: 'moves' },
+  { id: 'match.move.lift', reads: [['b.moveCall', 'tried'], ['n.moveHit', 'hit'], ['t.moveRecognition', 'recognition'], ['w.starPower', 'oppWeight']], writes: ['n.quality'], rules: 'moves' },
   { id: 'match.style_fit', reads: [['w.ringStyle', 'phase'], ['b.minutes', 'minutes'], ['n.cooperation', 'cooperate']], writes: ['n.quality'], rules: 'fit' },
   { id: 'match.dilemma', reads: [['n.cooperation', 'ci'], ['s.damageControl', 'damageControl']], writes: ['n.quality'] },
   { id: 'match.cooperation', reads: [['w.ego', 'ego'], ['p.affinity', 'affinity'], ['p.coopMemory', 'memory'], ['w.promoterLoyalty', 'promoterLoyalty'], ['s.lockerRoomMgmt', 'lockerRoomMgmt']], writes: ['n.cooperation'] },
@@ -225,6 +232,7 @@ export const LINKS: readonly Link[] = [
   { id: 'econ.reputation', reads: [['t.reputation', 'reputation'], ...via(['o.promotionDial', 'n.stars'], 'shows')], writes: ['t.reputation'] },
   // 6 Development & Ratings
   { id: 'dev.wrestler', reads: [...via(GRADES, 'grade'), ...via(GRADES, 'opponents'), ['w.workEthic', 'workEthic'], ['w.careerMatches', 'careerMatches']], writes: GRADES },
+  { id: 'dev.move', reads: [['w.moveReliability', 'reliability'], ['t.moveRecognition', 'recognition'], ['b.minutes', 'setup'], ['w.storytelling', 'setup'], ['n.moveHit', 'hit'], ['b.winner', 'deciding'], ['b.finish', 'deciding'], ['b.position', 'featured']], writes: ['w.moveReliability', 't.moveRecognition'], rules: 'moves' },
   { id: 'dev.payoffs', reads: [['n.cooperation', 'mine']], writes: ['w.persona'] },
   { id: 'dev.do_business', reads: [['w.doBusiness', 'db'], ['n.cooperation', 'choices'], ['n.attendance', 'attendance'], ['n.doubleCross', 'blown']], writes: ['w.doBusiness'] },
   { id: 'dev.longevity', reads: [...via(['w.age', 'w.workload', 'b.minutes', 'w.physicality', 'w.longevity'], 'input')], writes: ['w.longevity'] },
@@ -270,6 +278,9 @@ export const LINKS: readonly Link[] = [
   { id: 'module:settledValue', booker: true, rules: 'settled', what: 'the booker values a settled pair less as the crowd does (D187)', reads: ['p.settled', 'w.alignment'], writes: ['b.pairing', 'b.position', 'b.titleMatch'] },
   { id: 'module:townWeek', rules: 'town', what: 'each town keeps the pair\'s last beat in a featured bout (D182)', reads: ['b.winner', 'b.finish', 'b.blowoff', 'b.segment', 'b.position'], writes: ['p.townBeats'] },
   { id: 'module:ringStyleOf', rules: 'fit', what: 'a wrestler\'s ring style, from his body and traits (D161)', reads: ['w.athleticism', 'w.constitution', 'w.creativity', 'w.workEthic', 'w.weight'], writes: ['w.ringStyle'] },
+  { id: 'module:moveChoicesOf', rules: 'moves', what: 'Stan\'s two suggested moves for a wrestler\'s style, and the veteran\'s known one (D196)', reads: ['w.ringStyle', 'w.careerMatches'], writes: ['w.move', 'w.moveReliability', 't.moveRecognition'] },
+  { id: 'module:routineCall', rules: 'moves', what: 'the booker tries a move the town doesn\'t know as a finish yet, and saves a known finish for a clean win (D196)', reads: ['w.moveReliability', 't.moveRecognition', 'b.winner', 'b.finish'], writes: ['b.moveCall'] },
+  { id: 'module:MOVE_PAYOFF', rules: 'moves', what: 'a blowoff won with his move gives the winner more Star Power (D196)', reads: ['t.moveRecognition', 'n.moveHit', 'b.blowoff'], writes: ['w.starPower'] },
   { id: 'module:RETIREMENT_THRESHOLD', what: 'a wrestler worn below the threshold retires (O11)', reads: ['w.longevity'], writes: ['o.roster'] },
   { id: 'module:STIPULATION_RULES', what: 'a stipulation narrows the finishes and lifts stars, draw and risk (D150)', reads: ['b.stipulation'], writes: ['b.finish', 'n.quality', 'n.appeal', 'n.injury', 'w.available'] },
   { id: 'module:presenceOf', rules: 'presence', what: 'TV Presence from Look, Talk and the camera (D178)', reads: ['w.persona', 'w.storytelling'], writes: ['w.presence'] },

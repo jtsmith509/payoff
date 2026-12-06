@@ -2,11 +2,12 @@
  * The week's report as the owner sees it (D113, D114): crowds, gates, results and the ringside critic's stars, named from
  * the world as it stands after the week (so a wrestler signed this week has his name). Pure: no DOM, tested directly.
  */
-import { JUDGED_EPISODES, PREMISE_KINDS, calendarWeek, visitorDates, deliveredByStartOf, divisionOf, pairKey, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
+import { JUDGED_EPISODES, PREMISE_KINDS, calendarWeek, visitorDates, deliveredByStartOf, divisionOf, pairKey, pronounsOf, type InboxItem, type PremiseKind, type PremiseVerdict, type ProgramPremise, type SimEvent, type TickResult, type World } from '@payoff/engine';
 import { RENDERED_CLAIMS, paperName, renderItem, type Directory } from '@payoff/media';
 import { premiseHeadline } from './premise';
 import { titleLine } from './title';
 import { visitorDateLine, visitorEventLine } from './saturdays';
+import { moveChangeLine, moveTownLine } from './moves';
 import { weekSpan } from './civil';
 
 export interface MatchLine { /** The match's ID on its card (from 0.15.0 saves made after I125). */ id?: string; slot: string; a: string; b: string; winner: string | null; finish: string; minutes: number; blowoff: boolean; critic: number | null; official: number | null; broken: boolean; /** The two wrestlers' IDs, for their portraits (D152; absent in older saves). */ ids?: [string, string]; /** Minutes the pair could work before tiring, when the bout ran past it (D126 F4). */ tiredAfter?: number; /** The winner came in the smaller name: his public Star Power before the week under UPSET_SHARE of the loser's (D182; absent in older saves). */ upset?: true }
@@ -35,6 +36,8 @@ export interface WeekReport {
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
   /** Three Saturdays (D192): the owner's word on the visiting star, and his date's house, gate and cut. */
   visitor?: string[];
+  /** Signature moves (D196): a switch to Stan's other suggestion, and the road's word when a town catches on or knows a move. */
+  moves?: string[];
   /** Personal deals (D156, D157), an economy-1 week only: the payroll split, and the week's renewals and jumps. */
   payroll?: WeekPayroll;
   /** Television (D166, D172): the week's episode as it aired, and the station's review or renewal, if any. */
@@ -188,6 +191,12 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     ...r.events.filter((e) => e.type === 'visitor').map((e) => visitorEventLine(e.payload as Parameters<typeof visitorEventLine>[0], (id) => nameIn(after, id), (i) => after.towns[i]?.name ?? `town ${i + 1}`)),
     ...Object.keys(after.wrestlers).filter((id) => after.wrestlers[id]!.attraction?.deal).flatMap((id) => visitorDates(after, id).filter((d) => d.week === after.week).map((d) => visitorDateLine(nameIn(after, id), { ...d, townName: townIn(after, d.townId) }))),
   ].filter(Boolean);
+  // Signature moves (D196): the office's switches, then the road's word, a line each.
+  const moves = r.events.filter((e) => e.type === 'move_change' || e.type === 'move_town').map((e) => {
+    const p = e.payload as { wrestlerId?: string; move?: string; level?: string; from?: string; to?: string; townId?: string };
+    const he = pronounsOf(after.characters[p.wrestlerId ?? '']);
+    return e.type === 'move_change' ? moveChangeLine(p, (id) => nameIn(after, id), he) : moveTownLine(p, (id) => nameIn(after, id), townIn(after, String(p.townId ?? e.townId ?? '')), he);
+  });
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
   // The payroll (D157): the week's books split into guarantees and payoffs, its renewals and anyone who jumped.
@@ -212,6 +221,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   return {
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
+    ...(moves.length ? { moves } : {}),
     ...(payroll ? { payroll } : {}),
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),

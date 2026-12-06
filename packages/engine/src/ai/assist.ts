@@ -8,6 +8,7 @@ import { boutIdeas } from './judgment';
 import { premiseIdea, type ProgramPremise } from '../rel/premise';
 import { closeCall, credibleNewcomer, featuredSlots, newcomerBout, rosterLift } from './style';
 import type { BookerView } from './view';
+import type { MoveCall } from '../sim/moves';
 
 /**
  * The booker's help for an owner who builds a card himself (D122, I120), from the main event down. Pure and
@@ -41,6 +42,8 @@ export interface BoutPlan {
   readonly blowoffBy?: 'owner' | 'booker';
   /** The owner locked it: the booker never changes a locked bout. */
   readonly locked?: boolean;
+  /** The owner's call on a man's signature move in this bout (D196), by wrestler ID; a man without one gets the booker's routine. */
+  readonly moves?: Readonly<Record<string, MoveCall>>;
 }
 
 export interface AssistCard {
@@ -413,5 +416,7 @@ export function boutsToMatches(cardId: string, slots: readonly BoutPlan[]): Matc
   return [...slots].reverse().map((s, k) => ({
     id: `${cardId}-${k + 1}`, wrestlers: [s.wrestlers![0], s.wrestlers![1]] as [string, string], plannedWinner: s.plannedWinner ?? s.wrestlers![0],
     finish: s.finish ?? 'clean', minutes: s.minutes ?? SQUEEZE_MINUTES, ...(s.blowoff ? { blowoff: true } : {}),
+    // The owner's move calls (D196), for the two men in the bout only: a call left from another pairing is dropped.
+    ...((m) => (m.length ? { moves: Object.fromEntries(m) } : {}))(Object.entries(s.moves ?? {}).filter(([id]) => s.wrestlers!.includes(id))),
   }));
 }

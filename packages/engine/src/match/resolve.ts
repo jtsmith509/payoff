@@ -110,7 +110,9 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   const OCCASION = ctx.cardKind === 'tentpole' && ev && ev.year === frozen.calendar.year ? occasionLift(ev.production / 100, c) : 1;
   // A stipulation lifts the match, faded by how recently it ran (D150); 1 without one.
   const STIP = stipStarsMult(match, frozen.stipFresh);
-  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP;
+  // Signature moves (D196): a hit the town knows lifts the bout, a miss costs a little; 1 without the rules.
+  const MOVE = ctx.moves?.lift ?? 1;
+  const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE;
   const s = clamp(0.8 * ((gi.storytelling + gj.storytelling) / 2 / 100) + 0.2 * (booker.matchMaking / 100), 0, 1);
   const mOut = M * (1 + skewedNoise(s, c, ctx.rng));
   let stars = starsFrom(mOut, c);
@@ -123,8 +125,8 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     PHASES.forEach((_, k) => { sum += PHASE_WEIGHTS[k]! * solo[k]! * perfMult(mine[k]!, theirs[k]!) * boothK[k]!; });
     return sum * ALIGN * (1 + skewedNoise(si, c, ctx.rng));
   };
-  const perfI = perfOf(gi, ci, cj);
-  const perfJ = perfOf(gj, cj, ci);
+  const perfI = perfOf(gi, ci, cj) * (ctx.moves?.perf[i] ?? 1);
+  const perfJ = perfOf(gj, cj, ci) * (ctx.moves?.perf[j] ?? 1);
 
   // §4.9 blown finish: anyone who competed at the finish.
   const offenders = [ci[3] ? null : i, cj[3] ? null : j].filter((x): x is string => x !== null);

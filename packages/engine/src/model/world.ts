@@ -9,6 +9,7 @@ import type { Television, TvMarket } from '../sim/tv';
 import type { PremiseRules } from '../rel/premise';
 import type { TownRules } from '../rel/towns';
 import type { SettledRules } from '../rel/settled';
+import type { MoveRules } from '../sim/moves';
 import type { StyleFitRules } from '../match/fit';
 import type { PresenceRules } from '../sim/presence';
 import type { AddedSaturday } from '../sim/calendar';
@@ -123,6 +124,11 @@ export interface World {
    * world's hashes; version 1 lets a few pairs of ring styles lift one phase of their match.
    */
   readonly styleFit?: StyleFitRules;
+  /**
+   * The move rules (D196, docs/MOVES-PLAN.md): absent is no signature moves, which keeps every older world's hashes;
+   * version 1 gives every wrestler a move, its reliability and each town's recognition.
+   */
+  readonly moves?: MoveRules;
   /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.

@@ -26,6 +26,7 @@ import { runRoutesHarness } from './routes-harness';
 import { runTownsHarness } from './towns-harness';
 import { runSettledHarness } from './settled-harness';
 import { runStyleFitHarness } from './stylefit-harness';
+import { runMovesHarness } from './moves-harness';
 import { runMapHarness } from './map-harness';
 import { runPresenceHarness } from './presence-harness';
 import { runTvHarness } from './tv-harness';
@@ -206,6 +207,13 @@ function main(argv: readonly string[]): number | Promise<number> {
     const rest = args_(argv);
     const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-25');
     const { report } = runStyleFitHarness(seeds, arg(rest, 'out') ?? 'out/stylefit', c);
+    console.log(report);
+    return 0;
+  }
+  if (cmd === 'moves') {
+    const rest = args_(argv);
+    const seeds = parseSeeds(arg(rest, 'seeds') ?? '1-25');
+    const { report } = runMovesHarness(seeds, arg(rest, 'out') ?? 'out/moves', c);
     console.log(report);
     return 0;
   }

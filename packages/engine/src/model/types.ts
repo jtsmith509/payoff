@@ -4,6 +4,7 @@
  * ledger and the worked week require. Character core traits, relationships,
  * estimates and AI views are added in steps 3, 4 and 8.
  */
+import type { MoveCall, SignatureMove } from '../sim/moves';
 import type { TownBeat } from '../rel/towns';
 import type { Settlement } from '../rel/settled';
 import type { Cents } from '../core/money';
@@ -170,6 +171,8 @@ export interface WrestlerState {
   readonly deal?: Deal;
   /** A Special Attraction (D164 step 5): an authored record with its hook, market and appearance window; absent for everyone else. */
   readonly attraction?: Attraction;
+  /** His signature move (D196), under the move rules; seeded the first week the rules see him. Absent otherwise. */
+  readonly move?: SignatureMove;
 }
 
 /**
@@ -362,6 +365,11 @@ export interface MatchBooking {
   readonly title?: string | true;
   /** The stipulation (D150). Only on big-show and tentpole cards; a substitute drops it. */
   readonly stip?: StipulationKind;
+  /**
+   * The owner's call on each wrestler's signature move in this bout (D196), by wrestler id: go for it, or save it. A
+   * wrestler without a call gets the booker's routine. Read only under the move rules.
+   */
+  readonly moves?: Readonly<Record<string, MoveCall>>;
 }
 
 /** One match's share of the show's three finite resources (spec §4.7). Each sums to 1 across the card. */

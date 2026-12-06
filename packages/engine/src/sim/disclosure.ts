@@ -32,7 +32,8 @@ export type FactClaim =
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
   | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
-  | 'title_change' | 'title_defense' | 'title_vacated' | 'title_commissioned' | 'left_town' | 'returned' | 'deal' | 'jumped' | 'visitor';
+  | 'title_change' | 'title_defense' | 'title_vacated' | 'title_commissioned' | 'left_town' | 'returned' | 'deal' | 'jumped' | 'visitor'
+  | 'move_change' | 'move_town';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -129,7 +130,7 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
     const offenders = (p.offenders as string[] | undefined) ?? [];
     const booked = p.booked as { winner: string | null; finish: string } | undefined;
     // What the crowd saw. The booked finish, the wrestlers' choices, performance and the star rating are not in it.
-    const seen: Spec = { claim: 'match_result', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'cardKind', 'position', 'winnerId', 'finish', 'minutes', 'stip']) };
+    const seen: Spec = { claim: 'match_result', audience: 'public', inCharacter: true, crowd: true, subjects: e.participants, witnesses: e.participants, content: pick(p, ['matchId', 'cardId', 'cardKind', 'position', 'winnerId', 'finish', 'minutes', 'stip', 'moves']) };
     if (!offenders.length || !booked) return [seen];
     // The office booked the finish, so it knows the match went off script and who broke it.
     const deviation: Spec = { claim: 'finish_deviation', audience: 'office', inCharacter: false, subjects: offenders, witnesses: e.participants, content: { matchId: p.matchId, booked: { winner: booked.winner, finish: booked.finish }, actual: { winner: p.winnerId, finish: p.finish }, offenders } };
@@ -174,6 +175,9 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
   // A visiting star's terms and his manager's answers are the office's (D192); a date moved is advertised with the next poster.
   visitor: (e, p) => [{ claim: 'visitor', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'towns', 'counter', 'deal', 'local', 'agreed', 'reason', 'fee']) }],
+  // Signature moves (D196): a switch is the office's word to the man; a town catching on is what the road reports back.
+  move_change: (e, p) => [{ claim: 'move_change', audience: 'office', inCharacter: false, subjects: [p.wrestlerId as string], witnesses: e.participants, content: pick(p, ['wrestlerId', 'from', 'to']) }],
+  move_town: (e, p) => [{ claim: 'move_town', audience: 'office', inCharacter: false, subjects: e.participants, basis: 'reported', content: pick(p, ['wrestlerId', 'move', 'level']) }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 

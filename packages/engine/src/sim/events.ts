@@ -66,7 +66,11 @@ export type EventType =
   | 'tv_review'
   | 'tv_renewal'
   | 'tv_answer'
-  | 'tv_cancelled';
+  | 'tv_cancelled'
+  /** Signature moves (D196): the owner switches a wrestler to Stan's other suggestion. */
+  | 'move_change'
+  /** Signature moves (D196): a town catches on to a wrestler's move, or comes to know it. */
+  | 'move_town';
 
 export interface SimEvent {
   /** Stable, unique for the run: "E" + sequence number. */
