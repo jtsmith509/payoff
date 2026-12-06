@@ -7,10 +7,14 @@
 // "DB" (database payoff-beta, bound below) and the var ACCESS_AUD (the Access application's audience tag), both set below, go in this file, because a
 // deploy replaces the bindings and vars set in the dashboard; the secret OWNER_EMAIL is set in the dashboard, where it
 // survives deploys. See docs/HOSTING.md, step 4.
+//
+// Its own hostname (I279; docs/HOSTING.md, step 6): beta.payoffwrestling.com, a public hostname of the `payoff` Access
+// application (added there first, so the address was never open). The workers.dev address stays, behind Access as before.
 {
   "name": "payoff",
   "main": "packages/web/worker/index.ts",
   "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "beta.payoffwrestling.com", "custom_domain": true }],
   "build": { "command": "pnpm build:web" },
   "assets": {
     "directory": "./packages/web/dist/site",
