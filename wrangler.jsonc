@@ -15,6 +15,9 @@
   "main": "packages/web/worker/index.ts",
   "compatibility_date": "2026-11-01",
   "routes": [{ "pattern": "beta.payoffwrestling.com", "custom_domain": true }],
+  // A file with routes turns the workers.dev address off unless it says otherwise; testers' saves from before the
+  // custom domain live there (docs/HOSTING.md).
+  "workers_dev": true,
   "build": { "command": "pnpm build:web" },
   "assets": {
     "directory": "./packages/web/dist/site",
