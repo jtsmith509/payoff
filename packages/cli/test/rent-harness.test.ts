@@ -23,4 +23,11 @@ describe('the hall rent harness', () => {
     expect(rateLabel(null, C)).toBe('flat $250 + 10%');
     expect(rateLabel({ perSeat: 0.27, gateShare: 0 }, C)).toBe('$0.27 a seat + 0%');
   });
+
+  it('opens the same year with less cash when asked', () => {
+    const lean = rentYear(4, null, C, 30_000);
+    expect(lean.startCash).toBe(30_000);
+    expect(lean.lowestCash).toBeLessThanOrEqual(30_000);
+    expect(flat.startCash).toBe(C.STARTING_CASH);
+  });
 });
