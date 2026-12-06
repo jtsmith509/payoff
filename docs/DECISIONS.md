@@ -4780,3 +4780,15 @@ Under the style rules the promotion may build its roster Veteran-led, Mixed (tod
   - Run B: checks the listings line on the Feuds panel and its station.
   - The finale: checks the report's rows, its total and its notes, and the listings at the finale.
 - *Next:* step 5, acceptance: one browser run per ending (money, a face, Port Adair).
+
+**I282 (2026-12-06). The Television Bids, step 5: acceptance (D197).**
+- *The territory:* `pnpm sim bids --seeds 1-40` (engine 0.52.0) was rerun to find a territory where each ending has its own route. No territory gives all three routes exactly one ending each. Territory 21 comes closest:
+  - The network with the booker's picks nets $29,013 and meets only the money ending.
+  - The hour with the prospect makes a face at 0.697 (the bar is 0.45) and meets only the face ending.
+  - The network with its Port Adair Saturday and the stars on the air draws 2,129 there (the bar is 1,800). That route also meets the money ending.
+- *Browser check 133* plays each route through the page from New Game (Customize, territory 21) to the finale. It answers each week as a player would: the cards go to the booker, renewals are accepted, and a refusal gets the booker's advice (the harness's owner policy).
+  - *Money:* the Meridian network's offer at the letters, with no Port Adair Saturday and the booker's picks on the air. It nets $27,242 over the run and $1,600 from the two guaranteed weeks after it, $28,842 in all. Only the money ending is met.
+  - *A face:* the Keystone hour at the letters. Every network week the office's prospect (the camera's favourite among the bottom third by Star Power, as the harness picks him) does the interview, and his bout is the hour's second whenever the booker hasn't aired it. Professor Rocco Harlan ends known in four away towns, so the face ending is met. Harlan is not the prospect. The net is $24,579, so the money ending is missed, and no Port Adair Saturday was booked.
+  - *Port Adair:* the Meridian network with its Saturday in week 50, and the loop card's main event and its biggest star on the air each network week. Port Adair draws 2,129 of 3,000, and the money ending is met as well, at $31,134. No face emerges.
+  - *Every run:* the Classic sells out (4,000 at $1.75, $7,000 against the $6,000 line). The check fails if a route misses its own ending or the Classic's line, if the money route meets either other ending, if the face route meets Port Adair's, if the Port Adair route makes a face, or on any page error.
+- *Next:* the full browser suite, then merge and publish.

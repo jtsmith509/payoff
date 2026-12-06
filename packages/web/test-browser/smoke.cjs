@@ -4556,7 +4556,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 6
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 7
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
@@ -8088,6 +8088,106 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && /Keystone/.test(books) && /guaranteed/.test(books)
         && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$[\d,]+/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
         `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the Feuds panel and its listings clipping; the Books' deal line; the finale with the accountant's report and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
+      await ctx.close();
+    }
+  }
+  // 133. The Television Bids' acceptance (D197 step 5): on territory 21, where `sim bids` meets each ending by its own
+  // route, each is played through the page to its finale. Money: the Meridian network's half-hour, no new market, the
+  // booker's picks on the air. A face: the Keystone hour with the office's prospect (the camera's favourite among the
+  // bottom third by Star Power) talking every week and his bout as the hour's second. Port Adair: the network with its
+  // Saturday in week 50, the loop card's main event and its biggest star on the air.
+  {
+    const ROUTES = [
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$28,000 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
+      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,800/, not: [/known in 3 towns/] },
+    ];
+    for (const r of ROUTES) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-tv-bids');
+      await page.click('#customize summary');
+      await page.fill('#seed', '21');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      // The prospect, as the harness picks him at the letters.
+      const prospect = await page.evaluate(() => {
+        const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world;
+        const act = w.promotion.roster.filter((id) => w.wrestlers[id]?.status === 'active' && !w.wrestlers[id]?.attraction);
+        const sp = [...act].sort((a, b) => w.wrestlers[a].starPower - w.wrestlers[b].starPower || (a < b ? -1 : 1));
+        const low = sp.slice(0, Math.max(1, Math.floor(sp.length / 3)));
+        return [...low].sort((a, b) => w.wrestlers[b].grades.persona.value - w.wrestlers[a].grades.persona.value || (a < b ? -1 : 1))[0] ?? null;
+      });
+      await page.click(r.take);
+      if (r.market) await page.selectOption('#bids-market', '50');
+      const refused = [];
+      const aired = { weeks: 0, prospectTalked: 0, prospectSecond: 0, main: 0, starTalked: 0 };
+      // The desk on a network week: the route's pick, from the card's bouts as the desk lists them.
+      const desk = async () => {
+        const lead = (await page.textContent('#broadcast .lead')) ?? '';
+        if (r.air === 'booker' || !/Keystone|Meridian/.test(lead)) return;
+        aired.weeks++;
+        if (!(await page.$('#broadcast-more[open]'))) await page.click('#broadcast-more summary');
+        const card = await page.evaluate(() => {
+          const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world;
+          const byName = new Map(Object.entries(w.wrestlers).map(([id, x]) => [x.ringName ?? x.name, id]));
+          const bouts = [...document.querySelectorAll('#broadcast-bout input[name="bc-bout"]')].filter((i) => i.id !== 'bc-bout-none').map((i) => {
+            const names = (i.closest('label').querySelector('.bc-what b')?.textContent ?? '').split(' vs ');
+            return { id: i.id.slice('bc-bout-'.length), on: i.checked, ws: names.map((n) => byName.get(n) ?? null) };
+          });
+          return { bouts, sp: Object.fromEntries(Object.entries(w.wrestlers).map(([id, x]) => [id, x.starPower])),
+            voices: [...document.querySelectorAll('#bc-voice option')].map((o) => o.value) };
+        });
+        const talk = async (id) => {
+          if (card.voices.includes(id)) await page.selectOption('#bc-voice', id);
+          else if (await page.$(`#bc-speaker-${id}`)) await page.check(`#bc-speaker-${id}`);
+          else return false;
+          return true;
+        };
+        if (r.air === 'prospect') {
+          const m = card.bouts.find((b) => b.ws.includes(prospect));
+          if (!m) return;
+          if (await talk(prospect)) aired.prospectTalked++;
+          const base = card.bouts.find((b) => b.on);
+          if (m.id !== base?.id && (await page.$(`#bc-second-${m.id}`))) { await page.check(`#bc-second-${m.id}`); aired.prospectSecond++; }
+        } else {
+          const main = card.bouts.at(-1);
+          await page.check(`#bc-bout-${main.id}`);
+          aired.main++;
+          const star = [...new Set(card.bouts.flatMap((b) => b.ws).filter(Boolean))].sort((a, b) => (card.sp[b] ?? 0) - (card.sp[a] ?? 0) || (a < b ? -1 : 1))[0];
+          if (star && (await talk(star))) aired.starTalked++;
+        }
+      };
+      for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        await page.click('#confirm-owner');
+        for (let k = 0; k < 12; k++) {
+          await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+          if (await page.$('#results-continue, #end-goals')) break;
+          // A refusal: the booker's advice, as the harness's owner policy answers.
+          if (await page.$('#refusal-card')) { refused.push(wk); await page.click('button[id^="refusal-"].suggested'); continue; }
+          if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+          if (await page.$('#broadcast-air')) { await desk(); await page.click('#broadcast-air'); continue; }
+          await runCards(page);
+        }
+        await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        if (await page.$('#results-continue')) await page.click('#results-continue');
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        await takeRenewals(page);
+        if (await page.$('#intro-close')) await page.click('#intro-close');
+      }
+      await page.waitForSelector('#end-goals', { timeout: 120000 });
+      const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '',
+        met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent), all: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
+        net: document.querySelector('#acct-net td')?.textContent ?? '' }));
+      const s = await saved(page);
+      const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && r.not.every((x) => !end.met.some((m) => x.test(m)))
+        && (r.air !== 'prospect' || (aired.weeks > 0 && aired.prospectTalked > 0)) && (r.air !== 'stars' || (aired.main === aired.weeks && aired.weeks > 0))
+        && (r.market ? s.world.bids?.market?.week === 50 : !s.world.bids?.market) && errors.length === 0;
+      check(ok, `Television Bids' ${r.key} ending, played through the page on territory 21, meets its own ending (${JSON.stringify({ prospect, aired, refused, end, errors })})`);
       await ctx.close();
     }
   }
