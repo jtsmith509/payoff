@@ -51,6 +51,7 @@ import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, st
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { presenceTable } from './presence';
+import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, movePayoffLift, moveSetup, opponentWeight, routineCall, seedMove, switchMove, townCrossing, type MoveCall } from './moves';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -624,6 +625,27 @@ export function tick(world: World, ctx: TickContext): TickResult {
     w(id).turnedWeek = cal.week;
     emit('turn', null, [ownerId, id], { wrestlerId: id, from, to });
   }
+  // Signature moves (D196): a wrestler the rules haven't seen takes up Stan's first suggestion; then the owner's switches.
+  const movesOn = !!world.moves;
+  const moveSwitches = decisions.moves ?? [];
+  if (moveSwitches.length && !movesOn) throw new DecisionRejected('owner', 'owner', 'tick: switching a signature move needs the move rules');
+  if (movesOn) {
+    const townIds = world.towns.map((t) => t.id);
+    for (const id of roster) {
+      const x = w(id);
+      if (x.move) continue;
+      const ch = characters[id]!;
+      x.move = seedMove(moveChoicesOf(world.identity.seed, ch, ringStyleOf(world.identity.seed, ch, x.attraction?.kind === 'giant')), x.careerMatches, townIds, cal.week);
+    }
+    if (new Set(moveSwitches.map((x) => x.id)).size !== moveSwitches.length) throw new DecisionRejected('owner', 'owner', 'tick: the owner switched the same wrestler\'s move twice');
+    for (const sw of moveSwitches) {
+      if (!roster.includes(sw.id) || !wrestlers[sw.id]) throw new DecisionRejected('owner', 'owner', `tick: the owner can't switch ${sw.id}'s move: not on the roster`);
+      const m0 = w(sw.id).move!;
+      if (!m0.choices.includes(sw.move) || sw.move === m0.id) throw new DecisionRejected('owner', 'owner', `tick: ${sw.id} can switch only to Stan's other suggestion, ${m0.choices.find((x) => x !== m0.id)}`);
+      w(sw.id).move = switchMove(m0, sw.move, w(sw.id).careerMatches, cal.week);
+      emit('move_change', null, [ownerId, sw.id], { wrestlerId: sw.id, from: m0.id, to: sw.move });
+    }
+  }
   // Raises mid-term (D163), economy 1 only: re-signed at his worth now for a new term, his weeks short cleared. The
   // grievance already taken from his loyalty fades as it does; the raise stops the pull.
   const raises = decisions.raises ?? [];
@@ -963,7 +985,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const pairWeeks = new Map<string, { matches: PairWeekMatch[]; segment: boolean; speaker?: number; promoTowns?: string[] }>();
   const matchChoices: Array<{ i: string; j: string; ci: PhaseChoices; cj: PhaseChoices; offenders: readonly string[] }> = [];
   /** Every match worked this week, in order, with what end-of-week ratings need. */
-  const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean }> = [];
+  const weekMatches: Array<{ match: MatchBooking; outcome: MatchOutcome; attendance: number; wPos: number; position: number; kind: Card['kind']; focused: boolean; /** The town's recognition of the move its winner took the deciding fall with (D196). */ moveWin?: number }> = [];
   /** Segments that ran: the wrestler, that night's crowd and his match's w_pos. */
   const weekSegments: Array<{ wrestlerId: string; attendance: number; wPos: number }> = [];
   const bookedThisWeek = new Set<string>([cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches.flatMap((m) => [...m.wrestlers]) : [])));
@@ -1079,12 +1101,31 @@ export function tick(world: World, ctx: TickContext): TickResult {
         }
         emit('double_cross_decision', night.day, m.wrestlers, { matchId: m.id, townId: town.id, wrestlerId: bluff.wrestlerId, doubleCross: dc.doubleCross, p: dc.p });
       }
+      // Signature moves (D196): each man's call (the owner's, else the booker's routine) and whether he hits it, from a
+      // stream keyed by the bout, so no other draw moves.
+      const featured = label === 'main' || label === 'semi' || locked.kind !== 'loop';
+      const tries = !movesOn ? [] : m.wrestlers.flatMap((id, k) => {
+        const mv = w(id).move;
+        if (!mv) return [];
+        const opp = m.wrestlers[1 - k]!;
+        const me = frozen.wrestlers[id] ?? w(id), them = frozen.wrestlers[opp] ?? w(opp);
+        const rec = mv.towns[town.id] ?? 0;
+        const call: MoveCall = m.moves?.[id] ?? routineCall(mv.reliability, rec, m.plannedWinner === id && m.finish === 'clean');
+        const setup = moveSetup(them.grades.storytelling.value, m.minutes);
+        const tried = call === 'try';
+        const hit = tried && drawHit(world.identity.seed, `${cal.week}/${night.day}/${m.id}/${id}`, moveHitChance(mv.reliability, setup));
+        return [{ id, move: mv.id, setup, tried, hit, rec, lift: moveLift(tried, hit, rec, opponentWeight(me.starPower, them.starPower)) }];
+      });
+      const moveCtx = tries.some((t) => t.tried) ? { lift: tries.reduce((a, t) => a * t.lift, 1), perf: Object.fromEntries(tries.map((t) => [t.id, t.lift])) } : undefined;
       const outcome = hooks.resolveMatch({
         constants: c, match: m, night, town, cardKind: locked.kind, position: label, indexFromOpener: i, matchCount: card.length,
-        shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}),
+        shares: shares[i]!, frozen, rng: rng.match, aiRng: rng.ai, announcerEstimate, ...(forcedFinish ? { forcedFinish } : {}), ...(moveCtx ? { moves: moveCtx } : {}),
       });
       if (outcome.offenders && outcome.offenders.length > 0) incidents.push({ match: m, offenders: outcome.offenders });
       validateOutcome(m, outcome);
+      // What the crowd saw of the moves: who went for his, whether he hit it, and whether it took the deciding fall.
+      const moveRows = tries.filter((t) => t.tried).map((t) => ({ id: t.id, move: t.move, hit: t.hit, deciding: t.hit && outcome.winnerId === t.id && outcome.finish === 'clean' }));
+      const moveWin = moveRows.find((r) => r.deciding);
       if (broadcast && locked === cards.loop && cardNight === 0 && m.id === broadcast.pick.matchId) taped = { wrestlers: m.wrestlers, outcome };
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
       if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
@@ -1098,7 +1139,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
         cardId: locked.id, cardKind: locked.kind, index: i, matchCount: card.length,
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}) },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
+        ...(moveRows.length ? { moves: moveRows } : {}),
       });
+      // The moves learn from the night: reliability from each try, the town's recognition from each hit (D196).
+      for (const t of tries) {
+        const before = w(t.id).move!;
+        const after = moveAfter(before, { townId: town.id, tried: t.tried, hit: t.hit, deciding: moveWin?.id === t.id, featured, setup: t.setup });
+        w(t.id).move = after;
+        const cross = townCrossing(before.towns[town.id] ?? 0, after.towns[town.id] ?? 0);
+        if (cross) emit('move_town', night.day, [t.id], { wrestlerId: t.id, move: t.move, townId: town.id, level: cross, recognition: after.towns[town.id] });
+      }
       // A visiting star's first meeting with each opponent (D192): the house that night and the match's stars.
       for (const [k, id] of m.wrestlers.entries()) {
         const x = w(id);
@@ -1123,6 +1173,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
         match: m, outcome, attendance, wPos: positionWeight(label, c), kind: locked.kind,
         position: card.length === 1 ? 1 : -1 + (2 * i) / (card.length - 1), // O12: opener −1 … main +1
         focused: shares[i]!.focus >= 1 / card.length - 1e-12,
+        ...(moveWin ? { moveWin: tries.find((t) => t.id === moveWin.id)!.rec } : {}),
       });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
@@ -1292,7 +1343,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (winner !== null) {
       const loser = winner === i ? j : i;
       // The payoff the crowd wanted, at a premise's blowoff (D178): the winner takes more from it.
-      const lift = wm.match.blowoff && paidOff.has(pairKey(i, j)) ? 1 + PREMISE_PAYOFF : 1;
+      // And a blowoff won with his signature move, by what the town knows of it (D196).
+      const lift = (wm.match.blowoff && paidOff.has(pairKey(i, j)) ? 1 + PREMISE_PAYOFF : 1) * (wm.match.blowoff && wm.moveWin !== undefined ? movePayoffLift(wm.moveWin) : 1);
       const t = lift * starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
       spOf(winner).transfer += t + c.WIN_BONUS * (winner === i ? gi : gj);
       spOf(loser).transfer -= t;
@@ -1829,6 +1881,11 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
         const prog = programOf(m.wrestlers[0], m.wrestlers[1]);
         if (!prog) throw cardRejected(`tick: ${m.id}: only a running feud can be blown off, and these two aren't feuding`);
         if (prog.weeks < c.BLOWOFF_MIN_WEEKS) throw cardRejected(`tick: ${m.id}: this feud has run ${prog.weeks} week${prog.weeks === 1 ? '' : 's'}; a blowoff needs at least ${c.BLOWOFF_MIN_WEEKS}`);
+      }
+      // The owner's calls on the signature moves (D196): only for the bout's two men, try or save.
+      for (const [id, call] of Object.entries(m.moves ?? {})) {
+        if (!m.wrestlers.includes(id)) throw cardRejected(`tick: ${m.id}: a move call for ${id}, who isn't in the bout`);
+        if (call !== 'try' && call !== 'save') throw cardRejected(`tick: ${m.id}: a move call must be try or save, not ${String(call)}`);
       }
       if (ids.has(m.id)) throw cardRejected(`tick: duplicate match id ${m.id}`);
       ids.add(m.id);

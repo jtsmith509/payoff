@@ -55,6 +55,11 @@ export interface OwnerDecisions {
   readonly television?: 'accept' | 'decline' | 'off' | null;
   /** A visiting star (D192): move his later dates, take his manager's counteroffer, or ask for a loss. The AI owner never asks. */
   readonly visitor?: VisitorAsk | null;
+  /**
+   * Signature moves (D196): wrestlers switched to Stan's other suggestion this week, under the move rules. The new move
+   * starts over: no town knows it. The AI owner never switches.
+   */
+  readonly moves?: readonly { readonly id: string; readonly move: string }[];
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {

@@ -1,6 +1,6 @@
 # Signature moves: the one move a crowd learns to look for (plan, D196)
 
-**Status (2026-12-06): planned; not started.** The designer proposed it after Three Saturdays' page. This plan sets the model, the first release and the steps. The engine step waits for Three Saturdays (D192) to finish.
+**Status (2026-12-06): step 1 (the engine) built, I271, engine 0.49.0.** The designer proposed it after Three Saturdays' page. This plan sets the model, the first release and the steps.
 
 **The idea.** Every wrestler has one move the crowd learns to look for. Veterans arrive with a hold or a throw they're known for. With a prospect, part of the fun is finding the move that gets people out of their seats, and then deciding when to let it win a big match.
 
