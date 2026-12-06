@@ -442,6 +442,12 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D199. Saturday's own price** (the designer, 2026-12-06: the 0.53.0 review's second half, I288 and backlog 67; planned in `docs/SATURDAY-PRICE-PLAN.md`).
+- *The rule:* Saturday admission apart from the road's, under the Saturday rules a New Game starts with. Saturday charges the road's price until the owner sets its own, through the forecast, the reports, the hand-off and replay. One Saturday price for every Saturday show: the monthly big show, the Classic, an added Saturday and Port Adair's.
+- *With it:* Port Adair's demand set at the reference price, then moved by price, then capped by its hall; the AI owner judges a road price change on the towns that played at both prices, under the Saturday rules only, so the stock calibration and older saves play as before.
+- *The written scenarios:* each one's bars retuned to its old win rate under the new rules.
+- *The hall defaults:* a versioned table in the engine (`HALL_RATES[1]`), named by the save's hall rules; not `constants.json`, whose change would send every save to a rebuild. A short `sim rent` check joins `pnpm check`.
+
 **D198. Hall rent: money the player feels** (the designer, 2026-12-06: the opening screen's critique led to "what should make money harder", asked one question at a time; planned in `docs/RENT-PLAN.md`).
 - *The answers:* the squeeze is fixed costs, carried by hall rent set by the hall's size; in every game, with each authored scenario's goals retuned to their old win rates (difficulty stays about information); tight enough that the booker's own year from scratch ends about even; each town's break-even house beside the price, the rent on the gate tally, and a territory sketch in the promotion file; no new player levers (a smaller hall, a skipped night) until rent has been played.
 
