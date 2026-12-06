@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, draftedOf, droppedNotice, saveInfo } from '../src/save';
+import { checkSave, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -121,6 +121,38 @@ describe('checking a save', () => {
     const o = checkSave(old, id) as Exclude<ReturnType<typeof checkSave>, string>;
     expect(o.build).toBeUndefined();
     expect(o.dropped).toBeUndefined();
+  });
+});
+
+describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 review, I288)', () => {
+  const woy = (w: number) => ({ year: Math.floor((w - 1) / 52) + 1, weekOfYear: ((w - 1) % 52) + 1 });
+  it('absent hall rules are the old flat rent; version 1 with finite terms is known', () => {
+    expect(hallsKnown(undefined)).toBe(true);
+    expect(hallsKnown({ version: 1, perSeat: 0.27, gateShare: 0 })).toBe(true);
+    expect(hallRateOf({ version: 1, perSeat: 0.27, gateShare: 0.1 })).toEqual({ perSeat: 0.27, gateShare: 0.1 });
+    expect(hallRateOf(undefined)).toBeNull();
+  });
+  it('refuses an unknown hall version or terms that aren\'t finite, non-negative and under the whole gate', () => {
+    for (const h of [{ version: 99, perSeat: 0.27, gateShare: 0 }, { version: 1, perSeat: NaN, gateShare: 0 }, { version: 1, perSeat: -0.1, gateShare: 0 }, { version: 1, perSeat: Infinity, gateShare: 0 },
+      { version: 1, perSeat: 0.27, gateShare: 1 }, { version: 1, perSeat: 0.27, gateShare: -0.1 }, { version: 1, perSeat: '0.27', gateShare: 0 }, { version: 1 }, null, 5]) {
+      expect(hallsKnown(h), JSON.stringify(h)).toBe(false);
+      expect(hallRateOf(h)).toBeNull();
+      expect(rulesProblem({ ...world, halls: h }), JSON.stringify(h)).toMatch(/hall rules/);
+    }
+  });
+  it('a save with hall rules version 99 won\'t Continue or Import, and is listed as damaged (still exportable)', () => {
+    const s = whole(); s.world.halls = { version: 99, perSeat: 0.27, gateShare: 0 };
+    expect(checkSave(s, id)).toMatch(/hall rules this version doesn't know/);
+    expect(saveInfo(s, id, woy).status).toBe('damaged');
+    const ok = whole(); ok.world.halls = { version: 1, perSeat: 0.27, gateShare: 0 };
+    expect(typeof checkSave(ok, id)).toBe('object');
+  });
+  it('an unknown economy or booking-rules version is refused the same way', () => {
+    const e = whole(); e.world.economy = { version: 7 };
+    expect(checkSave(e, id)).toMatch(/economy|rules/);
+    const m = whole(); m.world.moves = { version: 2 };
+    expect(checkSave(m, id)).toMatch(/booking rules/);
+    expect(rulesProblem(world)).toBeNull();
   });
 });
 

@@ -8202,9 +8202,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
 
   // 134. Hall rent (D198, I285): a new year from scratch opens with $50,000 under the hall rules ($0.27 a seat, no share
   // of the gate). The Office shows each loop town's break-even house beside the price, and it moves with the price; the
-  // letterhead's territory lists each hall's seats and rent. The week's report puts each night's hall rent beside its
-  // gate, marked where the house didn't cover it, as the books settled it; a big Saturday's box office shows the rent and
-  // what the gate left. A save from before the rules (0.52.0) keeps the flat rent: no break-even line, the flat rent's
+  // letterhead's territory lists each hall's seats and rent. The week's report puts each night's profit or loss beside its
+  // gate as the books settled it, marked where the night lost money, even when its gate covered the hall (the 0.53.0
+  // review), and inside the night its working with the rent; a big Saturday's box office shows the rent, what the gate
+  // left and the night. A save from before the rules (0.52.0) keeps the flat rent: no break-even line, the flat rent's
   // words, and its next week settles at $250 and a tenth of the gate.
   {
     const { ctx, page, errors } = await fresh(browser);
@@ -8245,7 +8246,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       }
       await page.waitForSelector('#results-continue', { timeout: 120000 });
     };
-    // The weeks to the first big Saturday on the booker's cards: each night's rent beside its gate.
+    // The weeks to the first big Saturday on the booker's cards: each night's profit or loss beside its gate, and inside the
+    // night its working with the hall's rent (the 0.53.0 review).
     const nights = [];
     let box = null;
     for (let wk = 0; wk < 6 && !box; wk++) {
@@ -8254,12 +8256,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await playWeek();
       const s = await saved(page);
       const shows = s.world.history.at(-1).shows;
-      const shown = await page.$$eval('.night-rent', (es) => es.map((e) => ({ id: e.id, text: e.textContent, bad: e.classList.contains('bad') })));
-      nights.push({ shows: shows.map((x) => ({ town: x.townId, cap: x.capacity, rent: x.rent, gate: x.gate })), shown });
+      const shown = await page.$$eval('.night-net', (es) => es.map((e) => ({ id: e.id, text: e.textContent, bad: e.classList.contains('bad') })));
+      const books = await page.$$eval('.night-books', (es) => es.map((e) => ({ id: e.id, rent: e.querySelector('.nb-rent')?.textContent ?? '', net: e.querySelector('.nb-net')?.textContent ?? '' })));
+      const money = s.reports.at(-1).nights.map((n) => ({ town: n.townId, money: n.money }));
+      nights.push({ shows: shows.map((x) => ({ town: x.townId, cap: x.capacity, rent: x.rent, gate: x.gate })), shown, books, money });
       if (await page.$('#results-bill')) {
         await page.click('#results-bill');
         await page.waitForSelector('#file-dialog.show-file[open]');
-        box = await page.evaluate(() => ({ gate: document.querySelector('#sf-gate td')?.textContent ?? '', rent: document.querySelector('#sf-rent td')?.textContent ?? '', after: document.querySelector('#sf-after-rent td')?.textContent ?? '' }));
+        box = await page.evaluate(() => ({ gate: document.querySelector('#sf-gate td')?.textContent ?? '', rent: document.querySelector('#sf-rent td')?.textContent ?? '', after: document.querySelector('#sf-after-rent td')?.textContent ?? '', night: document.querySelector('#sf-night td')?.textContent ?? '' }));
+        box.net = s.reports.at(-1).nights.find((n) => n.kind !== 'loop')?.money?.net;
         await page.click('#dialog-close');
       }
       await page.click('#results-continue');
@@ -8268,8 +8273,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#intro-close')) await page.click('#intro-close');
     }
     const usd = (c) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
-    const nightsOk = nights.length > 0 && nights.every((n) => n.shows.length > 0 && n.shown.length === n.shows.length
-      && n.shows.every((x) => x.rent === Math.round(0.27 * x.cap) * 100 && n.shown.some((e) => e.text.includes(`hall ${usd(x.rent)}`) && e.bad === (x.gate < x.rent))));
+    const signed = (c) => `${c < 0 ? '−' : '+'}${usd(Math.abs(c))}`;
+    const nightsOk = nights.length > 0 && nights.every((n) => n.shows.length > 0 && n.shown.length === n.shows.length && n.books.length === n.shows.length && n.money.length === n.shows.length
+      && n.shows.every((x) => x.rent === Math.round(0.27 * x.cap) * 100 && n.money.some((m) => m.town === x.town && m.money.rent === x.rent))
+      && n.money.every((m, k) => n.shown[k].text.includes(`${signed(m.money.net)} on the night`) && n.shown[k].bad === (m.money.net < 0)
+        && n.books[k].rent === `hall ${usd(m.money.rent)}` && n.books[k].net === `${signed(m.money.net)} on the night`));
+    // The losses D198 meant to show: a night that lost money is marked, though its gate covered the hall.
+    const losses = nights.flatMap((n) => n.money.map((m, k) => ({ ...m, shown: n.shown[k], gate: n.shows.find((x) => x.town === m.town)?.gate ?? 0 }))).filter((m) => m.money.net < 0);
+    const lossShown = losses.length > 0 && losses.every((m) => m.shown.bad) && losses.some((m) => m.gate >= m.money.rent);
     const bigShow = nights.flatMap((n) => n.shows).filter((x) => x.cap === harbor[1]).at(-1);
     // A save from 0.52.0: no hall rules.
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.52.0'; s.world.halls = undefined; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
@@ -8290,10 +8301,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(start.halls?.version === 1 && start.halls.perSeat === 0.27 && start.halls.gateShare === 0 && start.cash === 5_000_000
       && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && /^To cover the hall at \$/.test(line0) && unclipped
       && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n === start.towns[k][0] && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
-      && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk
-      && !!box && box.rent === `−${usd(Math.round(0.27 * harbor[1]) * 100)}` && !!bigShow && box.after.replace(/^−/, '') === usd(Math.abs(bigShow.gate - bigShow.rent)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
+      && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk && lossShown
+      && !!box && typeof box.net === 'number' && box.night === signed(box.net) && box.rent === `−${usd(Math.round(0.27 * harbor[1]) * 100)}` && !!bigShow && box.after.replace(/^−/, '') === usd(Math.abs(bigShow.gate - bigShow.rent)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
       && !oldLine && /Every hall rents for \$250 a show and 10% of the gate/.test(oldNote) && !old.world.halls && oldRents.every((d) => Math.abs(d) <= 1) && oldShown === 0 && errors.length === 0,
-      `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report puts its rent beside the gate; the big Saturday's box office shows the rent; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, unclipped, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), box, bigShow, oldLine, oldNote, oldRents, errors })})`);
+      `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report shows its profit or loss beside the gate, a losing night marked though its gate covered the hall, and inside it the rent the books charged; the big Saturday's box office shows the rent and the night; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, unclipped, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), losses: losses.length, box, bigShow, oldLine, oldNote, oldRents, errors })})`);
   }
   await browser.close();
   server.close();

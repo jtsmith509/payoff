@@ -30,4 +30,12 @@ describe('the hall rent harness', () => {
     expect(lean.lowestCash).toBeLessThanOrEqual(30_000);
     expect(flat.startCash).toBe(C.STARTING_CASH);
   });
+
+  it('counts the week a promotion folds (the 0.53.0 review: territory 44 folded at -$909 with +$384 recorded)', () => {
+    const fold = rentYear(44, { perSeat: 0.27, gateShare: 0 }, C, 50_000);
+    expect(fold.folded).toBe(true);
+    expect(fold.foldWeek).toBe(29);
+    expect(fold.closingCash).toBeLessThan(0);
+    expect(fold.lowestCash).toBe(fold.closingCash);
+  });
 });

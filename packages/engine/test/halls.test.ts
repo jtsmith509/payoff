@@ -67,6 +67,9 @@ describe('the written scenarios\' bars under the hall rules (D198)', () => {
     expect(barsOf(THREE_SATURDAYS, { moves: true }).money).toBe(cents(200_000));
     expect(barsOf(THREE_SATURDAYS, { moves: true, halls: true })).toMatchObject({ money: cents(450_000), townHouse: 2_200, starGain: 10 });
     expect(barsOf(ROAD_TO_DECEMBER, { moves: true, halls: true })).toEqual(barsOf(ROAD_TO_DECEMBER, { moves: true }));
+    // Halls without the move rules (the 0.53.0 review): no calibrated bars for that pair, so it keeps the old bars (the CLI says so).
+    expect(barsOf(FIRST_CHAMPION, { halls: true })).toEqual(barsOf(FIRST_CHAMPION, {}));
+    expect(barsOf(THREE_SATURDAYS, { halls: true })).toMatchObject({ money: THREE_SATURDAYS.money, townHouse: THREE_SATURDAYS.townHouse });
   });
 
   it('starts each written scenario under the hall rules only when asked, its own cash untouched', () => {
