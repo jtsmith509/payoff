@@ -28,9 +28,9 @@ describe('a crowd\'s taste', () => {
     expect(crowdHeard('hard', 0)).toBe(true);
   });
   it('puts the booker\'s judgment in a short line a town', () => {
-    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook won\'t stand for a DQ.');
-    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook wants a decision.');
-    expect(crowdSay('Harbor City', 35, ['dq'])).toBe('Harbor City will give us another week.');
+    expect(crowdSay('Millbrook', 75, ['dirty', 'dq'])).toBe('Millbrook\'s tired of finishes that settle nothing. It won\'t stand for a DQ.');
+    expect(crowdSay('Millbrook', 75, ['dirty'])).toBe('Millbrook\'s tired of finishes that settle nothing. It wants a decision.');
+    expect(crowdSay('Harbor City', 35, ['dq'])).toBe('Harbor City will forgive one on the way to the rematch.');
     expect(crowdSay('Ashford', 50, ['dq'])).toBeNull();
     expect(crowdSay('Millbrook', 75, [])).toBeNull();
   });

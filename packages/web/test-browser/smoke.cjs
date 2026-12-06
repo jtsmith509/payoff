@@ -3048,9 +3048,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#intro-close');
     const noFeuds = await viewText(page, 'feuds');
     await toWeek(page);
-    check(/A year from scratch/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers/.test(intro) && /no crowds to go on yet/.test(intro)
+    check(/A year from scratch/.test(setupText) && /How it's scored/.test(setupText) && /You've opened Harbor City Wrestling/.test(intro) && /drafted 14 wrestlers\. Your first big show is Saturday, January \d+, in Harbor City\./.test(intro) && /opening ticket price/.test(intro) && !/Booking philosophy/.test(intro)
       && /Week\s*1\s*(Dec\.|Jan\.) \d+/.test(ticker) && /1952 so far/.test(yearSoFar) && /No feuds are running/.test(noFeuds) && errors.length === 0,
-      `the sandbox opens on week 1 with Booker's picks, no feuds and the cold start said (${intro.replace(/\s+/g, ' ').trim().slice(30, 150)})`);
+      `the sandbox opens on week 1 with Booker's picks, no feuds, and the booker's short note with the first big show's date (${intro.replace(/\s+/g, ' ').trim().slice(30, 150)})`);
     // Play ahead stops at the first big show; then plays through the year's end, to its review
     await page.click('#play-ahead summary');
     const first = await page.$eval('#play-target', (s) => s.options[s.selectedIndex].textContent);
@@ -4282,17 +4282,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const r = f.getBoundingClientRect();
         return { id: f.id, field: r.top >= 0 && r.bottom <= bar.top + 1, error: !err.hidden && e.top >= 0 && e.bottom <= bar.top + 1, bar: Math.round(bar.height) };
       });
+      // The page scrolls the field and its error clear of the bar after focus; under a loaded machine that can take
+      // longer than a frame or two, so wait up to 2 s for it rather than a fixed 100 ms.
+      const settled = async () => {
+        for (let k = 0; k < 20; k++) { const x = await clear(); if (x.id === 'bout-minutes' && x.field && x.error) return x; await page.waitForTimeout(100); }
+        return clear();
+      };
       const behindBar = () => page.evaluate(() => { const f = document.getElementById('bout-minutes').getBoundingClientRect(), bar = document.getElementById('action-bar').getBoundingClientRect(); window.scrollBy(0, f.top - (bar.top + 8)); });
       await page.focus('#step-minutes .step-opt >> nth=-1');
       await behindBar();
       await page.keyboard.press('Tab');
-      await page.waitForTimeout(100);
-      const tab = await clear();
+      const tab = await settled();
       await page.keyboard.press('Tab');
       await behindBar();
       await page.keyboard.press('Shift+Tab');
-      await page.waitForTimeout(100);
-      const back = await clear();
+      const back = await settled();
       keys = { ok: tab.id === 'bout-minutes' && tab.field && tab.error && back.id === 'bout-minutes' && back.field && back.error, tab, back };
     }
     check(picks.length <= 1 && !picks.some((id) => id.startsWith('quick-book-')) && /Reopened the main event/.test(reopened.commit) && !/Locked/.test(reopened.commit)
@@ -6788,7 +6792,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.fill('#seed', '13');
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-    const intro = await page.textContent('#intro-style');
+    const intro = !!(await page.$('#intro-style'));
     const mast = await page.textContent('#mast-style');
     await page.click('#intro-close');
     await page.click('#confirm-owner');
@@ -6816,12 +6820,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const plainWorld = (await saved(plain.page)).world;
     await plain.ctx.close();
     check(/Feud-first, with a mixed roster/.test(fixed) && choices.feature.join() === 'balanced,ring,feud,attraction' && choices.roster.join() === 'mixed,veteran,develop' && /newcomer/.test(develop) && fits
-      && /Booking philosophy: Feud-first/.test(intro) && mast === 'Feud-first'
+      && !intro && mast === 'Feud-first'
       && /proposed this/.test(call) && /The office reads it as (about the same draw|\d+% (more|less) draw) than his usual card|about the same draw as his usual card/.test(call)
       && world.style?.version === 1 && world.promotion.featureStyle === 'feud' && world.promotion.rosterStyle === 'mixed'
       && !log.includes('"notes"') && slogan === 'Every grudge settled in the ring'
       && !plainSetting && !plainMast && plainWorld.style === undefined && errors.length === 0 && plain.errors.length === 0,
-      `the booking philosophy: New Game, the takeover, the masthead, the booker's call on Easy, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
+      `the booking philosophy: New Game and the masthead (not the takeover), the booker's call on Easy, no line in the log, the poster's slogan; none of it under ?legacy (${JSON.stringify({ fixed, choices, develop, fits, intro, mast, call, style: world.style, promo: [world.promotion.featureStyle, world.promotion.rosterStyle], notesInLog: log.includes('"notes"'), slogan, plainSetting, plainMast, plainStyle: plainWorld.style, errors, plainErrors: plain.errors })})`);
   }
 
   // 113. A crowd's taste (D158, the style plan's step 4), the game's rules since step 5: a new run brings the circuit's crowds (Harbor City
@@ -6837,7 +6841,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.fill('#seed', '13');
       await page.click('#start-scenario');
       await page.waitForSelector('#confirm-owner', { timeout: 60000 });
-      const intro = await page.textContent('#intro-style');
+      const intro = !!(await page.$('#intro-style'));
       await page.click('#intro-close');
       await page.click('#confirm-owner');
       await page.waitForSelector('#week-choice, #run-booker');
@@ -6874,14 +6878,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await plain.ctx.close();
     const millbrook = (r) => r.call.find(([id]) => id === 'crowd-T-B')?.[1] ?? '';
     const say = (r) => r.call.find(([id]) => id === 'booker-crowds')?.[1] ?? '';
-    check(/Millbrook is tired of finishes that settle nothing, and Harbor City will forgive one/.test(easy.intro) && easy.towns.join() === '35,75,,,'
+    check(!easy.intro && easy.towns.join() === '35,75,,,'
       && /^Millbrook \(Smart 75, smart\): .+ on the loop card lowers? demand there by about \d+\.\d%, against \d+\.\d% in an ordinary town\.$/.test(millbrook(easy))
-      && /: "(.+ )?Millbrook (won't stand for a DQ|wants a decision)\.( .+)?"$/.test(say(easy)) && !easy.detailsOpen
+      && /: "(.+ )?Millbrook's tired of finishes that settle nothing\. It (won't stand for a DQ|wants a decision)\.( .+)?"$/.test(say(easy)) && !easy.detailsOpen
       && easy.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && easy.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && easy.fields['T-C'] === 'Smart 50: an ordinary crowd'
-      && /: "(.+ )?Millbrook (won't stand for a DQ|wants a decision)\.( .+)?"$/.test(say(hard)) && !millbrook(hard)
+      && /: "(.+ )?Millbrook's tired of finishes that settle nothing\. It (won't stand for a DQ|wants a decision)\.( .+)?"$/.test(say(hard)) && !millbrook(hard)
       && hard.fields['T-B'] === 'Knows its wrestling and wants results.' && hard.fields['T-A'] === 'Comes for the show; forgives a screwy finish.'
       && !plainCall && plainTowns.every((x) => x === null) && easy.errors.length === 0 && hard.errors.length === 0 && plain.errors.length === 0,
-      `a crowd's taste: the takeover names the crowds, the booker's note says what Millbrook wants, Easy's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Hard the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
+      `a crowd's taste: not on the takeover; the booker's note at the booking says what Millbrook is tired of and wants, Easy's Crowd forecast (closed until asked) gives its cost against an ordinary town and the venue cards the grades, Hard the note alone; no grade under ?legacy (${JSON.stringify({ easy, hard, plainCall, plainTowns, plainErrors: plain.errors })})`);
   }
 
   // 114. The style plan's acceptance test (D158 step 5, I240), on one sandbox territory (seed 4) with the same draft and
