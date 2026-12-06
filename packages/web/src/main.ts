@@ -9159,7 +9159,8 @@ const cardsLink = (c: PictureCard, bid: string, text: string): HTMLElement =>
 function cardsSheet(week: number): HTMLElement {
   const list = cardsOfWeek(week);
   const champ = list.find((c) => c.kind === 'champion'), guest = list.find((c) => c.kind === 'guest');
-  const special = champ ? `a champion's card for ${champ.name}` : guest ? `a guest card for ${guest.name}` : null;
+  const specials = [champ ? `a champion's card for ${champ.name}` : null, guest ? `a guest card for ${guest.name}` : null].filter((x): x is string => !!x);
+  const special = specials.length ? listNames(specials) : null;
   return h('div', { class: 'pc-sheet', id: 'sf-cards' },
     h('p', { class: 'note pc-lede' }, special && list.length === 1 ? `Handed out at the door: ${special}.`
       : `Handed out at the door: ${list.length} picture card${list.length === 1 ? '' : 's'}${special ? `, with ${special}` : ''}.`),

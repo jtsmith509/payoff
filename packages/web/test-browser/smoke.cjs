@@ -7699,7 +7699,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4 && /first date is week 25/.test(start.prio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
       `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, commit, fold, panel })})`);
-    const seen = { lines: [], results: [], loss: '', reply: '' };
+    const seen = { lines: [], results: [], loss: '', reply: '', paper: null };
     for (let wk = 23; wk <= 28; wk++) {
       if (wk > 23) {
         await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
@@ -7720,14 +7720,31 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
       const res = await page.textContent('#visitor-lines').catch(() => '');
       if (res) seen.results.push(res);
+      // His first date's Show File (I269): the accountant's settlement, the Courier's line and his guest card.
+      if (res && !seen.paper && await page.$('#results-bill')) {
+        await page.click('#results-bill');
+        await page.waitForSelector('#sf-settlement', { timeout: 10000 }).catch(() => {});
+        const settle = await page.$$eval('#sf-settlement tr', (rs) => rs.map((r) => r.id));
+        const courier = (await page.textContent('#sf-clip-visitor').catch(() => '')) ?? '';
+        await page.click('#sf-cards-tab').catch(() => {});
+        const cards = await page.$$eval('.pc-item .pc-turn', (bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
+        seen.paper = { settle, courier, guests: cards.filter((x) => /guest star/.test(x)).length, lede: (await page.textContent('.pc-lede').catch(() => '')) ?? '' };
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#file-dialog', { state: 'hidden', timeout: 10000 }).catch(() => {});
+      }
     }
     await page.waitForSelector('#end-goals', { timeout: 120000 });
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
-      dates: document.querySelectorAll('#end-dates tr').length, money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
+      dates: document.querySelectorAll('#end-dates tr').length, total: !!document.querySelector('#end-dates-total'), courier: document.querySelector('#end-courier')?.textContent ?? '',
+      money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
     check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l)) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3
       && /He puts a local over once, on the last date/.test(seen.loss) && /manager (agreed|said no)/.test(seen.reply)
-      && end.goals.length === 3 && end.dates === 4 && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
+      && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ seen, end })})`);
+    const pp = seen.paper ?? {};
+    check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of his three Saturdays here\./.test(pp.courier)
+      && pp.guests === 1 && /a guest card for /.test(pp.lede),
+      `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
   }
   await browser.close();
