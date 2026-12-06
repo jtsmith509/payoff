@@ -187,6 +187,10 @@ export interface OwnerView {
   readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
   /** The hall rules (D198): each hall's flat rent by its seats. Absent: the flat rent a show. */
   readonly halls?: { readonly version: 1; readonly perSeat: number; readonly gateShare: number };
+  /** The admission rules (D199): Saturday may charge its own price, and the owner prices the road on the same towns. */
+  readonly admission?: { readonly version: 1 };
+  /** Saturday's own price (D199), when one is set; absent, Saturday charges `ticketPrice`. */
+  readonly saturdayPrice?: Cents;
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;

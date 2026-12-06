@@ -74,6 +74,8 @@ export interface FrozenWeek {
   /** Towns with their buzz and popularity as of the start of the week. */
   readonly towns: readonly Town[];
   readonly ticketPrice: Cents;
+  /** Saturday's own price this week (D199, admission rules), when the owner has set one. */
+  readonly saturdayPrice?: Cents;
   readonly dials: Dials;
   /** Organization Prestige at the start of the week. */
   readonly prestige: number;

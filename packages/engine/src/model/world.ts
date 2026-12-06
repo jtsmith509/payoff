@@ -137,6 +137,12 @@ export interface World {
    */
   readonly halls?: HallRules;
   /**
+   * The admission rules (D199, docs/SATURDAY-PRICE-PLAN.md): absent is one ticket price for the week, which keeps every
+   * older world's hashes; version 1 lets Saturday's shows charge their own price (`Promotion.saturdayPrice`), prices
+   * Port Adair's house, and has the AI owner judge a road price on the towns that played at both prices.
+   */
+  readonly admission?: AdmissionRules;
+  /**
    * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
    * monthly calendar only.
    */
@@ -163,6 +169,11 @@ export interface HallRules {
   readonly version: 1;
   readonly perSeat: number;
   readonly gateShare: number;
+}
+
+/** The admission rules' version (D199). */
+export interface AdmissionRules {
+  readonly version: 1;
 }
 
 /** The style rules' version (D158). */

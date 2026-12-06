@@ -52,6 +52,7 @@ import { OWNER_ARCHETYPES, measureTypicalWeeklyGain, rankPercentiles } from './w
 import { newTitle } from '../sim/title';
 import { withMoves } from '../sim/moves';
 import { HALL_OPENING_CASH, withHalls, type HallRate } from '../econ/halls';
+import { withAdmission } from '../sim/admission';
 import { SPECIALIST, SPECIALIST_SKILLS, makeSpecialist, type SpecialistSkill } from './specialist';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
@@ -490,7 +491,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
@@ -506,7 +507,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   // The move rules (D196), with them.
   const premised4 = opts.moves ? withMoves(premised3) : premised3;
   // The hall rules (D198), with them (a rate: the harness's), and the smaller bank a year from scratch opens with.
-  const premised = opts.halls ? withHalls(withOpening(premised4, HALL_OPENING_CASH), opts.halls === true ? undefined : opts.halls) : premised4;
+  const premised5 = opts.halls ? withHalls(withOpening(premised4, HALL_OPENING_CASH), opts.halls === true ? undefined : opts.halls) : premised4;
+  // The admission rules (D199), with them.
+  const premised = opts.admission ? withAdmission(premised5) : premised5;
   return opts.presence ? withPresence(premised) : premised;
 }
 

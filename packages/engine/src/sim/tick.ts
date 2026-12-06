@@ -50,6 +50,7 @@ import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, ti
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
+import { nightPrice } from './admission';
 import { presenceTable } from './presence';
 import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, movePayoffLift, moveSetup, opponentWeight, routineCall, seedMove, switchMove, townCrossing, type MoveCall } from './moves';
 import { bidsProblems, COUNTER_BAR, counterScore, MARKET_INDEX, marketHouse, networkDeal, offerTerms, townAtIndex, withMarketSaturday, type BidsState } from './bids';
@@ -402,6 +403,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     lastTentpole: promo0.lastTentpole,
     // The hall rules (D198): the forecast nets each hall's own rent.
     ...(world.halls ? { halls: world.halls } : {}),
+    ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}) } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
     ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),
@@ -592,6 +594,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const ticketPrice = decisions.ticketPrice;
   if (!isValidPrice(ticketPrice, c)) throw new DecisionRejected('owner', 'owner', `tick: the owner set an illegal ticket price ${ticketPrice}¢`);
   if (ticketPrice !== promo0.ticketPrice) emit('price_change', null, [ownerId], { from: promo0.ticketPrice, to: ticketPrice });
+  // Saturday's own price (D199), under the admission rules only: kept unless the owner sets it, null follows the road.
+  let saturdayPrice: Cents | undefined = world.admission ? promo0.saturdayPrice : undefined;
+  if (decisions.saturdayPrice !== undefined) {
+    if (!world.admission) throw new DecisionRejected('owner', 'owner', 'tick: Saturday has no price of its own without the admission rules');
+    if (decisions.saturdayPrice !== null && !isValidPrice(decisions.saturdayPrice, c)) throw new DecisionRejected('owner', 'owner', `tick: the owner set an illegal Saturday price ${decisions.saturdayPrice}¢`);
+    saturdayPrice = decisions.saturdayPrice ?? undefined;
+  }
+  if (saturdayPrice !== promo0.saturdayPrice && world.admission) emit('price_change', null, [ownerId], { saturday: true, from: promo0.saturdayPrice ?? null, to: saturdayPrice ?? null });
   if (decisions.release !== null) {
     const id = decisions.release;
     if (!roster.includes(id) || w(id).status !== 'active') throw new DecisionRejected('owner', 'owner', `tick: the owner can't release ${id}: not an active roster wrestler`);
@@ -943,6 +953,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     staff: promo0.staff,
     towns: world.towns.map((t) => ({ ...t })),
     ticketPrice: ticketPrice,
+    ...(saturdayPrice !== undefined ? { saturdayPrice } : {}),
     dials: { ...promo0.dials },
     prestige: promo0.prestige,
     eventBudget,
@@ -1071,9 +1082,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
     }
 
     const frozenTown = inMarket ? town : frozen.towns[night.townIndex]!;
+    // What tonight charges (D199): Saturday's own price on a big show under the admission rules, else the road's.
+    const price = nightPrice(frozen, night);
     const extraShows = showsInTown.get(town.id) ?? 0;
     showsInTown.set(town.id, extraShows + 1);
-    const drawn = inMarket ? marketHouse(town.capacity, card, (id) => tv0?.recognition[id]?.[town.id] ?? 0)
+    const drawn = inMarket ? marketHouse(town.capacity, card, (id) => tv0?.recognition[id]?.[town.id] ?? 0, world.admission ? { price, c } : undefined)
       : hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw });
     const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
     const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
@@ -1081,7 +1094,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (!Number.isSafeInteger(attendance) || attendance < 0 || attendance > town.capacity) {
       throw new Error(`tick: attendance ${attendance} in ${town.id} must be an integer in [0, ${town.capacity}]`);
     }
-    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price: ticketPrice, appeal, demand: demandM, matches: card.length, emergency });
+    emit('show', night.day, [], { townId: town.id, cardId: locked.id, kind: night.cardKind, attendance, capacity: town.capacity, price, appeal, demand: demandM, matches: card.length, emergency });
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
@@ -1241,7 +1254,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // (Double-cross recovery decisions, right after the night: step 9, O5.)
 
     // nightly settlement
-    const rev = showRevenue({ attendance, ticketPrice: ticketPrice }, c);
+    const rev = showRevenue({ attendance, ticketPrice: price }, c);
     post('gate', rev.gate, night.day, town.id);
     post('concessions', rev.concessions, night.day, town.id);
     const pool = payoffPool(rev.gate, payoffDial, c, promo0.staff.owner.grades.negotiation);
@@ -1285,7 +1298,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (credited.length > 0) keepPromise({ ...promise, delivered: credited.reduce((a, b) => a + b, 0) / credited.length });
     nights.push({
       day: night.day, townId: town.id, cardId: locked.id, matches: card.length, emergency, attendance, gate: rev.gate, concessions: rev.concessions, payoffPool: pool,
-      rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price: ticketPrice, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
+      rent: rentC, travel: travelC, production: prodC, net, boothPhases, sells, price, appeal, demand: demandM, buzz: frozenTown.buzz, popularity: frozenTown.popularity,
     });
     weekSells += sells;
     // A broken finish is answered at the start of next week, once the news is in [override O94].
@@ -1294,7 +1307,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       newIncidents.push({ incident: `W${cal.week}-${night.day}/${inc.match.id}`, week: cal.week, day: night.day, townId: town.id, matchId: inc.match.id, offenders: [...inc.offenders].sort(byId), record: Object.fromEntries([...inc.offenders].sort(byId).map((o) => [o, frozen.wrestlers[o]!.doBusiness])), disposition: Object.fromEntries([...inc.offenders].sort(byId).map((o) => [o, { doBusiness: frozen.wrestlers[o]!.doBusiness, ego: frozen.wrestlers[o]!.ego, promoterLoyalty: frozen.wrestlers[o]!.promoterLoyalty }])), victim, crew: recipients.length + 2, decideWeek: cal.week + 1, verifying: false });
     }
     showRecords.push(Object.freeze({
-      week: cal.week, townId: town.id, kind: night.cardKind, capacity: town.capacity, attendance, price: ticketPrice, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC,
+      week: cal.week, townId: town.id, kind: night.cardKind, capacity: town.capacity, attendance, price, gate: rev.gate, concessions: rev.concessions, payoffPool: pool, rent: rentC,
       lineup: Object.freeze(card.map((m, k) => Object.freeze({ label: labels[k]!, wrestlers: m.wrestlers }))),
     }));
   }
@@ -1688,10 +1701,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const { allowance: _spent, title: _title, ...promoRest } = promo0;
+  const { allowance: _spent, title: _title, saturdayPrice: _saturday, ...promoRest } = promo0;
   // The allowance carries into next week only while its weeks last (D135); outside the sandbox there is none.
   const allowanceNext = openAllowance(allowance, cal.week + 1);
-  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
+  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}), rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee' || e.account === 'attraction_fee')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);

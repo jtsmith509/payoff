@@ -88,3 +88,4 @@ export * from './gen/ring';
 export { REGION_IDS, generateRingName, generateUniqueRingName, type RegionId, type RingName, type RingNameStyle } from './gen/naming/index';
 export * from './gen/identity';
 export * from './rel/turn';
+export * from './sim/admission';

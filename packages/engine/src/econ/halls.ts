@@ -6,12 +6,24 @@
  */
 import type { World } from '../model/world';
 
-/** Dollars a seat a show (set by `sim rent`, step 2). */
-export const HALL_PER_SEAT = 0.27;
-/** The venue's share of the gate under the hall rules (set by `sim rent`, step 2). */
-export const HALL_GATE_SHARE = 0;
+/**
+ * The hall rules' calibrated defaults, by version (D199: versioned calibration values, kept out of `constants.json` so a
+ * change never sends every save to a rebuild). A world names its version (`World.halls.version`) and carries its own
+ * terms; a new version is a new row, and `sim rent` (docs/RENT-REPORT.md) is its check.
+ */
+export const HALL_RATES = {
+  /** D198, set by `sim rent` (I284, I285): $0.27 a seat, no share of the gate, a year from scratch opens with $50,000. */
+  1: { perSeat: 0.27, gateShare: 0, openingCash: 50_000 },
+} as const;
+/** The version a New Game takes. */
+export const HALL_VERSION = 1;
+
+/** Dollars a seat a show (the current version's). */
+export const HALL_PER_SEAT = HALL_RATES[HALL_VERSION].perSeat;
+/** The venue's share of the gate under the hall rules (the current version's). */
+export const HALL_GATE_SHARE = HALL_RATES[HALL_VERSION].gateShare;
 /** A year from scratch's opening cash under the hall rules, in dollars (the designer's choice, D198; `sim rent --cash`). */
-export const HALL_OPENING_CASH = 50_000;
+export const HALL_OPENING_CASH = HALL_RATES[HALL_VERSION].openingCash;
 
 /** The hall rules' terms: a rate a seat, and the venue's share of the gate. */
 export interface HallRate { readonly perSeat: number; readonly gateShare: number }
