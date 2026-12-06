@@ -18,7 +18,7 @@
  * - **Guaranteed dates** past the run count at their contracted fee less production (`guaranteedAfter`).
  *
  * A world without bids (every world before 0.51.0, and every world that never gets the letters) is unchanged.
- * The magnitudes are the first pass, to be set by the harness (the plan's step 2).
+ * The magnitudes are set by `sim bids` (the plan's step 2, I278; docs/BIDS-REPORT.md).
  */
 import { cents, type Cents } from '../core/money';
 import type { Town } from '../model/types';
@@ -82,10 +82,10 @@ export interface BidsDecision {
   readonly market?: number;
 }
 
-// ---- magnitudes (first pass; the harness sets them) -----------------------------------------------------------------
+// ---- magnitudes (`sim bids`, I278) ------------------------------------------------------------------------------------
 
-/** The record a counter needs: Channel 6's average audience since the letters (RENEW_BAR is 20.5). */
-export const COUNTER_BAR = 21;
+/** The record a counter needs: Channel 6's average audience since the letters (RENEW_BAR is 20.5); about half the office's records reach it. */
+export const COUNTER_BAR = 22.5;
 /**
  * The new market's house (D197), as a share of its seats: a floor of the curious, plus `perKnown` × what its viewers know
  * of the card: the main event's two wrestlers' recognition there, and half the semi-main's.
@@ -95,7 +95,7 @@ export const MARKET = { floor: 0.15, perKnown: 0.5 } as const;
 /** The two offers' first-pass terms. */
 export const OFFER_TERMS = {
   challenger: { name: 'the Keystone Television Network', fee: cents(110_000), production: cents(75_000), weeks: 26, feeCounter: cents(135_000) },
-  network: { name: 'the Meridian Broadcasting Company', fee: cents(160_000), production: cents(60_000), weeks: 13, weeksCounter: 26 },
+  network: { name: 'the Meridian Broadcasting Company', fee: cents(140_000), production: cents(60_000), weeks: 13, weeksCounter: 26 },
 } as const;
 
 export const SLOTS = {

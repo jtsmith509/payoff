@@ -891,7 +891,7 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
  * come in `letters`; the office answers by the end of `deadline` (`sim/bids.ts`). The run ends at the December Classic.
  *
  * Judged at the Classic; each ending met is named, best first, and the run is won if at least one is, with the Classic's
- * house at `homeFloor` of the building or better (the home gate the deal mustn't cost):
+ * house at `homeFloor` of the building or better (the home gate the deal mustn't cost; at 1, a sell-out):
  * - money: the office's net over the run, with the deal's guaranteed weeks after it, is `money` or more;
  * - a face across the towns: one wrestler known (`faceRecognition` or more) in `faceTowns` towns besides Harbor City;
  * - a new market: the new market's Saturday drew `marketHouse` or more.
@@ -906,12 +906,15 @@ export const TV_BIDS = {
   endWeek: 51,
   /** Channel 6's renewed season runs to here: past the Classic, so its next verdict falls outside the run. */
   localUntil: 52,
-  /** The endings' bars (first pass; `sim bids` sets them). */
-  money: cents(600_000),
-  faceRecognition: 0.3,
+  /**
+   * The endings' bars (`sim bids`, I278): the net a quarter of Channel 6's seeds reach, a face the hour makes when it
+   * builds one, the new market's house when the broadcast shows it the card's stars, and the Classic selling out.
+   */
+  money: cents(2_800_000),
+  faceRecognition: 0.45,
   faceTowns: 3,
   marketHouse: 1_800,
-  homeFloor: 0.85,
+  homeFloor: 1,
 } as const;
 
 /** Channel 6 renewed, its season running to TV_BIDS.localUntil and rolling on from there (D197's authored start). */
@@ -995,7 +998,7 @@ export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastW
       detail: !mk ? `no Saturday was booked in ${market?.name ?? 'the new market'}` : marketShow ? `${marketShow.attendance.toLocaleString('en-US')} of ${marketShow.capacity.toLocaleString('en-US')}` : 'the Saturday did not run' },
   ];
   const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];
-  const floor: GoalResult = { id: 'house', label: `The Classic draws ${Math.round(100 * x.homeFloor)}% of the house (every ending needs it)`, met: home,
+  const floor: GoalResult = { id: 'house', label: `The Classic ${houseWords(x.homeFloor)} (every ending needs it)`, met: home,
     detail: show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round((100 * attendance) / Math.max(1, capacity))}%)` : 'the Classic did not run' };
   return { finished, won: finished && !folded && home && goals.some((g) => g.met), goals: [...ordered, floor] };
 }
