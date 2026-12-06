@@ -24,6 +24,7 @@ import {
   type Card, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
 } from '@payoff/engine';
 import { bookTop } from './belt-harness';
+import { pageRules } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type SaturdaysPolicy = 'none' | 'office' | 'cash' | 'cash-counter' | 'local' | 'local-loss' | 'town0' | 'town1' | 'town2' | 'town3';
@@ -144,7 +145,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
 /** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true });
+  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}) });
 }
 
 /** The start with his dates taken away: he never works, and the four Saturdays are the office's. */

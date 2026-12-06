@@ -24,6 +24,7 @@ import { withPremises } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
 import { withStyleFit } from '../match/fit';
 import { withSettledMemory } from '../rel/settled';
+import { withMoves } from '../sim/moves';
 import { cameraOf, withPresence } from '../sim/presence';
 import { newTitle } from '../sim/title';
 import { EstimateBook } from '../core/belief';
@@ -47,7 +48,20 @@ export const ROAD_TO_DECEMBER = {
   endWeek: 51,
   blowoffStars: 4,
   houseShare: 0.9,
+  /** The bars under the move rules (D196, I276): a blowoff can be won with a known finish, so the Classic has to sell out. */
+  withMoves: { houseShare: 1 },
 } as const;
+
+/** How the Classic's house bar reads: "draws 90% of the house", or "sells out". */
+export const houseWords = (share: number): string => (share >= 1 ? 'sells out' : `draws ${Math.round(100 * share)}% of the house`);
+
+/**
+ * The bars a run is judged on (I276): a run under the move rules (D196) takes its scenario's `withMoves` bars, set by
+ * the scenario harnesses so a booker wins about as often as before them; a run started without them keeps the old bars.
+ */
+export function barsOf<T extends { readonly withMoves?: object }>(x: T, world: { readonly moves?: unknown }): T {
+  return world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
+}
 
 export interface ScenarioState {
   /** Road to December's id, or another scenario's (the page's sandbox, D135). */
@@ -94,7 +108,7 @@ export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
 export const ROAD_OPENING = 3;
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const opening = opts.opening ?? ROAD_OPENING;
   if (!ROAD_OPENINGS.includes(opening)) throw new Error(`startRoadToDecember: this engine has no opening ${opening}`);
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
@@ -116,6 +130,8 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   if (opts.styleFit) world = withStyleFit(world);
   // The settled rules (D187) too.
   if (opts.settledMemory) world = withSettledMemory(world);
+  // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
+  if (opts.moves) world = withMoves(world);
   return {
     world,
     scenario: {
@@ -265,6 +281,7 @@ export interface ScenarioVerdict {
  * folded), `finished` tells the caller; a fold is a loss.
  */
 export function judgeRoadToDecember(scenario: ScenarioState, world: World, tentpoleWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const x = barsOf(ROAD_TO_DECEMBER, world);
   const folded = world.status === 'folded' || !world.promotion;
   const finished = folded || world.week >= scenario.endWeek;
   const show = tentpoleWeekEvents.find((e) => e.type === 'show' && e.payload.kind === 'tentpole');
@@ -273,8 +290,8 @@ export function judgeRoadToDecember(scenario: ScenarioState, world: World, tentp
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const cash = world.promotion?.cash ?? 0;
   const goals: GoalResult[] = [
-    { id: 'blowoff', label: `A blowoff at the tentpole rated ${ROAD_TO_DECEMBER.blowoffStars}★ or better`, met: best !== null && best >= ROAD_TO_DECEMBER.blowoffStars, detail: blowoffs.length === 0 ? 'no planned blowoff on the tentpole card' : `best blowoff: ${best === null ? 'unrated' : `${best}★`}` },
-    { id: 'house', label: `The tentpole draws ${Math.round(100 * ROAD_TO_DECEMBER.houseShare)}% of the house`, met: capacity > 0 && attendance >= ROAD_TO_DECEMBER.houseShare * capacity, detail: show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round((100 * attendance) / Math.max(1, capacity))}%)` : 'the tentpole did not run' },
+    { id: 'blowoff', label: `A blowoff at the tentpole rated ${x.blowoffStars}★ or better`, met: best !== null && best >= x.blowoffStars, detail: blowoffs.length === 0 ? 'no planned blowoff on the tentpole card' : `best blowoff: ${best === null ? 'unrated' : `${best}★`}` },
+    { id: 'house', label: `The tentpole ${houseWords(x.houseShare)}`, met: capacity > 0 && attendance >= x.houseShare * capacity, detail: show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round((100 * attendance) / Math.max(1, capacity))}%)` : 'the tentpole did not run' },
     { id: 'cash', label: 'More cash than at the start of week 40', met: !folded && cash > scenario.startCash, detail: `$${Math.round(cash / 100).toLocaleString('en-US')} vs $${Math.round(scenario.startCash / 100).toLocaleString('en-US')}` },
   ];
   return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
@@ -308,12 +325,14 @@ export const FIRST_CHAMPION = {
   /** The first defense's bar (D168 step 4): a title match rated this or better, official. The harness (`sim champion`) found
    *  Harbor City's hall sold out on nearly every defense night, so the house isn't judged; the finale shows it. */
   defenseStars: 3,
+  /** The bar under the move rules (D196, I276): a feud ended on a known finish rates higher, so the defense needs 3.25★. */
+  withMoves: { defenseStars: 3.25 },
   /** The belt's name as the office proposes it. */
   name: 'Heavyweight Championship',
 } as const;
 
 /** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
-export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
@@ -327,6 +346,8 @@ export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { 
   if (opts.styleFit) world = withStyleFit(world);
   // The settled rules (D187) too.
   if (opts.settledMemory) world = withSettledMemory(world);
+  // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
+  if (opts.moves) world = withMoves(world);
   return { world, scenario: { id: FIRST_CHAMPION.id, seed: identity.seed, startWeek: FIRST_CHAMPION.startWeek, endWeek: FIRST_CHAMPION.endWeek, startCash: world.promotion!.cash } };
 }
 
@@ -387,7 +408,7 @@ export function authorCrossover(world: World): { world: World; draw: string; bre
   return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
 }
 
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
@@ -401,6 +422,8 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   if (opts.styleFit) world = withStyleFit(world);
   // The settled rules (D187) too.
   if (opts.settledMemory) world = withSettledMemory(world);
+  // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
+  if (opts.moves) world = withMoves(world);
   // The Presence rules (D178 slice 2), with the two men the scenario is about.
   const crossover = opts.presence ? authorCrossover(world) : null;
   if (crossover) world = crossover.world;
@@ -445,6 +468,7 @@ export const firstChampionCommission = (): { name: string; crowning: number } =>
  * if the promotion folded), `finished` tells the caller; a fold is a loss.
  */
 export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const x = barsOf(FIRST_CHAMPION, world);
   const folded = world.status === 'folded' || !world.promotion;
   const finished = folded || world.week >= scenario.endWeek;
   const title = world.promotion?.title;
@@ -457,12 +481,12 @@ export function judgeFirstChampion(scenario: ScenarioState, world: World, lastWe
   const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const share = capacity > 0 ? attendance / capacity : 0;
-  const starsOk = stars !== null && stars >= FIRST_CHAMPION.defenseStars;
+  const starsOk = stars !== null && stars >= x.defenseStars;
   const cash = world.promotion?.cash ?? 0;
   const goals: GoalResult[] = [
     { id: 'crowned', label: 'Crown the first champion', met: !!first, detail: first ? `${name(first.holder)} won it in week ${calendarWeek(first.won).weekOfYear}` : title ? `the ${title.name} is still vacant` : 'no championship was commissioned' },
     {
-      id: 'defense', label: `A title match on the third Saturday rated ${FIRST_CHAMPION.defenseStars}★ or better`, met: !!bout && starsOk,
+      id: 'defense', label: `A title match on the third Saturday rated ${x.defenseStars}★ or better`, met: !!bout && starsOk,
       detail: !bout ? 'no champion defended the title on the third Saturday'
         : `${stars === null ? 'unrated' : `${stars}★`}, ${show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round(100 * share)}%)` : 'the show did not run'}`,
     },
@@ -548,7 +572,7 @@ export function authorBeltProspect(world: World, endWeek: number = VACANT_BELT.e
  * champion jump to an outside office (he leaves at the start of week 13, and the title is vacated), plays week 13 on
  * the AI, then authors the prospect, makes the veteran reliable, squares the contracts and applies the style.
  */
-export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = VACANT_BELT;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -599,6 +623,8 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   if (opts.styleFit) world = withStyleFit(world);
   // The settled rules (D187) too.
   if (opts.settledMemory) world = withSettledMemory(world);
+  // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
+  if (opts.moves) world = withMoves(world);
   // The booker has scouted the prospect by the takeover (I245), so the planning view has him and his pairings from the
   // first Office, the veteran's among them; he would otherwise be read only when the first card is booked.
   world = scoutArrival(world, prospect.id);
@@ -764,7 +790,7 @@ export const threeSaturdaysCalendar = (): readonly AddedSaturday[] =>
  * champion is the AI's (or, if no title match ever had a winner, the roster's biggest star); then the contracts are
  * squared, the prospect and the visiting star are authored, and the Saturdays are scheduled.
  */
-export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = THREE_SATURDAYS;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -788,6 +814,8 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
   if (opts.townMemory) world = withTownMemory(world);
   if (opts.styleFit) world = withStyleFit(world);
   if (opts.settledMemory) world = withSettledMemory(world);
+  // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
+  if (opts.moves) world = withMoves(world);
   // The booker has scouted both new men by the takeover (I245).
   world = scoutArrival(scoutArrival(world, prospect.id), visitor.id);
   const takeoverStarPower = Object.freeze(Object.fromEntries(world.promotion!.roster.filter((id) => id !== visitor.id).map((id) => [id, world.wrestlers[id]!.starPower])));
