@@ -1,6 +1,6 @@
 # Three Saturdays: a national star's three dates (plan, D192)
 
-**Status (2026-12-06): planned, nothing built.** The designer proposed the scenario; this plan checks it against the game as it stands and lists the choices to make before the engine step.
+**Status (2026-12-06): planned and answered, nothing built.** The designer proposed the scenario; this plan checks it against the game as it stands. The designer answered the four choices that shape the engine with the recommendations; the other two take the recommended default.
 
 **The idea.** A nationally known wrestler's tour has a gap, and his manager offers Harbor City three Saturdays. He fills a hall on his name alone. The player decides what the territory should have when he leaves: more money, a local star, or a second Saturday town. It's the mirror of The Vacant Belt: there the player had a wrestler the public didn't yet care about; here the public already cares about the man just signed.
 
@@ -54,11 +54,11 @@ Checked against `81a114f`:
 4. **Paper and art:** the settlement, the Courier, the trading cards.
 5. **Acceptance:** a browser check that plays each approach to its ending.
 
-## Choices for the designer
+## Choices for the designer (answered 2026-12-06)
 
-1. **The dates.** *Recommended:* three Saturdays in a row (weeks n, n+1, n+2), then the final Saturday at n+3, all added Saturdays, so the run is four or five weeks long. *Alternative:* the next three monthly Saturdays, which needs no calendar change but makes the run three months long and puts every date in Harbor City unless a monthly show is moved.
-2. **Where it starts.** *Recommended:* the stock Harbor City territory in early summer (week 23), handed over with its champion (a veteran) and an authored prospect (a face newcomer, as The Vacant Belt's), so a player has an obvious local candidate and can still pick another.
-3. **How the manager answers a loss.** *Recommended:* only on the last date, only for a local whose first match with Vane drew well, and for a fee. *Alternatives:* never (the local can only earn it with a strong showing), or always for a fee.
-4. **The counteroffer.** *Recommended:* one choice of split (higher guarantee or higher share), no haggling.
-5. **The belt.** *Recommended:* Vane doesn't wrestle for it. A title match with a guest needs recognition and protection rules (D145's later "visiting champion").
-6. **The trading cards outside this scenario.** *Recommended:* built here first as the guest card and the local's card; a set for the whole roster waits.
+1. **The dates.** *Answered: three in a row.* three Saturdays in a row (weeks n, n+1, n+2), then the final Saturday at n+3, all added Saturdays, so the run is four or five weeks long. *Alternative:* the next three monthly Saturdays, which needs no calendar change but makes the run three months long and puts every date in Harbor City unless a monthly show is moved.
+2. **Where it starts.** *Answered: Harbor City in summer.* the stock Harbor City territory in early summer (week 23), handed over with its champion (a veteran) and an authored prospect (a face newcomer, as The Vacant Belt's), so a player has an obvious local candidate and can still pick another.
+3. **How the manager answers a loss.** *Answered: earned, on the last date, for a fee.* only on the last date, only for a local whose first match with Vane drew well, and for a fee. *Alternatives:* never (the local can only earn it with a strong showing), or always for a fee.
+4. **The counteroffer.** *Default taken:* one choice of split (higher guarantee or higher share), no haggling.
+5. **The belt.** *Answered: no title matches.* Vane doesn't wrestle for it. A title match with a guest needs recognition and protection rules (D145's later "visiting champion").
+6. **The trading cards outside this scenario.** *Default taken:* built here first as the guest card and the local's card; a set for the whole roster waits.
