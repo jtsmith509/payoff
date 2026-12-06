@@ -2,9 +2,10 @@ import type { World } from '../model/world';
 
 /**
  * A payoff settles something (D187, docs/SETTLED-PLAN.md): when a feud's blowoff ends clean, the pair keeps what it
- * settled (the week, the winner and who held the championship that night), and for SETTLED_WEEKS weeks the booker values
- * the pair less: the cost starts at SETTLED_COST of the pair's value and fades evenly to nothing. So a settled pair
- * returns to a main event, or to the title, only when it's worth clearly more than the next pairing.
+ * settled (the week, the winner and who held the championship that night), and for SETTLED_WEEKS weeks the crowd has seen
+ * how it ends: a rematch's appeal loses a share that starts at SETTLED_COST and fades evenly to nothing. The booker knows
+ * it: his forecast of the bout's draw and his value of the pair take the same share off. So a settled pair returns to a
+ * main event, or to the title, only when it's worth clearly more than the next pairing.
  *
  * - **Settled:** a planned blowoff with a clean winner. A dirty win, a DQ, a draw or a no contest is a disputed result: it
  *   settles nothing, and it clears what an earlier blowoff settled.
@@ -22,11 +23,15 @@ export interface Settlement {
   readonly holder: string | null;
 }
 
-/** The settled rules' version (D187). `cost` and `weeks` override SETTLED_COST and SETTLED_WEEKS for `sim settled`'s arms only. */
+/**
+ * The settled rules' version (D187). For `sim settled`'s arms only: `cost` and `weeks` override SETTLED_COST and
+ * SETTLED_WEEKS, and `booker: false` leaves the booker's choices alone (the crowd still withholds its share).
+ */
 export interface SettledRules {
   readonly version: 1;
   readonly cost?: number;
   readonly weeks?: number;
+  readonly booker?: false;
 }
 
 /** The share of a settled pair's value the booker takes off the week after the blowoff (D187: `sim settled` tunes it). */
@@ -34,7 +39,7 @@ export const SETTLED_COST = 0.5;
 /** Weeks over which that cost fades to nothing (D187). */
 export const SETTLED_WEEKS = 26;
 
-export function withSettledMemory<T extends Pick<World, 'settledMemory'>>(world: T, tune: { cost?: number; weeks?: number } = {}): T {
+export function withSettledMemory<T extends Pick<World, 'settledMemory'>>(world: T, tune: Omit<SettledRules, 'version'> = {}): T {
   return Object.freeze({ ...world, settledMemory: Object.freeze({ version: 1 as const, ...tune }) });
 }
 
@@ -64,4 +69,9 @@ export function settledCost(s: Settlement | undefined, week: number, rules: Sett
   const span = rules.weeks ?? SETTLED_WEEKS;
   const since = Math.max(1, week - s.week);
   return (rules.cost ?? SETTLED_COST) * Math.max(0, 1 - (since - 1) / span);
+}
+
+/** What a settled pair is worth to the booker (D187): his value less the share the crowd withholds (`BookerPair.settledCost`). */
+export function settledValue(value: number, cost: number | undefined): number {
+  return cost ? value * (1 - cost) : value;
 }

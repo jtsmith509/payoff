@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, SETTLED_COST, SETTLED_WEEKS, STANDARD_SCENARIO,
-  generateWorld, reopened, settledCost, settlementExpired, settlementOf, tick, withSettledMemory,
-  type SettledRules, type SimEvent, type World,
+  boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, settledCost, settledValue, settlementExpired, settlementOf, syntheticBookerView, tick, withSettledMemory,
+  type BookerView, type SettledRules, type SimEvent, type World,
 } from '../src';
 
 const C = loadPinnedConstants();
@@ -79,5 +79,22 @@ describe('the tick under the settled rules', () => {
     const wk = first(off.events);
     expect(first(on.events)).toBe(wk);
     expect(upTo(on.events, wk)).toEqual(upTo(off.events, wk));
+  });
+});
+
+describe('the crowd and the booker under the settled rules', () => {
+  const base = syntheticBookerView({ week: 10, roster: [['face', 60, 60, 60], ['heel', 55, 60, 60], ['face', 30, 60, 50], ['heel', 25, 60, 50]] });
+  const top = pairKey('W10', 'W11');
+  const settledView = (cost: number): BookerView => ({ ...base, settledMemory: true, pairs: new Map([...base.pairs].map(([k, p]) => [k, k === top ? { ...p, settledCost: cost } : p])) });
+  it('the booker\'s forecast of a settled rematch\'s draw takes the share off', () => {
+    const before = boutDrawEstimate(base, ['W10', 'W11'], 'main', 1, C);
+    expect(boutDrawEstimate(settledView(0.5), ['W10', 'W11'], 'main', 1, C)).toBeCloseTo(before * 0.5);
+    expect(settledValue(10, 0.5)).toBe(5);
+    expect(settledValue(10, undefined)).toBe(10);
+  });
+  it('a settled top pair loses the main event to the next pairing', () => {
+    const main = (v: BookerView) => greedyBooker(v, C, openStreams(generateWorld({ seed: 1, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C).rng).ai).loop.matches.at(-1)!.wrestlers;
+    expect([...main(base)].sort()).toEqual(['W10', 'W11']);
+    expect([...main(settledView(0.9))].sort()).not.toEqual(['W10', 'W11']);
   });
 });

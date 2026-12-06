@@ -1,3 +1,4 @@
+import { settledValue } from '../rel/settled';
 import type { Constants } from '@payoff/constants';
 import type { RngSource } from '../core/rng';
 import { clamp } from '../core/numeric';
@@ -81,7 +82,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
     for (const o of roster) if (o.id !== r.id) { const k = pairKey(r.id, o.id); value.set(k, value.get(k)! * (1 + ATTRACTION_APPEAL)); }
   }
   // What a recent payoff settled (D187): the rematch is worth less to him while it lasts. After the draws, so it never moves them.
-  if (view.settledMemory) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) value.set(k, value.get(k)! * (1 - p.settledCost));
+  if (view.settledMemory === true) for (const [k, p] of view.pairs) if (p.settledCost && value.has(k)) value.set(k, settledValue(value.get(k)!, p.settledCost));
   const val = (a: string, b: string) => value.get(pairKey(a, b)) ?? 0;
 
   // 1. Programs (shared with the owner's booking assistant, D122/I120).

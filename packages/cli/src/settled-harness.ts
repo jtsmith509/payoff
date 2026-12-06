@@ -17,7 +17,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, SETTLED_COST, SETTLED_WEEKS, withSettledMemory, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, officeDraft, pairKey, tick,
+  CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, FIRST_CHAMPION, ROAD_TO_DECEMBER, VACANT_BELT, judgeChannelSix, judgeRoadToDecember, judgeVacantBelt,
+  SETTLED_COST, startChannelSix, startFirstChampion, startRoadToDecember, startVacantBelt, withSettledMemory, type RunIdentity, type ScenarioState, type ScenarioVerdict, RULESET_VERSION, STANDARD_SCENARIO, createDraftWorld, generateDraftPool, officeDraft, pairKey, tick,
   type Economy, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
@@ -104,13 +105,17 @@ export function readSettled(weeks: readonly SimEvent[][]): Omit<SettledRun, 'see
 
 export type SettledArm = { name: string; settled?: (w: World) => World };
 
-/** The arms `sim settled` compares (D187): today's rules, and the settled rules at a few costs and spans. */
+/**
+ * The arms `sim settled` compares (D187): today's rules; and at a few costs, the crowd alone (the booker books as if it
+ * didn't remember) against the crowd and the booker, so the booker's memory is judged by the money it makes.
+ */
 export const SETTLED_ARMS: readonly SettledArm[] = [
   { name: 'today' },
-  ...[0.1, 0.15, 0.2, 0.3].map((cost) => ({ name: `settled ${cost} over ${SETTLED_WEEKS}`, settled: (w: World) => withSettledMemory(w, { cost }) })),
-  { name: `settled ${SETTLED_COST} over ${SETTLED_WEEKS}`, settled: (w: World) => withSettledMemory(w) },
-  { name: `settled ${SETTLED_COST} over 13`, settled: (w: World) => withSettledMemory(w, { weeks: 13 }) },
-];
+  ...[0.3, SETTLED_COST].flatMap((cost) => [
+    { name: `crowd ${cost}`, settled: (w: World) => withSettledMemory(w, { cost, booker: false }) },
+    { name: `crowd and booker ${cost}`, settled: (w: World) => withSettledMemory(w, { cost }) },
+  ]),
+]
 
 export function settledSeed(seed: number, c: Constants, arms: readonly SettledArm[]): SettledRun[] {
   return arms.map((arm) => {
@@ -131,7 +136,7 @@ export function runSettledHarness(seeds: readonly number[], out: string, c: Cons
   const runs: SettledRun[] = [];
   for (const s of seeds) for (const r of settledSeed(s, c, arms)) { runs.push(r); csv.row(r as unknown as Record<string, unknown>); }
   csv.close();
-  const report = settledReport(runs, seeds, arms);
+  const report = settledReport(runs, seeds, arms) + scenariosReport(settledScenarios(seeds, c));
   writeFileSync(join(out, 'settled-report.md'), report);
   return { report, runs };
 }
@@ -153,5 +158,53 @@ export function settledReport(runs: readonly SettledRun[], seeds: readonly numbe
     lines.push(`| ${arm.name} | ${sum(rs.map((r) => r.blowoffs))} | ${sum(rs.map((r) => r.repeatPairs))} | ${sum(rs.map((r) => r.returns))} (${pct(sum(rs.map((r) => r.returns)), sum(rs.map((r) => r.blowoffs)))}) | ${f(mean(rs.map((r) => r.returnWeeks)), 1)} | ${sum(rs.map((r) => r.featuredSettled))} of ${sum(rs.map((r) => r.featured))} (${pct(sum(rs.map((r) => r.featuredSettled)), sum(rs.map((r) => r.featured)))}) | ${f(mean(rs.map((r) => r.reigns)), 1)} | ${f(mean(rs.map((r) => r.champions)), 1)} | ${f(mean(rs.map((r) => r.topTwoShare)))} | ${f(mean(rs.map((r) => r.topPairShare)))} | ${rs.filter((r) => r.folded).length}/${rs.length} | $${Math.round((cash[Math.floor(cash.length / 2)] ?? 0) / 100).toLocaleString('en-US')} |`);
   }
   lines.push('', 'Per run: settled.csv.');
+  return lines.join('\n') + '\n';
+}
+
+/** A scenario as a new game starts it (every rule the page starts it with), with or without the settled rules (D187). */
+interface ScenarioCase {
+  name: string;
+  endWeek: number;
+  start: (id: RunIdentity, c: Constants, settled: boolean) => { world: World; scenario: ScenarioState };
+  judge?: (s: ScenarioState, w: World, last: readonly SimEvent[]) => ScenarioVerdict;
+}
+const RULES = { economy: { version: 1 } as Economy, style: { featureStyle: 'balanced', rosterStyle: 'mixed' } as const, premises: true, townMemory: true, styleFit: true };
+export const SCENARIO_CASES: readonly ScenarioCase[] = [
+  { name: 'Road to December', endWeek: ROAD_TO_DECEMBER.endWeek, start: (id, c, settledMemory) => startRoadToDecember(id, c, { ...RULES, settledMemory }), judge: judgeRoadToDecember },
+  { name: 'The First Champion', endWeek: FIRST_CHAMPION.endWeek, start: (id, c, settledMemory) => startFirstChampion(id, c, { ...RULES, settledMemory }) },
+  { name: 'Wrestling on Channel 6', endWeek: CHANNEL_SIX.endWeek, start: (id, c, settledMemory) => startChannelSix(id, c, { ...RULES, presence: true, settledMemory }), judge: judgeChannelSix },
+  { name: 'The Vacant Belt', endWeek: VACANT_BELT.endWeek, start: (id, c, settledMemory) => startVacantBelt(id, c, { ...RULES, settledMemory }), judge: judgeVacantBelt },
+];
+
+export interface ScenarioRun { scenario: string; seed: number; settled: boolean; cash: number; won: boolean | null; goals: Record<string, boolean> }
+
+/** Each scenario played to its end by the AI owner and booker, without and with the settled rules (the AI never commissions a belt). */
+export function settledScenarios(seeds: readonly number[], c: Constants): ScenarioRun[] {
+  const runs: ScenarioRun[] = [];
+  for (const sc of SCENARIO_CASES) for (const seed of seeds) for (const settled of [false, true]) {
+    const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
+    let w: World, scenario: ScenarioState;
+    try { ({ world: w, scenario } = sc.start(id, c, settled)); } catch { continue; }
+    let last: readonly SimEvent[] = [];
+    while (w.week < sc.endWeek && w.status === 'running') { const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS }); w = r.world; last = r.events; }
+    const v = sc.judge?.(scenario, w, last);
+    runs.push({ scenario: sc.name, seed, settled, cash: w.promotion?.cash ?? 0, won: v ? v.won : null, goals: Object.fromEntries((v?.goals ?? []).map((g) => [g.id, g.met])) });
+  }
+  return runs;
+}
+
+export function scenariosReport(runs: readonly ScenarioRun[]): string {
+  const lines = ['', '## The scenarios, played by the AI to their end, without and with the settled rules', '', '| Scenario | Runs | Goals met without → with | Won without → with | Cash with − without (mean, ± s.e.) | Seeds with less cash |', '|---|---:|---|---:|---:|---:|'];
+  for (const sc of SCENARIO_CASES) {
+    const off = runs.filter((r) => r.scenario === sc.name && !r.settled), on = runs.filter((r) => r.scenario === sc.name && r.settled);
+    const pairs = off.map((r) => [r, on.find((x) => x.seed === r.seed)] as const).filter((p): p is readonly [ScenarioRun, ScenarioRun] => p[1] !== undefined);
+    const d = pairs.map(([a, b]) => (b.cash - a.cash) / 100);
+    const mean = d.reduce((a, b) => a + b, 0) / (d.length || 1);
+    const se = d.length > 1 ? Math.sqrt(d.reduce((a, b) => a + (b - mean) ** 2, 0) / (d.length - 1) / d.length) : NaN;
+    const ids = [...new Set(off.flatMap((r) => Object.keys(r.goals)))];
+    const goals = ids.map((g) => `${g} ${off.filter((r) => r.goals[g]).length} → ${on.filter((r) => r.goals[g]).length}`).join(' · ') || '—';
+    const won = sc.judge ? `${off.filter((r) => r.won).length} → ${on.filter((r) => r.won).length}` : '—';
+    lines.push(`| ${sc.name} | ${pairs.length} | ${goals} | ${won} | ${Math.round(mean) >= 0 ? '+' : '−'}$${Math.abs(Math.round(mean)).toLocaleString('en-US')} ± ${Number.isFinite(se) ? Math.round(se).toLocaleString('en-US') : '—'} | ${d.filter((x) => x < 0).length} of ${d.length} |`);
+  }
   return lines.join('\n') + '\n';
 }

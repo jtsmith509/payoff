@@ -93,6 +93,8 @@ export interface StartOptions {
   readonly townMemory?: boolean;
   /** The style rules for the ring (D182 release 3), with the style rules on a new game, and carried from the save like them. */
   readonly styleFit?: boolean;
+  /** The settled rules (D187): the sandbox only for now; the authored scenarios' goals were measured without them. */
+  readonly settledMemory?: boolean;
 }
 
 /** The identity a run is set up with on this build. */
@@ -229,7 +231,7 @@ export const SANDBOX: ScenarioDef = {
     const picks = d ? [...d.picks] : officeDraft(pool, 'booker');
     // A new run opens with a vacant championship (D138); a rebuild follows its own record.
     const title = d ? d.title === true : true;
-    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
+    const drafted = createDraftWorld(pool, picks, c, { title, ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.settledMemory ? { settledMemory: true } : {}), ...(opts?.presence ? { presence: true } : {}) });
     const world = opts?.tvOffers ? withTvMarket(drafted) : drafted;
     return {
       world, scenario: { id: SANDBOX.id, seed, startWeek: 1, endWeek: SANDBOX_HORIZON, startCash: world.promotion!.cash },

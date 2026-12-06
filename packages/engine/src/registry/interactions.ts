@@ -72,6 +72,7 @@ export const VARIABLES = {
   'p.programWeeks': v('Weeks of the program', 'pair', 'public'),
   'p.recent': v('Their last meetings', 'pair', 'public'),
   'p.townBeats': v('What each town saw them do last', 'pair', 'public'),
+  'p.settled': v('What their last blowoff settled', 'pair', 'public'),
   'p.premise': v('Feud premise', 'pair', 'public'),
   'p.storyAngle': v('Story angle', 'pair', 'public'),
   // A town.
@@ -145,7 +146,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'fit' | 'presence' | 'tv' | 'economy' | 'title';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -264,6 +265,9 @@ export const LINKS: readonly Link[] = [
   { id: 'module:premiseFactor', rules: 'premise', what: 'a week on the premise\'s route builds more heat, one off it less (D178)', reads: ['p.premise', 'b.winner', 'b.finish', 'b.segment'], writes: ['p.exponent'] },
   { id: 'module:PREMISE_PAYOFF', rules: 'premise', what: 'the payoff the crowd wants gives the winner more Star Power (D178)', reads: ['p.premise', 'b.winner', 'b.blowoff'], writes: ['w.starPower'] },
   { id: 'module:speakerMult', what: 'the speaker\'s Talk scales an interview\'s heat (D164)', reads: ['w.storytelling', 'b.speaker', 'b.segment'], writes: ['p.exponent'] },
+  { id: 'module:settlementOf', rules: 'settled', what: 'a clean blowoff settles the pair; a disputed one settles nothing (D187)', reads: ['b.blowoff', 'b.finish', 'b.winner', 'b.titleMatch'], writes: ['p.settled'] },
+  { id: 'module:settledCost', rules: 'settled', what: 'a settled rematch draws less while it lasts, unless a turn or a new champion reopens it (D187)', reads: ['p.settled', 'w.alignment', 'b.pairing'], writes: ['n.appeal'] },
+  { id: 'module:settledValue', booker: true, rules: 'settled', what: 'the booker values a settled pair less as the crowd does (D187)', reads: ['p.settled', 'w.alignment'], writes: ['b.pairing', 'b.position', 'b.titleMatch'] },
   { id: 'module:townWeek', rules: 'town', what: 'each town keeps the pair\'s last beat in a featured bout (D182)', reads: ['b.winner', 'b.finish', 'b.blowoff', 'b.segment', 'b.position'], writes: ['p.townBeats'] },
   { id: 'module:ringStyleOf', rules: 'fit', what: 'a wrestler\'s ring style, from his body and traits (D161)', reads: ['w.athleticism', 'w.constitution', 'w.creativity', 'w.workEthic', 'w.weight'], writes: ['w.ringStyle'] },
   { id: 'module:RETIREMENT_THRESHOLD', what: 'a wrestler worn below the threshold retires (O11)', reads: ['w.longevity'], writes: ['o.roster'] },

@@ -30,7 +30,8 @@ export function cardAppeals(ctx: CardInputs): number[] {
     const face = wi.alignment === 'face' ? wi : wj, heel = wi.alignment === 'heel' ? wi : wj;
     // A stipulation (faded by how recently it ran) and a wrestler's return from being away lift the match's draw (D150).
     // Television (D166): his recognition in this town, and the pairing's recent episodes.
-    const lift = stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId) : 1);
+    // A settled rematch (D187): the crowd has seen how it ends, until something reopens it.
+    const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId) : 1);
     return lift * matchAppeal({
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,

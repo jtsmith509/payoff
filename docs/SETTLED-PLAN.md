@@ -1,6 +1,6 @@
 # A payoff settles something (plan, D187)
 
-**Status (2026-12-06): step 1 built behind the settled rules, off in every game (I260); measured with `sim settled`. Step 2 waits on the designer: the crowd's side (below).**
+**Status (2026-12-06): step 1 built (I260); step 2, the crowd's side, built and on in new sandbox runs (D188, I261, engine 0.46.0). The authored scenarios stay off until their goals are measured with it. Step 3 (the booker's lines, the Courier's headline) next.**
 
 **The finding (D185, a year from scratch on 0.45.0).** By autumn the booking keeps restarting. One pair held all five reigns of 1952; a pair blown off in February and August still headlined December as "finally catches". Any one return is fine. Together they make a settled story mean nothing.
 
@@ -44,16 +44,47 @@ No arm folds a promotion (median cash today $141,776).
 
 **What it shows.** The rule does what the playtest asked: at 0.5, three blowoffs in four stop coming back within half a year, and the belt goes around (4.7 champions, and no pair owns the title bouts). But every arm costs money, in nearly every seed. The crowd doesn't remember a settled story either: a rematch of the year's best pair draws as well as ever, so a booker who avoids it leaves money in the box office, and a player who ignores him and books the rematch earns more. As built, the rule makes Stan book worse.
 
-## Step 2: the crowd remembers (designer's decision)
+## Step 2: the crowd remembers (built, D188, I261)
 
-The choices:
+The designer chose the crowd's side. Under the settled rules a settled rematch's appeal loses the same fading share (SETTLED_COST 0.5 the week after, to nothing over 26 weeks), on every card, the owner's as well as the booker's, until a turn or a new champion reopens it. The booker's forecast of the bout's draw reads the same share, and so does his value of the pair. `sim settled` now compares the crowd alone (the booker books as if it didn't remember) with the crowd and the booker, so the booker's memory is judged by the money it makes.
 
-1. **The crowd's side (recommended).** A settled rematch draws less until something reopens it: the crowd has seen how it ends. Then avoiding it pays, Stan's cost is a forecast of real money, and the player who rebooks it pays for it. Cost: a change to the economy and its calibration (the draw, the forecast the page shows, `sim calibrate`), so its own measurement first, and a version bump.
-2. **The booker's side alone, light.** 0.1 over 26: returns 73% → 61%, holders' share 0.87 → 0.74, about $6,000 a year. A small change in what the playtest saw.
-3. **Leave it off** until the payoff spread (backlog 59 item 2) lands, and measure the two together.
+| Arm | Returns within 26 weeks | Champions | Two commonest holders' share | Commonest pair's share of title bouts | Cash vs today | Crowd and booker vs crowd alone |
+|---|---:|---:|---:|---:|---:|---:|
+| today | 73% | 2.8 | 0.87 | 0.81 | — | — |
+| crowd 0.1 | 73% | 2.8 | 0.87 | 0.76 | −$8,124 ± 981 | |
+| crowd and booker 0.1 | 59% | 3.3 | 0.74 | 0.60 | −$11,215 ± 1,476 | −$3,092 ± 1,540 (better in 11 of 25) |
+| crowd 0.2 | 74% | 2.8 | 0.87 | 0.78 | −$16,547 ± 1,389 | |
+| crowd and booker 0.2 | 39% | 4.2 | 0.61 | 0.39 | −$23,858 ± 2,673 | −$7,311 ± 2,357 (6 of 25) |
+| crowd 0.3 | 74% | 2.8 | 0.85 | 0.78 | −$26,496 ± 1,867 | |
+| crowd and booker 0.3 | 25% | 4.4 | 0.61 | 0.36 | −$25,550 ± 2,868 | +$945 ± 2,447 (14 of 25) |
+| crowd 0.4 | 74% | 2.9 | 0.84 | 0.75 | −$36,740 ± 2,451 | |
+| crowd and booker 0.4 | 16% | 4.7 | 0.57 | 0.28 | −$26,467 ± 2,876 | +$10,273 ± 2,782 (20 of 25) |
+| crowd 0.5 | 72% | 2.9 | 0.84 | 0.74 | −$49,279 ± 2,676 | |
+| **crowd and booker 0.5 (built)** | **14%** | **4.8** | **0.55** | **0.27** | **−$26,285 ± 2,848** | **+$22,994 ± 2,303 (25 of 25)** |
+| crowd 0.6 | 73% | 3.0 | 0.83 | 0.75 | −$62,925 ± 2,937 | |
+| crowd and booker 0.6 | 14% | 4.7 | 0.55 | 0.27 | −$26,151 ± 2,575 | +$36,774 ± 2,614 (25 of 25) |
+
+(0.4 and 0.6 from a second run on the same seeds.)
+
+**What it shows.**
+- Below about 0.3 a discounted rematch still out-draws the next pairing, so the booker's memory costs money: the crowd's share has to be big enough that avoiding the rematch pays. At 0.5 it pays in every seed.
+- With the booker remembering, a year's cash lands about $26,000 below today's (−19% of the median) whatever the share from 0.3 up: that's what variety costs over one year, the year's best pair kept apart. The share decides what a player loses by booking the rematch anyway: at 0.5 a booker who ignores it gives up another $23,000.
+- No arm folds a promotion. The playtest's Normal year doubled its cash, so the economy has room; D185's balance item (several starts before tuning) still stands.
+
+**The authored scenarios** (25 seeds each, played by the AI to their end with every rule a new game starts them with, without and with the settled rules):
+
+| Scenario | Goals met without → with | Won without → with | Cash with − without |
+|---|---|---:|---:|
+| Road to December | 4★ blowoff 14 → 7 · house 24 → 22 · cash 23 → 23 | 13 → 5 | −$3,764 ± 810 |
+| The First Champion | (the AI never commissions a belt) | — | −$4,709 ± 640 |
+| Wrestling on Channel 6 | renewed 17 → 5 · cash 20 → 15 · house 15 → 8 | 11 → 1 | −$20,862 ± 2,309 |
+| The Vacant Belt | crowned 25 → 25 · gate 0 → 0 · 500 Star Power 12 → 10 | 0 → 0 | −$717 ± 134 |
+
+Their goals were set by harnesses run without the rule, and Road's December blowoff and Channel 6's renewal both lean on the territory's best pair. So the scenarios start without the settled rules for now; each gets them when its goals are measured again with them (backlog 59).
 
 ## Step 3: the page (after step 2)
 
 - The booker's line when he passes over a settled pair ("They settled it in February. Nothing's changed.") and when he brings one back for a reason ("Radford took the belt from someone else since: that's a new story").
 - The Courier's headline for a reopened pair names the development (the title, the turn), not "finally catches".
-- New games turn the rules on with the others (`createDraftWorld`'s `settledMemory`, each scenario's start, the page's STYLE_ON).
+- Built with step 2: the bout editor's line on a settled pair (who won it clean and when, what the crowd holds back, what reopens it), and Book a Feud's limit for it.
+- The authored scenarios, each once its goals are measured with the rules.
