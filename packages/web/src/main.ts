@@ -9229,16 +9229,19 @@ function issueCards(g: NonNullable<typeof game>, result: TickResult, rep: WeekRe
       if (nc) cards = [...cards, nc];
     }
   }
-  // A master's card (D196 step 4): a man who ended a feud with his signature move, since his last card, gets the next
-  // printing billed with it, once a move. Once the series is running, so the opening six show the men before.
+  // A master's card (D196 step 4): a man who ended a feud with his signature move on the owner's call (the feature
+  // bout's Win with it) gets the next printing billed with it, once a move: that Saturday's, or the next one's when he
+  // already has a card that night (a new champion's). Once the series is running, so the opening six show the men before. The booker's routine finishes earn no card: a veteran's known
+  // finish wins his blowoffs every spring, and the card marks the payoff the owner set up.
   if (cards.length && result.world.moves) {
     const reports = [...g.reports, rep];
+    const called = (wk: number, matchId: string | undefined, id: string) => !!matchId
+      && ((c) => [c?.loop, c?.big].some((k) => k?.matches.some((m) => m.id === matchId && m.moves?.[id] === 'try')))(g.log?.find((e) => e.week === wk)?.answers.cards);
     for (const id of result.world.promotion?.roster ?? []) {
       const mv = result.world.wrestlers[id]?.move;
       if (!mv || guest(id) || cards.some((c) => c.id === id && c.move === mv.id)) continue;
-      const since = Math.max(-1, ...cards.filter((c) => c.id === id).map((c) => c.week));
-      const won = reports.filter((x) => x.week > since && x.week >= mv.since).flatMap((x) => x.nights.flatMap((n) => n.matches))
-        .filter((m) => m.blowoff && m.fall === mv.id && winnerIdOf(m) === id).at(-1);
+      const won = reports.filter((x) => x.week >= mv.since).flatMap((x) => x.nights.flatMap((n) => n.matches)
+        .filter((m) => m.blowoff && m.fall === mv.id && winnerIdOf(m) === id && called(x.week, m.id, id))).at(-1);
       const s = won ? cardSubject(id) : null;
       const mc = s && won ? masterCard(cards, night, s, mv.id, masterLine(mv.id), masterPitch(mv.id, won.winner === won.a ? won.b : won.a)) : null;
       if (mc) cards = [...cards, mc];
@@ -9271,8 +9274,9 @@ const cardsLink = (c: PictureCard, bid: string, text: string): HTMLElement =>
 /** The Show File's picture cards (D194): the week's issue, each front with its back on request. */
 function cardsSheet(week: number): HTMLElement {
   const list = cardsOfWeek(week);
-  const champ = list.find((c) => c.kind === 'champion'), guest = list.find((c) => c.kind === 'guest');
-  const specials = [champ ? `a champion's card for ${champ.name}` : null, guest ? `a guest card for ${guest.name}` : null].filter((x): x is string => !!x);
+  const champ = list.find((c) => c.kind === 'champion'), guest = list.find((c) => c.kind === 'guest'), masters = list.filter((c) => c.move);
+  const specials = [champ ? `a champion's card for ${champ.name}` : null, guest ? `a guest card for ${guest.name}` : null,
+    ...masters.map((c) => `${c.name} as the ${c.line}`)].filter((x): x is string => !!x);
   const special = specials.length ? listNames(specials) : null;
   return h('div', { class: 'pc-sheet', id: 'sf-cards' },
     h('p', { class: 'note pc-lede' }, special && list.length === 1 ? `Handed out at the door: ${special}.`
@@ -9641,7 +9645,8 @@ function clipping(r: WeekReport, night: Night): HTMLElement {
     ((x) => (x ? h('p', { class: 'sf-clip-kick', id: 'sf-clip-visitor' }, x) : null))(visitorCourier(r.week, night.town, night.attendance)),
     ids?.[0] && ids[1] ? raw(courierPhotoSvg([{ id: ids[0], ...portraitOpts(ids[0]) }, { id: ids[1], ...portraitOpts(ids[1]) }], `Photograph: ${f!.m.a} and ${f!.m.b}`), 'sf-clip-pic') : null,
     h('figcaption', {}, weekHeadline(r, forecastMisses(r))),
-    ((m) => { const w = m ? winnerIdOf(m) : null; return m?.fall && w ? h('p', { class: 'sf-clip-fall', id: 'sf-clip-fall' }, fallLine(m.winner!, m.fall, m.minutes, pro(w))) : null; })(f?.m));
+    // How he won (D196): the main event's deciding fall first, then the photographed bout's when it stole the show.
+    ...[...new Set([night.matches.at(-1), f?.m])].flatMap((m, k) => { const w = m ? winnerIdOf(m) : null; return m?.fall && w ? [h('p', { class: 'sf-clip-fall', id: `sf-clip-fall-${k}` }, fallLine(m.winner!, m.fall, m.minutes, pro(w)))] : []; }));
 }
 /**
  * A big night's Show File (I202): its bill as a wall poster or a handbill, from the same booking; after the night, any
