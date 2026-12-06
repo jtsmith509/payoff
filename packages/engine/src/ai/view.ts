@@ -9,6 +9,7 @@ import type { Cents } from '../core/money';
 import type { CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
 import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
+import { settledCost } from '../rel/settled';
 
 /**
  * AI views (brief §3.9): what each AI may see. Its own estimates (spec §1.6),
@@ -80,6 +81,11 @@ export interface BookerPair {
   readonly storyAngle?: true;
   /** The pair's last meetings, oldest first (D165): public results. Absent: none on record. */
   readonly recent?: readonly Meeting[];
+  /**
+   * Under the settled rules (D187): the share of the pair's value the booker takes off this week because a recent blowoff
+   * settled it (0 < cost < 1). Absent: nothing settled, it has run its course, or it was reopened.
+   */
+  readonly settledCost?: number;
 }
 
 /** What the booker may see when building the week's cards. */
@@ -101,6 +107,8 @@ export interface BookerView {
   readonly premises?: true;
   /** The town rules (D182 release 2): each town remembers a pair's last beat, so the planner avoids repeating it. */
   readonly townMemory?: true;
+  /** The settled rules (D187): a recent clean blowoff costs the pair's rematch some of its value (`BookerPair.settledCost`). */
+  readonly settledMemory?: true;
   /** The style rules for the ring (D182 release 3): each roster entry carries its ring style. */
   readonly styleFit?: true;
   /** The promotion's championship, when it has one (D138): its ID, who holds it (null: vacant), and who may compete for it. */
@@ -216,10 +224,17 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const rec = idx.get(estimateKey(bookerId, `${r.a}&${r.b}`, 'heatBase'));
     if (!rec) continue;
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
-    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}) });
+    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)) });
   }
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}) };
+  return { calendar: cal, roster, pairs, booker: g, ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}) };
+}
+
+/** The pair's settled cost in `week` under the settled rules (D187), as a BookerPair field: empty when there is none. */
+function settledOf(world: World, r: Relationship, week: number): { settledCost?: number } {
+  if (!world.settledMemory) return {};
+  const cost = settledCost(r.settled, week, world.settledMemory, [r.a, r.b], (id) => world.wrestlers[id]?.turnedWeek, world.promotion?.title?.holder ?? null);
+  return cost > 0 ? { settledCost: cost } : {};
 }
 
 /** The booking philosophy the booker follows in `world` (D158): only under the style rules, and never Balanced. */
