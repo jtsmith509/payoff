@@ -34,7 +34,7 @@ import type { Cents } from '../core/money';
 import type { Card, FinishType, MatchOutcome } from '../model/types';
 import type { FrozenWeek } from './hooks';
 import { pairKey } from '../rel/relationships';
-import { calendarWeek } from './calendar';
+import { calendarWeek, type AddedSaturday } from './calendar';
 
 /** The station's terms and footprint (reusable: the scenario's dates are its own). */
 export interface Station {
@@ -296,9 +296,9 @@ export function likelyHeadliners(pairs: ReadonlyMap<string, HeadlinerPair>): Arr
  * the next big show while this week's episode still reaches its gate (the two weeks of AFTERGLOW before it, in a town
  * the station reaches). Empty during the pilot, when the station's audience comes first.
  */
-export function protectedOnAir(tv: Television, week: number, bigTownId: string | undefined, pairs: ReadonlyMap<string, HeadlinerPair>): Array<readonly [string, string]> {
+export function protectedOnAir(tv: Television, week: number, bigTownId: string | undefined, pairs: ReadonlyMap<string, HeadlinerPair>, saturdays?: readonly AddedSaturday[]): Array<readonly [string, string]> {
   if (tv.status !== 'renewed' || reachOf(tv.station.reach, bigTownId) <= 0) return [];
-  const reaches = AFTERGLOW.some((_, k) => calendarWeek(week + k + 1).isBigShowWeek);
+  const reaches = AFTERGLOW.some((_, k) => calendarWeek(week + k + 1, saturdays).isBigShowWeek);
   return reaches ? likelyHeadliners(pairs) : [];
 }
 

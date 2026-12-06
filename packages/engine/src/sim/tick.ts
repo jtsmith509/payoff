@@ -28,7 +28,7 @@ import { agePhysicalityWeek, alignmentDriver, devDrivers, DEV_SIGMA } from '../d
 import { dynamicUpdate } from '../core/dynamic-update';
 import { ageAt, characterId } from '../gen/character';
 import type { World } from '../model/world';
-import { calendarWeek, weekNights, type CalendarWeek, type NightPlan } from './calendar';
+import { calendarOf, weekNights, type CalendarWeek, type NightPlan } from './calendar';
 import { cardMinutes, cardShapeProblems, checkCard, divisionProblems, legalPairCount, positionLabel, showMinutes, positionWeight, refusalStakes, significantMatches, substitutionTiers, type PositionLabel, type SubCandidate } from './card';
 import type { EventType, LedgerAccount, LedgerEntry, SimEvent } from './events';
 import type { FrozenWeek, SimHooks } from './hooks';
@@ -174,7 +174,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const mixed = world.divisions !== undefined;
   if (!isValidPrice(promo0.ticketPrice, c)) throw new Error(`tick: illegal ticket price ${promo0.ticketPrice}¢`);
 
-  const cal = calendarWeek(world.week + 1);
+  const cal = calendarOf(world, world.week + 1);
   /** Every person in the world; arrivals this week are added (spec §9). Copied only when it changes (it can be large). */
   let characters = world.characters as Record<string, Character>;
   let charactersCopied = false;
@@ -755,6 +755,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
+    ...(world.saturdays ? { saturdays: world.saturdays } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
@@ -896,7 +897,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let broadcast: { pick: BroadcastPick; pickedBy: 'owner' | 'booker' } | null = null;
   if (tv0 && onAir(tv0, cal.week)) {
     // Once renewed, the booker keeps the next big show's likely headliners off a result on the air (I234).
-    const protect = protectedOnAir(tv0, cal.week, world.towns[0]?.id, pairs);
+    const protect = protectedOnAir(tv0, cal.week, world.towns[0]?.id, pairs, world.saturdays);
     const chosen = hooks.chooseBroadcast?.({ constants: c, calendar: cal, card: cards.loop, frozen, tv: tv0, protect }) ?? null;
     if (chosen) {
       const problems = broadcastProblems(chosen, cards.loop);

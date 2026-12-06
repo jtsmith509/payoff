@@ -29,7 +29,18 @@ export interface CalendarWeek {
   readonly weekOfMonth: number;
   readonly isBigShowWeek: boolean;
   readonly isTentpole: boolean;
+  /** A scheduled Saturday (D192): the town it's in, by index, when it isn't Town A. Absent on the monthly calendar. */
+  readonly bigTownIndex?: number;
+  /** The week's Saturday was added by a scenario (D192), not the monthly calendar. */
+  readonly added?: true;
 }
+
+/**
+ * A Saturday a scenario adds to the calendar (D192): a big card in a named town that week, replacing that town's loop
+ * night as the monthly show replaces Monday's in Town A. On a monthly big-show week it is that month's show, moved to
+ * its town. Never on the tentpole's week.
+ */
+export interface AddedSaturday { readonly week: number; /** Index into the loop's towns: 0 = Town A … 4 = Town E. */ readonly townIndex: number }
 
 /** One show night: which town, which card. */
 export interface NightPlan {
@@ -40,7 +51,21 @@ export interface NightPlan {
   readonly cardKind: CardKind;
 }
 
-export function calendarWeek(week: number): CalendarWeek {
+/** A week on a world's calendar (D192): the monthly calendar with its scenario's added Saturdays. */
+export const calendarOf = (world: { readonly saturdays?: readonly AddedSaturday[] }, week: number): CalendarWeek => calendarWeek(week, world.saturdays);
+
+/**
+ * A week on the calendar: the monthly calendar, with any Saturday a scenario added (D192). Without added Saturdays it
+ * reads exactly as it always has.
+ */
+export function calendarWeek(week: number, saturdays?: readonly AddedSaturday[]): CalendarWeek {
+  const cal = monthlyWeek(week);
+  const added = saturdays?.find((x) => x.week === week);
+  if (!added || cal.isTentpole) return cal;
+  return Object.freeze({ ...cal, isBigShowWeek: true, ...(added.townIndex > 0 ? { bigTownIndex: added.townIndex } : {}), ...(cal.isBigShowWeek ? {} : { added: true as const }) });
+}
+
+function monthlyWeek(week: number): CalendarWeek {
   if (!Number.isSafeInteger(week) || week < 1) throw new Error(`calendarWeek: week must be an integer ≥ 1, got ${week}`);
   const weekOfYear = ((week - 1) % WEEKS_PER_YEAR) + 1;
   const year = Math.floor((week - 1) / WEEKS_PER_YEAR) + 1;
@@ -71,11 +96,13 @@ export function calendarWeek(week: number): CalendarWeek {
  */
 export function weekNights(cal: CalendarWeek): NightPlan[] {
   const nights: NightPlan[] = [];
+  // The Saturday's town gives up its loop night (D192): Town A on the monthly calendar.
+  const sat = cal.bigTownIndex ?? 0;
   LOOP_DAYS.forEach((day, townIndex) => {
-    if (cal.isBigShowWeek && townIndex === 0) return;
+    if (cal.isBigShowWeek && townIndex === sat) return;
     nights.push({ day, townIndex, card: 'loop', cardKind: 'loop' });
   });
-  if (cal.isBigShowWeek) nights.push({ day: 'Sat', townIndex: 0, card: 'big', cardKind: cal.isTentpole ? 'tentpole' : 'big' });
+  if (cal.isBigShowWeek) nights.push({ day: 'Sat', townIndex: sat, card: 'big', cardKind: cal.isTentpole ? 'tentpole' : 'big' });
   return nights;
 }
 

@@ -11,6 +11,7 @@ import type { TownRules } from '../rel/towns';
 import type { SettledRules } from '../rel/settled';
 import type { StyleFitRules } from '../match/fit';
 import type { PresenceRules } from '../sim/presence';
+import type { AddedSaturday } from '../sim/calendar';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -122,6 +123,11 @@ export interface World {
    * world's hashes; version 1 lets a few pairs of ring styles lift one phase of their match.
    */
   readonly styleFit?: StyleFitRules;
+  /**
+   * Saturdays a scenario added to the calendar (D192), oldest first: each a big card in its town that week. Absent: the
+   * monthly calendar only.
+   */
+  readonly saturdays?: readonly AddedSaturday[];
 }
 
 /** A world's economy version (D156). */
