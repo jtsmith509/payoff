@@ -1750,6 +1750,9 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .form-row > button, #talent-row #open-talent { justify-self: stretch; justify-content: center; }
 .form-value { display: block; min-width: 0; padding: 0 10px; line-height: 34px; border: 1px dashed var(--line-2); border-radius: 4px; background: var(--sunken); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .form-row > .help { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.4; }
+/* The price's note carries the numbers the price is set by (the target, the road's last visits, the hall's break-even
+   house): it shows in full, and its row grows to fit (I287). */
+.form-row > #price-now { display: block; -webkit-line-clamp: none; overflow: visible; }
 #talent-row #talent-summary { color: var(--ink-2); }
 @media (max-width: 640px) {
   .form-row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
