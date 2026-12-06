@@ -917,6 +917,35 @@ button.crest:focus-visible { outline: 2px solid var(--focus); outline-offset: 2p
 /* ---- the Records (D162 part 2) ---- */
 .rec-tabs { display: flex; gap: 4px; }
 .rec-boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px 24px; }
+.pc-card { display: block; line-height: 0; }
+.pc-card svg { display: block; width: 128px; height: 176px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
+.pc-small svg { width: 96px; height: 132px; }
+.pc-thumb svg { width: 40px; height: 55px; filter: none; }
+.pc-name { font-family: var(--serif); font-weight: 700; letter-spacing: .02em; }
+.pc-line { font-family: var(--sans, system-ui); font-size: 7px; font-weight: 700; letter-spacing: .12em; }
+.pc-title { font-size: 6px; letter-spacing: .06em; font-weight: 600; }
+.pc-no { font-family: var(--serif); font-size: 10px; font-weight: 700; }
+.pc-sheet { display: grid; gap: 10px; }
+.pc-lede { margin: 0; }
+.pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 10px; justify-items: center; }
+.pc-item { display: grid; justify-items: center; gap: 4px; }
+.pc-turn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }
+.pc-turn:focus-visible { outline: 3px solid var(--focus, #2a6fdb); outline-offset: 3px; }
+.pc-cap { font-size: 12px; display: grid; justify-items: center; text-align: center; }
+.pc-back { box-sizing: border-box; width: 128px; height: 176px; padding: 7px 7px 5px; border-radius: 5px; background: #efe6d2; color: #1e1d1b; border: 1px solid var(--pc-ink); display: flex; flex-direction: column; gap: 3px; text-align: left; line-height: 1.25; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.pc-back > span { display: block; flex: none; }
+.pc-back > .pc-b-pitch { flex: 1 1 auto; }
+.pc-b-mast { font-size: 7px; letter-spacing: .08em; text-transform: uppercase; color: var(--pc-ink); border-bottom: 1px solid var(--pc-ink); padding-bottom: 2px; font-weight: 700; }
+.pc-b-name { font-family: var(--serif); font-size: 12px; font-weight: 700; color: var(--pc-ink); }
+.pc-b-line, .pc-b-bill { font-size: 8px; }
+.pc-b-line { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.pc-b-pitch { font-family: var(--serif); font-size: 8px; font-style: italic; flex: 1; min-height: 0; overflow: hidden; }
+.pc-b-issue, .pc-b-sponsor { font-size: 7px; }
+.pc-b-sponsor { border-top: 1px dotted var(--pc-ink); padding-top: 2px; color: var(--pc-ink); }
+.pc-prints { display: flex; flex-wrap: wrap; gap: 12px; }
+.pc-print { display: grid; justify-items: center; gap: 4px; max-width: 120px; }
+.pc-check { grid-column: 1 / -1; }
+.pc-checklist .rec-row { align-items: center; }
 .rec-board { display: grid; align-content: start; gap: 4px; min-width: 0; }
 .rec-h { margin: 0; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; }
 .rec-board > .rec-what { margin: 0 0 4px; font-size: 12px; }

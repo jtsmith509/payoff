@@ -5,6 +5,7 @@
  */
 import { yearName } from './civil';
 import { validShowBill, type ShowBill } from './bill';
+import { validCard, type PictureCard } from './cards';
 import { validPlans, validScripts, type FeudScript, type Plan } from './plans';
 import { validDesk, type PremiseDesk } from './premise';
 import { validPayBook, type PayBook } from './paper';
@@ -56,6 +57,8 @@ export interface Save { v: 2; engine: string; /** Fixed for the run; absent on o
   run?: RunRecord;
   /** Each big night's bill as it was advertised (I202), kept as its week commits, oldest first. */
   bills?: ShowBill[];
+  /** The picture cards issued so far (D194), by number: each kept exactly as it was printed. */
+  cards?: PictureCard[];
   /** The scenes already revealed (D167), by event key (`inside:47`): a reload shows them as stills. The latest few only. */
   revealed?: string[];
   /** The week turns shown (D167 slice 2), the latest twelve: the program's rotation reads it. */
@@ -271,6 +274,7 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
       ...(validStarBook(raw.stars) ? { stars: raw.stars } : {}),
       ...(validRunRecord(raw.run) ? { run: raw.run } : {}),
       ...(Array.isArray(raw.bills) && raw.bills.some(validShowBill) ? { bills: (raw.bills as unknown[]).filter(validShowBill) } : {}),
+      ...(Array.isArray(raw.cards) && raw.cards.some(validCard) ? { cards: (raw.cards as unknown[]).filter(validCard) } : {}),
       ...(isArr(raw.revealed) && raw.revealed.every(isStr) && raw.revealed.length ? { revealed: (raw.revealed as string[]).slice(-24) } : {}),
       ...(isArr(raw.turns) && raw.turns.some(validTurn) ? { turns: (raw.turns as unknown[]).filter(validTurn).slice(-12) } : {}),
       ...(dropped.answers || dropped.draft || dropped.build || dropped.edit ? { dropped } : {}),
