@@ -106,7 +106,9 @@ let texN = 0;
 export function cardFrontSvg(c: PictureCard, portrait: string, label: string): string {
   const ink = seriesInk(c.series), id = `pc${++texN}`;
   const name = c.name.toUpperCase();
-  const size = name.length > 20 ? 9.5 : name.length > 15 ? 11 : 13;
+  // The name fits the card's width: about .66em a capital in the bold serif, never wider than 112.
+  const size = Math.max(7, Math.min(13, Math.floor((112 / (name.length * 0.66)) * 2) / 2));
+  const fit = name.length * 0.66 * size > 112 ? ' textLength="112" lengthAdjust="spacingAndGlyphs"' : '';
   let s = `<svg class="pc-front" viewBox="0 0 128 176" role="img" aria-label="${esc(label)}">`;
   s += `<defs><pattern id="${id}" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".55" fill="${CARD_CREAM}"/></pattern></defs>`;
   s += `<rect width="128" height="176" rx="5" fill="${CARD_CREAM}"/>`;
@@ -120,7 +122,7 @@ export function cardFrontSvg(c: PictureCard, portrait: string, label: string): s
   }
   // the number, in a white circle on the portrait's corner
   s += `<circle cx="113" cy="15" r="9" fill="${CARD_CREAM}" stroke="${ink}" stroke-width="1.2"/><text x="113" y="18.6" text-anchor="middle" class="pc-no" fill="${ink}">${c.no}</text>`;
-  s += `<text x="64" y="${c.kind === 'champion' ? 141 : 143}" text-anchor="middle" class="pc-name" font-size="${size}" fill="${ink}">${esc(name)}</text>`;
+  s += `<text x="64" y="${c.kind === 'champion' ? 141 : 143}" text-anchor="middle" class="pc-name" font-size="${size}"${fit} fill="${ink}">${esc(name)}</text>`;
   s += `<text x="64" y="${c.kind === 'champion' ? 155 : 158}" text-anchor="middle" class="pc-line" fill="${ink}">${esc(c.kind === 'champion' ? 'CHAMPION' : c.line.toUpperCase())}</text>`;
   if (c.kind === 'champion') s += `<text x="64" y="166" text-anchor="middle" class="pc-line pc-title" fill="${ink}">${esc(c.line)}</text>`;
   s += `<rect x="2.5" y="2.5" width="123" height="171" rx="4" fill="none" stroke="${ink}" stroke-width=".8" opacity=".5"/>`;

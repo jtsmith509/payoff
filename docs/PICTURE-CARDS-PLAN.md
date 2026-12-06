@@ -1,6 +1,6 @@
 # Picture cards: who the promotion was selling (plan, D194)
 
-**Status (2026-12-06): planned; the first pass is next.** The designer proposed the cards as one of Payoff's signature pieces of paper. This plan checks the proposal against the game and sets the first pass.
+**Status (2026-12-06): first pass built (I265): the opening series and the champion's card, in the Show File, the wrestler's file and the Books' checklist.** The designer proposed the cards as one of Payoff's signature pieces of paper. This plan checks the proposal against the game and sets the first pass.
 
 **The idea.** Programs remember the night. Picture cards remember who the promotion was selling at the time. The fun is finding an April card billed "Captain Cliff Calder · Young Contender" beside the champion's card you earned for him a month later.
 

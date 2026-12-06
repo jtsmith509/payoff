@@ -430,7 +430,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
 
 ## 63. Picture cards (raised 2026-12-06, D194)
-- **First pass:** the opening series of six and the champion's card; the Show File's Picture card, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).
+- **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).
 - **Later:** the Classic's two-shot of the marquee rivals, a new portrait after a change of billing, and the visiting star's guest card (Three Saturdays, D192).
 
 ## 62. Three Saturdays: a national star's three dates (raised 2026-12-06, D192)

@@ -8939,7 +8939,6 @@ const cardLabel = (c: PictureCard): string => `Picture card No. ${c.no}: ${c.nam
 /** A card's front, drawn from what was printed: the portrait as it was then, in its series' ink. */
 const cardFront = (c: PictureCard, cls = 'pc-card'): HTMLElement =>
   raw(cardFrontSvg(c, inkPortraitSvg(c.id, 112, c.portrait, seriesInk(c.series), CARD_CREAM), cardLabel(c)), cls);
-const issuedLine = (c: PictureCard): string => `Issued ${dayName(fromIsoDay(c.date))}, ${dateLong(fromIsoDay(c.date))}, at the ${c.venue}, ${c.town}`;
 /** A card's back, in the promotion's public voice: the billing, the pitch, the issue and the sponsor. */
 function cardBack(c: PictureCard): HTMLElement {
   const g = game!;
@@ -8949,7 +8948,7 @@ function cardBack(c: PictureCard): HTMLElement {
     h('span', { class: 'pc-b-line' }, c.kind === 'champion' ? `${c.line} Champion` : c.line),
     h('span', { class: 'pc-b-bill' }, `${c.from} · ${c.height} · ${c.weight}`),
     h('span', { class: 'pc-b-pitch' }, c.pitch.join(' ')),
-    h('span', { class: 'pc-b-issue' }, `${issuedLine(c)}. Series ${c.series}.`),
+    h('span', { class: 'pc-b-issue' }, `Issued ${dateLong(fromIsoDay(c.date))}, ${c.venue}. Series ${c.series}.`),
     h('span', { class: 'pc-b-sponsor' }, sponsorLine(g.world.identity.seed, c.town)));
 }
 let pcTurned: number | null = null;
