@@ -773,7 +773,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(saturdays ? { saturdays } : {}),
-    ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
+    ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]) && !w(id).attraction?.deal)), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
   // and logged [override O74]. Bouts are made within a division (D144): Σ ⌊n ÷ 2⌋, which for one division is n < 2 × MIN.
@@ -781,7 +781,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]), (id) => characters[id]?.division);
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division);
     // Premises for programs starting this week (D178).
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
     const wrong = premiseProblems(cards.premises, world.premises !== undefined, bouts, programOf);
@@ -879,7 +879,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     };
     for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
   }
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || titleEligible(title, characters[id]), (id) => characters[id]?.division);
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -1104,7 +1104,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }
       // A title bout counts only with both wrestlers eligible as they stand tonight (D144); a substitute from the
       // division keeps it, and a missing champion makes it non-title (resolveTitleMatch).
-      if (title && m.title && isTitleBout(m, title) && m.wrestlers.every((x) => titleEligible(title!, characters[x]))) {
+      if (title && m.title && isTitleBout(m, title) && m.wrestlers.every((x) => titleEligible(title!, characters[x]) && !w(x).attraction?.deal)) {
         const t = resolveTitleMatch(title, { wrestlers: m.wrestlers, winnerId: outcome.winnerId, finish: outcome.finish, starsRaw: outcome.starsRaw, week: cal.week, day: night.day, townId: town.id });
         title = t.title;
         const r = t.result;

@@ -15,7 +15,8 @@ import { drawName } from '../gen/names';
 import { billedName } from '../gen/ring';
 import { generateProspect } from '../sim/talent';
 import { byKey, employees, ensureRelationships } from '../rel/employment';
-import type { Attraction } from '../sim/attraction';
+import { attractionFee, type Attraction, type AttractionDeal, type ManagerBars } from '../sim/attraction';
+import type { AddedSaturday } from '../sim/calendar';
 import { channelSix, OFFER, openTelevision } from '../sim/tv';
 import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
 import { withPremises } from '../rel/premise';
@@ -70,6 +71,9 @@ export interface ScenarioState {
    */
   readonly draw?: string;
   readonly breakout?: string;
+  /** Three Saturdays (D192): the visiting star and the local champion at the takeover, by id (the prospect is `prospect`). */
+  readonly visitor?: string;
+  readonly champion?: string;
   readonly seed: number;
   readonly startWeek: number;
   readonly endWeek: number;
@@ -239,7 +243,7 @@ export function squareDeals(world: World, endWeek: number, star?: string): World
 }
 
 export interface GoalResult {
-  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed' | 'gate' | 'star';
+  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed' | 'gate' | 'star' | 'money' | 'town';
   readonly label: string;
   readonly met: boolean;
   readonly detail: string;
@@ -502,7 +506,7 @@ function beltVeteran(world: World, leaving: string | null): string | undefined {
  * moves. A babyface with the Look of a coming star (A−) and room to grow in the ring, a newcomer's short career, and the
  * Star Power of the roster's fourth best: noticed already, worth building, not yet the draw a champion has to be.
  */
-export function authorBeltProspect(world: World): { world: World; id: string } {
+export function authorBeltProspect(world: World, endWeek: number = VACANT_BELT.endWeek): { world: World; id: string } {
   const promo = world.promotion!;
   const r = new RngStream(seedIndexedStream(world.identity.seed, 'belt_prospect', 0));
   const id = characterId(world.nextCharacterSeq);
@@ -522,7 +526,7 @@ export function authorBeltProspect(world: World): { world: World; id: string } {
     starPower,
     careerMatches: VACANT_BELT.prospectMatches,
     lifetimeAppearances: VACANT_BELT.prospectMatches,
-    ...(world.economy ? { deal: dealFor(world.identity.seed, { id, starPower }, p.character, marketOf(world, payrollOf(world.economy)), world.week, VACANT_BELT.endWeek + 1, 1, payrollOf(world.economy)) } : {}),
+    ...(world.economy ? { deal: dealFor(world.identity.seed, { id, starPower }, p.character, marketOf(world, payrollOf(world.economy)), world.week, endWeek + 1, 1, payrollOf(world.economy)) } : {}),
   });
   const characters = Object.freeze({ ...world.characters, [id]: Object.freeze(p.character) });
   const wrestlers = Object.freeze({ ...world.wrestlers, [id]: w });
@@ -654,4 +658,173 @@ export function judgeVacantBelt(scenario: ScenarioState, world: World, lastWeekE
     { id: 'star', label: `A champion with Star Power ${x.starPower} or more`, met: !!holder && sp >= x.starPower, detail: holder ? `${name(holder)}: ${belowLine(sp, x.starPower, one, tenth)}` : 'no champion' },
   ];
   return { finished, won: finished && !folded && goals.every((g) => g.met), goals };
+}
+
+/**
+ * "Three Saturdays" (D192, docs/THREE-SATURDAYS-PLAN.md): a nationally known wrestler's tour has a gap, and his manager
+ * offers Harbor City three Saturdays in a row. The player takes over in early summer (week 23) with the territory's
+ * veteran champion and a face prospect, chooses where the three dates run (Harbor City unless moved; June's big show is
+ * the first of them, moved to its town), and runs one more Saturday after he leaves (week 28). His terms are a guarantee
+ * plus a share of each date's gate above a line, or the manager's one counteroffer.
+ *
+ * Judged once the final Saturday has run; each ending met is named, and the run is won if at least one is:
+ * - money: his three dates' net to the office after his cut is at least `money`;
+ * - a local star: the final Saturday's headliner has Star Power `star` or more before a house of `starHouse`;
+ * - a town: one of his dates was in Millbrook, and the final Saturday is in Millbrook before a house of `townHouse`.
+ */
+export const THREE_SATURDAYS = {
+  id: 'three-saturdays',
+  title: 'Three Saturdays',
+  startWeek: 23,
+  /** His three dates, in a row; June's big show (week 25) is the first. */
+  dates: [25, 26, 27] as readonly number[],
+  /** The Saturday after he leaves. */
+  endWeek: 28,
+  /** Millbrook, the second town: the town ending's. */
+  townIndex: 1,
+  /** The telegram's terms and the manager's counteroffer (provisional until `sim saturdays`, the plan's step 2). */
+  deal: { guarantee: cents(150_000), share: 0.25, over: cents(500_000) } as AttractionDeal,
+  counter: { guarantee: cents(75_000), share: 0.4, over: cents(500_000) } as AttractionDeal,
+  /** His lift to a show's appeal: a national name (the touring giant's is ATTRACTION_APPEAL, 0.125). */
+  appeal: 0.6,
+  /** What the manager reads before putting a local over, and his fee for it. */
+  manager: { house: 3_500, stars: 2.5, fee: cents(100_000) } as ManagerBars,
+  /** His Star Power over the roster's best, and his career. */
+  starPowerOverBest: 1.35,
+  careerMatches: 1_200,
+  /** The endings' bars (provisional until `sim saturdays`). */
+  money: cents(1_500_000),
+  star: 500,
+  starHouse: 3_200,
+  townHouse: 2_200,
+} as const;
+
+/**
+ * The visiting star (D192): a new man on his own keyed stream, so nothing else in the run moves. Star Power well above
+ * the roster's best; a heel or a face by the seed; Look A−; Ring and Talk good but not the best in the building (each
+ * the roster's third best), so the critic doesn't do the selling for him. His record carries the three dates, his lift,
+ * the telegram's terms, the counteroffer and what his manager reads.
+ */
+export function authorVisitor(world: World): { world: World; id: string } {
+  const x = THREE_SATURDAYS;
+  const promo = world.promotion!;
+  const r = new RngStream(seedIndexedStream(world.identity.seed, 'visitor', 0));
+  const id = characterId(world.nextCharacterSeq);
+  const names = new Set([...Object.values(world.characters).map((ch) => ch.name), ...world.pastProspects.map((pp) => pp.character.name)]);
+  const name = drawName(r, names);
+  const p = generateProspect({ id, name, source: 'other', week: world.week }, r);
+  const alignment = r.nextFloat() < 0.6 ? 'heel' as const : 'face' as const;
+  const billed = new Set([...Object.values(world.wrestlers).map((w) => w.ringName ?? w.name), ...world.pastProspects.map((pp) => pp.wrestler.ringName ?? pp.wrestler.name)]);
+  const ringName = billedName(r, world.identity.seed, name, alignment, billed).display;
+  const active = promo.roster.filter((w) => world.wrestlers[w]!.status === 'active').map((w) => world.wrestlers[w]!);
+  const third = (g: 'physicality' | 'storytelling') => [...active.map((w) => w.grades[g].value)].sort((a, b) => b - a)[2] ?? 60;
+  const made = makeSpecialist({ ...p.wrestler, alignment, ringName }, 'persona', SPECIALIST.A_MINUS);
+  const held = (g: 'physicality' | 'storytelling') => { const v = third(g); return Object.freeze({ value: v, floor: Math.min(made.grades[g].floor, v), ceiling: Math.max(made.grades[g].ceiling, v) }); };
+  const best = Math.max(0, ...active.map((w) => w.starPower));
+  const attraction: Attraction = Object.freeze({
+    hook: 'a national star on a three-week tour', from: x.dates[0]!, to: x.dates.at(-1)!, dates: x.dates.length, appeal: x.appeal,
+    deal: x.deal, counter: x.counter, manager: x.manager,
+  });
+  const w = Object.freeze({
+    ...made,
+    grades: Object.freeze({ ...made.grades, physicality: held('physicality'), storytelling: held('storytelling') }),
+    status: 'active' as const,
+    starPower: Math.round(best * x.starPowerOverBest),
+    careerMatches: x.careerMatches,
+    lifetimeAppearances: x.careerMatches,
+    attraction,
+  });
+  const characters = Object.freeze({ ...world.characters, [id]: Object.freeze(p.character) });
+  const wrestlers = Object.freeze({ ...world.wrestlers, [id]: w });
+  const promotion = Object.freeze({ ...promo, roster: Object.freeze([...promo.roster, id].sort()) });
+  const rels = ensureRelationships(new Map(world.relationships.map((k) => [k.key, k] as const)), employees(promotion), characters, wrestlers, world.week, r, new Set([id]));
+  return {
+    id,
+    world: Object.freeze({ ...world, characters, wrestlers, promotion, relationships: Object.freeze([...rels.values()].sort(byKey)), nextCharacterSeq: world.nextCharacterSeq + 1 }),
+  };
+}
+
+/** His dates and the final Saturday, all in Harbor City until the player moves them (D192). */
+export const threeSaturdaysCalendar = (): readonly AddedSaturday[] =>
+  Object.freeze([...THREE_SATURDAYS.dates, THREE_SATURDAYS.endWeek].map((week) => Object.freeze({ week, townIndex: 0 })));
+
+/**
+ * Generates the territory with a belt from its first week and plays it on the AI to the takeover (week 23 next). The
+ * champion is the AI's (or, if no title match ever had a winner, the roster's biggest star); then the contracts are
+ * squared, the prospect and the visiting star are authored, and the Saturdays are scheduled.
+ */
+export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean } = {}): { world: World; scenario: ScenarioState } {
+  const x = THREE_SATURDAYS;
+  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
+  while (world.week < x.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+  if (world.status !== 'running' || !world.promotion) throw new Error(`startThreeSaturdays: seed ${identity.seed} folded before week ${x.startWeek}`);
+  let promo = world.promotion;
+  let champ = promo.title!.holder;
+  if (!champ) {
+    champ = [...promo.roster].filter((id) => world.wrestlers[id]!.status === 'active').sort((a, b) => world.wrestlers[b]!.starPower - world.wrestlers[a]!.starPower || (a < b ? -1 : 1))[0]!;
+    const t = promo.title!;
+    promo = Object.freeze({ ...promo, title: Object.freeze({ ...t, holder: champ, lineage: Object.freeze([...t.lineage, Object.freeze({ holder: champ, won: world.week, day: 'Sat' as const, townId: world.towns[0]!.id, from: null, finish: 'clean' as const, starsRaw: null, defenses: 0 })]) }) });
+    world = Object.freeze({ ...world, promotion: promo });
+  }
+  if (world.economy) world = squareDeals(world, x.endWeek);
+  const prospect = authorBeltProspect(world, x.endWeek);
+  world = prospect.world;
+  const visitor = authorVisitor(world);
+  world = Object.freeze({ ...visitor.world, saturdays: threeSaturdaysCalendar() });
+  world = withStyle(world, opts.style);
+  if (opts.premises) world = withPremises(world);
+  if (opts.townMemory) world = withTownMemory(world);
+  if (opts.styleFit) world = withStyleFit(world);
+  if (opts.settledMemory) world = withSettledMemory(world);
+  // The booker has scouted both new men by the takeover (I245).
+  world = scoutArrival(scoutArrival(world, prospect.id), visitor.id);
+  return {
+    world,
+    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, visitor: visitor.id, champion: champ, prospect: prospect.id },
+  };
+}
+
+/** One of his dates as the office's books read it (D192): the Saturday's net after his cut. */
+export interface VisitorDate { readonly week: number; readonly townId: string; readonly attendance: number; readonly gate: Cents; readonly fee: Cents; readonly net: Cents }
+
+/** His dates from the books (the last eight weeks): the Saturday's gate and concessions, less the payoffs, the rent and his fee. */
+export function visitorDates(world: World, id: string): VisitorDate[] {
+  const a = world.wrestlers[id]?.attraction;
+  if (!a?.deal) return [];
+  return (a.worked ?? []).flatMap((week) => {
+    const show = world.history.find((h) => h.week === week)?.shows.find((sh) => sh.kind !== 'loop');
+    if (!show) return [];
+    const fee = cents(attractionFee(a.deal!, show.gate) + (a.lossAgreed?.week === week ? a.lossAgreed.fee : 0));
+    return [{ week, townId: show.townId, attendance: show.attendance, gate: show.gate, fee, net: cents(show.gate + show.concessions - show.payoffPool - show.rent - fee) }];
+  });
+}
+
+/**
+ * Three Saturdays' verdict (D192) once the final Saturday has run: each ending (money, a local star, a town), met ones
+ * first. Won when at least one is met; a fold is a loss.
+ */
+export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const x = THREE_SATURDAYS;
+  const folded = world.status === 'folded' || !world.promotion;
+  const finished = folded || world.week >= scenario.endWeek;
+  const name = (id: string) => world.wrestlers[id]?.ringName ?? world.wrestlers[id]?.name ?? id;
+  const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;
+  const dates = scenario.visitor ? visitorDates(world, scenario.visitor) : [];
+  const net = dates.reduce((s, d) => s + d.net, 0);
+  const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind !== 'loop');
+  const house = (show?.payload.attendance as number | undefined) ?? 0;
+  const main = show ? lastWeekEvents.filter((e) => e.type === 'match_result' && e.payload.cardId === show.payload.cardId).sort((a, b) => (b.payload.index as number) - (a.payload.index as number))[0] : undefined;
+  const headliner = main ? [...main.participants].sort((a, b) => (world.wrestlers[b]?.starPower ?? 0) - (world.wrestlers[a]?.starPower ?? 0))[0] : undefined;
+  const sp = headliner ? world.wrestlers[headliner]?.starPower ?? 0 : 0;
+  const town = world.towns[x.townIndex];
+  const wentThere = !!town && dates.some((d) => d.townId === town.id);
+  const finalThere = !!town && show?.payload.townId === town.id;
+  const goals: GoalResult[] = [
+    { id: 'money', label: `His dates net ${money(x.money)} or more after his cut`, met: !folded && dates.length > 0 && net >= x.money, detail: dates.length ? `${money(net)} from ${dates.length} date${dates.length === 1 ? '' : 's'}` : 'he worked no dates' },
+    { id: 'star', label: `A local headliner with Star Power ${x.star} or more before ${x.starHouse.toLocaleString('en-US')}`, met: !folded && !!headliner && sp >= x.star && house >= x.starHouse, detail: headliner ? `${name(headliner)}: ${belowLine(sp, x.star, (v) => String(Math.round(v)), (v) => (Math.round(v * 10) / 10).toFixed(1))}, before ${house.toLocaleString('en-US')}` : 'the final Saturday did not run' },
+    { id: 'town', label: `A ${town?.name ?? 'second'} Saturday of its own, ${x.townHouse.toLocaleString('en-US')} or more`, met: !folded && wentThere && finalThere && house >= x.townHouse, detail: !wentThere ? `none of his dates was in ${town?.name ?? 'the second town'}` : finalThere ? `${house.toLocaleString('en-US')} in ${town!.name}` : `the final Saturday wasn't in ${town!.name}` },
+  ];
+  const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];
+  return { finished, won: finished && !folded && goals.some((g) => g.met), goals: ordered };
 }

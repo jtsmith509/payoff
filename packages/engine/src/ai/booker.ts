@@ -244,7 +244,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       return { id: `${id}-${k + 1}`, wrestlers: [p.a, p.b], plannedWinner: idea.winner, finish: idea.finish, minutes: idea.minutes, ...(blowoff ? { blowoff: true } : {}) };
     });
     const segments: SegmentBooking[] = kind === 'loop'
-      ? base.filter((p) => p.program && !p.blowoff).map((p, k) => {
+      ? loopBase.filter((p) => p.program && !p.blowoff).map((p, k) => {
           const x = byId.get(p.a)!, y = byId.get(p.b)!;
           // The better talker by the booker's read takes the microphone, even a face (D164); when they're close, the heel
           // does, and between two of a side the one with the better Talk. Feud-first decides on a smaller margin (D158).
