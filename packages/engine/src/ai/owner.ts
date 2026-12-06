@@ -5,6 +5,7 @@ import { DIVISION_DEPTH, legalPairCount } from '../sim/card';
 import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
 import { calendarWeek, type CalendarWeek } from '../sim/calendar';
+import type { VisitorAsk } from '../sim/attraction';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
 import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
@@ -52,6 +53,8 @@ export interface OwnerDecisions {
    * declines), or `off` to take a show on the air off after this week's episode. The AI owner never answers.
    */
   readonly television?: 'accept' | 'decline' | 'off' | null;
+  /** A visiting star (D192): move his later dates, take his manager's counteroffer, or ask for a loss. The AI owner never asks. */
+  readonly visitor?: VisitorAsk | null;
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {

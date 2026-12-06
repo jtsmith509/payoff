@@ -32,7 +32,7 @@ export type FactClaim =
   | 'substitution' | 'match_dropped' | 'roster_shortage' | 'night_books' | 'week_books' | 'year_books'
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
   | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
-  | 'title_change' | 'title_defense' | 'title_vacated' | 'title_commissioned' | 'left_town' | 'returned' | 'deal' | 'jumped';
+  | 'title_change' | 'title_defense' | 'title_vacated' | 'title_commissioned' | 'left_town' | 'returned' | 'deal' | 'jumped' | 'visitor';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -172,6 +172,8 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   returned: (e) => [{ claim: 'returned', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
   // A deal is the office's own record (D156): its terms are known to the office, not the crowd.
   deal: (e, p) => [{ claim: 'deal', audience: 'office', inCharacter: false, subjects: e.participants, content: { ...pick(p, ['kind', 'how', 'key', 'newKey', 'guarantee', 'points', 'endsWeek', 'from', 'fromPoints', 'ask', 'askPoints', 'offer', 'holdsTitle', 'trend']), wrestlerId: e.participants.at(-1) } }],
+  // A visiting star's terms and his manager's answers are the office's (D192); a date moved is advertised with the next poster.
+  visitor: (e, p) => [{ claim: 'visitor', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'towns', 'counter', 'deal', 'local', 'agreed', 'reason', 'fee']) }],
   case_closed: (_e, p) => [{ claim: 'case_closed', audience: 'office', inCharacter: false, subjects: (p.offenders as string[]) ?? [], content: pick(p, ['incident', 'matchId', 'reason']) }],
 };
 

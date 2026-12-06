@@ -17,6 +17,7 @@
 
 import { cents, type Cents } from '../core/money';
 import type { FinishType } from '../model/types';
+import type { AddedSaturday } from './calendar';
 
 /**
  * A visiting star's terms (D192): paid once for each week he works, from the Saturday's settlement (his first night's
@@ -47,7 +48,20 @@ export interface Attraction {
   readonly appeal?: number;
   /** A loss his manager agreed to (D192): for one week, for a fee paid with that week's terms. */
   readonly lossAgreed?: AgreedLoss;
+  /** His manager's other split (D192): offered once, before his first date; taking it replaces `deal`. */
+  readonly counter?: AttractionDeal;
+  /** The counteroffer was taken (D192). */
+  readonly countered?: true;
+  /** What his manager reads when a loss is asked for (D192). */
+  readonly manager?: ManagerBars;
+  /** A loss was asked for (D192): the manager answers once. */
+  readonly lossAsked?: true;
+  /** Each wrestler's first match with him (D192): the house that night and the match's stars, in order. */
+  readonly met?: readonly VisitorMeeting[];
 }
+
+/** A wrestler's first match with a visiting star (D192). */
+export interface VisitorMeeting extends FirstMeeting { readonly id: string; readonly week: number }
 
 /** A loss a visiting star's manager agreed to (D192): the week, and the fee on top of his terms. */
 export interface AgreedLoss { readonly week: number; readonly fee: Cents }
@@ -161,4 +175,53 @@ export function managerAnswer(ask: { readonly datesLeft: number; readonly askedB
   if (ask.first.house < bars.house) return { agreed: false, reason: 'drew_poorly' };
   if (ask.first.stars < bars.stars) return { agreed: false, reason: 'poor_match' };
   return { agreed: true, fee: bars.fee };
+}
+
+/**
+ * The owner's word on a visiting star this week (D192): move his later dates to other towns (each a week after this
+ * one, already one of his Saturdays), take his manager's counteroffer (before his first date), or ask for a loss to
+ * `local` at this week's date.
+ */
+export interface VisitorAsk {
+  readonly id: string;
+  readonly towns?: readonly AddedSaturday[];
+  readonly counter?: true;
+  readonly loss?: { readonly local: string };
+}
+
+/** What the owner's word changes (D192): his record, the Saturdays, and the manager's answer to a loss asked for. */
+export interface VisitorChange { readonly attraction: Attraction; readonly saturdays: readonly AddedSaturday[]; readonly answer?: ManagerAnswer & { readonly local: string } }
+
+/** Applies the owner's word (D192); a problem is thrown back as the reason it can't be done. */
+export function applyVisitorAsk(ask: VisitorAsk, a: Attraction | undefined, saturdays: readonly AddedSaturday[], week: number, towns: number): VisitorChange {
+  if (!a?.deal) throw new Error(`${ask.id} isn't a visiting star with terms`);
+  let out: Attraction = a;
+  let sats = saturdays;
+  for (const t of ask.towns ?? []) {
+    if (t.week <= week) throw new Error(`week ${t.week}'s date can't be moved in week ${week}`);
+    if (!sats.some((x) => x.week === t.week)) throw new Error(`week ${t.week} isn't one of his dates`);
+    if (!Number.isInteger(t.townIndex) || t.townIndex < 0 || t.townIndex >= towns) throw new Error(`there's no town ${t.townIndex}`);
+    sats = sats.map((x) => (x.week === t.week ? Object.freeze({ week: x.week, townIndex: t.townIndex }) : x));
+  }
+  if (ask.counter) {
+    if (!a.counter || a.countered) throw new Error('his manager has no counteroffer open');
+    if ((a.worked ?? []).length) throw new Error('the counteroffer closed with his first date');
+    out = { ...out, deal: a.counter, countered: true };
+  }
+  let answer: VisitorChange['answer'];
+  if (ask.loss) {
+    if (!a.manager) throw new Error('his manager takes no requests');
+    const first = (a.met ?? []).find((m) => m.id === ask.loss!.local) ?? null;
+    const left = attractionDatesLeft(a, week);
+    const r = managerAnswer({ datesLeft: left ?? Infinity, askedBefore: !!a.lossAsked, first }, a.manager);
+    answer = { ...r, local: ask.loss.local };
+    out = { ...out, lossAsked: true, ...(r.agreed ? { lossAgreed: Object.freeze({ week, fee: r.fee }) } : {}) };
+  }
+  return { attraction: Object.freeze(out), saturdays: Object.freeze(sats), ...(answer ? { answer: Object.freeze(answer) } : {}) };
+}
+
+/** The record after a match he worked (D192): the opponent's first meeting with him is kept. */
+export function attractionMet(a: Attraction, other: string, week: number, house: number, stars: number): Attraction {
+  if ((a.met ?? []).some((m) => m.id === other)) return a;
+  return Object.freeze({ ...a, met: Object.freeze([...(a.met ?? []), Object.freeze({ id: other, week, house, stars })]) });
 }

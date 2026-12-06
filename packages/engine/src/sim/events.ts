@@ -58,6 +58,8 @@ export type EventType =
   | 'returned'
   /** A wrestler signs a deal: on hiring, or a renewal (D156); economy-1 worlds only. */
   | 'deal'
+  /** The owner's word on a visiting star (D192): his dates moved, his manager's counteroffer taken, or a loss asked for and answered. */
+  | 'visitor'
   /** A television deal (D166): the station's offer, an episode, its halfway review, and its renewal or pass. */
   | 'tv_offer'
   | 'tv_episode'

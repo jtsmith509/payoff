@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionFee, calendarOf, cents, calendarWeek, generateWorld, managerAnswer, managerProblems, tick, weekNights,
-  type Attraction, type LedgerEntry,
+  type Attraction, type LedgerEntry, type SimHooks, type VisitorAsk,
   type SimEvent, type World,
 } from '../src';
 
@@ -145,6 +145,58 @@ describe('the visiting star\'s manager (D192)', () => {
       expect(fees.map((e) => e.week)).toEqual([2, 3, 4]);
       for (const e of fees) expect(-e.amount).toBe(attractionFee(deal, r.ledger.find((x) => x.account === 'gate' && x.day === e.day && x.week === e.week)!.amount));
     }
+  });
+  const asking = (asks: Record<number, VisitorAsk>): SimHooks => ({ ...DEFAULT_HOOKS, ownerDecisions: (i) => ({ ...DEFAULT_HOOKS.ownerDecisions(i), ...(asks[i.view.calendar.week] ? { visitor: asks[i.view.calendar.week] } : {}) }) });
+  const run = (world: World, weeks: number, hooks: SimHooks) => {
+    const events: SimEvent[] = [], ledger: LedgerEntry[] = [];
+    for (let k = 0; k < weeks; k++) { const r = tick(world, { constants: C, hooks }); events.push(...r.events); ledger.push(...r.ledger); world = r.world; }
+    return { world, events, ledger };
+  };
+  it('the owner moves a later date to another town; this week\'s or a week that isn\'t his is refused', () => {
+    const { world, star } = visiting(6);
+    const r = run(world, 3, asking({ 1: { id: star, towns: [{ week: 3, townIndex: 2 }] } }));
+    expect(r.world.saturdays).toEqual([{ week: 2, townIndex: 0 }, { week: 3, townIndex: 2 }, { week: 4, townIndex: 0 }]);
+    const sat3 = r.events.find((e) => e.type === 'show' && e.week === 3 && e.payload.kind === 'big')!;
+    expect(sat3.payload.townId).toBe(world.towns[2]!.id);
+    expect(r.events.find((e) => e.type === 'visitor')!.payload.towns).toEqual([{ week: 3, townIndex: 2 }]);
+    expect(() => run(world, 2, asking({ 2: { id: star, towns: [{ week: 2, townIndex: 1 }] } }))).toThrow(/can't be moved/);
+    expect(() => run(world, 1, asking({ 1: { id: star, towns: [{ week: 5, townIndex: 1 }] } }))).toThrow(/isn't one of his dates/);
+  });
+  it('the counteroffer is taken once, before his first date', () => {
+    const base = visiting(6);
+    const counter = { guarantee: cents(20000), share: 0.4, over: cents(100000) };
+    const w0 = base.world.wrestlers[base.star]!;
+    const world: World = { ...base.world, wrestlers: { ...base.world.wrestlers, [base.star]: { ...w0, attraction: { ...w0.attraction!, counter } } } };
+    const r = run(world, 3, asking({ 1: { id: base.star, counter: true } }));
+    expect(r.world.wrestlers[base.star]!.attraction!.deal).toEqual(counter);
+    const fees = r.ledger.filter((e) => e.party === base.star);
+    for (const e of fees) expect(-e.amount).toBe(attractionFee(counter, r.ledger.find((x) => x.account === 'gate' && x.day === e.day && x.week === e.week)!.amount));
+    expect(() => run(world, 3, asking({ 3: { id: base.star, counter: true } }))).toThrow(/closed with his first date/);
+  });
+  it('a loss asked for at his last date is answered by his first match with the local; the answer is final', () => {
+    const base = visiting(6);
+    const w0 = base.world.wrestlers[base.star]!;
+    const manager = { house: 0, stars: -Infinity, fee: cents(25000) };
+    const world: World = { ...base.world, wrestlers: { ...base.world.wrestlers, [base.star]: { ...w0, attraction: { ...w0.attraction!, manager } } } };
+    const two = run(world, 3, DEFAULT_HOOKS);
+    const met = two.world.wrestlers[base.star]!.attraction!.met!;
+    expect(met.length).toBeGreaterThan(0);
+    expect(met[0]!.week).toBe(2);
+    const local = met[0]!.id;
+    // Too early: his second date isn't his last.
+    const early = run(world, 3, asking({ 3: { id: base.star, loss: { local } } }));
+    expect(early.events.find((e) => e.type === 'visitor')!.payload).toMatchObject({ local, agreed: false, reason: 'not_last_date' });
+    expect(() => run(early.world, 1, asking({ 4: { id: base.star, loss: { local } } }))).not.toThrow();
+    expect(run(early.world, 1, asking({ 4: { id: base.star, loss: { local } } })).events.find((e) => e.type === 'visitor')!.payload).toMatchObject({ agreed: false, reason: 'asked_before' });
+    // At his last date, a local who drew: agreed, for the fee, paid with his terms.
+    const last = run(two.world, 1, asking({ 4: { id: base.star, loss: { local } } }));
+    expect(last.events.find((e) => e.type === 'visitor')!.payload).toMatchObject({ local, agreed: true, fee: 25000 });
+    expect(last.world.wrestlers[base.star]!.attraction!.lossAgreed).toEqual({ week: 4, fee: 25000 });
+    const fee = last.ledger.find((e) => e.party === base.star)!;
+    expect(-fee.amount - attractionFee(base.deal, last.ledger.find((x) => x.account === 'gate' && x.day === fee.day)!.amount)).toBe(25000);
+    // A local he never met is refused.
+    const stranger = world.promotion!.roster.find((id) => id !== base.star && !met.some((m) => m.id === id))!;
+    expect(run(two.world, 1, asking({ 4: { id: base.star, loss: { local: stranger } } })).events.find((e) => e.type === 'visitor')!.payload).toMatchObject({ agreed: false, reason: 'never_met' });
   });
   it('an agreed loss is paid with that week\'s terms', () => {
     const { world, star, deal } = visiting(6, 4);

@@ -49,7 +49,7 @@ import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
-import { attractionDone, attractionFee, attractionOpen, attractionWorked, managerProblems } from './attraction';
+import { applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { presenceTable } from './presence';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
@@ -688,6 +688,23 @@ export function tick(world: World, ctx: TickContext): TickResult {
     title = commissionTitle(decisions.commission);
     emit('title_commissioned', null, [ownerId], { titleId: titleIdOf(title), title: title.name, crowning: title.crowning });
   }
+  // A visiting star (D192): the owner moves his later dates, takes his manager's counteroffer, or asks for a loss.
+  let saturdays = world.saturdays;
+  if (decisions.visitor) {
+    const ask = decisions.visitor;
+    if (typeof ask !== 'object' || typeof ask.id !== 'string' || !roster.includes(ask.id)) throw new DecisionRejected('owner', 'owner', 'tick: the owner\'s word on a visiting star names nobody on the roster');
+    let change: VisitorChange;
+    try { change = applyVisitorAsk(ask, w(ask.id).attraction, saturdays ?? [], cal.week, world.towns.length); }
+    catch (err) { throw new DecisionRejected('owner', 'owner', `tick: ${(err as Error).message}`); }
+    if (ask.loss && !roster.includes(ask.loss.local)) throw new DecisionRejected('owner', 'owner', `tick: ${ask.loss.local} isn't on the roster`);
+    w(ask.id).attraction = change.attraction;
+    saturdays = change.saturdays;
+    const a = change.answer;
+    emit('visitor', null, [ownerId, ask.id, ...(a ? [a.local] : [])], {
+      wrestlerId: ask.id, ...(ask.towns?.length ? { towns: ask.towns } : {}), ...(ask.counter ? { counter: true, deal: change.attraction.deal } : {}),
+      ...(a ? { local: a.local, agreed: a.agreed, ...(a.agreed ? { fee: a.fee } : { reason: a.reason }) } : {}),
+    });
+  }
   // Television in the sandbox (D174): the answer to the station's offer, or taking the show off the air.
   const tvAnswer = decisions.television ?? null;
   if (tvAnswer) {
@@ -755,7 +772,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
-    ...(world.saturdays ? { saturdays: world.saturdays } : {}),
+    ...(saturdays ? { saturdays } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
@@ -902,7 +919,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   let broadcast: { pick: BroadcastPick; pickedBy: 'owner' | 'booker' } | null = null;
   if (tv0 && onAir(tv0, cal.week)) {
     // Once renewed, the booker keeps the next big show's likely headliners off a result on the air (I234).
-    const protect = protectedOnAir(tv0, cal.week, world.towns[0]?.id, pairs, world.saturdays);
+    const protect = protectedOnAir(tv0, cal.week, world.towns[0]?.id, pairs, saturdays);
     const chosen = hooks.chooseBroadcast?.({ constants: c, calendar: cal, card: cards.loop, frozen, tv: tv0, protect }) ?? null;
     if (chosen) {
       const problems = broadcastProblems(chosen, cards.loop);
@@ -1080,6 +1097,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
         booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}) },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
       });
+      // A visiting star's first meeting with each opponent (D192): the house that night and the match's stars.
+      for (const [k, id] of m.wrestlers.entries()) {
+        const x = w(id);
+        if (x.attraction?.deal) x.attraction = attractionMet(x.attraction, m.wrestlers[1 - k]!, cal.week, attendance, outcome.starsRaw ?? 0);
+      }
       // A title bout counts only with both wrestlers eligible as they stand tonight (D144); a substitute from the
       // division keeps it, and a missing champion makes it non-title (resolveTitleMatch).
       if (title && m.title && isTitleBout(m, title) && m.wrestlers.every((x) => titleEligible(title!, characters[x]))) {
@@ -1641,6 +1663,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   const next: World = Object.freeze({
     ...world,
+    ...(saturdays !== world.saturdays ? { saturdays } : {}),
     week: cal.week,
     rng: snapshotStreams(rng),
     status: folded ? 'folded' : 'running',
