@@ -5,7 +5,7 @@
  */
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
+  DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   calendarWeek, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
@@ -1329,6 +1329,7 @@ function newGame(seed: number, drafted?: Drafted, inherit?: RunRules, started?: 
         render();
         return;
       }
+      if (drafting) dropDraft();
       drafting = null;
       game = { v: 2, engine: ENGINE_VERSION, difficulty: setup.difficulty, log: [], ...(setup.guide && def.guide ? { guide: { step: 'price' as const } } : {}), ...(drafted ? { drafted } : {}), world, scenario, answers: {}, answersWeek: world.week + 1, reports: [], verdict: null, draft: null };
       // The record book's facts (D162): a new run, and the opening roster's Star Power at the takeover or the draft's end.
@@ -1977,9 +1978,14 @@ function titleScreen(): HTMLElement[] {
             h('button', { id: 'autosave-export', onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(old.text, null), fileName(old.info), (m) => { titleNotice = m; render(); }) }, 'Export original'),
             old.info.territory !== null ? h('button', { id: 'autosave-restart', onclick: () => startOver(old.info, old.parsed) }, startOverLabel(old.info)) : null),
           titleNotice ? h('p', { class: 'msg', role: 'status', id: 'title-notice' }, titleNotice) : null) : null)(rejectedSave === null ? oldAutosave() : null),
+      // A roster draft left open (save test, 0.46.0): its own way back, apart from the campaign above.
+      ((dr) => dr ? h('div', { class: 'menu-item' },
+        h('button', { class: saved ? '' : 'primary', id: 'resume-draft', 'aria-describedby': 'resume-draft-detail', onclick: resumeDraft }, ic('play', 16), 'Resume roster draft'),
+        h('p', { class: 'note', id: 'resume-draft-detail' }, `${scenarioDef(dr.setup.scenarioId)?.title ?? 'A Year From Scratch'} · territory ${dr.seed} · ${dr.picks.length} pick${dr.picks.length === 1 ? '' : 's'} · ${dr.left >= 0 ? `${dollars(dr.left)} left` : `${dollars(-dr.left)} over`} · ${Cap(dr.setup.difficulty)}`))
+        : draftNotice ? h('p', { class: 'msg', role: 'status', id: 'draft-notice' }, draftNotice) : null)(storedDraft()),
       // Always offered: it's the way in to Import, even in an empty browser (Codex, I141).
       h('div', { class: 'menu-item' }, h('button', { id: 'load-game', onclick: () => { screen = 'load'; loadNotice = ''; focusAfter = 'load-title'; render(); } }, 'Load Game')),
-      h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
+      h('div', { class: 'menu-item' }, h('button', { class: saved || SITE_MODE === 'demo' || storedDraft() ? '' : 'primary', id: 'new-game', onclick: goSetup }, 'New Game')),
       SITE_MODE === 'demo' ? null : playtestsMenu(),
       repliesPanel()),
     discardStuck !== null ? discardStuckPanel(discardStuck)
@@ -2055,7 +2061,8 @@ function oldAutosave(): { text: string; parsed: unknown; info: SaveInfo } | null
 }
 let titleNotice = '';
 /** A save's export file name: the promotion, difficulty and week. */
-const fileName = (i: SaveInfo) => safeFileName(`payoff-${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`);
+/** An export's file name, with the save's own name first so two branches of one week download apart (save test, 0.46.0). */
+const fileName = (i: SaveInfo, name?: string | null) => { const n = (name ?? i.name)?.trim(); return safeFileName(`payoff-${n ? `${n}-` : ''}${i.promotion ?? 'save'}-${i.difficulty}-${whenFile(i)}${i.finished ? '-final' : ''}`); };
 function infoLine(i: SaveInfo): string {
   return [i.promotion ?? 'A promotion', scenarioTitle(i.scenarioId ?? undefined) ?? 'Road to December', DIFFICULTIES.find((x) => x.id === i.difficulty)?.title.split(' · ')[0] ?? 'Normal', whenText(i), i.stage, i.territory !== null ? `Territory ${i.territory}` : null].filter(Boolean).join(' · ');
 }
@@ -2155,7 +2162,7 @@ function loadScreen(): HTMLElement[] {
           i.status === 'ok' || i.status === 'rebuild' ? h('button', { class: r.kind === 'auto' ? 'primary' : '', id: `load-${r.id}`, 'aria-label': `${i.status === 'rebuild' ? 'Rebuild and load' : 'Load'}: ${what}`, onclick: () => (r.kind === 'auto' ? loadAutoRow() : loadRaw(r.text)) }, i.status === 'rebuild' ? 'Rebuild and load' : 'Load') : null,
           i.status === 'old' && i.territory !== null ? h('button', { id: `restart-${r.id}`, 'aria-label': `${startOverLabel(i)}: ${what}`, onclick: () => startOver(i, parsed) }, startOverLabel(i)) : null,
           i.status === 'redraft' && i.territory !== null && draftedOf(parsed) ? h('button', { id: `redraft-${r.id}`, 'aria-label': `Restart from the same draft: ${what}`, onclick: () => { setup.difficulty = i.difficulty; setup.seedText = String(i.territory); if (i.scenarioId && scenarioDef(i.scenarioId)) setup.scenarioId = i.scenarioId; newGame(i.territory!, draftedOf(parsed)!, rulesOf((parsed as { world?: World }).world)); } }, 'Restart from the same draft') : null,
-          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export'),
+          h('button', { class: 'link', id: `export-${r.id}`, 'aria-label': `Export: ${what}`, onclick: (e: Event) => runExport(e.currentTarget as HTMLButtonElement, withName(r.text, r.kind === 'slot' ? r.label : null), fileName(i, r.kind === 'slot' ? r.label : null), (m) => { loadNotice = m; render(); }) }, i.status === 'old' ? 'Export original' : 'Export'),
           r.kind !== 'auto' ? h('button', { class: 'link', id: `delete-${r.id}`, 'aria-label': `Delete: ${what}`, onclick: () => { deleteSlot(r.id); focusAfter = 'load-title'; render(); } }, 'Delete') : null));
     })) : h('p', { class: 'note' }, 'No saved games yet. Import one from a file, or start a New Game.'),
     // The file input sits inside its label, so the label shows keyboard focus (Codex, I141).
@@ -2192,7 +2199,7 @@ function saveAsDialog(): HTMLElement {
         startNotice = ok ? `Saved as “${name.trim() || def}”. Load it any time from Load Game on the title screen.` : 'There is no room left to keep another save in this browser. Export this one, or delete an old save from Load Game.';
         (document.getElementById('file-dialog') as HTMLDialogElement | null)?.close(); dialogFor = null; render();
       } }, 'Save'),
-      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(saveText(game!), name.trim() || def), safeFileName(`payoff-${profile().shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
+      h('button', { id: 'export-current', onclick: (e: Event) => { save(); runExport(e.currentTarget as HTMLButtonElement, withName(saveText(game!), name.trim() || def), safeFileName(`payoff-${name.trim() ? `${name.trim()}-` : ''}${profile().shortName}-${level()}-${whenFile(i)}${game!.verdict ? '-final' : ''}`), (m) => { const el = document.getElementById('export-status'); if (el) el.textContent = m; }); } }, 'Export to a file')),
     h('p', { class: 'note', id: 'export-status', role: 'status' }),
     h('p', { class: 'note' }, 'The file is the whole game, including wrestlers\' true ratings your office can\'t see.'));
 }
@@ -2245,7 +2252,60 @@ function replaceDialog(): HTMLElement {
 
 type DraftSort = 'tier' | 'name' | 'side' | 'sp' | 'ring' | 'talk' | 'look' | 'pot' | 'age';
 /** The draft in progress: the territory, its frozen pool, the picks, and how the table is sorted. */
-let drafting: { seed: number; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean; /** A redraft's inherited rules (D160, D158); absent on a fresh draft. */ rules?: RunRules } | null = null;
+let drafting: { seed: number; /** The pool's recipe, kept so a resumed draft opens the same pool. */ recipe: DraftRecipe; pool: DraftPool; picks: Set<string>; sort: DraftSort; desc: boolean; /** A redraft's inherited rules (D160, D158); absent on a fresh draft. */ rules?: RunRules } | null = null;
+
+/**
+ * The draft in progress, kept apart from any campaign until the run starts (save test, 0.46.0): every pick, sort and
+ * the setup it was opened with, so a refresh or a closed tab offers Resume roster draft on the title screen.
+ */
+const DRAFT_KEY = 'payoff-roster-draft';
+/** Why a kept draft couldn't be reopened, said once on the title screen. */
+let draftNotice = '';
+interface StoredDraft { v: 1; seed: number; recipe: DraftRecipe; picks: string[]; /** The allowance left, in cents, for the title screen's line. */ left: number; sort: DraftSort; desc: boolean; rules?: RunRules; setup: { scenarioId: string; difficulty: Difficulty; guide: boolean; style: StyleChoice } }
+const draftRecipe = (): DraftRecipe => (MIXED_DEV ? 3 : DRAFT_POOL_VERSION);
+function keepDraft(): void {
+  if (testId !== null || !drafting) return;
+  const d = drafting;
+  const out: StoredDraft = { v: 1, seed: d.seed, recipe: d.recipe, picks: [...d.picks].sort(), left: draftSpend(d.pool, [...d.picks].sort()).left, sort: d.sort, desc: d.desc, ...(d.rules ? { rules: d.rules } : {}),
+    setup: { scenarioId: setup.scenarioId, difficulty: setup.difficulty, guide: setup.guide, style: setup.style } };
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(out)); } catch { /* storage full or blocked: the draft lives only on this page */ }
+}
+function dropDraft(): void { try { localStorage.removeItem(DRAFT_KEY); } catch { /* nothing kept */ } }
+/** The kept draft, if it is one this version can open. */
+function storedDraft(): StoredDraft | null {
+  if (testId !== null) return null;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as StoredDraft;
+    return d && d.v === 1 && Number.isSafeInteger(d.seed) && Array.isArray(d.picks) && isDraftRecipe(d.recipe) && d.setup && typeof d.setup.scenarioId === 'string' && scenarioDef(d.setup.scenarioId)?.drafts ? d : null;
+  } catch { return null; }
+}
+/** Resume roster draft: the same territory, pool and picks, with the setup it was opened with. */
+function resumeDraft(): void {
+  const d = storedDraft();
+  if (!d) { focusAfter = 'new-game'; render(); return; }
+  setup.scenarioId = d.setup.scenarioId; setup.difficulty = d.setup.difficulty; setup.guide = d.setup.guide; setup.style = d.setup.style;
+  setup.seedText = String(d.seed);
+  screen = 'busy';
+  setupError = '';
+  render();
+  setTimeout(() => {
+    try {
+      const pool = generateDraftPool(runIdentity(d.seed, C), C, { recipe: d.recipe });
+      const picks = d.picks.filter((id) => pool.wrestlers[id] !== undefined);
+      drafting = { seed: d.seed, recipe: d.recipe, pool, picks: new Set(picks), sort: d.sort, desc: d.desc, ...(d.rules ? { rules: d.rules } : {}) };
+      screen = 'draft';
+      focusAfter = 'draft-title';
+    } catch (e) {
+      dropDraft();
+      screen = 'title';
+      draftNotice = `The roster draft for territory ${d.seed} couldn't be reopened (${e instanceof Error ? e.message : String(e)}), so it was cleared.`;
+      focusAfter = 'new-game';
+    }
+    render();
+  }, 30);
+}
 
 function openDraft(seed: number, inherit?: RunRules): void {
   screen = 'busy';
@@ -2253,8 +2313,10 @@ function openDraft(seed: number, inherit?: RunRules): void {
   render();
   setTimeout(() => {
     try {
-      const pool = generateDraftPool(runIdentity(seed, C), C, { recipe: MIXED_DEV ? 3 : DRAFT_POOL_VERSION });
-      drafting = { seed, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false, ...(inherit !== undefined ? { rules: inherit } : {}) };
+      const recipe = draftRecipe();
+      const pool = generateDraftPool(runIdentity(seed, C), C, { recipe });
+      drafting = { seed, recipe, pool, picks: new Set(officeDraft(pool, 'booker')), sort: 'tier', desc: false, ...(inherit !== undefined ? { rules: inherit } : {}) };
+      keepDraft();
       screen = 'draft';
       focusAfter = 'draft-title';
     } catch (e) {
@@ -2315,9 +2377,9 @@ function draftScreen(): HTMLElement[] {
   };
   const rows = pool.candidates.map((c) => c.id).sort((a, b) => { const x = key(a), y = key(b); const o = x < y ? -1 : x > y ? 1 : (a < b ? -1 : 1); return d.desc ? -o : o; });
   const head = (k: DraftSort, label: string, cls = '', short?: string) => h('th', { class: cls, 'aria-sort': d.sort === k ? (d.desc ? 'descending' : 'ascending') : 'none' },
-    h('button', { class: 'link sort', id: `draft-sort-${k}`, 'aria-label': `Sort by ${label.toLowerCase()}`, onclick: () => { if (d.sort === k) d.desc = !d.desc; else { d.sort = k; d.desc = false; } focusAfter = `draft-sort-${k}`; render(); } },
+    h('button', { class: 'link sort', id: `draft-sort-${k}`, 'aria-label': `Sort by ${label.toLowerCase()}`, onclick: () => { if (d.sort === k) d.desc = !d.desc; else { d.sort = k; d.desc = false; } keepDraft(); focusAfter = `draft-sort-${k}`; render(); } },
       short ? [h('span', { class: 'wide-only' }, label), h('span', { class: 'narrow-only' }, short)] : label, d.sort === k ? (d.desc ? ' ↑' : ' ↓') : ''));
-  const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); focusAfter = `draft-pick-${id}`; render(); };
+  const toggle = (id: string) => { if (d.picks.has(id)) d.picks.delete(id); else d.picks.add(id); keepDraft(); focusAfter = `draft-pick-${id}`; render(); };
   const n = picks.length;
   // Under personal deals the running cost is the picks' own opening guarantees, not the flat retainer (salary review P2).
   const eco = d.rules === undefined ? NEW_GAME_ECONOMY : d.rules.economy;
@@ -2345,8 +2407,8 @@ function draftScreen(): HTMLElement[] {
       problem ? h('p', { class: 'msg bad', id: 'draft-problem' }, `${Cap(problem)}.`) : null,
       warnings.map((w) => h('p', { class: 'msg warn' }, w))) : null,
     h('div', { class: 'row draft-actions' },
-      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), 'Booker\'s picks'),
-      h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
+      h('button', { id: 'draft-booker', onclick: () => { d.picks = new Set(officeDraft(pool, 'booker')); keepDraft(); focusAfter = 'draft-booker'; render(); } }, ic('desk', 14), 'Booker\'s picks'),
+      h('button', { class: 'ghost', id: 'draft-clear', onclick: () => { d.picks = new Set(); keepDraft(); focusAfter = 'draft-clear'; render(); } }, 'Clear')),
     h('div', { class: 'scroll draft-scroll' }, h('table', { class: 'draft-table', id: 'draft-table' },
       h('tr', {}, h('th', {}, h('span', { class: 'sr-only' }, 'Pick')), head('name', 'Wrestler'), head('tier', 'Tier'), head('side', 'Side', 'wide-only'), head('sp', 'Star power', 'r', 'SP'), head('ring', 'Ring', 'r'), head('talk', 'Talk', 'r'), head('look', 'Look', 'r wide-only'), head('pot', 'Potential', 'r', 'Pot'), head('age', 'Age', 'r wide-only')),
       rows.map((id) => {
@@ -2363,7 +2425,7 @@ function draftScreen(): HTMLElement[] {
     h('p', { class: 'note' }, `Ring, Talk and Look are what the territory knows of each ${mixed ? 'wrestler' : 'man'}'s work; your booker's own read starts once they're signed. Star power is drawing power: the crowds a name brings. Potential is your booker's guess at how good each can become, and progress how close each is now (100: at the peak); the guess sharpens with each bout worked for you.`),
     h('div', { class: 'row draft-foot' },
       h('p', { class: `note draft-status ${problem ? 'bad' : ''}`, id: 'draft-status', role: 'status' }, problem ? `${Cap(problem)}.` : `${n} picked · ${dollars(left)} of the allowance left`),
-      h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
+      h('button', { class: 'ghost', id: 'draft-back', onclick: () => { drafting = null; dropDraft(); screen = 'setup'; focusAfter = 'start-scenario'; render(); } }, ic('back', 14), 'Back'),
       h('button', { class: 'primary', id: 'draft-start', disabled: problem !== null, 'aria-describedby': problem ? 'draft-problem' : undefined,
         onclick: () => { const dd = drafting!, picked = [...dd.picks].sort(); const booker = officeDraft(dd.pool, 'booker'); newGame(dd.seed, { picks: picked, poolVersion: dd.pool.version, fingerprint: dd.pool.fingerprint, title: true, ...(JSON.stringify(picked) !== JSON.stringify(booker) ? { mine: true as const } : {}) }, dd.rules); } }, 'Start the year', ic('forward'))))];
 }
@@ -6661,7 +6723,7 @@ function delegationBox(): HTMLElement {
       : h('div', { class: 'row' },
         h('button', { id: 'delegate-run', onclick: () => delegate((a) => a, true) }, 'Delegate and run this week'),
         h('button', { class: 'ghost', id: 'accept-rest', onclick: () => delegate((a) => a, false) }, 'Delegate, then review')),
-    edit && !edit.valid ? h('p', { class: 'note' }, 'Your edit has a problem, so it can\'t be kept as it is: fix it, or use the office\'s proposals.') : null,
+    edit && !edit.valid ? h('p', { class: 'note' }, 'Your change has a problem, so it can\'t be kept as it is: fix it, or use the office\'s proposals.') : null,
     h('p', { class: 'note' }, 'The office decides the rest its own way.'),
     playAheadBox(edit));
 }
@@ -7553,7 +7615,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
                 : belt.eligible && !m.wrestlers.every((x) => belt.eligible!.includes(x)) ? `Only eligible wrestlers compete for the ${belt.name}` : 'The champion isn\'t in this bout' },
                 h('input', { type: 'checkbox', id: id('title'), 'aria-label': `${label}: title match`, disabled: !canBeTitleBout(belt, card.kind, m) && !carriesTitle(m, belt), checked: carriesTitle(m, belt), onchange: (e: Event) => edit(which, (list) => setTitleBout(list, m.id, (e.target as HTMLInputElement).checked, belt)) }),
                 h('span', { class: 'cell-label', style: 'display: inline; margin: 0 0 0 4px' }, 'Title')) : null) : null,
-            h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Edit')),
+            h('div', { class: 'c-edit' }, h('button', { class: 'ghost more', id: id('more'), 'aria-expanded': String(open), 'aria-controls': id('extra'), 'aria-label': `${label}: ${open ? 'close' : 'swap or move'}`, onclick: () => { openBout = open ? null : id(''); render(); } }, ic(open ? 'back' : 'edit', 13), open ? 'Close' : 'Change')),
             h('p', { class: 'err error', id: id('minutes-error'), hidden: !badMinutes.has(id('minutes')) }, 'Whole minutes, 1 to 60.'),
             h('div', { class: 'warns', id: id('warn'), 'aria-live': 'polite' }, warnNodes(warns.get(i))),
             h('div', { class: 'extra', id: id('extra'), hidden: !open },
@@ -8176,14 +8238,14 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           h('span', { class: 'slot-name' }, state === 'locked' ? ic('lock', 12) : null, slotTitle(k, size), state === 'draft' ? h('span', { class: 'badge warn' }, 'Draft') : null, state === 'active' ? h('span', { class: 'now-tag' }, 'Booking now') : null),
           titled(state === 'active' ? h('span', { class: 'now slot-what' }, s?.wrestlers ? h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`) : s?.one ? h('b', { class: 'slot-pair' }, `${name(s.one)} vs …`) : h('span', { class: 'note' }, 'Pick a matchup')) : h('span', { class: 'slot-what' }, s ? slotLine(s) : h('span', { class: 'note' }, 'Open'))),
           state === 'locked' || state === 'draft' ? h('span', { class: 'row', style: 'gap: 4px' },
-            h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Edit the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; commitNote(`Reopened the ${slotTitle(k, size).toLowerCase()}: it's unlocked until you lock it again.`, 'cards'); save(); render(); } }, ic('edit', 13), 'Edit'),
+            h('button', { class: 'ghost', id: `slot-${k}-edit`, 'aria-label': `Change the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = { ...s!, locked: false }; b.active = k; focusAfter = 'bout-title'; commitNote(`Reopened the ${slotTitle(k, size).toLowerCase()}: it's unlocked until you lock it again.`, 'cards'); save(); render(); } }, ic('edit', 13), 'Change'),
             state === 'draft' ? h('button', { class: 'ghost', id: `slot-${k}-clear`, 'aria-label': `Clear the ${slotTitle(k, size).toLowerCase()}`, onclick: () => { b.slots[k] = null; if (b.typed?.slot === k) delete b.typed; focusAfter = `slot-${k}`; save(); render(); } }, 'Clear') : null) : h('span', {}));
       })),
   h('div', { class: 'row card-settings' },
         h('div', { class: 'stack', style: 'gap: 2px' },
           h('label', { class: 'note' }, 'Bouts on this card ', h('select', { id: 'bout-count', ...(blocked.length ? { 'aria-describedby': 'bout-count-why' } : {}), onchange: (e: Event) => resize(Number((e.target as HTMLSelectElement).value)) },
             sizes.map((n) => h('option', { value: n, selected: n === size, disabled: blocked.includes(n) }, n)))),
-          blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or edit ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first.`) : null),
+          blocked.length ? h('p', { class: 'note', id: 'bout-count-why' }, `${blocked.join(', ')} bout${blocked.length === 1 ? '' : 's'} would drop or move the ${[...new Set(blocked.flatMap(movedBy))].join(', ')}: clear or change ${[...new Set(blocked.flatMap(movedBy))].length === 1 ? 'it' : 'them'} first.`) : null),
         confirmDiscard === which
           ? h('span', { class: 'row discard-confirm', id: 'discard-confirm', role: 'group', 'aria-label': 'Discard this build?' },
             h('span', { class: 'note' }, `Discard ${((n) => (n ? `${n} locked bout${n === 1 ? '' : 's'} and ` : ''))(b.slots.filter((x) => x?.locked).length)}your build for the booker's card?`),

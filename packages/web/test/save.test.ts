@@ -132,6 +132,19 @@ describe('save info for Load Game (D132 K1)', () => {
     expect(i).toMatchObject({ status: 'ok', promotion: 'Harbor City Wrestling', scenarioId: ROAD_TO_DECEMBER.id, territory: 2, difficulty: 'hard', year: 1, week: 40 });
     expect((checkSave(r, id) as { log?: unknown }).log).toHaveLength(1);
   });
+  it('says where a save past the Office resumes: the card, its locks and the bout being edited (save test, 0.46.0)', () => {
+    const r = whole(); const wk = r.answersWeek;
+    r.answers = { owner: { price: 100 } };
+    const bout = { wrestlers: ['a', 'b'], plannedWinner: 'a', finish: 'clean', minutes: 19 };
+    r.build = { week: wk, tab: 'loop', loop: { slots: [{ ...bout, locked: true }, { ...bout, minutes: 16 }, null, null, null, null], active: 1, pick: 'feuds' } };
+    expect(saveInfo(r, id, woy).stage).toBe('Booking the loop · 1 bout locked · editing the semi-main');
+    r.build.loop.active = 2;
+    expect(saveInfo(r, id, woy).stage).toBe('Booking the loop · 1 bout locked · picking the third bout');
+    r.build = { week: wk, tab: 'big', big: { slots: [{ ...bout, locked: true }, { ...bout, locked: true }, null], active: 2, pick: 'feuds' } };
+    expect(saveInfo(r, id, woy).stage).toBe('Booking Saturday · 2 bouts locked · picking the opener');
+    delete r.build;
+    expect(saveInfo(r, id, woy).stage).toBe('Office done');
+  });
   it('restarts a mixed save from before 0.21.0 from its draft: never loaded, rebuilt or continued (D144)', () => {
     const drafted = { picks: ['C0001', 'C0002'], poolVersion: 3, fingerprint: 'abc', title: true };
     const old = whole(); old.engine = '0.20.1'; old.drafted = drafted; old.log = [{ week: 40, answers: {} }];
