@@ -52,6 +52,34 @@ export interface BroadcastPick {
   readonly matchId: string | null;
   /** A wrestler on the week's loop card, or null for no interview. */
   readonly interview: string | null;
+  /** An hour's second bout (D197): another match on the loop card, or null; only a slot with room for two bouts takes one. */
+  readonly second?: string | null;
+}
+
+/**
+ * A network's time slot (D197): its words for the listings, the episode's length, how many bouts it holds, and how much
+ * an appearance in it teaches a viewer (× the recognition an appearance gives; a local station's slot is 1).
+ */
+export interface Slot {
+  /** "Saturday 7:00–8:00 p.m." */
+  readonly label: string;
+  readonly minutes: number;
+  readonly bouts: 1 | 2;
+  readonly teach: number;
+}
+
+/**
+ * A network deal's own terms (D197): who carries it, on which stations and in which slot, and the weeks it guarantees.
+ * The deal's `station` is the network as a whole: its reach in a town is the best of its stations there.
+ */
+export interface NetworkTerms {
+  /** Which offer it was: the challenger's hour or the network's half-hour. */
+  readonly id: string;
+  readonly name: string;
+  readonly stations: readonly Station[];
+  readonly slot: Slot;
+  /** The broadcast weeks it guarantees, from its first. */
+  readonly weeks: number;
 }
 
 /** One episode as it aired (D166). */
@@ -74,11 +102,16 @@ export interface Episode {
     /** The two wrestlers' TV Presence as it aired (0–100), under the Presence rules only. */
     readonly presence?: readonly [number, number];
   } | null;
+  /** An hour's second bout (D197), as it was wrestled that night; absent in every episode of a one-bout slot. */
+  readonly second?: EpisodeBout | null;
   /** The interviewed wrestler, and how well he talks (0–1: Talk, with some charisma); his Presence under the rules. */
   readonly interview: { readonly wrestlerId: string; readonly talk: number; readonly presence?: number } | null;
   /** The station's audience figure, in rating points. */
   readonly audience: number;
 }
+
+/** A featured bout as it aired. */
+export type EpisodeBout = NonNullable<Episode['bout']>;
 
 /** The station's halfway review and its renewal (D166). */
 export interface StationReview {
@@ -138,6 +171,8 @@ export interface Television {
   readonly recognition: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** The Presence rules' state (D178 slice 2); absent: a deal without them, which plays as before. */
   readonly presence?: TvPresenceState;
+  /** A network's deal (D197): its stations, slot and guaranteed weeks. Absent: a local station's deal, which plays as before. */
+  readonly network?: NetworkTerms;
 }
 
 /** Recognition by wrestler id, then town id. */
@@ -189,6 +224,8 @@ export const BUILD = 0.12;
 export const SELL = 0.1;
 /** The station's audience: a base, per star, for a decisive result, for the interview at best talk, for familiar faces. */
 export const AUDIENCE = { base: 8, perStar: 3, decisive: 2, talk: 6, familiar: 5, rerunPair: 2.5, rerunVoice: 1, presence: 2 } as const;
+/** An hour's second bout (D197): its stars count toward the audience at this share of the first's. */
+export const SECOND_BOUT = 0.5;
 /** How many of the pilot's last episodes the station judges it on. */
 export const JUDGED_EPISODES = 6;
 /** The renewal bar on the station's audience over the judged episodes. */
@@ -236,11 +273,16 @@ const reachOf = (reach: Readonly<Record<string, number>>, townId: string | undef
 export function freezeTv(tv: Television, week: number, roster: readonly string[] = []): FrozenTv {
   const aired = tv.episodes
     .filter((e) => week - e.week >= 1 && week - e.week <= AFTERGLOW.length)
-    .map((e) => ({
+    .flatMap((e) => [{
       age: week - e.week, pair: e.bout ? e.bout.wrestlers : null, finish: e.bout?.finish ?? null, interview: e.interview?.wrestlerId ?? null, talk: e.interview?.talk ?? 0,
       ...(e.bout?.presence ? { pairM: (presenceMult(e.bout.presence[0]) + presenceMult(e.bout.presence[1])) / 2 } : {}),
       ...(e.interview?.presence !== undefined ? { voiceM: presenceMult(e.interview.presence) } : {}),
-    }))
+    },
+    // An hour's second bout (D197) spends or builds its own pairing the same way.
+    ...(e.second ? [{
+      age: week - e.week, pair: e.second.wrestlers, finish: e.second.finish, interview: null, talk: 0,
+      ...(e.second.presence ? { pairM: (presenceMult(e.second.presence[0]) + presenceMult(e.second.presence[1])) / 2 } : {}),
+    }] : [])])
     .reverse();
   if (!tv.presence) return { reach: tv.station.reach, recognition: tv.recognition, aired };
   const meanRecognition: Record<string, number> = {};
@@ -309,23 +351,30 @@ export function protectedOnAir(tv: Television, week: number, bigTownId: string |
  * gives way to the next one down the card, and to no bout when every one below the main event would (I234). Pure: the
  * frozen week, the card and the protected pairs.
  */
-export function bookerBroadcast(card: Card, frozen: FrozenWeek, protect: ReadonlyArray<readonly [string, string]> = []): BroadcastPick {
+export function bookerBroadcast(card: Card, frozen: FrozenWeek, protect: ReadonlyArray<readonly [string, string]> = [], bouts: 1 | 2 = 1): BroadcastPick {
   const ms = card.matches;
-  if (!ms.length) return { matchId: null, interview: null };
+  if (!ms.length) return { matchId: null, interview: null, ...(bouts === 2 ? { second: null } : {}) };
   const settles = (m: Card['matches'][number]) => (m.finish === 'clean' || m.finish === 'dirty') && protect.some((p) => samePair(p, m.wrestlers));
   const order = ms.length >= 2 ? ms.slice(0, -1).reverse() : [ms[0]!];
   const bout = order.find((m) => !settles(m)) ?? null;
+  // An hour's second bout (D197): the next one down the card that doesn't settle a protected pair.
+  const second = bouts === 2 ? order.find((m) => m !== bout && !settles(m)) ?? null : undefined;
   const heatOf = (a: string, b: string) => frozen.relationships.get(pairKey(a, b))?.heat ?? 0;
   const hottest = [...ms].sort((x, y) => heatOf(...y.wrestlers) - heatOf(...x.wrestlers) || (x.id < y.id ? -1 : 1))[0]!;
   const pool = heatOf(...hottest.wrestlers) > 1 ? [...hottest.wrestlers] : ms.flatMap((m) => [...m.wrestlers]);
   const voice = [...pool].sort((a, b) => talkOf(frozen, b) - talkOf(frozen, a) || (a < b ? -1 : 1))[0] ?? null;
-  return { matchId: bout?.id ?? null, interview: voice };
+  return { matchId: bout?.id ?? null, interview: voice, ...(second !== undefined ? { second: second?.id ?? null } : {}) };
 }
 
 /** What's wrong with a pick against the week's loop card (empty: nothing). */
-export function broadcastProblems(pick: BroadcastPick, card: Card): string[] {
+export function broadcastProblems(pick: BroadcastPick, card: Card, bouts: 1 | 2 = 1): string[] {
   const out: string[] = [];
   if (pick.matchId !== null && !card.matches.some((m) => m.id === pick.matchId)) out.push(`${pick.matchId} isn't on the week's loop card`);
+  if (pick.second != null) {
+    if (bouts < 2) out.push('the slot has room for one bout');
+    else if (!card.matches.some((m) => m.id === pick.second)) out.push(`${pick.second} isn't on the week's loop card`);
+    else if (pick.second === pick.matchId) out.push('the second bout is the first one again');
+  }
   if (pick.interview !== null && !card.matches.some((m) => m.wrestlers.includes(pick.interview!))) out.push(`${pick.interview} isn't on the week's loop card`);
   return out;
 }
@@ -334,20 +383,25 @@ export function broadcastProblems(pick: BroadcastPick, card: Card): string[] {
 export function makeEpisode(input: {
   week: number; day: string; townId: string; pickedBy: 'owner' | 'booker'; pick: BroadcastPick;
   taped: { readonly wrestlers: readonly [string, string]; readonly outcome: MatchOutcome } | null;
+  /** An hour's second bout as it was wrestled (D197), if one was picked and ran. */
+  tapedSecond?: { readonly wrestlers: readonly [string, string]; readonly outcome: MatchOutcome } | null;
   frozen: FrozenWeek; tv: Television;
 }): Episode {
   const { taped, pick, frozen, tv } = input;
   // Under the Presence rules (D178 slice 2) the episode keeps the Presence it aired with, so its weeks replay exactly.
   const pres = tv.presence && frozen.presence ? (id: string) => frozen.presence![id] ?? 50 : null;
-  const bout = taped && pick.matchId !== null ? {
-    matchId: pick.matchId, wrestlers: taped.wrestlers, winnerId: taped.outcome.winnerId, finish: taped.outcome.finish, starsRaw: taped.outcome.starsRaw,
-    decisive: taped.outcome.winnerId !== null && (taped.outcome.finish === 'clean' || taped.outcome.finish === 'dirty'),
-    ...(pres ? { presence: Object.freeze([pres(taped.wrestlers[0]), pres(taped.wrestlers[1])] as const) } : {}),
-  } : null;
+  const boutOf = (matchId: string, t: NonNullable<typeof taped>): EpisodeBout => ({
+    matchId, wrestlers: t.wrestlers, winnerId: t.outcome.winnerId, finish: t.outcome.finish, starsRaw: t.outcome.starsRaw,
+    decisive: t.outcome.winnerId !== null && (t.outcome.finish === 'clean' || t.outcome.finish === 'dirty'),
+    ...(pres ? { presence: Object.freeze([pres(t.wrestlers[0]), pres(t.wrestlers[1])] as const) } : {}),
+  });
+  const bout = taped && pick.matchId !== null ? boutOf(pick.matchId, taped) : null;
+  const hour = (tv.network?.slot.bouts ?? 1) === 2;
+  const second = hour && input.tapedSecond && pick.second != null ? boutOf(pick.second, input.tapedSecond) : null;
   const interview = pick.interview !== null ? { wrestlerId: pick.interview, talk: talkOf(frozen, pick.interview), ...(pres ? { presence: pres(pick.interview) } : {}) } : null;
   // The faces' familiarity where the signal is strongest.
   const home = Object.entries(tv.station.reach).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0]?.[0];
-  const faces = [...(bout ? bout.wrestlers : []), ...(interview ? [interview.wrestlerId] : [])];
+  const faces = [...(bout ? bout.wrestlers : []), ...(second ? second.wrestlers : []), ...(interview ? [interview.wrestlerId] : [])];
   const familiar = faces.length && home ? faces.reduce((a, id) => a + (tv.recognition[id]?.[home] ?? 0), 0) / faces.length : 0;
   const last = tv.episodes.at(-1);
   const rerunPair = !!(bout && last?.bout && last.week === input.week - 1 && samePair(bout.wrestlers, last.bout.wrestlers));
@@ -355,11 +409,13 @@ export function makeEpisode(input: {
   const audience = AUDIENCE.base
     + (bout ? AUDIENCE.perStar * Math.max(0, bout.starsRaw ?? 0) + (bout.decisive ? AUDIENCE.decisive : 0) : 0)
     + (interview ? AUDIENCE.talk * interview.talk : 0)
+    // An hour's second bout (D197) holds the audience by its own stars, at SECOND_BOUT of the first's weight.
+    + (second ? SECOND_BOUT * AUDIENCE.perStar * Math.max(0, second.starsRaw ?? 0) : 0)
     + AUDIENCE.familiar * familiar
     - (rerunPair ? AUDIENCE.rerunPair : 0) - (rerunVoice ? AUDIENCE.rerunVoice : 0)
     // Under the Presence rules (D178 slice 2): faces that read well on a small screen hold the audience; an average face is 0.
     + (pres && faces.length ? AUDIENCE.presence * (faces.reduce((a, id) => a + presenceMult(pres(id)), 0) / faces.length - 1) : 0);
-  return Object.freeze({ week: input.week, day: input.day, townId: input.townId, pickedBy: input.pickedBy, bout: bout ? Object.freeze(bout) : null, interview: interview ? Object.freeze(interview) : null, audience: round2(audience) });
+  return Object.freeze({ week: input.week, day: input.day, townId: input.townId, pickedBy: input.pickedBy, bout: bout ? Object.freeze(bout) : null, ...(hour ? { second: second ? Object.freeze(second) : null } : {}), interview: interview ? Object.freeze(interview) : null, audience: round2(audience) });
 }
 
 const samePair = (x: readonly [string, string], y: readonly [string, string]) => (x[0] === y[0] && x[1] === y[1]) || (x[0] === y[1] && x[1] === y[0]);
@@ -378,20 +434,24 @@ export function nextRecognition(tv: Television, episode: Episode | null): Televi
       if (f >= FLOOR) (out[id] ??= {})[t] = f;
     }
   }
+  // A network's slot (D197) teaches a viewer more or less than a local station's evening (1).
+  const teach = tv.network?.slot.teach ?? 1;
   const gain = (id: string, g: number) => {
     for (const [t, r] of Object.entries(tv.station.reach)) {
       if (r <= 0) continue;
       const v = out[id]?.[t] ?? 0;
-      (out[id] ??= {})[t] = v + (1 - v) * Math.min(1, g * r);
+      (out[id] ??= {})[t] = v + (1 - v) * Math.min(1, g * teach * r);
     }
   };
-  if (episode?.bout) {
-    const q = Math.min(1.25, Math.max(0, (episode.bout.starsRaw ?? 0) / 4));
-    episode.bout.wrestlers.forEach((id, k) => {
-      const m = episode.bout!.presence ? presenceMult(episode.bout!.presence[k]!) : 1;
-      gain(id, GAIN_BOUT * q * m * (episode.bout!.winnerId === null ? 1 : episode.bout!.winnerId === id ? 1.25 : 0.75));
+  const featured = (b: EpisodeBout) => {
+    const q = Math.min(1.25, Math.max(0, (b.starsRaw ?? 0) / 4));
+    b.wrestlers.forEach((id, k) => {
+      const m = b.presence ? presenceMult(b.presence[k]!) : 1;
+      gain(id, GAIN_BOUT * q * m * (b.winnerId === null ? 1 : b.winnerId === id ? 1.25 : 0.75));
     });
-  }
+  };
+  if (episode?.bout) featured(episode.bout);
+  if (episode?.second) featured(episode.second);
   if (episode?.interview) gain(episode.interview.wrestlerId, GAIN_TALK * episode.interview.talk * (episode.interview.presence !== undefined ? presenceMult(episode.interview.presence) : 1));
   const sorted: Record<string, Readonly<Record<string, number>>> = {};
   for (const id of Object.keys(out).sort()) {

@@ -18,7 +18,8 @@ import { byKey, employees, ensureRelationships } from '../rel/employment';
 import { payoffDialForArchetype, payoffPool, rent, showRevenue } from '../econ/settlement';
 import { attractionFee, type Attraction, type AttractionDeal, type ManagerBars } from '../sim/attraction';
 import type { AddedSaturday } from '../sim/calendar';
-import { channelSix, OFFER, openTelevision } from '../sim/tv';
+import { channelSix, OFFER, openTelevision, type Television } from '../sim/tv';
+import { guaranteedAfter, MARKET_TOWN, openBids } from '../sim/bids';
 import { NEWCOMER_MATCHES, VETERAN_MATCHES, withStyle, type StyleChoice } from '../ai/style';
 import { withPremises } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
@@ -264,7 +265,7 @@ export function squareDeals(world: World, endWeek: number, star?: string): World
 }
 
 export interface GoalResult {
-  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed' | 'gate' | 'star' | 'money' | 'town';
+  readonly id: 'blowoff' | 'house' | 'cash' | 'crowned' | 'defense' | 'renewed' | 'gate' | 'star' | 'money' | 'town' | 'face' | 'market';
   readonly label: string;
   readonly met: boolean;
   readonly detail: string;
@@ -881,4 +882,120 @@ export function judgeThreeSaturdays(scenario: ScenarioState, world: World, lastW
   ];
   const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];
   return { finished, won: finished && !folded && goals.some((g) => g.met), goals: ordered };
+}
+
+/**
+ * "The Television Bids" (D197, docs/TV-BIDS-PLAN.md): Channel 6 renewed, and two networks want the telecast. The
+ * territory is Road to December's, played on the AI from week 1 with Channel 6 on Wrestling on Channel 6's dates; its
+ * station renews (authored: as if the player had won that scenario) and its season runs past the Classic. The letters
+ * come in `letters`; the office answers by the end of `deadline` (`sim/bids.ts`). The run ends at the December Classic.
+ *
+ * Judged at the Classic; each ending met is named, best first, and the run is won if at least one is, with the Classic's
+ * house at `homeFloor` of the building or better (the home gate the deal mustn't cost):
+ * - money: the office's net over the run, with the deal's guaranteed weeks after it, is `money` or more;
+ * - a face across the towns: one wrestler known (`faceRecognition` or more) in `faceTowns` towns besides Harbor City;
+ * - a new market: the new market's Saturday drew `marketHouse` or more.
+ */
+export const TV_BIDS = {
+  id: 'tv-bids',
+  title: 'The Television Bids',
+  startWeek: 40,
+  /** The letters, and the last week to answer them. */
+  letters: 40,
+  deadline: 41,
+  endWeek: 51,
+  /** Channel 6's renewed season runs to here: past the Classic, so its next verdict falls outside the run. */
+  localUntil: 52,
+  /** The endings' bars (first pass; `sim bids` sets them). */
+  money: cents(600_000),
+  faceRecognition: 0.3,
+  faceTowns: 3,
+  marketHouse: 1_800,
+  homeFloor: 0.85,
+} as const;
+
+/** Channel 6 renewed, its season running to TV_BIDS.localUntil and rolling on from there (D197's authored start). */
+function renewedLocal(tv: Television): Television {
+  const reviews = tv.reviews.map((r) => (r.kind === 'renewal' && !r.ok ? Object.freeze({ ...r, ok: true }) : r));
+  return Object.freeze({ ...tv, status: 'renewed' as const, until: Math.max(tv.until, TV_BIDS.localUntil), rolling: true as const, reviews: Object.freeze(reviews) });
+}
+
+/**
+ * Generates the territory with Channel 6 on Wrestling on Channel 6's dates and plays it on the AI (the booker choosing
+ * each broadcast) until week 40 is next. Channel 6 renews whatever its audience (the scenario's premise); then the
+ * contracts are squared, the new market is placed outside the circuit, and the letters are on the desk.
+ */
+export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
+  const x = TV_BIDS, ch6 = CHANNEL_SIX;
+  let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
+  if (!world.promotion) throw new Error('startTelevisionBids: no promotion');
+  const tv = openTelevision({ station: channelSix(world.towns.map((t) => t.id)), offered: ch6.offerWeek, from: ch6.pilotWeek, review: ch6.reviewWeek, decide: ch6.decideWeek, until: ch6.endWeek, production: ch6.production, pilotFee: ch6.pilotFee, fee: ch6.fee });
+  world = Object.freeze({ ...world, tv });
+  while (world.week < x.startWeek - 1 && world.status === 'running') {
+    world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    // The station renews at its decision (authored), so the signal stays on through the autumn.
+    if (world.tv && world.week >= ch6.decideWeek && world.tv.status !== 'renewed') world = Object.freeze({ ...world, tv: renewedLocal(world.tv) });
+  }
+  if (world.status !== 'running' || !world.promotion) throw new Error(`startTelevisionBids: seed ${identity.seed} folded before week ${x.startWeek}`);
+  world = Object.freeze({ ...world, tv: renewedLocal(world.tv!) });
+  if (world.economy) world = squareDeals(world, x.endWeek);
+  const market = Object.freeze({ ...MARKET_TOWN, buzz: 0, popularity: 50, reputation: 50 });
+  world = Object.freeze({ ...world, market, bids: openBids(world.towns.map((t) => t.id), market.id, x.letters, x.deadline, x.endWeek) });
+  world = withStyle(world, opts.style);
+  if (opts.premises) world = withPremises(world);
+  if (opts.townMemory) world = withTownMemory(world);
+  if (opts.styleFit) world = withStyleFit(world);
+  if (opts.settledMemory) world = withSettledMemory(world);
+  // The move rules (D196): a new game of every scenario starts under them (I276); a run in progress keeps its own.
+  if (opts.moves) world = withMoves(world);
+  if (opts.presence) world = withPresence(world);
+  return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash } };
+}
+
+/** The wrestler known in the most circuit towns besides the first (D197's face ending): his towns at `bar` or better. */
+export function bestKnown(world: World, bar: number): { id: string; towns: string[] } | null {
+  const rec = world.tv?.recognition ?? {};
+  const away = world.towns.slice(1).map((t) => t.id);
+  let best: { id: string; towns: string[]; sum: number } | null = null;
+  for (const id of Object.keys(rec).sort()) {
+    const towns = away.filter((t) => (rec[id]![t] ?? 0) >= bar);
+    const sum = away.reduce((a, t) => a + (rec[id]![t] ?? 0), 0);
+    if (!best || towns.length > best.towns.length || (towns.length === best.towns.length && sum > best.sum)) best = { id, towns, sum };
+  }
+  return best && { id: best.id, towns: best.towns };
+}
+
+/**
+ * The Television Bids' verdict (D197) once the Classic has run: the endings met first (money, a face across the towns,
+ * a new market), then the home floor every ending needs. Won when the floor holds and at least one ending is met; a
+ * fold is a loss.
+ */
+export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
+  const x = TV_BIDS;
+  const folded = world.status === 'folded' || !world.promotion;
+  const finished = folded || world.week >= scenario.endWeek;
+  const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;
+  const name = (id: string) => world.wrestlers[id]?.ringName ?? world.wrestlers[id]?.name ?? id;
+  const show = lastWeekEvents.find((e) => e.type === 'show' && e.payload.kind === 'tentpole');
+  const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
+  const home = !folded && capacity > 0 && attendance >= x.homeFloor * capacity;
+  const after = guaranteedAfter(world.tv, scenario.endWeek);
+  const run = (world.promotion?.cash ?? 0) - scenario.startCash;
+  const net = run + after.net;
+  const face = bestKnown(world, x.faceRecognition);
+  const townName = (id: string) => world.towns.find((t) => t.id === id)?.name ?? id;
+  const mk = world.bids?.market, market = world.market;
+  const marketShow = mk && market ? world.history.find((h) => h.week === mk.week)?.shows.find((sh) => sh.townId === market.id) : undefined;
+  const goals: GoalResult[] = [
+    { id: 'money', label: `The deal nets ${money(x.money)} or more, its guaranteed weeks counted`, met: home && net >= x.money,
+      detail: `${money(run)} over the run${after.weeks ? `, and ${money(after.net)} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'} after it` : ''}: ${money(net)}` },
+    { id: 'face', label: `A wrestler known in ${x.faceTowns} towns besides ${world.towns[0]?.name ?? 'the home town'}`, met: home && !!face && face.towns.length >= x.faceTowns,
+      detail: face && face.towns.length ? `${name(face.id)}: known in ${face.towns.map(townName).join(', ')}` : 'no one is known away from home' },
+    { id: 'market', label: `A Saturday in ${market?.name ?? 'the new market'} draws ${x.marketHouse.toLocaleString('en-US')} or more`, met: home && !!marketShow && marketShow.attendance >= x.marketHouse,
+      detail: !mk ? `no Saturday was booked in ${market?.name ?? 'the new market'}` : marketShow ? `${marketShow.attendance.toLocaleString('en-US')} of ${marketShow.capacity.toLocaleString('en-US')}` : 'the Saturday did not run' },
+  ];
+  const ordered = [...goals.filter((g) => g.met), ...goals.filter((g) => !g.met)];
+  const floor: GoalResult = { id: 'house', label: `The Classic draws ${Math.round(100 * x.homeFloor)}% of the house (every ending needs it)`, met: home,
+    detail: show ? `${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} (${Math.round((100 * attendance) / Math.max(1, capacity))}%)` : 'the Classic did not run' };
+  return { finished, won: finished && !folded && home && goals.some((g) => g.met), goals: [...ordered, floor] };
 }

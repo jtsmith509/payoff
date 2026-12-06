@@ -1,6 +1,6 @@
 # The Television Bids: two offers for a proven local telecast (plan, D197)
 
-**Status (2026-12-06): planned; the designer answered all six choices with the recommendations (below). Next: step 1, the engine.** The designer put the scenario on the roadmap after Wrestling on Channel 6 (D166); this plan checks it against the game as it stands (`cd0c071`, engine 0.50.0) and sets the order of work.
+**Status (2026-12-06): step 1 (the engine) built, I277, engine 0.51.0. Next: step 2, the harness.** The designer answered all six choices with the recommendations (below). The designer put the scenario on the roadmap after Wrestling on Channel 6 (D166); this plan checks it against the game as it stands (`cd0c071`, engine 0.50.0) and sets the order of work.
 
 **The idea.** Channel 6 renewed. The office has shown it can put on a weekly telecast that people watch, and now two networks want it. One offers a dependable early Saturday evening hour on a few stations, with more dates guaranteed. The other offers a late half-hour on many stations, with fewer dates. The player takes one, counters one term, or stays with Channel 6. Either network can make the territory bigger; either can cost the home gate if the broadcast gives away what the hall was selling.
 

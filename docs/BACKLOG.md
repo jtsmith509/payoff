@@ -435,7 +435,8 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **After Channel 6:** a territory that has proved it can produce a local telecast gets two competing offers: accept either, counter on one term, or stay local. A DuMont-style challenger (a dependable early Saturday evening hour, more guaranteed dates, fewer stations) against an NBC-style network (a late half-hour, fewer dates, more markets). The offers are fictional.
 - **Track which stations carry the show and when it airs.** A reliable hour makes a wrestler known in neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch.
 - **Prototype:** one authored scenario with two offer letters, a TV listings clipping and the accountant's report on what the deal did for the territory. Plan it after Three Saturdays and signature moves.
-- *Planned (2026-12-06, `docs/TV-BIDS-PLAN.md`):* the designer answered its six choices (D197): autumn with Channel 6 renewed, a sixth town as the new market, the hour's two bouts, one counter, separate endings with a home floor, the sandbox later. Next: the engine.
+- *Planned (2026-12-06, `docs/TV-BIDS-PLAN.md`):* the designer answered its six choices (D197): autumn with Channel 6 renewed, a sixth town as the new market, the hour's two bouts, one counter, separate endings with a home floor, the sandbox later.
+- *Step 1 built (2026-12-06, I277, engine 0.51.0):* network deals with stations and slots, the hour's second bout, the offers and the counter, the new market (Port Adair) and its Saturday, the scenario's start and judge. Next: the harness (`sim bids`).
 
 ## 65. Grades for judgments, numbers for quantities (raised 2026-12-06, D195)
 - **First, the venue sheet:** "600 seats · Atmosphere A · Local appetite B+", with the records showing how many paid.

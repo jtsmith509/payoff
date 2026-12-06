@@ -6,6 +6,7 @@ import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
 import { calendarWeek, type CalendarWeek } from '../sim/calendar';
 import type { VisitorAsk } from '../sim/attraction';
+import type { BidsDecision } from '../sim/bids';
 import { isEventBudgetWeek } from '../econ/event';
 import { cents } from '../core/money';
 import { PAYROLL, type PayrollTable, type RenewalAnswer, type RenewalSituation } from '../econ/payroll';
@@ -60,6 +61,8 @@ export interface OwnerDecisions {
    * starts over: no town knows it. The AI owner never switches.
    */
   readonly moves?: readonly { readonly id: string; readonly move: string }[];
+  /** The Television Bids (D197): a counter, an answer, or the new market's Saturday. The AI owner never answers. */
+  readonly bids?: BidsDecision | null;
 }
 
 export function bufferWeeks(a: OwnerArchetype, c: Constants): number {
