@@ -442,6 +442,39 @@ The designer answered 52 questions through a Codex interview chat while travelin
   - **Night by night:** the same bout runs every loop night, as now (per-night cards were rejected: a large simulation change, with more decisions every week). For each night: the town, the expected crowd and gate, and the star power the winner takes.
   - **Week by week:** heat going in and coming out, since the simulation updates heat once a week from the week's matches, and the booker's star range for the bout.
 
+**D197. The Television Bids: two offers for a proven local telecast** (the designer, 2026-12-06: a follow-up to Wrestling on Channel 6, D166, on the long-term roadmap; backlog 66; not yet planned in detail).
+- *The choice:* a territory that has proved it can produce a local telecast gets two offers. The player accepts one, counters on one term, or stays local.
+- *The two offers (fictional, after the period's patterns):* a DuMont-style challenger with a dependable early Saturday evening hour, more guaranteed dates and fewer stations (room to introduce a prospect and build a feud across several broadcasts); an NBC-style network with a late half-hour, fewer dates and more markets (one strong bout and a short interview to make an impression). The period basis: DuMont carried wrestling in prime time while most network sport moved out of those hours.
+- *What the engine tracks:* which stations carry the show and when it airs. A reliable hour can make a wrestler known in three neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch (the free-vs-paid rule of D166 at a larger scale).
+- *Prototype:* one authored scenario on the paper system (D179): two offer letters, a TV listings clipping and the accountant's report.
+- *Reference:* the period's network wrestling contracts and listings (https://cdm17103.contentdm.oclc.org/digital/api/collection/p17103coll10/id/1005/download#page=19).
+
+**D196. Signature moves: the one move a crowd learns to look for** (the designer, 2026-12-06; planned in `docs/MOVES-PLAN.md`; backlog 64).
+- *The move:* every wrestler has one. Veterans arrive with theirs. For a prospect, Stan suggests two that suit his style and experience; the player picks one in the talent file and gives him a few dates with a reliable opponent. If it never gets much response, he tries the other.
+- *Feedback:* one line from the road: "Millbrook started hollering when Calder went for the spin. Try it again Saturday."
+- *The engine tracks two things that grow at different rates:* how reliably he hits it, and which crowds recognize it (town by town). The opponent and the bout's length matter. A move can be reliable in the ring and mean little to a town seeing it for the first time. It gives a reason to ask for a particular match, and it is not a flat star bonus.
+- *The payoff:* booking around a move the crowd already knows. Easton slips away from Calder's spin on the road; in May Calder finally wins with it in Harbor City. A win with it in a feud's blowoff; the Courier reports *how* he won (after the Medford Mail Tribune, 1950, and the Milwaukee Journal, 1952, as models for how results are written); the next picture card (D194) bills him "Master of the Airplane Spin".
+- *First release:* Stan handles moves in routine booking. On feature bouts the player gets one optional call: try it, save it for the return, or win with it tonight.
+
+**D195. Grades for judgments, numbers for quantities** (the designer, 2026-12-06; replaces backlog 13's rule from D100, C5; backlog 65).
+- *The rule:* letter grades for judgments against the standards of the day; numbers for quantities with units, and for ratings whose scale is deliberately held constant across eras. Match ratings stay in stars, with the critic's rating shown apart from the official record.
+- *By kind (the designer's table):*
+
+| Area | Grades | Numbers |
+|---|---|---|
+| Wrestlers and staff | Ring work, Talk, Look, face and heel effectiveness, potential, TV Presence, negotiating and scouting ability | Age, billed height and weight, dates worked, bouts, title defences, pay, contract terms |
+| Cities and crowds | Wrestling appetite, taste for decisive finishes, local media strength, the crowd's trust in the promotion | Population for a dated geography, travel miles and hours, paid attendance, households reached where measured |
+| Venues | Atmosphere, sightlines, acoustics, condition, local standing, ease of securing a date | Seats in the wrestling setup, occupancy, rent, dates available, gate and sellouts |
+| Promotions and titles | Local reputation; a belt's standing among its contemporaries | Cash, revenue, payroll, roster size, reign length, any valuation with a defined method |
+| Matches and feuds | The office's read on feud heat; how well a bout fits its audience | Match time, meetings, attendance and gate; stars for match ratings, the critic's apart from the official record |
+
+- *Why:* a value stored on a 0–100 scale says how the engine uses it; the display follows what it means. 0.48.0 is partway there: the wrestler file shows Ring, Talk, Look, Potential and TV Presence as letters, and the venue sheet shows capacity, attendance and occupancy as numbers.
+- *The benchmark:* a grade is relative to a benchmark wider than the roster: the era and the division, and for TV Presence (D178) the medium. Difficulty changes the certainty (Easy B, Hard "B− to B+"), never the meaning. A scouting report keeps the benchmark it was written against, so an old report still reads as it did.
+- *Money in artifacts:* the 1952 ticket and pay envelope show the dollars actually paid. When the Books compare eras they show the dollars at the time and the inflation-adjusted dollars, with the base year named. A house shows as "4,000 paid" beside "100% full".
+- *Star Power:* stays a number for current goals and records (scenarios use thresholds like 500). Its gains scale with attendance, so a man in bigger buildings has more chance to build it. Before any ranking across eras, choose between total drawing reach (rewards scale) and standing among contemporaries (an era-relative grade).
+- *Gaps against the rule today:* the letter bands use fixed thresholds with no era benchmark (`packages/engine/src/core/grades.ts`); Easy shows raw scores for some traits that are letters elsewhere; backlog 8 still asks to grade a venue's capacity and a town's travel distance (both are numbers under this rule; settle it before the town and venue systems grow).
+- *First application:* the venue sheet (`venueCard` in `packages/web/src/main.ts`): "600 seats · Atmosphere A · Local appetite B+".
+
 **D194. Picture cards: a Harbor City Wrestling series** (the designer, 2026-12-06: "I'd make wrestler cards one of Payoff's signature artifacts. Programs remember the night. Trading cards remember who the promotion was selling at the time"; planned in `docs/PICTURE-CARDS-PLAN.md`; the first pass is next).
 - *The series:* a fictional HCW picture-card series handed out at selected Saturday shows, after the Exhibit Supply Company's arcade cards and Parkhurst's 1954–55 set, with a local sponsor on the back.
 - *The card:* a large portrait in one ink on a cream border, the ring name and a number, readable at about 128 × 176; the back in the promotion's public voice (billed hometown, height and weight, a two-sentence pitch, the issue date). Kept as issued: a lost belt or a new name never reprints it.

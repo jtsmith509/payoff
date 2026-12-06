@@ -106,6 +106,7 @@ Every town and every venue gets letter-graded attributes and a few distinguishin
 - **Towns (graded):** size, wrestling appetite (how hot the town runs), spending power, media (a paper that covers wrestling, a radio or TV footprint, O90), rival attractions, and travel distance in the loop.
 - **Venues (graded):** capacity, atmosphere (how much the building lifts a crowd and a match), prestige or legend (history, past great nights), acoustics and sightlines, rent terms and the operator's goodwill (the date agreement, backlog item 6), condition, and availability (other bookings that compete for your dates).
 - **Characteristics:** short tags with mechanical effects, e.g. "the old armory where the crowd sits on top of the ring" (a match-quality lift), "a legendary building" (draws on its name; Prestige grows faster), "a fight town" (loves brawls, punishes dull finishes), "a fickle crowd" (buzz swings wider), "the operator's nephew wrestles" (strings attached).
+- *Under D195 (2026-12-06):* a town's size and travel distance and a venue's capacity, rent and availability are quantities, shown as numbers (population, miles and hours, seats, dollars, dates); the judgments (appetite, spending, media, atmosphere, prestige, acoustics and sightlines, condition, the operator's goodwill) are grades.
 - **Discovery:** grades are revealed through play (the town and the venue as estimates that tighten with shows run there, like the fog of war on wrestlers), so finding out your small-town hall is a legendary building is a moment.
 - **Hooks in M1a:** towns already have population, capacity, buzz and popularity (§5); venue atmosphere could feed match quality (a build or booth-like multiplier, §4.6) and the draw (appeal, §5.2); the per-town goodwill and the Codex audit's "keep a town's date" loop (backlog item 6) are the natural home for operators and rent terms; the name generator (item 3) supplies venue names.
 - **Design questions:** how many attributes are worth showing; how big a venue's edge may be against the roster's (a great building should matter, never decide); whether venues change over time (a fire, a renovation, a new operator); whether a promotion can move a town to a better venue, and at what cost.
@@ -140,6 +141,7 @@ Media are the primary way the player learns what happens, beside his own rosters
 ## 13. Display rules (D100, C5)
 
 Era-agnostic traits (athleticism, the grades) appear as letter grades. Measures that must compare across eras (money, organization value) appear as numbers. Matches appear in stars at half- or quarter-star steps (step to choose).
+- *Replaced by D195 (2026-12-06):* grades for judgments against the standards of the day; numbers for quantities with units and for ratings held constant across eras; stars for matches. The follow-ups are item 65.
 
 ## 14. Falls and time-limit draws (D104, G3)
 
@@ -428,6 +430,23 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Price Saturday apart from the road:** one ticket price covers the week, so a Saturday priced for 4,000 seats prices the road's small halls out (Lone Pine 189 of 600 at $2). An engine change: the owner's decision, the forecast, the ledger and the AI owner's pricing.
 - **Book for Saturday from the shortlist:** the winner, finish and time open with both names filled in; the faces warning stays.
 - **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
+
+## 66. The Television Bids (raised 2026-12-06, D197)
+- **After Channel 6:** a territory that has proved it can produce a local telecast gets two competing offers: accept either, counter on one term, or stay local. A DuMont-style challenger (a dependable early Saturday evening hour, more guaranteed dates, fewer stations) against an NBC-style network (a late half-hour, fewer dates, more markets). The offers are fictional.
+- **Track which stations carry the show and when it airs.** A reliable hour makes a wrestler known in neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch.
+- **Prototype:** one authored scenario with two offer letters, a TV listings clipping and the accountant's report on what the deal did for the territory. Plan it after Three Saturdays and signature moves.
+
+## 65. Grades for judgments, numbers for quantities (raised 2026-12-06, D195)
+- **First, the venue sheet:** "600 seats · Atmosphere A · Local appetite B+", with the records showing how many paid.
+- **A benchmark for the letter bands:** grades relative to the era and division (for TV Presence, the medium), kept with each scouting report; difficulty widens or narrows the range, never moves the meaning.
+- **Easy's raw scores:** show the same letters as everywhere else, with the range.
+- **Backlog 8's capacity and travel distance** are numbers (seats, miles and hours); settle it there before the town and venue systems grow.
+- **Star Power across eras:** decide between total drawing reach and standing among contemporaries before any all-time ranking.
+- **Money across eras in the Books:** dollars at the time beside inflation-adjusted dollars, with the base year named; the paper keeps the dollars paid.
+
+## 64. Signature moves (raised 2026-12-06, D196)
+- **Plan:** `docs/MOVES-PLAN.md`. One move per wrestler; reliability and town-by-town recognition, growing at different rates; Stan's two suggestions for a prospect in the talent file; one road line; the feature-bout call (try it, save it, win with it); the Courier's how-he-won line and the card's billing.
+- **Order:** engine, harness (`sim moves`), page, paper, acceptance; after Three Saturdays.
 
 ## 63. Picture cards (raised 2026-12-06, D194)
 - **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).
