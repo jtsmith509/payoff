@@ -180,14 +180,31 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
   // 3. Order: best last (main event).
   const score = (p: (typeof pairs)[number]) => val(p.a, p.b) * heatOf(p.a, p.b) * (p.program ? 1.5 : 1);
   const base = [...pairs].sort((p, q) => score(p) - score(q) || (p.a < q.a ? 1 : -1));
-  const n = base.length;
+  // A visiting star with terms works the Saturday only on a Saturday week (D192): on the loop, his opponent meets the
+  // best-valued wrestler left off the card (his division), in his slot; with nobody left, the bout comes off the loop.
+  const visitor = (id: string) => !!byId.get(id)!.attraction?.terms;
+  const loopBase = cal.isBigShowWeek && base.some((p) => visitor(p.a) || visitor(p.b)) ? (() => {
+    const bench = roster.filter((r) => !used.has(r.id) && !r.attraction?.terms).map((r) => r.id);
+    const out: typeof pairs = [];
+    for (const p of base) {
+      if (!visitor(p.a) && !visitor(p.b)) { out.push(p); continue; }
+      const stay = visitor(p.a) ? p.b : p.a;
+      if (visitor(stay)) continue;
+      const sub = bench.filter((id) => sameDivision(byId.get(id)!.division, byId.get(stay)!.division)).sort((x, y) => val(stay, y) - val(stay, x) || (x < y ? -1 : 1))[0];
+      if (!sub) continue;
+      bench.splice(bench.indexOf(sub), 1);
+      out.push({ a: stay < sub ? stay : sub, b: stay < sub ? sub : stay, program: false, blowoff: false });
+    }
+    return out;
+  })() : base;
   /**
    * A card's running order: the philosophy's featured bouts (D158; Balanced keeps the order as it is), then a Special
    * Attraction's date advertised (D164 step 5): his bout goes no lower than third from the top.
    */
   const lift = (p: (typeof pairs)[number]) => rosterLift(view, byId.get(p.a)!, byId.get(p.b)!);
-  const orderFor = (kind: CardKind) => {
-    const { order, decided } = styledOrder(view, base, score, kind);
+  const orderFor = (kind: CardKind, from: typeof base) => {
+    const n = from.length;
+    const { order, decided } = styledOrder(view, from, score, kind);
     // The roster philosophy (D158, step 2) orders the undercard's close calls too, below the main event and the featured
     // bouts: Develop prospects moves the newcomer's bout up, Veteran-led a newcomer's down. The bouts it moved are named.
     const moved: Array<readonly [string, string]> = [];
@@ -210,7 +227,9 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
 
   const book = (kind: CardKind): { card: Card; note: string | null } => {
     const id = `C${cal.week}-${kind === 'loop' ? 'L' : 'B'}`;
-    const { order, decided, moved } = orderFor(kind);
+    const from = kind === 'loop' ? loopBase : base;
+    const n = from.length;
+    const { order, decided, moved } = orderFor(kind, from);
     const speakers: Array<readonly [string, string]> = [];
     // Each bout's job, winner, finish and length: the booker's judgment (D165), shared with the booking assistant.
     const onTrack: Array<readonly [string, string]> = [];

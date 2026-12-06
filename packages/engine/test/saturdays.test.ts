@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionFee, calendarOf, cents, calendarWeek, generateWorld, tick, weekNights,
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, attractionFee, calendarOf, cents, calendarWeek, generateWorld, managerAnswer, managerProblems, tick, weekNights,
+  type Attraction, type LedgerEntry,
   type SimEvent, type World,
 } from '../src';
 
@@ -77,7 +78,7 @@ describe('a visiting star\'s terms (D192)', () => {
     expect(settled.length).toBe(mine.length);
     expect(r.world.promotion!.cash - world.promotion!.cash).toBe(r.ledger.reduce((a, e) => a + e.amount, 0));
   });
-  it('is paid once a date: on a Saturday week, from the Saturday\'s gate, though he works the loop too', () => {
+  it('on a Saturday week works the Saturday only, and is paid from its gate', () => {
     const base = generateWorld(id(5), C);
     const star = base.promotion!.roster[0]!;
     const deal = { guarantee: cents(40000), share: 0.2, over: cents(100000) };
@@ -90,6 +91,66 @@ describe('a visiting star\'s terms (D192)', () => {
     expect(mine[0]!.day).toBe(sat.day);
     const gate = r.ledger.find((x) => x.account === 'gate' && x.day === sat.day)!.amount;
     expect(-mine[0]!.amount).toBe(attractionFee(deal, gate));
-    expect(new Set(worked.map((e) => e.day)).size).toBeGreaterThan(1);
+    expect(worked.map((e) => e.day)).toEqual([sat.day]);
+  });
+});
+
+describe('the visiting star\'s manager (D192)', () => {
+  const play = (world: World, weeks: number) => {
+    const events: SimEvent[] = [], ledger: LedgerEntry[] = [];
+    for (let k = 0; k < weeks; k++) { const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS }); events.push(...r.events); ledger.push(...r.ledger); world = r.world; }
+    return { world, events, ledger };
+  };
+  const bars = { house: 3000, stars: 3, fee: cents(25000) };
+  it('answers a loss by the record: once, for the last date, for a local who drew well and had a good match', () => {
+    const first = { house: 3400, stars: 3.5 };
+    expect(managerAnswer({ datesLeft: 1, askedBefore: false, first }, bars)).toEqual({ agreed: true, fee: cents(25000) });
+    expect(managerAnswer({ datesLeft: 1, askedBefore: true, first }, bars)).toEqual({ agreed: false, reason: 'asked_before' });
+    expect(managerAnswer({ datesLeft: 2, askedBefore: false, first }, bars)).toEqual({ agreed: false, reason: 'not_last_date' });
+    expect(managerAnswer({ datesLeft: 1, askedBefore: false, first: null }, bars)).toEqual({ agreed: false, reason: 'never_met' });
+    expect(managerAnswer({ datesLeft: 1, askedBefore: false, first: { house: 2000, stars: 4 } }, bars)).toEqual({ agreed: false, reason: 'drew_poorly' });
+    expect(managerAnswer({ datesLeft: 1, askedBefore: false, first: { house: 3400, stars: 2 } }, bars)).toEqual({ agreed: false, reason: 'poor_match' });
+  });
+  it('refuses a loss he hasn\'t agreed and the loop on a Saturday week; a DQ, a draw or an agreed loss is fine', () => {
+    const deal = { guarantee: cents(40000), share: 0.2, over: cents(100000) };
+    const vane: Attraction = { hook: 'a national star', from: 5, to: 7, dates: 3, deal };
+    const at = (a: Attraction) => (id: string) => (id === 'V' ? a : undefined);
+    const card = (kind: string, plannedWinner: string, finish: 'clean' | 'dirty' | 'dq' | 'draw') => ({ id: kind, kind, matches: [{ id: `${kind}-1`, wrestlers: ['L', 'V'] as const, plannedWinner, finish }] });
+    expect(managerProblems([card('big', 'L', 'clean')], at(vane), 5, true)).toEqual(["big-1: V's manager hasn't agreed to a loss"]);
+    expect(managerProblems([card('big', 'L', 'dq'), card('big', 'L', 'draw'), card('big', 'V', 'dirty')], at(vane), 5, true)).toEqual([]);
+    expect(managerProblems([card('big', 'L', 'clean')], at({ ...vane, lossAgreed: { week: 5, fee: cents(1) } }), 5, true)).toEqual([]);
+    expect(managerProblems([card('big', 'L', 'clean')], at({ ...vane, lossAgreed: { week: 6, fee: cents(1) } }), 5, true)).toHaveLength(1);
+    expect(managerProblems([card('loop', 'V', 'clean')], at(vane), 5, true)).toEqual(['loop-1: V works the Saturday only on a Saturday week']);
+    expect(managerProblems([card('loop', 'V', 'clean')], at(vane), 5, false)).toEqual([]);
+    expect(managerProblems([card('big', 'L', 'clean')], at({ hook: 'a touring giant', from: 5, to: 7 }), 5, true)).toEqual([]);
+  });
+  const visiting = (seed: number, lossWeek?: number, weakest = false) => {
+    const base = generateWorld(id(seed), C);
+    const star = [...base.promotion!.roster].sort((a, b) => (base.wrestlers[b]!.starPower - base.wrestlers[a]!.starPower) * (weakest ? -1 : 1))[0]!;
+    const deal = { guarantee: cents(40000), share: 0.2, over: cents(100000) };
+    const attraction: Attraction = { hook: 'a national star', from: 2, to: 4, dates: 3, appeal: 0.6, deal, ...(lossWeek ? { lossAgreed: { week: lossWeek, fee: cents(25000) } } : {}) };
+    const world: World = { ...base, saturdays: [{ week: 2, townIndex: 0 }, { week: 3, townIndex: 1 }, { week: 4, townIndex: 0 }], wrestlers: { ...base.wrestlers, [star]: { ...base.wrestlers[star]!, attraction } } };
+    return { world, star, deal };
+  };
+  it('the booker keeps his rules: the Saturday only, never a loss, his terms once a date', () => {
+    for (const [seed, weakest] of [[6, false], [7, false], [8, true], [9, true]] as const) {
+      const { world, star, deal } = visiting(seed, undefined, weakest);
+      const r = play(world, 5);
+      const his = r.events.filter((e) => e.type === 'match_result' && e.participants.includes(star));
+      expect([...new Set(his.map((e) => e.week))]).toEqual([2, 3, 4]);
+      expect(his.every((e) => e.payload.cardKind === 'big')).toBe(true);
+      expect(his.every((e) => e.payload.winnerId === star || e.payload.finish === 'dq' || e.payload.finish === 'draw')).toBe(true);
+      expect(r.events.some((e) => e.type === 'refusal_check' && e.payload.loser === star)).toBe(false);
+      const fees = r.ledger.filter((e) => e.party === star);
+      expect(fees.map((e) => e.week)).toEqual([2, 3, 4]);
+      for (const e of fees) expect(-e.amount).toBe(attractionFee(deal, r.ledger.find((x) => x.account === 'gate' && x.day === e.day && x.week === e.week)!.amount));
+    }
+  });
+  it('an agreed loss is paid with that week\'s terms', () => {
+    const { world, star, deal } = visiting(6, 4);
+    const r = play(world, 5);
+    const fees = r.ledger.filter((e) => e.party === star);
+    const gate = (e: (typeof fees)[number]) => r.ledger.find((x) => x.account === 'gate' && x.day === e.day && x.week === e.week)!.amount;
+    expect(fees.map((e) => -e.amount - attractionFee(deal, gate(e)))).toEqual([0, 0, 25000]);
   });
 });

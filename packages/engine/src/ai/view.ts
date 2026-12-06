@@ -60,13 +60,17 @@ export interface BookerAttraction {
   readonly datesLeft: number | null;
   /** His own lift (D192), when it isn't ATTRACTION_APPEAL. */
   readonly appeal?: number;
+  /** A visiting star with terms (D192): his manager protects him, and on a Saturday week he works the Saturday only. */
+  readonly terms?: true;
+  /** His manager agreed a loss this week (D192). */
+  readonly lossAgreed?: true;
 }
 
 /** The booker's entry for an attraction this week: absent when he has none; null when he can't be booked (outside his window, or his dates spent). */
 export function bookerAttraction(a: Attraction | undefined, week: number): BookerAttraction | null | undefined {
   if (!a) return undefined;
   if (!attractionOpen(a, week)) return null;
-  return Object.freeze({ hook: a.hook, ...(a.market ? { market: a.market } : {}), from: a.from, to: a.to, datesLeft: attractionDatesLeft(a, week), ...(a.appeal !== undefined ? { appeal: a.appeal } : {}) });
+  return Object.freeze({ hook: a.hook, ...(a.market ? { market: a.market } : {}), from: a.from, to: a.to, datesLeft: attractionDatesLeft(a, week), ...(a.appeal !== undefined ? { appeal: a.appeal } : {}), ...(a.deal ? { terms: true as const } : {}), ...(a.lossAgreed?.week === week ? { lossAgreed: true as const } : {}) });
 }
 
 export interface BookerPair {

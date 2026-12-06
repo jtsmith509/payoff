@@ -49,7 +49,7 @@ import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
 import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
-import { attractionDone, attractionFee, attractionOpen, attractionWorked } from './attraction';
+import { attractionDone, attractionFee, attractionOpen, attractionWorked, managerProblems } from './attraction';
 import { presenceTable } from './presence';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
@@ -769,6 +769,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
     const wrong = premiseProblems(cards.premises, world.premises !== undefined, bouts, programOf);
     if (wrong.length) throw cardRejected(`tick: ${wrong.join('; ')}`);
+    // A visiting star's manager (D192): no loss he hasn't agreed, and the Saturday only on a Saturday week.
+    const managed = managerProblems([cards.loop, cards.big].filter((cd): cd is Card => cd !== undefined), (id) => w(id)?.attraction, cal.week, cal.isBigShowWeek, (id) => w(id)?.ringName ?? w(id)?.name ?? id);
+    if (managed.length) throw cardRejected(`tick: ${managed.join('; ')}`);
   };
   const proposed = hooks.bookCards({ constants: c, calendar: cal, view, rng: rng.ai, check: checkCards });
   checkCards(proposed);
@@ -790,6 +793,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     for (const { match, setting } of significantMatches(card.kind, card.matches)) {
       if (match.finish === 'draw') continue; // a time-limit draw has no loser to refuse (D150)
       const loser = match.wrestlers[0] === match.plannedWinner ? match.wrestlers[1] : match.wrestlers[0];
+      // A visiting star's finish was settled with his manager (D192): no refusal to roll.
+      if (w(loser).attraction?.deal) continue;
       const winner = match.plannedWinner;
       const stakes = stipStakes(refusalStakes(setting, match.finish, !!title && isTitleBout(match, title)), match);
       const x = w(loser);
@@ -1149,7 +1154,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
       // Once a date (D192): from the Saturday's settlement in a big-show week, else from his first night.
       if (!d || !wrestledTonight.has(id) || feePaid.has(id) || (cal.isBigShowWeek && night.card !== 'big')) continue;
       feePaid.add(id);
-      const fee = attractionFee(d, rev.gate);
+      // A loss his manager agreed this week is paid with his terms (D192).
+      const agreed = w(id).attraction?.lossAgreed;
+      const fee = attractionFee(d, rev.gate) + (agreed?.week === cal.week ? agreed.fee : 0);
       post('attraction_fee', cents(-fee), night.day, town.id, id);
       feeC += fee;
     }

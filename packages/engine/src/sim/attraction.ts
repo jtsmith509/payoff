@@ -16,6 +16,7 @@
  */
 
 import { cents, type Cents } from '../core/money';
+import type { FinishType } from '../model/types';
 
 /**
  * A visiting star's terms (D192): paid once for each week he works, from the Saturday's settlement (his first night's
@@ -44,7 +45,12 @@ export interface Attraction {
   readonly deal?: AttractionDeal;
   /** His own lift to a show's appeal (D192): a national star draws more than a touring giant. Absent: ATTRACTION_APPEAL. */
   readonly appeal?: number;
+  /** A loss his manager agreed to (D192): for one week, for a fee paid with that week's terms. */
+  readonly lossAgreed?: AgreedLoss;
 }
+
+/** A loss a visiting star's manager agreed to (D192): the week, and the fee on top of his terms. */
+export interface AgreedLoss { readonly week: number; readonly fee: Cents }
 
 /**
  * The lift to a show's advertised appeal when he's on it, in the window and the market (D164 step 5). Demand goes as
@@ -69,12 +75,12 @@ export function attractionOpen(a: Attraction | undefined, week: number): boolean
   return worked.includes(week) || worked.length < a.dates;
 }
 
-/** Whether the attraction lifts a show in `week` in this town (open, and in the market; no town: the whole circuit only). */
 /** His lift to a show's appeal where he's advertised this week (D192): 0 where he isn't. */
 export function attractionLift(a: Attraction | undefined, week: number, townId?: string): number {
   return attractionHere(a, week, townId) ? a!.appeal ?? ATTRACTION_APPEAL : 0;
 }
 
+/** Whether the attraction lifts a show in `week` in this town (open, and in the market; no town: the whole circuit only). */
 export function attractionHere(a: Attraction | undefined, week: number, townId?: string): boolean {
   if (!a || !attractionOpen(a, week)) return false;
   return !a.market || (townId !== undefined && a.market.includes(townId));
@@ -108,4 +114,51 @@ export function withAttraction(appeals: readonly number[], lifted: readonly numb
   const top = [...appeals].sort((a, b) => b - a).slice(0, ADVERTISED);
   const sum = top.reduce((a, b) => a + b, 0), third = top.at(-1)!;
   return appeals.map((v, k) => (k === best ? Math.max(v, third) + lifted[best]! * sum : v));
+}
+
+/**
+ * A visiting star with terms (D192) and his manager. His manager agrees to any finish that protects him: he wins, or it
+ * ends in a disqualification either way, or a draw. A loss needs the manager's agreement for that week. On a Saturday
+ * week he works the Saturday only: he's in for his dates, not the loop.
+ */
+export const protects = (id: string, m: { readonly plannedWinner: string; readonly finish: FinishType }): boolean =>
+  m.plannedWinner === id || m.finish === 'dq' || m.finish === 'draw';
+
+/** Whether the manager agreed a loss for `week`. */
+export const lossAgreedFor = (a: Attraction | undefined, week: number): boolean => a?.lossAgreed?.week === week;
+
+interface ManagedCard { readonly id: string; readonly kind: string; readonly matches: readonly { readonly id: string; readonly wrestlers: readonly [string, string]; readonly plannedWinner: string; readonly finish: FinishType }[] }
+
+/** What a visiting star's manager won't allow on a week's cards (D192): empty when there's no visitor with terms. */
+export function managerProblems(cards: readonly ManagedCard[], attraction: (id: string) => Attraction | undefined, week: number, bigWeek: boolean, name: (id: string) => string = (id) => id): string[] {
+  const out: string[] = [];
+  for (const card of cards) for (const m of card.matches) for (const id of m.wrestlers) {
+    const a = attraction(id);
+    if (!a?.deal) continue;
+    if (bigWeek && card.kind === 'loop') { out.push(`${m.id}: ${name(id)} works the Saturday only on a Saturday week`); continue; }
+    if (!protects(id, m) && !lossAgreedFor(a, week)) out.push(`${m.id}: ${name(id)}'s manager hasn't agreed to a loss`);
+  }
+  return out;
+}
+
+/** The record the manager reads when a loss is asked for: the local's first match with him. */
+export interface FirstMeeting { readonly house: number; readonly stars: number }
+/** What the local's first match with him must have done for the manager to put him over (set by `sim saturdays`). */
+export interface ManagerBars { readonly house: number; readonly stars: number; readonly fee: Cents }
+export type ManagerAnswer =
+  | { readonly agreed: true; readonly fee: Cents }
+  | { readonly agreed: false; readonly reason: 'asked_before' | 'not_last_date' | 'never_met' | 'drew_poorly' | 'poor_match' };
+
+/**
+ * The manager's answer to a loss asked for (D192, the designer's answer: earned, on the last date, for a fee). Asked
+ * once, for his last date only; he puts a local over who drew well against his man the first time and had a good
+ * match before that crowd, for a fee. Otherwise he refuses and says why, in that order.
+ */
+export function managerAnswer(ask: { readonly datesLeft: number; readonly askedBefore: boolean; readonly first: FirstMeeting | null }, bars: ManagerBars): ManagerAnswer {
+  if (ask.askedBefore) return { agreed: false, reason: 'asked_before' };
+  if (ask.datesLeft !== 1) return { agreed: false, reason: 'not_last_date' };
+  if (!ask.first) return { agreed: false, reason: 'never_met' };
+  if (ask.first.house < bars.house) return { agreed: false, reason: 'drew_poorly' };
+  if (ask.first.stars < bars.stars) return { agreed: false, reason: 'poor_match' };
+  return { agreed: true, fee: bars.fee };
 }

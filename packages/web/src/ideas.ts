@@ -44,7 +44,7 @@ export function pitchTitle(idea: BoutIdea, other: BoutIdea | undefined, name: (i
  * protection, the Classic or a wrestler's refusal is news.
  */
 export function reasonAdds(why: IdeaWhy): boolean {
-  if (why.business) return true;
+  if (why.business || why.manager) return true;
   if (why.code === 'build_protect') return false;
   if (why.code === 'build_turn') return why.hold === true || (why.escapes ?? 0) >= 2;
   return true;
@@ -59,6 +59,8 @@ export function ideaReason(why: IdeaWhy, finish: BoutIdea['finish'], name: (id: 
   const n = why.escapes ?? 0;
   const escaped = level === 'hard' || n < 2 ? `${l} keeps escaping` : `${l} has escaped the last ${count(n)} weeks`;
   const how = finish === 'clean' ? 'clean' : finish === 'dq' ? 'by DQ' : 'with a dirty finish';
+  // A visiting star's manager (D192): the reason is his terms, whatever the bout's job would have said.
+  if (why.manager) return `${w}'s manager hasn't agreed to a loss: ${wp.he} wins ${how}.`;
   let text: string;
   switch (why.code) {
     case 'settle_payback': text = `${n >= 1 ? escaped : `${l} got away with it`}; ${w} finally gets ${lp.him}, clean, to end it.`; break;
