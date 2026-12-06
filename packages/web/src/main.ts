@@ -7,7 +7,7 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
   ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
-  calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
+  hallFee, rent as hallRent, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
@@ -741,6 +741,31 @@ function roadLastVisits(cal: OwnerView['calendar']): string | null {
   const seen = loopTowns(cal).map((id) => townById(id)?.name).filter((n): n is string => !!n)
     .map((name) => ({ name, v: lastVisit(name, now) })).filter((x) => x.v);
   return seen.length ? `Last visits: ${seen.map(({ name, v }) => `${name} ${v!.n.attendance.toLocaleString('en-US')} of ${v!.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(v!.r, v!.n))} (week ${wkNo(v!.r.week)})`).join(' · ')}.` : null;
+}
+/** A town's rent for a show, under the run's own rules (D198): by its seats under the hall rules, or the flat rent. */
+function hallRentFor(t: Pick<Town, 'capacity'>, gate = 0): number {
+  return hallRent(gate as Cents, C, hallFee(game!.world.halls, t.capacity));
+}
+/** The rent in words: "$1,080" by the hall's seats, or "$250 + 10% of the gate" on the flat rent. */
+function hallRentText(t: Pick<Town, 'capacity'>): string {
+  const fee = hallFee(game!.world.halls, t.capacity);
+  const flat = fee ? fee.flat : C.RENT_PER_SHOW, share = fee ? fee.share : C.RENT_GATE_SHARE;
+  return `${dollars(flat * 100)}${share > 0 ? ` + ${Math.round(100 * share)}% of the gate` : ''}`;
+}
+/**
+ * Each loop town's break-even house at a price under the hall rules (D198), beside the price: the paid crowd that covers
+ * the hall's rent, "To cover the hall at $2.00: Harbor City 540 of 4,000 ($1,080) · Lone Pine 81 of 600 ($162)".
+ * Null without the hall rules: the flat rent's share of the gate never leaves a night short.
+ */
+function hallsLine(cal: OwnerView['calendar'], pr: number): string | null {
+  const halls = game!.world.halls;
+  if (!halls || pr <= 0) return null;
+  const towns = loopTowns(cal).map((id) => townById(id)).filter((t): t is Town => !!t);
+  if (!towns.length) return null;
+  return `To cover the hall at ${price(pr)}: ${towns.map((t) => {
+    const fee = hallFee(halls, t.capacity)!, need = Math.ceil((fee.flat * 100) / (pr * (1 - fee.share)));
+    return `${t.name} ${need > t.capacity ? 'not even full' : `${need.toLocaleString('en-US')} of ${t.capacity.toLocaleString('en-US')}`} (${dollars(fee.flat * 100)})`;
+  }).join(' · ')}.`;
 }
 function attendanceLine(v: OwnerView, chosen: number): string {
   const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
@@ -1578,9 +1603,16 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     if (outflow > 0 && p.cash < C.FLOOR_RUNWAY_WEEKS * outflow) return { kind: 'cash', text: `cash is down to ${dollars(p.cash)}, under ${C.FLOOR_RUNWAY_WEEKS} weeks of costs` };
     return null;
   };
-  const shortAtStart = scorecard() ? shortOf() : null;
+  let shortAtStart = scorecard() ? shortOf() : null;
+  // Pressed before any week has run, there are no costs yet to judge the runway by: the first week's stand in, against
+  // the cash at the press, so a runway that was short from the opening (the hall rules' $50,000, I286) isn't news.
+  const cashAtPress = game.world.promotion?.cash ?? 0, unseen = game.world.history.length === 0;
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
+    if (unseen && rows.length === 1 && !shortAtStart) {
+      const w = game.world.history.at(-1);
+      if (w && w.outflow > 0 && cashAtPress < C.FLOOR_RUNWAY_WEEKS * w.outflow) shortAtStart = { kind: 'cash', text: '' };
+    }
     if (scorecard() && rows.length) { const short = shortOf(); if (short && short.kind !== shortAtStart?.kind) { stop = `Paused before ${weekLabel(game.world.week + 1)}: ${short.text}.`; break; } }
     if (game.world.week + 1 >= target) { stop = `Stopped at ${weekLabel(game.world.week + 1)}.`; break; }
     // December's budget is committed in its own week: Play ahead stops for it rather than let the office decide it (Codex R10).
@@ -7471,7 +7503,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           // The opening week's price before any change says nothing the field doesn't (the opening note).
           v.history.length || o.price !== v.ticketPrice ? [h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)] : null,
           ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(o.price)),
-          ((road) => road ? [h('br', {}), h('span', { class: 'note', id: 'price-road' }, road)] : null)(roadLastVisits(v.calendar)))),
+          ((road) => road ? [h('br', {}), h('span', { class: 'note', id: 'price-road' }, road)] : null)(roadLastVisits(v.calendar)),
+          ((hl) => hl ? [h('br', {}), h('span', { class: 'note', id: 'price-halls' }, hl)] : null)(hallsLine(v.calendar, o.price)))),
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
         h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
@@ -9015,6 +9048,7 @@ function promotionCard(): HTMLElement {
     wcSec('promo-history', co.newCompany ? 'The company' : 'The history', h('p', { class: 'tf-blurb' }, co.history)),
     wcSec('promo-known', 'Known for', h('p', { class: 'wc-known', id: 'promo-known-1' }, co.knownFor[0]), h('p', { class: 'tf-note', id: 'promo-known-2' }, co.knownFor[1])),
     wcSec('promo-event', 'Signature event', h('p', {}, h('b', {}, p.tentpoleName), noClassic() ? ' · each December, past this run\'s end' : ' · each December, in Harbor City')),
+    territorySketch(),
     wcSec('promo-today', 'The office today', h('dl', { class: 'tf-fields tf-record' },
       wcField('Roster', promo ? `${promo.roster.length} under contract` : 'Out of business', 'promo-roster'),
       t ? wcField(t.name, t.holder ? nameOf(t.holder) : 'Vacant', 'promo-champion') : null,
@@ -9023,6 +9057,15 @@ function promotionCard(): HTMLElement {
       allCrowd ? wcField('Biggest crowd', `${allCrowd.attendance.toLocaleString('en-US')} in ${allCrowd.town}`, 'promo-crowd') : null),
       weeks ? h('button', { class: 'tf-btn', id: 'promo-records', onclick: () => { dialogFor = null; openRecords('all'); } }, ic('books', 13), 'The Records') : null),
     h('footer', { class: 'tf-foot' }, h('button', { class: 'tf-btn', id: 'promo-circuit', onclick: () => openWorldCard({ kind: 'circuit', back: 'mast-crest' }) }, ic('pin', 13), Cap(p.circuitName))));
+}
+/** The territory (D198): each town's hall, its seats and its rent a show, for reference beside the price. */
+function territorySketch(): HTMLElement {
+  const w = game!.world, towns = [...w.towns, ...(w.market ? [w.market] : [])];
+  return wcSec('promo-territory', 'The territory',
+    h('table', { class: 'wc-territory', id: 'promo-territory-table' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Town'), h('th', { scope: 'col', class: 'num' }, 'Seats'), h('th', { scope: 'col', class: 'num' }, 'Rent a show'))),
+      h('tbody', {}, towns.map((t) => h('tr', { id: `promo-territory-${t.id}` }, h('th', { scope: 'row' }, t.name), h('td', { class: 'num' }, t.capacity.toLocaleString('en-US')), h('td', { class: 'num' }, hallRentText(t)))))),
+    h('p', { class: 'tf-note', id: 'promo-territory-note' }, w.halls ? `Each hall rents by its seats, ${price(Math.round(w.halls.perSeat * 100))} a seat a show, full or not.` : `Every hall rents for ${dollars(C.RENT_PER_SHOW * 100)} a show and ${Math.round(100 * C.RENT_GATE_SHARE)}% of the gate.`));
 }
 /** The circuit's card (D161): the route in show order, each stop's night, building and last house, and Saturday's town. */
 function circuitCard(): HTMLElement {
@@ -9604,6 +9647,11 @@ function marqueeChange(r: WeekReport): HTMLElement | null {
       h('b', { id: 'mc-line' }, changeLine(x.bill, x.change)),
       h('button', { class: 'link', id: 'mc-file', onclick: () => openShow(r.week, 'mc-file') }, ic('ticket', 13), 'Show File: the change of bill')));
 }
+/** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
+function nightRent(week: number, night: Night): number {
+  const settled = game!.world.history.find((x) => x.week === week)?.shows.find((s) => s.kind === night.kind && (night.townId ? s.townId === night.townId : true) && s.attendance === night.attendance);
+  return settled ? settled.rent : hallRentFor(night, night.gate);
+}
 /**
  * The box office's tally for the night (I202): the paid house against the seats, the price and the gate, set against
  * the last show in the same hall and its best house before tonight.
@@ -9618,12 +9666,15 @@ function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
   const pct = night.capacity > 0 ? Math.round((100 * night.attendance) / night.capacity) : 0;
   const diff = last ? night.attendance - last.n.attendance : 0;
   const row = (k: string, v: HTMLElement | string, id?: string) => h('tr', id ? { id } : {}, h('th', { scope: 'row' }, k), h('td', { class: 'num' }, v));
+  const rentPaid = nightRent(r.week, night), left = night.gate - rentPaid;
   return h('section', { class: 'sf-tally', id: 'sf-tally', 'aria-labelledby': 'sf-tally-title' },
     h('h3', { id: 'sf-tally-title' }, ic('ticket', 14), 'Box office'),
     h('table', {},
       row('Paid attendance', `${night.attendance.toLocaleString('en-US')} of ${night.capacity.toLocaleString('en-US')} · ${pct}%`, 'sf-house'),
       row('Admission', admission(b.price), 'sf-admission'),
       row('Gate', dollars(night.gate), 'sf-gate'),
+      row('Hall rent', `−${dollars(rentPaid)}`, 'sf-rent'),
+      row('After the hall', h('b', { class: left < 0 ? 'bad' : '' }, `${left < 0 ? '−' : ''}${dollars(Math.abs(left))}`), 'sf-after-rent'),
       last ? row('Last visit', `${when(last)}: ${last.n.attendance.toLocaleString('en-US')} (${diff === 0 ? 'even' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')}`})`, 'sf-last') : null,
       record ? row('House record', h('b', { class: 'good' }, ic('star', 12), 'A new house record'), 'sf-record')
         : best ? row('House record', `${best.n.attendance.toLocaleString('en-US')}, ${when(best)}`, 'sf-record') : null));
@@ -10710,7 +10761,9 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
         h('summary', {}, h('span', { class: 'with-venue' }, raw(venueSvg(n.capacity), 'venue'), h('b', {}, `${nightLabel(r.week, n.day as Weekday)} · ${n.town}`), ' ', venueLink(n.townId, n.town, `${nightId(r, n.day, prefix)}-venue`, true), n.kind !== 'loop' ? h('span', { class: 'event-title', style: 'font-size: 17px; margin-left: 8px' }, n.kind === 'tentpole' ? classic() : 'Big show') : null,
           broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
           h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good sold' }, ic('check', 13), 'sold out') : null),
-          h('span', { class: 'num' }, dollars(n.gate))),
+          h('span', { class: 'num' }, dollars(n.gate),
+            // Under the hall rules (D198), the hall's rent beside the gate, marked when the house didn't cover it.
+            game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
           n.matches.slice().reverse().map((m) => h('tr', m.id ? { 'data-bout': m.id } : {},

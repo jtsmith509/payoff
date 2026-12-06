@@ -1,6 +1,6 @@
 # Hall rent: money that the player feels (plan, D198)
 
-**Status (2026-12-06): steps 1 and 2 built (I284); the designer chose $50,000 to open a year from scratch at $0.27 a seat, every New Game takes the rules and the written scenarios' goals are retuned (I285, engine 0.53.0). Step 3, the page, next.**
+**Status (2026-12-06): steps 1 and 2 built (I284); the designer chose $50,000 to open a year from scratch at $0.27 a seat, every New Game takes the rules and the written scenarios' goals are retuned (I285, engine 0.53.0); the page and its acceptance check are built (I286). Built.**
 
 **The idea.** Money is too easy. Every New Game starts with $100,000, and the costs that don't depend on the card are small: $500 a week of office overhead, and $250 of rent a show whatever the hall. A thin house costs almost nothing, so a bad price or a weak card barely shows in the books. The hall should cost what a hall costs: a big room is expensive to open, and a thin house in it loses money on the night.
 
