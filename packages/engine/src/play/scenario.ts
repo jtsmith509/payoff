@@ -707,7 +707,7 @@ export const THREE_SATURDAYS = {
   money: cents(200_000),
   starGain: 10,
   starHouse: 3_000,
-  townHouse: 2_200,
+  townHouse: 2_100,
 } as const;
 
 /**

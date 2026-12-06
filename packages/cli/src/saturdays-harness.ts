@@ -20,7 +20,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, RULESET_VERSION, THREE_SATURDAYS, cents, judgeThreeSaturdays, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
+  ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, cents, judgeThreeSaturdays, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
   type Card, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
 } from '@payoff/engine';
 import { bookTop } from './belt-harness';
@@ -141,10 +141,10 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
   throw new Error('too many decisions');
 }
 
-/** The scenario's start for a seed, once. */
+/** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  return startThreeSaturdays(identity, c, { economy: { version: 1 } });
+  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true });
 }
 
 /** The start with his dates taken away: he never works, and the four Saturdays are the office's. */
@@ -219,7 +219,7 @@ const label = (r: Pick<SaturdaysRun, 'policy' | 'price'>) => `${r.policy}${r.pri
 export const MONEY_GRID = [0, 100_000, 150_000, 200_000, 250_000, 300_000] as const;
 export const GAIN_GRID = [5, 8, 10, 12, 15] as const;
 export const STAR_HOUSE_GRID = [2_600, 2_800, 3_000, 3_200] as const;
-export const HOUSE_GRID = [1_800, 2_000, 2_200, 2_400] as const;
+export const HOUSE_GRID = [1_800, 2_000, 2_100, 2_200, 2_400] as const;
 const GROUPS: readonly { policy: SaturdaysPolicy; price: number }[] = SATURDAYS_POLICIES.flatMap((p): { policy: SaturdaysPolicy; price: number }[] => (priced(p) ? CASH_PRICES.map((price) => ({ policy: p, price })) : [{ policy: p, price: 0 }]));
 
 export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: readonly number[], c: Constants): string {
