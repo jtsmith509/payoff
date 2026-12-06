@@ -13,6 +13,7 @@ import type { MoveRules } from '../sim/moves';
 import type { StyleFitRules } from '../match/fit';
 import type { PresenceRules } from '../sim/presence';
 import type { AddedSaturday } from '../sim/calendar';
+import type { BidsState } from '../sim/bids';
 
 /**
  * The world state (brief §5). Grows with each build step; character traits,
@@ -134,6 +135,16 @@ export interface World {
    * monthly calendar only.
    */
   readonly saturdays?: readonly AddedSaturday[];
+  /**
+   * The Television Bids (D197): two networks' offers, the office's counter and answer, and the new market's Saturday.
+   * Absent in every world without them, which keeps its hashes.
+   */
+  readonly bids?: BidsState;
+  /**
+   * A town outside the circuit (D197): the new market a network's stations reach. It's on no loop night; a scenario's
+   * added Saturday at MARKET_INDEX puts a show there. Absent: the circuit's five towns only.
+   */
+  readonly market?: Town;
 }
 
 /** A world's economy version (D156). */

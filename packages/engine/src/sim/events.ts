@@ -67,6 +67,11 @@ export type EventType =
   | 'tv_renewal'
   | 'tv_answer'
   | 'tv_cancelled'
+  /** The Television Bids (D197): the office's counter, the network's answer to it, the office's answer, and the new market's Saturday booked. */
+  | 'tv_bid_counter'
+  | 'tv_bid_answer'
+  | 'tv_bid_choice'
+  | 'tv_bid_market'
   /** Signature moves (D196): the owner switches a wrestler to Stan's other suggestion. */
   | 'move_change'
   /** Signature moves (D196): a town catches on to a wrestler's move, or comes to know it. */

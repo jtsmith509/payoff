@@ -52,6 +52,7 @@ import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styl
 import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { presenceTable } from './presence';
 import { drawHit, moveAfter, moveChoicesOf, moveHitChance, moveLift, movePayoffLift, moveSetup, opponentWeight, routineCall, seedMove, switchMove, townCrossing, type MoveCall } from './moves';
+import { bidsProblems, COUNTER_BAR, counterScore, MARKET_INDEX, marketHouse, networkDeal, offerTerms, townAtIndex, withMarketSaturday, type BidsState } from './bids';
 import { bookerBroadcast, protectedOnAir, broadcastProblems, freezeTv, makeEpisode, nextExposure, nextRecognition, OFFER, offerDue, offerFor, onAir, SEASON_WEEKS, stationVerdict, type BroadcastPick, type Episode, type StationReview, type Television } from './tv';
 
 /** Weeks of books the world keeps for the owner (two pricing months) [override O56]. */
@@ -204,7 +205,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const ledger: LedgerEntry[] = [];
 
   // Where each night's show is, so every event records its place and show occurrence [override O88].
-  const nightTown = new Map(weekNights(cal).map((n) => [n.day, world.towns[n.townIndex]!.id]));
+  const nightTown = new Map(weekNights(cal).map((n) => [n.day, townAtIndex(world, n.townIndex)!.id]));
   /** Where in the week the tick is, for events without a show night [override O100]. */
   let weekPhase: 'start_of_week' | 'end_of_week' = 'start_of_week';
   const emit = (type: EventType, day: Weekday | null, participants: readonly string[], payload: Record<string, unknown>): void => {
@@ -727,6 +728,26 @@ export function tick(world: World, ctx: TickContext): TickResult {
       ...(a ? { local: a.local, agreed: a.agreed, ...(a.agreed ? { fee: a.fee } : { reason: a.reason }) } : {}),
     });
   }
+  // The Television Bids (D197): a counter, the office's answer, the new market's Saturday.
+  let bids: BidsState | undefined = world.bids;
+  const bidWord = decisions.bids ?? null;
+  if (bidWord) {
+    const problems = bidsProblems(bidWord, bids, cal.week, { ...(tv0 ? { tv: tv0 } : {}), ...(world.market ? { marketId: world.market.id } : {}), endWeek: bids?.endWeek ?? cal.week, ...(saturdays ? { saturdays } : {}) });
+    if (problems.length) throw new DecisionRejected('owner', 'owner', `tick: ${problems[0]}`);
+    if (bidWord.counter) {
+      bids = Object.freeze({ ...bids!, counter: Object.freeze({ ...bidWord.counter, week: cal.week, bar: COUNTER_BAR }) });
+      emit('tv_bid_counter', null, [ownerId], { offer: bidWord.counter.offer, term: bidWord.counter.term });
+    }
+    if (bidWord.accept) {
+      bids = Object.freeze({ ...bids!, chosen: Object.freeze({ offer: bidWord.accept, week: cal.week, answered: true }) });
+      emit('tv_bid_choice', null, [ownerId], { offer: bidWord.accept, answered: true, ...(bidWord.accept !== 'local' ? { from: cal.week + 1 } : {}) });
+    }
+    if (bidWord.market !== undefined) {
+      saturdays = withMarketSaturday(saturdays, bidWord.market);
+      bids = Object.freeze({ ...bids!, market: Object.freeze({ week: bidWord.market }) });
+      emit('tv_bid_market', null, [ownerId], { week: bidWord.market, townId: world.market!.id });
+    }
+  }
   // Television in the sandbox (D174): the answer to the station's offer, or taking the show off the air.
   const tvAnswer = decisions.television ?? null;
   if (tvAnswer) {
@@ -930,7 +951,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
-    ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster) } : {}),
+    ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster, world.bids?.letters) } : {}),
     // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
     ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
     // Ring styles (D182 release 3), each the wrestler's program's, under the style rules for the ring.
@@ -943,14 +964,17 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // Once renewed, the booker keeps the next big show's likely headliners off a result on the air (I234).
     const protect = protectedOnAir(tv0, cal.week, world.towns[0]?.id, pairs, saturdays);
     const chosen = hooks.chooseBroadcast?.({ constants: c, calendar: cal, card: cards.loop, frozen, tv: tv0, protect }) ?? null;
+    // A network's hour (D197) holds two bouts.
+    const bouts = tv0.network?.slot.bouts ?? 1;
     if (chosen) {
-      const problems = broadcastProblems(chosen, cards.loop);
+      const problems = broadcastProblems(chosen, cards.loop, bouts);
       if (problems.length) throw new DecisionRejected('owner', 'broadcast', `tick: the station can't feature that: ${problems[0]}`);
     }
-    broadcast = chosen ? { pick: chosen, pickedBy: 'owner' } : { pick: bookerBroadcast(cards.loop, frozen, protect), pickedBy: 'booker' };
+    broadcast = chosen ? { pick: chosen, pickedBy: 'owner' } : { pick: bookerBroadcast(cards.loop, frozen, protect, bouts), pickedBy: 'booker' };
   }
   let tapedAt: { day: Weekday; townId: string } | null = null;
   let taped: { wrestlers: readonly [string, string]; outcome: MatchOutcome } | null = null;
+  let tapedSecond: { wrestlers: readonly [string, string]; outcome: MatchOutcome } | null = null;
 
   // The announcer's estimates of grades (§1.6), for his call/sell decisions.
   const annId = promo0.staff.announcer.id;
@@ -1008,8 +1032,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // The buzz a visiting star's date leaves in its town this week (D192).
   const visitBuzz = new Map<string, number>();
   for (const night of weekNights(cal)) {
-    const town = world.towns[night.townIndex];
+    const town = townAtIndex(world, night.townIndex);
     if (!town) throw new Error(`tick: no town at loop position ${night.townIndex}`);
+    // The new market (D197): a town outside the circuit, drawing only on what its viewers know.
+    const inMarket = night.townIndex === MARKET_INDEX;
     const locked = night.card === 'loop' ? cards.loop : cards.big!;
     const cardNight = cardNights.get(locked.id) ?? 0; // this card's night index this week, 0-based
     cardNights.set(locked.id, cardNight + 1);
@@ -1023,7 +1049,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The show's promise [overrides O103, O104]: the advertised matches and their appeal as the card was announced
     // (before tonight's substitutions and drops), and the promotion selling it (at the tentpole, the whole event budget's).
     const lockedLabels = locked.matches.map((_, i) => positionLabel(i, locked.matches.length));
-    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id });
+    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id, tentpole: night.cardKind === 'tentpole' });
     const advertised = advertisedIndices(lockedAppeals);
     const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
     const promise = { spend: promiseSpend, advertisedAppeal: advertised.reduce((a, k) => a + lockedAppeals[k]!, 0) };
@@ -1042,10 +1068,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       continue;
     }
 
-    const frozenTown = frozen.towns[night.townIndex]!;
+    const frozenTown = inMarket ? town : frozen.towns[night.townIndex]!;
     const extraShows = showsInTown.get(town.id) ?? 0;
     showsInTown.set(town.id, extraShows + 1);
-    const drawn = hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw });
+    const drawn = inMarket ? marketHouse(town.capacity, card, (id) => tv0?.recognition[id]?.[town.id] ?? 0)
+      : hooks.attendance({ constants: c, night, town: frozenTown, card, labels, shares, extraShows, frozen, rng: rng.draw });
     const attendance = typeof drawn === 'number' ? drawn : drawn.attendance;
     const appeal = typeof drawn === 'number' ? null : drawn.appeal ?? null;
     const demandM = typeof drawn === 'number' ? null : drawn.demand ?? null;
@@ -1056,7 +1083,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
-    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id });
+    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole' });
     /** Unrounded stars by tonight's running order (null: not rated). */
     const starsTonight: Array<number | null> = card.map(() => null);
 
@@ -1127,6 +1154,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const moveRows = tries.filter((t) => t.tried).map((t) => ({ id: t.id, move: t.move, hit: t.hit, deciding: t.hit && outcome.winnerId === t.id && outcome.finish === 'clean' }));
       const moveWin = moveRows.find((r) => r.deciding);
       if (broadcast && locked === cards.loop && cardNight === 0 && m.id === broadcast.pick.matchId) taped = { wrestlers: m.wrestlers, outcome };
+      if (broadcast && locked === cards.loop && cardNight === 0 && m.id === broadcast.pick.second) tapedSecond = { wrestlers: m.wrestlers, outcome };
       const matchSells = outcome.booth ? outcome.booth.filter((b) => b === 'sell').length : 0;
       if (outcome.starsRaw !== null) tally.stars.push(outcome.starsRaw);
       starsTonight[i] = outcome.starsRaw;
@@ -1474,12 +1502,12 @@ export function tick(world: World, ctx: TickContext): TickResult {
     let episode: Episode | null = null;
     if (broadcast) {
       const at = tapedAt ?? (() => { const n = weekNights(cal).find((x) => x.card === 'loop')!; return { day: n.day, townId: world.towns[n.townIndex]!.id }; })();
-      episode = makeEpisode({ week: cal.week, day: at.day, townId: at.townId, pickedBy: broadcast.pickedBy, pick: broadcast.pick, taped, frozen, tv: tv0 });
+      episode = makeEpisode({ week: cal.week, day: at.day, townId: at.townId, pickedBy: broadcast.pickedBy, pick: broadcast.pick, taped, tapedSecond, frozen, tv: tv0 });
       post('tv_production', cents(-tv0.production), null, null);
       const rights = tv0.status === 'renewed' ? tv0.fee : tv0.pilotFee;
       if (rights > 0) post('tv_rights', cents(rights), null, null);
-      const faces = [...new Set([...(episode.bout?.wrestlers ?? []), ...(episode.interview ? [episode.interview.wrestlerId] : [])])];
-      emit('tv_episode', null, faces, { station: tv0.station.name, day: episode.day, townId: episode.townId, pickedBy: episode.pickedBy, bout: episode.bout, interview: episode.interview, audience: episode.audience, production: tv0.production, rights: tv0.status === 'renewed' ? tv0.fee : tv0.pilotFee });
+      const faces = [...new Set([...(episode.bout?.wrestlers ?? []), ...(episode.second?.wrestlers ?? []), ...(episode.interview ? [episode.interview.wrestlerId] : [])])];
+      emit('tv_episode', null, faces, { station: tv0.station.name, day: episode.day, townId: episode.townId, pickedBy: episode.pickedBy, bout: episode.bout, ...(episode.second !== undefined ? { second: episode.second } : {}), interview: episode.interview, audience: episode.audience, production: tv0.production, rights: tv0.status === 'renewed' ? tv0.fee : tv0.pilotFee });
     }
     const episodes = episode ? [...tv0.episodes, episode] : [...tv0.episodes];
     let status = tv0.status;
@@ -1520,6 +1548,26 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // Under the Presence rules (D178 slice 2) each town's exposure moves with the week: up on the air, down off it.
     const presence = tv0.presence && started ? { presence: { ...tv0.presence, exposure: nextExposure(tv0, episode !== null) } } : {};
     tvNext = deepFreeze({ ...tv0, status, until, episodes, reviews, recognition: started ? nextRecognition(tv0, episode) : tv0.recognition, ...presence });
+  }
+  // The Television Bids at the week's end (D197): the counter answered by the record; a network taken replaces the local
+  // deal after this week's episode; the deadline passing without an answer stays local.
+  if (bids) {
+    const ct = bids.counter;
+    if (ct && ct.week === cal.week && ct.agreed === undefined) {
+      const score = counterScore(tvNext, bids.letters, cal.week), agreed = score >= ct.bar;
+      bids = Object.freeze({ ...bids, counter: Object.freeze({ ...ct, score, agreed }) });
+      emit('tv_bid_answer', null, [ownerId], { offer: ct.offer, term: ct.term, score, bar: ct.bar, agreed });
+    }
+    const ch = bids.chosen;
+    if (ch && ch.week === cal.week && ch.offer !== 'local') {
+      const left = tvNext;
+      tvNext = deepFreeze(networkDeal(offerTerms(bids, ch.offer), cal.week, left, !!world.presence));
+      bids = Object.freeze({ ...bids, ...(left ? { left } : {}) });
+    }
+    if (!bids.chosen && cal.week >= bids.deadline) {
+      bids = Object.freeze({ ...bids, chosen: Object.freeze({ offer: 'local' as const, week: cal.week, answered: false }) });
+      emit('tv_bid_choice', null, [ownerId], { offer: 'local', answered: false });
+    }
   }
   emit('week_settled', null, [], { openingCash, closingCash: cash });
 
@@ -1742,6 +1790,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     pendingRecoveries: Object.freeze(pendingNext.map((p) => Object.freeze(p))),
     ...(tvNext ? { tv: tvNext } : {}),
     ...(station ? { tvMarket: station } : {}),
+    ...(bids ? { bids } : {}),
   });
   const longevity: Record<string, { injury: number; drift: number }> = {};
   for (const id of [...new Set([...promo0.roster, ...Object.keys(injuryLoss)])].sort(byId)) longevity[id] = { injury: injuryLoss[id] ?? 0, drift: drift[id] ?? 0 };

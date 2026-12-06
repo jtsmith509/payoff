@@ -143,14 +143,16 @@ export function playerHooks(answers: WeekAnswers, base: SimHooks = DEFAULT_HOOKS
       return keptPremises(answers.cards);
     },
     chooseBroadcast: (input) => {
-      const proposal = base.chooseBroadcast?.(input) ?? bookerBroadcast(input.card, input.frozen, input.protect);
+      // A network's hour (D197) holds two bouts, so the booker proposes its second too.
+      const bouts = input.tv.network?.slot.bouts ?? 1;
+      const proposal = base.chooseBroadcast?.(input) ?? bookerBroadcast(input.card, input.frozen, input.protect, bouts);
       if (!answers.broadcast) {
         const talk = Object.fromEntries([...new Set(input.card.matches.flatMap((m) => [...m.wrestlers]))].map((id) => [id, talkOf(input.frozen, id)]));
         throw new NeedDecision({ kind: 'broadcast', key: 'broadcast', card: input.card, tv: input.tv, proposal, talk });
       }
       // The booker's own pick, kept, airs as his (the episode records who chose it).
-      const own = answers.broadcast, his = bookerBroadcast(input.card, input.frozen, input.protect);
-      return own.matchId === his.matchId && own.interview === his.interview && !base.chooseBroadcast ? null : own;
+      const own = answers.broadcast, his = bookerBroadcast(input.card, input.frozen, input.protect, bouts);
+      return own.matchId === his.matchId && own.interview === his.interview && (own.second ?? null) === (his.second ?? null) && !base.chooseBroadcast ? null : own;
     },
     refusalResponse: (input) => {
       const proposal = base.refusalResponse(input);

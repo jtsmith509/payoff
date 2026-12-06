@@ -286,7 +286,7 @@ export const LINKS: readonly Link[] = [
   { id: 'module:presenceOf', rules: 'presence', what: 'TV Presence from Look, Talk and the camera (D178)', reads: ['w.persona', 'w.storytelling'], writes: ['w.presence'] },
   { id: 'module:nextRecognition', rules: 'tv', what: 'an appearance on the air makes him known where the signal reaches (D166)', reads: ['w.presence', 'b.broadcast', 'n.stars', 'o.station'], writes: ['w.recognition'] },
   { id: 'module:RECOGNITION_APPEAL', rules: 'tv', what: 'a wrestler a town knows draws more there (D166)', reads: ['w.recognition'], writes: ['n.appeal'] },
-  { id: 'module:tvAppealMult', rules: 'tv', what: 'a pairing settled on the air draws less, one left open draws more (D166)', reads: ['b.broadcast', 'b.finish', 'w.presence'], writes: ['n.appeal'] },
+  { id: 'module:tvAppealMult', rules: 'tv', what: 'a pairing settled on the air draws less, one left open draws more (D166); in the Television Bids, the Classic remembers every settling since the letters (I278)', reads: ['b.broadcast', 'b.finish', 'w.presence'], writes: ['n.appeal'] },
   { id: 'module:nextExposure', rules: 'presence', what: 'a covered town builds exposure on the air (D178)', reads: ['o.station'], writes: ['t.exposure'] },
   { id: 'module:SHIFT', rules: 'presence', what: 'a long-exposed town pays more for the pairs it knows (D178)', reads: ['t.exposure', 'w.recognition'], writes: ['n.appeal'] },
   { id: 'module:bookerBroadcast', rules: 'tv', what: 'the booker\'s pick for the air, away from the big show\'s likely headliners (D166, I234)', reads: ['p.exponent', 'n.stars', 'b.cardKind'], writes: ['b.broadcast'] },

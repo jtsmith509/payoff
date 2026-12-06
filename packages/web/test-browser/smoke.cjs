@@ -4556,7 +4556,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.documentElement.dataset.motion === 'off', null, { timeout: 5000 }).catch(() => {});
     const still = await page.$eval('.feature .pv-snow', (e) => window.getComputedStyle(e).animationName);
-    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 6
+    const ok = (x) => x.pictures === 1 && x.listArt === 0 && x.segRows === 1 && Number.isInteger(x.scale) && x.scale >= 2 && x.artH === 90 * x.scale && x.width <= vp.width && x.pitches.length === 7
       && x.startInView && x.snow === 'pv-settle' && x.snowRuns === '1' && x.snowSecs <= 5 && Object.values(x.contrast).every((c) => c >= 4.5)
       && x.described.length === 3 && x.described.every((d, k) => d.length > 20 && d.startsWith(['Easy', 'Normal', 'Hard'][k]));
     check(ok(road) && ok(sandbox) && road.title === 'Road to December' && /Fill the hall\. Deliver a 4★ feud payoff\. Finish ahead\./.test(road.challenge) && /Start Road to December/.test(road.start)
@@ -7956,6 +7956,240 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && lede.includes(master.line) && errors.length === 0,
       `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, spring, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
     await ctx.close();
+  }
+  // 132. The Television Bids page (D197 step 3). New Game offers it; the takeover's letter has both offers, the three
+  // endings and the Classic's line; the Office shows the three letters with the priority to answer. Run A: a counter on
+  // the network's slot goes out alone, its answer comes back on the letter, then the network is taken at the deadline
+  // with a Saturday in its new market, which the Office then puts first that week. Run B: the challenger's hour is taken
+  // at the letters; the next week's broadcast desk offers the hour's second bout; the Feuds tab's panel, the Books' deal
+  // line, and a played-out finale with the Classic, the money and the deal.
+  {
+    const handWeek = async (page) => {
+      await page.click('#confirm-owner');
+      let desk = null;
+      for (let k = 0; k < 12; k++) {
+        await page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        if (await page.$('#broadcast-air')) {
+          desk ??= await page.evaluate(() => ({ lead: document.querySelector('#broadcast .lead')?.textContent ?? '', second: document.querySelectorAll('#broadcast-second input[type=radio]').length,
+            secondOn: document.querySelector('#broadcast-second input:checked')?.id ?? null }));
+          await page.click('#broadcast-air');
+          continue;
+        }
+        await runCards(page);
+      }
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+      const lines = (await page.textContent('#bids-lines').catch(() => '')) ?? '';
+      const all = (await page.evaluate(() => document.querySelector('main')?.textContent ?? document.body.textContent)) ?? '';
+      return { desk, lines, all };
+    };
+    const next = async (page) => {
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+    };
+    // Run A: counter, the answer, the network with its market.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      const entry = await page.textContent('label[for="scenario-tv-bids"]');
+      await page.click('#scenario-tv-bids');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const intro = await page.evaluate(() => ({ offers: document.querySelectorAll('#intro-offers li').length, endings: document.querySelectorAll('#intro-endings li').length,
+        classic: document.querySelector('#intro-classic')?.textContent ?? '', booker: !!document.querySelector('#intro-booker') }));
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      const office = await page.evaluate(() => ({ mast: document.querySelector('#mast-bids')?.textContent ?? '', goals: document.querySelectorAll('#bids-goals .goal').length,
+        letters: [...document.querySelectorAll('#bids .bid-letter')].map((e) => e.id), prio: document.querySelector('#office-priority')?.dataset.kind ?? null,
+        radios: [...document.querySelectorAll('#bids-answer input')].map((e) => e.id), checked: document.querySelector('#bids-answer input:checked')?.id ?? null,
+        house: document.querySelector('#bids-goal-house')?.textContent ?? '' }));
+      // The paper (step 4): the Office's letter opens the letter itself in the Inbox.
+      await page.click('#bid-challenger-read');
+      const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger b')?.textContent ?? '',
+        body: document.querySelector('#inbox-bids-offer-challenger .note')?.textContent ?? '', n: document.querySelectorAll('[id^="inbox-bids-offer-"]').length }));
+      await toWeek(page);
+      await page.click('#bids-counter');
+      const opts = await page.$$eval('#bids-counter-term option', (os) => os.map((o) => o.value));
+      const slot = opts.find((v) => v.startsWith('network:')) ?? opts[0];
+      await page.selectOption('#bids-counter-term', slot);
+      const help = await page.textContent('#bids-counter-help');
+      const w40 = await handWeek(page);
+      await next(page);
+      const answer = (await page.textContent('#bid-network-answer').catch(() => '')) ?? '';
+      const radios41 = await page.$$eval('#bids-answer input', (es) => es.map((e) => e.id));
+      const deadline = (await page.textContent('#bids-deadline').catch(() => '')) ?? '';
+      await page.click('#bids-network');
+      const weeks = await page.$$eval('#bids-market option', (os) => os.map((o) => o.value).filter(Boolean));
+      await page.selectOption('#bids-market', weeks[0]);
+      const mhelp = await page.textContent('#bids-market-help');
+      const w41 = await handWeek(page);
+      await next(page);
+      const prio42 = await page.evaluate(() => ({ kind: document.querySelector('#office-priority')?.dataset.kind ?? null, text: document.querySelector('#office-priority')?.textContent ?? '' }));
+      await page.click('#tab-inbox');
+      const mail42 = await page.$$eval('[id^="inbox-bids-"]', (es) => es.map((e) => e.id));
+      await toWeek(page);
+      const s = await saved(page);
+      check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
+        && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && office.prio === 'bids'
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house)
+        && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
+        && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
+        && weeks.length > 0 && /Port Adair|never run/.test(mhelp) && /took the Meridian Broadcasting Company's offer/.test(w41.lines) && /booked a Saturday in Port Adair/.test(w41.lines)
+        && (Number(weeks[0]) > 42 || (prio42.kind === 'bids-market' && /Port Adair/.test(prio42.text)))
+        && s.world.bids?.chosen?.offer === 'network' && s.world.bids?.market?.week === Number(weeks[0])
+        && read.focused === 'inbox-bids-offer-challenger' && /Keystone Television Network offers/.test(read.head) && /26 weeks at \$1,100 a week/.test(read.body) && read.n === 2
+        && ['inbox-bids-welcome-network', 'inbox-bids-regret-challenger', 'inbox-bids-local', 'inbox-bids-counter'].every((x) => mail42.includes(x)) && errors.length === 0,
+        `Television Bids, run A: the entry, the letter, the Office's three letters and the letters themselves in the Inbox; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday, and its welcome and the others' letters follow (${JSON.stringify({ entry, intro, office, read, mail42, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
+      await ctx.close();
+    }
+    // Run B: the challenger's hour, its second bout, the Feuds panel, the Books, the finale.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-tv-bids');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#bids-challenger');
+      const commit = (await page.textContent('#owner-commit-line').catch(() => '')) ?? '';
+      const w40 = await handWeek(page);
+      await next(page);
+      const gone = !(await page.$('#bids'));
+      const w41 = await handWeek(page);
+      await next(page);
+      await page.click('#tab-feuds');
+      const panel = await page.evaluate(() => ({ status: document.querySelector('#bids-status')?.textContent ?? '', classic: document.querySelector('#bids-classic')?.textContent ?? '',
+        given: document.querySelector('#bids-given, #bids-given-none')?.textContent ?? '', face: document.querySelector('#bids-face')?.textContent ?? '',
+        listing: document.querySelector('#bids-listings-clip tr.ours')?.textContent ?? '', head: document.querySelector('#bids-listings-clip .sf-clip-head')?.textContent ?? '' }));
+      await page.click('#tab-books');
+      const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
+      await toWeek(page);
+      await playAheadTo(page, '', '#end-goals');
+      for (let k = 0; k < 12 && !(await page.$('#end-goals')); k++) {
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        await handWeek(page);
+        if (await page.$('#end-goals')) break;
+        await next(page);
+      }
+      await page.waitForSelector('#end-goals', { timeout: 120000 });
+      const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', classic: document.querySelector('#end-classic')?.textContent ?? '',
+        money: document.querySelector('#end-money')?.textContent ?? '', deal: document.querySelector('#end-deal')?.textContent ?? '', goals: document.querySelectorAll('#end-goals .goal').length,
+        acct: [...document.querySelectorAll('#end-accountant tr')].map((r) => r.id), notes: document.querySelector('#acct-notes')?.textContent ?? '', net: document.querySelector('#acct-net td')?.textContent ?? '',
+        listing: document.querySelector('#end-listings tr.ours')?.textContent ?? '' }));
+      check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
+        && w41.desk && /^The Keystone Television Network tapes .*episode 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
+        && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
+        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WKHC'
+        && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
+        && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
+        && /Keystone/.test(books) && /guaranteed/.test(books)
+        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$[\d,]+/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the Feuds panel and its listings clipping; the Books' deal line; the finale with the accountant's report and the listings (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
+      await ctx.close();
+    }
+  }
+  // 133. The Television Bids' acceptance (D197 step 5): on territory 21, where `sim bids` meets each ending by its own
+  // route, each is played through the page to its finale. Money: the Meridian network's half-hour, no new market, the
+  // booker's picks on the air. A face: the Keystone hour with the office's prospect (the camera's favourite among the
+  // bottom third by Star Power) talking every week and his bout as the hour's second. Port Adair: the network with its
+  // Saturday in week 50, the loop card's main event and its biggest star on the air.
+  {
+    const ROUTES = [
+      { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$28,000 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
+      { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
+      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,800/, not: [/known in 3 towns/] },
+    ];
+    for (const r of ROUTES) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-tv-bids');
+      await page.click('#customize summary');
+      await page.fill('#seed', '21');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      // The prospect, as the harness picks him at the letters.
+      const prospect = await page.evaluate(() => {
+        const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world;
+        const act = w.promotion.roster.filter((id) => w.wrestlers[id]?.status === 'active' && !w.wrestlers[id]?.attraction);
+        const sp = [...act].sort((a, b) => w.wrestlers[a].starPower - w.wrestlers[b].starPower || (a < b ? -1 : 1));
+        const low = sp.slice(0, Math.max(1, Math.floor(sp.length / 3)));
+        return [...low].sort((a, b) => w.wrestlers[b].grades.persona.value - w.wrestlers[a].grades.persona.value || (a < b ? -1 : 1))[0] ?? null;
+      });
+      await page.click(r.take);
+      if (r.market) await page.selectOption('#bids-market', '50');
+      const refused = [];
+      const aired = { weeks: 0, prospectTalked: 0, prospectSecond: 0, main: 0, starTalked: 0 };
+      // The desk on a network week: the route's pick, from the card's bouts as the desk lists them.
+      const desk = async () => {
+        const lead = (await page.textContent('#broadcast .lead')) ?? '';
+        if (r.air === 'booker' || !/Keystone|Meridian/.test(lead)) return;
+        aired.weeks++;
+        if (!(await page.$('#broadcast-more[open]'))) await page.click('#broadcast-more summary');
+        const card = await page.evaluate(() => {
+          const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world;
+          const byName = new Map(Object.entries(w.wrestlers).map(([id, x]) => [x.ringName ?? x.name, id]));
+          const bouts = [...document.querySelectorAll('#broadcast-bout input[name="bc-bout"]')].filter((i) => i.id !== 'bc-bout-none').map((i) => {
+            const names = (i.closest('label').querySelector('.bc-what b')?.textContent ?? '').split(' vs ');
+            return { id: i.id.slice('bc-bout-'.length), on: i.checked, ws: names.map((n) => byName.get(n) ?? null) };
+          });
+          return { bouts, sp: Object.fromEntries(Object.entries(w.wrestlers).map(([id, x]) => [id, x.starPower])),
+            voices: [...document.querySelectorAll('#bc-voice option')].map((o) => o.value) };
+        });
+        const talk = async (id) => {
+          if (card.voices.includes(id)) await page.selectOption('#bc-voice', id);
+          else if (await page.$(`#bc-speaker-${id}`)) await page.check(`#bc-speaker-${id}`);
+          else return false;
+          return true;
+        };
+        if (r.air === 'prospect') {
+          const m = card.bouts.find((b) => b.ws.includes(prospect));
+          if (!m) return;
+          if (await talk(prospect)) aired.prospectTalked++;
+          const base = card.bouts.find((b) => b.on);
+          if (m.id !== base?.id && (await page.$(`#bc-second-${m.id}`))) { await page.check(`#bc-second-${m.id}`); aired.prospectSecond++; }
+        } else {
+          const main = card.bouts.at(-1);
+          await page.check(`#bc-bout-${main.id}`);
+          aired.main++;
+          const star = [...new Set(card.bouts.flatMap((b) => b.ws).filter(Boolean))].sort((a, b) => (card.sp[b] ?? 0) - (card.sp[a] ?? 0) || (a < b ? -1 : 1))[0];
+          if (star && (await talk(star))) aired.starTalked++;
+        }
+      };
+      for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        await page.click('#confirm-owner');
+        for (let k = 0; k < 12; k++) {
+          await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+          if (await page.$('#results-continue, #end-goals')) break;
+          // A refusal: the booker's advice, as the harness's owner policy answers.
+          if (await page.$('#refusal-card')) { refused.push(wk); await page.click('button[id^="refusal-"].suggested'); continue; }
+          if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+          if (await page.$('#broadcast-air')) { await desk(); await page.click('#broadcast-air'); continue; }
+          await runCards(page);
+        }
+        await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        if (await page.$('#results-continue')) await page.click('#results-continue');
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        await takeRenewals(page);
+        if (await page.$('#intro-close')) await page.click('#intro-close');
+      }
+      await page.waitForSelector('#end-goals', { timeout: 120000 });
+      const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '',
+        met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent), all: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
+        net: document.querySelector('#acct-net td')?.textContent ?? '' }));
+      const s = await saved(page);
+      const ok = end.met.some((m) => r.want.test(m)) && end.met.some((m) => /The Classic grosses/.test(m)) && r.not.every((x) => !end.met.some((m) => x.test(m)))
+        && (r.air !== 'prospect' || (aired.weeks > 0 && aired.prospectTalked > 0)) && (r.air !== 'stars' || (aired.main === aired.weeks && aired.weeks > 0))
+        && (r.market ? s.world.bids?.market?.week === 50 : !s.world.bids?.market) && errors.length === 0;
+      check(ok, `Television Bids' ${r.key} ending, played through the page on territory 21, meets its own ending (${JSON.stringify({ prospect, aired, refused, end, errors })})`);
+      await ctx.close();
+    }
   }
   await browser.close();
   server.close();

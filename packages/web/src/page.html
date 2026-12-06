@@ -245,6 +245,27 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .form-row select, .form-row input[type="number"] { width: 100%; }
 .form-row .help { font-size: 13px; color: var(--muted); }
 .form-sub { padding: 14px 0 4px; display: grid; gap: 2px; }
+/* the networks' letters (D197): three side by side, one above another on a phone */
+.bid-letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 8px 0 10px; }
+.bid-letter { background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; padding: 10px 12px; font-size: 13.5px; }
+.bid-letter > b { display: block; margin-bottom: 4px; }
+.bid-letter ul.plain { list-style: none; padding-left: 0; gap: 4px; }
+.bid-letter .note { margin: 6px 0 0; }
+.bid-letter .link { display: block; margin: 0 0 4px; font-size: 13px; }
+/* the bids on paper (D197): the accountant's report beside the Courier's Saturday listings, the same paper in either theme */
+.bids-paper { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; margin: 14px 0 6px; }
+@media (max-width: 720px) { .bids-paper { grid-template-columns: minmax(0, 1fr); } }
+.acct-report { --tf-ink: #242323; --tf-ox: #742f35; --tf-rule: #b5a58a; --tf-muted: #5a5349; background: #f3e9d6; color: #242323; padding: 12px 14px; border-radius: 3px; box-shadow: 0 1px 4px rgba(0, 0, 0, .22); }
+.acct-report td.bad { color: #8a2a2a; }
+.acct-notes { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-family: var(--serif); font-size: 13.5px; line-height: 1.4; }
+.acct-sign { margin: 8px 0 0; font-family: var(--serif); font-style: italic; text-align: right; }
+.tv-listings table { width: 100%; border-collapse: collapse; font-family: var(--serif); font-size: 13px; line-height: 1.3; }
+.tv-listings td { padding: 3px 4px; vertical-align: top; border-bottom: 1px dotted #b5a58a; }
+.tv-listings td.t { width: 3.4em; white-space: nowrap; font-weight: 700; }
+.tv-listings tr.ours td { font-weight: 700; background: rgba(116, 47, 53, .09); }
+.tv-listings .ln { display: block; font-weight: 400; font-style: italic; }
+.tv-listings .sf-clip-head { font-size: 18px; }
+.bids-listings { margin-top: 6px; } .bids-listings > summary { cursor: pointer; font-size: 13px; } .bids-listings .tv-listings { margin-top: 8px; max-width: 420px; }
 .forecast-table td, .forecast-table th { padding: 5px 8px; }
 .forecast-table td.num { white-space: nowrap; }
 @media (max-width: 520px) { .forecast-table td, .forecast-table th { padding: 5px 4px; font-size: 12.5px; } .forecast-table .hall, .forecast-table .full-note { display: none; } }
