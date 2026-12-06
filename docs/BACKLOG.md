@@ -429,6 +429,13 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Book for Saturday from the shortlist:** the winner, finish and time open with both names filled in; the faces warning stays.
 - **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
 
+## 61. Playing by keyboard in a short window (raised 2026-12-06, D190)
+- **Sticky bars that never cover focus (first):** at 640×360 the results headline sits under the Continue panel, the booking bar takes 176 of 360 pixels, and Edit buttons take focus behind the top navigation. One compact row for the primary action, the secondary actions out of the sticky area, and every focused control scrolled clear of both bars (a browser check that tabs through each screen at 640×360 and asserts it).
+- **Play ahead in a short window:** a dialog or full-width sheet when the window is short, with one scroll area and the confirmation in view.
+- **A way past the card:** a "Jump to card actions" link by the heading that moves focus to the action bar (47 Tabs to Run the booker's card today).
+- **The roster at 390px:** name, program and availability at narrow widths, with pay in the talent file (or a frozen name column), so tabbing to pay never hides whose pay it is.
+- *Keep the model:* the talent file and pay envelope focus their titles, and Escape returns to the opener.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 - **A separate microphone skill:** Talk is one grade, used in the ring and on the microphone. Split it only when a scenario needs an elite talker who can't work.
