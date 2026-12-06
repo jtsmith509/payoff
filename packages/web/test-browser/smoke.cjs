@@ -6555,7 +6555,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // 107b. Channel 6's numbers (the playtest, D184). At the renewal episode (week 26) the Office's goal, the station's line,
   // the Books and the broadcast desk give one count: N of 6 counted, their average, and what tonight needs; the weeks
   // before 21 are auditions and count for nothing. At September's big show (week 38) the Office puts the hall's ceiling
-  // at the chosen price beside the $7,000 target, and the paid house it needs.
+  // at the chosen price beside the target, and the paid house it needs. A New Game is under the admission rules (D199), so
+  // the ceiling and the target's prices sit beside Saturday's own price, $9,000 the target.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#playtests summary');
@@ -6573,16 +6574,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#playtest-open-c6-w38');
     await page.waitForSelector('#price-goal', { timeout: 240000 });
     // The price list centres on the current price, so each end is read after the last choice.
-    const at = async (end) => { const os = await page.$$eval('#price option', (xs) => xs.map((o) => o.value)); await page.selectOption('#price', end === 'low' ? os[0] : os.at(-1)); return page.textContent('#price-goal'); };
+    const at = async (end) => { const os = await page.$$eval('#sat-price option', (xs) => xs.map((o) => o.value).filter((v) => v !== '')); await page.selectOption('#sat-price', end === 'low' ? os[0] : os.at(-1)); return page.textContent('#price-goal'); };
     const low = await at('low'), high = await at('high');
     // Beside the price (the Vacant Belt playtest): the prices that make the target, and the road's towns at their last visit.
     const ladder = await page.textContent('#price-ladder').catch(() => ''), road = await page.textContent('#price-road').catch(() => '');
     const count = desk.match(/^(\d) of 6 counted · (\d+\.\d\d) average · (\d+\.\d\d) needed tonight/);
     check(count && count[1] === '5' && books.need.startsWith(count[0]) && goal.includes(count[0]) && books.counted === 5 && books.auditions >= 6
       && /weeks 21–26/.test(books.label) && books.weeks.every((w) => Number(w.match(/Week (\d+)/)?.[1]) >= 21)
-      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000\. A sellout falls short at this price\.$/.test(low)
-      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$7,000 · [\d,]+ paid needed\.$/.test(high)
-      && ladder === 'To make $7,000: $1.75 needs a sellout · $2.00 needs 3,500 paid · $2.25 needs 3,112 paid.'
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,000\. A sellout falls short at this price\.$/.test(low)
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,000 · [\d,]+ paid needed\.$/.test(high)
+      && ladder === 'To make $9,000: $2.25 needs a sellout · $2.50 needs 3,600 paid · $2.75 needs 3,273 paid.'
       && /^Last visits: [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\)( · [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\))*\.$/.test(road) && errors.length === 0,
       `Channel 6's numbers: one renewal count on the desk, the Office and the Books, auditions apart; September's ceiling and paid house at the price, the prices that make it and the road's last visits (${JSON.stringify({ desk, goal, books, low, high, ladder, road, errors })})`);
     await ctx.close();
@@ -8108,7 +8109,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const ROUTES = [
       { key: 'money', take: '#bids-network', market: false, air: 'booker', want: /The deal nets \$28,000 or more/, not: [/known in 3 towns/, /A Saturday in Port Adair/] },
       { key: 'face', take: '#bids-challenger', market: false, air: 'prospect', want: /known in 3 towns/, not: [/A Saturday in Port Adair/] },
-      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,800/, not: [/known in 3 towns/] },
+      { key: 'market', take: '#bids-network', market: true, air: 'stars', want: /A Saturday in Port Adair draws 1,300/, not: [/known in 3 towns/] },
     ];
     for (const r of ROUTES) {
       const { ctx, page, errors } = await fresh(browser);
@@ -8305,6 +8306,91 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !!box && typeof box.net === 'number' && box.night === signed(box.net) && box.rent === `−${usd(Math.round(0.27 * harbor[1]) * 100)}` && !!bigShow && box.after.replace(/^−/, '') === usd(Math.abs(bigShow.gate - bigShow.rent)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
       && !oldLine && /Every hall rents for \$250 a show and 10% of the gate/.test(oldNote) && !old.world.halls && oldRents.every((d) => Math.abs(d) <= 1) && oldShown === 0 && errors.length === 0,
       `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report shows its profit or loss beside the gate, a losing night marked though its gate covered the hall, and inside it the rent the books charged; the big Saturday's box office shows the rent and the night; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, unclipped, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), losses: losses.length, box, bigShow, oldLine, oldNote, oldRents, errors })})`);
+  }
+  // 135. Saturday's own price (D199): a New Game is under the admission rules. The Office shows a Saturday price beside
+  // the road's, following the road until it's set. Set in a big show's week, Saturday charges it and the loop keeps the
+  // road's price; the commit line, the books and the bill say so. It holds the next week, and "Same as the road" sets it
+  // back. A rebuild by replaying the decisions charges the same prices. A save from 0.53.0 has one price.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const start = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; return { admission: w.admission ?? null, sat: w.promotion.saturdayPrice ?? null }; });
+    const label0 = ((await page.textContent('#sat-row .label').catch(() => '')) ?? '').trim();
+    const road0 = ((await page.textContent('label[for="price"]')) ?? '').trim();
+    const follow0 = await page.$eval('#sat-price', (e) => e.value).catch(() => null);
+    const line0 = (await page.textContent('#sat-line').catch(() => '')) ?? '';
+    const playWeek = async () => {
+      await page.click('#confirm-owner');
+      for (let k = 0; k < 12; k++) {
+        await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#results-continue')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      await page.waitForSelector('#results-continue', { timeout: 120000 });
+    };
+    const nextWeek = async () => {
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #renewal-accept', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await toWeek(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    };
+    const thisSaturday = () => page.evaluate(() => /^This Saturday/.test(document.querySelector('#sat-line')?.textContent ?? ''));
+    // To the first big show's week, playing the booker's cards.
+    for (let k = 0; k < 6 && !(await thisSaturday()); k++) { await playWeek(); await nextWeek(); }
+    const satWeek = (await saved(page)).world.week + 1;
+    const road = Number(await page.inputValue('#price'));
+    const want = road + 75;
+    await page.selectOption('#sat-price', String(want));
+    const commit = (await page.textContent('#owner-commit-line')) ?? '';
+    const lineSet = (await page.textContent('#sat-line')) ?? '';
+    await playWeek();
+    const s1 = await saved(page);
+    const shows = s1.world.history.at(-1).shows;
+    const bill = (s1.bills ?? []).find((b) => b.week === satWeek);
+    await nextWeek();
+    const kept = await page.inputValue('#sat-price');
+    await page.selectOption('#sat-price', '');
+    const commitBack = (await page.textContent('#owner-commit-line')) ?? '';
+    await page.selectOption('#sat-price', String(want));
+    const logged = (await saved(page)).log.filter((e) => e.answers && e.answers.owner && e.answers.owner.saturdayPrice !== undefined).map((e) => e.answers.owner.saturdayPrice);
+    // A rebuild by replaying the decisions charges the same prices.
+    const before = (await saved(page)).world.history.map((x) => x.shows.map((y) => y.price).join(',')).join('|');
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.16.0'; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const rebuilt = await saved(page);
+    const after = rebuilt.world.history.map((x) => x.shows.map((y) => y.price).join(',')).join('|');
+    // A save from 0.53.0: no admission rules, one price.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.53.0'; delete s.world.admission; delete s.world.promotion.saturdayPrice; s.draft = null; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const oldRow = !!(await page.$('#sat-row'));
+    const oldLabel = ((await page.textContent('label[for="price"]')) ?? '').trim();
+    await ctx.close();
+    const money = (c) => `$${(c / 100).toFixed(2)}`;
+    const big = shows.filter((x) => x.kind !== 'loop'), loop = shows.filter((x) => x.kind === 'loop');
+    check(start.admission?.version === 1 && start.sat === null && label0 === 'Saturday price' && road0 === 'Road price' && follow0 === '' && line0.length > 0
+      && /^This Saturday: /.test(lineSet) && commit.includes(`Saturday the road's price → ${money(want)}`)
+      && big.length === 1 && big[0].price === want && loop.length > 0 && loop.every((x) => x.price === road)
+      && s1.world.promotion.saturdayPrice === want && !!bill && bill.price === want
+      && kept === String(want) && commitBack.includes(`Saturday ${money(want)} → the road's price`) && logged.includes(want)
+      && after === before && rebuilt.engine !== '0.16.0' && rebuilt.world.promotion.saturdayPrice === want
+      && !oldRow && oldLabel === 'Ticket price' && errors.length === 0,
+      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, commit, lineSet, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
   }
   await browser.close();
   server.close();

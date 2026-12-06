@@ -392,6 +392,11 @@ export const CHANNEL_SIX = {
   fee: cents(90_000),
   /** The strong paid house (D172): the September big show grossing at least this (the building sells out too often for its share to judge). */
   houseGate: cents(700_000),
+  /**
+   * Under the admission rules too (D199, `sim tv --admission on|off`): the office prices September's Saturday apart from
+   * the road, so the booker's runs gross more there; $9,000 sets the booker's verdict back to its old rate (42%).
+   */
+  withAdmission: { houseGate: cents(900_000) },
 } as const;
 
 /**
@@ -457,7 +462,7 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
 
 /**
  * Wrestling on Channel 6's verdict (D166, D172), once the September big show has run: the station renewed; more cash
- * than at the start; the September show grossed at least CHANNEL_SIX.houseGate. A fold is a loss.
+ * than at the start; the September show grossed at least CHANNEL_SIX.houseGate (its `withAdmission` bar under the admission rules). A fold is a loss.
  */
 export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
   const folded = world.status === 'folded' || !world.promotion;
@@ -470,6 +475,7 @@ export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekE
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const cash = world.promotion?.cash ?? 0;
   const money = (x: number) => `$${Math.round(x / 100).toLocaleString('en-US')}`;
+  const bar = barsOf(CHANNEL_SIX, world).houseGate;
   const goals: GoalResult[] = [
     {
       id: 'renewed', label: `Earn ${tv?.station.name ?? 'the station'}'s renewal`, met: tv?.status === 'renewed',
@@ -477,7 +483,7 @@ export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekE
     },
     { id: 'cash', label: 'More cash than at the start', met: !folded && cash > scenario.startCash, detail: `${money(cash)} vs ${money(scenario.startCash)}` },
     {
-      id: 'house', label: `The September big show grosses ${money(CHANNEL_SIX.houseGate)} or more`, met: !!show && gate >= CHANNEL_SIX.houseGate,
+      id: 'house', label: `The September big show grosses ${money(bar)} or more`, met: !!show && gate >= bar,
       detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run',
     },
   ];
@@ -767,6 +773,12 @@ export const THREE_SATURDAYS = {
    * price keeps more of his dates' gates than of the line's, so the money ending asks $4,500; Millbrook's ending asks 2,200.
    */
   withHalls: { money: cents(450_000), townHouse: 2_200 },
+  /**
+   * Under the admission rules too (D199, `sim saturdays --admission on|off`): his dates go at Saturday's own price, and
+   * the AI owner prices a town's Saturday on that town's last two, so Millbrook's final Saturday draws fewer at a price
+   * of its own; 2,000 sets the town ending back to its old rate. The money and star bars hold.
+   */
+  withAdmission: { townHouse: 2_000 },
 } as const;
 
 /**
@@ -952,6 +964,11 @@ export const TV_BIDS = {
   faceRecognition: 0.45,
   faceTowns: 3,
   marketHouse: 1_800,
+  /**
+   * Under the admission rules too (D199, `sim bids --admission on|off`): the new market's crowd answers to price like any
+   * town's, and its Saturday goes at Saturday's price; 1,300 sets the market ending back to its old rate.
+   */
+  withAdmission: { marketHouse: 1_300 },
   /** The Classic's gate over its line (a full house at the letters' price). */
   classicFloor: 1,
 } as const;
@@ -1023,7 +1040,7 @@ export function bestKnown(world: World, bar: number): { id: string; towns: strin
  * fold is a loss.
  */
 export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
-  const x = TV_BIDS;
+  const x = barsOf(TV_BIDS, world);
   const folded = world.status === 'folded' || !world.promotion;
   const finished = folded || world.week >= scenario.endWeek;
   const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;

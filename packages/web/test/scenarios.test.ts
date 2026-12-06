@@ -60,7 +60,7 @@ describe('the scenario registry and the calendar dates', () => {
     expect(CHANNEL6).toMatchObject({ goals: 'verdict', firstWeek: 1, guide: true });
     expect(CHANNEL6.horizon(a.scenario, 1)).toBe(38);
     expect([CHANNEL6.over(a.scenario, a.world), CHANNEL6.over(a.scenario, { ...a.world, week: 38 } as World), CHANNEL6.over(a.scenario, { ...a.world, status: 'folded' } as World)]).toEqual([false, true, true]);
-    expect(CHANNEL6.victory.join(' ')).toMatch(/\$7,000/);
+    expect(CHANNEL6.victory.join(' ')).toMatch(/\$9,000/);
     expect(scenarioDef(CHANNEL6.id)).toBe(CHANNEL6);
   });
   it('gives a new sandbox run Channel 6 as its station (D174); a rebuild keeps what its save had', () => {

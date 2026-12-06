@@ -90,6 +90,7 @@ export const VARIABLES = {
   'o.prestige': v('Prestige', 'promotion', 'public'),
   'o.cash': v('Cash', 'promotion', 'public'),
   'o.price': v('Ticket price', 'promotion', 'public'),
+  'o.saturdayPrice': v('Saturday price', 'promotion', 'public'),
   'o.market': v('The market for talent', 'promotion', 'public'),
   'o.roster': v('Who is on the roster', 'promotion', 'public'),
   'o.productionDial': v('Production', 'promotion', 'public'),
@@ -152,7 +153,7 @@ export type VarId = keyof typeof VARIABLES;
 export type Read = VarId | readonly [VarId, string];
 
 /** The rules a link only applies under (absent: always). */
-export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls';
+export type RuleSet = 'style' | 'premise' | 'town' | 'settled' | 'fit' | 'presence' | 'tv' | 'economy' | 'title' | 'moves' | 'halls' | 'admission';
 
 export interface Link {
   /** A registry entry id, or `module:<export>` for a mechanism outside the registry. */
@@ -222,6 +223,12 @@ export const LINKS: readonly Link[] = [
   { id: 'econ.costs.rent', reads: [['n.gate', 'gate']], writes: ['n.costs', 'o.cash'] },
   // The hall rules (D198; the 0.53.0 review): a hall's seats and the rate set its rent, a night's cost against its take, so
   // the runway the owner hires against (ai.owner.budget) and the cash a promotion folds at.
+  // The admission rules (D199): Saturday's own price beside the road's, the new market's crowd answering to it, and the AI
+  // owner judging each price on its own nights.
+  { id: 'module:nightPrice', rules: 'admission', what: 'under the admission rules, a Saturday show charges Saturday\'s own price and the loop the road\'s (D199)', reads: ['o.saturdayPrice', 'o.price'], writes: ['n.attendance', 'n.gate'] },
+  { id: 'module:marketHouse', rules: 'admission', what: 'the new market\'s Saturday draws on what its viewers know, at the price it charges (D197, D199)', reads: ['w.recognition', 'o.saturdayPrice', 't.capacity'], writes: ['n.attendance'] },
+  { id: 'module:nextSaturdayPrice', rules: 'admission', what: 'the AI owner moves Saturday\'s price on that town\'s last two big shows (D199)', reads: ['o.saturdayPrice', 'n.attendance', 't.capacity'], writes: ['o.saturdayPrice'] },
+  { id: 'module:nextRoadPrice', rules: 'admission', what: 'the AI owner judges the road\'s price town by town, each town against itself (D199)', reads: ['o.price', 'n.gate'], writes: ['o.price'] },
   { id: 'module:hallFee', rules: 'halls', what: 'under the hall rules, a hall charges by its seats (D198)', reads: ['t.capacity', 'o.hallTerms'], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.travel', reads: [['s.financialMgmt', 'financialMgmt']], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.production', reads: [['o.productionDial', 'dial']], writes: ['n.costs', 'o.cash'] },

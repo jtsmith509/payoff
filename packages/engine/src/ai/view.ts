@@ -191,6 +191,8 @@ export interface OwnerView {
   readonly admission?: { readonly version: 1 };
   /** Saturday's own price (D199), when one is set; absent, Saturday charges `ticketPrice`. */
   readonly saturdayPrice?: Cents;
+  /** This week's Saturday town (D199), under the admission rules in a big show's week. */
+  readonly saturdayTown?: string;
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;

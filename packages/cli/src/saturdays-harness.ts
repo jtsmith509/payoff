@@ -130,7 +130,9 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
       const ask = visitorAsk(wk, x);
       // Cashing in raises the price on his dates only; the Saturday after he leaves goes back to the takeover's.
       const price = !x.price ? null : THREE_SATURDAYS.dates.includes(wk) ? x.price : wk === THREE_SATURDAYS.endWeek ? x.price0 : null;
-      if (ask || price) next = { ...next, owner: { ...next.owner, ...(ask ? { visitor: ask } : {}), ...(price ? { ticketPrice: cents(price) } : {}) } };
+      // Under the admission rules (D199) it's Saturday's own price, and the road keeps its own.
+      const priced = price ? (pageRules().admission ? { saturdayPrice: cents(price) } : { ticketPrice: cents(price) }) : {};
+      if (ask || price) next = { ...next, owner: { ...next.owner, ...(ask ? { visitor: ask } : {}), ...priced } };
     }
     if (step.decision.kind === 'cards' && !fellBack) {
       // The manager's answer is this week's: the booker's view carries it, the world before the tick doesn't yet.
@@ -145,7 +147,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
 /** The scenario's start for a seed, once, under the rules New Game starts it with (Harbor City's style, the premise, town, ring-style and settled rules). */
 export function saturdaysStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   const identity = { seed, scenarioId: THREE_SATURDAYS.id, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
-  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}) });
+  return startThreeSaturdays(identity, c, { economy: { version: 1 }, style: HARBOR_STYLE, premises: true, townMemory: true, styleFit: true, settledMemory: true, ...(pageRules().moves ? { moves: true } : {}), ...(pageRules().halls ? { halls: true } : {}), ...(pageRules().admission ? { admission: true } : {}) });
 }
 
 /** The start with his dates taken away: he never works, and the four Saturdays are the office's. */
@@ -227,7 +229,7 @@ export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: read
   // The bars these runs are judged on: the move and hall rules' bars when the harness ran under them (the 0.53.0 review).
   const x = barsOf(THREE_SATURDAYS, pageWorld());
   const pw = pageWorld();
-  const rules = pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
+  const rules = pw.admission && pw.halls && pw.moves ? ' (the move, hall and admission rules\' bars)' : pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
   const n = (v: number) => Math.round(v).toLocaleString('en-US');
   const out: string[] = [];
   out.push('# Three Saturdays — terms, lift and bars', '');

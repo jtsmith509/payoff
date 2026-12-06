@@ -169,15 +169,17 @@ export const SATURDAY_SELLOUTS = 2;
 export const SATURDAY_THIN = 0.85;
 
 /**
- * Saturday's own price under the admission rules (D199), set in a big show's week from the last two big shows: a step
- * up after two sellouts, a step down when the last one was under 85% full, otherwise held. It starts from the road's
- * price; a result equal to the road's leaves Saturday following the road (undefined).
+ * Saturday's own price under the admission rules (D199), set in a big show's week from the last two big shows in this
+ * Saturday's town: a step up after two sellouts, a step down when the last one was under 85% full, otherwise held. It
+ * starts from the road's price; a result equal to the road's leaves Saturday following the road (undefined). A town
+ * without two Saturdays on the books goes at the road's price: a price that sold out Harbor City's 4,000 says nothing
+ * about Millbrook's (Three Saturdays' town ending fell from 52% to none when it carried over).
  */
-export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'history' | 'ticketPrice' | 'saturdayPrice'>, road: Cents, c: Constants): Cents | undefined {
-  const now = view.saturdayPrice ?? road;
+export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'history' | 'ticketPrice' | 'saturdayPrice' | 'saturdayTown'>, road: Cents, c: Constants): Cents | undefined {
   if (!view.calendar.isBigShowWeek) return view.saturdayPrice;
-  const big = view.history.flatMap((wk) => wk.shows).filter((s) => s.kind !== 'loop').slice(-SATURDAY_SELLOUTS);
-  if (big.length < SATURDAY_SELLOUTS) return view.saturdayPrice;
+  const big = view.history.flatMap((wk) => wk.shows).filter((s) => s.kind !== 'loop' && (view.saturdayTown === undefined || s.townId === view.saturdayTown)).slice(-SATURDAY_SELLOUTS);
+  if (big.length < SATURDAY_SELLOUTS) return undefined;
+  const now = view.saturdayPrice ?? road;
   const step = toCents(c.PRICE_STEP), floor = toCents(c.PRICE_FLOOR);
   const full = (s: ShowRecord) => s.capacity > 0 ? s.attendance / s.capacity : 0;
   const next = big.every((s) => full(s) >= 1) ? now + step : full(big.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;

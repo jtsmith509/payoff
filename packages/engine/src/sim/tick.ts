@@ -403,7 +403,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     lastTentpole: promo0.lastTentpole,
     // The hall rules (D198): the forecast nets each hall's own rent.
     ...(world.halls ? { halls: world.halls } : {}),
-    ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}) } : {}),
+    ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}),
+      ...((n) => (n ? { saturdayTown: townAtIndex(world, n.townIndex)!.id } : {}))(weekNights(cal).find((n) => n.card === 'big')) } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
     ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),

@@ -22,10 +22,10 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, onAir, pairKey, startChannelSix, talkOf, tick,
+  CHANNEL_SIX, DEFAULT_HOOKS, barsOf, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, onAir, pairKey, startChannelSix, talkOf, tick,
   type BroadcastPick, type Card, type FrozenWeek, type SimEvent, type SimHooks, type World,
 } from '@payoff/engine';
-import { pageRules } from './rules';
+import { pageRules, pageWorld } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
 export type TvPolicy = 'none' | 'booker' | 'builds' | 'tease' | 'gives';
@@ -177,11 +177,12 @@ export function renderTvReport(runs: readonly TvRun[], seeds: readonly number[],
     out.push(`| ${p} | ${q3((r) => r.finalGate, dollars)} | ${q3((r) => r.finalDemand, (x) => x.toFixed(2))} | ${q3((r) => r.finalPrice, (x) => `${(x / 100).toFixed(2)}`)} |`);
   }
   out.push('', '## The verdict\'s candidate goals', '', 'Share of runs meeting each: renewed; more cash than at the start; the September big show grossing at least each amount.', '');
-  const GATE_GRID = [600_000, 700_000, 800_000];
-  out.push(`| Policy | Renewed | Cash up | ${GATE_GRID.map((g) => `Gate ≥ ${dollars(g)}`).join(' | ')} | All three at ${dollars(700_000)} |`, `|---|---|---|${GATE_GRID.map(() => '---').join('|')}|---|`);
+  const bar = barsOf(CHANNEL_SIX, pageWorld()).houseGate;
+  const GATE_GRID = [...new Set([600_000, 700_000, 800_000, 900_000, bar])].sort((a, b) => a - b);
+  out.push(`| Policy | Renewed | Cash up | ${GATE_GRID.map((g) => `Gate ≥ ${dollars(g)}`).join(' | ')} | All three at ${dollars(bar)} |`, `|---|---|---|${GATE_GRID.map(() => '---').join('|')}|---|`);
   for (const p of TV_POLICIES) {
     const rs = runs.filter((r) => r.policy === p);
-    out.push(`| ${p} | ${p === 'none' ? '—' : pct(rs.filter((r) => r.renewed).length, rs.length)} | ${pct(rs.filter((r) => !r.folded && r.cash > r.startCash).length, rs.length)} | ${GATE_GRID.map((g) => pct(rs.filter((r) => r.finalGate >= g).length, rs.length)).join(' | ')} | ${p === 'none' ? '—' : pct(rs.filter((r) => r.renewed && !r.folded && r.cash > r.startCash && r.finalGate >= 700_000).length, rs.length)} |`);
+    out.push(`| ${p} | ${p === 'none' ? '—' : pct(rs.filter((r) => r.renewed).length, rs.length)} | ${pct(rs.filter((r) => !r.folded && r.cash > r.startCash).length, rs.length)} | ${GATE_GRID.map((g) => pct(rs.filter((r) => r.finalGate >= g).length, rs.length)).join(' | ')} | ${p === 'none' ? '—' : pct(rs.filter((r) => r.renewed && !r.folded && r.cash > r.startCash && r.finalGate >= bar).length, rs.length)} |`);
   }
   out.push('', '## Gates by town, weeks 14–38', '', 'Median gate over the pilot and renewal, and the median paired change against `none`; the signal reaches A fully, B at 0.55, C at 0.3, and not D or E.', '');
   out.push(`| Policy | ${towns.map((t) => `${t} gate · Δ`).join(' | ')} |`, `|---|${towns.map(() => '---').join('|')}|`);

@@ -5,18 +5,19 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, SATURDAY_SELLOUTS, STANDARD_SCENARIO, calendarWeek, cents, generateWorld, marketHouse, nextPrice, nextRoadPrice,
+  CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, FIRST_CHAMPION, ROAD_TO_DECEMBER, RULESET_VERSION, SATURDAY_SELLOUTS, STANDARD_SCENARIO, THREE_SATURDAYS, TV_BIDS, barsOf, calendarWeek, cents, generateWorld, marketHouse, nextPrice, nextRoadPrice,
   nextSaturdayPrice, nightPrice, tick, withAdmission, worldHash,
-  type Cents, type Hooks, type ShowRecord, type WeekRecord, type World,
+  type Cents, type SimHooks, type ShowRecord, type WeekRecord, type World,
 } from '../src';
 
 const C = loadPinnedConstants();
 const id = (seed: number) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) });
-const pricing = (saturdayPrice: Cents | null | undefined): Hooks => ({
+const pricing = (saturdayPrice: Cents | null | undefined): SimHooks => ({
   ...DEFAULT_HOOKS,
-  ownerDecisions: (a) => ({ ...DEFAULT_HOOKS.ownerDecisions(a), ...(saturdayPrice !== undefined ? { saturdayPrice } : {}) }),
+  // undefined: no word on Saturday at all (the AI owner's own word is dropped too), so the price is kept.
+  ownerDecisions: (a) => { const { saturdayPrice: _ai, ...d } = DEFAULT_HOOKS.ownerDecisions(a); return { ...d, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}) }; },
 });
-const weeks = (w: World, n: number, hooks: Hooks = DEFAULT_HOOKS) => { for (let i = 0; i < n; i++) w = tick(w, { constants: C, hooks }).world; return w; };
+const weeks = (w: World, n: number, hooks: SimHooks = DEFAULT_HOOKS) => { for (let i = 0; i < n; i++) w = tick(w, { constants: C, hooks }).world; return w; };
 
 describe('Saturday\'s own price (D199)', () => {
   it('charges a night by its card: Saturday\'s price on the big show, the road\'s on the loop', () => {
@@ -101,7 +102,10 @@ describe('the AI owner\'s two prices under the rules (D199)', () => {
     expect(nextSaturdayPrice(view([sat(4000), sat(4000)], cents(200)), cents(150), C)).toBe(225);
     expect(nextSaturdayPrice(view([sat(4000), sat(3000)], cents(200)), cents(150), C)).toBe(175);
     expect(nextSaturdayPrice(view([sat(3000), sat(3800)], cents(200)), cents(150), C)).toBe(200);
-    expect(nextSaturdayPrice(view([sat(4000)], cents(200)), cents(150), C)).toBe(200);
+    // A town without two Saturdays on the books goes at the road's price, whatever the last town sold.
+    expect(nextSaturdayPrice(view([sat(4000)], cents(200)), cents(150), C)).toBeUndefined();
+    expect(nextSaturdayPrice({ ...view([sat(4000), sat(4000)], cents(200)), saturdayTown: 'mill' }, cents(150), C)).toBeUndefined();
+    expect(nextSaturdayPrice({ ...view([sat(4000), sat(4000)], cents(200)), saturdayTown: 'harbor' }, cents(150), C)).toBe(225);
     expect(nextSaturdayPrice({ ...view([sat(4000), sat(4000)], cents(200)), calendar: quiet }, cents(150), C)).toBe(200);
     // Held while following the road, Saturday keeps following it; a step down from the road sets its own price.
     expect(nextSaturdayPrice(view([sat(3000), sat(3800)]), cents(175), C)).toBeUndefined();
@@ -111,5 +115,22 @@ describe('the AI owner\'s two prices under the rules (D199)', () => {
     const w = weeks(withAdmission(generateWorld(id(9), C)), 30);
     expect(w.status).toBe('running');
     for (const s of w.history.flatMap((x) => x.shows)) expect(s.price).toBeGreaterThanOrEqual(Math.round(C.PRICE_FLOOR * 100));
+  });
+});
+
+describe('the written scenarios\' bars under the admission rules (D199)', () => {
+  const all = { moves: true, halls: true, admission: true }, halls = { moves: true, halls: true };
+  it('takes each scenario\'s admission bars only with the move and hall rules too', () => {
+    expect(barsOf(CHANNEL_SIX, all).houseGate).toBe(900_000);
+    expect(barsOf(CHANNEL_SIX, halls).houseGate).toBe(CHANNEL_SIX.houseGate);
+    expect(barsOf(CHANNEL_SIX, { admission: true }).houseGate).toBe(CHANNEL_SIX.houseGate);
+    expect(barsOf(THREE_SATURDAYS, all).townHouse).toBe(2_000);
+    expect(barsOf(THREE_SATURDAYS, all).money).toBe(barsOf(THREE_SATURDAYS, halls).money);
+    expect(barsOf(THREE_SATURDAYS, halls).townHouse).toBe(2_200);
+    expect(barsOf(TV_BIDS, all).marketHouse).toBe(1_300);
+    expect(barsOf(TV_BIDS, halls).marketHouse).toBe(TV_BIDS.marketHouse);
+    // The scenarios whose bars held keep the hall rules' bars.
+    expect(barsOf(FIRST_CHAMPION, all)).toEqual(barsOf(FIRST_CHAMPION, halls));
+    expect(barsOf(ROAD_TO_DECEMBER, all)).toEqual(barsOf(ROAD_TO_DECEMBER, halls));
   });
 });

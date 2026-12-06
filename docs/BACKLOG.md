@@ -432,7 +432,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **The champion's rise in the verdict:** Star Power on arrival, after the belt, after each defence, linked to the towns and bouts that moved it.
 
 ## 67. After the 0.53.0 review (raised 2026-12-06, I288)
-- **Saturday's own price (engine 0.54.0, next):** Saturday's admission apart from the road's, inheriting the road's until the owner changes it, through the forecast, the reports, the hand-off and replay. With it, Port Adair's demand at a reference price, then price sensitivity, then its hall's cap (2,129 drawn at both $1.75 and $2.75 today); the AI owner compares the same towns when it judges a price change; the hall defaults as versioned calibration values, with `sim rent` an explicit check beside the stock calibration.
+- **Saturday's own price (built: I289, engine 0.54.0):** Saturday's admission apart from the road's, inheriting the road's until the owner changes it, through the forecast, the reports, the hand-off and replay. With it, Port Adair's demand at a reference price, then price sensitivity, then its hall's cap (2,129 drawn at both $1.75 and $2.75 today); the AI owner compares the same towns when it judges a price change; the hall defaults as versioned calibration values, with `sim rent` an explicit check beside the stock calibration.
 - **Rebuild keeps the settled rule's tuning:** a rebuild replays on the save's own hall rate, but not the settled rule's tuning fields; carry them the same way.
 - **The bids harness chooses from the forecast:** a policy that takes the offer the forecast favours, beside the fixed policies.
 - **The market and the late slot apart:** say on the page which reach is the new market's Saturday and which the late half-hour's.

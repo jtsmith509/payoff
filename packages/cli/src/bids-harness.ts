@@ -26,12 +26,12 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
+  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, barsOf, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
   startTelevisionBids, tick,
   type BidsDecision, type BroadcastPick, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
-import { harnessMoves, pageRules, setHarnessMoves } from './rules';
+import { harnessMoves, pageRules, pageWorld, setHarnessMoves } from './rules';
 
 export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot';
 export const BIDS_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot'];
@@ -191,12 +191,12 @@ const pct = (k: number, n: number) => `${Math.round((100 * k) / Math.max(1, n))}
 
 const MONEY_BARS = [1_600_000, 2_000_000, 2_400_000, 2_800_000, 3_200_000, 3_600_000];
 const FACE_BARS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
-const MARKET_BARS = [1_200, 1_500, 1_800, 2_100, 2_400];
+const MARKET_BARS = [1_200, 1_300, 1_500, 1_800, 2_100, 2_400];
 const FLOORS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
 export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly number[]): string {
   const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);
-  const x = TV_BIDS;
+  const x = barsOf(TV_BIDS, pageWorld());
   const lines = [
     '# sim bids: the Television Bids\' terms and bars (D197)', '',
     `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.money)}, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic's gate at ${x.classicFloor === 1 ? '' : `${x.classicFloor} times `}a full house at week ${x.startWeek}'s price; the Classic's week priced at what the hall will bear.`, '',

@@ -19,6 +19,7 @@ import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, cents, createDraftWorld, generateDraftPool, officeDraft, tick, withTvMarket, type HallRate, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
+import { harnessAdmission } from './rules';
 
 /** A New Game's rules (as the page starts one): deals, the style rules on a balanced, mixed office, and the rest. */
 const NEW_GAME = { title: true, economy: { version: 1 as const }, style: { featureStyle: 'balanced' as const, rosterStyle: 'mixed' as const }, premises: true, presence: true, townMemory: true, styleFit: true, settledMemory: true, moves: true };
@@ -31,10 +32,11 @@ export interface RentRun {
   towns: Record<string, { name: string; seats: number; nights: number; take: number; losing: number; rent: number; gate: number; crowd: number }>;
 }
 
-export function rentYear(seed: number, rate: HallRate | null, c: Constants, startDollars?: number): RentRun {
+/** `admission`: under the admission rules too (D199; `--admission on`), as a 0.54.0 New Game starts; without, 0.53.0's. */
+export function rentYear(seed: number, rate: HallRate | null, c: Constants, startDollars?: number, admission = harnessAdmission() === 'on'): RentRun {
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   const pool = generateDraftPool(id, c);
-  let w: World = withTvMarket(createDraftWorld(pool, officeDraft(pool, 'booker'), c, { ...NEW_GAME, ...(rate !== null ? { halls: rate } : {}) }));
+  let w: World = withTvMarket(createDraftWorld(pool, officeDraft(pool, 'booker'), c, { ...NEW_GAME, ...(rate !== null ? { halls: rate } : {}), ...(admission ? { admission: true } : {}) }));
   // The same bank for every rate unless asked (the draft under the hall rules opens with HALL_OPENING_CASH).
   w = Object.freeze({ ...w, promotion: Object.freeze({ ...w.promotion!, cash: cents(Math.round((startDollars ?? c.STARTING_CASH) * 100)) }) });
   const start = w.promotion!.cash;
@@ -90,7 +92,7 @@ export function runRentHarness(seeds: readonly number[], rates: readonly HallRat
   csv.close();
   const lines = [
     '# Hall rent: the booker\'s year from scratch (D198)', '',
-    `Engine ${ENGINE_VERSION}. Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}). Each run: the booker's draft, a New Game's rules, the AI office for 52 weeks.`, '',
+    `Engine ${ENGINE_VERSION}. Seeds ${seeds[0]}–${seeds.at(-1)} (${seeds.length}). Each run: the booker's draft, a New Game's rules${harnessAdmission() === 'on' ? ' with the admission rules (Saturday\'s own price, D199)' : ''}, the AI office for 52 weeks.`, '',
     '| Start | Rent | Median close − start | P10 | P90 | Median lowest | P10 lowest | Weeks below start | Worst fall | Week\'s swing | Folds |', '|---|---|---|---|---|---|---|---|---|---|---|',
   ];
   const at = (cash: number, rate: HallRate | null) => runs.filter((r) => r.rate === rate && r.startCash === cash);

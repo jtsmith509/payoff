@@ -142,7 +142,8 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
     if (step.kind !== 'decision') throw new Error(`week ${wk}: ${step.message}`);
     let next = takeProposal(answers, step.decision);
     if (step.decision.kind === 'owner' && next.owner && x.price && (wk === VACANT_BELT.aprilWeek || wk === VACANT_BELT.endWeek)) {
-      next = { ...next, owner: { ...next.owner, ticketPrice: cents(x.price) } };
+      // Under the admission rules (D199) it's Saturday's own price; the road keeps its own.
+      next = { ...next, owner: { ...next.owner, ...(pageRules().admission ? { saturdayPrice: cents(x.price) } : { ticketPrice: cents(x.price) }) } };
     }
     if (step.decision.kind === 'cards' && !fellBack) next = editCards(next, wk, x, world.promotion?.title?.holder ?? null);
     answers = next;
