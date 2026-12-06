@@ -65,8 +65,8 @@ writeFileSync(join(here, 'dist/payoff-preview.html'), `<!doctype html>\n<html la
 const icon = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#9a4a32"/><text x="32" y="48" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="700" font-size="46" fill="#fff">P</text></svg>')}`;
 const siteDir = join(here, 'dist/site');
 mkdirSync(siteDir, { recursive: true });
-/** Where the site is served: the link preview's image needs an absolute address (I150); the demo's own domain since I279. */
-const SITE_URL = (process.env.PAYOFF_SITE_URL ?? (process.env.PAYOFF_SITE_MODE === 'demo' ? 'https://payoffwrestling.com' : 'https://payoff.jtsmith509.workers.dev')).replace(/\/+$/, '');
+/** Where the site is served: the link preview's image needs an absolute address (I150); the game's own domain since I279. */
+const SITE_URL = (process.env.PAYOFF_SITE_URL ?? (process.env.PAYOFF_SITE_MODE === 'demo' ? 'https://payoffwrestling.com' : 'https://beta.payoffwrestling.com')).replace(/\/+$/, '');
 /**
  * Which site this is (D176): the invited beta (the default, the Worker "payoff", whose script answers /api) or the
  * public demo. The page reads it from the document, so the claude.ai page and local copies never call out.
