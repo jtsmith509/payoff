@@ -107,7 +107,7 @@ export const MOVE_LEARN = 0.04;
 export const MOVE_TOWN = 0.12;
 export const MOVE_UNDERCARD = 0.5;
 /** A hit lifts the bout by this much at full recognition, against an opponent who matters as much as he does. */
-export const MOVE_POP = 0.06;
+export const MOVE_POP = 0.08;
 /** A miss costs the bout this much. */
 export const MOVE_MISS = 0.015;
 /** A town knows it from here, and a move this reliable is a finish. */
@@ -237,13 +237,13 @@ export const moveLiftEntry = defineEntry<{ tried: boolean; hit: boolean; recogni
   specSection: '4.6',
   description: 'Under the move rules (D196), a signature move the town knows lifts the bout when he hits it, scaled by how much the opponent matters; a miss costs a little; a saved move nothing.',
   formulaText: [
-    'hit: × (1 + MOVE_POP × recognition_town × w_opp);  MOVE_POP = 0.06;  w_opp = 0.5 + 0.5 × min(1, SP_opp / SP_self)',
+    'hit: × (1 + MOVE_POP × recognition_town × w_opp);  MOVE_POP = 0.08;  w_opp = 0.5 + 0.5 × min(1, SP_opp / SP_self)',
     'miss: × (1 − MOVE_MISS);  MOVE_MISS = 0.015;  saved: × 1',
   ].join('\n'),
   constants: [],
   compute: ({ tried, hit, recognition, oppWeight }) => moveLift(tried, hit, recognition, oppWeight),
   boundaryCases: [
-    { input: { tried: true, hit: true, recognition: 1, oppWeight: 1 }, expected: 1.06, note: 'a finish the town knows, on a man who matters' },
+    { input: { tried: true, hit: true, recognition: 1, oppWeight: 1 }, expected: 1.08, note: 'a finish the town knows, on a man who matters' },
     { input: { tried: true, hit: true, recognition: 0, oppWeight: 1 }, expected: 1, note: 'a move nobody knows yet lifts nothing' },
     { input: { tried: true, hit: false, recognition: 0.8, oppWeight: 1 }, expected: 1 - MOVE_MISS, note: 'he went for it and missed' },
     { input: { tried: false, hit: false, recognition: 0.8, oppWeight: 1 }, expected: 1, note: 'saved for another night' },

@@ -447,7 +447,8 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 ## 64. Signature moves (raised 2026-12-06, D196)
 - **Plan:** `docs/MOVES-PLAN.md`. One move per wrestler; reliability and town-by-town recognition, growing at different rates; Stan's two suggestions for a prospect in the talent file; one road line; the feature-bout call (try it, save it, win with it); the Courier's how-he-won line and the card's billing.
 - **Order:** engine, harness (`sim moves`), page, paper, acceptance; after Three Saturdays.
-- *Engine built (I271, 0.49.0):* the move rules, Stan's two suggestions by style, reliability and each town's recognition, the hit and its lift, the booker's routine, the owner's switch and calls, the blowoff payoff. Next: `sim moves`.
+- *Engine built (I271, 0.49.0):* the move rules, Stan's two suggestions by style, reliability and each town's recognition, the hit and its lift, the booker's routine, the owner's switch and calls, the blowoff payoff.
+- *Harness run (I272, docs/MOVES-REPORT.md):* the lift set to ×1.08 at full recognition (+0.056★ a matched bout with a hit); a prospect's move reliable in about two months and known in his first town in a spring; no move dominates. Next: the page.
 
 ## 63. Picture cards (raised 2026-12-06, D194)
 - **First pass (built, I265):** the opening series of six and the champion's card; the Show File's Picture cards, the wrestler's printings and the printer's checklist (`docs/PICTURE-CARDS-PLAN.md`).

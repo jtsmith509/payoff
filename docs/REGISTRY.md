@@ -705,7 +705,7 @@ Boundary cases: 4
 **Spec §4.6.** Under the move rules (D196), a signature move the town knows lifts the bout when he hits it, scaled by how much the opponent matters; a miss costs a little; a saved move nothing.
 
 ```
-hit: × (1 + MOVE_POP × recognition_town × w_opp);  MOVE_POP = 0.06;  w_opp = 0.5 + 0.5 × min(1, SP_opp / SP_self)
+hit: × (1 + MOVE_POP × recognition_town × w_opp);  MOVE_POP = 0.08;  w_opp = 0.5 + 0.5 × min(1, SP_opp / SP_self)
 miss: × (1 − MOVE_MISS);  MOVE_MISS = 0.015;  saved: × 1
 ```
 
