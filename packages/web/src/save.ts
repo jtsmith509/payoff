@@ -12,7 +12,7 @@ import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import { PREMISE_KINDS } from '@payoff/engine';
+import { ECONOMY_VERSIONS, PREMISE_KINDS, type HallRate } from '@payoff/engine';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
@@ -121,6 +121,7 @@ function checkReport(r: unknown, k: number): void {
   for (const n of r.nights) {
     if (!isObj(n) || !isStr(n.day) || !isStr(n.town) || !isNum(n.attendance) || !isNum(n.capacity) || !isNum(n.gate) || !isArr(n.matches)) throw bad('a show night');
     if (n.townId !== undefined && !isStr(n.townId)) throw bad('a show night\'s town');
+    if (n.money !== undefined && !(isObj(n.money) && ['concessions', 'payoffs', 'rent', 'travel', 'production', 'fee', 'net'].every((k) => isNum((n.money as Record<string, unknown>)[k])))) throw bad('a show night\'s money');
     for (const m of n.matches) {
       if (!isObj(m) || !isStr(m.slot) || !isStr(m.a) || !isStr(m.b) || !isStr(m.finish) || !isNum(m.minutes)) throw bad('a match');
       if (!(m.winner === null || isStr(m.winner)) || typeof m.blowoff !== 'boolean' || typeof m.broken !== 'boolean') throw bad('a match');
@@ -217,6 +218,32 @@ export function draftValueOk(key: string, v: unknown): boolean {
   return false;
 }
 
+const ECONOMY_UNKNOWN = 'it was made with pay rules this version doesn\'t know';
+const RULES_UNKNOWN = 'it was made with booking rules this version doesn\'t know';
+const HALLS_UNKNOWN = 'it was made with hall rules this version doesn\'t know';
+/** A rule a world carries as `{ version: 1 }` (D158 onward): absent is a run without it; present, it must be version 1. */
+const v1 = (p: unknown): boolean => p === undefined || (isObj(p) && p.version === 1);
+/**
+ * Hall rules this version can run (D198; the 0.53.0 review): none (the flat rent), or version 1 with a finite, non-negative
+ * rate a seat and a share of the gate from 0 up to (not including) all of it.
+ */
+export const hallsKnown = (p: unknown): boolean => p === undefined
+  || (isObj(p) && p.version === 1 && isNum(p.perSeat) && Number.isFinite(p.perSeat) && p.perSeat >= 0 && isNum(p.gateShare) && Number.isFinite(p.gateShare) && p.gateShare >= 0 && p.gateShare < 1);
+/** A save's hall rate, to rebuild it on its own terms, or null for none. */
+export const hallRateOf = (p: unknown): HallRate | null => (p && hallsKnown(p) ? { perSeat: (p as HallRate).perSeat, gateShare: (p as HallRate).gateShare } : null);
+/**
+ * Why this version can't run the rules a saved world carries, or null when it can (the 0.53.0 review): the pay rules, the
+ * style rules and each rule after them, and the hall rules with their terms. Continue, Import and a rebuild all ask it, so
+ * a save no path can run is refused by every path, and stays in the list to export.
+ */
+export function rulesProblem(world: unknown): string | null {
+  const w = isObj(world) ? world : {};
+  if (!(w.economy === undefined || (isObj(w.economy) && (ECONOMY_VERSIONS as readonly unknown[]).includes(w.economy.version)))) return ECONOMY_UNKNOWN;
+  if (!['style', 'premises', 'presence', 'townMemory', 'styleFit', 'settledMemory', 'moves'].every((k) => v1(w[k]))) return RULES_UNKNOWN;
+  if (!hallsKnown(w.halls)) return HALLS_UNKNOWN;
+  return null;
+}
+
 /** The save, if it is whole and from this build; otherwise the reason it can't be used. */
 export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: Dropped }) | string {
   try {
@@ -226,6 +253,9 @@ export function checkSave(raw: unknown, id: SaveIdentity): (Save & { dropped?: D
     if (!isObj(w) || !isObj(w.identity) || !isArr(w.towns) || !isNum(w.week) || !isObj(w.wrestlers) || !isArr(w.inbox)) throw new Error('the saved territory is incomplete');
     if (w.identity.constantsHash !== id.constantsHash || w.identity.rulesetVersion !== id.rulesetVersion) throw new Error('it was made with different rules');
     if (w.status !== 'folded' && !isObj(w.promotion)) throw new Error('the saved promotion is missing');
+    // Rules this version can't run aren't played as if they were today's (the 0.53.0 review).
+    const rules = rulesProblem(w);
+    if (rules) throw new Error(rules);
     const sc = raw.scenario;
     if (!isObj(sc) || !id.scenarioIds.includes(sc.id as string) || !isNum(sc.startCash) || !isNum(sc.endWeek) || !isNum(sc.startWeek)) throw new Error('the scenario is missing');
     if (!isArr(raw.reports)) throw new Error('the saved weeks are missing');

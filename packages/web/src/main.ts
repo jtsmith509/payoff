@@ -15,7 +15,7 @@ import {
   presenceRead, type PresenceRead, styleChoiceOf, type StyleChoice, PREMISE_TITLE, PREMISE_KINDS as PREMISE_KINDS_PAGE, premiseOf, type PremiseChoice, type PremiseKind, type ProgramPremise,
   ATTRACTION_APPEAL, attractionDatesLeft, attractionOpen, lossAgreedFor, legalPairCount, ROAD_OPENINGS, type Attraction,
   CHANNEL_SIX, AFTERGLOW, AUDIENCE, BUILD, JUDGED_EPISODES, OFFER, RENEW_BAR, SEASON_WEEKS, SPEND, SPEND_DIRTY, freezeTv, homeTown as stationHome, onAir, renewalCount, seasonEpisodes, stationScore, tvActive, type BroadcastPick, type Episode, type RenewalCount, type Television,
-  DEFAULT_HOOKS, ECONOMY_VERSIONS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
+  DEFAULT_HOOKS, PAYOFF_RESOLVES, PAYROLL, RAISE_CLEAR_WEEKS, counterEstimate, counterPoints, counterProblem, offerablePoints, recoveryKey, refusalKey, renewalKey, type Economy, type Mood, type RenewalAnswer, type SimHooks,
 } from '@payoff/engine';
 import { paperLead, paperName, RENDERED_CLAIMS, renderItem } from '@payoff/media';
 import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, optionMark, premiseFor, premiseGuide, premiseReads, premiseTagline } from './premise';
@@ -37,7 +37,7 @@ import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, 
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, masterCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
-import { checkBuild, checkSave, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkBuild, checkSave, hallRateOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -1026,42 +1026,15 @@ let discardStuck: string | null = null;
 /** The permanent delete asked to be confirmed. */
 let confirmPurge = false;
 /** Pay rules a save carries that this version can run: none (the legacy economy) or a version it knows (D157). */
-const economyKnown = (economy: unknown): boolean => economy === undefined || (typeof economy === 'object' && economy !== null && (ECONOMY_VERSIONS as readonly unknown[]).includes((economy as { version?: unknown }).version));
-const ECONOMY_UNKNOWN = 'it was made with pay rules this version doesn\'t know';
-/** Style rules a save carries that this version can run: none (the legacy booker) or version 1 (D158). */
-const styleKnown = (style: unknown): boolean => style === undefined || (typeof style === 'object' && style !== null && (style as { version?: unknown }).version === 1);
-const STYLE_UNKNOWN = 'it was made with booking rules this version doesn\'t know';
-/** Premise rules a save carries that this version can run: none, or version 1 (D178). */
-const premisesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
-/** Presence rules a save carries that this version can run: none, or version 1 (D178 slice 2). */
-const presenceKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
-/** Town rules a save carries that this version can run: none, or version 1 (D182 release 2). */
-const townsKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
-/** Ring-style rules a save carries that this version can run: none, or version 1 (D182 release 3). */
-const fitKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
-/** Settled rules a save carries that this version can run: none, or version 1 (D187). */
-const settledKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
-/** Move rules a save carries that this version can run: none, or version 1 (D196). */
-const movesKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1);
-/** Hall rules a save carries that this version can run: none, or version 1 with a rate a seat and a share (D198). */
-const hallsKnown = (p: unknown): boolean => p === undefined || (typeof p === 'object' && p !== null && (p as { version?: unknown }).version === 1 && typeof (p as { perSeat?: unknown }).perSeat === 'number' && typeof (p as { gateShare?: unknown }).gateShare === 'number');
-/** A save's hall rate, to rebuild it on its own terms, or null for none. */
-const hallRateOf = (p: unknown): HallRate | null => (p && hallsKnown(p) ? { perSeat: (p as HallRate).perSeat, gateShare: (p as HallRate).gateShare } : null);
 /**
  * What stops a rebuild before it starts (the review after I218): pay rules this version doesn't know, or the scenario's
  * own check (a sandbox draft from a pool this version no longer generates). The save's row and Continue say so.
  */
 function rebuildProblem(raw: Record<string, unknown>): string | null {
   const world = raw.world as { identity?: { seed?: unknown }; economy?: unknown } | undefined;
-  if (!economyKnown(world?.economy)) return ECONOMY_UNKNOWN;
-  if (!styleKnown((world as { style?: unknown } | undefined)?.style)) return STYLE_UNKNOWN;
-  if (!premisesKnown((world as { premises?: unknown } | undefined)?.premises)) return STYLE_UNKNOWN;
-  if (!presenceKnown((world as { presence?: unknown } | undefined)?.presence)) return STYLE_UNKNOWN;
-  if (!townsKnown((world as { townMemory?: unknown } | undefined)?.townMemory)) return STYLE_UNKNOWN;
-  if (!fitKnown((world as { styleFit?: unknown } | undefined)?.styleFit)) return STYLE_UNKNOWN;
-  if (!settledKnown((world as { settledMemory?: unknown } | undefined)?.settledMemory)) return STYLE_UNKNOWN;
-  if (!movesKnown((world as { moves?: unknown } | undefined)?.moves)) return STYLE_UNKNOWN;
-  if (!hallsKnown((world as { halls?: unknown } | undefined)?.halls)) return STYLE_UNKNOWN;
+  // The rules a save carries, each one this version can run (the 0.53.0 review: the same check as Continue and Import).
+  const rules = rulesProblem(world);
+  if (rules) return rules;
   const def = scenarioDef((raw.scenario as { id?: string } | undefined)?.id);
   const seed = world?.identity?.seed;
   if (!def?.rebuildProblem || typeof seed !== 'number') return null;
@@ -1136,16 +1109,9 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     if (!def) throw new Error('its scenario isn\'t one this version knows');
     // The run's own pay rules (D157): a save without them is the legacy economy, never the current default.
     const economy = (raw.world as { economy?: unknown }).economy;
-    if (!economyKnown(economy)) throw new Error(ECONOMY_UNKNOWN);
-    // The run's own style (D158): a save without the style rules rebuilds on the legacy booker.
-    if (!styleKnown((raw.world as { style?: unknown }).style)) throw new Error(STYLE_UNKNOWN);
-    if (!premisesKnown((raw.world as { premises?: unknown }).premises)) throw new Error(STYLE_UNKNOWN);
-    if (!presenceKnown((raw.world as { presence?: unknown }).presence)) throw new Error(STYLE_UNKNOWN);
-    if (!townsKnown((raw.world as { townMemory?: unknown }).townMemory)) throw new Error(STYLE_UNKNOWN);
-    if (!fitKnown((raw.world as { styleFit?: unknown }).styleFit)) throw new Error(STYLE_UNKNOWN);
-    if (!settledKnown((raw.world as { settledMemory?: unknown }).settledMemory)) throw new Error(STYLE_UNKNOWN);
-    if (!movesKnown((raw.world as { moves?: unknown }).moves)) throw new Error(STYLE_UNKNOWN);
-    if (!hallsKnown((raw.world as { halls?: unknown }).halls)) throw new Error(STYLE_UNKNOWN);
+    // Every rule the save carries must be one this version can run, as on Continue and Import (the 0.53.0 review).
+    const rules = rulesProblem(raw.world);
+    if (rules) throw new Error(rules);
     // The run's premise rules (D178): a save without them rebuilds without premises.
     const premises = !!(raw.world as { premises?: unknown }).premises;
     // Its Presence rules (D178 slice 2): a save without them rebuilds without Presence.
@@ -9647,8 +9613,23 @@ function marqueeChange(r: WeekReport): HTMLElement | null {
       h('b', { id: 'mc-line' }, changeLine(x.bill, x.change)),
       h('button', { class: 'link', id: 'mc-file', onclick: () => openShow(r.week, 'mc-file') }, ic('ticket', 13), 'Show File: the change of bill')));
 }
+/**
+ * A night's working as the books settled it (the 0.53.0 review): the gate and concessions, less the payoffs, the hall,
+ * travel, production and a visiting star's terms, and what the night made or lost. The week's guarantees, staff and the
+ * office are the weekly books'.
+ */
+function nightBooks(n: Night, id: string): HTMLElement | null {
+  const m = n.money;
+  if (!m) return null;
+  const out = (k: string, cls: string, v: number) => (v ? [' − ', h('span', { class: cls }, `${k} ${dollars(v)}`)] : null);
+  return h('p', { class: 'note night-books', id },
+    `Gate ${dollars(n.gate)} + concessions ${dollars(m.concessions)}`,
+    out('payoffs', 'nb-payoffs', m.payoffs), out('hall', 'nb-rent', m.rent), out('travel', 'nb-travel', m.travel), out('production', 'nb-production', m.production), out('the star\'s terms', 'nb-fee', m.fee),
+    ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${signedDollars(m.net)} on the night`), '. The week\'s guarantees, staff and office are in the Books.');
+}
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
 function nightRent(week: number, night: Night): number {
+  if (night.money) return night.money.rent;
   const settled = game!.world.history.find((x) => x.week === week)?.shows.find((s) => s.kind === night.kind && (night.townId ? s.townId === night.townId : true) && s.attendance === night.attendance);
   return settled ? settled.rent : hallRentFor(night, night.gate);
 }
@@ -9675,6 +9656,8 @@ function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
       row('Gate', dollars(night.gate), 'sf-gate'),
       row('Hall rent', `−${dollars(rentPaid)}`, 'sf-rent'),
       row('After the hall', h('b', { class: left < 0 ? 'bad' : '' }, `${left < 0 ? '−' : ''}${dollars(Math.abs(left))}`), 'sf-after-rent'),
+      // What the night made or lost once the payoffs, travel and production were paid (the 0.53.0 review).
+      night.money ? row('On the night', h('b', { class: night.money.net < 0 ? 'bad' : '' }, signedDollars(night.money.net)), 'sf-night') : null,
       last ? row('Last visit', `${when(last)}: ${last.n.attendance.toLocaleString('en-US')} (${diff === 0 ? 'even' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')}`})`, 'sf-last') : null,
       record ? row('House record', h('b', { class: 'good' }, ic('star', 12), 'A new house record'), 'sf-record')
         : best ? row('House record', `${best.n.attendance.toLocaleString('en-US')}, ${when(best)}`, 'sf-record') : null));
@@ -10762,8 +10745,11 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
           broken ? [' ', h('span', { class: 'badge bad' }, ic('alert', 12), 'Broken finish')] : null),
           h('span', { class: 'num' }, `${n.attendance.toLocaleString('en-US')} / ${n.capacity.toLocaleString('en-US')}`, sold ? h('b', { class: 'good sold' }, ic('check', 13), 'sold out') : null),
           h('span', { class: 'num' }, dollars(n.gate),
-            // Under the hall rules (D198), the hall's rent beside the gate, marked when the house didn't cover it.
-            game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
+            // The night's profit or loss as the books settled it (the 0.53.0 review), its working inside the night. A night
+            // saved before it keeps the hall's rent beside the gate under the hall rules (D198), marked when the gate fell short.
+            n.money ? h('span', { class: `note night-net${n.money.net < 0 ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-net`, title: 'The night\'s profit or loss: open the night for its working' }, ` · ${signedDollars(n.money.net)} on the night`)
+              : game!.world.halls ? ((hr) => h('span', { class: `note night-rent${n.gate < hr ? ' bad' : ''}`, id: `${nightId(r, n.day, prefix)}-rent` }, ` · hall ${dollars(hr)}`))(nightRent(r.week, n)) : null)),
+        n.money ? nightBooks(n, `${nightId(r, n.day, prefix)}-books`) : null,
         h('div', { class: 'scroll' }, h('table', {},
           h('tr', {}, h('th', {}, 'Slot'), h('th', {}, 'Result'), h('th', {}, 'Finish'), h('th', { class: 'r' }, 'Min'), final && !r.folded ? h('th', { class: 'r' }, 'Official') : null, h('th', { class: 'r' }, 'Critic')),
           n.matches.slice().reverse().map((m) => h('tr', m.id ? { 'data-bout': m.id } : {},

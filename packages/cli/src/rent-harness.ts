@@ -9,8 +9,8 @@
  * to see how tight a smaller cushion makes the same year.
  *
  * Writes rent.csv (a row per run) and rent-report.md: by rate, the year's closing cash against the start, the lowest
- * cash, folds, and each town's average night (the gate and concessions less the payoffs and the rent) with its share of
- * losing nights.
+ * cash (the week a promotion folds counts), folds, and each town's average night as the books settled it (the gate and
+ * concessions less the payoffs, rent, travel, production and a star's fee) with its share of losing nights.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,17 +43,23 @@ export function rentYear(seed: number, rate: HallRate | null, c: Constants, star
   const towns: RentRun['towns'] = {};
   for (const t of w.towns) towns[t.id] = { name: t.name, seats: t.capacity, nights: 0, take: 0, losing: 0, rent: 0, gate: 0, crowd: 0 };
   while (w.week < 52 && w.status === 'running') {
-    w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
-    if (w.status !== 'running' || !w.promotion) { foldWeek = w.week; break; }
+    const r = tick(w, { constants: c, hooks: DEFAULT_HOOKS });
+    w = r.world;
+    if (!w.promotion) { foldWeek = w.week; break; }
+    // The week a promotion folds is counted like any other (the 0.53.0 review): its cash, its nights and its fall, before
+    // the loop stops.
     const cash = w.promotion.cash;
     lowest = Math.min(lowest, cash); high = Math.max(high, cash); worstFall = Math.max(worstFall, high - cash);
     if (cash < start) below++;
     nets.push(cash - prev); prev = cash;
-    for (const s of w.history.at(-1)?.shows ?? []) {
-      const t = towns[s.townId] ??= { name: s.townId, seats: s.capacity, nights: 0, take: 0, losing: 0, rent: 0, gate: 0, crowd: 0 };
-      const take = s.gate + s.concessions - s.payoffPool - s.rent;
-      t.nights++; t.take += take / 100; t.rent += s.rent / 100; t.gate += s.gate / 100; t.crowd += s.attendance / s.capacity; if (take < 0) t.losing++;
+    // Each night as the books settled it (the 0.53.0 review): the gate and concessions less the payoffs, the rent, travel,
+    // production and a visiting star's fee, the same figure the page shows as the night's profit or loss.
+    for (const n of r.summary.nights) {
+      const seats = w.towns.find((t) => t.id === n.townId)?.capacity ?? 0;
+      const t = towns[n.townId] ??= { name: n.townId, seats, nights: 0, take: 0, losing: 0, rent: 0, gate: 0, crowd: 0 };
+      t.nights++; t.take += n.net / 100; t.rent += n.rent / 100; t.gate += n.gate / 100; t.crowd += seats ? n.attendance / seats : 0; if (n.net < 0) t.losing++;
     }
+    if (w.status !== 'running') { foldWeek = w.week; break; }
   }
   const m = nets.reduce((a, x) => a + x, 0) / Math.max(1, nets.length);
   const spread = Math.sqrt(nets.reduce((a, x) => a + (x - m) ** 2, 0) / Math.max(1, nets.length));
@@ -93,7 +99,7 @@ export function runRentHarness(seeds: readonly number[], rates: readonly HallRat
     lines.push(`| ${usd(cash)} | ${rateLabel(rate, c)} | ${usd(quantile(d, 0.5))} | ${usd(quantile(d, 0.1))} | ${usd(quantile(d, 0.9))} | ${usd(quantile(lows, 0.5))} | ${usd(quantile(lows, 0.1))} | ${Math.round(quantile(rs.map((r) => r.weeksBelowStart), 0.5))} of 52 | ${usd(quantile(rs.map((r) => r.worstFall), 0.5))} | ${usd(quantile(rs.map((r) => r.weeklySpread), 0.5))} | ${rs.filter((r) => r.folded).length} of ${rs.length} |`);
   }
   lines.push('', 'Medians over the seeds. *Lowest*: the year\'s lowest closing cash. *Weeks below start*: weeks that closed under the opening cash. *Worst fall*: the biggest drop from a high. *Week\'s swing*: the spread (one standard deviation) of a week\'s net.');
-  lines.push('', '## Each town\'s average night', '', `Opening with ${usd(cashes[0]!)}. The gate and concessions less the payoffs and the rent (before travel and production), the share of nights that lost money, how full the hall was, and its rent.`, '');
+  lines.push('', '## Each town\'s average night', '', `Opening with ${usd(cashes[0]!)}. Each night as the books settled it: the gate and concessions less the payoffs, the rent, travel, production and a visiting star's fee (the page's profit or loss on the night; the week's guarantees, staff and overhead are in the weekly books). Then the share of nights that lost money, how full the hall was, and its rent.`, '');
   const ids = Object.keys(runs[0]?.towns ?? {});
   lines.push(`| Rent | ${ids.map((t) => `${runs[0]!.towns[t]!.name} (${runs[0]!.towns[t]!.seats.toLocaleString('en-US')})`).join(' | ')} |`, `|---|${ids.map(() => '---').join('|')}|`);
   for (const rate of [null, ...rates]) {

@@ -97,6 +97,20 @@ describe('the week\'s report', () => {
     expect(ownsMail(at('later', 9, 'night'), 8, had)).toBe(false);
   });
 
+  it('keeps each night as the books settled it: its rent and its profit or loss (the 0.53.0 review)', () => {
+    const r = play(start), rep = weekReport(start, r);
+    const settled = r.events.filter((e) => e.type === 'night_settled');
+    expect(rep.nights.length).toBe(settled.length);
+    for (const n of rep.nights) {
+      const e = settled.find((x) => x.day === n.day)!, m = n.money!;
+      expect(m.net).toBe(e.payload.net);
+      expect(m.rent).toBe(e.payload.rent);
+      expect(n.gate + m.concessions - m.payoffs - m.rent - m.travel - m.production - m.fee).toBe(m.net);
+      expect(m.fee).toBe(Number(e.payload.attractionFee ?? 0));
+      expect(r.world.history.at(-1)!.shows.find((s) => s.townId === n.townId)!.rent).toBe(m.rent);
+    }
+  });
+
   it('lists shows cancelled for want of wrestlers', () => {
     const everyoneHurt: SimHooks = { ...DEFAULT_HOOKS, rollInjuries: (ctx) => (ctx.night.day === 'Mon' ? ctx.match.wrestlers.map((wrestlerId) => ({ wrestlerId, drop: 16 })) : []), chooseSubstitute: () => null };
     const rep = weekReport(start, play(start, everyoneHurt));
@@ -179,6 +193,16 @@ describe('Channel 6 in a saved run (Codex, channel-6 review)', () => {
     expect(loaded.reports.find((r) => r.week === 20)?.tv?.review).toEqual(reports.find((r) => r.week === 20)?.tv?.review);
     const again = [...loaded.reports];
     expect(recoverTv(again, world)).toBe(0);
+  });
+
+  it('keeps each night\'s money through packing and a reload, and turns away a damaged one (the 0.53.0 review)', () => {
+    const packed = compactReports(reports);
+    const back = unpackReports(packReports(packed) as unknown[]) as WeekReport[];
+    expect(back.flatMap((r) => r.nights.map((n) => n.money))).toEqual(reports.flatMap((r) => r.nights.map((n) => n.money)));
+    expect(back.every((r) => r.nights.every((n) => typeof n.money?.net === 'number'))).toBe(true);
+    const damaged = structuredClone(reports);
+    (damaged.at(-1)!.nights[0]!.money as unknown as Record<string, unknown>).net = 'lots';
+    expect(checkSave(JSON.parse(saveText(saveOf(damaged))), id)).toMatch(/money/);
   });
 
   it('turns away a damaged broadcast', () => {
