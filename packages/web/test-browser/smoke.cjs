@@ -1353,6 +1353,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
 
   // 29. A bout's details step by step (D129): Winner, then Finish, then Minutes, nothing prefilled, the booker's call
   // marked; each option shows its outcome by difficulty.
+  // Under the move rules (I276) a fourth, optional step follows, its calls on Stan's by default; it isn't counted here.
   for (const lvl of ['standard', 'easy', 'hard']) {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -1364,7 +1365,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
     await page.click('#matchups-chip-new');
     await page.click('#matchups tbody tr button[id^="match-"]');
-    const start = { pressed: (await page.$$('.bout-step .step-opt[aria-pressed="true"]')).length, finishOpen: (await page.$$('#step-finish .step-opt:not([disabled])')).length === 3, why: await page.textContent('#lock-why') };
+    const start = { pressed: (await page.$$('.bout-step:not(#step-moves) .step-opt[aria-pressed="true"]')).length, finishOpen: (await page.$$('#step-finish .step-opt:not([disabled])')).length === 3, why: await page.textContent('#lock-why') };
     const whys = [];
     const why = async () => whys.push(...(await page.$$eval('.booker-why', (els) => els.map((e) => e.textContent))));
     const winners = await page.$$eval('#step-winner .step-opt', (els) => els.map((e) => e.textContent));
@@ -1380,7 +1381,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const pick = await page.$eval('#step-minutes .step-opt', (b) => b.id);
     await page.click('#' + pick);
     const ready = !(await page.$eval('#lock-bout', (b) => b.disabled));
-    const calls = (await page.$$('.bout-step .booker-call')).length;
+    const calls = (await page.$$('.bout-step:not(#step-moves) .booker-call')).length;
     const base = start.pressed === 0 && start.finishOpen && /Choose the winner/.test(start.why) && winners.length === 2 && finishes.length === 3 && lengths.length >= 3 && calls >= 1 && folded && ready && errors.length === 0;
     if (lvl === 'hard') {
       check(base && !lengths.some((t) => /★/.test(t)) && !finishes.some((t) => /heat|star power/.test(t)) && new Set(whys).size === 3,
