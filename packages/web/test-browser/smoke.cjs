@@ -172,6 +172,8 @@ async function playAheadTo(page, label = '', until = '#year-review') {
     if (!/December's budget is committed|is the new champion|is vacant/.test(recap)) return;
   }
 }
+/** The Cards' bar keeps Review changes and Restore the booker's card under More… (D191): open it first. */
+async function more(page) { if (await page.$('#cards-more:not([open])')) await page.click('#cards-more > summary'); }
 /** The start flow (D120): New Game, then Start scenario; territory 2 by default, or a number under Customize. */
 async function newRun(page, territory) {
   await page.click('#new-game');
@@ -386,7 +388,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await continueRun(page);
     await page.waitForSelector('#approve-cards');
     const v1 = await page.inputValue(`#loop-${opener}-minutes`), v2 = await page.inputValue(`#loop-${second}-minutes`);
-    await page.click('#approve-cards');
+    await more(page); await page.click('#approve-cards');
     const ms = (await saved(page)).answers.cards.loop.matches;
     const a = ms.find((m) => m.id === opener), b = ms.find((m) => m.id === second);
     check(v1 === '11' && v2 === '13' && a.minutes === 11 && b.minutes === 13 && b.finish === 'dq', `two lengths and a finish survive a refresh and are approved (${v1}, ${v2}; approved ${a.minutes}, ${b.minutes}, ${b.finish})`);
@@ -438,7 +440,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const original = await page.inputValue(`#loop-${second}-minutes`);
     await page.fill(`#loop-${second}-minutes`, '13');
     await page.fill(field, '61');
-    await page.click('#reset-cards');
+    await more(page); await page.click('#reset-cards');
     const after = { opener: await page.inputValue(field), second: await page.inputValue(`#loop-${second}-minutes`), disabled: await page.$eval('#approve-cards', (b) => b.disabled), flagged: await page.$eval(`#loop-${opener}-minutes-error`, (e) => !e.hidden), time: await page.textContent('#loop-time') };
     check(after.opener !== '61' && after.second === original && !after.disabled && !after.flagged && !/Fix the flagged/.test(after.time), `the booker's version clears invalid lengths and enables approval (${JSON.stringify(after)})`);
     await ctx.close();
@@ -812,7 +814,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const cleared = await page.$$eval('.booking-warn', (els) => els.map((e) => e.textContent));
     check(warned.some((t) => /The main event \(9 min\) is short for .+: their work suits \d+–\d+ minutes/.test(t)) && !cleared.some((t) => /is short for/.test(t)),
       `a main event below its pair's range is flagged while it can be fixed, and clears when fixed (${warned.find((t) => /short/.test(t))?.trim()})`);
-    await page.click('#approve-cards');
+    await more(page); await page.click('#approve-cards');
     await page.waitForSelector('#desk-title');
     check(!/won't work/.test(await title(page)) && errors.length === 0, `the built card is accepted by the engine (${(await title(page)).trim()})`);
     await ctx.close();
@@ -947,7 +949,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const over = await page.textContent('#cards-alert');
     const kept = (await saved(page)).build?.big?.slots?.[0]?.minutes;
     check(/runs \d+ minutes over/.test(over) && kept === 24, `an overlong other card stops the hand-off and the build is kept (${over.trim()})`);
-    await page.click('#reset-cards');
+    await more(page); await page.click('#reset-cards');
     await page.click('#complete-delegate');
     await page.waitForSelector('#run-week');
     const answers = (await saved(page)).answers.cards;
@@ -1037,7 +1039,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const main = bouts.at(-1);
     const meta = await page.textContent(`#loop-${main}-fc`);
     const cardFc = await page.textContent('#loop-forecast');
-    const [, usedMin, limitMin] = (await page.textContent('#loop-time')).match(/(\d+) \/ (\d+) min/) ?? [0, 0, 0];
+    const [, usedMin, limitMin] = (await page.textContent('#loop-time')).match(/(\d+) (?:\/|of) (\d+) min/) ?? [0, 0, 0];
     const spare = Number(limitMin) - Number(usedMin);
     await page.fill(`#loop-${main}-minutes`, String(Number(await page.inputValue(`#loop-${main}-minutes`)) + spare));
     const flagged = await page.textContent(`#loop-${main}-fc`);
@@ -1172,7 +1174,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const { ctx, page } = await fresh(browser);
     await toCards(page);
     const ids = (await loopBouts(page)).length;
-    await page.click('#approve-cards');
+    await more(page); await page.click('#approve-cards');
     await page.waitForSelector('#run-week');
     await page.reload();
     await continueRun(page);
@@ -2072,9 +2074,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // D146: the booker's Run gives way to Approve and run in the bar, still the one primary.
     const after = await page.evaluate(() => ({ booker: !!document.getElementById('run-booker'), primaries: [...document.querySelectorAll('#action-bar button.primary')].filter((x) => !x.hidden).length }))
       .then(async (x) => ({ ...x, run: (await page.isVisible('#approve-run')) ? (await page.textContent('#approve-run')).trim() : '' }));
-    check(/Run the booker's card/.test(before) && !after.booker && /Run now/.test(after.run) && after.primaries === 1, `the week's Run button follows an inline edit (${before.trim()} → ${after.run})`);
+    check(/Run the booker's card/.test(before) && !after.booker && /Run week/.test(after.run) && after.primaries === 1, `the week's Run button follows an inline edit (${before.trim()} → ${after.run})`);
     // territory 2, week 47: the booker plans a Saturday blowoff (Feud-first's first, I240); build the loop, keep that feud going, complete and delegate
-    await page.click('#reset-cards');
+    await more(page); await page.click('#reset-cards');
     await page.click('#delegate-run');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     // Play ahead to week 47 (the booker runs weeks 41–46 as delegating them would).
@@ -2227,7 +2229,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#save-confirm');
     await page.click('#confirm-owner');
     await page.waitForSelector('#approve-cards');
-    await page.click('#approve-cards');
+    await more(page); await page.click('#approve-cards');
     await page.waitForSelector('#run-week');
     await page.click('#tab-roster');
     await page.click('#roster-board [data-wrestler="C0012"]');
@@ -3498,7 +3500,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const page = shimResults(await ctx.newPage());
     await page.goto(PAGE);
     await toCards(page);
-    await page.click('#approve-cards');
+    await more(page); await page.click('#approve-cards');
     const box = await page.$eval('#desk-title', (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: window.innerHeight, focused: document.activeElement === el }; });
     check(box.focused && box.top >= -1 && box.bottom <= box.h, `the new heading is focused and in view on a phone (${JSON.stringify(box)})`);
     await ctx.close();
@@ -3853,7 +3855,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const win = await page.$eval('[id^="loop-"][id$="-winner"]', (s) => s.id);
     const other = await page.$eval('#' + win, (s) => [...s.options].map((o) => o.value).find((v) => v !== s.value));
     await page.selectOption('#' + win, other);
-    await page.click('#approve-cards');
+    await more(page); await page.click('#approve-cards');
     await page.waitForSelector('#run-week', { timeout: 60000 });
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
@@ -4152,7 +4154,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Locked the main event/.test(locked.commit) && /locked/.test(locked.slot.cls) && ((m) => !!m && locked.slot.text.includes(`${m[1]} vs ${m[2]}`))(locked.commit.match(/main event: (.+?) vs (.+?),/)) && locked.nextCurrent === 'step'
       && one(locked, 'complete-card'),
       `${tag}: Lock & next is the primary beside Suggest this bout and Booker finishes card; a lock names the bout in the bar and in its slot, and the next slot is marked (${locked.commit.trim().slice(0, 80)})`);
-    check(/card complete/.test(complete.commit) && complete.primaries.length === 1 && complete.inView && results && results.inView && results.primaries[0] === 'results-continue' && townOpen > 0
+    check(/bouts set/.test(complete.commit) && complete.primaries.length === 1 && complete.inView && results && results.inView && results.primaries[0] === 'results-continue' && townOpen > 0
       && /Results filed/.test(next.commit) && one(next, 'confirm-owner') && errors.length === 0,
       `${tag}: a finished card, the results and the next week's Office each show one primary in the bar and what was just committed (${complete.commit.trim().slice(0, 50)} | ${next.commit.trim().slice(0, 50)}${errors.length ? ` | ${errors.join('; ').slice(0, 80)}` : ''})`);
     await ctx.close();
@@ -4800,7 +4802,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#front-page', { timeout: 60000 });
     const scene = await page.evaluate(() => ({ size: document.getElementById('night-scene')?.dataset.size ?? null, champ: !!document.getElementById('title-lines'), h: Math.round(document.getElementById('night-scene')?.getBoundingClientRect().height ?? 0) }));
     await ctx.close();
-    check(lines40.length <= 1 && bar.review === 'Review before running' && bar.run === 'Run now'
+    check(lines40.length <= 1 && bar.review === 'Review changes' && bar.run === 'Run week'
       && rows.keys.join('|') === 'Rating outlook|Heat|Timing risk' && new Set(rows.tops).size === 1 && backTo === cand
       && office43.kind === 'main-event' && /This week · /.test(office43.text) && /Saturday's main event: .+ vs .+ is on the bill\./.test(cards43) && builder
       && night.includes(`past-${cell.week}-${cell.day}`) && close === 'Back to the Books' && returned === `books-week-${cell.week}`
@@ -5670,7 +5672,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         }
         await page.click('#complete-card');
         await page.waitForSelector('#loop-card:not(.builder)', { timeout: 60000 });
-        await page.click('#approve-cards');
+        await more(page); await page.click('#approve-cards');
         await page.waitForSelector('#receipt', { timeout: 60000 });
         out.receipt = (await page.textContent('#receipt')).replace(/\s+/g, ' ');
         await page.click('#run-week');
@@ -6833,7 +6835,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.click('#intro-close');
       await page.click('#confirm-owner');
       await page.waitForSelector('#week-choice');
-      const call = await page.evaluate(() => [...document.querySelectorAll('#crowd-call p:not(.note)')].map((p) => [p.id, p.textContent]));
+      const call = await page.evaluate(() => [...document.querySelectorAll('#crowd-call p:not(.note), #booker-crowds')].map((p) => [p.id, p.textContent]));
       const detailsOpen = await page.$eval('#crowd-details', (e) => e.open).catch(() => false);
       const towns = (await saved(page)).world.towns.map((t) => t.smart ?? null);
       await page.click('#mast-crest');
@@ -7360,7 +7362,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const line = { head: await page.textContent('#lw-headline'), figures: await page.textContent('#lw-figures') };
     check(office.primary === 'Review cards' && !office.reset && (office.status === '' || /^\$[\d,]+ committed to December$/.test(office.status)) && office.icons === 0 && office.grid.join('/') === 'Item/Committed/Change/Effect' && office.rail === '0px'
       && office.menu && office.beside === 'delegate-menu confirm-owner' && changed.reset && /^Tickets \$[\d.]+ → \$[\d.]+/.test(changed.status)
-      && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
+      && fold.startsWith(`$${(pick / 100).toFixed(2)}`) && /admission/.test(fold) && !/no signings/.test(fold) && reopened.price === pick && reopened.reset && reopened.week === week
       && kept && /kept as you booked it/.test(notice) && opened && phone && escClosed
       && line.head.trim().length > 0 && /^[\d,]+ paid · [+−]\$[\d,]+ net$/.test(line.figures.trim()) && errors.length === 0,
       `This Week as one sheet: the Office's grid, bar and Delegate…; Review cards commits nothing, Change reopens the Office as set and keeps the owner's bout; the results line (${JSON.stringify({ office, changed, fold, reopened, notice, kept, opened, phone, escClosed, line })}; ${errors.join('; ')})`);
@@ -7543,6 +7545,56 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && n >= 1 && n <= 99999 && n !== 2 && focus === 'random-territory' && after['#territory-choice'] && !after['#seed']
       && opened['#feature-style'] && opened['#roster-style'] && opened['#guide-on'] && opened['#seed'] && seed === String(n) && started === n && errors.length === 0,
       `New Game shows the level, Random territory and Start; Customize holds the rest; a random territory is named and played (${JSON.stringify({ before, closed, line, focus, seed, started })})`);
+  }
+
+  // 125. The Cards as a running order (D191), at 1280×720: the circuit and the week's dates head it, one line holds the
+  // admission (no "no signings") and the week's date to watch, the main event is billed with the booker's note, most of
+  // the card is on the first screen above the bar, the bar has one primary beside Delegate… and More… (which holds
+  // Review changes and Restore), and the bouts' forecasts and his reasons are in Forecast details.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = shimResults(await ctx.newPage());
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(PAGE);
+    await page.evaluate(() => { localStorage.setItem('payoff-guide-done', '1'); localStorage.setItem('payoff-seen-blowoff', '1'); localStorage.setItem('payoff-seen-range', '1'); });
+    await page.reload();
+    await page.click('#new-game');
+    await page.click('#scenario-vacant-belt');
+    // Easy, where the booker speaks for a town from the first week.
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '5');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const sheet = await page.evaluate(() => {
+      const bar = document.querySelector('#action-bar')?.getBoundingClientRect().top ?? window.innerHeight;
+      const bouts = [...document.querySelectorAll('#loop-card .bout')];
+      const seen = bouts.filter((b) => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.top + 24 <= bar; }).length;
+      const vis = (s) => { const e = document.querySelector(s); return !!e && e.checkVisibility(); };
+      return {
+        title: document.querySelector('#desk-title')?.textContent ?? '', dates: document.querySelector('.show-dates')?.textContent ?? '',
+        office: document.querySelector('#office-line')?.textContent ?? '', prio: document.querySelector('#office-priority')?.textContent ?? '',
+        main: document.querySelector('#loop-card .bout.main .slot')?.textContent ?? '', mainTop: document.querySelector('#loop-card .bout.main')?.getBoundingClientRect().top ?? 9999,
+        says: document.querySelector('#booker-crowds')?.closest('.bout')?.classList.contains('bout') ?? false, bouts: bouts.length, seen, bar,
+        faces: document.querySelectorAll('.lineup .pair-faces').length, aboveNotes: !!document.querySelector('#week-choice #style-call, #week-choice #crowd-call'),
+        callInDetails: !!document.querySelector('#loop-details #style-call'), fcInDetails: !!document.querySelector('#loop-details [id$="-fc"]'), fcVisible: vis('#loop-details [id$="-fc"]'),
+        primaries: [...document.querySelectorAll('#action-bar .primary')].filter((b) => !b.hidden).map((b) => b.id), more: vis('#cards-more > summary'), reviewHidden: !vis('#approve-cards'),
+        bookMain: document.querySelector('#book-main')?.closest('.bout.main') !== null, promo: document.querySelectorAll('#loop-card .bout-promo').length,
+      };
+    });
+    await page.click('#cards-more > summary');
+    const menu = { review: (await page.textContent('#approve-cards')).trim(), reset: (await page.textContent('#reset-cards')).trim(), shown: await page.isVisible('#approve-cards') };
+    await ctx.close();
+    check(/Circuit$/.test(sheet.title) && /^[A-Z][a-z]+ \d+–(\d+|[A-Z][a-z]+ \d+), \d{4}$/.test(sheet.dates) && /^\$\d\.\d\d admission$/.test(sheet.office) && !/signings/.test(sheet.office)
+      && /^Vacant title · [A-Z][a-z]+ \d+/.test(sheet.prio) && sheet.main === 'Main event' && sheet.mainTop < 400 && sheet.says && sheet.seen >= 5 && sheet.faces === 0 && !sheet.aboveNotes
+      && sheet.callInDetails && sheet.fcInDetails && !sheet.fcVisible && sheet.primaries.length === 1 && sheet.more && sheet.reviewHidden && sheet.bookMain && sheet.promo > 0
+      && menu.review === 'Review changes' && /^Restore .+'s card$/.test(menu.reset) && menu.shown && errors.length === 0,
+      `the Cards open on the show and its running order: one line for the office, the main event billed, most of the card above the bar, one primary, More… for the rest (${JSON.stringify({ ...sheet, menu })})`);
   }
   await browser.close();
   server.close();
