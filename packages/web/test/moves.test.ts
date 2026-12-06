@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { MOVE_KNOWN, boutsToMatches, pronouns, type SignatureMove } from '@payoff/engine';
 import { SANDBOX } from '../src/scenarios';
-import { bookerCall, callWords, finishIn, moveChangeLine, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownLine, moveTownsLine, otherChoice, townRead } from '../src/moves';
+import { bookerCall, callWords, fallLine, finishIn, masterLine, masterPitch, moveChangeLine, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTitle, moveTownLine, moveTownsLine, otherChoice, programMoveLine, townRead } from '../src/moves';
+import { billOf, validShowBill } from '../src/bill';
+import { masterCard, openingSeries, validCard, type CardSubject } from '../src/cards';
 
 const C = loadPinnedConstants();
 const HE = pronouns('men');
@@ -70,5 +72,33 @@ describe('signature moves on the page', () => {
     expect(m!.moves).toEqual({ p: 'try' });
     const [n] = boutsToMatches('W1-loop', [{ wrestlers: ['p', 'q'], plannedWinner: 'p', finish: 'clean', minutes: 12 }]);
     expect(n!.moves).toBeUndefined();
+  });
+  it('prints the paper\'s words: how he won, the program\'s mention, the card\'s billing', () => {
+    expect(fallLine('Calder', 'airplane_spin', 14.2, HE)).toBe('Calder took the deciding fall with his airplane spin in 14 minutes.');
+    expect(programMoveLine('boston_crab', HE)).toBe('Famed here for his Boston crab.');
+    expect(moveTitle('airplane_spin')).toBe('Airplane Spin');
+    expect(masterLine('sleeper')).toBe('Master of the Sleeper Hold');
+    expect(masterPitch('airplane_spin', 'Otto Rourke')).toBe('Took the deciding fall from Otto Rourke with the airplane spin to end their feud.');
+  });
+  it('bills the move the town knows on the program\'s bout, and keeps it through a save', () => {
+    const src = { week: 47, kind: 'big' as const, townId: 'T-A', town: 'Harbor City', capacity: 4000, price: 150, promotion: 'Harbor City Wrestling', short: 'HCW',
+      name: (id: string) => id, title: () => undefined, attraction: () => false, move: (id: string) => (id === 'a' ? 'airplane_spin' : undefined) };
+    const b = billOf([{ id: 'm1', wrestlers: ['a', 'b'] }], src);
+    expect(b.bouts[0]!.moves).toEqual({ a: 'airplane_spin' });
+    expect(validShowBill(JSON.parse(JSON.stringify(b)))).toBe(true);
+    expect(billOf([{ id: 'm1', wrestlers: ['c', 'b'] }], src).bouts[0]!.moves).toBeUndefined();
+    expect(validShowBill({ ...b, bouts: [{ ...b.bouts[0]!, moves: { a: 3 } }] })).toBe(false);
+  });
+  it('prints a master\'s card once a move, billed with it, the earlier printing kept', () => {
+    const s: CardSubject = { id: 'a', name: 'Sam Calder', line: 'Young Contender', from: 'Erie', height: '6 ft', weight: '220 lb', pitch: ['One.', 'Two.'], portrait: { alignment: 'face', masked: false } };
+    const night = (week: number) => ({ week, series: 1, date: '1952-05-03', venue: 'Armory', town: 'Harbor City' });
+    const first = openingSeries([], night(17), [s], []);
+    const mc = masterCard(first, night(30), s, 'airplane_spin', masterLine('airplane_spin'), masterPitch('airplane_spin', 'Otto Rourke'))!;
+    expect(mc).toMatchObject({ no: 2, line: 'Master of the Airplane Spin', move: 'airplane_spin', pitch: ['Took the deciding fall from Otto Rourke with the airplane spin to end their feud.', 'One.'] });
+    expect(validCard(mc)).toBe(true);
+    expect(first[0]!.line).toBe('Young Contender');
+    expect(masterCard([...first, mc], night(34), s, 'airplane_spin', 'x', 'y')).toBeNull();
+    expect(masterCard(first, night(17), s, 'airplane_spin', 'x', 'y')).toBeNull();
+    expect(validCard({ ...mc, move: 7 })).toBe(false);
   });
 });

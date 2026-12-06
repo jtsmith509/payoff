@@ -11,6 +11,10 @@ import type { Difficulty } from './save';
 /** The move's name as the reports print it: "airplane spin", "Boston crab". */
 export const moveName = (id: string): string => moveDef(id)?.name ?? id.replace(/_/g, ' ');
 const KIND: Record<MoveKind, string> = { hold: 'a hold', throw: 'a throw', strike: 'a strike', aerial: 'a high-flying move' };
+/** The move's name as a billing prints it: "Airplane Spin", "Boston Crab". */
+export const moveTitle = (id: string): string => moveName(id).replace(/(^|[\s-])([a-z])/g, (_, s: string, c: string) => s + c.toUpperCase());
+/** The picture card's billing for a man who won a feud with his move (D196 step 4): "Master of the Airplane Spin". */
+export const masterLine = (id: string): string => `Master of the ${moveTitle(id)}`;
 /** What kind of move it is, in words: "a throw". */
 export const moveKindWords = (id: string): string => { const k = moveDef(id)?.kind; return k ? KIND[k] : 'a move'; };
 
@@ -100,3 +104,14 @@ export function callWords(call: MoveCall, m: SignatureMove, townId: string, wins
     ? `${he.He} goes for the ${mv} and doesn't win: if ${he.he} hits it, the town sees its finish fail.`
     : `${he.He} goes for the ${mv} to show it off; it won't decide the bout.`;
 }
+
+/**
+ * The Courier's how-he-won line (D196 step 4), as the 1950–52 reports put it: "Calder took the deciding fall with his
+ * airplane spin in 14 minutes."
+ */
+export const fallLine = (winner: string, move: string, minutes: number, he: Pronouns): string =>
+  `${winner} took the deciding fall with ${he.his} ${moveName(move)} in ${Math.round(minutes)} minute${Math.round(minutes) === 1 ? '' : 's'}.`;
+/** The program's word on a man whose move the town knows going in: "Famed here for his airplane spin." */
+export const programMoveLine = (move: string, he: Pronouns): string => `Famed here for ${he.his} ${moveName(move)}.`;
+/** A master card's pitch: the feud he ended with it. */
+export const masterPitch = (move: string, loser: string): string => `Took the deciding fall from ${loser} with the ${moveName(move)} to end their feud.`;

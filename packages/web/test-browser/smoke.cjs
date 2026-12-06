@@ -7863,6 +7863,99 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /will work on the .+ instead of the .+; he starts it over\./.test(lines) && errors.length === 0,
       `a sandbox run's talent file shows a man's move, its grades and record and switches it at the Office; the main event's fourth step calls a man's move and the call reaches the card; the week's results say the switch (${JSON.stringify({ rules, who, file, pressed, office, pair, step, tried, words, after, lines, errors })})`);
   }
+
+  // 131. Signature moves' acceptance (D196 step 5, I275): on territory 2's sandbox, the owner switches The Iron Stranger
+  // to Stan's other idea at the first Office, so he starts it over; the booker's spring teaches it, and by June Harbor City
+  // knows it. Week 25's Saturday the owner books him over his feud rival clean in the main event, ends the feud and calls
+  // Win with it. He takes the deciding fall with it: the front page and the Courier's clipping say how, the program named
+  // the move going in. He took the belt too, so that night's card is a champion's; the next Saturday's picture cards
+  // include his new printing, "Master of the ...", once.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const man = 'C0028';
+    await page.click('#tab-roster');
+    await page.evaluate(() => document.querySelector('#view-roster button.name')?.click());
+    await page.waitForSelector(`#move-switch-${man}`, { timeout: 10000 });
+    const was = (await page.textContent('#move-name')) ?? '';
+    await page.click(`#move-switch-${man}`);
+    await page.keyboard.press('Escape');
+    await toWeek(page);
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-continue', { timeout: 120000 });
+    await playAheadTo(page, 'Week 25 ', '#recap');
+    const spring = await page.evaluate((x) => {
+      const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world, m = w.wrestlers[x].move;
+      const rival = w.relationships.find((r) => r.program && (r.a === x || r.b === x));
+      return { week: w.week, move: m.id, reliability: m.reliability, harbor: m.towns['T-A'] ?? 0, tries: m.tries, rival: rival ? (rival.a === x ? rival.b : rival.a) : null };
+    }, man);
+    await toWeek(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    if (!(await page.$('#big-card.builder'))) { if (await page.$('#build-big')) await page.click('#build-big'); else if (await page.$('#book-main')) await page.click('#book-main'); }
+    await page.waitForSelector('#bout-title');
+    await page.click('#pick-wrestlers');
+    await page.selectOption('#bout-a', man);
+    await page.selectOption('#bout-b', spring.rival);
+    await page.click(`#winner-${man}`);
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    await page.click('#finish-clean');
+    if (!(await page.$('#step-minutes .step-opt[aria-pressed="true"]'))) await page.click('#step-minutes .step-opt:has(.booker-call), #step-minutes .step-opt');
+    const call = (await page.textContent(`#move-${man}-try b`).catch(() => '')) ?? '';
+    const offered = !!(await page.$('#feud-end'));
+    await page.click(`#move-${man}-try`);
+    const words = (await page.textContent(`#move-words-${man}`).catch(() => '')) ?? '';
+    await callFeud(page, true);
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 120000 });
+    const front = await page.$$eval('#fp-nights li', (ls) => ls.map((l) => l.textContent).find((t) => / · big show/.test(t)) ?? ls.map((l) => l.textContent).join(' | '));
+    const saved = await page.evaluate((x) => {
+      const g = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const big = g.reports.at(-1).nights.find((n) => n.kind !== 'loop'), main = big?.matches.at(-1);
+      return { main: main ? { a: main.a, b: main.b, winner: main.winner, finish: main.finish, blowoff: main.blowoff, fall: main.fall ?? null } : null, bill: g.bills.at(-1).bouts[0].moves ?? null,
+        cards: (g.cards ?? []).filter((c) => c.id === x).map((c) => ({ no: c.no, week: c.week, line: c.line, move: c.move ?? null, pitch: c.pitch[0] })) };
+    }, man);
+    await page.click('#results-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const clip = await page.$$eval('.sf-clip-fall', (els) => els.map((e) => e.textContent).join(' | '));
+    await page.click('#sf-program-tab');
+    const program = await page.$$eval('[id^="sf-p-move-"]', (els) => els.map((e) => e.textContent));
+    await page.keyboard.press('Escape');
+    // The next Saturday hands out his new printing.
+    await playAheadTo(page, 'Week 30 ', '#recap');
+    await toWeek(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    await runCards(page);
+    await page.waitForSelector('#results-bill', { timeout: 120000 });
+    await page.click('#results-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    await page.click('#sf-cards-tab');
+    const lede = (await page.textContent('#sf-cards .pc-lede').catch(() => '')) ?? '';
+    const later = await page.evaluate((x) => (JSON.parse(localStorage.getItem('payoff-road-to-december')).cards ?? []).filter((c) => c.id === x).map((c) => ({ no: c.no, week: c.week, line: c.line, move: c.move ?? null, pitch: c.pitch[0] })), man);
+    const master = later.find((c) => c.move === spring.move);
+    const mv = spring.move.replace(/_/g, ' ');
+    check(!was.startsWith(mv) && spring.tries > 0 && spring.harbor >= 0.5 && spring.rival !== null && call === 'Win with it' && /wins with it/.test(words)
+      && saved.main?.winner && saved.main.blowoff && saved.main.finish === 'clean' && saved.main.fall === spring.move
+      && new RegExp(`beat .+ with his ${mv}`).test(front) && new RegExp(`took the deciding fall with his ${mv} in \\d+ minutes\\.`).test(clip)
+      && saved.bill?.[man] === spring.move && program.some((t) => t === `Famed here for his ${mv}.`)
+      && offered && master?.week === 30 && later.filter((c) => c.move).length === 1 && /^Master of the [A-Z]/.test(master.line) && /to end their feud\.$/.test(master.pitch) && saved.cards.some((c) => c.week < 25 && !c.move)
+      && lede.includes(master.line) && errors.length === 0,
+      `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, spring, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
