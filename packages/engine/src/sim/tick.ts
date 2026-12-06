@@ -960,6 +960,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   /** Each show's promise and what its advertised matches delivered, by town, for the towns' reputation [override O103]. */
   const townPromises = new Map<string, Array<ShowPromise & { kind: Card['kind'] }>>();
 
+  const feePaid = new Set<string>();
   for (const night of weekNights(cal)) {
     const town = world.towns[night.townIndex];
     if (!town) throw new Error(`tick: no town at loop position ${night.townIndex}`);
@@ -1141,11 +1142,13 @@ export function tick(world: World, ctx: TickContext): TickResult {
     post('rent', cents(-rentC), night.day, town.id);
     post('travel', cents(-travelC), night.day, town.id);
     post('production', cents(-prodC), night.day, town.id);
-    // A visiting star's terms (D192): his guarantee and his share of tonight's gate, for each night he works.
+    // A visiting star's terms (D192): his guarantee and his share of the gate, once a date.
     let feeC = 0;
     for (const id of [...new Set(card.flatMap((m) => m.wrestlers))].sort()) {
       const d = w(id).attraction?.deal;
-      if (!d || !wrestledTonight.has(id)) continue;
+      // Once a date (D192): from the Saturday's settlement in a big-show week, else from his first night.
+      if (!d || !wrestledTonight.has(id) || feePaid.has(id) || (cal.isBigShowWeek && night.card !== 'big')) continue;
+      feePaid.add(id);
       const fee = attractionFee(d, rev.gate);
       post('attraction_fee', cents(-fee), night.day, town.id, id);
       feeC += fee;

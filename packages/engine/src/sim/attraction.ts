@@ -18,8 +18,8 @@
 import { cents, type Cents } from '../core/money';
 
 /**
- * A visiting star's terms (D192): paid from each night he works, in that night's settlement, in place of a payoff and
- * of any weekly pay: the guarantee, plus a share of the gate above a line.
+ * A visiting star's terms (D192): paid once for each week he works, from the Saturday's settlement (his first night's
+ * in a week without one), in place of a payoff and of any weekly pay: the guarantee, plus a share of that gate above a line.
  */
 export interface AttractionDeal { readonly guarantee: Cents; readonly share: number; readonly over: Cents }
 /** What a night he works pays him under his terms. */

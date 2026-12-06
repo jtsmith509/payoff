@@ -77,4 +77,19 @@ describe('a visiting star\'s terms (D192)', () => {
     expect(settled.length).toBe(mine.length);
     expect(r.world.promotion!.cash - world.promotion!.cash).toBe(r.ledger.reduce((a, e) => a + e.amount, 0));
   });
+  it('is paid once a date: on a Saturday week, from the Saturday\'s gate, though he works the loop too', () => {
+    const base = generateWorld(id(5), C);
+    const star = base.promotion!.roster[0]!;
+    const deal = { guarantee: cents(40000), share: 0.2, over: cents(100000) };
+    const world: World = { ...base, saturdays: [{ week: 1, townIndex: 0 }], wrestlers: { ...base.wrestlers, [star]: { ...base.wrestlers[star]!, attraction: { hook: 'a national star', from: 1, to: 1, dates: 1, appeal: 0.6, deal } } } };
+    const r = tick(world, { constants: C, hooks: DEFAULT_HOOKS });
+    const worked = r.events.filter((e) => e.type === 'match_result' && e.participants.includes(star));
+    const mine = r.ledger.filter((e) => e.party === star);
+    expect(mine).toHaveLength(1);
+    const sat = r.events.find((e) => e.type === 'show' && e.payload.kind === 'big')!;
+    expect(mine[0]!.day).toBe(sat.day);
+    const gate = r.ledger.find((x) => x.account === 'gate' && x.day === sat.day)!.amount;
+    expect(-mine[0]!.amount).toBe(attractionFee(deal, gate));
+    expect(new Set(worked.map((e) => e.day)).size).toBeGreaterThan(1);
+  });
 });
