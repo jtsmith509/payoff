@@ -7,6 +7,7 @@ import { RENDERED_CLAIMS, paperName, renderItem, type Directory } from '@payoff/
 import { premiseHeadline } from './premise';
 import { titleLine } from './title';
 import { visitorDateLine, visitorEventLine } from './saturdays';
+import { bidsEventLine } from './bids';
 import { moveChangeLine, moveTownLine } from './moves';
 import { weekSpan } from './civil';
 
@@ -36,6 +37,8 @@ export interface WeekReport {
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
   /** Three Saturdays (D192): the owner's word on the visiting star, and his date's house, gate and cut. */
   visitor?: string[];
+  /** The Television Bids (D197): the office's counter and answer, the networks' replies, the new market's Saturday. */
+  bids?: string[];
   /** Signature moves (D196): a switch to Stan's other suggestion, and the road's word when a town catches on or knows a move. */
   moves?: string[];
   /** Personal deals (D156, D157), an economy-1 week only: the payroll split, and the week's renewals and jumps. */
@@ -50,9 +53,13 @@ export interface PremiseLine { a: string; b: string; ids: [string, string]; kind
 /** A week's television (D166): the station, its episode (the rundown) and its judgement, by name. */
 export interface WeekTv {
   station: string;
+  /** Aired on a network deal (D197): no station's bar to meet. */
+  network?: boolean;
   episode?: {
     day: string; town: string; pickedBy: 'owner' | 'booker';
     bout: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
+    /** A network hour's second bout (D197); absent on a one-bout episode. */
+    second?: { a: string; b: string; winner: string | null; finish: string; stars: number | null; decisive: boolean } | null;
     interview: { name: string; talk: number } | null;
     audience: number; production: number; rights: number;
     /** Rebuilt from the station's own record of the deal, for a week an older save archived without it. */
@@ -85,7 +92,8 @@ export interface WeekForecast {
 }
 
 export const nameIn = (w: World, id: string | null | undefined): string => (id ? w.wrestlers[id]?.ringName ?? w.wrestlers[id]?.name ?? w.characters[id]?.name ?? id : 'nobody');
-export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id === id)?.name ?? id;
+/** A town's name by its id: a circuit town, or the new market outside it (D197). */
+export const townIn = (w: World, id: string): string => w.towns.find((t) => t.id === id)?.name ?? (w.market?.id === id ? w.market.name : id);
 /**
  * A week as the desk names it (I202): its number in the year and its nights' civil dates, "Week 47 · Nov. 17–22, 1952 ·
  * big show"; without the year where the year is plain. Always worked out from the week, so a report saved before the
@@ -198,6 +206,10 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     const he = pronounsOf(after.characters[p.wrestlerId ?? '']);
     return e.type === 'move_change' ? moveChangeLine(p, (id) => nameIn(after, id), he) : moveTownLine(p, (id) => nameIn(after, id), townIn(after, String(p.townId ?? e.townId ?? '')), he);
   });
+  // The Television Bids (D197): the counter, the answers and the new market's Saturday, in the order they happened.
+  const offerOf = (id: string) => after.bids?.offers.find((o) => o.id === id);
+  const bids = r.events.filter((e) => e.type.startsWith('tv_bid_')).map((e) => bidsEventLine(e.type, e.payload, (id) => offerOf(id)?.name ?? id,
+    (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`)).filter((x): x is string => !!x);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
   // The payroll (D157): the week's books split into guarantees and payoffs, its renewals and anyone who jumped.
@@ -222,6 +234,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
   return {
     ...(title.length ? { title } : {}),
     ...(visitor.length ? { visitor } : {}),
+    ...(bids.length ? { bids } : {}),
     ...(moves.length ? { moves } : {}),
     ...(payroll ? { payroll } : {}),
     ...(tv ? { tv: tv.week } : {}),
@@ -289,11 +302,14 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
   const judged = events.find((e) => e.type === 'tv_review' || e.type === 'tv_renewal');
   const answer = events.find((e) => e.type === 'tv_answer'), off = events.find((e) => e.type === 'tv_cancelled');
   if (!offer && !ep && !judged && !answer && !off) return null;
-  const station = String((offer ?? ep ?? judged ?? answer ?? off)!.payload.station);
+  const named = String((offer ?? ep ?? judged ?? answer ?? off)!.payload.station);
+  // A network deal (D197) airs under the network's own name, and no station judges its audience.
+  const network = !!after.tv?.network && named === after.tv.station.name;
+  const station = network ? after.tv!.network!.name.replace(/^the /, 'The ') : named;
   const call = after.tv?.station.callSign ?? '';
   const masthead = `${station}${call ? ` · ${call}` : ''}`;
   const letters: WeekReport['items'] = [];
-  const week: WeekTv = { station };
+  const week: WeekTv = { station, ...(network ? { network: true } : {}) };
   if (offer) {
     const p = offer.payload as { reach: Record<string, number>; offered?: number; from: number; review: number; decide: number; until: number; production: number; pilotFee: number; fee: number };
     const towns = Object.entries(p.reach).filter(([, r]) => r > 0).sort((a, b) => b[1] - a[1]).map(([id]) => townIn(after, id));
@@ -304,10 +320,13 @@ export function tvOf(after: World, events: readonly SimEvent[]): { week: WeekTv;
   }
   if (ep) {
     const p = ep.payload as { day: string; townId: string; pickedBy: 'owner' | 'booker'; audience: number; production: number; rights: number;
-      bout: { wrestlers: [string, string]; winnerId: string | null; finish: string; starsRaw: number | null; decisive: boolean } | null; interview: { wrestlerId: string; talk: number } | null };
+      bout: { wrestlers: [string, string]; winnerId: string | null; finish: string; starsRaw: number | null; decisive: boolean } | null; interview: { wrestlerId: string; talk: number } | null;
+      second?: { wrestlers: [string, string]; winnerId: string | null; finish: string; starsRaw: number | null; decisive: boolean } | null };
+    const boutOf = (x: NonNullable<typeof p.bout>) => ({ a: nameIn(after, x.wrestlers[0]), b: nameIn(after, x.wrestlers[1]), winner: x.winnerId ? nameIn(after, x.winnerId) : null, finish: x.finish, stars: x.starsRaw, decisive: x.decisive });
     week.episode = {
       day: p.day, town: townIn(after, p.townId), pickedBy: p.pickedBy, audience: p.audience, production: p.production, rights: p.rights,
-      bout: p.bout ? { a: nameIn(after, p.bout.wrestlers[0]), b: nameIn(after, p.bout.wrestlers[1]), winner: p.bout.winnerId ? nameIn(after, p.bout.winnerId) : null, finish: p.bout.finish, stars: p.bout.starsRaw, decisive: p.bout.decisive } : null,
+      bout: p.bout ? boutOf(p.bout) : null,
+      ...(p.second !== undefined ? { second: p.second ? boutOf(p.second) : null } : {}),
       interview: p.interview ? { name: nameIn(after, p.interview.wrestlerId), talk: p.interview.talk } : null,
     };
   }

@@ -7957,6 +7957,124 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, spring, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
     await ctx.close();
   }
+  // 132. The Television Bids page (D197 step 3). New Game offers it; the takeover's letter has both offers, the three
+  // endings and the Classic's line; the Office shows the three letters with the priority to answer. Run A: a counter on
+  // the network's slot goes out alone, its answer comes back on the letter, then the network is taken at the deadline
+  // with a Saturday in its new market, which the Office then puts first that week. Run B: the challenger's hour is taken
+  // at the letters; the next week's broadcast desk offers the hour's second bout; the Feuds tab's panel, the Books' deal
+  // line, and a played-out finale with the Classic, the money and the deal.
+  {
+    const handWeek = async (page) => {
+      await page.click('#confirm-owner');
+      let desk = null;
+      for (let k = 0; k < 12; k++) {
+        await page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        if (await page.$('#broadcast-air')) {
+          desk ??= await page.evaluate(() => ({ lead: document.querySelector('#broadcast .lead')?.textContent ?? '', second: document.querySelectorAll('#broadcast-second input[type=radio]').length,
+            secondOn: document.querySelector('#broadcast-second input:checked')?.id ?? null }));
+          await page.click('#broadcast-air');
+          continue;
+        }
+        await runCards(page);
+      }
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+      const lines = (await page.textContent('#bids-lines').catch(() => '')) ?? '';
+      const all = (await page.evaluate(() => document.querySelector('main')?.textContent ?? document.body.textContent)) ?? '';
+      return { desk, lines, all };
+    };
+    const next = async (page) => {
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+    };
+    // Run A: counter, the answer, the network with its market.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      const entry = await page.textContent('label[for="scenario-tv-bids"]');
+      await page.click('#scenario-tv-bids');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      const intro = await page.evaluate(() => ({ offers: document.querySelectorAll('#intro-offers li').length, endings: document.querySelectorAll('#intro-endings li').length,
+        classic: document.querySelector('#intro-classic')?.textContent ?? '', booker: !!document.querySelector('#intro-booker') }));
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      const office = await page.evaluate(() => ({ mast: document.querySelector('#mast-bids')?.textContent ?? '', goals: document.querySelectorAll('#bids-goals .goal').length,
+        letters: [...document.querySelectorAll('#bids .bid-letter')].map((e) => e.id), prio: document.querySelector('#office-priority')?.dataset.kind ?? null,
+        radios: [...document.querySelectorAll('#bids-answer input')].map((e) => e.id), checked: document.querySelector('#bids-answer input:checked')?.id ?? null,
+        house: document.querySelector('#bids-goal-house')?.textContent ?? '' }));
+      await page.click('#bids-counter');
+      const opts = await page.$$eval('#bids-counter-term option', (os) => os.map((o) => o.value));
+      const slot = opts.find((v) => v.startsWith('network:')) ?? opts[0];
+      await page.selectOption('#bids-counter-term', slot);
+      const help = await page.textContent('#bids-counter-help');
+      const w40 = await handWeek(page);
+      await next(page);
+      const answer = (await page.textContent('#bid-network-answer').catch(() => '')) ?? '';
+      const radios41 = await page.$$eval('#bids-answer input', (es) => es.map((e) => e.id));
+      const deadline = (await page.textContent('#bids-deadline').catch(() => '')) ?? '';
+      await page.click('#bids-network');
+      const weeks = await page.$$eval('#bids-market option', (os) => os.map((o) => o.value).filter(Boolean));
+      await page.selectOption('#bids-market', weeks[0]);
+      const mhelp = await page.textContent('#bids-market-help');
+      const w41 = await handWeek(page);
+      await next(page);
+      const prio42 = await page.evaluate(() => ({ kind: document.querySelector('#office-priority')?.dataset.kind ?? null, text: document.querySelector('#office-priority')?.textContent ?? '' }));
+      const s = await saved(page);
+      check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
+        && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && office.prio === 'bids'
+        && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house)
+        && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
+        && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
+        && weeks.length > 0 && /Port Adair|never run/.test(mhelp) && /took the Meridian Broadcasting Company's offer/.test(w41.lines) && /booked a Saturday in Port Adair/.test(w41.lines)
+        && (Number(weeks[0]) > 42 || (prio42.kind === 'bids-market' && /Port Adair/.test(prio42.text)))
+        && s.world.bids?.chosen?.offer === 'network' && s.world.bids?.market?.week === Number(weeks[0]) && errors.length === 0,
+        `Television Bids, run A: the entry, the letter, the Office's three letters; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday (${JSON.stringify({ entry, intro, office, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
+      await ctx.close();
+    }
+    // Run B: the challenger's hour, its second bout, the Feuds panel, the Books, the finale.
+    {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-tv-bids');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await page.click('#bids-challenger');
+      const commit = (await page.textContent('#owner-commit-line').catch(() => '')) ?? '';
+      const w40 = await handWeek(page);
+      await next(page);
+      const gone = !(await page.$('#bids'));
+      const w41 = await handWeek(page);
+      await next(page);
+      await page.click('#tab-feuds');
+      const panel = await page.evaluate(() => ({ status: document.querySelector('#bids-status')?.textContent ?? '', classic: document.querySelector('#bids-classic')?.textContent ?? '',
+        given: document.querySelector('#bids-given, #bids-given-none')?.textContent ?? '', face: document.querySelector('#bids-face')?.textContent ?? '' }));
+      await page.click('#tab-books');
+      const books = (await page.textContent('#tv-network').catch(() => '')) ?? '';
+      await toWeek(page);
+      await playAheadTo(page, '', '#end-goals');
+      for (let k = 0; k < 12 && !(await page.$('#end-goals')); k++) {
+        await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+        if (await page.$('#end-goals')) break;
+        await handWeek(page);
+        if (await page.$('#end-goals')) break;
+        await next(page);
+      }
+      await page.waitForSelector('#end-goals', { timeout: 120000 });
+      const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', classic: document.querySelector('#end-classic')?.textContent ?? '',
+        money: document.querySelector('#end-money')?.textContent ?? '', deal: document.querySelector('#end-deal')?.textContent ?? '', goals: document.querySelectorAll('#end-goals .goal').length }));
+      check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
+        && w41.desk && /^The Keystone Television Network tapes .*episode 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
+        && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
+        && /Keystone/.test(books) && /guaranteed/.test(books)
+        && /^The deal left /.test(end.heading) && /\$[\d,]+/.test(end.classic) && /\$[\d,]+/.test(end.money) && /Keystone/.test(end.deal) && end.goals >= 4 && errors.length === 0,
+        `Television Bids, run B: the challenger's hour taken at the letters; the hour's second bout on the desk; the Feuds panel; the Books' deal line; the finale (${JSON.stringify({ commit, w40: w40.lines, gone, desk: w41.desk, panel, books, end, errors })})`);
+      await ctx.close();
+    }
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

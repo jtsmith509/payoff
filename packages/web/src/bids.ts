@@ -1,0 +1,134 @@
+/**
+ * The Television Bids at the Office (D197, docs/TV-BIDS-PLAN.md step 3): the two letters' terms as the office reads
+ * them, the owner's word on them from the page's draft to the engine's ask, the Classic's memory of what the air gave
+ * away, and the lines the week's results tell. Pure, so it can be tested on its own.
+ */
+import {
+  bidsProblems, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
+  type AddedSaturday, type BidsDecision, type BidsState, type CounterId, type NetworkOffer, type OfferId, type Television,
+} from '@payoff/engine';
+
+/** The Office's draft of the owner's word on the bids: an answer, a counter (instead of an answer), the new market's Saturday. */
+export interface BidsDraft { accept?: OfferId | 'local'; counter?: { offer: OfferId; term: CounterId }; market?: number }
+
+const dollars = (cents: number) => `${cents < 0 ? '−' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
+
+/** Whether the letters are open in `week`: from the letters to the deadline, until the office has answered. */
+export const bidsOpen = (bids: BidsState | undefined, week: number): boolean => !!bids && !bids.chosen && week >= bids.letters && week <= bids.deadline;
+/** Whether a counter can still go out in `week`: the letters open, before the deadline week, and none sent. */
+export const counterOpen = (bids: BidsState | undefined, week: number): boolean => bidsOpen(bids, week) && week < bids!.deadline && !bids!.counter;
+/** Whether the counter sent this week is still out (answered at the week's end). */
+export const counterOut = (bids: BidsState | undefined, week: number): boolean => !!bids?.counter && bids.counter.week === week && bids.counter.agreed === undefined;
+
+/** The offer the office has taken, or would take with this draft: a network's id, or null (local, or no answer yet). */
+export function takenOffer(bids: BidsState | undefined, d: BidsDraft | undefined): OfferId | null {
+  const x = bids?.chosen?.offer ?? d?.accept;
+  return x && x !== 'local' ? x : null;
+}
+
+/**
+ * Whether the new market's Saturday can be booked in `week`: a deal reaching it taken (or being taken this week), and
+ * no Saturday booked there yet.
+ */
+export function marketOpen(bids: BidsState | undefined, d: BidsDraft | undefined, marketId: string | undefined, week: number): boolean {
+  if (!bids || bids.market || !marketId || week >= bids.endWeek - 1) return false;
+  const id = takenOffer(bids, d);
+  return !!id && reachesMarket({ station: { name: '', callSign: '', reach: reachOf(offerTerms(bids, id)) } }, marketId);
+}
+
+/** The weeks the new market's Saturday can fall in, after `week` and before the run's end, on a week without a big Saturday. */
+export const marketWeeks = (bids: BidsState, week: number, isBigShowWeek: (wk: number) => boolean): number[] => {
+  const out: number[] = [];
+  for (let wk = week + 1; wk < bids.endWeek; wk++) if (!isBigShowWeek(wk)) out.push(wk);
+  return out;
+};
+
+/**
+ * The engine's ask from the Office's draft, or null when the draft changes nothing this week. A counter goes out alone
+ * (no answer in the same week); the market Saturday rides along with an answer or on its own once a network is taken.
+ */
+export function bidsAskOf(d: BidsDraft | undefined, bids: BidsState | undefined, week: number, opts: { marketId?: string; tv?: Television; saturdays?: readonly AddedSaturday[] } = {}): BidsDecision | null {
+  if (!d || !bids) return null;
+  const counter = d.counter && counterOpen(bids, week) && !d.accept ? d.counter : undefined;
+  const accept = !counter && d.accept && bidsOpen(bids, week) && !counterOut(bids, week) ? d.accept : undefined;
+  const market = !counter && d.market !== undefined && marketOpen(bids, accept ? { accept } : undefined, opts.marketId, week) ? d.market : undefined;
+  const ask: BidsDecision = { ...(counter ? { counter } : {}), ...(accept ? { accept } : {}), ...(market !== undefined ? { market } : {}) };
+  if (!ask.counter && !ask.accept && ask.market === undefined) return null;
+  return bidsProblems(ask, bids, week, { ...(opts.tv ? { tv: opts.tv } : {}), ...(opts.marketId ? { marketId: opts.marketId } : {}), endWeek: bids.endWeek, ...(opts.saturdays ? { saturdays: opts.saturdays } : {}) }).length ? null : ask;
+}
+
+/** The Office's draft from an ask already made, so Change reopens it as it was set. */
+export const bidsDraftOf = (ask: BidsDecision): BidsDraft => ({
+  ...(ask.accept ? { accept: ask.accept } : {}), ...(ask.counter ? { counter: { ...ask.counter } } : {}), ...(ask.market !== undefined ? { market: ask.market } : {}),
+});
+
+/** A deal's reach in each town: the best of its stations there. */
+export function reachOf(offer: Pick<NetworkOffer, 'stations'>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of offer.stations) for (const [t, r] of Object.entries(s.reach)) out[t] = Math.max(out[t] ?? 0, r);
+  return out;
+}
+
+/** A reach in a word, as the letters put it: "strong", "fair", "weak". */
+export const reachWord = (r: number): string => (r >= 0.75 ? 'strong' : r >= 0.4 ? 'fair' : 'weak');
+
+/** The towns an offer reaches in a line, strongest first: "Harbor City strong, Millbrook fair, Fairview weak". */
+export function reachText(reach: Readonly<Record<string, number>>, towns: ReadonlyArray<{ id: string; name: string }>): string {
+  return towns.filter((t) => (reach[t.id] ?? 0) > 0).sort((a, b) => (reach[b.id] ?? 0) - (reach[a.id] ?? 0)).map((t) => `${t.name} ${reachWord(reach[t.id]!)}`).join(', ') || 'none of the towns';
+}
+
+/** An offer's money in a line: the fee, the production, and the net each broadcast week. */
+export function moneyText(o: Pick<NetworkOffer, 'fee' | 'production'>): string {
+  const net = o.fee - o.production;
+  return `${dollars(o.fee)} a week from the network against ${dollars(o.production)} to produce it: ${net >= 0 ? `${dollars(net)} a week to the office` : `${dollars(-net)} a week out of pocket`}`;
+}
+
+/** The guaranteed weeks an offer taken in `week` would still owe after the run's last week, and what they'd net. */
+export function afterRun(o: Pick<NetworkOffer, 'weeks' | 'fee' | 'production'>, week: number, endWeek: number): { weeks: number; net: number } {
+  const from = week + 1, until = from + o.weeks - 1;
+  const weeks = Math.max(0, until - Math.max(endWeek, from - 1));
+  return { weeks, net: weeks * (o.fee - o.production) };
+}
+
+/** The deal on the air's guaranteed weeks after the run (the money ending counts them), as the engine counts them. */
+export const afterRunOf = (tv: Television | undefined, endWeek: number) => guaranteedAfter(tv, endWeek);
+
+/** The record a counter is answered by, so far: Channel 6's average audience since the letters, through `week`. */
+export const recordSoFar = (tv: Television | undefined, letters: number, week: number): number => counterScore(tv, letters, week);
+
+/**
+ * What the air has given away of a pairing's Classic (D197, I278): the share less the Classic draws for it in the deal's
+ * strongest town, from the results it aired since the letters (the engine's `givenSince`, before the deal's reach).
+ */
+export function givenAway(tv: Television | undefined, letters: number, week: number, a: string, b: string): number {
+  return tv ? givenSince(tv, letters, week)[givenKey(a, b)] ?? 0 : 0;
+}
+
+/** Every pairing the air has given away since the letters, most first: [a, b, share]. */
+export function givenList(tv: Television | undefined, letters: number, week: number): Array<{ a: string; b: string; share: number }> {
+  if (!tv) return [];
+  return Object.entries(givenSince(tv, letters, week)).filter(([, v]) => v > 0)
+    .map(([k, share]) => { const [a, b] = k.split('|') as [string, string]; return { a, b, share }; })
+    .sort((x, y) => y.share - x.share || (x.a < y.a ? -1 : 1));
+}
+
+/** The new market's house for a card's leading bouts, from what its viewers know (the engine's own rule). */
+export const marketEstimate = (capacity: number, card: ReadonlyArray<{ readonly wrestlers: readonly [string, string] }>, known: (id: string) => number): number => marketHouse(capacity, card, known);
+
+/** The week's word on the bids, as the results tell it (the tv_bid_* events). */
+export function bidsEventLine(type: string, p: Record<string, unknown>, offerName: (id: string) => string, term: (offer: string, id: string) => string, marketName: string, weekLabel: (wk: number) => string): string | null {
+  const Name = (id: string) => offerName(id).replace(/^./, (x) => x.toUpperCase());
+  // A term that ends in "p.m." ends the sentence itself.
+  const stop = (s: string) => (s.endsWith('.') ? s : `${s}.`);
+  switch (type) {
+    case 'tv_bid_counter': return stop(`The office countered ${offerName(String(p.offer))}, asking for ${term(String(p.offer), String(p.term))}`);
+    case 'tv_bid_answer': return p.agreed
+      ? `${Name(String(p.offer))} agreed to ${term(String(p.offer), String(p.term))}: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, over the ${Number(p.bar).toFixed(1)} it wanted.`
+      : `${Name(String(p.offer))} turned the counter down: Channel 6's audience since the letters averaged ${Number(p.score).toFixed(2)}, under the ${Number(p.bar).toFixed(1)} it wanted. Its letter's terms still stand.`;
+    case 'tv_bid_choice': return p.offer === 'local'
+      ? (p.answered ? 'The office stayed with Channel 6.' : 'The deadline passed without an answer: the office stays with Channel 6.')
+      : `The office took ${offerName(String(p.offer))}'s offer: its first broadcast is ${weekLabel(Number(p.from))}, and Channel 6's episode this week was the last.`;
+    case 'tv_bid_market': return `The office booked a Saturday in ${marketName}, ${weekLabel(Number(p.week))}.`;
+    default: return null;
+  }
+}

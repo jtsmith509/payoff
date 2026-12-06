@@ -1006,7 +1006,7 @@ export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastW
     { id: 'money', label: `The deal nets ${money(x.money)} or more, its guaranteed weeks counted`, met: home && net >= x.money,
       detail: `${money(run)} over the run${after.weeks ? `, and ${money(after.net)} from ${after.weeks} guaranteed week${after.weeks === 1 ? '' : 's'} after it` : ''}: ${money(net)}` },
     { id: 'face', label: `A wrestler known in ${x.faceTowns} towns besides ${world.towns[0]?.name ?? 'the home town'}`, met: home && !!face && face.towns.length >= x.faceTowns,
-      detail: face && face.towns.length ? `${name(face.id)}: known in ${face.towns.map(townName).join(', ')}` : 'no one is known away from home' },
+      detail: face && face.towns.length ? `${name(face.id)}, known in ${face.towns.map(townName).join(', ')}` : 'no one is known away from home' },
     { id: 'market', label: `A Saturday in ${market?.name ?? 'the new market'} draws ${x.marketHouse.toLocaleString('en-US')} or more`, met: home && !!marketShow && marketShow.attendance >= x.marketHouse,
       detail: !mk ? `no Saturday was booked in ${market?.name ?? 'the new market'}` : marketShow ? `${marketShow.attendance.toLocaleString('en-US')} of ${marketShow.capacity.toLocaleString('en-US')}` : 'the Saturday did not run' },
   ];

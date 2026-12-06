@@ -8,8 +8,8 @@ import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   COUNTER_BAR, DEFAULT_HOOKS, ENGINE_VERSION, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, MARKET, MARKET_INDEX, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS,
   bidOffers, bidsProblems, calendarWeek, classicFloorGate, freezeTv, givenKey, givenSince, guaranteedAfter, judgeTelevisionBids, marketHouse, networkDeal, networkStation,
-  offerTerms, onAir, openBids, startTelevisionBids, tick, townAtIndex, tvAppealMult, weekNights,
-  type BidsDecision, type SimEvent, type Television, type World,
+  offerTerms, onAir, openBids, startTelevisionBids, stepWeek, takeProposal, tick, townAtIndex, tvAppealMult, weekNights,
+  type BidsDecision, type Decision, type WeekAnswers, type SimEvent, type Television, type World,
 } from '../src';
 
 const C = loadPinnedConstants();
@@ -157,6 +157,24 @@ describe('The Television Bids in play', () => {
       if (e.bout && e.second) expect(e.second.matchId).not.toBe(e.bout.matchId);
     }
     expect(eps.some((e) => e.second)).toBe(true);
+  });
+
+  it("the player's broadcast decision on the hour proposes the booker's second bout, and a kept pick airs as his", () => {
+    const { world } = play(start.world, { 40: { accept: 'challenger' } }, 40);
+    // Week 41: the hour's first broadcast. Every other decision is the AI's; the broadcast is the player's.
+    const base = { ...DEFAULT_HOOKS };
+    let d = stepWeek(world, C, {}, base);
+    let answers: WeekAnswers = {};
+    while (d.kind === 'decision' && d.decision.kind !== 'broadcast') { answers = takeProposal(answers, d.decision); d = stepWeek(world, C, answers, base); }
+    expect(d.kind).toBe('decision');
+    const dec = (d as Extract<typeof d, { kind: 'decision' }>).decision as Extract<Decision, { kind: 'broadcast' }>;
+    expect(dec.proposal.second).not.toBeUndefined();
+    if (dec.proposal.second) expect(dec.proposal.second).not.toBe(dec.proposal.matchId);
+    const kept = stepWeek(world, C, takeProposal(answers, dec), base);
+    expect(kept.kind).toBe('done');
+    const ep = (kept as Extract<typeof kept, { kind: 'done' }>).result.world.tv!.episodes.at(-1)!;
+    expect(ep.pickedBy).toBe('booker');
+    expect(ep.second?.matchId ?? null).toBe(dec.proposal.second ?? null);
   });
 
   it("the network's Saturday in the new market draws on what its viewers know", () => {

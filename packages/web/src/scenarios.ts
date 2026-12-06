@@ -9,6 +9,7 @@ import {
   CHANNEL_SIX, judgeChannelSix, RENEW_BAR, JUDGED_EPISODES, startChannelSix, withTvMarket,
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
+  TV_BIDS, judgeTelevisionBids, startTelevisionBids, OFFER_TERMS, SLOTS, MARKET_TOWN,
   type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World,
 } from '@payoff/engine';
 import { yearName } from './civil';
@@ -231,6 +232,35 @@ export const SATURDAYS: ScenarioDef = {
 };
 
 /**
+ * The Television Bids (D197, docs/TV-BIDS-PLAN.md): Channel 6 renewed, and two networks write in October for the
+ * telecast. Take the challenger's early hour, the network's late half-hour (one counter on one of them first, if the
+ * office likes), or stay local. Judged at the December Classic: money, a face across the towns, or a new market, each
+ * with the Classic's home gate held.
+ */
+export const BIDS: ScenarioDef = {
+  id: TV_BIDS.id, title: TV_BIDS.title, badge: 'Beta scenario', era: 'The 1950s', span: 'October to December, year one',
+  description: `Channel 6 has renewed your Saturday telecast, and in October two networks write for it. ${OFFER_TERMS.challenger.name.replace(/^the /, 'The ')} offers an early hour (${SLOTS.hour.label}) on three stations in your towns, ${OFFER_TERMS.challenger.weeks} weeks guaranteed. ${OFFER_TERMS.network.name.replace(/^the /, 'The ')} offers a late half-hour (${SLOTS.late.label}) on a dozen stations, ${OFFER_TERMS.network.weeks} weeks, and one of them reaches ${MARKET_TOWN.name}, a city where you've never run. Take one, counter one term first, or stay local. What you put on the air decides as much as which letter you sign, and the December Classic still has to sell.`,
+  pitch: 'Two networks want your telecast. Sign one, or stay local.',
+  challenge: 'Choose the deal. Choose what airs. Keep the Classic\'s gate.',
+  startLabel: `Start ${TV_BIDS.title}`,
+  victory: [
+    `Any one of three, judged at the December Classic (week ${TV_BIDS.endWeek}):`,
+    `Money: the office nets ${money(TV_BIDS.money)} or more over the run, counting the deal's guaranteed weeks after it.`,
+    `A face across the towns: one wrestler known in ${TV_BIDS.faceTowns} towns besides Harbor City.`,
+    `A new market: a Saturday in ${MARKET_TOWN.name} draws ${TV_BIDS.marketHouse.toLocaleString('en-US')} or more.`,
+    'Every ending also needs the Classic to gross at least a full house at the price when the letters came. What the air gives away of the Classic\'s main event costs that gate.',
+  ],
+  goals: 'verdict',
+  firstWeek: TV_BIDS.startWeek,
+  guide: false,
+  style: HARBOR_STYLE,
+  start: (seed, c, _saved, opts) => startTelevisionBids(runIdentity(seed, c), c, { ...(opts?.economy ? { economy: opts.economy } : {}), ...(opts?.style ? { style: opts.style } : {}), ...(opts?.premises ? { premises: true } : {}), ...(opts?.townMemory ? { townMemory: true } : {}), ...(opts?.styleFit ? { styleFit: true } : {}), ...(opts?.presence ? { presence: true } : {}), ...(opts?.moves ? { moves: true } : {}) }),
+  horizon: (scenario) => scenario.endWeek,
+  over: (scenario, world) => world.status === 'folded' || world.week >= scenario.endWeek,
+  judge: judgeTelevisionBids,
+};
+
+/**
  * The scenarios New Game offers (D120), in order. One today; the screen lays out a list, so the sandbox (D135) slots in
  * without a redesign. A save names its scenario by `id`; only these load.
  */
@@ -328,7 +358,7 @@ export function draftOpeningPay(pool: DraftPool, c: Constants, economy: Economy)
   return frozen;
 }
 
-export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, SANDBOX];
+export const SCENARIOS: readonly ScenarioDef[] = [ROAD, FIRST, CHANNEL6, VACANT, SATURDAYS, BIDS, SANDBOX];
 export const scenarioDef = (id: string | undefined): ScenarioDef | undefined => SCENARIOS.find((x) => x.id === id);
 export const scenarioIds = (): string[] => SCENARIOS.map((x) => x.id);
 

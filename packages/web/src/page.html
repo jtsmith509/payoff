@@ -245,6 +245,12 @@ ul.plain { padding-left: 18px; display: grid; gap: 3px; }
 .form-row select, .form-row input[type="number"] { width: 100%; }
 .form-row .help { font-size: 13px; color: var(--muted); }
 .form-sub { padding: 14px 0 4px; display: grid; gap: 2px; }
+/* the networks' letters (D197): three side by side, one above another on a phone */
+.bid-letters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 8px 0 10px; }
+.bid-letter { background: var(--surface); border: 1px solid var(--line-2); border-radius: 4px; padding: 10px 12px; font-size: 13.5px; }
+.bid-letter > b { display: block; margin-bottom: 4px; }
+.bid-letter ul.plain { list-style: none; padding-left: 0; gap: 4px; }
+.bid-letter .note { margin: 6px 0 0; }
 .forecast-table td, .forecast-table th { padding: 5px 8px; }
 .forecast-table td.num { white-space: nowrap; }
 @media (max-width: 520px) { .forecast-table td, .forecast-table th { padding: 5px 4px; font-size: 12.5px; } .forecast-table .hall, .forecast-table .full-note { display: none; } }
