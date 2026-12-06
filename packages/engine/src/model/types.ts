@@ -5,6 +5,7 @@
  * estimates and AI views are added in steps 3, 4 and 8.
  */
 import type { TownBeat } from '../rel/towns';
+import type { Settlement } from '../rel/settled';
 import type { Cents } from '../core/money';
 import type { PromotionProfile } from '../gen/identity';
 import type { Attraction } from '../sim/attraction';
@@ -558,6 +559,11 @@ export interface Relationship {
    * town. Absent: no town rules, or nothing remembered.
    */
   readonly townBeats?: readonly TownBeat[];
+  /**
+   * Under the settled rules (D187): what the pair's last clean blowoff settled, until it runs its course. Absent: no
+   * settled rules, nothing settled, or a disputed result since.
+   */
+  readonly settled?: Settlement;
 }
 
 /** One week's meeting of a pair as the crowd saw it (D165): its last night that week. */

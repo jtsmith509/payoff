@@ -14,6 +14,7 @@ import { byKey, employees, ensureRelationships, freezeRelationship } from '../re
 import { traitValue } from '../rel/relationships';
 import { PREMISE_PAYOFF, openPremise, premiseProblems, readPremise, type PremiseSubject, type ProgramPremise } from '../rel/premise';
 import { REPEAT_BEAT, townWeek } from '../rel/towns';
+import { settledCost, settlementExpired, settlementOf } from '../rel/settled';
 import { billedWeight, ringStyleOf } from '../gen/profile';
 import { findRelationship } from '../rel/employment';
 import { EstimateBook } from '../core/belief';
@@ -734,7 +735,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const r = rels[i]!;
     if (!r.heat || !activeSet.has(r.a) || !activeSet.has(r.b)) continue;
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
-    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}) }));
+    // What a recent payoff settled (D187): the booker values the rematch less while it lasts.
+    const settled = world.settledMemory ? settledCost(r.settled, cal.week, world.settledMemory, [r.a, r.b], (id) => w(id).turnedWeek, title?.holder ?? null) : 0;
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}) }));
   }
   const view: BookerView = Object.freeze({
     calendar: cal,
@@ -748,6 +751,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
     ...(world.townMemory ? { townMemory: true as const } : {}),
+    ...(world.settledMemory ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
     ...(title ? { title: Object.freeze({ id: titleIdOf(title), holder: title.holder, eligible: Object.freeze(activeRoster.filter((id) => titleEligible(title!, characters[id]))), ...(title.crowning !== undefined ? { crowning: title.crowning } : {}) }) } : {}),
   });
@@ -1202,9 +1206,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
     const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff })].slice(-MEETINGS_KEPT) : r.meetings;
-    const { townBeats: _tb, ...rest } = r;
+    const { townBeats: _tb, settled: _st, ...rest } = r;
     const beats = tw ? tw.towns : r.townBeats;
-    rels[idx] = { ...rest, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}) };
+    // What the payoff settled (D187): a clean blowoff settles the pair; a disputed one clears it; it runs its course.
+    const blow = h.programEnded === 'blowoff' ? worked?.matches.find((m) => m.blowoff) : undefined;
+    const settled = !world.settledMemory ? undefined
+      : blow ? settlementOf(cal.week, blow.finish, blow.winner, title?.holder ?? null) ?? undefined
+        : r.settled && !settlementExpired(r.settled, cal.week + 1, world.settledMemory) ? r.settled : undefined;
+    rels[idx] = { ...rest, heat: h.heat, program: h.program, lastWorkedWeek: record ? cal.week : r.lastWorkedWeek, ...(meetings ? { meetings: Object.freeze(meetings) } : {}), ...(beats?.length ? { townBeats: beats } : {}), ...(settled ? { settled } : {}) };
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;
