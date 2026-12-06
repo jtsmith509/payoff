@@ -7753,7 +7753,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` wins each approach, each is
-  // played through the page to its own ending and no other. Money: $3.50 on his dates from the takeover's Office (the
+  // played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): $3.50 on his dates from the takeover's Office (the
   // menu reaches it in one visit) and back to the old price after. A local star: the prospect against him on each date
   // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. A town: his last
   // date and the Saturday after in Millbrook.
@@ -7802,7 +7802,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     await page.waitForSelector('#end-goals', { timeout: 120000 });
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
-    const want = { money: /His dates net \$2,000 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
+    const want = { money: /His dates net \$4,500 more/, star: /A local who faced him headlines/, town: /A Millbrook Saturday of its own/ }[approach];
     const heading = { money: /money/, star: /a local star/, town: /Millbrook crowd/ }[approach];
     check(top === '$4.00' && end.met.length === 1 && want.test(end.met[0]) && heading.test(end.heading) && (approach !== 'star' || /manager agreed/.test(seen.reply)) && errors.length === 0,
       `Three Saturdays' ${approach} approach, played through the page on territory 2, meets its own ending and no other (${JSON.stringify({ top, end, seen })})`);
@@ -7870,11 +7870,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 131. Signature moves' acceptance (D196 step 5, I275): on territory 2's sandbox, the owner switches The Iron Stranger
-  // to Stan's other idea at the first Office, so he starts it over; the booker's spring teaches it, and by June Harbor City
-  // knows it. Week 25's Saturday the owner books him over his feud rival clean in the main event, ends the feud and calls
-  // Win with it. He takes the deciding fall with it: the front page and the Courier's clipping say how, the program named
-  // the move going in. He took the belt too, so that night's card is a champion's; the next Saturday's picture cards
-  // include his new printing, "Master of the ...", once.
+  // to Stan's other idea at the first Office, so he starts it over; the booker's spring teaches it, and by summer Harbor
+  // City knows it. Week 30's Saturday (under the hall rules his ripe feud is the one begun in week 26, I286) the owner books
+  // him over his feud rival clean in the main event, ends the feud and calls Win with it. He takes the deciding fall with
+  // it: the front page and the Courier's clipping say how, the program named the move going in. That night's picture
+  // cards include his new printing, "Master of the ..." (it waited a week when the same night's card was a champion's),
+  // and the next Saturday doesn't print it again.
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#new-game');
@@ -7895,7 +7896,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await runCards(page);
     await page.waitForSelector('#results-continue', { timeout: 120000 });
-    await playAheadTo(page, 'Week 25 ', '#recap');
+    await playAheadTo(page, 'Week 30 ', '#recap');
     const spring = await page.evaluate((x) => {
       const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world, m = w.wrestlers[x].move;
       const rival = w.relationships.find((r) => r.program && (r.a === x || r.b === x));
@@ -7937,9 +7938,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const clip = await page.$$eval('.sf-clip-fall', (els) => els.map((e) => e.textContent).join(' | '));
     await page.click('#sf-program-tab');
     const program = await page.$$eval('[id^="sf-p-move-"]', (els) => els.map((e) => e.textContent));
+    await page.click('#sf-cards-tab');
+    const lede = (await page.textContent('#sf-cards .pc-lede').catch(() => '')) ?? '';
     await page.keyboard.press('Escape');
-    // The next Saturday hands out his new printing.
-    await playAheadTo(page, 'Week 30 ', '#recap');
+    // The next Saturday doesn't print it again.
+    if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+    const nextBig = Number(((await page.$$eval('#play-target option', (os) => os.map((o) => o.textContent).find((t) => / · big show$/.test(t)))) ?? '').match(/^Week (\d+) /)?.[1] ?? NaN);
+    await playAheadTo(page, `Week ${nextBig} `, '#recap');
     await toWeek(page);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
@@ -7947,8 +7952,6 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#results-bill', { timeout: 120000 });
     await page.click('#results-bill');
     await page.waitForSelector('#file-dialog.show-file[open]');
-    await page.click('#sf-cards-tab');
-    const lede = (await page.textContent('#sf-cards .pc-lede').catch(() => '')) ?? '';
     const later = await page.evaluate((x) => (JSON.parse(localStorage.getItem('payoff-road-to-december')).cards ?? []).filter((c) => c.id === x).map((c) => ({ no: c.no, week: c.week, line: c.line, move: c.move ?? null, pitch: c.pitch[0] })), man);
     const master = later.find((c) => c.move === spring.move);
     const mv = spring.move.replace(/_/g, ' ');
@@ -7956,9 +7959,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && saved.main?.winner && saved.main.blowoff && saved.main.finish === 'clean' && saved.main.fall === spring.move
       && new RegExp(`beat .+ with his ${mv}`).test(front) && new RegExp(`took the deciding fall with his ${mv} in \\d+ minutes\\.`).test(clip)
       && saved.bill?.[man] === spring.move && program.some((t) => t === `Famed here for his ${mv}.`)
-      && offered && master?.week === 30 && later.filter((c) => c.move).length === 1 && /^Master of the [A-Z]/.test(master.line) && /to end their feud\.$/.test(master.pitch) && saved.cards.some((c) => c.week < 25 && !c.move)
+      && offered && master?.week === 30 && nextBig > 30 && later.filter((c) => c.move).length === 1 && /^Master of the [A-Z]/.test(master.line) && /to end their feud\.$/.test(master.pitch) && saved.cards.some((c) => c.week < 30 && !c.move)
       && lede.includes(master.line) && errors.length === 0,
-      `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, spring, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
+      `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, spring, nextBig, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
     await ctx.close();
   }
   // 132. The Television Bids page (D197 step 3). New Game offers it; the takeover's letter has both offers, the three
@@ -8194,6 +8197,100 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(ok, `Television Bids' ${r.key} ending, played through the page on territory 21, meets its own ending (${JSON.stringify({ prospect, aired, refused, end, errors })})`);
       await ctx.close();
     }
+  }
+
+  // 134. Hall rent (D198, I285): a new year from scratch opens with $50,000 under the hall rules ($0.27 a seat, no share
+  // of the gate). The Office shows each loop town's break-even house beside the price, and it moves with the price; the
+  // letterhead's territory lists each hall's seats and rent. The week's report puts each night's hall rent beside its
+  // gate, marked where the house didn't cover it, as the books settled it; a big Saturday's box office shows the rent and
+  // what the gate left. A save from before the rules (0.52.0) keeps the flat rent: no break-even line, the flat rent's
+  // words, and its next week settles at $250 and a tenth of the gate.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const start = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; return { halls: w.halls ?? null, cash: w.promotion.cash, towns: w.towns.map((t) => [t.name, t.capacity]) }; });
+    const need = (line, name) => Number((line.match(new RegExp(`${name} ([\\d,]+) of`))?.[1] ?? 'NaN').replace(/,/g, ''));
+    const p0 = Number(await page.inputValue('#price'));
+    const line0 = (await page.textContent('#price-halls').catch(() => '')) ?? '';
+    const p1 = await page.$$eval('#price option', (os, p) => Number(os.map((o) => o.value).find((v) => Number(v) > p) ?? p), p0);
+    await page.selectOption('#price', String(p1));
+    const line1 = (await page.textContent('#price-halls').catch(() => '')) ?? '';
+    const harbor = start.towns[0];
+    const breakEven = (p) => Math.ceil((Math.round(0.27 * harbor[1]) * 100) / p);
+    await page.selectOption('#price', String(p0));
+    // The letterhead's territory.
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    const territory = await page.$$eval('#promo-territory-table tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+    const territoryNote = (await page.textContent('#promo-territory-note')) ?? '';
+    await page.click('#dialog-close');
+    // A week on the booker's cards, as the Television Bids' check plays one: a refusal takes his advice.
+    const playWeek = async () => {
+      await page.click('#confirm-owner');
+      for (let k = 0; k < 12; k++) {
+        await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        if (await page.$('#results-continue')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        await runCards(page);
+      }
+      await page.waitForSelector('#results-continue', { timeout: 120000 });
+    };
+    // The weeks to the first big Saturday on the booker's cards: each night's rent beside its gate.
+    const nights = [];
+    let box = null;
+    for (let wk = 0; wk < 6 && !box; wk++) {
+      await toWeek(page);
+      await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+      await playWeek();
+      const s = await saved(page);
+      const shows = s.world.history.at(-1).shows;
+      const shown = await page.$$eval('.night-rent', (es) => es.map((e) => ({ id: e.id, text: e.textContent, bad: e.classList.contains('bad') })));
+      nights.push({ shows: shows.map((x) => ({ town: x.townId, cap: x.capacity, rent: x.rent, gate: x.gate })), shown });
+      if (await page.$('#results-bill')) {
+        await page.click('#results-bill');
+        await page.waitForSelector('#file-dialog.show-file[open]');
+        box = await page.evaluate(() => ({ gate: document.querySelector('#sf-gate td')?.textContent ?? '', rent: document.querySelector('#sf-rent td')?.textContent ?? '', after: document.querySelector('#sf-after-rent td')?.textContent ?? '' }));
+        await page.click('#dialog-close');
+      }
+      await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #renewal-accept', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+    }
+    const usd = (c) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
+    const nightsOk = nights.length > 0 && nights.every((n) => n.shows.length > 0 && n.shown.length === n.shows.length
+      && n.shows.every((x) => x.rent === Math.round(0.27 * x.cap) * 100 && n.shown.some((e) => e.text.includes(`hall ${usd(x.rent)}`) && e.bad === (x.gate < x.rent))));
+    const bigShow = nights.flatMap((n) => n.shows).filter((x) => x.cap === harbor[1]).at(-1);
+    // A save from 0.52.0: no hall rules.
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.52.0'; s.world.halls = undefined; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const oldLine = !!(await page.$('#price-halls'));
+    await page.click('#mast-crest');
+    await page.waitForSelector('#promotion-card');
+    const oldNote = (await page.textContent('#promo-territory-note')) ?? '';
+    await page.click('#dialog-close');
+    await playWeek();
+    const old = await saved(page);
+    const oldRents = old.world.history.at(-1).shows.map((x) => x.rent - (25000 + Math.round(x.gate / 10)));
+    const oldShown = await page.$$eval('.night-rent', (es) => es.length);
+    await ctx.close();
+    check(start.halls?.version === 1 && start.halls.perSeat === 0.27 && start.halls.gateShare === 0 && start.cash === 5_000_000
+      && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && /^To cover the hall at \$/.test(line0)
+      && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n === start.towns[k][0] && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
+      && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk
+      && !!box && box.rent === `−${usd(Math.round(0.27 * harbor[1]) * 100)}` && !!bigShow && box.after.replace(/^−/, '') === usd(Math.abs(bigShow.gate - bigShow.rent)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
+      && !oldLine && /Every hall rents for \$250 a show and 10% of the gate/.test(oldNote) && !old.world.halls && oldRents.every((d) => Math.abs(d) <= 1) && oldShown === 0 && errors.length === 0,
+      `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report puts its rent beside the gate; the big Saturday's box office shows the rent; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), box, bigShow, oldLine, oldNote, oldRents, errors })})`);
   }
   await browser.close();
   server.close();

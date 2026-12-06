@@ -25,6 +25,7 @@ export * from './sim/injury';
 export * from './sim/tick';
 export * from './econ/settlement';
 export * from './econ/payroll';
+export * from './econ/halls';
 export * from './core/belief';
 export * from './gen/names';
 export * from './gen/character';

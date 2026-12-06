@@ -51,6 +51,7 @@ import { cardRankScore } from './rank';
 import { OWNER_ARCHETYPES, measureTypicalWeeklyGain, rankPercentiles } from './world';
 import { newTitle } from '../sim/title';
 import { withMoves } from '../sim/moves';
+import { HALL_OPENING_CASH, withHalls, type HallRate } from '../econ/halls';
 import { SPECIALIST, SPECIALIST_SKILLS, makeSpecialist, type SpecialistSkill } from './specialist';
 
 /** Bumped whenever the pool a seed generates could change, so a saved draft can tell its people are still the same. */
@@ -489,7 +490,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
@@ -503,7 +504,9 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   // The settled rules (D187), with them.
   const premised3 = opts.settledMemory ? withSettledMemory(premised2) : premised2;
   // The move rules (D196), with them.
-  const premised = opts.moves ? withMoves(premised3) : premised3;
+  const premised4 = opts.moves ? withMoves(premised3) : premised3;
+  // The hall rules (D198), with them (a rate: the harness's), and the smaller bank a year from scratch opens with.
+  const premised = opts.halls ? withHalls(withOpening(premised4, HALL_OPENING_CASH), opts.halls === true ? undefined : opts.halls) : premised4;
   return opts.presence ? withPresence(premised) : premised;
 }
 
@@ -706,4 +709,9 @@ export function draftCover(divisions: readonly Division[], maxCardMatches: numbe
     men, women, pairs: Math.floor(men / 2) + Math.floor(women / 2), showBouts: maxCardMatches,
     menBoutsOneOut: Math.floor(Math.max(0, men - 1) / 2), womenBoutsOneOut: Math.floor(Math.max(0, women - 1) / 2),
   };
+}
+
+/** The world with its promotion's opening cash set (dollars): a year from scratch under the hall rules (D198). */
+function withOpening(world: World, dollars: number): World {
+  return Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, cash: toCents(dollars) }) });
 }

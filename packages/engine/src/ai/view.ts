@@ -185,6 +185,8 @@ export interface OwnerView {
   readonly allowance?: { readonly left: Cents; readonly charges: Readonly<Record<string, Cents>> };
   /** How the promotion builds its roster under the style rules (D158, step 2): it steers his close calls in hiring. Absent is Mixed. */
   readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
+  /** The hall rules (D198): each hall's flat rent by its seats. Absent: the flat rent a show. */
+  readonly halls?: { readonly version: 1; readonly perSeat: number; readonly gateShare: number };
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;
