@@ -6,8 +6,8 @@
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
-  hallFee, rent as hallRent, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
+  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, marketHouse, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  hallFee, rent as hallRent, seedSaturdayHouses, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
   type AssistCard, type BookerView, type SegmentBooking, type BoutPlan, type Card, type CardFix, type Cents, type Decision, type FinishType, type MatchBooking, type PositionLabel, type OwnerDecisions, type OwnerRosterEntry, type OwnerView, type RecoveryPlan,
@@ -22,6 +22,7 @@ import { FIT_WORD, deskCards, premiseOpened, fitWhy, markWords, openingWords, op
 import { boutRepeat, planRepeats, repeatAdvice, type TownRepeat } from './towns';
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
+import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
@@ -714,10 +715,10 @@ function cardCrowd(d: CardsDecision, mine: Card): { line: string; short: string 
 /**
  * The scenario's gate goal beside the ticket price, in its big show's own week (the Channel 6 playtest, D184): what a full
  * hall grosses at this price against the target, and the paid house it takes. The office's forecast covers the loop,
- * not Saturday, so this is the arithmetic the price decides. Null in any other week.
+ * not Saturday, so this is the arithmetic the price decides. Null in any other week. `now` is the week priced: under
+ * the admission rules, the next Saturday's, since Saturday's own price holds until it is changed (the 0.54.0 review).
  */
-function gateGoalLine(pr: number): { text: string; short: boolean; ladder: string | null } | null {
-  const now = game!.world.week + 1;
+function gateGoalLine(pr: number, now = game!.world.week + 1): { text: string; short: boolean; ladder: string | null } | null {
   const goal = tvRun() && now === CHANNEL_SIX.endWeek ? barsOf(CHANNEL_SIX, game!.world).houseGate : beltRun() && now === VACANT_BELT.endWeek ? VACANT_BELT.houseGate : bidsRun() && now === TV_BIDS.endWeek ? classicFloorGate(game!.scenario) : null;
   const night = goal === null ? undefined : weekNights(calendarWeek(now)).find((x) => x.card === 'big');
   const town = night ? townAtIndex(game!.world, night.townIndex) : undefined;
@@ -764,14 +765,38 @@ function lastSaturdayIn(town: string, week: number): { r: WeekReport; n: WeekRep
   }
   return null;
 }
-/** The Saturday price's note (D199): which Saturday it prices, its ceiling, and its town's last Saturday at its price. */
-function saturdayLine(pr: number): string {
+/** A town's Saturdays on the office's record (the 0.54.0 review), oldest first: the promotion's, or rebuilt from its books. */
+function saturdayHousesIn(townId: string): readonly SaturdayHouse[] {
+  const w = game!.world;
+  return (w.promotion?.saturdayHouses ?? seedSaturdayHouses(w.history))[townId] ?? [];
+}
+/**
+ * Saturday's row (D199; the 0.54.0 review): which Saturday the price is for, what it should draw there, the paid house that
+ * covers the hall, and the town's last Saturday. Easy gives a planning estimate, Normal a range, and Hard the known
+ * figures only: the seats, a full house's gate, the rent and the last result.
+ */
+function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; cover: string | null } {
   const next = nextSaturday(), now = game!.world.week + 1;
-  if (!next) return 'Every Saturday show: the monthly big show and any added Saturday.';
+  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, cover: null };
   const { week, town } = next, seats = town.capacity.toLocaleString('en-US');
   const when = week === now ? 'This Saturday' : `Next Saturday show, ${weekLabel(week)}`;
   const last = lastSaturdayIn(town.name, now);
-  return `${when}: ${town.name}, ${seats} seats, ${dollars(town.capacity * pr)} full at ${price(pr)}.${last ? ` Last Saturday there: ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))} (week ${wkNo(last.r.week)}).` : ''}`;
+  const lastText = last ? ` Last Saturday there: ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))} (week ${wkNo(last.r.week)}).` : '';
+  const tentpole = calendarOf(game!.world, week).isTentpole;
+  const f = blind() || tentpole ? null : saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, v.owner.financialMgmt);
+  const like = f ? `, if the card draws like its Saturday in week ${wkNo(f.last.week)}` : '';
+  const expected = blind() ? null
+    : tentpole ? `No estimate: the office's Saturdays are monthly shows, and ${classicShort()} draws above them.`
+    : !f ? `No estimate: the office has no Saturday in ${town.name} on its books.`
+    : level() === 'easy' ? ((lo: number, hi: number) => `Expected at ${price(pr)}: about ${f.mid.toLocaleString('en-US')} paid (a central planning range of ${countRange(lo, hi)}), about ${dollars(f.mid * pr)} at the gate${like}.`)(Math.round(f.mid - (f.mid - f.low) * EASY_NARROW), Math.round(f.mid + (f.high - f.mid) * EASY_NARROW))
+    : f.floorOnly ? `Expected at ${price(pr)}: at least ${f.low.toLocaleString('en-US')} paid, up to a full house: every Saturday there on record sold out${like}.`
+    : `Expected at ${price(pr)}: about ${countRange(f.low, f.high)} paid${like}.`;
+  const fee = hallFee(game!.world.halls, town.capacity);
+  const need = fee ? coverNeed(fee.flat, fee.share, pr) : null;
+  const cover = need === null ? null : `To cover the hall at ${price(pr)}: ${need > town.capacity ? 'not even a full house' : `${need.toLocaleString('en-US')} of ${seats} paid`} (${dollars(fee!.flat * 100)}).`;
+  // The ceiling is known arithmetic: kept where no estimate stands in for it.
+  const ceiling = f ? '' : ` ${dollars(town.capacity * pr)} full at ${price(pr)}.`;
+  return { line: `${when}: ${town.name}, ${seats} seats.${ceiling}${lastText}`, expected, cover };
 }
 /**
  * This week's loop towns at their last visit, beside the price (the Vacant Belt playtest: Lone Pine drew 189 of 600 at
@@ -7091,9 +7116,12 @@ function changeAnswer(key: string): void {
 let heldCards: { week: number; key: string; loop?: Build; big?: Build; draft?: WeekCards; proposal: WeekCards } | null = null;
 
 /** The Office in one line once it's set (D180): "$1.50 · no signings · budget unchanged". */
+/** The week's admission as it will run (the 0.54.0 review): Saturday's own price beside the road's when they differ. */
+const admissionOf = (o: OwnerDecisions, where: 'cards' | 'receipt' | 'fold'): string =>
+  admissionText(o.ticketPrice, game?.world.admission ? satPriceOf(o, game.world.promotion) : o.ticketPrice, where, price);
 function officeLine(o: OwnerDecisions, cards = false): string {
   return [
-    cards ? `${price(o.ticketPrice)} admission` : price(o.ticketPrice),
+    admissionOf(o, cards ? 'cards' : 'fold'),
     o.hire ? `sign ${nameOf(o.hire)}` : cards ? null : 'no signings',
     o.release ? `release ${nameOf(o.release)}` : null,
     o.turns?.length ? `turn ${listNames(o.turns.map((id) => nameOf(id)))}` : null,
@@ -7214,7 +7242,7 @@ function receipt(): ReceiptRow[] {
   }
   if (a.owner) {
     const o = a.owner, b = o.eventBudget;
-    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [`tickets ${price(o.ticketPrice)}`, o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null, o.commission ? `announce the ${o.commission.name}` : null].filter(Boolean).join(' · ') });
+    rows.push({ what: 'The office', key: 'owner', mine: mine('owner', o), detail: [admissionOf(o, 'receipt'), o.hire ? `sign ${nameOf(o.hire)}` : null, o.release ? `release ${nameOf(o.release)}` : null, o.turns?.length ? `turn ${o.turns.map((t) => nameOf(t)).join(", ")}` : null, b ? `December budget ${dollars(b.production)} production, ${dollars(b.promotion)} promotion` : null, o.commission ? `announce the ${o.commission.name}` : null].filter(Boolean).join(' · ') });
   }
   // Whose each main event is (D166 polish 2): the owner's when he booked it, the booker's when he approved it as it stood.
   const ownIds = g.mine?.week === g.world.week + 1 ? g.mine.ids : null;
@@ -7462,8 +7490,14 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // road's (a save's) never makes a list of every step between them (the 0.54.0 review).
   const satPrices = (() => { const mid = satPrice(), run = (a: number) => Array.from({ length: 9 }, (_, k) => a + k * stepC); return [...new Set([...prices, ...run(mid - 4 * stepC)])].filter((x) => isValidPrice(x as Cents, C)).sort((x, y) => x - y); })();
   const satWord = (x: number | null) => (x === null ? 'the road\'s price' : price(x));
-  // The note beside it: an amount either side, the road's marked ("Current $1.50 (the road's) → yours $2.25").
-  const satAmount = (x: number | null, road: number) => (x === null ? `${price(road)} (the road's)` : price(x));
+  // The note beside it (the 0.54.0 review): both prices in one phrase, and what it was when that changed. Nothing when
+  // Saturday follows the road and still does: the field says so.
+  const satNote = (): string | null => {
+    const now = satSel();
+    if (now === null && satNow === null) return null;
+    const head = now === null ? `Saturday admission ${price(o.price)}, the road's` : `Saturday admission ${price(now)} · road ${price(o.price)}`;
+    return now === satNow ? head : `${head} (was ${satNow === null ? `the road's ${price(v.ticketPrice)}` : price(satNow)})`;
+  };
   const active = v.roster.filter((r) => r.status === 'active');
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);
@@ -7541,7 +7575,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
         h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, v.history.length ? attendanceLine(v, o.price) : 'Opening price. We\'ll have attendance to go on next week.'),
           // The opening week's price before any change says nothing the field doesn't (the opening note).
-          v.history.length || o.price !== v.ticketPrice ? [h('br', {}), h('span', { class: 'note' }, `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)] : null,
+          // An unchanged price isn't said twice (the 0.54.0 review: "Current $1.75 → proposed $1.75").
+          v.history.length || o.price !== v.ticketPrice ? [h('br', {}), h('span', { class: 'note', id: 'price-change' }, o.price === v.ticketPrice ? `Current ${price(v.ticketPrice)}` : `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)] : null,
           adm ? [h('br', {}), h('span', { class: 'note', id: 'price-road-nights' }, 'Monday to Friday on the loop.')] : null,
           // Saturday's target and ceiling sit beside Saturday's own price under the admission rules (D199).
           adm ? null : ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(o.price)),
@@ -7551,9 +7586,11 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         h('select', { id: 'sat-price', onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set({ sat: x === '' ? null : Number(x) }); } },
           h('option', { value: '', selected: satSel() === null }, `Same as the road (${price(o.price)})`),
           satPrices.map((x) => h('option', { value: x, selected: x === satSel() }, price(x)))),
-        h('span', { class: 'help num', id: 'sat-now' }, h('span', { id: 'sat-line' }, saturdayLine(satPrice())),
-          satSel() !== satNow || satNow !== null ? [h('br', {}), h('span', { class: 'note' }, `Current ${satAmount(satNow, v.ticketPrice)} → ${whose(o.sat !== undefined && o.sat !== (p.saturdayPrice === undefined ? satNow : p.saturdayPrice))} ${satAmount(satSel(), o.price)}`)] : null,
-          ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice())))) : null,
+        ((sl) => h('span', { class: 'help num', id: 'sat-now' }, h('span', { id: 'sat-line' }, sl.line),
+          satNote() ? [h('br', {}), h('span', { class: 'note', id: 'sat-note' }, satNote())] : null,
+          sl.expected ? [h('br', {}), h('span', { class: 'note', id: 'sat-expected' }, sl.expected)] : null,
+          sl.cover ? [h('br', {}), h('span', { class: 'note', id: 'sat-cover' }, sl.cover)] : null,
+          ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice(), nextSaturday()?.week))))(saturdayLines(satPrice(), v))) : null,
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
         h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
@@ -11282,8 +11319,16 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   // before its first broadcast, with nobody known, draws the market's floor at Saturday's price (the 0.54.0 packet).
   const dealFrom = b.chosen && tv ? tv.from : now + 1;
   const satNowPrice = o.sat !== undefined ? (o.sat ?? o.price) : (g.world.promotion?.saturdayPrice ?? o.price);
-  const floor = mkt && d.market !== undefined && broadcastsBefore(d.market, dealFrom) === 0 && !known.length
-    ? marketFloorLine(mkt.capacity, satNowPrice, hallRentFor(mkt), C) : null;
+  const early = mkt && d.market !== undefined && broadcastsBefore(d.market, dealFrom) === 0 && !known.length;
+  // A later date to suggest beside the warning (the 0.54.0 review): the first with three broadcasts before it, else the last.
+  const later = early ? weeks.find((wk) => broadcastsBefore(wk, dealFrom) >= 3) ?? weeks.at(-1) : undefined;
+  const laterText = later !== undefined && later !== d.market ? ` A later date gives the broadcasts time: week ${wkNo(later)} comes ${broadcastsWord(broadcastsBefore(later, dealFrom))}.` : '';
+  const floor = early && mkt ? (blind()
+    ? { short: false, text: `Stan: "${mkt.name} hasn't seen any of our faces yet. I'd give the broadcasts a few weeks before we fill a hall there."` }
+    : ((f) => ({ ...f, text: f.text + laterText }))(marketFloorLine(mkt.capacity, satNowPrice, hallRentFor(mkt), C))) : null;
+  // Easy: what the best known there would draw on top today, at Saturday's price.
+  const easyDraw = mkt && d.market !== undefined && level() === 'easy' && known.length >= 2
+    ? ((top) => `With ${nameOf(top[0]!.id)} and ${nameOf(top[1]!.id)} on top, as they're known there today: about ${marketHouse(mkt.capacity, [...(top.length >= 4 ? [{ wrestlers: [top[2]!.id, top[3]!.id] as [string, string] }] : []), { wrestlers: [top[0]!.id, top[1]!.id] as [string, string] }], knownInMarket, { price: satNowPrice as Cents, c: C }).toLocaleString('en-US')} of ${mkt.capacity.toLocaleString('en-US')} at ${price(satNowPrice)}, more as the broadcasts teach the faces.`)(marketKnown(4)) : null;
   return h('div', { class: 'form-sub', id: 'bids', tabindex: -1 }, h('h3', {}, open ? 'The networks\' letters' : `A Saturday in ${mkt?.name ?? 'the new market'}`),
     open ? [
       h('p', { class: 'note', id: 'bids-lead' }, `Two networks want the telecast. Take one, ${canCounter ? 'counter one term on one of them this week, ' : ''}or stay with Channel 6. A network starts the week after you sign, and this week's Channel 6 episode is its last. No answer by the end of week ${wkNo(b.deadline)} stays local.`),
@@ -11305,7 +11350,8 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
         h('option', { value: '', selected: d.market === undefined }, 'No Saturday there yet'),
         weeks.map((wk) => h('option', { value: wk, selected: d.market === wk }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)} · ${broadcastsWord(broadcastsBefore(wk, dealFrom))}`))),
       h('span', { class: 'help', id: 'bids-market-help' }, `A city of ${(mkt?.population ?? 0).toLocaleString('en-US')} where the office has never run: a ${(mkt?.capacity ?? 0).toLocaleString('en-US')}-seat hall, on a week with no big Saturday at home. Its house is only what its viewers know: the main event's two, and half the semi-main's. The ending needs ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}. ${known.length ? `Known there now: ${known.map((k) => `${nameOf(k.id)} (${knownWords(k.v)})`).join(', ')}.` : 'Nobody is known there yet: the network\'s broadcasts teach it the faces.'} Book it once; it can't be moved.`),
-      floor ? h('p', { class: floor.short ? 'help warn' : 'help', id: 'bids-market-floor' }, floor.text) : null) : null);
+      floor ? h('p', { class: floor.short ? 'help warn' : 'help', id: 'bids-market-floor' }, floor.text) : null,
+      easyDraw ? h('p', { class: 'help', id: 'bids-market-draw' }, easyDraw) : null) : null);
 }
 
 /** The letters' names and dates (D197 paper). */
@@ -11417,7 +11463,9 @@ function bidsPriorities(): Priority[] {
   }
   const ch = b.chosen;
   if (ch && ch.offer !== 'local' && !b.market && mk && officeStep() && marketOpen(b, undefined, mk.id, now)) out.push({ tier: 2, kind: 'bids-market', icon: 'ticket', text: `${Cap(offerName(ch.offer))} reaches ${mk.name}. Book a Saturday there at the Office, before the Classic.`, go: toOffice(`Book ${mk.name}`) });
-  if (b.market?.week === now && mk) out.push({ tier: 1, kind: 'bids-market', icon: 'ticket', short: `${mk.name} · this Saturday`, text: `The Saturday in ${mk.name} is this week. Its house is only who its viewers know: put the best known there on top.` });
+  if (b.market?.week === now && mk) out.push({ tier: 1, kind: 'bids-market', icon: 'ticket', short: `${mk.name} · this Saturday`, text: marketKnown().length
+    ? `The Saturday in ${mk.name} is this week. Its house is only who its viewers know: put the best known there on top.`
+    : `The Saturday in ${mk.name} is this week, and nobody there knows the faces yet: it draws the hall's floor whoever is on top.` });
   if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: `Every ending needs the Classic to gross ${dollars(classicFloorGate(g.scenario))} this Saturday.` });
   return out;
 }
