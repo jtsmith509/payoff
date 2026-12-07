@@ -6,9 +6,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, rent, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
-import { checkSave, COMPATIBLE_ENGINES, saveInfo, saveText, type Save } from '../src/save';
+import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
 import { archiveWeek, closeYear, compactReports, packWeek, unpackReports, unpackWeek, closesYear, recordWeek, reviewDue, validFacts, validReviews, type YearFacts } from '../src/year';
 
@@ -267,6 +267,34 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
     const c = compactReports(reps);
     expect(c.map((r) => r.archived === true)).toEqual([true, true, true, true, false, false, false, false, false, false, false, false]);
     expect(compactReports(c)).toEqual(c);
+  });
+  it('continues a genuine 0.52.0 Television Bids save on its own rules (the 0.53.0 review)', () => {
+    // Recorded from the 0.52.0 page: Television Bids on territory 2, its first week played (browser check 136 continues it).
+    const raw = JSON.parse(readFileSync(new URL('./fixtures/tv-bids-0.52.0.json', import.meta.url), 'utf8')) as Record<string, unknown> & { world: World & Record<string, unknown> };
+    expect(raw.engine).toBe('0.52.0');
+    expect((raw.scenario as { id: string }).id).toBe(BIDS.id);
+    // Its rules: the ones it was made under (no hall rules, no admission rules, no settled rules), all known here.
+    expect(rulesProblem(raw.world)).toBeNull();
+    expect(hallRateOf(raw.world.halls)).toBeNull();
+    expect(settledTuneOf(raw.world.settledMemory)).toBeNull();
+    expect(raw.world.admission).toBeUndefined();
+    // A compatible engine with the same constants: it loads as it is, at its week, with its decision record.
+    const today = { engine: ENGINE_VERSION, compatible: [...COMPATIBLE_ENGINES], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+    const s = checkSave(raw, today);
+    if (typeof s === 'string') throw new Error(s);
+    expect(s).toMatchObject({ engine: ENGINE_VERSION, answersWeek: 41 });
+    expect(s.world.week).toBe(40);
+    expect(s.log).toHaveLength(1);
+    // Its next week plays on today's engine under its own terms: the flat rent a night, one ticket price all week.
+    const r = tick(s.world, { constants: C, hooks: DEFAULT_HOOKS });
+    expect(r.world.week).toBe(41);
+    expect(r.world.halls).toBeUndefined();
+    expect(r.world.admission).toBeUndefined();
+    expect(r.ledger.filter((x) => x.account === 'rent')).toHaveLength(5);
+    for (const e of r.ledger.filter((x) => x.account === 'rent')) {
+      const gate = r.ledger.find((x) => x.account === 'gate' && x.day === e.day)!.amount;
+      expect(e.amount).toBe(-rent(gate, C));
+    }
   });
   it('packs an archived week for storage and unpacks it exactly; a save round-trips through its text', () => {
     const a = archiveWeek({ ...rep(51, { plans: [{ text: 'p', met: true, why: 'w' }] }), nights: [...rep(51).nights, { day: 'Tue', town: 'T', kind: 'loop', attendance: 1, capacity: 2, gate: 3, matches: [{ slot: 'main', a: 'A', b: 'Z', winner: null, finish: 'no_contest', minutes: 9, blowoff: false, critic: null, official: null, broken: true }] }] });

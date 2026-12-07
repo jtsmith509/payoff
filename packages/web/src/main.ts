@@ -28,16 +28,16 @@ import { slipStory } from './belt';
 import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
-import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, counterOpen as bidCounterOpen, givenList, marketOpen, marketWeeks, moneyText, reachOf, reachText, type BidsDraft } from './bids';
+import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, counterOpen as bidCounterOpen, givenList, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
-import type { HallRate, Weekday } from '@payoff/engine';
+import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, masterCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
-import { checkBuild, checkSave, hallRateOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
+import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
@@ -1161,8 +1161,8 @@ function rebuildSave(raw: Record<string, unknown>): (Save & { dropped?: Dropped 
     const townMemory = !!(raw.world as { townMemory?: unknown }).townMemory;
     // Its ring-style rules (D182 release 3), likewise.
     const styleFit = !!(raw.world as { styleFit?: unknown }).styleFit;
-    // Its settled rules (D187), likewise.
-    const settledMemory = !!(raw.world as { settledMemory?: unknown }).settledMemory;
+    // Its settled rules (D187), with their tuning (the 0.53.0 review), likewise.
+    const settledMemory = settledTuneOf((raw.world as { settledMemory?: unknown }).settledMemory);
     // Its move rules (D196), likewise.
     const moves = !!(raw.world as { moves?: unknown }).moves;
     // Its hall rules (D198), at its own rate, likewise.
@@ -1378,8 +1378,8 @@ const NEW_GAME_ECONOMY: Economy | null = LEGACY_DEV ? null : { version: 1 };
  * A run's own rules, as a choice to inherit (D160, D158): its pay rules (null: the legacy economy) and its style (null:
  * the legacy booker).
  */
-interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187). */ settledMemory: boolean; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean }
-const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: !!w?.settledMemory, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission });
+interface RunRules { economy: Economy | null; style: StyleChoice | null; /** The premise rules (D178). */ premises: boolean; /** The Presence rules (D178 slice 2). */ presence: boolean; /** The town rules (D182 release 2). */ townMemory: boolean; /** The style rules for the ring (D182 release 3). */ styleFit: boolean; /** The settled rules (D187), with the run's tuning. */ settledMemory: false | SettledTune; /** The move rules (D196). */ moves: boolean; /** The hall rules (D198), at the run's rate. */ halls: HallRate | null; /** The admission rules (D199). */ admission: boolean }
+const rulesOf = (w: Partial<Pick<World, 'economy' | 'style' | 'promotion' | 'premises' | 'presence' | 'townMemory' | 'styleFit' | 'settledMemory' | 'moves' | 'halls' | 'admission'>> | null | undefined): RunRules => ({ economy: w?.economy ?? null, style: styleChoiceOf(w as World | undefined), premises: !!w?.premises, presence: !!w?.presence, townMemory: !!w?.townMemory, styleFit: !!w?.styleFit, settledMemory: settledTuneOf(w?.settledMemory) ?? false, moves: !!w?.moves, halls: hallRateOf(w?.halls), admission: !!w?.admission });
 /** The style a fresh New Game starts with: the scenario's own, or the player's; none under `?legacy`. */
 const newGameStyle = (def: ScenarioDef): StyleChoice | null => (STYLE_ON ? def.style ?? setup.style : null);
 
@@ -11226,7 +11226,9 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   const open = bidsOpen(b, now), canCounter = bidCounterOpen(b, now);
   const marketNow = !d.counter && marketOpen(b, d.accept ? { accept: d.accept } : undefined, mkt?.id, now);
   if (!open && !marketNow) return null;
-  const towns = [...g.world.towns, ...(mkt ? [mkt] : [])];
+  // The circuit's towns on the Reach line; the new market on a line of its own, with what it means for its Saturday (backlog 67).
+  const towns = g.world.towns;
+  const marketLi = (reach: Readonly<Record<string, number>>, id: string) => ((t) => (t ? h('li', { id: `${id}-market` }, h('span', { class: 'label' }, 'New market '), t) : null))(marketReachText(reach, mkt, false));
   const teach = (t: number) => (t >= 1 ? 'viewers learn the faces as fast as on Channel 6' : `viewers learn the faces ${Math.round(t * 100)}% as fast as on Channel 6`);
   const letter = (id: OfferId) => {
     const x = offerTerms(b, id), after = afterRun(x, now, b.endWeek);
@@ -11237,6 +11239,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
       h('ul', { class: 'plain' },
         h('li', {}, h('span', { class: 'label' }, 'Slot '), `${x.slot.label}: ${x.slot.bouts === 2 ? 'two bouts and an interview' : 'one bout and an interview'}; ${teach(x.slot.teach)}`),
         h('li', {}, h('span', { class: 'label' }, 'Reach '), `${x.stations.length} stations. ${reachText(reachOf(x), towns)}`),
+        marketLi(reachOf(x), `bid-${id}`),
         h('li', {}, h('span', { class: 'label' }, 'Weeks '), `${x.weeks} guaranteed from week ${wkNo(now + 1)}${after.weeks ? `, ${after.weeks} of them after the Classic (${dollars(after.net)} that counts toward the money ending)` : ''}`),
         h('li', {}, h('span', { class: 'label' }, 'Money '), moneyText(x))),
       ct && ct.agreed !== undefined ? h('p', { class: `note ${ct.agreed ? 'good' : ''}`, id: `bid-${id}-answer` }, ct.agreed
@@ -11247,6 +11250,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
     h('ul', { class: 'plain' },
       h('li', {}, h('span', { class: 'label' }, 'Slot '), 'Saturday evening: one bout and an interview'),
       h('li', {}, h('span', { class: 'label' }, 'Reach '), `1 station. ${reachText(tv.station.reach, towns)}`),
+      marketLi(tv.station.reach, 'bid-local'),
       h('li', {}, h('span', { class: 'label' }, 'Weeks '), `renewed past the Classic, to ${wkDated(tv.until)}`),
       h('li', {}, h('span', { class: 'label' }, 'Money '), moneyText({ fee: tv.fee, production: tv.production })))) : null;
   const choice = d.counter ? 'counter' : d.accept ?? 'wait';

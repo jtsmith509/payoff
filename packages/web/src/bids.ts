@@ -72,6 +72,16 @@ export function reachOf(offer: Pick<NetworkOffer, 'stations'>): Record<string, n
 /** A reach in a word, as the letters put it: "strong", "fair", "weak". */
 export const reachWord = (r: number): string => (r >= 0.75 ? 'strong' : r >= 0.4 ? 'fair' : 'weak');
 
+/**
+ * The new market apart from the circuit (backlog 67): whether a deal reaches it, and so whether its Saturday can be
+ * booked, in a line: "Port Adair, fair: its Saturday can be booked once you sign", or "not reached: no Saturday there".
+ */
+export function marketReachText(reach: Readonly<Record<string, number>>, market: { id: string; name: string } | undefined, signed: boolean): string | null {
+  if (!market) return null;
+  const r = reach[market.id] ?? 0;
+  return r > 0 ? `${market.name}, ${reachWord(r)}: its Saturday can be booked ${signed ? 'now' : 'once you sign'}` : `${market.name} not reached: no Saturday there on this deal`;
+}
+
 /** The towns an offer reaches in a line, strongest first: "Harbor City strong, Millbrook fair, Fairview weak". */
 export function reachText(reach: Readonly<Record<string, number>>, towns: ReadonlyArray<{ id: string; name: string }>): string {
   return towns.filter((t) => (reach[t.id] ?? 0) > 0).sort((a, b) => (reach[b.id] ?? 0) - (reach[a.id] ?? 0)).map((t) => `${t.name} ${reachWord(reach[t.id]!)}`).join(', ') || 'none of the towns';

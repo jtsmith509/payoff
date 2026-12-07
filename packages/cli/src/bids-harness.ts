@@ -13,6 +13,9 @@
  * - `late-market`: the same, with the new market's Saturday in week 50.
  * - `late-stars`: the half-hour showing the main event and the card's biggest star talking, the new market in week 50.
  * - `late-slot`: counters the network for the earlier slot in week 40 and takes it in week 41, as `late-stars`.
+ * - `forecast`: takes, in week 40, the offer the page's figures favour (backlog 67): the most deal money, a week's net
+ *   through the Classic plus what the guaranteed weeks after it net, with Channel 6 on a tie; on the network, the new
+ *   market's Saturday in week 50 (its line says the Saturday can be booked); the booker picking each broadcast.
  *
  *   pnpm sim bids --seeds 1-40 [--out out/bids]
  *
@@ -28,18 +31,20 @@ import { constantsHash, type Constants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, barsOf, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
   startTelevisionBids, tick,
-  type BidsDecision, type BroadcastPick, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
+  type BidsDecision, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 import { harnessMoves, pageRules, pageWorld, setHarnessMoves } from './rules';
 
-export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot';
-export const BIDS_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot'];
+export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot' | 'forecast';
+export const BIDS_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot', 'forecast'];
 /** The new market's Saturday in the policies that book one. */
 export const MARKET_WEEK = 50;
 
 export interface BidsRun {
   seed: number; policy: BidsPolicy; folded: boolean;
+  /** The deal the run ended on: 'local', 'challenger' or 'network'. */
+  took: string;
   /** The run's net (cash against week 40's), the guaranteed weeks after it, and the two together (cents). */
   run: number; after: number; net: number;
   /** The Classic: its house over capacity, and its demand over capacity (above 1, seats it could have sold again). */
@@ -77,7 +82,7 @@ export function bidsProspect(world: World): string | null {
   return [...low].sort((a, b) => world.wrestlers[b]!.grades.persona.value - world.wrestlers[a]!.grades.persona.value || (a < b ? -1 : 1))[0] ?? null;
 }
 
-const PLANS: Record<BidsPolicy, Record<number, BidsDecision>> = {
+const PLANS: Record<Exclude<BidsPolicy, 'forecast'>, Record<number, BidsDecision>> = {
   local: { 40: { accept: 'local' } },
   hour: { 40: { accept: 'challenger' } },
   'hour-prospect': { 40: { accept: 'challenger' } },
@@ -88,6 +93,30 @@ const PLANS: Record<BidsPolicy, Record<number, BidsDecision>> = {
   'late-stars': { 40: { accept: 'network', market: MARKET_WEEK } },
   'late-slot': { 40: { counter: { offer: 'network', term: 'slot' } }, 41: { accept: 'network', market: MARKET_WEEK } },
 };
+
+/**
+ * What the page's figures say each answer is worth in the letters' week (backlog 67): a week's net (fee less production)
+ * for every week through the Classic, plus the guaranteed weeks after it at that net, as the money ending counts them.
+ * Channel 6's is its own deal's, renewed past the Classic.
+ */
+export function forecastMoney(world: World): Record<'local' | OfferId, number> {
+  const b = world.bids!, tv = world.tv, week = b.letters, inRun = b.endWeek - week;
+  const out = { local: tv ? (tv.fee - tv.production) * inRun + guaranteedAfter(tv, b.endWeek).net : 0 } as Record<'local' | OfferId, number>;
+  for (const o of b.offers) {
+    const until = week + o.weeks, after = Math.max(0, until - Math.max(b.endWeek, week));
+    out[o.id] = (o.fee - o.production) * (Math.min(until, b.endWeek) - week) + after * (o.fee - o.production);
+  }
+  return out;
+}
+
+/** The forecast policy's answer: the most money by the page's figures, Channel 6 on a tie; on the network, its market's Saturday. */
+export function forecastPlan(world: World): Record<number, BidsDecision> {
+  const money = forecastMoney(world), b = world.bids!;
+  const best = (Object.keys(money) as Array<'local' | OfferId>).reduce((a, k) => (money[k] > money[a] ? k : a), 'local' as 'local' | OfferId);
+  const net = b.offers.find((o) => o.id === best);
+  const reaches = !!net && !!world.market && net.stations.some((st) => (st.reach[world.market!.id] ?? 0) > 0);
+  return { [b.letters]: best === 'local' ? { accept: 'local' } : { accept: best, ...(reaches ? { market: MARKET_WEEK } : {}) } };
+}
 
 /** The policy's broadcast on a network (null: the booker's); Channel 6's weeks are always the booker's. */
 function pickFor(policy: BidsPolicy, prospect: string | null, card: Card, frozen: FrozenWeek, protect: ReadonlyArray<readonly [string, string]>, bouts: 1 | 2): BroadcastPick | null {
@@ -141,7 +170,7 @@ function bestClassic(world: World, c: Constants, hooks: SimHooks): ReturnType<ty
 }
 
 export function playBids(start: { world: World; scenario: ScenarioState }, policy: BidsPolicy, c: Constants, prospect: string | null): BidsRun {
-  const plan = PLANS[policy];
+  const plan = policy === 'forecast' ? forecastPlan(start.world) : PLANS[policy];
   let world = start.world;
   let last: readonly SimEvent[] = [];
   let counter = '', record = 0;
@@ -172,7 +201,7 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
   const mk2 = mainEvent ? key(mainEvent.participants) : '';
   const aired = eps.flatMap((e) => [e.bout, e.second ?? null]).filter((b) => b && key(b.wrestlers) === mk2);
   return {
-    seed: start.scenario.seed, policy, folded: world.status === 'folded' || !world.promotion,
+    seed: start.scenario.seed, policy, took: world.bids?.chosen?.offer ?? 'local', folded: world.status === 'folded' || !world.promotion,
     run, after, net: run + after, classic: cap > 0 ? ((show?.payload.attendance as number | undefined) ?? 0) / cap : 0,
     classicPrice: (show?.payload.price as number | undefined) ?? 0, classicGate: Math.max(0, tentpoleGate(last)),
     classicOverLine: start.scenario.classicLine ? Math.round((Math.max(0, tentpoleGate(last)) / start.scenario.classicLine) * 1000) / 1000 : 0,
@@ -208,6 +237,8 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
       const ct = rs.filter((r) => r.counter);
       return `| ${p} | ${n} | ${dollars(median(rs.map((r) => r.net)))} | ${dollars(mean(rs.map((r) => r.net)))} | ${dollars(mean(rs.map((r) => r.after)))} | ${(100 * mean(rs.map((r) => r.classic))).toFixed(1)}% | ${median(rs.map((r) => r.classicDemand)).toFixed(2)} | $${(median(rs.map((r) => r.classicPrice)) / 100).toFixed(2)} | ${median(rs.map((r) => r.classicOverLine)).toFixed(2)} | ${pct(rs.filter((r) => r.classicAired > 0).length, n)}, ${mean(rs.map((r) => r.classicAired)).toFixed(1)} (${mean(rs.map((r) => r.classicSettled)).toFixed(1)} settled) | ${pct(rs.filter((r) => r.floor).length, n)} | ${mean(rs.map((r) => r.face)).toFixed(3)} | ${pct(rs.filter((r) => r.faceIsProspect).length, n)} | ${Math.round(mean(rs.filter((r) => r.market > 0).map((r) => r.market)))} | ${mean(rs.map((r) => r.audience)).toFixed(2)} | ${ct.length ? `${pct(ct.filter((r) => r.counter === 'agreed').length, ct.length)} (record ${mean(ct.map((r) => r.record)).toFixed(2)})` : '–'} | ${pct(rs.filter((r) => r.won).length, n)} |`;
     }),
+    '', '## The forecast policy\'s answers', '',
+    `Taking the offer with the most deal money by the page's figures (backlog 67): ${(['local', 'challenger', 'network'] as const).map((k) => `${k} ${pct(by('forecast').filter((r) => r.took === k).length, by('forecast').length)}`).join(', ')}.`,
     '', '## Endings met at the shipped bars (each with the floor)', '',
     '| Policy | Money | Face | Market | Won |', '|---|---:|---:|---:|---:|',
     ...BIDS_POLICIES.map((p) => { const rs = by(p), n = rs.length; return `| ${p} | ${pct(rs.filter((r) => r.money).length, n)} | ${pct(rs.filter((r) => r.faceMet).length, n)} | ${pct(rs.filter((r) => r.marketMet).length, n)} | ${pct(rs.filter((r) => r.won).length, n)} |`; }),
@@ -233,7 +264,7 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
 
 export function runBidsHarness(seeds: readonly number[], c: Constants, outDir: string, policies: readonly BidsPolicy[] = BIDS_POLICIES): { runs: BidsRun[]; report: string } {
   ensureDir(outDir);
-  const cols: Array<keyof BidsRun> = ['seed', 'policy', 'folded', 'run', 'after', 'net', 'classic', 'classicDemand', 'classicPrice', 'classicGate', 'classicOverLine', 'classicAired', 'classicSettled', 'face', 'faceIsProspect', 'market', 'counter', 'record', 'audience', 'money', 'faceMet', 'marketMet', 'floor', 'won'];
+  const cols: Array<keyof BidsRun> = ['seed', 'policy', 'took', 'folded', 'run', 'after', 'net', 'classic', 'classicDemand', 'classicPrice', 'classicGate', 'classicOverLine', 'classicAired', 'classicSettled', 'face', 'faceIsProspect', 'market', 'counter', 'record', 'audience', 'money', 'faceMet', 'marketMet', 'floor', 'won'];
   const csv = new CsvWriter(outDir, 'bids.csv', cols, 'sim bids');
   const runs: BidsRun[] = [];
   for (const seed of seeds) {

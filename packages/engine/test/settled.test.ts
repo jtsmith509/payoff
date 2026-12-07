@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, SETTLED_COST, SETTLED_WEEKS, STANDARD_SCENARIO,
-  boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, settledCost, settledValue, settlementExpired, settlementOf, syntheticBookerView, tick, withSettledMemory,
+  boutDrawEstimate, generateWorld, greedyBooker, openStreams, pairKey, reopened, settledCost, settledValue, settlementExpired, settlementOf, startRoadToDecember, startThreeSaturdays, syntheticBookerView, tick, withSettledMemory,
   type BookerView, type SettledRules, type SimEvent, type World,
 } from '../src';
 
@@ -79,6 +79,12 @@ describe('the tick under the settled rules', () => {
     const wk = first(off.events);
     expect(first(on.events)).toBe(wk);
     expect(upTo(on.events, wk)).toEqual(upTo(off.events, wk));
+  });  it('a start takes the rules on, or with their tuning, which a rebuild carries from the save (backlog 67)', () => {
+    expect(startThreeSaturdays(id(3), C, { settledMemory: true }).world.settledMemory).toEqual({ version: 1 });
+    const tune = { cost: 0.3, weeks: 13, booker: false as const };
+    expect(startThreeSaturdays(id(3), C, { settledMemory: tune }).world.settledMemory).toEqual({ version: 1, ...tune });
+    expect(startRoadToDecember(id(3), C, { settledMemory: { weeks: 8 } }).world.settledMemory).toEqual({ version: 1, weeks: 8 });
+    expect(startThreeSaturdays(id(3), C, {}).world.settledMemory).toBeUndefined();
   });
 });
 

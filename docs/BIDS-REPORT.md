@@ -13,6 +13,7 @@
 - **late-market:** the same, with the new market's Saturday in week 50.
 - **late-stars:** the half-hour showing the main event and the card's biggest star talking, with the new market in week 50.
 - **late-slot:** counters the network for the earlier slot in week 40, takes it in week 41, and plays as `late-stars`.
+- **forecast** (added with I290): takes the offer with the most deal money by the Office's figures, books the new market when the deal reaches it, and leaves the broadcasts to the booker.
 
 Every policy prices the Classic's week at what the hall will bear: the week is run at each price from $0.50 under the office's price to $2.50 over it, and the price with the best Classic gate is kept, as a player reading the forecast would.
 
@@ -32,9 +33,11 @@ Kept from step 1: the slots' teaching (the hour 1, the late half-hour 0.6, the e
 
 **Each choice wins on some seeds and loses on others** (shipped bars, 40 seeds): staying local 25%; the hour 38% with the booker's picks, 65% building a prospect, 58% giving away the rematch, 68% with the fourth station; the half-hour 40% with no new market or the booker's picks there, 55% with the stars on the air, 68% with the earlier slot. **What the player shows on the air decides as much as the offer:** the hour's face goes from 13% to 53–63% with the prospect, the new market from 3% to 38–53% with the stars, and giving away the rematch costs the Classic's floor on four seeds in ten.
 
+**Following the page's money figures (backlog 67):** a `forecast` policy takes, in the letters' week, the offer with the most deal money as the Office states it: a week's net (fee less production) for each week through the Classic, plus the guaranteed weeks after it at that net, Channel 6's own deal against both. The terms are the same on every seed, so it takes the network's half-hour on all 40, books the new market's Saturday (the letter says the half-hour reaches it), and leaves the broadcasts to the booker: it plays exactly as `late-market` and wins **40%**, against 68% for either counter. The Office's money line is a true forecast of the deal's money, but the deal's money is not what decides the endings: what the player shows on the air and the counter do. That is what Easy's advice would need to say, and it is a question for Easy's second benchmark (backlog 67).
+
 ## The run
 
-Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 1, Road to December's territory played on the AI to week 39 with Channel 6 renewed; the letters in week 40, the deadline in week 41, the run judged after week 51 (the Classic). The shipped bars: money $28,000 (the run's net and the guaranteed weeks after it); a face at 0.45 in three towns besides Harbor City; the new market's Saturday at 1,800; and the Classic grossing a full house at week 40's price, which every ending needs.
+Engine 0.54.0 (rerun with the forecast policy, backlog 67; every other policy's figures are unchanged from 0.52.0), ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 1, Road to December's territory played on the AI to week 39 with Channel 6 renewed; the letters in week 40, the deadline in week 41, the run judged after week 51 (the Classic). The shipped bars: money $28,000 (the run's net and the guaranteed weeks after it); a face at 0.45 in three towns besides Harbor City; the new market's Saturday at 1,800; and the Classic grossing a full house at week 40's price, which every ending needs.
 
 ### By policy
 
@@ -49,6 +52,11 @@ Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 
 | late-market | 40 | $26,859 | $28,921 | $1,600 | 93.9% | 0.96 | $2.25 | 1.22 | 85%, 1.8 (1.4 settled) | 83% | 0.104 | 0% | 1288 | 19.51 | – | 40% |
 | late-stars | 40 | $27,126 | $30,144 | $1,600 | 95.1% | 0.98 | $2.50 | 1.29 | 98%, 4.5 (2.9 settled) | 85% | 0.157 | 3% | 1746 | 21.17 | – | 55% |
 | late-slot | 40 | $28,313 | $30,787 | $2,400 | 94.9% | 0.96 | $2.50 | 1.31 | 98%, 4.2 (2.9 settled) | 88% | 0.171 | 5% | 1840 | 21.30 | 53% (record 22.40) | 68% |
+| forecast | 40 | $26,859 | $28,921 | $1,600 | 93.9% | 0.96 | $2.25 | 1.22 | 85%, 1.8 (1.4 settled) | 83% | 0.104 | 0% | 1288 | 19.51 | – | 40% |
+
+### The forecast policy's answers
+
+Taking the offer with the most deal money by the page's figures (backlog 67): local 0%, challenger 0%, network 100%.
 
 ### Endings met at the shipped bars (each with the floor)
 
@@ -63,6 +71,7 @@ Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 
 | late-market | 38% | 0% | 3% | 40% |
 | late-stars | 38% | 0% | 38% | 55% |
 | late-slot | 43% | 0% | 53% | 68% |
+| forecast | 38% | 0% | 3% | 40% |
 
 ### Money: net with guaranteed weeks at or above the bar, with the floor
 
@@ -77,6 +86,7 @@ Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 
 | late-market | 70% | 68% | 53% | 38% | 30% | 15% |
 | late-stars | 78% | 70% | 55% | 38% | 30% | 20% |
 | late-slot | 80% | 75% | 60% | 43% | 30% | 25% |
+| forecast | 70% | 68% | 53% | 38% | 30% | 15% |
 
 ### A face: recognition in 3 towns besides Harbor City at or above the bar, with the floor
 
@@ -91,15 +101,16 @@ Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 
 | late-market | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | late-stars | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 | late-slot | 3% | 0% | 0% | 0% | 0% | 0% | 0% |
+| forecast | 0% | 0% | 0% | 0% | 0% | 0% | 0% |
 
 ### The new market: its Saturday at or above the bar, with the floor
 
-| Policy | 1,200 | 1,500 | 1,800 | 2,100 | 2,400 |
-|---|---:|---:|---:|---:|---:|
-| late | 0% | 0% | 0% | 0% | 0% |
-| late-market | 48% | 5% | 3% | 0% | 0% |
-| late-stars | 75% | 68% | 38% | 13% | 0% |
-| late-slot | 78% | 70% | 53% | 20% | 3% |
+| Policy | 1,200 | 1,300 | 1,500 | 1,800 | 2,100 | 2,400 |
+|---|---:|---:|---:|---:|---:|---:|
+| late | 0% | 0% | 0% | 0% | 0% | 0% |
+| late-market | 48% | 35% | 5% | 3% | 0% | 0% |
+| late-stars | 75% | 75% | 68% | 38% | 13% | 0% |
+| late-slot | 78% | 78% | 70% | 53% | 20% | 3% |
 
 ### The Classic's floor: its gate at or above the line times
 
@@ -114,6 +125,7 @@ Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 
 | late-market | 83% | 70% | 55% | 43% | 33% | 30% |
 | late-stars | 85% | 83% | 53% | 50% | 38% | 30% |
 | late-slot | 88% | 85% | 58% | 50% | 43% | 33% |
+| forecast | 83% | 70% | 55% | 43% | 33% | 30% |
 
 ### Won at each floor (the other bars as shipped)
 
@@ -128,3 +140,6 @@ Engine 0.52.0, ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 
 | late-market | 40% | 35% | 28% | 25% | 23% | 20% |
 | late-stars | 55% | 53% | 35% | 35% | 25% | 18% |
 | late-slot | 68% | 65% | 48% | 40% | 33% | 23% |
+| forecast | 40% | 35% | 28% | 25% | 23% | 20% |
+
+Per run: bids.csv.
