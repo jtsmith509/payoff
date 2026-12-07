@@ -7874,8 +7874,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
 
   // 131. Signature moves' acceptance (D196 step 5, I275): on territory 2's sandbox, the owner switches The Iron Stranger
   // to Stan's other idea at the first Office, so he starts it over; the booker's spring teaches it, and by summer Harbor
-  // City knows it. Week 30's Saturday (under the hall rules his ripe feud is the one begun in week 26, I286) the owner books
-  // him over his feud rival clean in the main event, ends the feud and calls Win with it. He takes the deciding fall with
+  // City knows it. On the first Saturday from week 30 his feud can end on (week 30's under the hall rules, his feud begun in
+  // week 26, I286; later under the admission rules, begun in week 27, I289) the owner books him over his feud rival clean in the main event, ends the feud and calls Win with it. He takes the deciding fall with
   // it: the front page and the Courier's clipping say how, the program named the move going in. That night's picture
   // cards include his new printing, "Master of the ..." (it waited a week when the same night's card was a champion's),
   // and the next Saturday doesn't print it again.
@@ -7900,6 +7900,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await runCards(page);
     await page.waitForSelector('#results-continue', { timeout: 120000 });
     await playAheadTo(page, 'Week 30 ', '#recap');
+    // The Saturday his feud can end on: week 30's under the hall rules (begun in week 26, I286); under the admission
+    // rules it begins in week 27 (I289), so the first big show once it has built BLOWOFF_MIN_WEEKS (4).
+    const begun = await page.evaluate((x) => JSON.parse(localStorage.getItem('payoff-road-to-december')).world.relationships.find((r) => r.program && (r.a === x || r.b === x))?.program.startWeek ?? null, man);
+    let payoffWeek = 30;
+    if (begun !== null && payoffWeek - begun < 4) {
+      if (!(await page.$('#play-ahead[open]'))) await page.click('#play-ahead summary');
+      payoffWeek = await page.$$eval('#play-target option', (os, b) => os.map((o) => o.textContent.match(/^Week (\d+) .* · big show$/)).filter(Boolean).map((m) => Number(m[1])).find((w) => w - b >= 4) ?? NaN, begun);
+      await playAheadTo(page, `Week ${payoffWeek} `, '#recap');
+    }
     const spring = await page.evaluate((x) => {
       const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world, m = w.wrestlers[x].move;
       const rival = w.relationships.find((r) => r.program && (r.a === x || r.b === x));
@@ -7962,9 +7971,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && saved.main?.winner && saved.main.blowoff && saved.main.finish === 'clean' && saved.main.fall === spring.move
       && new RegExp(`beat .+ with his ${mv}`).test(front) && new RegExp(`took the deciding fall with his ${mv} in \\d+ minutes\\.`).test(clip)
       && saved.bill?.[man] === spring.move && program.some((t) => t === `Famed here for his ${mv}.`)
-      && offered && master?.week === 30 && nextBig > 30 && later.filter((c) => c.move).length === 1 && /^Master of the [A-Z]/.test(master.line) && /to end their feud\.$/.test(master.pitch) && saved.cards.some((c) => c.week < 30 && !c.move)
+      && offered && master?.week === payoffWeek && nextBig > payoffWeek && later.filter((c) => c.move).length === 1 && /^Master of the [A-Z]/.test(master.line) && /to end their feud\.$/.test(master.pitch) && saved.cards.some((c) => c.week < payoffWeek && !c.move)
       && lede.includes(master.line) && errors.length === 0,
-      `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, spring, nextBig, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
+      `a move switched at the first Office is taught over the spring and wins a Saturday blowoff on the owner's call; the Courier, the program and a "Master of" picture card say so (${JSON.stringify({ was, begun, payoffWeek, spring, nextBig, call, offered, words, front, saved, clip, program, later, lede, errors })})`);
     await ctx.close();
   }
   // 132. The Television Bids page (D197 step 3). New Game offers it; the takeover's letter has both offers, the three
