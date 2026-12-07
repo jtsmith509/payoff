@@ -394,9 +394,12 @@ export const CHANNEL_SIX = {
   houseGate: cents(700_000),
   /**
    * Under the admission rules too (D199, `sim tv --admission on|off`): the office prices September's Saturday apart from
-   * the road, so the booker's runs gross more there; $9,000 sets the booker's verdict back to its old rate (42%).
+   * the road, so the booker's runs gross more there; $9,000 set the booker's verdict back to its old rate (42%). Under
+   * 0.55.0 the office prices Harbor City's Saturday from its own last two there, and at $9,000 the booker wins 63%; the
+   * gate comes in sellouts ($9,000 at $2.25, $10,000 at $2.50), so any bar over $9,000 gives 30% (builds 40%, tease 52%,
+   * gives 15%). $9,500 is the nearest the gate allows, and leaves a $2.50 house 200 seats to spare (I293).
    */
-  withAdmission: { houseGate: cents(900_000) },
+  withAdmission: { houseGate: cents(950_000) },
 } as const;
 
 /**
@@ -776,9 +779,11 @@ export const THREE_SATURDAYS = {
   /**
    * Under the admission rules too (D199, `sim saturdays --admission on|off`): his dates go at Saturday's own price, and
    * the AI owner prices a town's Saturday on that town's last two, so Millbrook's final Saturday draws fewer at a price
-   * of its own; 2,000 sets the town ending back to its old rate. The money and star bars hold.
+   * of its own; 2,000 set the town ending back to its old rate. Under 0.55.0 Millbrook's price comes from its own last
+   * Saturdays and its final house is fuller (the best route 80% at 2,000); 2,350 sets it back to 48% (I293). The money and
+   * star bars hold.
    */
-  withAdmission: { townHouse: 2_000 },
+  withAdmission: { townHouse: 2_350 },
 } as const;
 
 /**

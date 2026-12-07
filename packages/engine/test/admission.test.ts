@@ -191,10 +191,10 @@ describe('the AI owner\'s two prices under the rules (D199)', () => {
 describe('the written scenarios\' bars under the admission rules (D199)', () => {
   const all = { moves: true, halls: true, admission: true }, halls = { moves: true, halls: true };
   it('takes each scenario\'s admission bars only with the move and hall rules too', () => {
-    expect(barsOf(CHANNEL_SIX, all).houseGate).toBe(900_000);
+    expect(barsOf(CHANNEL_SIX, all).houseGate).toBe(950_000);
     expect(barsOf(CHANNEL_SIX, halls).houseGate).toBe(CHANNEL_SIX.houseGate);
     expect(barsOf(CHANNEL_SIX, { admission: true }).houseGate).toBe(CHANNEL_SIX.houseGate);
-    expect(barsOf(THREE_SATURDAYS, all).townHouse).toBe(2_000);
+    expect(barsOf(THREE_SATURDAYS, all).townHouse).toBe(2_350);
     expect(barsOf(THREE_SATURDAYS, all).money).toBe(barsOf(THREE_SATURDAYS, halls).money);
     expect(barsOf(THREE_SATURDAYS, halls).townHouse).toBe(2_200);
     expect(barsOf(TV_BIDS, all).marketHouse).toBe(1_300);
