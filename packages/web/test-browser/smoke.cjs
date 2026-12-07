@@ -8743,6 +8743,84 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && only(shot.early, 0) && only(shot.later, 1) && only(shot.held, 2) && shot.fits && shot.artWidth >= 320 && shot.continueOn && errors.length === 0,
       `a DQ keeps the belt vacant and the ring shows the referee calling it off, no one raised, the house in bursts, at a phone's width (${JSON.stringify({ shot, champ, errors })})`);
   }
+  // 142. Easy's advice in the Television Bids (D201): on territory 21 on Easy the Office's plans sit with the letters, one
+  // recommended with its reason (the face, while the hour with the fourth station reaches three towns). Following it
+  // through the page (each week's answer as the plan gives it, the plan's pick on the air, except week 41's, when the
+  // network is signed but not yet on the air and the station airs the booker's pick, as in the harness) sends the counter for the
+  // fourth station; refused, the advice turns to the new market, takes the network, books Port Adair's Saturday at the
+  // last call and wins at the Classic, as `sim bids`' advice policy does on that seed. Normal lists the plans with no
+  // pick; Hard shows none.
+  {
+    for (const lvl of ['standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-tv-bids');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#customize summary');
+      await page.fill('#seed', '21');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      const v = await page.evaluate(() => ({ plans: [...document.querySelectorAll('#bids-plans .bid-plan')].map((e) => e.id), rec: !!document.querySelector('#bids-recommend'), badge: !!document.querySelector('#bids-plans .bid-plan.suggested') }));
+      check(lvl === 'hard' ? v.plans.length === 0 : v.plans.length === 3 && !v.rec && !v.badge && errors.length === 0, `Television Bids on ${lvl}: ${lvl === 'hard' ? 'no plans' : 'the three plans with no pick'} at the letters (${JSON.stringify({ v, errors })})`);
+      await ctx.close();
+    }
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '21');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [] };
+    for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#bids-recommend')) {
+        seen.recommended.push([wk, await page.textContent('#bids-recommend')]);
+        const use = await page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
+        if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
+      }
+      if (await page.$('#bids-market-plan-use')) { seen.market = wk; await page.click('#bids-market-plan-use'); }
+      const pr = await page.evaluate(() => document.body.textContent.match(/The Office's plan: [^.]+\.[^]{0,80}/)?.[0] ?? null);
+      if (pr) seen.priority.push(wk);
+      await page.click('#confirm-owner');
+      for (let k = 0; k < 12; k++) {
+        await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        if (await page.$('#broadcast-air')) {
+          seen.airWeeks++;
+          if (await page.$('#broadcast-plan-use[aria-pressed="false"]')) await page.click('#broadcast-plan-use');
+          if (await page.$('#broadcast-plan-use[aria-pressed="true"]')) seen.planPicks++; else seen.noPick.push(wk);
+          await page.click('#broadcast-air');
+          continue;
+        }
+        await runCards(page);
+      }
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      await takeRenewals(page);
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', won: !!document.querySelector('#desk-title.won'),
+      met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
+    const s = await saved(page);
+    const ok = /The Office recommends: A face/.test(seen.recommended[0]?.[1] ?? '') && /The Office recommends: The new market/.test(seen.recommended[1]?.[1] ?? '')
+      && seen.answered[0]?.[1] === 'bids-plan-face-use' && seen.answered[1]?.[1] === 'bids-plan-market-use'
+      && s.world.bids?.counter?.term === 'station' && s.world.bids?.counter?.agreed === false && s.world.bids?.chosen?.offer === 'network'
+      && seen.market !== null && s.world.bids?.market?.week === 50 && s.bidsAdvice?.plan === 'market'
+      && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
+      && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
+    check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
+    await ctx.close();
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

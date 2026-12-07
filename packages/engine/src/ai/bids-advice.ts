@@ -27,7 +27,7 @@ import { bookerViewOf } from './view';
 export type BidsPlanId = 'money' | 'face' | 'market';
 export const BIDS_PLANS: readonly BidsPlanId[] = ['money', 'face', 'market'];
 
-/** The advice's thresholds, tuned on `sim bids` seeds 1–40 and judged on 41–100 (D201). */
+/** The advice's thresholds, tuned on `sim bids` seeds 1–40 and judged once on 101–160 (D201; 41–100 were looked at three times and retired). */
 export const BIDS_ADVICE = {
   /** The face plan's checkpoint: its wrestler's recognition in his `faceTowns`-th best town besides home, by week. */
   faceCheck: { week: 46, level: 0.3 },
@@ -35,7 +35,6 @@ export const BIDS_ADVICE = {
   marketCheck: { week: 46, house: 1_100 },
   /** The money plan's checkpoint: the net so far plus the deal's money to come, against the bar, from this week. */
   moneyCheck: { week: 46 },
-  /** How many of the booker's likely Classic headliners the market plan keeps off a result on the air. */
   /** The money plan books the new market only when its estimate clears the market's bar by this much. */
   moneyMarketMargin: 1.15,
 };
