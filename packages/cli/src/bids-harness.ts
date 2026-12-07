@@ -34,15 +34,19 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, barsOf, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
+  BIDS_ADVICE, DEFAULT_HOOKS, ENGINE_VERSION, bidsAdvice, bidsBroadcast, bidsFiguresOf, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, barsOf, bookerBroadcast, guaranteedAfter, judgeTelevisionBids,
   startTelevisionBids, tick,
-  type BidsDecision, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
+  type BidsDecision, type BidsFigures, type BidsPlanId, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
 import { harnessAdmission, harnessHalls, harnessMoves, pageRules, pageWorld, setHarnessAdmission, setHarnessHalls, setHarnessMoves } from './rules';
 
-export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot' | 'forecast';
-export const BIDS_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot', 'forecast'];
+export type AdvicePolicy = 'advice' | 'advice-money' | 'advice-face' | 'advice-market';
+export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot' | 'forecast' | AdvicePolicy;
+export const FIXED_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot', 'forecast'];
+export const ADVICE_POLICIES: readonly AdvicePolicy[] = ['advice', 'advice-money', 'advice-face', 'advice-market'];
+export const BIDS_POLICIES: readonly BidsPolicy[] = [...FIXED_POLICIES, ...ADVICE_POLICIES];
+const isAdvice = (p: BidsPolicy): p is AdvicePolicy => (ADVICE_POLICIES as readonly string[]).includes(p);
 /** The new market's Saturday in the policies that book one. */
 export const MARKET_WEEK = 50;
 
@@ -66,6 +70,10 @@ export interface BidsRun {
   market: number;
   /** The counter: '' (none), 'agreed' or 'refused', and the record it was answered by. */
   counter: string; record: number;
+  /** The advice policies: the plan the run ended on, the plan recommended at the letters, and the weeks a checkpoint warned. */
+  plan: string; first: string; warned: number;
+  /** The plan's checkpoint figure at its mid-run checkpoint week (the face's recognition, the market's estimate). */
+  mid: number;
   /** The deal's mean audience over its episodes in the run. */
   audience: number;
   /** As judged at the shipped bars. */
@@ -92,7 +100,7 @@ export function bidsProspect(world: World): string | null {
   return [...low].sort((a, b) => world.wrestlers[b]!.grades.persona.value - world.wrestlers[a]!.grades.persona.value || (a < b ? -1 : 1))[0] ?? null;
 }
 
-const PLANS: Record<Exclude<BidsPolicy, 'forecast'>, Record<number, BidsDecision>> = {
+const PLANS: Record<Exclude<BidsPolicy, 'forecast' | AdvicePolicy>, Record<number, BidsDecision>> = {
   local: { 40: { accept: 'local' } },
   hour: { 40: { accept: 'challenger' } },
   'hour-prospect': { 40: { accept: 'challenger' } },
@@ -185,16 +193,36 @@ export function bestClassic(world: World, c: Constants, hooks: SimHooks): Return
 }
 
 export function playBids(start: { world: World; scenario: ScenarioState }, policy: BidsPolicy, c: Constants, prospect: string | null): BidsRun {
-  const plan = policy === 'forecast' ? forecastPlan(start.world) : PLANS[policy];
+  const plan = isAdvice(policy) ? {} : policy === 'forecast' ? forecastPlan(start.world) : PLANS[policy];
   let world = start.world;
   let last: readonly SimEvent[] = [];
   let counter = '', record = 0;
+  // The advice policies (D201): the plan followed, its face, and the weeks its checkpoint slipped.
+  let following: BidsPlanId | undefined = policy === 'advice-money' ? 'money' : policy === 'advice-face' ? 'face' : policy === 'advice-market' ? 'market' : undefined;
+  let adviceFace: string | undefined, first = '', warned = 0, mid = 0, behind = false;
+  const bars = barsOf(TV_BIDS, start.world);
   while (world.week < start.scenario.endWeek && world.status === 'running') {
     const wk = world.week + 1;
+    let ask: BidsDecision | undefined = plan[wk];
+    let fig: BidsFigures | null = null;
+    if (isAdvice(policy)) {
+      fig = bidsFiguresOf(world, c, start.scenario.startCash, bars);
+      if (fig) {
+        const adv = bidsAdvice(fig, { ...(adviceFace ? { face: adviceFace } : {}), ...(following ? { following } : {}) });
+        if (!first) first = adv.recommended;
+        if (policy === 'advice') following = adv.recommended;
+        const p = adv.plans[following!];
+        adviceFace = p.face ?? adviceFace;
+        behind = p.checkpoint?.state === 'behind';
+        if (p.checkpoint?.state === 'behind') warned++;
+        if (wk === BIDS_ADVICE.faceCheck.week) mid = Math.round((p.checkpoint?.now ?? 0) * 1000) / 1000;
+        ask = p.decision ?? undefined;
+      }
+    }
     const hooks: SimHooks = {
       ...DEFAULT_HOOKS,
-      ownerDecisions: (i) => ({ ...DEFAULT_HOOKS.ownerDecisions(i), ...(plan[wk] ? { bids: plan[wk] } : {}) }),
-      chooseBroadcast: (i) => (i.tv.network ? pickFor(policy, prospect, i.card, i.frozen, i.protect, i.tv.network.slot.bouts) : null),
+      ownerDecisions: (i) => ({ ...DEFAULT_HOOKS.ownerDecisions(i), ...(ask ? { bids: ask } : {}) }),
+      chooseBroadcast: (i) => (!i.tv.network ? null : fig && following ? bidsBroadcast(following, fig, i.card.matches, i.tv.network.slot.bouts, { ...(adviceFace ? { face: adviceFace } : {}), behind }) : pickFor(policy, prospect, i.card, i.frozen, i.protect, i.tv.network.slot.bouts)),
     };
     const r = wk === start.scenario.endWeek ? bestClassic(world, c, hooks) : tick(world, { constants: c, hooks });
     world = r.world; last = r.events;
@@ -223,7 +251,7 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
     classicAired: aired.length, classicSettled: aired.filter((b) => b!.decisive).length,
     classicDemand: cap > 0 ? Math.round((((show?.payload.demand as number | null | undefined) ?? 0) / cap) * 100) / 100 : 0,
     face: Math.round(face.level * 1000) / 1000, faceIsProspect: !!prospect && face.id === prospect, market: marketShow?.attendance ?? 0,
-    counter, record, audience: eps.length ? Math.round((eps.reduce((a, e) => a + e.audience, 0) / eps.length) * 100) / 100 : 0,
+    counter, record, plan: following ?? '', first, warned, mid, audience: eps.length ? Math.round((eps.reduce((a, e) => a + e.audience, 0) / eps.length) * 100) / 100 : 0,
     money: met('money'), faceMet: met('face'), marketMet: met('market'), floor: met('house'), won: v.won,
   };
 }
@@ -283,7 +311,7 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
 
 export function runBidsHarness(seeds: readonly number[], c: Constants, outDir: string, policies: readonly BidsPolicy[] = BIDS_POLICIES): { runs: BidsRun[]; report: string } {
   ensureDir(outDir);
-  const cols: Array<keyof BidsRun> = ['seed', 'policy', 'took', 'folded', 'run', 'after', 'net', 'classic', 'classicDemand', 'classicPrice', 'classicGate', 'classicOverLine', 'classicAired', 'classicSettled', 'face', 'faceIsProspect', 'market', 'counter', 'record', 'audience', 'money', 'faceMet', 'marketMet', 'floor', 'won'];
+  const cols: Array<keyof BidsRun> = ['seed', 'policy', 'took', 'folded', 'run', 'after', 'net', 'classic', 'classicDemand', 'classicPrice', 'classicGate', 'classicOverLine', 'classicAired', 'classicSettled', 'face', 'faceIsProspect', 'market', 'counter', 'record', 'plan', 'first', 'warned', 'mid', 'audience', 'money', 'faceMet', 'marketMet', 'floor', 'won'];
   const csv = new CsvWriter(outDir, 'bids.csv', cols, 'sim bids');
   const runs: BidsRun[] = [];
   for (const seed of seeds) {

@@ -424,7 +424,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // Only offenders still on the roster face a personnel decision; if they've all gone, the case is closed for
     // personnel and only the town is left to answer [override O97].
     const offenders = p.offenders.filter((o) => roster.includes(o));
-    const town = world.towns.find((t) => t.id === p.townId)!;
+    // A broken finish at the new market's Saturday (D197) is answered there too: it isn't one of the circuit's towns.
+    const town = (world.towns.find((t) => t.id === p.townId) ?? (world.market?.id === p.townId ? world.market : undefined))!;
     const pops = world.towns.map((t) => t.population).sort((a, b) => a - b);
     const medianPop = pops.length % 2 ? pops[(pops.length - 1) / 2]! : (pops[pops.length / 2 - 1]! + pops[pops.length / 2]!) / 2;
     const bookerId = promo0.staff.booker.id;
