@@ -33,6 +33,7 @@ import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefor
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
+import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
@@ -1876,6 +1877,9 @@ function snapshotForecast(answers: WeekAnswers): void {
 
 function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekReport {
   const g = game!;
+  // Easy's advice (D201) remembers the plan it followed this week and its face, as `sim bids`' advice policy does.
+  const f = followedPlan();
+  if (f) { const face = f.p.face ?? g.bidsAdvice?.face; g.bidsAdvice = { plan: f.p.id, ...(face ? { face } : {}) }; }
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
@@ -10234,6 +10238,22 @@ function septemberLeadUp(tv: Television, wk: number): HTMLElement | null {
  * shortlist (the booker's pick, an alternative for a different reason, and an interview only), each with its finish,
  * the audience it could draw and what it helps; every bout and speaker stay a fold away.
  */
+/** Two broadcast picks the same (the bout, the second bout, the interview). */
+const samePick = (x: BroadcastPick, y: BroadcastPick) => x.matchId === y.matchId && x.interview === y.interview && (x.second ?? null) === (y.second ?? null);
+/** Easy (D201): the broadcast the plan followed airs this week, and why; null when it leaves the air to the booker. */
+function planPick(d: BroadcastDecision): { id: BidsPlanId; pick: BroadcastPick; why: string } | null {
+  const f = followedPlan();
+  if (!f) return null;
+  const hour = (d.tv.network?.slot.bouts ?? 1) === 2;
+  const pick = bidsBroadcast(f.p.id, f.a.fig, d.card.matches, hour ? 2 : 1, { ...(f.p.face ? { face: f.p.face } : {}), behind: f.p.checkpoint?.state === 'behind' });
+  if (!pick) return null;
+  const record = f.p.checkpoint?.metric === 'record';
+  const why = record ? 'this week\'s audience answers your counter, so the biggest stars\' bout that settles none of the Classic\'s likely headliners, and the best talker on the card.'
+    : f.p.id === 'face' ? `keeps ${f.p.face ? nameOf(f.p.face) : 'the plan\'s wrestler'} on the air, his bout and his interview, and never the Classic's main event.`
+    : f.p.checkpoint?.state === 'behind' ? 'the main event, with its less known man talking, so the new market knows both.'
+    : 'the main event and the card\'s biggest star talking, so the new market learns the faces on top.';
+  return { id: f.p.id, pick, why };
+}
 function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const tv = d.tv, wk = game!.world.week + 1, ms = d.card.matches, n = ms.length;
   const pick = draftFor<BroadcastPick>(d.key, () => deskStart(d));
@@ -10333,6 +10353,10 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know him, the more his interview sells and the more an appearance does for the pairing. The office reads it from his look and a little of his talk until he\'s been on, and better each time he is.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
     h('blockquote', { class: 'advice' }, h('p', {}, `“${advice}”`), h('p', { class: 'note' }, `${bookerName()}, your booker`)),
+    ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
+      h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
+      h('p', { class: 'bc-o-what' }, line(plan.pick)),
+      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : '', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => setDraft(d.key, plan.pick) }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planPick(d)),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
         // A bout keeps the speaker chosen below (the Channel 6 review: the interview is a choice of its own).
@@ -11413,6 +11437,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
     open ? [
       h('p', { class: 'note', id: 'bids-lead' }, `Two networks want the telecast. Take one, ${canCounter ? 'counter one term on one of them this week, ' : ''}or stay with Channel 6. A network starts the week after you sign, and this week's Channel 6 episode is its last. No answer by the end of week ${wkNo(b.deadline)} stays local.`),
       h('div', { class: 'bid-letters' }, letter('challenger'), letter('network'), local),
+      bidsPlans(put),
       h('fieldset', { class: 'stack', id: 'bids-answer' }, h('legend', { class: 'label' }, 'Your answer'),
         radio('challenger', `Take ${offerName('challenger')}'s hour`),
         radio('network', `Take ${offerName('network')}'s half-hour`),
@@ -11431,7 +11456,14 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
         weeks.map((wk) => h('option', { value: wk, selected: d.market === wk }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)} · ${broadcastsWord(broadcastsBefore(wk, dealFrom))}`))),
       h('span', { class: 'help', id: 'bids-market-help' }, `A city of ${(mkt?.population ?? 0).toLocaleString('en-US')} where the office has never run: a ${(mkt?.capacity ?? 0).toLocaleString('en-US')}-seat hall, on a week with no big Saturday at home. Its house is only what its viewers know: the main event's two, and half the semi-main's. The ending needs ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}. ${known.length ? `Known there now: ${known.map((k) => `${nameOf(k.id)} (${knownWords(k.v)})`).join(', ')}.` : 'Nobody is known there yet: the network\'s broadcasts teach it the faces.'} Book it once; it can't be moved.`),
       floor ? h('p', { class: floor.short ? 'help warn' : 'help', id: 'bids-market-floor' }, floor.text) : null,
-      easyDraw ? h('p', { class: 'help', id: 'bids-market-draw' }, easyDraw) : null) : null);
+      easyDraw ? h('p', { class: 'help', id: 'bids-market-draw' }, easyDraw) : null,
+      ((f) => {
+        // Easy (D201): what the plan followed says about the Saturday this week.
+        if (!f || open) return null;
+        const dec = f.p.decision?.market !== undefined ? f.p.decision : null, ck = planCheckText(f.p, f.a.fig);
+        const text = dec ? planDecisionText(dec) : f.p.id === 'money' ? 'The money plan books it only with room to spare over the bar at the last call.' : f.p.id === 'market' ? `The plan waits for the last call, when the broadcasts have taught it the most faces. ${ck?.text ?? ''}` : null;
+        return text ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, dec ? [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => put(planDraft(dec)) }, 'Book it as the plan says')] : null) : null;
+      })(followedPlan())) : null);
 }
 
 /** The letters' names and dates (D197 paper). */
@@ -11528,6 +11560,93 @@ function bidsGoals(): HTMLElement {
     h('p', { class: 'note' }, 'One ending is enough, with the Classic\'s gate.'));
 }
 
+/**
+ * Easy's advice in the Television Bids (D201): the figures the page shows and the three plans read from them, the same
+ * function `sim bids`' advice policies follow. Easy follows the recommended plan (its memory kept with the save as the
+ * last week left it); Normal reads the plans without a pick; Hard has none.
+ */
+function officeAdvice(): { fig: BidsFigures; adv: BidsAdvice } | null {
+  const g = game;
+  if (!g || !bidsRun() || blind() || !g.world.bids) return null;
+  const fig = bidsFiguresOf(g.world, C, g.scenario.startCash, barsOf(TV_BIDS, g.world));
+  if (!fig) return null;
+  const mem = level() === 'easy' ? g.bidsAdvice : undefined;
+  return { fig, adv: bidsAdvice(fig, { ...(mem?.face ? { face: mem.face } : {}), ...(mem?.plan ? { following: mem.plan } : {}) }) };
+}
+const PLAN_NAMES: Readonly<Record<BidsPlanId, string>> = { money: 'Money', face: 'A face', market: 'The new market' };
+/** The plan Easy follows this week, with its face and whether its checkpoint is behind (null off Easy). */
+function followedPlan(): { a: { fig: BidsFigures; adv: BidsAdvice }; p: BidsPlanAdvice } | null {
+  const a = level() === 'easy' ? officeAdvice() : null;
+  return a ? { a, p: a.adv.plans[a.adv.recommended] } : null;
+}
+/** Why the Office recommends its plan, in its own words. */
+function planWhyText(adv: BidsAdvice): string {
+  const w = adv.why;
+  if (w.kind === 'reach') return `${Cap(offerName('challenger'))}'s hour${w.countered ? ', with the fourth station,' : ''} reaches ${w.strong} town${w.strong === 1 ? '' : 's'} besides home strongly, and a face needs ${w.need}. ${w.strong >= w.need ? 'It can make one.' : 'It can\'t make one, so the half-hour and the new market are the better road.'}`;
+  if (w.kind === 'switch') return `${PLAN_NAMES[w.from]} can't make its ending now. ${PLAN_NAMES[w.to]} still can, on the same deal.`;
+  return `The Office keeps to the plan it started.`;
+}
+/** A plan's checkpoint as the Office states it, and its fix when it's behind. */
+function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix: string | null } | null {
+  const cp = p.checkpoint, mk = game!.world.market;
+  if (!cp) return null;
+  const by = `week ${wkNo(cp.week)}`;
+  if (cp.metric === 'record') return {
+    text: `The counter is answered on this week's Channel 6 audience: ${cp.target.toFixed(1)} or better.${cp.now !== null ? ` Its last episodes averaged ${cp.now.toFixed(1)}.` : ''}`,
+    fix: cp.state === 'behind' ? 'Air the plan\'s pick this week: the biggest stars\' bout and the best talker on the card.' : null,
+  };
+  if (cp.metric === 'face') {
+    const who = p.face ? nameOf(p.face) : 'The plan\'s wrestler', v = (cp.now ?? 0).toFixed(2);
+    return {
+      text: cp.state === 'ahead' ? `${who} is known well enough in ${fig.bars.faceTowns} towns besides home (${v}): the face ending is there.` : `${who}: ${v} in his ${fig.bars.faceTowns === 3 ? 'third' : `${fig.bars.faceTowns}th`} best town besides home. The plan wants ${cp.target.toFixed(2)} by ${by}${cp.target < fig.bars.faceRecognition ? `, and ${fig.bars.faceRecognition.toFixed(2)} by the Classic` : ''}.`,
+      fix: cp.state === 'behind' ? `Keep ${who} on the air every week: his bout and his interview (the plan's pick on the broadcast).` : null,
+    };
+  }
+  if (cp.metric === 'market') {
+    const town = mk?.name ?? 'The new market', now = Math.round(cp.now ?? 0).toLocaleString('en-US');
+    return {
+      text: cp.state === 'ahead' ? `${town} would draw about ${now} today, over the ${fig.bars.marketHouse.toLocaleString('en-US')} the ending needs.` : `${town} would draw about ${now} today. The plan wants ${cp.target.toLocaleString('en-US')} by ${by}${cp.target < fig.bars.marketHouse ? ` and ${fig.bars.marketHouse.toLocaleString('en-US')} by the last call` : ''}.`,
+      fix: cp.state === 'behind' ? 'Let the main event\'s less known man talk, so both are known there (the plan\'s pick on the broadcast).' : null,
+    };
+  }
+  return {
+    text: `On pace for ${dollars(cp.now ?? 0)} with the deal's guaranteed weeks; the ending needs ${dollars(cp.target)}.`,
+    fix: cp.state === 'behind' ? 'The money plan has no lever left on the air: keep the costs down, and the Classic full.' : null,
+  };
+}
+/** A plan's word on the bids as the Office's draft holds it. */
+const planDraft = (dec: BidsDecision): Partial<BidsDraft> => dec.counter ? { counter: dec.counter, accept: undefined } : dec.accept ? { accept: dec.accept, counter: undefined } : dec.market !== undefined ? { market: dec.market } : {};
+/** What a plan's word says, in a line. */
+function planDecisionText(dec: BidsDecision | null): string | null {
+  if (!dec) return null;
+  if (dec.counter) return `Counter ${offerName(dec.counter.offer)} for ${termName(dec.counter.offer, dec.counter.term)} this week.`;
+  if (dec.accept) return dec.accept === 'local' ? 'Stay with Channel 6.' : `Take ${offerName(dec.accept)}'s offer this week.`;
+  if (dec.market !== undefined) return `Book ${game!.world.market?.name ?? 'the new market'}'s Saturday for ${nightLabel(dec.market, 'Sat')}: this is the last call.`;
+  return null;
+}
+/** The Office's plans at the letters (D201): Easy recommends one, with why; Normal lists them. */
+function bidsPlans(put: (patch: Partial<BidsDraft>) => void): HTMLElement | null {
+  const a = officeAdvice();
+  if (!a) return null;
+  const easy = level() === 'easy', rec = a.adv.recommended;
+  const order = easy ? [rec, ...BIDS_PLANS.filter((x) => x !== rec)] : [...BIDS_PLANS];
+  return h('div', { class: 'bid-plans', id: 'bids-plans' },
+    h('h4', {}, 'The Office\'s plans'),
+    easy ? h('p', { class: 'note', id: 'bids-recommend' }, h('b', {}, `The Office recommends: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv))
+      : h('p', { class: 'note', id: 'bids-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
+    order.map((id) => {
+      const p = a.adv.plans[id], ck = planCheckText(p, a.fig), dec = planDecisionText(p.decision);
+      return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `bids-plan-${id}` },
+        h('b', {}, PLAN_NAMES[id]), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null,
+        h('ul', { class: 'plain' },
+          h('li', {}, h('span', { class: 'label' }, 'Deal '), `${Cap(offerName(p.offer))}${p.counter ? `, countered for ${termName(p.counter.offer, p.counter.term)}` : ''}`),
+          h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
+          h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
+          ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
+        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: easy && id === rec ? 'primary' : '', id: `bids-plan-${id}-use`, onclick: () => put(planDraft(p.decision!)) }, 'Answer as this plan does')) : null);
+    }));
+}
+
 /** The bids' lines at the Office (D197): the letters until answered, the new market's Saturday, the Classic's gate. */
 function bidsPriorities(): Priority[] {
   const g = game!, b = g.world.bids, now = g.world.week + 1, out: Priority[] = [], mk = g.world.market;
@@ -11547,6 +11666,14 @@ function bidsPriorities(): Priority[] {
     ? `The Saturday in ${mk.name} is this week. Its house is only who its viewers know: put the best known there on top.`
     : `The Saturday in ${mk.name} is this week, and nobody there knows the faces yet: it draws the hall's floor whoever is on top.` });
   if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: `Every ending needs the Classic to gross ${dollars(classicFloorGate(g.scenario))} this Saturday.` });
+  // Easy (D201): the plan followed, its checkpoint, and its fix or switch when it slips.
+  const f = followedPlan();
+  if (f && now <= TV_BIDS.endWeek - 1) {
+    const ck = planCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
+    const lead = sw ? planWhyText(f.a.adv) : `The Office's plan: ${PLAN_NAMES[f.p.id]}.`;
+    out.push({ tier: sw || slip ? 1 : 2, kind: 'bids-plan', icon: 'tv', ...(sw || slip ? { short: `${PLAN_NAMES[f.p.id]} · ${sw ? 'switch plans' : 'behind'}` } : {}),
+      text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' ') });
+  }
   return out;
 }
 

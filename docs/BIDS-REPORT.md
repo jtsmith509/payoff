@@ -35,6 +35,58 @@ Kept from step 1: the slots' teaching (the hour 1, the late half-hour 0.6, the e
 
 **Following the page's money figures (backlog 67):** a `forecast` policy takes, in the letters' week, the offer with the most deal money as the Office states it: a week's net (fee less production) for each week through the Classic, plus the guaranteed weeks after it at that net, Channel 6's own deal against both. The terms are the same on every seed, so it takes the network's half-hour on all 40, books the new market's Saturday (the letter says the half-hour reaches it), and leaves the broadcasts to the booker: it plays exactly as `late-market` and wins **40%**, against 68% for either counter. The Office's money line is a true forecast of the deal's money, but the deal's money is not what decides the endings: what the player shows on the air and the counter do. That is what Easy's advice would need to say, and it is a question for Easy's second benchmark (backlog 67).
 
+## Easy's advice (D201, engine 0.56.0)
+
+Easy's second benchmark asks whether the Office's advice, read from the page's own figures, plays the scenario well. `bidsAdvice` (packages/engine/src/ai/bids-advice.ts) reads `bidsFiguresOf`: the offers, the deal on the air and its recognition by town, the roster's Star Power and the office's read of each wrestler's Look and Storytelling, the booker's likely Classic headliners, the new market's price and weeks, the money so far. Nothing else. It gives three plans, one per ending:
+
+- **Money:** counter the network for the term worth most (26 guaranteed weeks), take the network, leave the air to the booker, and book the new market only with 15% to spare over its bar at the last call.
+- **A face:** counter the challenger for the fourth station, take the hour, and air one wrestler (the bottom third by Star Power with the best Look; whoever is nearer the ending once on the air) in a bout below the main event and the interview each week, never a decisive result between the Classic's likely headliners or two of its top-third stars.
+- **The new market:** counter the network for the earlier slot, take it, air the main event with the card's biggest star talking, and book the new market's Saturday at the last call if its estimate clears the bar.
+
+Each plan has a weekly checkpoint (the counter's record before the answer; then the face at 0.3 by week 46 and the bar by the last loop week, the market's estimate at 1,100 by week 46 and the bar by the last call, the money on pace from week 46), with a warning and a fix when it is behind. When the followed plan's checkpoint can no longer be met, the advice switches to an open plan on the same deal. In the letters' week it recommends the face when the hour, with the counter still pending, reaches the face's three towns strongly (0.75 or more); otherwise the market. After the answer, an agreed station keeps the face, a refused one turns to the market. In every plan the counter's week airs **the record**: the biggest stars' bout that settles no likely headliner, the main event included, with the card's best talker, since the counter is answered on that week's Channel 6 audience alone.
+
+`sim bids` follows it four ways: `advice` (the recommendation, switching when told), and `advice-money`, `advice-face`, `advice-market` (one plan throughout).
+
+### The pass bar and the seeds
+
+The bar was set before the work: on held-out seeds, (1) `advice` within 5 points of the best fixed policy and at least 60%; (2) on the seeds `forecast` loses, `advice` wins at least half; (3) each plan's policy meets its own ending more often than any fixed policy aimed elsewhere (the hour's policies aim at a face, the half-hour's stars and new market at the market, staying put and the forecast at money). A miss is reported by plan and fixed in the advice, not the bars.
+
+The advice was tuned on seeds 1–40 and judged on 41–100. **Seeds 41–100 were looked at three times** while the face plan was fixed (it gave the Classic away by airing its main event, then a decisive bout between two of its stars): `advice` won 72%, 70%, then 73.3%, and bar 2 missed by one seed (14 of 29 against 14.5) while the face plan trailed `hour-giveaway` at the face (63.3% against 66.7%). Tuning against them again would fit the advice to those seeds, so the designer retired them and the fix was made on 1–40 alone and judged **once on fresh seeds 101–160**.
+
+The fix: every face miss on 1–40 followed a refused counter, and the counter is answered on one broadcast, the letters' week's, which the advice had left to the booker. Airing the record there raised the counter's agreement on 1–40 from 21 to 23 of 40 and `advice` from 85% to 95%. Choosing the face's wrestler by Storytelling or by Look and Storytelling, and letting him headline a main event that settles nothing, moved nothing beyond one seed and was not kept.
+
+### The judgment: seeds 101–160
+
+| Policy | Runs | First recommended (money · face · market) | Finished on (money · face · market) | Counter agreed | Weeks warned (mean) | Money | Face | Market | ≥ floor | Won |
+|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| advice | 60 | 0% · 100% · 0% | 15% · 50% · 35% | 50% | 2.1 | 43% | 42% | 22% | 87% | 77% |
+| advice-money | 60 | 0% · 100% · 0% | 100% · 0% · 0% | 50% | 4.6 | 68% | 0% | 3% | 98% | 72% |
+| advice-face | 60 | 0% · 100% · 0% | 0% · 100% · 0% | 50% | 2.5 | 40% | 72% | 0% | 90% | 77% |
+| advice-market | 60 | 0% · 100% · 0% | 0% · 0% · 100% | 50% | 2.0 | 52% | 0% | 45% | 93% | 78% |
+
+1. **`advice` 76.7% against the best fixed policy, `late-stars`, at 80.0%:** met (within 5 points).
+2. **On the 29 seeds `forecast` loses, `advice` wins 18:** met (14.5 needed).
+3. **Each plan at its own ending:**
+
+| Plan | Its policy | Best fixed aimed elsewhere | Best fixed aimed at it | Met |
+|---|---:|---|---|---|
+| money | 68.3% | late-stars 55.0% | late 56.7% | yes |
+| face | 71.7% | local 0.0% | hour-giveaway 63.3% | yes |
+| market | 45.0% | forecast 11.7% | late-stars 50.0% | yes |
+
+**What fell short.** Bar 3 is met as written, but **the market plan meets the new market's bar less often (45.0%) than the two fixed policies aimed at it**, `late-stars` (50.0%) and `late-slot` (48.3%): it books the Saturday only when its estimate clears the bar at the last call, and that estimate is cautious. `advice` itself, 3.3 points under `late-stars`, is the second shortfall. The record broadcast's gain is not uniform: on 101–160 the advice's counter was agreed on 30 of 60 seeds against 21 for the booker's pick; on the retired 41–100, 25 against 28.
+
+**Tuning seeds 1–40** (the same code):
+
+| Policy | Runs | First recommended (money · face · market) | Finished on (money · face · market) | Counter agreed | Weeks warned (mean) | Money | Face | Market | ≥ floor | Won |
+|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|
+| advice | 40 | 0% · 100% · 0% | 10% · 58% · 33% | 58% | 1.9 | 50% | 58% | 30% | 95% | 95% |
+| advice-money | 40 | 0% · 100% · 0% | 100% · 0% · 0% | 58% | 4.4 | 70% | 0% | 5% | 90% | 73% |
+| advice-face | 40 | 0% · 100% · 0% | 0% · 100% · 0% | 58% | 2.3 | 43% | 80% | 0% | 90% | 88% |
+| advice-market | 40 | 0% · 100% · 0% | 0% · 0% · 100% | 58% | 1.9 | 55% | 0% | 58% | 93% | 80% |
+
+**The retired seeds 41–100** (the same code, for the record, not tuned on): `advice` 80.0% against `hour-station` 75.0%; bar 2, 17 of 29; the plans at their endings: money 61.7% (`late-stars` 53.3%), the face 63.3% (`hour-giveaway` 66.7%, aimed at it; `local` 0.0% elsewhere), the market 55.0% (`late-slot` 53.3%).
+
 ## Under the page's New Game rules (engine 0.55.0, the 0.54.0 review)
 
 The run below this section used the move rules alone, and its Classic sweep moved the road's price. Under the admission rules (D199) the Classic charges Saturday's own price, so that sweep priced a night the Classic doesn't charge and moved every loop night's gate with it. `sim bids` now starts as the page's New Game does, with the move, hall and admission rules (each can be switched off with `--moves off`, `--halls off` or `--admission off`), and prints that profile as its report's first line. Its Classic sweep moves Saturday's own price and leaves the road's as the office set it (a test checks the loop nights' prices are unchanged).

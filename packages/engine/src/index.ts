@@ -79,6 +79,7 @@ export * from './play/session';
 export * from './play/scenario';
 export * from './sim/errors';
 export * from './ai/advice';
+export * from './ai/bids-advice';
 export * from './ai/assist';
 export * from './ai/forecast';
 export * from './ai/price-forecast';
