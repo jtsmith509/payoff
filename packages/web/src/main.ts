@@ -6762,7 +6762,10 @@ function satChosen(): SaturdaysPlanId | null {
 }
 function bidsChosen(): BidsPlanId | null {
   const g = game!, pick = g.planPick;
-  return pick?.week === g.world.week + 1 && isBidsPlan(pick.plan) ? pick.plan : g.bidsAdvice?.plan ?? null;
+  if (pick?.week === g.world.week + 1 && isBidsPlan(pick.plan)) return pick.plan;
+  // Before a deal is taken, each week's answer is chosen afresh: the advice recommends by the hour's reach, as the
+  // harness's does, whatever was chosen last week (a refused counter changes it). Once a deal is taken, the plan stands.
+  return g.world.bids?.chosen ? g.bidsAdvice?.plan ?? null : null;
 }
 /** The owner picks one of the Office's plans at this week's Office: it is the plan followed from this week on. */
 function pickPlan(plan: SaturdaysPlanId | BidsPlanId): void {
