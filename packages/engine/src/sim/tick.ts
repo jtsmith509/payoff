@@ -839,7 +839,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   });
   // Roster shortage (§9, O4): when the available wrestlers can't make MIN_CARD_MATCHES bouts, a smaller card is legal
   // and logged [override O74]. Bouts are made within a division (D144): Σ ⌊n ÷ 2⌋, which for one division is n < 2 × MIN.
-  const shortage = legalPairCount(activeRoster.map((id) => divisionOf(characters[id]))) < c.MIN_CARD_MATCHES;
+  // Counted per card: on a Saturday week a visiting star with terms can't work the loop (the Saturday only, D192).
+  const canWork = (id: string, kind: 'loop' | 'big'): boolean => !(kind === 'loop' && cal.isBigShowWeek && w(id).attraction?.deal);
+  const shortOf = (kind: 'loop' | 'big') => legalPairCount(activeRoster.filter((id) => canWork(id, kind)).map((id) => divisionOf(characters[id]))) < c.MIN_CARD_MATCHES;
+  const shortage = { loop: shortOf('loop'), big: shortOf('big') };
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
@@ -1910,7 +1913,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: boolean, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -1930,7 +1933,7 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     if (crossed.length) throw cardRejected(`tick: illegal card ${card.id}: ${crossed.join('; ')}`);
     const titled = titleProblems(card, title, eligible, cal.week);
     if (titled.length) throw cardRejected(`tick: ${titled.join('; ')}`);
-    if (check.emergency && !shortage) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
+    if (check.emergency && !(card === loop ? shortage.loop : shortage.big)) throw cardRejected(`tick: card ${card.id} is below the minimum at booking (${card.matches.length} < ${c.MIN_CARD_MATCHES})`);
     // The show's running time (D116) [override O105].
     const used = cardMinutes(card, c), limit = showMinutes(card.kind, c);
     if (used > limit) throw cardRejected(`tick: card ${card.id} runs ${used} minutes (matches and promos); the show has ${limit}`);

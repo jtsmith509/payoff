@@ -106,6 +106,16 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(figures(27, { datesNet: [1, 1] }, { ...met(1.8), lossAsked: true })).plans.star.ask).toBeNull();
   });
 
+  it('the star plan moves his second date to Millbrook before the meeting, and plays it at the office\'s price there', () => {
+    expect(saturdaysAdvice(figures(24)).plans.star.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }] });
+    expect(saturdaysAdvice(figures(25)).plans.star.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }] });
+    const hedged = { saturdays: [{ week: 25, townIndex: 0 }, { week: 26, townIndex: MB }, { week: 27, townIndex: 0 }, { week: END, townIndex: 0 }] };
+    expect(saturdaysAdvice(figures(25, hedged)).plans.star.ask).toBeNull();
+    const at26 = saturdaysAdvice(figures(26, { datesNet: [1], ...hedged }, met(1.8)));
+    expect(at26.plans.star).toMatchObject({ ask: null, price: null });
+    expect(saturdaysAdvice(figures(26, { datesNet: [1], ...hedged }, met(1.4)), 'star').plans.town).toMatchObject({ ask: { id: 'V', towns: [{ week: END, townIndex: MB }] }, checkpoint: { state: 'on' } });
+  });
+
   it('Millbrook: his second date and the Saturday after while the second can move, else the third', () => {
     expect(saturdaysAdvice(figures(25)).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
     expect(saturdaysAdvice(figures(26, { datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });

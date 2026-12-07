@@ -115,7 +115,8 @@ function editCards(answers: WeekAnswers, world: World, wk: number, x: Ctx, lossA
     const ms = bookTop(cards.big.matches, bout.a, opp, bout.winner, bout.finish);
     return { ...answers, cards: { ...cards, big: withMatches(cards.big, cleanTitles(ms, x.holder(), x.v)) } };
   }
-  if (!cards?.big || (x.policy !== 'local' && x.policy !== 'local-loss')) return answers;
+  // A prospect who has left (unbooked too long, or for more money) is no one to make: the booker's card stands.
+  if (!cards?.big || (x.policy !== 'local' && x.policy !== 'local-loss') || !world.promotion?.roster.includes(x.pro)) return answers;
   const dates = THREE_SATURDAYS.dates;
   let ms: MatchBooking[];
   if (dates.includes(wk)) {
@@ -131,14 +132,14 @@ function editCards(answers: WeekAnswers, world: World, wk: number, x: Ctx, lossA
 }
 
 /** The owner's word for the week: the dates' towns at the takeover, the loss at the last date. */
-function visitorAsk(wk: number, x: Ctx): VisitorAsk | null {
+function visitorAsk(world: World, wk: number, x: Ctx): VisitorAsk | null {
   const t = /^town(\d)$/.exec(x.policy);
   if (t && wk === THREE_SATURDAYS.startWeek) {
     const k = Number(t[1]), final = { week: THREE_SATURDAYS.endWeek, townIndex: THREE_SATURDAYS.townIndex };
     return { id: x.v, towns: k ? [{ week: THREE_SATURDAYS.dates[k - 1]!, townIndex: THREE_SATURDAYS.townIndex }, final] : [final] };
   }
   if (x.policy === 'cash-counter' && wk === THREE_SATURDAYS.startWeek) return { id: x.v, counter: true };
-  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1)) return { id: x.v, loss: { local: x.pro } };
+  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1) && world.promotion?.roster.includes(x.pro)) return { id: x.v, loss: { local: x.pro } };
   return null;
 }
 
@@ -168,7 +169,7 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
         next = { ...next, owner: { ...next.owner, ...(adv.p.ask ? { visitor: adv.p.ask } : {}), ...priced } };
       }
     } else if (step.decision.kind === 'owner' && next.owner) {
-      const ask = visitorAsk(wk, x);
+      const ask = visitorAsk(world, wk, x);
       // Cashing in raises the price on his dates only; the Saturday after he leaves goes back to the takeover's.
       const price = !x.price ? null : THREE_SATURDAYS.dates.includes(wk) ? x.price : wk === THREE_SATURDAYS.endWeek ? x.price0 : null;
       // Under the admission rules (D199) it's Saturday's own price, and the road keeps its own.

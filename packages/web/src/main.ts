@@ -6758,7 +6758,7 @@ function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
   }
   if (w.kind === 'switch') return w.reason === 'manager'
     ? `${v}'s manager won't put ${pro} over. His dates are on the money's pace, so the Office plays the rest for the money.`
-    : `${v}'s manager won't put ${pro} over, and his dates are behind the money's pace. ${satPlanName('town')} can still be made: his last date and the Saturday after there.`;
+    : `${v}'s manager won't put ${pro} over, and his dates are behind the money's pace. ${satPlanName('town')} can still be made: ${fig.dates.some((wk) => fig.saturdays.find((x) => x.week === wk)?.townIndex === fig.townIndex) ? 'one of his dates is there already, and the Saturday after goes there too' : 'his last date and the Saturday after there'}.`;
   return 'The Office keeps to the plan it started.';
 }
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */

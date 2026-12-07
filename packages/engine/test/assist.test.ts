@@ -267,3 +267,16 @@ describe('the booker\'s help with building a card (D122, I120)', () => {
     expect(st.kind === 'invalid' ? st.message : 'ok').toBe('ok');
   });
 });
+
+describe('card sizes on a Saturday week with a visiting star (D192)', () => {
+  // Seven locals and the visitor: four pairs on the Saturday, three on the loop, which he doesn't work.
+  const roster = [...Array.from({ length: 7 }, (_, k) => ({ id: `L${k}` })), { id: 'V', attraction: { terms: true } }];
+  const card = (kind: 'loop' | 'big', isBigShowWeek: boolean): AssistCard => ({ view: { roster, calendar: { isBigShowWeek } } as unknown as BookerView, kind });
+  it('counts the loop short without him, so a smaller loop is legal; the Saturday keeps its four', () => {
+    expect(cardSizes(card('loop', true), C)).toEqual([1, 2, 3]);
+    expect(cardSizes(card('big', true), C)[0]).toBe(C.MIN_CARD_MATCHES);
+  });
+  it('counts him on a week without a Saturday', () => {
+    expect(cardSizes(card('loop', false), C)[0]).toBe(C.MIN_CARD_MATCHES);
+  });
+});

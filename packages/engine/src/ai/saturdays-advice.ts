@@ -9,8 +9,10 @@
  *
  * - **Money**: his three dates at the cash-in price in Harbor City, no counteroffer, the booker's cards.
  * - **A local star**: the prospect against him on every date (he wins dirty, then the prospect by disqualification), the
- *   loss asked for at his last date, and the prospect over the best man left on the Saturday after, clean. His dates at
- *   the money plan's price whenever the forecast still clears the manager's house on the first meeting (the designer).
+ *   loss asked for at his last date, and the prospect over the best man left on the Saturday after, clean. His later
+ *   dates at the money plan's price, the first only when the forecast house there clears the manager's. His second date
+ *   goes to Millbrook before they meet (the hedge), at the office's price there: a date can only move before its week,
+ *   so a refused loss then leaves Millbrook one move away, the Saturday after.
  * - **Millbrook**: one of his later dates and the Saturday after in Millbrook, at the office's price (it prices each
  *   town on its own Saturdays): the second date while it can still move, else the third.
  *
@@ -33,7 +35,7 @@ import { saturdayForecast } from './saturday-forecast';
 export type SaturdaysPlanId = 'money' | 'star' | 'town';
 export const SATURDAYS_PLANS: readonly SaturdaysPlanId[] = ['money', 'star', 'town'];
 
-/** The advice's thresholds, tuned on `sim saturdays` seeds 1–40 and judged once on 201–300 (D202, docs/SATURDAYS-REPORT.md). */
+/** The advice's thresholds, tuned on `sim saturdays` seeds 1–40 under the New Game rules (D202, docs/SATURDAYS-REPORT.md). */
 export const SATURDAYS_ADVICE = {
   /** The money plan's price on his dates (cents): `sim saturdays`' best cash-in price. */
   cashPrice: 350,
@@ -205,12 +207,18 @@ function plan(f: SaturdaysFigures, id: SaturdaysPlanId, lossAgreed: boolean): Sa
     const pro = f.prospect;
     const ck = managerCheck(f, f.week <= f.dates[0]! ? (starPrice(f) !== null ? f.cashHouse : null) : null);
     const k = f.dates.indexOf(f.week), last = f.dates.at(-1)!;
-    const ask: VisitorAsk | null = pro && f.week === last && !a.lossAsked && (a.met ?? []).some((m) => m.id === pro) ? { id: v, loss: { local: pro } } : null;
+    // The hedge: his second date in Millbrook while it can still move, so a refused loss leaves Millbrook one move away
+    // (the Saturday after), not two.
+    const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
+    const hedge = f.dates[1] !== undefined && f.week < f.dates[1] && !there(f.dates[1]) ? f.dates[1] : null;
+    const ask: VisitorAsk | null = !pro ? null
+      : f.week === last && !a.lossAsked && (a.met ?? []).some((m) => m.id === pro) ? { id: v, loss: { local: pro } }
+      : hedge !== null ? { id: v, towns: [{ week: hedge, townIndex: f.townIndex }] } : null;
     const bout: SaturdaysBout | null = !pro ? null
       : k === 0 ? { a: pro, b: v, winner: v, finish: 'dirty' }
       : k > 0 ? { a: pro, b: v, winner: pro, finish: k === f.dates.length - 1 && lossAgreed ? 'clean' : 'dq' }
       : f.week === f.endWeek ? { a: pro, b: null, winner: pro, finish: 'clean' } : null;
-    return { id, price: onDate ? starPrice(f) : back(f), ask, bout, checkpoint: ck, open: !!pro && ck.state !== 'lost' };
+    return { id, price: onDate ? (there(f.week) ? null : starPrice(f)) : back(f), ask, bout, checkpoint: ck, open: !!pro && ck.state !== 'lost' };
   }
   const moves = townMoves(f);
   const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
