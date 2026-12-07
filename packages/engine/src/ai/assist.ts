@@ -259,8 +259,13 @@ export interface Completion {
   readonly fixes: readonly CardFix[];
 }
 
-/** How many bouts this card's roster can make: its legal pairs (D144), Σ ⌊n ÷ 2⌋ by division. */
-export const cardCapacity = (card: AssistCard): number => legalPairCount(card.view.roster.map((r) => r.division));
+/**
+ * How many bouts this card's roster can make: its legal pairs (D144), Σ ⌊n ÷ 2⌋ by division, of those who can work it
+ * (on a Saturday week a visiting star with terms works the Saturday only, not the loop, D192).
+ */
+export const cardCapacity = (card: AssistCard): number => legalPairCount(card.view.roster
+  .filter((r) => !(card.kind === 'loop' && card.view.calendar.isBigShowWeek && r.attraction?.terms))
+  .map((r) => r.division));
 
 /**
  * Card sizes the builder may use (I121): from MIN_CARD_MATCHES (one in a roster shortage) to what the roster can fill,

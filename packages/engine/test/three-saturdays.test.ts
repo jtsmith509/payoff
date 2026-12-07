@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
-  DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, THREE_SATURDAYS, VISIT_BUZZ, judgeThreeSaturdays, startThreeSaturdays, tick, visitorDates,
+  DEFAULT_HOOKS, ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, VISIT_BUZZ, judgeThreeSaturdays, startThreeSaturdays, tick, visitorDates,
   type SimEvent, type SimHooks, type VisitorAsk, type World,
 } from '../src';
 
@@ -77,5 +77,14 @@ describe('Three Saturdays (D192)', () => {
     const at = (hooks?: SimHooks) => playOut(world, 27, hooks).world.towns[1]!.buzz;
     const moved = at(asking({ 23: { id: v, towns: [{ week: 27, townIndex: 1 }] } }));
     expect(moved - at()).toBeGreaterThan(VISIT_BUZZ * 0.5);
+  });
+});
+
+describe('a Saturday week short a pair without him (sim saturdays seed 421)', () => {
+  it('lets the loop run three bouts when only the visiting star would make the fourth: he works the Saturday only', () => {
+    const rules = { economy: { version: 1 as const }, style: HARBOR_STYLE, premises: true as const, townMemory: true as const, styleFit: true as const, settledMemory: true as const, moves: true as const, halls: true as const, admission: true as const };
+    const { world } = startThreeSaturdays(id(421), C, rules);
+    const { events } = playOut(world, THREE_SATURDAYS.dates[2]!);
+    expect(events.some((e) => e.type === 'roster_shortage' && e.payload.cardId === `C${THREE_SATURDAYS.dates[2]}-L`)).toBe(true);
   });
 });

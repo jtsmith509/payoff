@@ -20,15 +20,19 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { constantsHash, type Constants } from '@payoff/constants';
 import {
-  ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, barsOf, cents, judgeThreeSaturdays, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
-  type Card, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
+  ENGINE_VERSION, HARBOR_STYLE, RULESET_VERSION, THREE_SATURDAYS, barsOf, cents, judgeThreeSaturdays, saturdaysAdvice, saturdaysFiguresOf, startThreeSaturdays, stepWeek, takeProposal, visitorDates,
+  type Card, type SaturdaysPlanId, type MatchBooking, type ScenarioState, type SimEvent, type VisitorAsk, type WeekAnswers, type World,
 } from '@payoff/engine';
 import { bookTop } from './belt-harness';
 import { pageRules, pageWorld } from './rules';
 import { CsvWriter, ensureDir } from './outputs';
 
-export type SaturdaysPolicy = 'none' | 'office' | 'cash' | 'cash-counter' | 'local' | 'local-loss' | 'town0' | 'town1' | 'town2' | 'town3';
-export const SATURDAYS_POLICIES: readonly SaturdaysPolicy[] = ['none', 'office', 'cash', 'cash-counter', 'local', 'local-loss', 'town0', 'town1', 'town2', 'town3'];
+export type SaturdaysPolicy = 'none' | 'office' | 'cash' | 'cash-counter' | 'local' | 'local-loss' | 'town0' | 'town1' | 'town2' | 'town3' | 'advice' | 'advice-money' | 'advice-star' | 'advice-town';
+export const SATURDAYS_POLICIES: readonly SaturdaysPolicy[] = ['none', 'office', 'cash', 'cash-counter', 'local', 'local-loss', 'town0', 'town1', 'town2', 'town3', 'advice', 'advice-money', 'advice-star', 'advice-town'];
+/** The fixed policies the advice is judged against (D202), and the ending each aims at. */
+export const FIXED_AIM: Readonly<Partial<Record<SaturdaysPolicy, SaturdaysPlanId>>> = { cash: 'money', 'cash-counter': 'money', local: 'star', 'local-loss': 'star', town1: 'town', town2: 'town', town3: 'town' };
+const ADVICE_PLAN: Readonly<Partial<Record<SaturdaysPolicy, SaturdaysPlanId>>> = { 'advice-money': 'money', 'advice-star': 'star', 'advice-town': 'town' };
+const isAdvice = (p: SaturdaysPolicy) => p === 'advice' || p in ADVICE_PLAN;
 /** The cash-in prices for his Saturdays, in cents. */
 export const CASH_PRICES: readonly number[] = [250, 300, 350, 400];
 const priced = (p: SaturdaysPolicy) => p === 'cash' || p === 'cash-counter';
@@ -58,9 +62,18 @@ export interface SaturdaysRun {
   refusals: number; fallbacks: number;
   /** The shipped verdict: each ending met, and won. */
   money: boolean; star: boolean; town: boolean; won: boolean;
+  /** The advice policies (D202): the plan recommended at the takeover, the plan followed at the end, the weeks its checkpoint was behind. */
+  first: string; finish: string; warned: number;
+  /** The advice policies: the office's forecast house for his first date at the cash-in price, and the booker's stars for the first meeting, read that week. */
+  cashForecast: number; starsForecast: number;
 }
 
-interface Ctx { c: Constants; policy: SaturdaysPolicy; price: number; price0: number; v: string; pro: string; tally: { fallbacks: number }; holder: () => string | null }
+interface Ctx {
+  c: Constants; policy: SaturdaysPolicy; price: number; price0: number; v: string; pro: string; tally: { fallbacks: number }; holder: () => string | null;
+  scenario: ScenarioState;
+  /** The advice policies: the plan followed, the first recommended, the weeks behind. */
+  follow: { plan: SaturdaysPlanId | null; first: SaturdaysPlanId | null; warned: number; cash: number; stars: number };
+}
 
 /** Titles only where they still hold: the champion in it and the visitor out of it. */
 function cleanTitles(matches: readonly MatchBooking[], holder: string | null, v: string): MatchBooking[] {
@@ -83,9 +96,27 @@ function finalOpponent(world: World, matches: readonly MatchBooking[], pro: stri
   return on.sort((a, b) => (world.wrestlers[b]?.starPower ?? 0) - (world.wrestlers[a]?.starPower ?? 0) || (a < b ? -1 : 1))[0] ?? null;
 }
 
+/** The advice for the week (D202), its plan followed: the advice's recommendation, or a fixed plan's. */
+function adviceFor(world: World, x: Ctx, lossAgreed: boolean) {
+  const f = saturdaysFiguresOf(world, x.c, x.scenario);
+  if (!f) return null;
+  const a = saturdaysAdvice(f, x.follow.plan, lossAgreed);
+  const id = ADVICE_PLAN[x.policy] ?? a.recommended;
+  return { a, p: a.plans[id] };
+}
+
 function editCards(answers: WeekAnswers, world: World, wk: number, x: Ctx, lossAgreed: boolean): WeekAnswers {
   const cards = answers.cards;
-  if (!cards?.big || (x.policy !== 'local' && x.policy !== 'local-loss')) return answers;
+  if (cards?.big && isAdvice(x.policy)) {
+    const bout = adviceFor(world, x, lossAgreed)?.p.bout;
+    if (!bout) return answers;
+    const opp = bout.b ?? finalOpponent(world, cards.big.matches, bout.a);
+    if (!opp) return answers;
+    const ms = bookTop(cards.big.matches, bout.a, opp, bout.winner, bout.finish);
+    return { ...answers, cards: { ...cards, big: withMatches(cards.big, cleanTitles(ms, x.holder(), x.v)) } };
+  }
+  // A prospect who has left (unbooked too long, or for more money) is no one to make: the booker's card stands.
+  if (!cards?.big || (x.policy !== 'local' && x.policy !== 'local-loss') || !world.promotion?.roster.includes(x.pro)) return answers;
   const dates = THREE_SATURDAYS.dates;
   let ms: MatchBooking[];
   if (dates.includes(wk)) {
@@ -101,14 +132,14 @@ function editCards(answers: WeekAnswers, world: World, wk: number, x: Ctx, lossA
 }
 
 /** The owner's word for the week: the dates' towns at the takeover, the loss at the last date. */
-function visitorAsk(wk: number, x: Ctx): VisitorAsk | null {
+function visitorAsk(world: World, wk: number, x: Ctx): VisitorAsk | null {
   const t = /^town(\d)$/.exec(x.policy);
   if (t && wk === THREE_SATURDAYS.startWeek) {
     const k = Number(t[1]), final = { week: THREE_SATURDAYS.endWeek, townIndex: THREE_SATURDAYS.townIndex };
     return { id: x.v, towns: k ? [{ week: THREE_SATURDAYS.dates[k - 1]!, townIndex: THREE_SATURDAYS.townIndex }, final] : [final] };
   }
   if (x.policy === 'cash-counter' && wk === THREE_SATURDAYS.startWeek) return { id: x.v, counter: true };
-  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1)) return { id: x.v, loss: { local: x.pro } };
+  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1) && world.promotion?.roster.includes(x.pro)) return { id: x.v, loss: { local: x.pro } };
   return null;
 }
 
@@ -126,8 +157,19 @@ function playWeek(world: World, x: Ctx): { world: World; events: readonly SimEve
     }
     if (step.kind !== 'decision') throw new Error(`week ${wk}: ${step.message}`);
     let next = takeProposal(answers, step.decision);
-    if (step.decision.kind === 'owner' && next.owner) {
-      const ask = visitorAsk(wk, x);
+    if (step.decision.kind === 'owner' && next.owner && isAdvice(x.policy)) {
+      const adv = adviceFor(world, x, false);
+      if (adv) {
+        const plan = ADVICE_PLAN[x.policy] ?? adv.a.recommended;
+        x.follow.plan = plan; x.follow.first ??= plan;
+        if (wk === THREE_SATURDAYS.dates[0]) { const f = saturdaysFiguresOf(world, x.c, x.scenario); x.follow.cash = f?.cashHouse ?? 0; x.follow.stars = f?.firstStars ?? 0; }
+        if (adv.p.checkpoint?.state === 'behind' || adv.p.checkpoint?.state === 'lost') x.follow.warned++;
+        const price = adv.p.price;
+        const priced = price ? (pageRules().admission ? { saturdayPrice: cents(price) } : { ticketPrice: cents(price) }) : {};
+        next = { ...next, owner: { ...next.owner, ...(adv.p.ask ? { visitor: adv.p.ask } : {}), ...priced } };
+      }
+    } else if (step.decision.kind === 'owner' && next.owner) {
+      const ask = visitorAsk(world, wk, x);
       // Cashing in raises the price on his dates only; the Saturday after he leaves goes back to the takeover's.
       const price = !x.price ? null : THREE_SATURDAYS.dates.includes(wk) ? x.price : wk === THREE_SATURDAYS.endWeek ? x.price0 : null;
       // Under the admission rules (D199) it's Saturday's own price, and the road keeps its own.
@@ -168,7 +210,7 @@ export function runSaturdays(seed: number, c: Constants, policy: SaturdaysPolicy
   const { scenario } = start;
   const v = scenario.visitor!, pro = scenario.prospect!;
   let w = policy === 'none' ? withoutHim(start.world, v) : start.world;
-  const x: Ctx = { c, policy, price, price0: start.world.promotion!.ticketPrice, v, pro, tally: { fallbacks: 0 }, holder: () => w.promotion?.title?.holder ?? null };
+  const x: Ctx = { c, policy, price, price0: scenario.takeoverPrice ?? start.world.promotion!.ticketPrice, v, pro, tally: { fallbacks: 0 }, holder: () => w.promotion?.title?.holder ?? null, scenario, follow: { plan: null, first: null, warned: 0, cash: 0, stars: 0 } };
   let last: readonly SimEvent[] = [], refusals = 0, manager = '';
   const demand = { hc: [] as number[], mb: [] as number[] };
   const mb = start.world.towns[THREE_SATURDAYS.townIndex]!.id;
@@ -207,6 +249,7 @@ export function runSaturdays(seed: number, c: Constants, policy: SaturdaysPolicy
     firstHouse: first?.house ?? 0, firstStars: first?.stars ?? 0,
     manager, refusals, fallbacks: x.tally.fallbacks,
     money: met('money'), star: met('star'), town: met('town'), won: verdict.won,
+    first: x.follow.first ?? '', finish: x.follow.plan ?? '', warned: x.follow.warned, cashForecast: x.follow.cash, starsForecast: x.follow.stars,
   };
 }
 
@@ -263,13 +306,58 @@ export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: read
     const rs = by(p);
     out.push(`| ${p} | ${HOUSE_GRID.map((h) => pct(rs.filter((r) => !r.folded && r.finalTown === 'Millbrook' && r.finalHouse >= h).length, rs.length)).join(' | ')} |`);
   }
+  out.push(...adviceSection(runs));
   return out.join('\n');
+}
+
+/**
+ * Easy's advice against the fixed policies (D202): the advice policies' plans and endings, then the pass bar set before
+ * the work: (1) `advice` 5 points or more over the best fixed policy and 60% or more; (2) on the seeds that policy loses,
+ * a third or more won; (3) each plan's policy meets its ending at least as often as the fixed policy aimed at it (money:
+ * `cash` at $3.50; the star: `local-loss`; Millbrook: the best `town` route).
+ */
+export function adviceSection(runs: readonly SaturdaysRun[]): string[] {
+  const adv = runs.filter((r) => isAdvice(r.policy));
+  if (!adv.length) return [];
+  const out: string[] = ['', '## Easy\'s advice (D202)', ''];
+  const share = (rs: readonly SaturdaysRun[], f: (r: SaturdaysRun) => boolean) => pct(rs.filter(f).length, rs.length);
+  const plans = ['money', 'star', 'town'] as const;
+  out.push('| Policy | Runs | First recommended (money · star · town) | Finished on (money · star · town) | Weeks behind (mean) | Manager | Money | Star | Town | Won |', '|---|---:|---|---|---:|---|---:|---:|---:|---:|');
+  for (const p of ['advice', 'advice-money', 'advice-star', 'advice-town'] as const) {
+    const rs = runs.filter((r) => r.policy === p);
+    if (!rs.length) continue;
+    const answers = [...new Set(rs.map((r) => r.manager).filter(Boolean))].map((a) => `${a} ${rs.filter((r) => r.manager === a).length}`).join(', ') || '—';
+    out.push(`| ${p} | ${rs.length} | ${plans.map((k) => share(rs, (r) => r.first === k)).join(' · ')} | ${plans.map((k) => share(rs, (r) => r.finish === k)).join(' · ')} | ${(rs.reduce((a, r) => a + r.warned, 0) / rs.length).toFixed(1)} | ${answers} | ${share(rs, (r) => r.money)} | ${share(rs, (r) => r.star)} | ${share(rs, (r) => r.town)} | ${share(rs, (r) => r.won)} |`);
+  }
+  const fixed = GROUPS.filter((g) => !isAdvice(g.policy) && g.policy !== 'none');
+  const of = (g: { policy: SaturdaysPolicy; price: number }) => runs.filter((r) => r.policy === g.policy && r.price === g.price);
+  const rate = (rs: readonly SaturdaysRun[], f: (r: SaturdaysRun) => boolean) => (rs.length ? rs.filter(f).length / rs.length : 0);
+  const best = fixed.map((g) => ({ g, won: rate(of(g), (r) => r.won) })).sort((a, b) => b.won - a.won)[0];
+  const a = runs.filter((r) => r.policy === 'advice');
+  if (!best || !a.length) return out;
+  const p1 = (x: number) => `${(100 * x).toFixed(1)}%`;
+  const aw = rate(a, (r) => r.won);
+  const lost = new Set(of(best.g).filter((r) => !r.won).map((r) => r.seed));
+  const wonThere = a.filter((r) => lost.has(r.seed) && r.won).length;
+  out.push('', '**The pass bar** (set before the work):', '');
+  out.push(`1. \`advice\` ${p1(aw)} against the best fixed policy, \`${label(best.g)}\`, at ${p1(best.won)}: ${aw >= best.won + 0.05 && aw >= 0.6 ? 'met' : 'missed'} (5 points over it and 60% needed).`);
+  out.push(`2. On the ${lost.size} seeds \`${label(best.g)}\` loses, \`advice\` wins ${wonThere}: ${wonThere >= lost.size / 3 ? 'met' : 'missed'} (${(lost.size / 3).toFixed(1)} needed).`);
+  const ref: Record<(typeof plans)[number], { policy: SaturdaysPolicy; price: number }[]> = {
+    money: [{ policy: 'cash', price: 350 }], star: [{ policy: 'local-loss', price: 0 }], town: [{ policy: 'town1', price: 0 }, { policy: 'town2', price: 0 }, { policy: 'town3', price: 0 }],
+  };
+  out.push('3. Each plan at its own ending:', '', '| Plan | Its policy | The fixed policy aimed at it | Met |', '|---|---:|---|---|');
+  for (const k of plans) {
+    const mine = rate(runs.filter((r) => r.policy === `advice-${k}`), (r) => r[k]);
+    const theirs = ref[k].map((g) => ({ g, v: rate(of(g), (r) => r[k]) })).sort((x, y) => y.v - x.v)[0]!;
+    out.push(`| ${k} | ${p1(mine)} | ${label(theirs.g)} ${p1(theirs.v)} | ${mine >= theirs.v ? 'yes' : 'no'} |`);
+  }
+  return out;
 }
 
 export function runSaturdaysHarness(seeds: readonly number[], c: Constants, outDir: string): { runs: SaturdaysRun[]; report: string } {
   ensureDir(outDir);
   const runs: SaturdaysRun[] = [];
-  const cols: (keyof SaturdaysRun)[] = ['seed', 'policy', 'price', 'folded', 'net', 'fee', 'without', 'margin', 'baseline', 'dates', 'demandHC', 'demandMB', 'finalTown', 'finalHouse', 'finalCapacity', 'headlinerSp', 'headlinerGain', 'headlinerIsProspect', 'metGain', 'metIsProspect', 'pro0', 'pro', 'firstHouse', 'firstStars', 'manager', 'refusals', 'fallbacks', 'money', 'star', 'town', 'won'];
+  const cols: (keyof SaturdaysRun)[] = ['seed', 'policy', 'price', 'folded', 'net', 'fee', 'without', 'margin', 'baseline', 'dates', 'demandHC', 'demandMB', 'finalTown', 'finalHouse', 'finalCapacity', 'headlinerSp', 'headlinerGain', 'headlinerIsProspect', 'metGain', 'metIsProspect', 'pro0', 'pro', 'firstHouse', 'firstStars', 'manager', 'refusals', 'fallbacks', 'money', 'star', 'town', 'won', 'first', 'finish', 'warned', 'cashForecast', 'starsForecast'];
   const csv = new CsvWriter(outDir, 'saturdays.csv', cols, `three saturdays harness: one row per run; engine ${ENGINE_VERSION}`);
   for (const seed of seeds) {
     const start = saturdaysStart(seed, c);

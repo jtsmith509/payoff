@@ -34,6 +34,7 @@ import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type Lett
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
+import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
@@ -1880,6 +1881,9 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   // Easy's advice (D201) remembers the plan it followed this week and its face, as `sim bids`' advice policy does.
   const f = followedPlan();
   if (f) { const face = f.p.face ?? g.bidsAdvice?.face; g.bidsAdvice = { plan: f.p.id, ...(face ? { face } : {}) }; }
+  // Three Saturdays' advice (D202) remembers the plan it followed, as `sim saturdays`' advice policy does.
+  const sf = satFollowed();
+  if (sf) g.satAdvice = { plan: sf.p.id };
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
@@ -6711,7 +6715,155 @@ function satPriorities(): Priority[] {
   if (sv && counterOpen(sv.a) && now < x.dates[0]!) out.push({ tier: 2, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)}'s first date is week ${wkNo(x.dates[0]!)}. His manager's counteroffer and the towns of his dates are set at the Office.`, short: `${nameOf(sv.id)} · ${saturdayWords(x.dates[0]!)}`, go: toOffice('See his terms') });
   if (sv && x.dates.includes(now)) out.push({ tier: 1, kind: 'visitor', icon: 'ticket', text: `${nameOf(sv.id)} works Saturday's show${lossOpen(sv.a, now) ? ': his last date, and the one week his manager will hear about a loss' : ''}. Charge for him, and put someone of yours across from him.`, short: `${nameOf(sv.id)} · this Saturday`, go: toOffice('See his dates') });
   if (now === x.endWeek) out.push({ tier: 1, kind: 'visitor-after', icon: 'ticket', text: `The Saturday after he leaves decides the run: who headlines it, where, and the price.` });
+  // Easy (D202): the plan followed, its checkpoint, and its fix or switch when it slips.
+  const f = satFollowed();
+  if (f && now <= x.endWeek) {
+    const ck = satCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
+    const lead = sw ? satWhyText(f.a.adv, f.a.fig) : `The Office's plan: ${satPlanName(f.p.id)}.`;
+    out.push({ tier: sw || slip ? 1 : 2, kind: 'sat-plan', icon: 'ticket', ...(sw || slip ? { short: `${satPlanName(f.p.id)} · ${sw ? 'switch plans' : 'behind'}` } : {}),
+      text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' '), ...(officeStep() ? { go: toOffice('See the plans') } : {}) });
+  }
   return out;
+}
+
+/**
+ * Easy's advice in Three Saturdays (D202): the figures the page shows and the three plans read from them, the same
+ * function `sim saturdays`' advice policies follow. Easy follows the recommended plan (its memory kept with the save as
+ * the last week left it); Normal reads the plans without a pick; Hard has none.
+ */
+function satAdvice(): { fig: SaturdaysFigures; adv: SaturdaysAdvice } | null {
+  const g = game;
+  if (!g || !satRun() || blind()) return null;
+  const fig = saturdaysFiguresOf(g.world, C, g.scenario);
+  if (!fig || fig.week > fig.endWeek) return null;
+  const mem = level() === 'easy' ? g.satAdvice?.plan ?? null : null;
+  return { fig, adv: saturdaysAdvice(fig, mem, managerReply()?.agreed ?? false) };
+}
+const satPlanName = (id: SaturdaysPlanId): string => id === 'money' ? 'Money' : id === 'star' ? 'A local star' : townAtIndex(game!.world, barsOf(THREE_SATURDAYS, game!.world).townIndex)?.name ?? 'The second town';
+/** The plan Easy follows this week (null off Easy). */
+function satFollowed(): { a: { fig: SaturdaysFigures; adv: SaturdaysAdvice }; p: SaturdaysPlanAdvice } | null {
+  const a = level() === 'easy' ? satAdvice() : null;
+  return a ? { a, p: a.adv.plans[a.adv.recommended] } : null;
+}
+/** Why the Office recommends its plan, in its own words. */
+function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
+  const w = adv.why, v = nameOf(fig.visitor.id), pro = fig.prospect ? nameOf(fig.prospect) : 'your prospect', m = fig.manager;
+  const bar = `${starsText(m.stars)} before ${m.house.toLocaleString('en-US')}`;
+  if (w.kind === 'provisional') {
+    if (!fig.prospect) return `There's no prospect of yours to make a star of, so the Office plays ${v}'s dates for the money.`;
+    const lead = `${v}'s manager puts a local over at his last date if their first match rated ${bar}.`;
+    if (w.clears === null) return `${lead} ${pro} meets him on his first date, which decides it; ${bookerName()} can forecast their match from his first week.`;
+    return w.clears ? `${lead} ${Cap(bookerName())} forecasts ${pro}'s first match with him at ${starsText(w.stars ?? 0)}.`
+      : `${lead} ${Cap(bookerName())} forecasts ${pro}'s first match with him at ${starsText(w.stars ?? 0)}, but his forecast for a first meeting is often under the night: the first date decides.`;
+  }
+  if (w.kind === 'switch') return w.reason === 'manager'
+    ? `${v}'s manager won't put ${pro} over. His dates are on the money's pace, so the Office plays the rest for the money.`
+    : `${v}'s manager won't put ${pro} over, and his dates are behind the money's pace. ${satPlanName('town')} can still be made: ${fig.dates.some((wk) => fig.saturdays.find((x) => x.week === wk)?.townIndex === fig.townIndex) ? 'one of his dates is there already, and the Saturday after goes there too' : 'his last date and the Saturday after there'}.`;
+  return 'The Office keeps to the plan it started.';
+}
+/** A plan's checkpoint as the Office states it, and its fix when it's behind. */
+function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: string; fix: string | null } | null {
+  const cp = p.checkpoint, pro = fig.prospect ? nameOf(fig.prospect) : 'Your prospect', m = fig.manager, mb = satPlanName('town');
+  if (!cp) return null;
+  if (cp.metric === 'manager') {
+    const bar = `${starsText(m.stars)} before ${m.house.toLocaleString('en-US')}`;
+    if (cp.state === 'ahead' || cp.state === 'lost') return { text: `${pro}'s first match with him rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: ${cp.state === 'ahead' ? 'his manager will put him over at the last date' : `under the manager's ${bar}, so he won't put him over`}.`, fix: null };
+    return {
+      text: cp.now === null ? `The manager wants their first match at ${bar}. ${Cap(bookerName())} forecasts it from his first week.` : `${Cap(bookerName())} forecasts their first match at ${starsText(cp.now)}; the manager wants ${bar}.`,
+      fix: cp.state === 'behind' ? `Book ${pro} against him on top as the plan does, at the office's price, so the house is full.` : null,
+    };
+  }
+  if (cp.metric === 'pace') return {
+    text: cp.now === null ? `Three full houses without him net ${dollars(fig.line * fig.dates.length)}; his dates need ${dollars(fig.bars.money)} over that.` : `His dates are on pace for ${dollars(cp.now)}; the ending needs ${dollars(cp.target)}.`,
+    fix: cp.state === 'behind' ? `Charge ${price(350)} on his dates.` : null,
+  };
+  return {
+    text: cp.state === 'on' ? `One of his dates is in ${mb}.` : cp.state === 'lost' ? `None of his dates can move to ${mb} now.` : `None of his dates is in ${mb} yet; a later one can still move.`,
+    fix: cp.state === 'behind' ? `Move it at this Office: the plan's word does.` : null,
+  };
+}
+/** A plan's main event in a line. */
+function satBoutText(b: SaturdaysBout | null): string {
+  if (!b) return `${Cap(bookerName())}'s`;
+  const opp = b.b ? nameOf(b.b) : 'the best man left on the card';
+  return `${nameOf(b.a)} vs ${opp}, ${b.winner === b.a ? nameOf(b.a) : nameOf(b.winner)} wins ${b.finish === 'dq' ? 'by disqualification' : b.finish}`;
+}
+/** The Office's draft with a plan's word: Saturday's price and his manager's word (the towns, the loss). */
+function satPlanDraft(p: SaturdaysPlanAdvice, o: OwnerDraft): Partial<OwnerDraft> {
+  const ask = p.ask, d = o.visitor ?? {};
+  const visitor: VisitorDraft = { ...d, ...(ask?.towns ? { towns: { ...d.towns, ...Object.fromEntries(ask.towns.map((t) => [t.week, t.townIndex])) } } : {}), ...(ask?.loss ? { loss: ask.loss.local } : {}) };
+  const priced = p.price === null ? {} : game!.world.admission ? { sat: p.price, satOffice: undefined } : { price: p.price };
+  return { ...priced, visitor };
+}
+/** The Office's plans for his dates (D202): Easy recommends one, with why; Normal lists them. */
+function satPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement | null {
+  const a = satAdvice();
+  if (!a) return null;
+  const easy = level() === 'easy', rec = a.adv.recommended, sat = a.fig.dates.includes(a.fig.week) || a.fig.week === a.fig.endWeek;
+  const order = easy ? [rec, ...SATURDAYS_PLANS.filter((x) => x !== rec)] : [...SATURDAYS_PLANS];
+  return h('div', { class: 'bid-plans', id: 'sat-plans' },
+    h('h4', {}, 'The Office\'s plans'),
+    easy ? h('p', { class: 'note', id: 'sat-recommend' }, h('b', {}, `The Office recommends: ${satPlanName(rec)}. `), satWhyText(a.adv, a.fig))
+      : h('p', { class: 'note', id: 'sat-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
+    order.map((id) => {
+      const p = a.adv.plans[id], ck = satCheckText(p, a.fig), word = visitorWords(p.ask);
+      return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `sat-plan-${id}` },
+        h('b', {}, satPlanName(id)), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null,
+        p.open ? null : [' ', h('span', { class: 'note' }, '(out of reach now)')],
+        h('ul', { class: 'plain' },
+          sat ? h('li', {}, h('span', { class: 'label' }, 'Saturday\'s price '), p.price === null ? 'the office\'s' : price(p.price)) : null,
+          h('li', {}, h('span', { class: 'label' }, 'His manager '), word ?? 'nothing this week'),
+          sat ? h('li', {}, h('span', { class: 'label' }, 'Main event '), satBoutText(p.bout)) : null,
+          ck ? h('li', { id: `sat-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
+        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: easy && id === rec ? 'primary' : '', id: `sat-plan-${id}-use`, onclick: () => set(satPlanDraft(p, o)) }, 'Set this week as this plan does')) : null);
+    }));
+}
+/** The best man left on Saturday's card for the plan's final main event: not the prospect, by Star Power. */
+function satBestLeft(pro: string): string | null {
+  if (step?.kind !== 'decision' || step.decision.kind !== 'cards' || !step.decision.proposal.big) return null;
+  const on = [...new Set(step.decision.proposal.big.matches.flatMap((m) => m.wrestlers))].filter((id) => id !== pro);
+  return on.sort((a, b) => (game!.world.wrestlers[b]?.starPower ?? 0) - (game!.world.wrestlers[a]?.starPower ?? 0) || (a < b ? -1 : 1))[0] ?? null;
+}
+/** The plan's main event at the Cards (D202): a line and a button that books it on top of Saturday's card. */
+function satPlanCard(): HTMLElement | null {
+  const f = level() === 'easy' ? satFollowed() : null, b = f?.p.bout, cards = cardsNow();
+  if (!f || !b || !cards?.big) return null;
+  const opp = b.b ?? satBestLeft(b.a);
+  if (!opp) return null;
+  const top = cards.big.matches.at(-1);
+  const booked = !builds.big && !!top && top.wrestlers.includes(b.a) && top.wrestlers.includes(opp) && top.plannedWinner === b.winner && top.finish === b.finish;
+  return h('div', { class: 'msg', id: 'sat-plan-card' }, `The Office's plan (${satPlanName(f.p.id)}): ${satBoutText({ ...b, b: opp })} on top of Saturday's card, the rest of ${bookerName()}'s card as he booked it.`,
+    booked ? h('span', { class: 'note', id: 'sat-plan-booked' }, ' Booked.') : [' ', h('button', { id: 'sat-plan-book', onclick: () => placePlanMain(b.a, opp, b.winner, b.finish) }, ic('edit', 13), 'Book it as the plan does')]);
+}
+/**
+ * Saturday's main event as the plan books it (D202), as `sim saturdays`' advice policy does: the pair on top with the
+ * plan's winner and finish, the men they displace moved into their places below, the rest of the card as it stands; a
+ * title stays on only where the champion is in it and the visiting star isn't.
+ */
+function placePlanMain(a: string, b: string, winner: string, finish: FinishType): void {
+  const cards = cardsNow(), big = cards?.big;
+  if (!game || !cards || !big?.matches.length) return;
+  const n = big.matches.length - 1, top = big.matches[n]!.wrestlers;
+  const incoming = [a, b].filter((id) => !top.includes(id)), displaced = top.filter((id) => id !== a && id !== b);
+  const swap = new Map(incoming.map((id, k) => [id, displaced[k]!] as const));
+  const holder = game.world.promotion?.title?.holder ?? null, v = game.scenario.visitor;
+  const matches = big.matches.map((m, k): MatchBooking => {
+    if (k === n) { const { blowoff: _b, stip: _s, ...t } = m; return { ...t, wrestlers: [a, b], plannedWinner: winner, finish } as MatchBooking; }
+    if (!m.wrestlers.some((id) => swap.has(id))) return m;
+    const { blowoff: _b, stip: _s, ...rest } = m;
+    return { ...rest, wrestlers: m.wrestlers.map((id) => swap.get(id) ?? id) as [string, string], plannedWinner: swap.get(m.plannedWinner) ?? m.plannedWinner } as MatchBooking;
+  }).map((m) => {
+    if (!m.title || (holder && m.wrestlers.includes(holder) && !(v && m.wrestlers.includes(v)))) return m;
+    const { title: _t, ...rest } = m;
+    return rest as MatchBooking;
+  });
+  const on = new Set(matches.flatMap((m) => m.wrestlers));
+  const segments = big.segments?.filter((g) => on.has(g.wrestlerId) && (g.targetId === undefined || on.has(g.targetId)));
+  delete builds.big;
+  cardTab = 'big';
+  view = 'week';
+  focusAfter = 'sat-plan-booked';
+  setDraft('cards', { ...cards, big: { ...big, matches, ...(segments ? { segments } : {}) } });
 }
 
 /** The First Champion's line at the Office (D168): the announcement, the crowning and the defense, as each comes due. */
@@ -7522,7 +7674,8 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
       faced.length ? [pick(null, 'Don\'t ask: he wins, or it ends in a disqualification or a draw'),
         ...faced.map((m) => pick(m.id, `Ask him to put ${nameOf(m.id)} over: their first match drew ${m.house.toLocaleString('en-US')} and rated ${starsText(m.stars)}`))]
         : h('p', { class: 'note' }, 'Nobody on the roster has faced him yet, so there\'s no one to ask for.'),
-      h('p', { class: 'help' }, 'You can ask once. His answer comes before the cards.')) : null);
+      h('p', { class: 'help' }, 'You can ask once. His answer comes before the cards.')) : null,
+    satPlans(o, set));
 }
 const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
 /** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
@@ -8945,6 +9098,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     weekChoice(),
     premiseDeskBox(d),
     ((r) => r ? h('div', { class: `msg ${r.agreed ? 'ok' : 'warn'}`, id: 'manager-reply' }, r.text) : null)(managerReply()),
+    satPlanCard(),
     builds.loop || builds.big ? h('p', { class: 'note' }, 'Build from the main event down, or let the booker finish the card.') : null,
     // His proposal breaks a rule (I245): the week stays open, so the owner builds or changes the cards.
     d.fault ? h('div', { class: 'msg bad', id: 'cards-fault', role: 'alert' }, `${Cap(bookerName())} couldn't book cards the rules allow this week, so his proposal can't run as it stands. Change the cards until they can: build the card yourself, or add a bout.`, h('span', { class: 'note num' }, ` (${d.fault})`)) : null,

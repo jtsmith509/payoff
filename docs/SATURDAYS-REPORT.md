@@ -20,6 +20,64 @@ The money ending now measures his dates against a line the scenario records at t
 
 **Each approach wins on some seeds and loses on others** (shipped bars, 25 seeds): money 52% cashing in at $3.50 and 48% at $4.00 (12% at $3.00, none at $2.50; the counter is the better deal below about $3.00 and the worse above); a local star 48% asking for the loss (16% without asking, 4% for the office); a town 44% with the last date in Millbrook, 28% the second, 24% the first, none with no date there. Under New Game's rules the return visit drew a little less than without them, so Millbrook's bar is 2,100 (2,200 met it on 36% with the last date). **The decision after the first Saturday changes the outcome:** asking his manager for the loss more than doubles the star ending, and a date moved later builds a stronger return visit. Cashing in without raising the price never meets the money ending.
 
+## Easy's advice (D202, engine 0.57.0)
+
+Easy's third benchmark asks whether the Office's advice, read from the page's own figures, plays the scenario well. `saturdaysAdvice` (packages/engine/src/ai/saturdays-advice.ts) reads `saturdaysFiguresOf` and nothing else: his terms and dates, the prospect, the manager's terms, each local's first match with him, the booker's forecast for the prospect's first meeting with him (from his first week, when the booker's view has him), the office's Saturday house in Harbor City at $3.50 with his lift, from its own Saturdays, his dates' net from the books against the line, and Saturday's price at the takeover. It gives three plans, one per ending:
+
+- **Money:** his three dates at $3.50 in Harbor City, no counteroffer, the booker's cards, then back to the takeover's price on the Saturday after.
+- **A local star:** the prospect against him on every date (he wins dirty on the first, then the prospect by DQ, clean on the last if the loss is agreed), the loss asked for at his last date, and the prospect over the best man left on the Saturday after, clean. His later dates at $3.50; the first at $3.50 only when the office's forecast house at that price clears the manager's 3,500, otherwise at the office's price. Before they meet, his second date goes to Millbrook (the hedge), at the office's price there: a date can only be moved in a week before it, so without the hedge a refused loss left Millbrook two moves away, and the switch could only reach his third date.
+- **Millbrook:** his second date (while it can still move, else the third) and the Saturday after in Millbrook, at the office's price (it prices each town's Saturdays).
+
+Each plan has a checkpoint: the money plan his dates' net projected against three lines and the bar; the star plan the forecast for the first meeting against the manager's 1.6★ and 3,500, then the manager's answer once they've met; Millbrook whether one of his dates is there or can still move. The star plan is recommended from the takeover, the provisional pick. At the checkpoint after his first date the advice keeps it when the manager will put the prospect over; otherwise it recommends money if his first date is on the line's pace, else Millbrook.
+
+`sim saturdays` follows it four ways: `advice` (the recommendation, switching when told), and `advice-money`, `advice-star`, `advice-town` (one plan throughout).
+
+### The pass bar and the seeds
+
+The bar was set before the work: (1) `advice` at least 5 points over the best fixed policy, and at least 60%; (2) on the seeds the best fixed policy loses, `advice` wins at least a third; (3) each plan's policy meets its own ending at least as often as the fixed policy aimed at it (money: `cash` at $3.50; the star: `local-loss`; Millbrook: the best `town` route). Tune on seeds 1–40, judge once on 201–300; on a miss, fix on 1–40 and judge on 301–400. After the miss on 301–400 the designer chose a fix on 1–40 and one more judgment, on fresh seeds 401–500.
+
+**The rules.** The page always plays under the New Game rules (moves, halls and admission), whose bars are $4,500 and 2,350. `sim saturdays` without `--admission on` plays without them (bars $2,000 and 2,100). The first round of tuning and the look at 201–300 ran without them by mistake; everything after ran with `--admission on`.
+
+**Every look, in order:**
+
+| Seeds | Rules | What changed before it | `advice` | Best fixed | Bars |
+|---|---|---|---:|---|---|
+| 1–40 (4 runs, 4 switch variants) | base | the takeover's price after his dates; the forecast from his first week; his lift in the office's house; the star plan provisional until the meeting | 70.0% | `cash` 55.0% | all met |
+| 201–300 | base | — | 79.0% | `cash` 60.0% | all met (wrong rules: not a judgment) |
+| 1–40 | New Game | — | 67.5% | `town2` 60.0% | (3) missed: Millbrook 37.5% against `town2` 60.0% |
+| 1–40 | New Game | Millbrook, and the star plan's first date, at the office's price (it prices each town's Saturdays) | 65.0% | `town2` 60.0% | all met |
+| 301–400 | New Game | — (the first judgment) | 61.0% | `town2` 65.0% | **(1) missed**; (2) 14 of 35 and (3) met |
+| 1–40 | New Game | the hedge: the star plan's second date in Millbrook before the meeting | 70.0% | `town2` 60.0% | all met |
+| **401–500** | New Game | — (the second judgment, fresh seeds, the designer's call after the miss) | **70.0%** | `town2` 64.0% | **all met** |
+
+Under the New Game rules the takeover's price is Harbor City's; setting it in Millbrook priced the town plan's dates out of the 2,350 bar, which is what the fourth run fixed. The miss on 301–400 came from the switch: when the manager refused, the advice could move only his third date to Millbrook, and `advice` reached the town ending on 10 seeds against 65 for `town2`, which moves the second. The hedge was found on 1–40 alone: on the 15 seeds the manager refused there, `advice` had won 6 to `town2`'s 11, and with the hedge 9 (it changed four seeds of the 40: three won, one lost) and was judged once on 401–500. The first two tries at 401–500 stopped on two bugs, not on the advice: a Saturday week's loop card short a pair without the visiting star (seed 421, under seven policies, the office's own among them; fixed in the engine and the card builder) and `local-loss` asking for a loss to a prospect who had left (seed 442; fixed in the harness). Only the exit codes were read while they were found.
+
+### The judgment: seeds 401–500 (New Game rules)
+
+| Policy | Runs | First recommended (money · star · town) | Finished on (money · star · town) | Weeks behind (mean) | Manager | Money | Star | Town | Won |
+|---|---:|---|---|---:|---|---:|---:|---:|---:|
+| advice | 100 | 0% · 100% · 0% | 0% · 54% · 46% | 0.7 | agreed 54 | 0% | 43% | 27% | 70% |
+| advice-money | 100 | 100% · 0% · 0% | 100% · 0% · 0% | 1.6 | — | 47% | 2% | 0% | 47% |
+| advice-star | 100 | 0% · 100% · 0% | 0% · 100% · 0% | 2.1 | agreed 54, poor_match 45 | 0% | 49% | 0% | 49% |
+| advice-town | 100 | 0% · 0% · 100% | 0% · 0% · 100% | 1.0 | — | 0% | 0% | 64% | 64% |
+
+1. **`advice` 70.0% against the best fixed policy, `town2`, at 64.0%:** met (5 points over it and 60% needed).
+2. **On the 36 seeds `town2` loses, `advice` wins 15:** met (12.0 needed).
+3. **Each plan at its own ending:** money 47.0% (`cash` at $3.50 47.0%), the star 49.0% (`local-loss` 47.0%), Millbrook 64.0% (`town2` 64.0%): met.
+
+**What fell short.** The money plan only ties `cash` at $3.50 (it is the same play), and the recommendation never ends on it: when the manager refused, his first date was behind the money's pace on every seed of 401–500, so the switch went to Millbrook. Millbrook only ties `town2` (the same route). The booker's forecast for the first meeting runs low (under the meeting's stars on 31 of 40 tuning seeds), so it can't choose between the star plan and Millbrook before they meet; the hedge keeps both open instead.
+
+**Tuning seeds 1–40** (the same code):
+
+| Policy | Runs | First recommended (money · star · town) | Finished on (money · star · town) | Weeks behind (mean) | Manager | Money | Star | Town | Won |
+|---|---:|---|---|---:|---|---:|---:|---:|---:|
+| advice | 40 | 0% · 100% · 0% | 0% · 63% · 38% | 0.7 | agreed 25 | 0% | 48% | 23% | 70% |
+| advice-money | 40 | 100% · 0% · 0% | 100% · 0% · 0% | 1.7 | — | 48% | 3% | 0% | 50% |
+| advice-star | 40 | 0% · 100% · 0% | 0% · 100% · 0% | 1.9 | agreed 25, poor_match 15 | 0% | 53% | 0% | 53% |
+| advice-town | 40 | 0% · 0% · 100% | 0% · 0% · 100% | 1.0 | — | 0% | 0% | 60% | 60% |
+
+Bars on 1–40: (1) 70.0% against `town2` at 60.0%; (2) 7 of 16; (3) money 47.5% (47.5%), the star 52.5% (`local-loss` 52.5%), Millbrook 60.0% (`town2` 60.0%).
+
 ## The run
 
 Engine 0.48.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`. 25 territories (seeds 1–25), economy 1; weeks 23–28, his dates in weeks 25, 26, 27, judged on the final Saturday (week 28). His terms: $1,000 plus 15% of each gate over $7,000; the counter $250 plus 30%. His lift 1.5 (the touring giant's 0.125). His manager puts a local over at the last date for $500 after a first meeting of 1.6★ before 3,500. The shipped bars: money $2,000 over three full houses at the takeover's price without him; a local in the final main event 10 Star Power up on the takeover, before 3,000; Millbrook's final house 2,100.

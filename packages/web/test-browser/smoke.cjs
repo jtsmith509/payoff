@@ -8821,6 +8821,79 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
     await ctx.close();
   }
+  // 143. Easy's advice in Three Saturdays (D202): on territory 16 on Easy the Office's plans sit with his terms, the star
+  // plan recommended from the takeover. Following it through the page (each week's word as the plan gives it, the plan's
+  // main event booked on Saturday's card and the booker finishing the rest) puts the prospect against him and sends his
+  // second date to Millbrook before they meet (the hedge); his manager won't put the prospect over, so at the checkpoint
+  // after his first date the advice turns to Millbrook, moves the Saturday after there and wins in Millbrook, as
+  // `sim saturdays`' advice policy does on that seed (its main event booked on top of the booker's card, the rest as he
+  // booked it, as the harness does). Normal lists the plans with no pick; Hard shows none.
+  {
+    for (const lvl of ['standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-three-saturdays');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#customize summary');
+      await page.fill('#seed', '16');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      const v = await page.evaluate(() => ({ plans: [...document.querySelectorAll('#sat-plans .bid-plan')].map((e) => e.id), rec: !!document.querySelector('#sat-recommend'), badge: !!document.querySelector('#sat-plans .bid-plan.suggested') }));
+      check(lvl === 'hard' ? v.plans.length === 0 : v.plans.length === 3 && !v.rec && !v.badge && errors.length === 0, `Three Saturdays on ${lvl}: ${lvl === 'hard' ? 'no plans' : 'the three plans with no pick'} at the takeover (${JSON.stringify({ v, errors })})`);
+      await ctx.close();
+    }
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '16');
+    await page.click('#start-scenario');
+    const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '' };
+    for (let wk = 23; wk <= 28; wk++) {
+      await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      if (await page.$('#sat-recommend')) seen.recommended.push([wk, await page.textContent('#sat-recommend')]);
+      const use = await page.$('#sat-plans .bid-plan.suggested button[id$="-use"]');
+      if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
+      if (await page.evaluate(() => /The Office's plan/.test(document.body.textContent))) seen.priority.push(wk);
+      await page.click('#confirm-owner');
+      for (let k = 0; k < 8; k++) {
+        await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+        if (await page.$('#results-continue, #end-goals')) break;
+        if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+        seen.reply ||= (await page.textContent('#manager-reply').catch(() => '')) ?? '';
+        if (await page.$('#sat-plan-book')) {
+          seen.booked.push([wk, await page.textContent('#sat-plan-card')]);
+          await page.click('#sat-plan-book');
+          await page.waitForSelector('#sat-plan-booked', { timeout: 60000 });
+          await page.click('#approve-run');
+          continue;
+        }
+        await runCards(page);
+      }
+      await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+      if (await page.$('#end-goals')) break;
+      if (await page.$('#results-continue')) await page.click('#results-continue');
+      await takeRenewals(page);
+    }
+    await page.waitForSelector('#end-goals', { timeout: 120000 });
+    const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', won: !!document.querySelector('#desk-title.won'),
+      met: [...document.querySelectorAll('#end-goals .goal.met')].map((g) => g.textContent) }));
+    const s = await saved(page);
+    const sats = (s.world.saturdays ?? []).map((x) => [x.week, x.townIndex]);
+    const ok = /The Office recommends: A local star/.test(seen.recommended[0]?.[1] ?? '') && seen.recommended.some(([w, t]) => w === 26 && /The Office recommends: Millbrook/.test(t) && /won't put/.test(t) && /one of his dates is there already/.test(t))
+      && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
+      && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
+      && s.satAdvice?.plan === 'town' && seen.priority.length > 0
+      && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
+    check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
+    await ctx.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
