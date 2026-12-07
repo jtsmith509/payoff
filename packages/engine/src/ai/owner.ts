@@ -27,6 +27,11 @@ export interface OwnerDecisions {
    * road again).
    */
   readonly saturdayPrice?: Cents | null;
+  /**
+   * 'office' when Saturday's price is the office's own call (the AI owner's, or its proposal taken as it stood); absent,
+   * the owner chose it, and the office leaves it alone until the owner changes it (the 0.54.0 review).
+   */
+  readonly saturdayBy?: 'office';
   /** A wrestler to release this week, or null. */
   readonly release: string | null;
   /** A prospect to hire from the pool this week, or null. */
@@ -175,10 +180,11 @@ export const SATURDAY_THIN = 0.85;
  * step down when the last was under 85% full, otherwise held. A town with no Saturday on record says nothing either
  * way, so the setting is kept as it stands (the review: thin evidence doesn't erase it); the town's own record then
  * prices its next Saturday, and the next Saturday in Harbor City starts again from Harbor City's own. A result equal
- * to the road's leaves Saturday following the road (undefined).
+ * to the road's leaves Saturday following the road (undefined). A price the owner chose (or the road's, chosen) is
+ * the owner's: the office leaves it as it is (the 0.54.0 review's committed price before the Classic).
  */
-export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses'>, road: Cents, c: Constants): Cents | undefined {
-  if (!view.calendar.isBigShowWeek) return view.saturdayPrice;
+export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses' | 'saturdayBy'>, road: Cents, c: Constants): Cents | undefined {
+  if (!view.calendar.isBigShowWeek || !officeSaturday(view)) return view.saturdayPrice;
   const houses = (view.saturdayHouses ?? []).slice(-SATURDAY_SELLOUTS);
   if (!houses.length) return view.saturdayPrice;
   const now = houses.at(-1)!.price;
@@ -188,6 +194,9 @@ export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPr
     : full(houses.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
   return next === road ? undefined : cents(next);
 }
+
+/** Whether Saturday's price is the office's to set: never set, or last set by the office (an older world's price is the owner's). */
+export const officeSaturday = (v: Pick<OwnerView, 'saturdayPrice' | 'saturdayBy'>): boolean => v.saturdayBy === 'office' || (v.saturdayBy === undefined && v.saturdayPrice === undefined);
 
 /**
  * The office's Saturday record after a week (the 0.54.0 review): each of the week's big shows appended to its town's,
@@ -284,7 +293,7 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   // Under the admission rules (D199) the road is priced town by town, and Saturday on its own houses.
   const ticketPrice = view.admission ? nextRoadPrice(view.ticketPrice, view.calendar, view.history, c) : nextPrice(view.ticketPrice, view.calendar, view.history, c);
   const sat = view.admission ? nextSaturdayPrice(view, ticketPrice, c) : undefined;
-  const saturday = view.admission && sat !== view.saturdayPrice ? { saturdayPrice: sat ?? null } : {};
+  const saturday = view.admission && sat !== view.saturdayPrice ? { saturdayPrice: sat ?? null, saturdayBy: 'office' as const } : {};
   const recent = view.history.slice(-4);
   if (recent.length < 4) return { ticketPrice, ...saturday, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));

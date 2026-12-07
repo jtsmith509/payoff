@@ -215,6 +215,38 @@ async function runCards(page) {
   if (await page.isVisible('#run-booker').catch(() => false)) await page.click('#run-booker');
   else await page.click('#approve-run');
 }
+/**
+ * A week played as the office books it (the 0.54.0 review's checks 137–139): the station's broadcast as the booker picks
+ * it, a refusal answered with the booker's advice, the Ready receipt, the Show File closed, renewals taken. Returns the
+ * receipt's text, or null when the run reached its finale.
+ */
+async function playOfficeWeek(page) {
+  let receipt = '';
+  await page.click('#confirm-owner');
+  for (let k = 0; k < 14; k++) {
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
+    if (await page.$('#results-continue, #end-goals')) break;
+    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+    if (await page.$('#run-week')) { receipt = ((await page.textContent('#receipt').catch(() => '')) ?? '').replace(/\s+/g, ' '); await page.click('#run-week'); continue; }
+    await runCards(page);
+  }
+  await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
+  // The page's shim closes a Show File onto the results and continues past them (`page.$` of #end-goals would too).
+  if (!(await page.$('#results-continue'))) return null;
+  await page.click('#results-continue');
+  await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+  if (await page.$('#end-goals')) return null;
+  await takeRenewals(page);
+  if (await page.$('#intro-close')) await page.click('#intro-close');
+  await toWeek(page);
+  await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+  return receipt;
+}
+/** A week's prices from a save: its Saturday shows (town, price, rent, seats) and the loop's prices. */
+function pricesOf(s, wk) { const shows = s.world.history.find((x) => x.week === wk)?.shows ?? [];
+  return { big: shows.filter((x) => x.kind !== 'loop').map((x) => ({ town: x.townId, price: x.price, rent: x.rent, capacity: x.capacity })), loop: [...new Set(shows.filter((x) => x.kind === 'loop').map((x) => x.price))] };
+}
 /** D129: a bout's winner and finish are chosen step by step; take the booker's call on each that isn't chosen yet. */
 async function pickDetails(page) {
   for (const st of ['winner', 'finish']) {
@@ -8406,7 +8438,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const rebuilt = await saved(page);
     const after = rebuilt.world.history.map((x) => x.shows.map((y) => y.price).join(',')).join('|');
     // A save from 0.53.0: no admission rules, one price.
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.53.0'; delete s.world.admission; delete s.world.promotion.saturdayPrice; s.draft = null; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); s.engine = '0.53.0'; delete s.world.admission; delete s.world.promotion.saturdayPrice; delete s.world.promotion.saturdayBy; s.draft = null; localStorage.setItem('payoff-road-to-december', JSON.stringify(s)); });
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
@@ -8459,6 +8491,120 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(office.week === '41' && !office.satRow && office.label === 'Ticket price' && office.bids && !office.rebuilt
       && s0.world.identity.engineVersion === '0.52.0' && !s0.world.halls && !s0.world.admission && s1.world.week === 41 && !s1.world.halls && !s1.world.admission && errors.length === 0,
       `a genuine 0.52.0 Television Bids save continues on its own rules (one price, the flat rent) and plays on (${JSON.stringify({ office, week1: s1.world.week, reports: rents, errors })})`);
+  }
+  // 137. A genuine 0.53.0 save with Port Adair booked (the 0.54.0 review): Television Bids on territory 2, the network
+  // taken in week 40 with Port Adair's Saturday in week 50, week 41 played, recorded from the 0.53.0 page
+  // (packages/web/test/fixtures/tv-bids-0.53.0.json). It continues on its own rules (the hall rules, one ticket price) and
+  // plays to Port Adair: one price on every night of every week, Port Adair's Saturday included, the hall's rent by its seats.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.53.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
+      label: (document.querySelector('label[for="price"]')?.textContent ?? '').trim(), rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.textContent ?? '') }));
+    for (let k = 0; k < 9 && (await saved(page)).world.week < 50; k++) if ((await playOfficeWeek(page)) === null) break;
+    const s = await saved(page);
+    const weeks = s.world.history.filter((x) => x.week > 41).map((x) => ({ week: x.week, prices: [...new Set(x.shows.map((y) => y.price))] }));
+    const port = pricesOf(s, 50);
+    await ctx.close();
+    check(office.week === '42' && !office.satRow && office.label === 'Ticket price' && !office.rebuilt
+      && s.world.identity.engineVersion === '0.53.0' && !!s.world.halls && !s.world.admission && s.world.promotion.saturdayPrice === undefined
+      && s.world.week === 50 && weeks.length >= 8 && weeks.at(-1).week === 50 && weeks.every((x) => x.prices.length === 1)
+      && port.big.length === 1 && port.big[0].town === 'T-M' && port.big[0].price === port.loop[0] && port.loop.length === 1
+      && port.big[0].rent === Math.round(0.27 * port.big[0].capacity) * 100 && errors.length === 0,
+      `a genuine 0.53.0 Television Bids save with Port Adair booked plays to Port Adair on its own rules: one price every night, Port Adair's included, and the hall's rent by its seats (${JSON.stringify({ office, week: s.world.week, weeks, port, errors })})`);
+  }
+
+  // 138. A genuine 0.54.0 save with Saturday's own price committed before the Classic (the 0.54.0 review): Television Bids
+  // on territory 2, the network with Port Adair in week 44 at its own $1.75 (the road $2.00), Harbor City's week-47 Saturday
+  // back at the road's ("Same as the road" in week 45), and $2.50 set for the Classic in week 50 (the road $2.25), recorded
+  // from the 0.54.0 page (packages/web/test/fixtures/tv-bids-0.54.0-classic.json). The price is the owner's (an older
+  // world's), so the office leaves it: the Office shows both prices and what the office would charge on Harbor City's
+  // record, and the Classic charges $2.50 and the loop the road's: Port Adair and the Classic each at their own price.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.54.0-classic.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
+      sat: document.querySelector('#sat-price')?.value ?? null, road: document.querySelector('#price')?.value ?? null,
+      note: document.querySelector('#sat-note')?.textContent ?? '', line: document.querySelector('#sat-line')?.textContent ?? '',
+      office: document.querySelector('#sat-office')?.textContent ?? '' }));
+    const receipt = await playOfficeWeek(page);
+    const s = await saved(page);
+    const port = pricesOf(s, 44), hc = pricesOf(s, 47), classic = pricesOf(s, 51);
+    await ctx.close();
+    check(office.week === '51' && office.satRow && office.sat === '250' && office.road === '225' && office.note.startsWith('Saturday admission $2.50 · road $2.25')
+      && /^This Saturday: Harbor City/.test(office.line) && office.office === 'The office would charge $2.00 on its record there; yours stands until you change it.'
+      && (receipt === null || receipt === '' || receipt.includes('Saturday admission $2.50 · road $2.25'))
+      && port.big.length === 1 && port.big[0].town === 'T-M' && port.big[0].price === 175 && port.loop.join() === '200'
+      && hc.big.length === 1 && hc.big[0].price === 200 && hc.loop.join() === '200'
+      && classic.big.length === 1 && classic.big[0].town === 'T-A' && classic.big[0].price === 250 && classic.loop.join() === '225'
+      && s.world.identity.engineVersion === '0.54.0' && s.world.admission?.version === 1 && errors.length === 0,
+      `a genuine 0.54.0 Television Bids save with Saturday's own price set before the Classic: the Office shows both prices, the Classic charges $2.50 and the loop the road's $2.25, after Port Adair at its own $1.75 (${JSON.stringify({ office, receipt, port, hc, classic, errors })})`);
+  }
+
+  // 139. Saturday's own price over the calendar (the 0.54.0 review): on a New Game, a price set in week 1 holds through the
+  // loop weeks; "Same as the road" chosen in week 4 is executed (week 4's Saturday charges the road's) and the setting is
+  // gone; the road then goes up in week 5, and week 8's Saturday follows it, the owner's choice standing over the office's
+  // record. A price set in week 9 charges at week 12's Saturday and, across the five weeks to week 17's (weeks 13–16 have
+  // none), is still there and charged, while the loops charge the road's price as the office's proposal moves it.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const weekNow = async () => (await saved(page)).world.week + 1;
+    const road0 = Number(await page.inputValue('#price'));
+    const want = road0 + 75;
+    await page.selectOption('#sat-price', String(want));
+    const steps = {};
+    while ((await weekNow()) < 4) await playOfficeWeek(page);
+    steps.held = { sat: await page.inputValue('#sat-price'), saved: (await saved(page)).world.promotion.saturdayPrice ?? null, loops: [] };
+    { const s3 = await saved(page); steps.held.loops = [1, 2, 3].map((wk) => pricesOf(s3, wk).loop.join()); }
+    await page.selectOption('#sat-price', '');
+    await playOfficeWeek(page);
+    const s4 = await saved(page);
+    steps.reset = { w4: pricesOf(s4, 4), saved: s4.world.promotion.saturdayPrice ?? null, sat: await page.inputValue('#sat-price') };
+    const road1 = road0 + 25;
+    await page.selectOption('#price', String(road1));
+    while ((await weekNow()) < 8) await playOfficeWeek(page);
+    steps.follow = { sat: await page.inputValue('#sat-price'), note: (await page.textContent('#sat-note').catch(() => '')) ?? '' };
+    await playOfficeWeek(page);
+    const s8 = await saved(page);
+    steps.w8 = pricesOf(s8, 8);
+    const want2 = road1 + 50;
+    await page.selectOption('#sat-price', String(want2));
+    while ((await weekNow()) < 13) await playOfficeWeek(page);
+    const s12 = await saved(page);
+    steps.w12 = pricesOf(s12, 12);
+    const held = [];
+    while ((await weekNow()) < 17) { held.push(await page.inputValue('#sat-price')); await playOfficeWeek(page); }
+    held.push(await page.inputValue('#sat-price'));
+    const line17 = (await page.textContent('#sat-line').catch(() => '')) ?? '';
+    await playOfficeWeek(page);
+    const s17 = await saved(page);
+    steps.gap = { held, line17, w17: pricesOf(s17, 17), between: [13, 14, 15, 16].map((wk) => pricesOf(s17, wk).big.length), houses: s17.world.promotion.saturdayHouses?.['T-A'] ?? null };
+    await ctx.close();
+    check(steps.held.sat === String(want) && steps.held.saved === want && steps.held.loops.length === 3 && steps.held.loops.every((x) => x === String(road0))
+      && steps.reset.w4.big.length === 1 && steps.reset.w4.big[0].price === road0 && steps.reset.w4.loop.join() === String(road0) && steps.reset.saved === null && steps.reset.sat === ''
+      && steps.follow.sat === '' && steps.w8.big.length === 1 && steps.w8.big[0].price === road1 && steps.w8.loop.join() === String(road1)
+      && steps.w12.big.length === 1 && steps.w12.big[0].price === want2 && steps.w12.loop.length === 1 && steps.w12.loop[0] !== want2
+      && steps.gap.held.length === 5 && steps.gap.held.every((x) => x === String(want2)) && /^This Saturday/.test(steps.gap.line17)
+      && steps.gap.between.every((n) => n === 0) && steps.gap.w17.big.length === 1 && steps.gap.w17.big[0].price === want2 && steps.gap.w17.loop.length === 1 && steps.gap.w17.loop[0] !== want2
+      && Array.isArray(steps.gap.houses) && steps.gap.houses.length <= 2 && steps.gap.houses.at(-1)?.price === want2 && errors.length === 0,
+      `Saturday's own price over the calendar: set, held through the loop weeks, reset with "Same as the road" and executed, the road raised and followed, and a price that survives the five weeks from week 12's Saturday to week 17's (${JSON.stringify({ road0, want, road1, want2, steps, errors })})`);
   }
   await browser.close();
   server.close();

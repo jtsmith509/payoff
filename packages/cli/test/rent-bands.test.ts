@@ -1,7 +1,7 @@
 /**
  * The hall defaults' band check (D199): a short `sim rent` on `HALL_RATES[1]`, under a New Game's rules with the admission
- * rules, against the bands of docs/RENT-REPORT.md (100 seeds: the median year ends about even, +$5,942 from $50,000, and
- * 7 in 100 fold). A change that moves a year from scratch out of the band fails `pnpm check` before a harness rerun.
+ * rules, against the bands of docs/RENT-REPORT.md (100 seeds: the median year ends about even, +$9,021 from $50,000 on engine 0.55.0, and
+ * 4 in 100 fold). A change that moves a year from scratch out of the band fails `pnpm check` before a harness rerun.
  */
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';

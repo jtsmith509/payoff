@@ -254,6 +254,9 @@ export const hallRateOf = (p: unknown): HallRate | null => (p && hallsKnown(p) ?
 let pinned: ReturnType<typeof loadPinnedConstants> | undefined;
 const saturdayPriceKnown = (w: Record<string, unknown>): boolean => {
   const p = isObj(w.promotion) ? w.promotion.saturdayPrice : undefined;
+  const by = isObj(w.promotion) ? w.promotion.saturdayBy : undefined;
+  // Who set it (the 0.54.0 review): the office or the owner, under the admission rules only.
+  if (by !== undefined && (w.admission === undefined || (by !== 'office' && by !== 'owner'))) return false;
   return p === undefined || (w.admission !== undefined && isNum(p) && isValidPrice(p as Cents, (pinned ??= loadPinnedConstants())));
 };
 /**

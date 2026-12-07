@@ -78,3 +78,14 @@ From $50,000 at $0.27 a seat the year ends +$5,942 (was +$3,413), 36 of 52 weeks
 | $0.27 a seat + 0%, admission on | $2,545 · 0% lose · 97% full · rent $1,080 | $711 · 1% lose · 69% full · rent $675 | $249 · 12% lose · 59% full · rent $486 | −$54 · 69% lose · 49% full · rent $324 | −$238 · 100% lose · 39% full · rent $162 |
 
 `pnpm check` runs 25 of these years on `HALL_RATES[1]` (cli test `rent-bands`) and fails if the median leaves −$15,000…+$20,000 or more than 4 fold.
+
+## Engine 0.55.0: Saturday's price from each town's own record (the 0.54.0 review, I292)
+
+`sim rent --seeds 1-100 --rates 0.27/0 --cash 50000 --admission on`. The AI office now prices Saturday from that town's last two Saturdays and the price each charged, kept on the promotion, where 0.54.0 read the books' last eight weeks and forgot a town's Saturday a month back (Harbor City's price fell to the road's). The same years under the admission rules:
+
+| Start | Rent | Median close − start | P10 | P90 | Median lowest | P10 lowest | Weeks below start | Worst fall | Week's swing | Folds |
+|---|---|---|---|---|---|---|---|---|---|---|
+| $50,000 | flat $250 + 10% | $24,063 | −$24,775 | $89,732 | $46,048 | $23,857 | 20 of 52 | $3,953 | $781 | 1 of 100 |
+| $50,000 | $0.27 a seat + 0% | $9,021 | −$41,781 | $82,178 | $39,933 | $7,966 | 34 of 52 | $10,068 | $956 | 4 of 100 |
+
+At $0.27 a seat the year ends +$9,021 (0.54.0: +$5,942), the P10 lowest cash is $7,966 (was $5,587) and 4 years in 100 fold (was 7). Harbor City's average night is $2,627 (was $2,545); the other towns move by less than $15. The band check holds; the hall's defaults are unchanged.

@@ -404,6 +404,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The hall rules (D198): the forecast nets each hall's own rent.
     ...(world.halls ? { halls: world.halls } : {}),
     ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}),
+      ...(promo0.saturdayBy ? { saturdayBy: promo0.saturdayBy } : {}),
       ...((n) => (n ? ((t) => ({ saturdayTown: t, ...((h) => (h ? { saturdayHouses: h } : {}))((promo0.saturdayHouses ?? seedSaturdayHouses(world.history))[t]) }))(townAtIndex(world, n.townIndex)!.id) : {}))(weekNights(cal).find((n) => n.card === 'big')) } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
@@ -597,10 +598,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   if (ticketPrice !== promo0.ticketPrice) emit('price_change', null, [ownerId], { from: promo0.ticketPrice, to: ticketPrice });
   // Saturday's own price (D199), under the admission rules only: kept unless the owner sets it, null follows the road.
   let saturdayPrice: Cents | undefined = world.admission ? promo0.saturdayPrice : undefined;
+  // Who set it (the 0.54.0 review): the office's own call, or the owner's choice, which the office then leaves alone.
+  let saturdayBy: 'office' | 'owner' | undefined = world.admission ? promo0.saturdayBy : undefined;
+  if (decisions.saturdayBy !== undefined && (decisions.saturdayBy !== 'office' || decisions.saturdayPrice === undefined)) throw new DecisionRejected('owner', 'owner', 'tick: saturdayBy names the office\'s own Saturday price, and goes with one');
   if (decisions.saturdayPrice !== undefined) {
     if (!world.admission) throw new DecisionRejected('owner', 'owner', 'tick: Saturday has no price of its own without the admission rules');
     if (decisions.saturdayPrice !== null && !isValidPrice(decisions.saturdayPrice, c)) throw new DecisionRejected('owner', 'owner', `tick: the owner set an illegal Saturday price ${decisions.saturdayPrice}¢`);
     saturdayPrice = decisions.saturdayPrice ?? undefined;
+    saturdayBy = decisions.saturdayBy ?? 'owner';
   }
   if (saturdayPrice !== promo0.saturdayPrice && world.admission) emit('price_change', null, [ownerId], { saturday: true, from: promo0.saturdayPrice ?? null, to: saturdayPrice ?? null });
   if (decisions.release !== null) {
@@ -1702,10 +1707,10 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const { allowance: _spent, title: _title, saturdayPrice: _saturday, saturdayHouses: _houses, ...promoRest } = promo0;
+  const { allowance: _spent, title: _title, saturdayPrice: _saturday, saturdayBy: _by, saturdayHouses: _houses, ...promoRest } = promo0;
   // The allowance carries into next week only while its weeks last (D135); outside the sandbox there is none.
   const allowanceNext = openAllowance(allowance, cal.week + 1);
-  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}), rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
+  const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}), ...(saturdayBy ? { saturdayBy } : {}), rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
   // The week's books for the owner's trailing data (§7.1): its shows, outflow, net and each wrestler's pay.
   const weekPay: Record<string, Cents> = {};
   for (const e of ledger) if (e.party && (e.account === 'payoff' || e.account === 'retainer' || e.account === 'guarantee' || e.account === 'attraction_fee')) weekPay[e.party] = cents((weekPay[e.party] ?? 0) - e.amount);

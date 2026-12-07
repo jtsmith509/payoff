@@ -191,6 +191,8 @@ export interface OwnerView {
   readonly admission?: { readonly version: 1 };
   /** Saturday's own price (D199), when one is set; absent, Saturday charges `ticketPrice`. */
   readonly saturdayPrice?: Cents;
+  /** Who set Saturday's price (the 0.54.0 review): the office reprices only its own. */
+  readonly saturdayBy?: 'office' | 'owner';
   /** This week's Saturday town (D199), under the admission rules in a big show's week. */
   readonly saturdayTown?: string;
   /** That town's last two Saturdays, oldest first, from the office's record (the 0.54.0 review). */

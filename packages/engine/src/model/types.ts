@@ -256,6 +256,12 @@ export interface Promotion {
    */
   readonly saturdayPrice?: Cents;
   /**
+   * Who last set Saturday's price (the 0.54.0 review), under the admission rules: 'office' when it was the office's own
+   * call, 'owner' when the owner chose it (a price, or the road's). The office reprices Saturday only while it's its own
+   * to price: never set, or set by the office. Absent with a price set (an older world): the owner's.
+   */
+  readonly saturdayBy?: 'office' | 'owner';
+  /**
    * The office's Saturday record (the 0.54.0 review), under the admission rules: each town's last two Saturday shows,
    * oldest first, with the price each charged. The books keep eight weeks; a town's Saturdays come a month or more
    * apart, so its pricing evidence is kept here. Absent in an older world: rebuilt from its books at its next week.
