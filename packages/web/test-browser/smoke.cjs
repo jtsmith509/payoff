@@ -8404,6 +8404,37 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !oldRow && oldLabel === 'Ticket price' && errors.length === 0,
       `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, commit, lineSet, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
   }
+
+  // 136. A genuine 0.52.0 save (the 0.53.0 review): Television Bids on territory 2 with its first week played, recorded
+  // from the 0.52.0 page (packages/web/test/fixtures/tv-bids-0.52.0.json). It continues as it is on this version, under
+  // its own rules: no hall rules (the flat rent), no admission rules (one ticket price), and plays on.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'tv-bids-0.52.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
+      label: (document.querySelector('label[for="price"]')?.textContent ?? '').trim(), bids: !!document.querySelector('#bids'), rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.textContent ?? '') }));
+    const s0 = await saved(page);
+    // Its deadline week, left unanswered (it stays with Channel 6), played as the office books it.
+    await page.click('#confirm-owner');
+    for (let k = 0; k < 12; k++) {
+      await page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) break;
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; } // Channel 6's broadcast, the booker's pick
+      await runCards(page);
+    }
+    const s1 = await saved(page);
+    const rents = (s1.reports ?? []).length;
+    await ctx.close();
+    check(office.week === '41' && !office.satRow && office.label === 'Ticket price' && office.bids && !office.rebuilt
+      && s0.world.identity.engineVersion === '0.52.0' && !s0.world.halls && !s0.world.admission && s1.world.week === 41 && !s1.world.halls && !s1.world.admission && errors.length === 0,
+      `a genuine 0.52.0 Television Bids save continues on its own rules (one price, the flat rent) and plays on (${JSON.stringify({ office, week1: s1.world.week, reports: rents, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
