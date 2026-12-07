@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
-import { guaranteedAfter } from '@payoff/engine';
-import { BIDS_POLICIES, bidsProspect, bidsStart, forecastMoney, forecastPlan, playBids, renderBidsReport } from '../src/bids-harness';
+import { DEFAULT_HOOKS, guaranteedAfter, tick, type World } from '@payoff/engine';
+import { BIDS_POLICIES, bestClassic, bidsProspect, bidsStart, forecastMoney, forecastPlan, playBids, renderBidsReport, rulesProfile } from '../src/bids-harness';
 
 const C = loadPinnedConstants();
 
@@ -39,8 +39,26 @@ describe('the Television Bids harness', () => {
     expect(r.took).toBe(best);
     expect(run('forecast')).toEqual(r);
   });
+  it('starts as the page\'s New Game, and prices the Classic on Saturday\'s own price, the road\'s left as set (the 0.54.0 review)', () => {
+    expect(start.world).toMatchObject({ moves: { version: 1 }, admission: { version: 1 } });
+    expect(start.world.halls).toBeDefined();
+    expect(rulesProfile()).toBe('moves on, halls on, admission on (the page\'s New Game)');
+    let w: World = start.world;
+    while (w.week < start.scenario.endWeek - 1) w = tick(w, { constants: C, hooks: DEFAULT_HOOKS }).world;
+    const plain = tick(w, { constants: C, hooks: DEFAULT_HOOKS }), best = bestClassic(w, C, DEFAULT_HOOKS);
+    const shows = (r: typeof plain) => r.world.history.at(-1)!.shows;
+    // The road: the same price on every loop night, and the office's price after it, as without the sweep.
+    expect(best.world.promotion!.ticketPrice).toBe(plain.world.promotion!.ticketPrice);
+    expect(shows(best).filter((s) => s.kind === 'loop').map((s) => s.price)).toEqual(shows(plain).filter((s) => s.kind === 'loop').map((s) => s.price));
+    // The Classic: its own price, at least the plain week's gate.
+    const classic = (r: typeof plain) => shows(r).find((s) => s.kind === 'tentpole')!;
+    expect(classic(best).price * classic(best).attendance).toBeGreaterThanOrEqual(classic(plain).price * classic(plain).attendance);
+    expect(best.world.promotion!.saturdayPrice ?? best.world.promotion!.ticketPrice).toBe(classic(best).price);
+  });
   it('reports every policy', () => {
     const report = renderBidsReport([local, station, market], [2]);
+    expect(report).toContain('Rules: moves on, halls on, admission on (the page\'s New Game).');
+    expect(report).toContain('upper bound');
     for (const p of BIDS_POLICIES) expect(report).toContain(`| ${p} |`);
   });
 });
