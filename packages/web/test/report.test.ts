@@ -41,6 +41,12 @@ describe('the ringside critic', () => {
     expect(m.broken).toBe(true);
     // the wrestlers' IDs ride along for their portraits (D152)
     expect(m.ids).toEqual(['A', 'B']);
+    expect(m.winnerId).toBeUndefined();
+  });
+
+  it('keeps the winner\'s ID as the result recorded it (the 0.57.0 review)', () => {
+    const e = { id: 'E2', week: 40, day: 'Mon', townId: 'T', showId: 'S', phase: 'night', type: 'match_result', participants: ['A', 'B'], payload: { matchId: 'M', position: 'main', winnerId: 'B', finish: 'clean', minutes: 10, starsRaw: 2, starsDisplay: 2, offenders: [], booked: { blowoff: false } } } as unknown as SimEvent;
+    expect(matchLine(start, e, 2).winnerId).toBe('B');
   });
 
   it('marks an upset when the smaller name wins, by Star Power before the week (D182)', () => {

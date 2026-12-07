@@ -66,6 +66,10 @@ export interface SaturdaysFigures {
   readonly takeoverPrice: number;
   /** His dates so far from the books: each one's net after his cut (cents), and the line one full house nets without him. */
   readonly datesNet: readonly number[];
+  /** The dates he has worked so far and the town each played (by index): what the books show. */
+  readonly worked: readonly { readonly week: number; readonly townIndex: number }[];
+  /** The prospect's Star Power gained since the takeover (null without a prospect): the star ending's measure. */
+  readonly prospectGain: number | null;
   readonly line: number;
   readonly bars: { readonly money: number; readonly starGain: number; readonly starHouse: number; readonly townHouse: number };
 }
@@ -90,13 +94,17 @@ export function saturdaysFiguresOf(world: World, c: Constants, scenario: Scenari
   const draw = (1 + (a.appeal ?? ATTRACTION_APPEAL)) ** 0.8;
   const cash = saturdayForecast(houses, SATURDAYS_ADVICE.cashPrice, home.capacity, c, p.staff.owner.grades.financialMgmt, draw);
   // An older save has no takeover price: Harbor City's last Saturday before the takeover, else the ticket price.
+  const ran = visitorDates(world, v);
   const takeoverPrice = scenario.takeoverPrice ?? [...houses].reverse().find((h) => h.week < scenario.startWeek)?.price ?? p.saturdayPrice ?? p.ticketPrice;
   return {
     week, dates: x.dates, endWeek: scenario.endWeek, townIndex: x.townIndex,
     visitor: { id: v, attraction: a }, prospect: pro,
     saturdays: world.saturdays ?? [], manager: a.manager,
     firstStars, cashHouse: cash ? cash.mid : null, takeoverPrice,
-    datesNet: visitorDates(world, v).map((d) => d.net), line: scenario.without ?? 0,
+    datesNet: ran.map((d) => d.net),
+    worked: ran.map((d) => ({ week: d.week, townIndex: world.towns.findIndex((t) => t.id === d.townId) })),
+    prospectGain: pro ? (world.wrestlers[pro]?.starPower ?? 0) - (scenario.takeoverStarPower?.[pro] ?? world.wrestlers[pro]?.starPower ?? 0) : null,
+    line: scenario.without ?? 0,
     bars: { money: x.money, starGain: x.starGain, starHouse: x.starHouse, townHouse: x.townHouse },
   };
 }
@@ -131,11 +139,14 @@ export interface SaturdaysPlanAdvice {
 
 /**
  * Why the advice recommends its plan: 'provisional' at the takeover (the first meeting's forecast against the manager's
- * bars); 'kept' the plan followed; 'switch' the checkpoint chose another.
+ * bars); 'kept' the plan the owner chose, still open; 'switch' the checkpoint chose another; 'pick' the checkpoint's
+ * plan when the owner hasn't chosen one; 'lost' the plan the owner chose can't make its ending, and nothing takes over.
  */
 export type SaturdaysWhy =
   | { readonly kind: 'provisional'; readonly stars: number | null; readonly house: number | null; readonly clears: boolean | null }
   | { readonly kind: 'kept'; readonly plan: SaturdaysPlanId }
+  | { readonly kind: 'pick'; readonly plan: SaturdaysPlanId }
+  | { readonly kind: 'lost'; readonly plan: SaturdaysPlanId }
   | { readonly kind: 'switch'; readonly from: SaturdaysPlanId; readonly to: SaturdaysPlanId; readonly reason: 'manager' | 'pace' };
 
 export interface SaturdaysAdvice {
@@ -147,12 +158,19 @@ export interface SaturdaysAdvice {
 /** How many of his dates have run before `f.week`. */
 const worked = (f: SaturdaysFigures) => f.datesNet.length;
 
-/** The manager's answer if the loss were asked for the prospect now (on his last date), from their first meeting. */
+/**
+ * The manager's answer to the loss the star plan asks for at his last date, as things stand (the 0.57.0 review: on the
+ * dates actually left). He hears one ask only: once asked, his answer stands, for whoever it was asked. Without an ask,
+ * false once his last date has gone by, or when the prospect hasn't met him and no date before the last is left for
+ * their first meeting; null while that first meeting is still to come; else what he would say at the last date.
+ */
 function managerWill(f: SaturdaysFigures): boolean | null {
   if (!f.prospect) return false;
-  const first = (f.visitor.attraction.met ?? []).find((m) => m.id === f.prospect) ?? null;
-  if (!first) return null;
-  if (f.visitor.attraction.lossAsked) return f.visitor.attraction.lossAgreed !== undefined;
+  const a = f.visitor.attraction, last = f.dates.at(-1)!;
+  if (a.lossAsked) return a.lossAgreed !== undefined;
+  if (f.week > last) return false;
+  const first = (a.met ?? []).find((m) => m.id === f.prospect) ?? null;
+  if (!first) return f.dates.some((w) => w >= f.week && w < last) ? null : false;
   return managerAnswer({ datesLeft: 1, askedBefore: false, first }, f.manager).agreed;
 }
 
@@ -222,14 +240,19 @@ function plan(f: SaturdaysFigures, id: SaturdaysPlanId, lossAgreed: boolean): Sa
   }
   const moves = townMoves(f);
   const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
-  // On: one of his dates is (or will be) there; behind: none yet, one can still move; lost: none can.
-  const state = f.dates.some(there) ? 'on' : f.dates.some((w) => w > f.week) && f.endWeek > f.week ? 'behind' : 'lost';
+  // The ending needs one of his dates there and the Saturday after there (the 0.57.0 review: on the dates as they ran).
+  // A date counts once he has worked it there, or while it's still to come there; a date can move only in a week before
+  // it, so the Saturday after is out of reach from its own week unless it's there already.
+  const dated = f.worked.some((d) => d.townIndex === f.townIndex) || f.dates.some((w) => w >= f.week && there(w));
+  const finalOk = there(f.endWeek) || f.endWeek > f.week;
+  // On: a date is there and the Saturday after is or can be; behind: none yet, one can still move; lost: neither.
+  const state = !finalOk ? 'lost' : dated ? 'on' : f.dates.some((w) => w > f.week) ? 'behind' : 'lost';
   const ck: SaturdaysCheckpoint = { metric: 'town', state, now: null, target: f.bars.townHouse };
   return { id, price: null, ask: moves.length ? { id: v, towns: moves } : null, bout: null, checkpoint: ck, open: ck.state !== 'lost' };
 }
 
 /**
- * The advice for the week. `followed` is the plan the owner has been following (null before any); `lossAgreed` whether
+ * The advice for the week. `followed` is the plan the owner chose to follow (null before any); `lossAgreed` whether
  * the manager agreed this week's loss (read on the Cards, after the Office's word).
  */
 export function saturdaysAdvice(f: SaturdaysFigures, followed: SaturdaysPlanId | null = null, lossAgreed = false): SaturdaysAdvice {
@@ -242,10 +265,13 @@ export function saturdaysAdvice(f: SaturdaysFigures, followed: SaturdaysPlanId |
     const clears = f.firstStars === null ? null : ck.state === 'on';
     return { plans, recommended: plans.star.open ? 'star' : 'money', why: { kind: 'provisional', stars: f.firstStars, house: ck.house ?? null, clears } };
   }
+  // The plan the owner chose (the 0.57.0 review: only a plan chosen is "kept"); without one, the star plan's checkpoint
+  // decides as it would have.
   const from = followed ?? 'star';
   if (from === 'star' && !plans.star.open) {
     const to: SaturdaysPlanId = plans.money.checkpoint!.state === 'on' || plans.money.checkpoint!.state === 'ahead' ? 'money' : 'town';
     return { plans, recommended: to, why: { kind: 'switch', from, to, reason: to === 'money' ? 'manager' : 'pace' } };
   }
-  return { plans, recommended: from, why: { kind: 'kept', plan: from } };
+  if (!followed) return { plans, recommended: from, why: { kind: 'pick', plan: from } };
+  return { plans, recommended: from, why: plans[from].open ? { kind: 'kept', plan: from } : { kind: 'lost', plan: from } };
 }

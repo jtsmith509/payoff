@@ -78,6 +78,8 @@ Under the New Game rules the takeover's price is Harbor City's; setting it in Mi
 
 Bars on 1–40: (1) 70.0% against `town2` at 60.0%; (2) 7 of 16; (3) money 47.5% (47.5%), the star 52.5% (`local-loss` 52.5%), Millbrook 60.0% (`town2` 60.0%).
 
+**On engine 0.58.0 (I297)**, after the checkpoints moved to the dates as they ran (the manager's answer once given, a Millbrook date worked, the Saturday after out of reach) and the advice learned the plan the owner chose, seeds 401–500 were run again: every advice row and all three bars are as above (`advice` 70.0% against `town2` 64.0%; bar 2, 15 of 36).
+
 ## The run
 
 Engine 0.48.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`. 25 territories (seeds 1–25), economy 1; weeks 23–28, his dates in weeks 25, 26, 27, judged on the final Saturday (week 28). His terms: $1,000 plus 15% of each gate over $7,000; the counter $250 plus 30%. His lift 1.5 (the touring giant's 0.125). His manager puts a local over at the last date for $500 after a first meeting of 1.6★ before 3,500. The shipped bars: money $2,000 over three full houses at the takeover's price without him; a local in the final main event 10 Star Power up on the takeover, before 3,000; Millbrook's final house 2,100.

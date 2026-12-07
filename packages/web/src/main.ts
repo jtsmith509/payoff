@@ -6,7 +6,7 @@
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   DRAFT, DRAFT_POOL_VERSION, ageAt, traitValue, divisionOf, type Division, type Pronouns, heightText, isDraftRecipe, type DraftRecipe, pronounsOf, RING_STYLE_WORDS, styleLine, wrestlerProfile, type ProfileRole, type RingStyle, type WrestlerProfile, draftProblem, draftSpend, generateDraftPool, officeDraft, type DraftPool, type DraftTier,
-  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, marketHouse, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
+  ENGINE_VERSION, FIRST_CHAMPION, VACANT_BELT, THREE_SATURDAYS, TV_BIDS, COUNTER_BAR, GIVEN_CAP, GIVEN_CLEAN, GIVEN_DIRTY, SECOND_BOUT, bestKnown, classicFloorGate, type SaturdayHouse, offerTerms, townAtIndex, type OfferId, type Town, visitorDates, belowLine, firstChampionCommission, promotionProfile, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, houseWords, bookerRecoveryAdvice, bookerRefusalAdvice, bookerTrustLabel, bufferWeeks,
   hallFee, rent as hallRent, seedSaturdayHouses, nextSaturdayPrice, officeSaturday, calendarWeek as monthlyWeek, calendarOf, checkRecoveryPlan, isEventBudgetWeek, townFinishCost, weekNights, isValidPrice, letterBand, occasionLift, positionLabel,
   cardMinutes, boutDrawEstimate, defaultAllocation, fHype, scriptedHeatPath, isMaskedRingName, showMinutes, stepWeek, weeksToTentpole, MATCH_MINUTES_MAX, MATCH_MINUTES_MIN, SQUEEZE_MINUTES, applyFix as applyCardFix, boutForecast, bookerViewOf, canTurn, likelyHeadliners, heatPath, starPowerTransfer, eventAdjustRates, eventWeeks, bookingWarnings, boutsToMatches, priceForecast, drawFactor, buildProblem, cardSizes, completeCard, feudGrade, feudOptions, freshness, heatForecast, keptSegments, promoCount, ringMinutes, suggestBout, boutIdeas,
   type BookingWarning, type BoutForecast, type FeudOption, type HeatPathWeek, type HeatForecast,
@@ -33,7 +33,7 @@ import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefor
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
+import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
@@ -779,9 +779,9 @@ function saturdayHousesIn(townId: string): readonly SaturdayHouse[] {
  * covers the hall, and the town's last Saturday. Easy gives a planning estimate, Normal a range, and Hard the known
  * figures only: the seats, a full house's gate, the rent and the last result.
  */
-function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; cover: string | null } {
+function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; range: string | null; cover: string | null } {
   const next = nextSaturday(), now = game!.world.week + 1;
-  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, cover: null };
+  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, range: null, cover: null };
   const { week, town } = next, seats = town.capacity.toLocaleString('en-US');
   const when = week === now ? 'This Saturday' : `Next Saturday show, ${weekLabel(week)}`;
   const last = lastSaturdayIn(town.name, now);
@@ -792,15 +792,17 @@ function saturdayLines(pr: number, v: OwnerView): { line: string; expected: stri
   const expected = blind() ? null
     : tentpole ? `No estimate: the office's Saturdays are monthly shows, and ${classicShort()} draws above them.`
     : !f ? `No estimate: the office has no Saturday in ${town.name} on its books.`
-    : level() === 'easy' ? ((lo: number, hi: number) => `Expected at ${price(pr)}: about ${f.mid.toLocaleString('en-US')} paid (a central planning range of ${countRange(lo, hi)}), about ${dollars(f.mid * pr)} at the gate${like}.`)(Math.round(f.mid - (f.mid - f.low) * EASY_NARROW), Math.round(f.mid + (f.high - f.mid) * EASY_NARROW))
+    : level() === 'easy' ? `Expected at ${price(pr)}: about ${f.mid.toLocaleString('en-US')} paid, about ${dollars(f.mid * pr)} at the gate.`
     : f.floorOnly ? `Expected at ${price(pr)}: at least ${f.low.toLocaleString('en-US')} paid, up to a full house: every Saturday there on record sold out${like}.`
     : `Expected at ${price(pr)}: about ${countRange(f.low, f.high)} paid${like}.`;
+  // Easy leads with the central estimate and the gate; its range sits in a detail (the 0.57.0 review).
+  const range = f && level() === 'easy' && !blind() ? `A central planning range of ${countRange(Math.round(f.mid - (f.mid - f.low) * EASY_NARROW), Math.round(f.mid + (f.high - f.mid) * EASY_NARROW))} paid${like}.` : null;
   const fee = hallFee(game!.world.halls, town.capacity);
   const need = fee ? coverNeed(fee.flat, fee.share, pr) : null;
   const cover = need === null ? null : `To cover the hall at ${price(pr)}: ${need > town.capacity ? 'not even a full house' : `${need.toLocaleString('en-US')} of ${seats} paid`} (${dollars(fee!.flat * 100)}).`;
   // The ceiling is known arithmetic: kept where no estimate stands in for it.
   const ceiling = f ? '' : ` ${dollars(town.capacity * pr)} full at ${price(pr)}.`;
-  return { line: `${when}: ${town.name}, ${seats} seats.${ceiling}${lastText}`, expected, cover };
+  return { line: `${when}: ${town.name}, ${seats} seats.${ceiling}${lastText}`, expected, range, cover };
 }
 /**
  * This week's loop towns at their last visit, beside the price (the Vacant Belt playtest: Lone Pine drew 189 of 600 at
@@ -1878,12 +1880,14 @@ function snapshotForecast(answers: WeekAnswers): void {
 
 function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekReport {
   const g = game!;
-  // Easy's advice (D201) remembers the plan it followed this week and its face, as `sim bids`' advice policy does.
+  // Easy's advice (D201, D202) remembers the plan the owner chose this week, and the face plan's wrestler, as `sim bids`'
+  // and `sim saturdays`' advice policies remember the plan they follow. A plan only recommended is not remembered as
+  // followed (the 0.57.0 review): next week's advice reads the deal, the dates and the cards as they are.
   const f = followedPlan();
-  if (f) { const face = f.p.face ?? g.bidsAdvice?.face; g.bidsAdvice = { plan: f.p.id, ...(face ? { face } : {}) }; }
-  // Three Saturdays' advice (D202) remembers the plan it followed, as `sim saturdays`' advice policy does.
+  if (f?.chosen) { const face = f.p.face ?? g.bidsAdvice?.face; g.bidsAdvice = { plan: f.p.id, ...(face ? { face } : {}) }; }
   const sf = satFollowed();
-  if (sf) g.satAdvice = { plan: sf.p.id };
+  if (sf?.chosen) g.satAdvice = { plan: sf.p.id };
+  delete g.planPick;
   // The decisions that played this week, so the run can be rebuilt on a later version (D132 K1).
   g.log = [...(g.log ?? []), { week: g.world.week + 1, answers: structuredClone(used) as WeekAnswers, ...pinsChanged(g) }];
   // Whatever way the first week was played (even delegated from the price step), the guide moves on to its result (Codex, I141).
@@ -4214,9 +4218,12 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
  * shows the still.
  */
 const revealed = new Set<string>();
+/** The run the reveals above belong to (the 0.57.0 review): a New Game or a load starts them afresh. */
+let revealedFor: object | null = null;
 function firstReveal(key: string): boolean {
   // Behind the Show File that opens after a big show, a picture waits to reveal itself until it's closed (I225).
   if (showFileFirst) return false;
+  if (revealedFor !== game) { revealed.clear(); revealedFor = game; }
   if (revealed.has(key)) return false;
   revealed.add(key);
   if (!/^(inside|marquee|champ|ring):/.test(key) || !game) return true;
@@ -4330,7 +4337,9 @@ function ringScene(r: WeekReport): HTMLElement | null {
   const t = titleOf(game?.world);
   const m = ringMoment(r, t?.lineage ?? []);
   if (!m) return null;
-  const houseWords = m.house === 'sellout' ? 'a full house on its feet behind the ropes' : m.house === 'strong' ? 'a good house behind the ropes' : 'rows of empty seats behind the ropes';
+  // A full house is on its feet for a result (the 0.57.0 review), not for a disqualification, a draw or a broken finish.
+  const settled = m.kind !== 'called_off';
+  const houseWords = m.house === 'sellout' ? `a full house${settled ? ' on its feet' : ''} behind the ropes` : m.house === 'strong' ? 'a good house behind the ropes' : 'rows of empty seats behind the ropes';
   const crowdWords = m.reaction === 'mixed' ? ', the crowd split between cheers and fists' : m.reaction === 'burst' ? ', the crowd in short, uneven bursts' : '';
   const b = m.bout, min = `${b.minutes} min.`;
   let label: string, head: string, line: string, said: string;
@@ -4965,6 +4974,11 @@ function rosterRows(): RosterRow[] | null {
 let talentTab: 'roster' | 'free' | 'other' = 'roster';
 /** The Office decision, while it's this week's step: signing and releasing happen only then. */
 const officeStep = () => (step?.kind === 'decision' && step.decision.kind === 'owner' ? step.decision : null);
+/**
+ * The price the office would set Saturday at this week, on that town's own record (the 0.57.0 review's "The office's
+ * price"): null when it follows the road. Without the admission rules Saturday has no price of its own (undefined).
+ */
+const officeSatPrice = (v: OwnerView, road: number): number | null | undefined => v.admission ? nextSaturdayPrice({ ...v, saturdayBy: 'office' }, road as Cents, C) ?? null : undefined;
 /** Turn a wrestler, or take the turn back, in the Office's draft (D128 H4). */
 function talentTurn(id: string): void {
   const d = officeStep();
@@ -6719,7 +6733,7 @@ function satPriorities(): Priority[] {
   const f = satFollowed();
   if (f && now <= x.endWeek) {
     const ck = satCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
-    const lead = sw ? satWhyText(f.a.adv, f.a.fig) : `The Office's plan: ${satPlanName(f.p.id)}.`;
+    const lead = sw || f.a.adv.why.kind === 'lost' ? satWhyText(f.a.adv, f.a.fig) : f.chosen ? `Following the Office's plan: ${satPlanName(f.p.id)}.` : `The Office recommends: ${satPlanName(f.p.id)}.`;
     out.push({ tier: sw || slip ? 1 : 2, kind: 'sat-plan', icon: 'ticket', ...(sw || slip ? { short: `${satPlanName(f.p.id)} · ${sw ? 'switch plans' : 'behind'}` } : {}),
       text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' '), ...(officeStep() ? { go: toOffice('See the plans') } : {}) });
   }
@@ -6736,14 +6750,39 @@ function satAdvice(): { fig: SaturdaysFigures; adv: SaturdaysAdvice } | null {
   if (!g || !satRun() || blind()) return null;
   const fig = saturdaysFiguresOf(g.world, C, g.scenario);
   if (!fig || fig.week > fig.endWeek) return null;
-  const mem = level() === 'easy' ? g.satAdvice?.plan ?? null : null;
-  return { fig, adv: saturdaysAdvice(fig, mem, managerReply()?.agreed ?? false) };
+  return { fig, adv: saturdaysAdvice(fig, level() === 'easy' ? satChosen() : null, managerReply()?.agreed ?? false) };
+}
+/** Whether a plan ID is one of the Office's plans for the scenario being played. */
+const isSatPlan = (x: string): x is SaturdaysPlanId => x === 'money' || x === 'star' || x === 'town';
+const isBidsPlan = (x: string): x is BidsPlanId => x === 'money' || x === 'face' || x === 'market';
+/** The plan the owner chose (the 0.57.0 review): one picked at this week's Office, else the one kept from an earlier week. */
+function satChosen(): SaturdaysPlanId | null {
+  const g = game!, pick = g.planPick;
+  return pick?.week === g.world.week + 1 && isSatPlan(pick.plan) ? pick.plan : g.satAdvice?.plan ?? null;
+}
+function bidsChosen(): BidsPlanId | null {
+  const g = game!, pick = g.planPick;
+  if (pick?.week === g.world.week + 1 && isBidsPlan(pick.plan)) return pick.plan;
+  // Before a deal is taken, each week's answer is chosen afresh: the advice recommends by the hour's reach, as the
+  // harness's does, whatever was chosen last week (a refused counter changes it). Once a deal is taken, the plan stands.
+  return g.world.bids?.chosen ? g.bidsAdvice?.plan ?? null : null;
+}
+/** The owner picks one of the Office's plans at this week's Office: it is the plan followed from this week on. */
+function pickPlan(plan: SaturdaysPlanId | BidsPlanId): void {
+  if (!game || level() !== 'easy') return;
+  game.planPick = { week: game.world.week + 1, plan };
+  save();
 }
 const satPlanName = (id: SaturdaysPlanId): string => id === 'money' ? 'Money' : id === 'star' ? 'A local star' : townAtIndex(game!.world, barsOf(THREE_SATURDAYS, game!.world).townIndex)?.name ?? 'The second town';
-/** The plan Easy follows this week (null off Easy). */
-function satFollowed(): { a: { fig: SaturdaysFigures; adv: SaturdaysAdvice }; p: SaturdaysPlanAdvice } | null {
+/**
+ * The plan Easy follows this week (null off Easy): the one the owner chose while it can still make its ending, else the
+ * recommendation; `chosen` when it's the owner's.
+ */
+function satFollowed(): { a: { fig: SaturdaysFigures; adv: SaturdaysAdvice }; p: SaturdaysPlanAdvice; chosen: boolean } | null {
   const a = level() === 'easy' ? satAdvice() : null;
-  return a ? { a, p: a.adv.plans[a.adv.recommended] } : null;
+  if (!a) return null;
+  const mine = satChosen(), chosen = !!mine && a.adv.plans[mine].open;
+  return { a, p: a.adv.plans[chosen ? mine! : a.adv.recommended], chosen };
 }
 /** Why the Office recommends its plan, in its own words. */
 function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
@@ -6759,7 +6798,9 @@ function satWhyText(adv: SaturdaysAdvice, fig: SaturdaysFigures): string {
   if (w.kind === 'switch') return w.reason === 'manager'
     ? `${v}'s manager won't put ${pro} over. His dates are on the money's pace, so the Office plays the rest for the money.`
     : `${v}'s manager won't put ${pro} over, and his dates are behind the money's pace. ${satPlanName('town')} can still be made: ${fig.dates.some((wk) => fig.saturdays.find((x) => x.week === wk)?.townIndex === fig.townIndex) ? 'one of his dates is there already, and the Saturday after goes there too' : 'his last date and the Saturday after there'}.`;
-  return 'The Office keeps to the plan it started.';
+  if (w.kind === 'kept') return `You chose ${satPlanName(w.plan)}, and it can still make its ending.`;
+  if (w.kind === 'lost') return `${satPlanName(w.plan)} can't make its ending now, and no other plan can. The Office plays the rest for the money.`;
+  return `You haven't chosen a plan. ${satPlanName(w.plan)} can still make its ending: choose it at the Office to follow it.`;
 }
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */
 function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: string; fix: string | null } | null {
@@ -6767,7 +6808,10 @@ function satCheckText(p: SaturdaysPlanAdvice, fig: SaturdaysFigures): { text: st
   if (!cp) return null;
   if (cp.metric === 'manager') {
     const bar = `${starsText(m.stars)} before ${m.house.toLocaleString('en-US')}`;
-    if (cp.state === 'ahead' || cp.state === 'lost') return { text: `${pro}'s first match with him rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: ${cp.state === 'ahead' ? 'his manager will put him over at the last date' : `under the manager's ${bar}, so he won't put him over`}.`, fix: null };
+    // After the first match (the 0.57.0 review): both of the ending's own needs, as they stand.
+    const gain = fig.prospectGain, ending = cp.state === 'ahead' && fig.prospect
+      ? ` The ending still needs ${pro} at Star Power +${fig.bars.starGain} on the takeover${gain !== null ? ` (${gain >= 0 ? '+' : '−'}${Math.abs(gain)} so far)` : ''}, and week ${wkNo(fig.endWeek)}'s Saturday headlined by him before ${fig.bars.starHouse.toLocaleString('en-US')} or more.` : '';
+    if (cp.state === 'ahead' || cp.state === 'lost') return { text: `${pro}'s first match with him rated ${starsText(cp.now ?? 0)} before ${(cp.house ?? 0).toLocaleString('en-US')}: ${cp.state === 'ahead' ? 'his manager will put him over at the last date' : `under the manager's ${bar}, so he won't put him over`}.${ending}`, fix: null };
     return {
       text: cp.now === null ? `The manager wants their first match at ${bar}. ${Cap(bookerName())} forecasts it from his first week.` : `${Cap(bookerName())} forecasts their first match at ${starsText(cp.now)}; the manager wants ${bar}.`,
       fix: cp.state === 'behind' ? `Book ${pro} against him on top as the plan does, at the office's price, so the house is full.` : null,
@@ -6792,7 +6836,9 @@ function satBoutText(b: SaturdaysBout | null): string {
 function satPlanDraft(p: SaturdaysPlanAdvice, o: OwnerDraft): Partial<OwnerDraft> {
   const ask = p.ask, d = o.visitor ?? {};
   const visitor: VisitorDraft = { ...d, ...(ask?.towns ? { towns: { ...d.towns, ...Object.fromEntries(ask.towns.map((t) => [t.week, t.townIndex])) } } : {}), ...(ask?.loss ? { loss: ask.loss.local } : {}) };
-  const priced = p.price === null ? {} : game!.world.admission ? { sat: p.price, satOffice: undefined } : { price: p.price };
+  // A plan's null price is the office's own (the 0.57.0 review): it hands Saturday back rather than keep the old one.
+  const v = officeStep()?.view, office = v ? officeSatPrice(v, o.price) : undefined;
+  const priced = p.price === null ? (office !== undefined ? { sat: office, satOffice: true } : {}) : game!.world.admission ? { sat: p.price, satOffice: undefined } : { price: p.price };
   return { ...priced, visitor };
 }
 /** The Office's plans for his dates (D202): Easy recommends one, with why; Normal lists them. */
@@ -6800,22 +6846,26 @@ function satPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: bo
   const a = satAdvice();
   if (!a) return null;
   const easy = level() === 'easy', rec = a.adv.recommended, sat = a.fig.dates.includes(a.fig.week) || a.fig.week === a.fig.endWeek;
+  // The plan the owner chose is the one followed (the 0.57.0 review): the box says so, and marks it.
+  const f = easy ? satFollowed() : null, mine = f?.chosen ? f.p.id : null;
   const order = easy ? [rec, ...SATURDAYS_PLANS.filter((x) => x !== rec)] : [...SATURDAYS_PLANS];
   return h('div', { class: 'bid-plans', id: 'sat-plans' },
     h('h4', {}, 'The Office\'s plans'),
-    easy ? h('p', { class: 'note', id: 'sat-recommend' }, h('b', {}, `The Office recommends: ${satPlanName(rec)}. `), satWhyText(a.adv, a.fig))
+    easy ? h('p', { class: 'note', id: 'sat-recommend' }, mine && mine !== rec
+      ? [h('b', {}, `Following the Office's plan: ${satPlanName(mine)}. `), `You chose it. The Office recommends ${satPlanName(rec)}: `, satWhyText(a.adv, a.fig)]
+      : [h('b', {}, `${mine ? 'Following the Office\'s plan' : 'The Office recommends'}: ${satPlanName(rec)}. `), satWhyText(a.adv, a.fig)])
       : h('p', { class: 'note', id: 'sat-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
     order.map((id) => {
       const p = a.adv.plans[id], ck = satCheckText(p, a.fig), word = visitorWords(p.ask);
       return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `sat-plan-${id}` },
-        h('b', {}, satPlanName(id)), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null,
+        h('b', {}, satPlanName(id)), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null, id === mine ? [' ', h('span', { class: 'badge' }, 'Chosen')] : null,
         p.open ? null : [' ', h('span', { class: 'note' }, '(out of reach now)')],
         h('ul', { class: 'plain' },
           sat ? h('li', {}, h('span', { class: 'label' }, 'Saturday\'s price '), p.price === null ? 'the office\'s' : price(p.price)) : null,
           h('li', {}, h('span', { class: 'label' }, 'His manager '), word ?? 'nothing this week'),
           sat ? h('li', {}, h('span', { class: 'label' }, 'Main event '), satBoutText(p.bout)) : null,
           ck ? h('li', { id: `sat-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: easy && id === rec ? 'primary' : '', id: `sat-plan-${id}-use`, onclick: () => set(satPlanDraft(p, o)) }, 'Set this week as this plan does')) : null);
+        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: easy && id === (mine ?? rec) ? 'primary' : '', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); set(satPlanDraft(p, o)); } }, 'Set this week as this plan does')) : null);
     }));
 }
 /** The best man left on Saturday's card for the plan's final main event: not the prospect, by Star Power. */
@@ -7540,7 +7590,8 @@ const ownerOver = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => (i
 function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): OwnerDecisions {
   return {
     ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
-    ...(d.view.admission && o.sat !== undefined ? { saturdayPrice: o.sat as Cents | null, ...(o.satOffice ? { saturdayBy: 'office' as const } : {}) } : {}),
+    ...(d.view.admission && o.satOffice ? { saturdayPrice: (officeSatPrice(d.view, o.price) ?? null) as Cents | null, saturdayBy: 'office' as const }
+      : d.view.admission && o.sat !== undefined ? { saturdayPrice: o.sat as Cents | null } : {}),
     ...(isEventBudgetWeek(d.view.calendar, C) ? { eventBudget: ownerTotal(o) > 0 ? { production: (Math.round(o.production) * 100) as Cents, promotion: (Math.round(o.promotion) * 100) as Cents } : null } : {}),
     ...(eventAdjustRates(d.view.calendar, C).raise > 0 && ((o.prodChange ?? 0) !== 0 || (o.promoChange ?? 0) !== 0) ? { eventBudgetChange: { production: Math.round(o.prodChange ?? 0) * 100, promotion: Math.round(o.promoChange ?? 0) * 100 } } : {}),
     ...(o.turns?.filter((t) => t !== o.release).length ? { turns: o.turns.filter((t) => t !== o.release) } : {}),
@@ -7713,7 +7764,10 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const prices = Array.from({ length: Math.round((hi - lo) / stepC) + 1 }, (_, k) => lo + k * stepC).filter((x) => isValidPrice(x as Cents, C));
   // Saturday's own price (D199), under the admission rules: the choice (null follows the road), today's, and the price it charges.
   const adm = !!v.admission, satNow = v.saturdayPrice ?? null;
-  const satSel = (): number | null => (o.sat !== undefined ? o.sat : satNow);
+  // The office's own price (the 0.57.0 review): chosen, or kept while the office still sets it and nothing else is chosen.
+  const officeSat = officeSatPrice(v, o.price) ?? null;
+  const byOffice = () => adm && (!!o.satOffice || (o.sat === undefined && officeSaturday(v)));
+  const satSel = (): number | null => (byOffice() ? officeSat : o.sat !== undefined ? o.sat : satNow);
   const satPrice = () => satSel() ?? o.price;
   // The road's range, and four steps either side of Saturday's own: a set from two short runs, so a price far off the
   // road's (a save's) never makes a list of every step between them (the 0.54.0 review).
@@ -7729,9 +7783,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   };
   // A Saturday price the owner chose stands (the 0.54.0 review): in a big show's week the office says what it would charge.
   const satOffice = (): string | null => {
-    if (!adm || !v.calendar.isBigShowWeek || officeSaturday(v) || o.satOffice) return null;
-    const x = nextSaturdayPrice({ ...v, saturdayBy: 'office' }, o.price as Cents, C) ?? o.price;
-    return x === satPrice() ? null : `The office would charge ${price(x)} on its record there; yours stands until you change it.`;
+    if (!adm || !v.calendar.isBigShowWeek || byOffice()) return null;
+    const x = officeSat ?? o.price;
+    return x === satPrice() ? null : `The office would charge ${price(x)} on its record there. Yours stands until you choose the office's price.`;
   };
   const active = v.roster.filter((r) => r.status === 'active');
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
@@ -7818,13 +7872,15 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           ((road) => road ? [h('br', {}), h('span', { class: 'note', id: 'price-road' }, road)] : null)(roadLastVisits(v.calendar)),
           ((hl) => hl ? [h('br', {}), h('span', { class: 'note', id: 'price-halls' }, hl)] : null)(hallsLine(v.calendar, o.price)))),
       adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('label', { class: 'label', for: 'sat-price' }, 'Saturday price'),
-        h('select', { id: 'sat-price', onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set({ sat: x === '' ? null : Number(x), satOffice: false }); } },
-          h('option', { value: '', selected: satSel() === null }, `Same as the road (${price(o.price)})`),
-          satPrices.map((x) => h('option', { value: x, selected: x === satSel() }, price(x)))),
+        h('select', { id: 'sat-price', onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set(x === 'office' ? { sat: officeSat, satOffice: true } : { sat: x === '' ? null : Number(x), satOffice: false }); } },
+          h('option', { value: 'office', selected: byOffice() }, `The office's price (${price(officeSat ?? o.price)})`),
+          h('option', { value: '', selected: !byOffice() && satSel() === null }, `Same as the road (${price(o.price)})`),
+          satPrices.map((x) => h('option', { value: x, selected: !byOffice() && x === satSel() }, price(x)))),
         ((sl) => h('span', { class: 'help num', id: 'sat-now' }, h('span', { id: 'sat-line' }, sl.line),
           satNote() ? [h('br', {}), h('span', { class: 'note', id: 'sat-note' }, satNote())] : null,
           satOffice() ? [h('br', {}), h('span', { class: 'note', id: 'sat-office' }, satOffice())] : null,
           sl.expected ? [h('br', {}), h('span', { class: 'note', id: 'sat-expected' }, sl.expected)] : null,
+          sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'The range'), sl.range) : null,
           sl.cover ? [h('br', {}), h('span', { class: 'note', id: 'sat-cover' }, sl.cover)] : null,
           ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice(), nextSaturday()?.week))))(saturdayLines(satPrice(), v))) : null,
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
@@ -10510,7 +10566,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
       h('p', { class: 'bc-o-what' }, line(plan.pick)),
-      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : '', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => setDraft(d.key, plan.pick) }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planPick(d)),
+      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : '', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planPick(d)),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
         // A bout keeps the speaker chosen below (the Channel 6 review: the interview is a choice of its own).
@@ -10909,7 +10965,7 @@ function forecastMisses(r: WeekReport): number | null {
 }
 type Night = WeekReport['nights'][number];
 /** A bout's winner by ID, from the names the report printed (null: no winner, or a report too old to have IDs). */
-const winnerIdOf = (m: Night['matches'][number]): string | null => (m.winner === null || !m.ids ? null : m.winner === m.a ? m.ids[0] : m.winner === m.b ? m.ids[1] : null);
+const winnerIdOf = (m: Night['matches'][number]): string | null => m.winnerId ?? (m.winner === null || !m.ids ? null : m.winner === m.a ? m.ids[0] : m.winner === m.b ? m.ids[1] : null);
 /**
  * Each night's main event, in a line (D140): loop nights with the same main event and result fold into one line (Codex
  * R12), with any sold-out town called out; a big show stands alone.
@@ -11516,6 +11572,13 @@ const givenAtHome = (share: number): number => { const tv = game?.world.tv, home
 const classicPair = (): [string, string] | null => { const p = headlinerPlan(); return p && p.who.length === 2 ? [p.who[0]!, p.who[1]!] : null; };
 /** A wrestler's recognition in the new market. */
 const knownInMarket = (id: string): number => { const w = game?.world, m = w?.market; return m ? w!.tv?.recognition[id]?.[m.id] ?? 0 : 0; };
+/** Saturday's price as this week's Office draft holds it, without starting a draft; the saved price when there's none. */
+function satDraftPrice(): number {
+  const g = game!, p = g.world.promotion, dr = g.draft;
+  const o = dr?.key === 'owner' && dr.week === g.world.week + 1 ? dr.value as OwnerDraft : null;
+  const night = o?.price ?? p?.ticketPrice ?? 0;
+  return o && o.sat !== undefined ? (o.sat ?? night) : (p?.saturdayPrice ?? night);
+}
 /** The roster's best known in the new market, most first. */
 function marketKnown(n = 3): Array<{ id: string; v: number }> {
   const w = game!.world;
@@ -11585,8 +11648,14 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
     ? { short: false, text: `Stan: "${mkt.name} hasn't seen any of our faces yet. I'd give the broadcasts a few weeks before we fill a hall there."` }
     : ((f) => ({ ...f, text: f.text + laterText }))(marketFloorLine(mkt.capacity, satNowPrice, hallRentFor(mkt), C))) : null;
   // Easy: what the best known there would draw on top today, at Saturday's price.
-  const easyDraw = mkt && d.market !== undefined && level() === 'easy' && known.length >= 2
-    ? ((top) => `With ${nameOf(top[0]!.id)} and ${nameOf(top[1]!.id)} on top, as they're known there today: about ${marketHouse(mkt.capacity, [...(top.length >= 4 ? [{ wrestlers: [top[2]!.id, top[3]!.id] as [string, string] }] : []), { wrestlers: [top[0]!.id, top[1]!.id] as [string, string] }], knownInMarket, { price: satNowPrice as Cents, c: C }).toLocaleString('en-US')} of ${mkt.capacity.toLocaleString('en-US')} at ${price(satNowPrice)}, more as the broadcasts teach the faces.`)(marketKnown(4)) : null;
+  // Easy: the new market's house as the plan reads it (the 0.57.0 review: one estimate, at Saturday's draft price, with
+  // the two best known there on top and the next two below), against the house the ending needs.
+  const easyDraw = mkt && d.market !== undefined && level() === 'easy' && known.length >= 2 ? ((fig) => {
+    if (!fig) return null;
+    const est = marketToday(fig), bar = fig.bars.marketHouse, last = fig.freeWeeks.at(-1), lastCall = last === undefined || now >= last - 1;
+    return `With ${nameOf(known[0]!.id)} and ${nameOf(known[1]!.id)} on top, as they're known there today: about ${est.toLocaleString('en-US')} of ${mkt.capacity.toLocaleString('en-US')} at ${price(satNowPrice)}. The ending needs ${bar.toLocaleString('en-US')}.`
+      + (est >= bar ? '' : lastCall ? ` This is the last call, and that's ${(bar - est).toLocaleString('en-US')} short.` : ' The broadcasts have weeks yet to teach the faces.');
+  })(officeAdvice()?.fig) : null;
   return h('div', { class: 'form-sub', id: 'bids', tabindex: -1 }, h('h3', {}, open ? 'The networks\' letters' : `A Saturday in ${mkt?.name ?? 'the new market'}`),
     open ? [
       h('p', { class: 'note', id: 'bids-lead' }, `Two networks want the telecast. Take one, ${canCounter ? 'counter one term on one of them this week, ' : ''}or stay with Channel 6. A network starts the week after you sign, and this week's Channel 6 episode is its last. No answer by the end of week ${wkNo(b.deadline)} stays local.`),
@@ -11616,7 +11685,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
         if (!f || open) return null;
         const dec = f.p.decision?.market !== undefined ? f.p.decision : null, ck = planCheckText(f.p, f.a.fig);
         const text = dec ? planDecisionText(dec) : f.p.id === 'money' ? 'The money plan books it only with room to spare over the bar at the last call.' : f.p.id === 'market' ? `The plan waits for the last call, when the broadcasts have taught it the most faces. ${ck?.text ?? ''}` : null;
-        return text ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, dec ? [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => put(planDraft(dec)) }, 'Book it as the plan says')] : null) : null;
+        return text ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, dec ? [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => { pickPlan(f.p.id); put(planDraft(dec)); } }, 'Book it as the plan says')] : null) : null;
       })(followedPlan())) : null);
 }
 
@@ -11722,23 +11791,34 @@ function bidsGoals(): HTMLElement {
 function officeAdvice(): { fig: BidsFigures; adv: BidsAdvice } | null {
   const g = game;
   if (!g || !bidsRun() || blind() || !g.world.bids) return null;
-  const fig = bidsFiguresOf(g.world, C, g.scenario.startCash, barsOf(TV_BIDS, g.world));
-  if (!fig) return null;
-  const mem = level() === 'easy' ? g.bidsAdvice : undefined;
-  return { fig, adv: bidsAdvice(fig, { ...(mem?.face ? { face: mem.face } : {}), ...(mem?.plan ? { following: mem.plan } : {}) }) };
+  const read = bidsFiguresOf(g.world, C, g.scenario.startCash, barsOf(TV_BIDS, g.world));
+  if (!read) return null;
+  // The new market's estimate at the Saturday price the Office's draft holds (the 0.57.0 review: one estimate, the
+  // booking row's and the plan's).
+  const fig = { ...read, saturdayPrice: satDraftPrice() };
+  const easy = level() === 'easy', face = easy ? g.bidsAdvice?.face : undefined, following = easy ? bidsChosen() : null;
+  return { fig, adv: bidsAdvice(fig, { ...(face ? { face } : {}), ...(following ? { following } : {}) }) };
 }
 const PLAN_NAMES: Readonly<Record<BidsPlanId, string>> = { money: 'Money', face: 'A face', market: 'The new market' };
-/** The plan Easy follows this week, with its face and whether its checkpoint is behind (null off Easy). */
-function followedPlan(): { a: { fig: BidsFigures; adv: BidsAdvice }; p: BidsPlanAdvice } | null {
+/**
+ * The plan Easy follows this week, with its face (null off Easy): the one the owner chose while it can still make its
+ * ending, else the recommendation; `chosen` when it's the owner's.
+ */
+function followedPlan(): { a: { fig: BidsFigures; adv: BidsAdvice }; p: BidsPlanAdvice; chosen: boolean } | null {
   const a = level() === 'easy' ? officeAdvice() : null;
-  return a ? { a, p: a.adv.plans[a.adv.recommended] } : null;
+  if (!a) return null;
+  const mine = bidsChosen(), chosen = !!mine && a.adv.plans[mine].open;
+  return { a, p: a.adv.plans[chosen ? mine! : a.adv.recommended], chosen };
 }
 /** Why the Office recommends its plan, in its own words. */
 function planWhyText(adv: BidsAdvice): string {
   const w = adv.why;
   if (w.kind === 'reach') return `${Cap(offerName('challenger'))}'s hour${w.countered ? ', with the fourth station,' : ''} reaches ${w.strong} town${w.strong === 1 ? '' : 's'} besides home strongly, and a face needs ${w.need}. ${w.strong >= w.need ? 'It can make one.' : 'It can\'t make one, so the half-hour and the new market are the better road.'}`;
   if (w.kind === 'switch') return `${PLAN_NAMES[w.from]} can't make its ending now. ${PLAN_NAMES[w.to]} still can, on the same deal.`;
-  return `The Office keeps to the plan it started.`;
+  if (w.kind === 'kept') return `You chose ${PLAN_NAMES[w.plan]}, and it can still make its ending.`;
+  if (w.kind === 'lost') return `${PLAN_NAMES[w.plan]} can't make its ending now, and no other plan can. The Office keeps the Classic full and the costs down.`;
+  if (w.kind === 'deal') return `On the deal you took, ${PLAN_NAMES[w.plan]} is the plan that can still make its ending.`;
+  return 'No plan can make its ending on the deal you took. The Office keeps the Classic full and the costs down.';
 }
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */
 function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix: string | null } | null {
@@ -11783,21 +11863,25 @@ function bidsPlans(put: (patch: Partial<BidsDraft>) => void): HTMLElement | null
   const a = officeAdvice();
   if (!a) return null;
   const easy = level() === 'easy', rec = a.adv.recommended;
+  // The plan the owner chose is the one followed (the 0.57.0 review): the box says so, and marks it.
+  const f = easy ? followedPlan() : null, mine = f?.chosen ? f.p.id : null;
   const order = easy ? [rec, ...BIDS_PLANS.filter((x) => x !== rec)] : [...BIDS_PLANS];
   return h('div', { class: 'bid-plans', id: 'bids-plans' },
     h('h4', {}, 'The Office\'s plans'),
-    easy ? h('p', { class: 'note', id: 'bids-recommend' }, h('b', {}, `The Office recommends: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv))
+    easy ? h('p', { class: 'note', id: 'bids-recommend' }, mine && mine !== rec
+      ? [h('b', {}, `Following the Office's plan: ${PLAN_NAMES[mine]}. `), `You chose it. The Office recommends ${PLAN_NAMES[rec]}: `, planWhyText(a.adv)]
+      : [h('b', {}, `${mine ? 'Following the Office\'s plan' : 'The Office recommends'}: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv)])
       : h('p', { class: 'note', id: 'bids-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
     order.map((id) => {
       const p = a.adv.plans[id], ck = planCheckText(p, a.fig), dec = planDecisionText(p.decision);
       return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `bids-plan-${id}` },
-        h('b', {}, PLAN_NAMES[id]), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null,
+        h('b', {}, PLAN_NAMES[id]), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null, id === mine ? [' ', h('span', { class: 'badge' }, 'Chosen')] : null,
         h('ul', { class: 'plain' },
           h('li', {}, h('span', { class: 'label' }, 'Deal '), `${Cap(offerName(p.offer))}${p.counter ? `, countered for ${termName(p.counter.offer, p.counter.term)}` : ''}`),
           h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
           h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: easy && id === rec ? 'primary' : '', id: `bids-plan-${id}-use`, onclick: () => put(planDraft(p.decision!)) }, 'Answer as this plan does')) : null);
+        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: easy && id === (mine ?? rec) ? 'primary' : '', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); put(planDraft(p.decision!)); } }, 'Answer as this plan does')) : null);
     }));
 }
 
@@ -11814,19 +11898,21 @@ function bidsPriorities(): Priority[] {
           ...(officeStep() ? { go: toOffice('Read the letters') } : {}) }
       : { tier: 2, kind: 'bids', icon: 'tv', text: `You answered the networks at the Office: ${bidsWords(game!.answers.owner!.bids) ?? ''}.` });
   }
-  const ch = b.chosen;
-  if (ch && ch.offer !== 'local' && !b.market && mk && officeStep() && marketOpen(b, undefined, mk.id, now)) out.push({ tier: 2, kind: 'bids-market', icon: 'ticket', text: `${Cap(offerName(ch.offer))} reaches ${mk.name}. Book a Saturday there at the Office, before the Classic.`, go: toOffice(`Book ${mk.name}`) });
+  const ch = b.chosen, f = followedPlan();
+  // Easy's plan carries the new market's checkpoint and its one action (the 0.57.0 review); without a plan, this line.
+  if (!f && ch && ch.offer !== 'local' && !b.market && mk && officeStep() && marketOpen(b, undefined, mk.id, now)) out.push({ tier: 2, kind: 'bids-market', icon: 'ticket', text: `${Cap(offerName(ch.offer))} reaches ${mk.name}. Book a Saturday there at the Office, before the Classic.`, go: toOffice(`Book ${mk.name}`) });
   if (b.market?.week === now && mk) out.push({ tier: 1, kind: 'bids-market', icon: 'ticket', short: `${mk.name} · this Saturday`, text: marketKnown().length
     ? `The Saturday in ${mk.name} is this week. Its house is only who its viewers know: put the best known there on top.`
     : `The Saturday in ${mk.name} is this week, and nobody there knows the faces yet: it draws the hall's floor whoever is on top.` });
   if (now === TV_BIDS.endWeek) out.push({ tier: 1, kind: 'bids-classic', icon: 'ticket', text: `Every ending needs the Classic to gross ${dollars(classicFloorGate(g.scenario))} this Saturday.` });
-  // Easy (D201): the plan followed, its checkpoint, and its fix or switch when it slips.
-  const f = followedPlan();
+  // Easy (D201): the plan followed, its checkpoint, and its fix or switch when it slips; at the last call, its booking.
   if (f && now <= TV_BIDS.endWeek - 1) {
     const ck = planCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
-    const lead = sw ? planWhyText(f.a.adv) : `The Office's plan: ${PLAN_NAMES[f.p.id]}.`;
-    out.push({ tier: sw || slip ? 1 : 2, kind: 'bids-plan', icon: 'tv', ...(sw || slip ? { short: `${PLAN_NAMES[f.p.id]} · ${sw ? 'switch plans' : 'behind'}` } : {}),
-      text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' ') });
+    const book = f.p.decision?.market !== undefined && !bidsOpen(b, now) ? planDecisionText(f.p.decision) : null;
+    const lead = sw || ['lost', 'none', 'deal'].includes(f.a.adv.why.kind) ? planWhyText(f.a.adv) : f.chosen ? `Following the Office's plan: ${PLAN_NAMES[f.p.id]}.` : `The Office recommends: ${PLAN_NAMES[f.p.id]}.`;
+    out.push({ tier: sw || slip || book ? 1 : 2, kind: 'bids-plan', icon: 'tv', ...(sw || slip || book ? { short: `${PLAN_NAMES[f.p.id]} · ${sw ? 'switch plans' : book ? 'the last call' : 'behind'}` } : {}),
+      text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null, book].filter(Boolean).join(' '),
+      ...(book && officeStep() && mk ? { go: toOffice(`Book ${mk.name}`) } : {}) });
   }
   return out;
 }

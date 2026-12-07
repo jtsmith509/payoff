@@ -444,6 +444,11 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Retune Channel 6 and Three Saturdays on 0.55.0 (built: I293; Channel 6 $9,500, Millbrook 2,350):** the AI office's Saturday price from each town's own record lifts Channel 6's booker from 43% to 63% at the $9,000 gross (builds 48% → 58%), and Three Saturdays' best Millbrook route from 48% to 80% at 2,000. Sweep each bar back to its I289 win rate, or keep the easier goals and say so.
 - **Easy's second benchmark** (from 67): carried here, to be designed with the user before it is built.
 
+## 69. After the 0.57.0 review (raised 2026-12-07, I297)
+- **The money plan's projection:** the money plan's checkpoint projects the deal's money and the guaranteed weeks; say on the page what the Classic must gross on top, and whether the new market's Saturday helps or risks it.
+- **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
+- **Next, in Codex's order:** close the advice and pricing pass with the browser cases still missing (a Three Saturdays date missed or moved by hand, a changed main event against the plan's, through the page; the engine tests cover their checkpoints), keeping the Classic sweep as a diagnostic beside the ordinary-pricing benchmark; then the house split and an outside offer (51); then the keyboard pass (61).
+
 ## 66. The Television Bids (raised 2026-12-06, D197)
 - **After Channel 6:** a territory that has proved it can produce a local telecast gets two competing offers: accept either, counter on one term, or stay local. A DuMont-style challenger (a dependable early Saturday evening hour, more guaranteed dates, fewer stations) against an NBC-style network (a late half-hour, fewer dates, more markets). The offers are fictional.
 - **Track which stations carry the show and when it airs.** A reliable hour makes a wrestler known in neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch.

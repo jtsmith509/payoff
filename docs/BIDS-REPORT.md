@@ -87,6 +87,8 @@ The fix: every face miss on 1–40 followed a refused counter, and the counter i
 
 **The retired seeds 41–100** (the same code, for the record, not tuned on): `advice` 80.0% against `hour-station` 75.0%; bar 2, 17 of 29; the plans at their endings: money 61.7% (`late-stars` 53.3%), the face 63.3% (`hour-giveaway` 66.7%, aimed at it; `local` 0.0% elsewhere), the market 55.0% (`late-slot` 53.3%).
 
+**On engine 0.58.0 (I297)**, after the advice learned the plan the owner chose and the new market's estimate moved to the Office's draft price, seeds 101–160 were run again: every advice row and all three bars are as above (`advice` 76.7% against `late-stars` 80.0%; bar 2, 18 of 29). The harness always follows a plan, so the new reasons never fire in it.
+
 ## Under the page's New Game rules (engine 0.55.0, the 0.54.0 review)
 
 The run below this section used the move rules alone, and its Classic sweep moved the road's price. Under the admission rules (D199) the Classic charges Saturday's own price, so that sweep priced a night the Classic doesn't charge and moved every loop night's gate with it. `sim bids` now starts as the page's New Game does, with the move, hall and admission rules (each can be switched off with `--moves off`, `--halls off` or `--admission off`), and prints that profile as its report's first line. Its Classic sweep moves Saturday's own price and leaves the road's as the office set it (a test checks the loop nights' prices are unchanged).

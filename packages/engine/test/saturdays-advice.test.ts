@@ -17,14 +17,16 @@ const TAKEOVER = 250;
 /** Figures in `week`: his dates worked so far netting `nets`, his first meeting with the prospect if any. */
 function figures(week: number, over: Partial<SaturdaysFigures> = {}, a: Partial<Attraction> = {}): SaturdaysFigures {
   const attraction = { hook: 'a national star', from: 25, to: 27, dates: 3, deal: { guarantee: 0, share: 0.3, over: 0 }, manager: MANAGER, ...a } as Attraction;
-  return {
+  const f: SaturdaysFigures = {
     week, dates: DATES, endWeek: END, townIndex: MB,
     visitor: { id: 'V', attraction }, prospect: 'P',
     saturdays: [...DATES, END].map((w) => ({ week: w, townIndex: 0 })), manager: MANAGER,
     firstStars: null, cashHouse: 2_900, takeoverPrice: TAKEOVER,
-    datesNet: [], line: 600_000, bars: { money: 450_000, starGain: 10, starHouse: 3_000, townHouse: 2_350 },
+    datesNet: [], worked: [], prospectGain: null, line: 600_000, bars: { money: 450_000, starGain: 10, starHouse: 3_000, townHouse: 2_350 },
     ...over,
   };
+  // His dates worked, where the Saturdays had them (unless the case says otherwise).
+  return over.worked ? f : { ...f, worked: f.datesNet.map((_, i) => ({ week: f.dates[i]!, townIndex: f.saturdays.find((x) => x.week === f.dates[i])?.townIndex ?? 0 })) };
 }
 const met = (stars: number, house = 4_000) => ({ met: [{ id: 'P', week: 25, stars, house }] });
 
@@ -71,7 +73,36 @@ describe('the checkpoint after his first date', () => {
   });
 
   it('keeps a plan the owner switched to', () => {
-    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] }, met(1.4)), 'town').why).toEqual({ kind: 'kept', plan: 'town' });
+    const moved = [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 27 ? MB : 0 }));
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000], saturdays: moved }, met(1.4)), 'town').why).toEqual({ kind: 'kept', plan: 'town' });
+  });
+
+  it('says a chosen plan is lost, not kept, once it can\'t make its ending (the 0.57.0 review)', () => {
+    // His last date is this week and not in Millbrook: no date there worked, and none can move there now.
+    const a = saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] }, met(1.4)), 'town');
+    expect(a.plans.town.checkpoint).toMatchObject({ metric: 'town', state: 'lost' });
+    expect(a.why).toEqual({ kind: 'lost', plan: 'town' });
+  });
+
+  it('counts a date he worked in Millbrook, and loses the town once the Saturday after can\'t move there', () => {
+    const f = { datesNet: [500_000], worked: [{ week: 25, townIndex: MB }] };
+    expect(saturdaysAdvice(figures(26, f, met(1.4)), 'town').plans.town.checkpoint).toMatchObject({ state: 'on' });
+    expect(saturdaysAdvice(figures(END, { ...f, datesNet: [1, 1, 1] }, met(1.4)), 'town').plans.town.checkpoint).toMatchObject({ state: 'lost' });
+  });
+
+  it('the manager\'s answer, once given, stands for the star plan whatever the first match rated (the 0.57.0 review)', () => {
+    const asked = { ...met(1.4), lossAsked: true as const };
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] }, { ...asked, lossAgreed: { week: 27, local: 'P' } as never })).plans.star.checkpoint).toMatchObject({ state: 'ahead' });
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] }, { ...met(1.8), lossAsked: true })).plans.star.checkpoint).toMatchObject({ state: 'lost' });
+  });
+
+  it('the star plan is lost when the prospect hasn\'t met him and only his last date is left', () => {
+    expect(saturdaysAdvice(figures(26, { datesNet: [500_000] })).plans.star.checkpoint).toMatchObject({ state: 'on' });
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] })).plans.star.checkpoint).toMatchObject({ state: 'lost' });
+  });
+
+  it('with no plan chosen, names the star plan\'s pick rather than "kept"', () => {
+    expect(saturdaysAdvice(figures(26, { datesNet: [500_000] }, met(1.8))).why).toEqual({ kind: 'pick', plan: 'star' });
   });
 });
 
