@@ -1984,11 +1984,13 @@ button:disabled .kbd-hint { opacity: .5; }
 :root[data-motion="on"] .pv-anim .rs-glint { animation: rs-glint .3s steps(6, end) calc(var(--rs0, 0s) + var(--a)) forwards; }
 :root[data-motion="on"] .pv-anim .rs-sec .rs-arms { animation: rs-up .24s steps(2, end) calc(var(--rs0, 0s) + var(--hit) + var(--at)) both; }
 :root[data-motion="on"] .pv-anim .rs-sec .rs-fist { animation: rs-jab .5s steps(5, end) calc(var(--rs0, 0s) + var(--hit) + var(--at)) both; }
+:root[data-motion="on"] .pv-anim .rs-sec.rs-burst .rs-arms, :root[data-motion="on"] .pv-anim .rs-sec.rs-burst .rs-fist { animation: rs-pop .36s steps(3, end) calc(var(--rs0, 0s) + var(--hit) + var(--at)) both; }
 :root[data-motion="on"] .pv-anim .rs-sro { animation: rs-rise .3s steps(2, end) calc(var(--rs0, 0s) + var(--hit)) both; }
 @keyframes rs-hold { from { opacity: 1; } to { opacity: 0; } }
 @keyframes rs-stay { from, to { opacity: 1; } }
 @keyframes rs-glint { 0% { opacity: 1; transform: none; } 99% { opacity: 1; transform: translateX(5px); } 100% { opacity: 0; transform: translateX(5px); } }
 @keyframes rs-up { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }
+@keyframes rs-pop { 0% { opacity: 0; } 33% { opacity: 1; } 66% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes rs-jab { 0% { opacity: 0; } 20% { opacity: 1; } 40% { opacity: 0; } 60%, 100% { opacity: 1; } }
 @keyframes rs-rise { from { transform: translateY(1px); } to { transform: none; } }
 :root[data-motion="on"] .pv-anim .rs-jolt { animation: rs-jolt .12s steps(1, end) calc(var(--rs0, 0s) + var(--hit)); }

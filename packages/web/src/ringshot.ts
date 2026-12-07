@@ -133,9 +133,12 @@ const sectionOf = (x: number) => (x < 26 ? 0 : x < 52 ? 1 : 2);
 
 /**
  * The three front rows behind the ring, filled to the night's share of the seats in the order a house fills (the front row
- * first, jittered, a few no-shows), and who reacts: in a light house one small cluster; in a strong one two or three
- * sections in turn, from the middle out; in a sellout a ripple along every row and the standing row behind them up on
- * their toes. A mixed reaction splits the reactors between cheers and fists.
+ * first, jittered, a few no-shows), and who reacts, from the impact on: in a light house one small cluster (wider for a
+ * payoff or a crowning); in a strong one two sections in turn for a cheer, all three for a payoff; in a sellout a ripple
+ * along every row from the middle out and the standing row behind them up on their toes. A mixed reaction splits the
+ * reactors between cheers and fists; bursts (a dirty win, a DQ, a broken finish) are fewer, each man on his own beat,
+ * up and down and up again, fists among them. Nothing here is a number the game keeps: the house is the night's paid
+ * share of the seats, the reaction the finish.
  */
 function house(r: () => number, state: ShotHouse, fill: number, reaction: ShotReaction): string {
   const seats = ROWS.flatMap((base, row) => SEAT_XS.map((x) => ({ x, base, row, rank: row * 30 + r() * 30 + (r() < 0.06 ? 90 : 0) })));
@@ -146,27 +149,32 @@ function house(r: () => number, state: ShotHouse, fill: number, reaction: ShotRe
   const front = seats.map((s, i) => ({ ...s, i })).filter((s) => filled.has(s.i) && s.row === 0);
   const centre = front.length ? front[Math.floor(r() * front.length)]!.x : 40;
   const share = { full: 0.8, cheer: 0.6, mixed: 0.65, burst: 0.45 }[reaction];
+  const big = reaction === 'full' || reaction === 'mixed';
+  // a cheer in a good house: the middle and one side, which the night's seed picks
+  const quiet = r() < 0.5 ? 0 : 2;
   const delay = (x: number): number | null => {
-    if (state === 'light') return Math.abs(x - centre) <= 8 ? 0 : null;
-    if (state === 'strong') return [0.1, 0, 0.2][sectionOf(x)]!;
+    if (state === 'light') return Math.abs(x - centre) <= (big ? 12 : 8) ? 0 : null;
+    if (state === 'strong') return !big && sectionOf(x) === quiet ? null : [0.1, 0, 0.2][sectionOf(x)]!;
     return Math.round((Math.abs(x - 40) / 40) * 0.3 * 100) / 100;
   };
+  const burst = reaction === 'burst';
   let empty = '';
   const bands = new Map<number, string>();
   seats.forEach((seat, i) => {
     empty += `<rect x="${seat.x}" y="${seat.base - 1}" width="3" height="1" fill="${AI.seatLeg}"/>`;
     if (!filled.has(i)) { empty += `<rect x="${seat.x}" y="${seat.base - 3}" width="3" height="1" fill="${AI.seat}"/><rect x="${seat.x}" y="${seat.base - 2}" width="3" height="1" fill="${AI.seatTop}"/>`; return; }
-    const at = delay(seat.x);
+    const at0 = delay(seat.x);
+    const at = at0 !== null && burst ? Math.round((at0 + r() * 0.3) * 20) / 20 : at0;
     const reacts = at !== null && seat.row < 2 + (state === 'light' ? 0 : 1) && r() < (state === 'light' ? 0.9 : share);
-    const fist = reacts && (reaction === 'mixed' || reaction === 'burst') && r() < 0.5;
+    const fist = reacts && (reaction === 'mixed' || burst) && r() < 0.5;
     const key = reacts ? at! : -1;
     bands.set(key, (bands.get(key) ?? '') + crowdPerson(r, seat.x, seat.base, reacts ? (fist ? 'rs-fist' : 'rs-arms') : undefined, fist));
   });
   let s = `<g class="rs-seats">${empty}</g>`;
-  for (const [at, g] of [...bands].sort((a, b) => a[0] - b[0])) s += at < 0 ? `<g>${g}</g>` : `<g class="rs-sec" style="--at:${at}s">${g}</g>`;
+  for (const [at, g] of [...bands].sort((a, b) => a[0] - b[0])) s += at < 0 ? `<g>${g}</g>` : `<g class="rs-sec${burst ? ' rs-burst' : ''}" style="--at:${at}s">${g}</g>`;
   if (state === 'sellout') {
     let sro = '';
-    for (let x = 1; x <= 77; x += 4) if (r() < 0.85) { const up = r() < (reaction === 'full' ? 0.5 : 0.3); sro += crowdPerson(r, x, 4, up ? 'rs-arms' : undefined); }
+    for (let x = 1; x <= 77; x += 4) if (r() < 0.85) { const up = r() < (reaction === 'full' ? 0.5 : burst ? 0.15 : 0.3); sro += crowdPerson(r, x, 4, up ? 'rs-arms' : undefined); }
     s = `<g class="rs-sro">${sro}</g>${s}`;
   }
   return s;

@@ -206,6 +206,27 @@ describe('the ring shot', () => {
     expect(shot({ reaction: 'mixed' })).toContain('class="rs-fist"');
     expect(shot()).not.toContain('class="rs-fist"');
   });
+  it('the house reacts to the finish: a payoff gets three sections of a good house, a cheer two; a payoff widens a thin house\'s cluster', () => {
+    const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
+    for (const key of ['9:Sat:M3', '10:Sat:M1', '22:Sat:C1']) {
+      const full = shot({ key, kind: 'decisive' }), cheer = shot({ key, kind: 'decisive', reaction: 'cheer' });
+      expect(count(full, /class="rs-sec"/g)).toBe(3);
+      expect(count(cheer, /class="rs-sec"/g)).toBe(2);
+      const thinFull = shot({ key, kind: 'decisive', house: 'light', fill: 0.3 }), thinCheer = shot({ key, kind: 'decisive', house: 'light', fill: 0.3, reaction: 'cheer' });
+      expect(count(thinFull, /class="rs-arms"/g)).toBeGreaterThanOrEqual(count(thinCheer, /class="rs-arms"/g));
+    }
+  });
+  it('a dirty win, a DQ or a broken finish gets short, uneven bursts: fewer people, each on his own beat, fists among them', () => {
+    const count = (s: string, re: RegExp) => (s.match(re) ?? []).length;
+    const burst = shot({ kind: 'called_off', reaction: 'burst', house: 'sellout', fill: 1 }), full = shot({ kind: 'decisive', house: 'sellout', fill: 1 });
+    expect(burst).toContain('class="rs-sec rs-burst"');
+    expect(full).not.toContain('rs-burst');
+    expect(count(burst, /class="rs-fist"/g)).toBeGreaterThan(0);
+    expect(count(burst, /class="rs-(arms|fist)"/g)).toBeLessThan(count(full, /class="rs-(arms|fist)"/g));
+    // more distinct beats than the ripple's sections: each burst on its own delay
+    const beats = (s: string) => new Set([...s.matchAll(/class="rs-sec[^"]*" style="--at:([\d.]+)s"/g)].map((m) => m[1])).size;
+    expect(beats(burst)).toBeGreaterThan(3);
+  });
   it('every finish: three or four poses inside 1.2 s, the last the still, the impact before the end', () => {
     const kinds: ShotKind[] = ['belt', 'knee', 'slam', 'tap', 'stoppage', 'decisive', 'called_off'];
     for (const kind of kinds) {
