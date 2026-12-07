@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   BIDS_ADVICE, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, TV_BIDS, barsOf, bidsAdvice, bidsBroadcast, bidsFiguresOf,
-  classicStars, dealMoney, faceCandidate, kthKnown, marketToday, networkDeal, offerTerms, openBids, startTelevisionBids, strongTowns, tick,
+  classicStars, dealMoney, recordWeek, faceCandidate, kthKnown, marketToday, networkDeal, offerTerms, openBids, startTelevisionBids, strongTowns, tick,
   type BidsDecision, type BidsFigures, type BidsState, type Television,
 } from '../src';
 
@@ -14,8 +14,8 @@ const C = loadPinnedConstants();
 const AWAY = ['T-B', 'T-C', 'T-D', 'T-E'];
 const BARS = { money: 2_800_000, faceRecognition: 0.45, faceTowns: 3, marketHouse: 1_300 };
 const ROSTER = [
-  { id: 'W1', starPower: 900, look: 50 }, { id: 'W2', starPower: 850, look: 60 }, { id: 'W3', starPower: 700, look: 40 },
-  { id: 'W4', starPower: 500, look: 45 }, { id: 'W5', starPower: 300, look: 70 }, { id: 'W6', starPower: 200, look: 55 },
+  { id: 'W1', starPower: 900, look: 50, talk: 40 }, { id: 'W2', starPower: 850, look: 60, talk: 30 }, { id: 'W3', starPower: 700, look: 40, talk: 80 },
+  { id: 'W4', starPower: 500, look: 45, talk: 50 }, { id: 'W5', starPower: 300, look: 70, talk: 60 }, { id: 'W6', starPower: 200, look: 55, talk: 20 },
 ];
 
 /** Figures in `week` with the bids as given and, once a network is taken, its deal on the air with `rec` recognition. */
@@ -134,6 +134,20 @@ describe("each plan's broadcast", () => {
     { id: 'm3', wrestlers: ['W1', 'W2'] as const, finish: 'clean' },
   ];
   const onNetwork = answered(letters(), 'refused', 'network');
+
+  it("in the record's week every plan airs the biggest stars' bout that settles no likely headliner, and the best talker", () => {
+    for (const plan of ['money', 'face', 'market'] as const) expect(bidsBroadcast(plan, figures(40, letters()), card, 1)).toEqual({ matchId: 'm3', interview: 'W3' });
+    expect(bidsBroadcast('face', figures(40, letters(), {}, { guard: [['W2', 'W1']] }), card, 1)).toEqual({ matchId: 'm2', interview: 'W3' });
+    expect(recordWeek(figures(40, letters()))).toBe(true);
+    // The counter out: still the record until it's answered; answered, Channel 6's air is the booker's again.
+    const out: BidsState = { ...letters(), counter: { offer: 'challenger', term: 'station', week: 40, bar: 22.5 } };
+    expect(recordWeek(figures(40, out))).toBe(true);
+    const back = answered(letters(), 'agreed', null);
+    expect(recordWeek(figures(41, back))).toBe(false);
+    expect(bidsBroadcast('face', figures(41, back), card, 1)).toBeNull();
+    // No counter sent by the deadline week: none can go out, so there's no record to make.
+    expect(recordWeek(figures(41, letters()))).toBe(false);
+  });
 
   it('the money plan leaves the broadcast to the booker', () => {
     expect(bidsBroadcast('money', figures(44, onNetwork), card, 1)).toBeNull();

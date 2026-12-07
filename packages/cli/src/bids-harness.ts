@@ -222,7 +222,7 @@ export function playBids(start: { world: World; scenario: ScenarioState }, polic
     const hooks: SimHooks = {
       ...DEFAULT_HOOKS,
       ownerDecisions: (i) => ({ ...DEFAULT_HOOKS.ownerDecisions(i), ...(ask ? { bids: ask } : {}) }),
-      chooseBroadcast: (i) => (!i.tv.network ? null : fig && following ? bidsBroadcast(following, fig, i.card.matches, i.tv.network.slot.bouts, { ...(adviceFace ? { face: adviceFace } : {}), behind }) : pickFor(policy, prospect, i.card, i.frozen, i.protect, i.tv.network.slot.bouts)),
+      chooseBroadcast: (i) => (!i.tv.network ? (fig && following ? bidsBroadcast(following, fig, i.card.matches, 1) : null) : fig && following ? bidsBroadcast(following, fig, i.card.matches, i.tv.network.slot.bouts, { ...(adviceFace ? { face: adviceFace } : {}), behind }) : pickFor(policy, prospect, i.card, i.frozen, i.protect, i.tv.network.slot.bouts)),
     };
     const r = wk === start.scenario.endWeek ? bestClassic(world, c, hooks) : tick(world, { constants: c, hooks });
     world = r.world; last = r.events;

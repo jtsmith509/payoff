@@ -40,8 +40,8 @@ export const BIDS_ADVICE = {
   moneyMarketMargin: 1.15,
 };
 
-/** A wrestler as the page shows him: his Star Power, and the office's read of his Look (0–100). */
-export interface BidsFigureWrestler { readonly id: string; readonly starPower: number; readonly look: number }
+/** A wrestler as the page shows him: his Star Power, and the office's read of his Look and his Storytelling, his talk on the air (0–100). */
+export interface BidsFigureWrestler { readonly id: string; readonly starPower: number; readonly look: number; readonly talk: number }
 
 /** What the page shows the owner, all the advice reads. */
 export interface BidsFigures {
@@ -82,7 +82,7 @@ export function bidsFiguresOf(world: World, c: Constants, startCash: number, bar
   return {
     week, bids: b, ...(world.tv ? { tv: world.tv } : {}), away: world.towns.slice(1).map((t: { id: string }) => t.id),
     ...(world.market ? { market: { id: world.market.id, capacity: world.market.capacity } } : {}),
-    roster: (view?.roster ?? []).filter((r) => !r.attraction).map((r) => ({ id: r.id, starPower: r.starPower, look: r.est.persona })),
+    roster: (view?.roster ?? []).filter((r) => !r.attraction).map((r) => ({ id: r.id, starPower: r.starPower, look: r.est.persona, talk: r.est.storytelling })),
     bars, net: p.cash - startCash, saturdayPrice: p.saturdayPrice ?? p.ticketPrice, pricing: { LAMBDA: c.LAMBDA, PRICE_REF: c.PRICE_REF },
     freeWeeks, guard: view ? likelyHeadliners(view.pairs) : [],
   };
@@ -192,6 +192,12 @@ export function moneyOnPace(f: BidsFigures): number {
   const left = Math.max(0, Math.min(tv.until, end) - Math.max(f.week, tv.from) + 1);
   return f.net + left * (tv.fee - tv.production) + guaranteedAfter(tv, end).net;
 }
+
+/** Whether this week's episode is the counter's record: the letters open, a counter out or still possible, no answer yet. */
+export const recordWeek = (f: Pick<BidsFigures, 'week' | 'bids'>): boolean => {
+  const b = f.bids;
+  return !b.chosen && f.week >= b.letters && (b.counter ? b.counter.agreed === undefined : f.week < b.deadline);
+};
 
 /** The deal the office is on, once answered (null: the letters are open). */
 const taken = (b: BidsState): OfferId | 'local' | null => b.chosen?.offer ?? null;
@@ -307,14 +313,25 @@ export function bidsAdvice(f: BidsFigures, opts: { face?: string; following?: Bi
  * with each bout's finish; `bouts` the slot's room.
  */
 export function bidsBroadcast(plan: BidsPlanId, f: BidsFigures, card: ReadonlyArray<{ readonly id: string; readonly wrestlers: readonly [string, string]; readonly finish?: string }>, bouts: 1 | 2, opts: { face?: string; /** The plan's checkpoint is behind: the broadcast carries its fix. */ behind?: boolean } = {}): BroadcastPick | null {
-  if (!card.length || plan === 'money') return null;
+  if (!card.length) return null;
   const same = (p: readonly [string, string], q: readonly [string, string]) => (p[0] === q[0] && p[1] === q[1]) || (p[0] === q[1] && p[1] === q[0]);
+  const sp = (id: string) => f.roster.find((w) => w.id === id)?.starPower ?? 0;
+  if (recordWeek(f)) {
+    // Every plan's counter is answered by the record: this week's audience on Channel 6. The biggest stars' bout (the
+    // main event too) that settles no likely headliner, and the best talker on the card.
+    const pairSp = (m: (typeof card)[number]) => sp(m.wrestlers[0]) + sp(m.wrestlers[1]);
+    const bout = [...card].filter((m) => !((m.finish === 'clean' || m.finish === 'dirty') && f.guard.some((p) => same(p, m.wrestlers))))
+      .sort((a, b) => pairSp(b) - pairSp(a) || (a.id < b.id ? -1 : 1))[0] ?? null;
+    const talk = (id: string) => f.roster.find((w) => w.id === id)?.talk ?? 0;
+    const voice = [...new Set(card.flatMap((x) => [...x.wrestlers]))].sort((a, b) => talk(b) - talk(a) || (a < b ? -1 : 1))[0] ?? null;
+    return { matchId: bout?.id ?? null, interview: voice, ...(bouts === 2 ? { second: null } : {}) };
+  }
+  if (plan === 'money' || !f.tv?.network) return null;
   // The market plan shows the main event whatever it settles: the new market's house is the main event's two (sim bids).
   // The face plan also keeps off a decisive result between two of the Classic's likely headliners (the top third).
   const stars = plan === 'face' ? classicStars(f) : new Set<string>();
   const guard = plan === 'market' ? [] : f.guard;
   const settles = (m: (typeof card)[number]) => (m.finish === 'clean' || m.finish === 'dirty') && (guard.some((p) => same(p, m.wrestlers)) || (stars.has(m.wrestlers[0]) && stars.has(m.wrestlers[1])));
-  const sp = (id: string) => f.roster.find((w) => w.id === id)?.starPower ?? 0;
   if (plan === 'face') {
     // Like the booker, never the main event (its result is the house's to sell, and the Classic's pairing is often
     // in it): the face's bout below it, and the hour's other bout the highest below it that settles nothing guarded.
