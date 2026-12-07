@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import { ENGINE_VERSION, ROAD_TO_DECEMBER, RULESET_VERSION, STANDARD_SCENARIO, startRoadToDecember } from '@payoff/engine';
-import { checkSave, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo } from '../src/save';
+import { checkSave, draftedOf, droppedNotice, hallRateOf, hallsKnown, rulesProblem, saveInfo, settledKnown, settledTuneOf } from '../src/save';
 
 const C = loadPinnedConstants();
 const id = { engine: ENGINE_VERSION, compatible: [] as string[], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: [ROAD_TO_DECEMBER.id as string] };
@@ -146,6 +146,17 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
     expect(saveInfo(s, id, woy).status).toBe('damaged');
     const ok = whole(); ok.world.halls = { version: 1, perSeat: 0.27, gateShare: 0 };
     expect(typeof checkSave(ok, id)).toBe('object');
+  });
+  it('the settled rules keep their tuning for a rebuild, and tuning out of range is refused (backlog 67)', () => {
+    expect(settledTuneOf(undefined)).toBeNull();
+    expect(settledTuneOf({ version: 1 })).toEqual({});
+    expect(settledTuneOf({ version: 1, cost: 0.3, weeks: 13, booker: false })).toEqual({ cost: 0.3, weeks: 13, booker: false });
+    expect(rulesProblem({ ...world, settledMemory: { version: 1, cost: 0.3, weeks: 13, booker: false } })).toBeNull();
+    for (const t of [{ version: 2 }, { version: 1, cost: 1.5 }, { version: 1, cost: -0.1 }, { version: 1, cost: NaN }, { version: 1, weeks: 0 }, { version: 1, weeks: 2.5 }, { version: 1, booker: true }, { version: 1, cost: '0.5' }, null, 5]) {
+      expect(settledKnown(t), JSON.stringify(t)).toBe(false);
+      expect(settledTuneOf(t)).toBeNull();
+      expect(rulesProblem({ ...world, settledMemory: t }), JSON.stringify(t)).toMatch(/booking rules/);
+    }
   });
   it('an unknown economy or booking-rules version is refused the same way', () => {
     const e = whole(); e.world.economy = { version: 7 };

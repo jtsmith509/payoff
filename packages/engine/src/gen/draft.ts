@@ -3,7 +3,7 @@ import { withStyle, type StyleChoice } from '../ai/style';
 import { withPresence } from '../sim/presence';
 import { withPremises } from '../rel/premise';
 import { withTownMemory } from '../rel/towns';
-import { withSettledMemory } from '../rel/settled';
+import { settledTuneOf, withSettledMemory, type SettledTune } from '../rel/settled';
 import { withStyleFit } from '../match/fit';
 /**
  * The sandbox draft (D135 S2): a pool of candidates generated once, frozen before any pick, and a starting world built
@@ -491,7 +491,7 @@ export function draftSpend(pool: Pick<DraftPool, 'candidates' | 'allowance'>, pi
  * The sandbox's world from the pool and the picks. It opens with a vacant championship (D138) unless `title` is false:
  * runs drafted before titles (engine 0.18.0) rebuild without one.
  */
-export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): World {
+export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: Constants, opts: { title?: boolean; economy?: Economy; style?: StyleChoice; premises?: boolean; presence?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean | SettledTune; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): World {
   const problem = draftProblem(pool, picks);
   if (problem) throw new Error(`createDraftWorld: ${problem}`);
   if (!isDraftRecipe(pool.version)) throw new Error(`createDraftWorld: the pool is version ${pool.version}, this engine makes ${DRAFT_RECIPES.join(' and ')}`);
@@ -503,7 +503,7 @@ export function createDraftWorld(pool: DraftPool, picks: readonly string[], c: C
   const premised1 = opts.townMemory ? withTownMemory(premised0) : premised0;
   const premised2 = opts.styleFit ? withStyleFit(premised1) : premised1;
   // The settled rules (D187), with them.
-  const premised3 = opts.settledMemory ? withSettledMemory(premised2) : premised2;
+  const premised3 = opts.settledMemory ? withSettledMemory(premised2, settledTuneOf(opts.settledMemory)) : premised2;
   // The move rules (D196), with them.
   const premised4 = opts.moves ? withMoves(premised3) : premised3;
   // The hall rules (D198), with them (a rate: the harness's), and the smaller bank a year from scratch opens with.

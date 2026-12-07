@@ -10,7 +10,7 @@ import {
   DRAFT_POOL_VERSION, ENGINE_VERSION, FIRST_CHAMPION, judgeFirstChampion, startFirstChampion, createDraftWorld, draftCover, isDraftRecipe, draftFingerprint, generateDraftPool, officeDraft, ROAD_TO_DECEMBER, RULESET_VERSION, barsOf, STANDARD_SCENARIO, WEEKS_PER_YEAR, calendarWeek, judgeRoadToDecember, startRoadToDecember, marketOf, payrollOf, worthOf,
   HARBOR_STYLE, VACANT_BELT, judgeVacantBelt, startVacantBelt, THREE_SATURDAYS, judgeThreeSaturdays, startThreeSaturdays,
   TV_BIDS, judgeTelevisionBids, startTelevisionBids, OFFER_TERMS, SLOTS, MARKET_TOWN,
-  type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate,
+  type DraftPool, type Economy, type ScenarioState, type StyleChoice, type ScenarioVerdict, type SimEvent, type World, type HallRate, type SettledTune,
 } from '@payoff/engine';
 import { yearName } from './civil';
 
@@ -95,7 +95,7 @@ export interface StartOptions {
   /** The style rules for the ring (D182 release 3), with the style rules on a new game, and carried from the save like them. */
   readonly styleFit?: boolean;
   /** The settled rules (D187): the sandbox only for now; the authored scenarios' goals were measured without them. */
-  readonly settledMemory?: boolean;
+  readonly settledMemory?: boolean | SettledTune;
   /** The move rules (D196), with the style rules on a new game, and carried from the save like them: every scenario takes them, its goals retuned to the old win rates (I276). */
   readonly moves?: boolean;
   /** The hall rules (D198), with the move rules on a new game, and carried from the save (its own rate) like them: every scenario takes them, its goals retuned to the old win rates; a year from scratch opens with less cash under them. */

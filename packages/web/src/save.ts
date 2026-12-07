@@ -12,7 +12,7 @@ import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import { ECONOMY_VERSIONS, PREMISE_KINDS, type HallRate } from '@payoff/engine';
+import { ECONOMY_VERSIONS, PREMISE_KINDS, type HallRate, type SettledTune } from '@payoff/engine';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
@@ -231,6 +231,19 @@ const v1 = (p: unknown): boolean => p === undefined || (isObj(p) && p.version ==
  */
 export const hallsKnown = (p: unknown): boolean => p === undefined
   || (isObj(p) && p.version === 1 && isNum(p.perSeat) && Number.isFinite(p.perSeat) && p.perSeat >= 0 && isNum(p.gateShare) && Number.isFinite(p.gateShare) && p.gateShare >= 0 && p.gateShare < 1);
+/**
+ * Settled rules this version can run (D187; the 0.53.0 review): none, or version 1 with its tuning, if any, in range: a
+ * cost from 0 to 1, a whole number of weeks from 1, and the booker left alone (`booker: false`) or not.
+ */
+export const settledKnown = (p: unknown): boolean => p === undefined
+  || (isObj(p) && p.version === 1 && (p.cost === undefined || (isNum(p.cost) && Number.isFinite(p.cost) && p.cost >= 0 && p.cost <= 1))
+    && (p.weeks === undefined || (isNum(p.weeks) && Number.isSafeInteger(p.weeks) && p.weeks >= 1)) && (p.booker === undefined || p.booker === false));
+/** A save's settled rules with their tuning, to rebuild it on its own terms (as its hall rate), or null for none. */
+export const settledTuneOf = (p: unknown): SettledTune | null => {
+  if (!p || !settledKnown(p)) return null;
+  const x = p as SettledTune;
+  return { ...(x.cost !== undefined ? { cost: x.cost } : {}), ...(x.weeks !== undefined ? { weeks: x.weeks } : {}), ...(x.booker === false ? { booker: false as const } : {}) };
+};
 /** A save's hall rate, to rebuild it on its own terms, or null for none. */
 export const hallRateOf = (p: unknown): HallRate | null => (p && hallsKnown(p) ? { perSeat: (p as HallRate).perSeat, gateShare: (p as HallRate).gateShare } : null);
 /**
@@ -249,7 +262,7 @@ const saturdayPriceKnown = (w: Record<string, unknown>): boolean => {
 export function rulesProblem(world: unknown): string | null {
   const w = isObj(world) ? world : {};
   if (!(w.economy === undefined || (isObj(w.economy) && (ECONOMY_VERSIONS as readonly unknown[]).includes(w.economy.version)))) return ECONOMY_UNKNOWN;
-  if (!['style', 'premises', 'presence', 'townMemory', 'styleFit', 'settledMemory', 'moves', 'admission'].every((k) => v1(w[k]))) return RULES_UNKNOWN;
+  if (!['style', 'premises', 'presence', 'townMemory', 'styleFit', 'moves', 'admission'].every((k) => v1(w[k])) || !settledKnown(w.settledMemory)) return RULES_UNKNOWN;
   if (!hallsKnown(w.halls)) return HALLS_UNKNOWN;
   if (!saturdayPriceKnown(w)) return SATURDAY_UNKNOWN;
   return null;

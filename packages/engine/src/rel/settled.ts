@@ -39,7 +39,13 @@ export const SETTLED_COST = 0.5;
 /** Weeks over which that cost fades to nothing (D187). */
 export const SETTLED_WEEKS = 26;
 
-export function withSettledMemory<T extends Pick<World, 'settledMemory'>>(world: T, tune: Omit<SettledRules, 'version'> = {}): T {
+/** The settled rules' tuning (`sim settled`'s arms), which a rebuild carries from the save as it carries the hall rate. */
+export type SettledTune = Omit<SettledRules, 'version'>;
+
+/** A start's settled option: on (the shipped tuning), or on with the given tuning. */
+export const settledTuneOf = (x: true | SettledTune): SettledTune => (x === true ? {} : x);
+
+export function withSettledMemory<T extends Pick<World, 'settledMemory'>>(world: T, tune: SettledTune = {}): T {
   return Object.freeze({ ...world, settledMemory: Object.freeze({ version: 1 as const, ...tune }) });
 }
 
