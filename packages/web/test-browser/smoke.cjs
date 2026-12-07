@@ -7755,8 +7755,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` wins each approach, each is
-  // played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): $3.50 on his dates from the takeover's Office (the
-  // menu reaches it in one visit) and back to the old price after. A local star: the prospect against him on each date
+  // played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
+  // back to the takeover's price for the Saturday after. A local star: the prospect against him on each date
   // (he wins dirty, the prospect by DQ, then clean with the loss asked), and on top of the Saturday after. A town: his last
   // date and the Saturday after in Millbrook.
   for (const approach of ['money', 'star', 'town']) {
@@ -7789,7 +7789,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#end-goals')) break;
       if (await page.$('#intro-close')) await page.click('#intro-close');
       if (wk === 23) { price0 = await page.inputValue('#price'); top = await page.$eval('#price', (e) => e.options[e.options.length - 1].textContent); }
-      if (approach === 'money') await page.selectOption('#price', wk >= 25 && wk <= 27 ? '350' : price0);
+      // Under the admission rules (D199) his dates are Saturdays at Saturday's own price; the road keeps the office's.
+      if (approach === 'money' && wk >= 25) await page.selectOption('#sat-price', wk <= 27 ? '350' : price0);
       if (approach === 'town' && wk === 23) { await page.selectOption('#visitor-town-27', '1'); await page.selectOption('#visitor-town-28', '1'); }
       if (approach === 'star' && wk === 27) await page.check(`#visitor-loss-${ids.p}`);
       await page.click('#confirm-owner');
