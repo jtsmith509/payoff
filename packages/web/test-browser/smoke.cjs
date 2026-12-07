@@ -6588,7 +6588,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   // the Books and the broadcast desk give one count: N of 6 counted, their average, and what tonight needs; the weeks
   // before 21 are auditions and count for nothing. At September's big show (week 38) the Office puts the hall's ceiling
   // at the chosen price beside the target, and the paid house it needs. A New Game is under the admission rules (D199), so
-  // the ceiling and the target's prices sit beside Saturday's own price, $9,000 the target.
+  // the ceiling and the target's prices sit beside Saturday's own price, $9,500 the target (I293).
   {
     const { ctx, page, errors } = await fresh(browser);
     await page.click('#playtests summary');
@@ -6613,9 +6613,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const count = desk.match(/^(\d) of 6 counted · (\d+\.\d\d) average · (\d+\.\d\d) needed tonight/);
     check(count && count[1] === '5' && books.need.startsWith(count[0]) && goal.includes(count[0]) && books.counted === 5 && books.auditions >= 6
       && /weeks 21–26/.test(books.label) && books.weeks.every((w) => Number(w.match(/Week (\d+)/)?.[1]) >= 21)
-      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,000\. A sellout falls short at this price\.$/.test(low)
-      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,000 · [\d,]+ paid needed\.$/.test(high)
-      && ladder === 'To make $9,000: $2.25 needs a sellout · $2.50 needs 3,600 paid · $2.75 needs 3,273 paid.'
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,500\. A sellout falls short at this price\.$/.test(low)
+      && /^Saturday's ceiling at \$[\d.]+: \$[\d,]+ from [\d,]+ seats · target \$9,500 · [\d,]+ paid needed\.$/.test(high)
+      && ladder === 'To make $9,500: $2.50 needs 3,800 paid · $2.75 needs 3,455 paid · $3.00 needs 3,167 paid.'
       && /^Last visits: [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\)( · [A-Z][\w .']+ [\d,]+ of [\d,]+ at \$\d+\.\d\d \(week \d+\))*\.$/.test(road) && errors.length === 0,
       `Channel 6's numbers: one renewal count on the desk, the Office and the Books, auditions apart; September's ceiling and paid house at the price, the prices that make it and the road's last visits (${JSON.stringify({ desk, goal, books, low, high, ladder, road, errors })})`);
     await ctx.close();

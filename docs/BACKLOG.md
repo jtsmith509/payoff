@@ -441,7 +441,7 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - *Already listed:* settled-rematch lines (59), the keyboard pass (61), the outside offer and the house split (51).
 
 ## 68. After the 0.54.0 review (raised 2026-12-07, I292)
-- **Retune Channel 6 and Three Saturdays on 0.55.0:** the AI office's Saturday price from each town's own record lifts Channel 6's booker from 43% to 63% at the $9,000 gross (builds 48% → 58%), and Three Saturdays' best Millbrook route from 48% to 80% at 2,000. Sweep each bar back to its I289 win rate, or keep the easier goals and say so.
+- **Retune Channel 6 and Three Saturdays on 0.55.0 (built: I293; Channel 6 $9,500, Millbrook 2,350):** the AI office's Saturday price from each town's own record lifts Channel 6's booker from 43% to 63% at the $9,000 gross (builds 48% → 58%), and Three Saturdays' best Millbrook route from 48% to 80% at 2,000. Sweep each bar back to its I289 win rate, or keep the easier goals and say so.
 - **Easy's second benchmark** (from 67): carried here, to be designed with the user before it is built.
 
 ## 66. The Television Bids (raised 2026-12-06, D197)
