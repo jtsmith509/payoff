@@ -28,7 +28,7 @@ import { slipStory } from './belt';
 import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
-import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, counterOpen as bidCounterOpen, givenList, marketOpen, marketWeeks, moneyText, reachOf, reachText, type BidsDraft } from './bids';
+import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, counterOpen as bidCounterOpen, givenList, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
@@ -11226,7 +11226,9 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   const open = bidsOpen(b, now), canCounter = bidCounterOpen(b, now);
   const marketNow = !d.counter && marketOpen(b, d.accept ? { accept: d.accept } : undefined, mkt?.id, now);
   if (!open && !marketNow) return null;
-  const towns = [...g.world.towns, ...(mkt ? [mkt] : [])];
+  // The circuit's towns on the Reach line; the new market on a line of its own, with what it means for its Saturday (backlog 67).
+  const towns = g.world.towns;
+  const marketLi = (reach: Readonly<Record<string, number>>, id: string) => ((t) => (t ? h('li', { id: `${id}-market` }, h('span', { class: 'label' }, 'New market '), t) : null))(marketReachText(reach, mkt, false));
   const teach = (t: number) => (t >= 1 ? 'viewers learn the faces as fast as on Channel 6' : `viewers learn the faces ${Math.round(t * 100)}% as fast as on Channel 6`);
   const letter = (id: OfferId) => {
     const x = offerTerms(b, id), after = afterRun(x, now, b.endWeek);
@@ -11237,6 +11239,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
       h('ul', { class: 'plain' },
         h('li', {}, h('span', { class: 'label' }, 'Slot '), `${x.slot.label}: ${x.slot.bouts === 2 ? 'two bouts and an interview' : 'one bout and an interview'}; ${teach(x.slot.teach)}`),
         h('li', {}, h('span', { class: 'label' }, 'Reach '), `${x.stations.length} stations. ${reachText(reachOf(x), towns)}`),
+        marketLi(reachOf(x), `bid-${id}`),
         h('li', {}, h('span', { class: 'label' }, 'Weeks '), `${x.weeks} guaranteed from week ${wkNo(now + 1)}${after.weeks ? `, ${after.weeks} of them after the Classic (${dollars(after.net)} that counts toward the money ending)` : ''}`),
         h('li', {}, h('span', { class: 'label' }, 'Money '), moneyText(x))),
       ct && ct.agreed !== undefined ? h('p', { class: `note ${ct.agreed ? 'good' : ''}`, id: `bid-${id}-answer` }, ct.agreed
@@ -11247,6 +11250,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
     h('ul', { class: 'plain' },
       h('li', {}, h('span', { class: 'label' }, 'Slot '), 'Saturday evening: one bout and an interview'),
       h('li', {}, h('span', { class: 'label' }, 'Reach '), `1 station. ${reachText(tv.station.reach, towns)}`),
+      marketLi(tv.station.reach, 'bid-local'),
       h('li', {}, h('span', { class: 'label' }, 'Weeks '), `renewed past the Classic, to ${wkDated(tv.until)}`),
       h('li', {}, h('span', { class: 'label' }, 'Money '), moneyText({ fee: tv.fee, production: tv.production })))) : null;
   const choice = d.counter ? 'counter' : d.accept ?? 'wait';

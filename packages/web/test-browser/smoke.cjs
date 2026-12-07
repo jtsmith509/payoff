@@ -8023,7 +8023,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const office = await page.evaluate(() => ({ mast: document.querySelector('#mast-bids')?.textContent ?? '', goals: document.querySelectorAll('#bids-goals .goal').length,
         letters: [...document.querySelectorAll('#bids .bid-letter')].map((e) => e.id), prio: document.querySelector('#office-priority')?.dataset.kind ?? null,
         radios: [...document.querySelectorAll('#bids-answer input')].map((e) => e.id), checked: document.querySelector('#bids-answer input:checked')?.id ?? null,
-        house: document.querySelector('#bids-goal-house')?.textContent ?? '' }));
+        house: document.querySelector('#bids-goal-house')?.textContent ?? '',
+        // The new market apart from the circuit's reach (backlog 67).
+        market: ['challenger', 'network', 'local'].map((k) => document.querySelector(`#bid-${k}-market`)?.textContent ?? '') }));
       // The paper (step 4): the Office's letter opens the letter itself in the Inbox.
       await page.click('#bid-challenger-read');
       const read = await page.evaluate(() => ({ focused: document.activeElement?.id ?? '', head: document.querySelector('#inbox-bids-offer-challenger b')?.textContent ?? '',
@@ -8051,7 +8053,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await toWeek(page);
       const s = await saved(page);
       check(/Two networks want your telecast/.test(entry) && intro.offers === 2 && intro.endings === 3 && /\$[\d,]+/.test(intro.classic) && intro.booker
-        && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && office.prio === 'bids'
+        && /answer/i.test(office.mast) && office.goals === 4 && office.letters.join() === 'bid-challenger,bid-network,bid-local' && /Port Adair not reached/.test(office.market[0]) && /Port Adair, \w+: its Saturday can be booked once you sign/.test(office.market[1]) && /Port Adair not reached/.test(office.market[2]) && office.prio === 'bids'
         && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { TV_BIDS, offerTerms, type Television } from '@payoff/engine';
 import { BIDS } from '../src/scenarios';
-import { afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, counterOpen, givenAway, givenList, marketOpen, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
+import { afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, counterOpen, givenAway, givenList, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
 
 const C = loadPinnedConstants();
 const { world, scenario } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
@@ -55,6 +55,11 @@ describe('The Television Bids at the Office', () => {
     expect(reachWord(0.9)).toBe('strong');
     expect(reachText(reachOf(ch), world.towns)).toMatch(/^Harbor City strong, Millbrook strong, Fairview strong/);
     expect(reachText(reachOf(nw), [...world.towns, market])).toContain(`${market.name} strong`);
+    // The new market apart from the circuit (backlog 67): the late half-hour reaches it, so its Saturday; the hour doesn't.
+    expect(reachText(reachOf(nw), world.towns)).not.toContain(market.name);
+    expect(marketReachText(reachOf(nw), market, false)).toBe(`${market.name}, strong: its Saturday can be booked once you sign`);
+    expect(marketReachText(reachOf(ch), market, false)).toBe(`${market.name} not reached: no Saturday there on this deal`);
+    expect(marketReachText(reachOf(nw), undefined, false)).toBeNull();
     expect(moneyText(ch)).toBe('$1,100 a week from the network against $750 to produce it: $350 a week to the office');
     // The challenger's 26 weeks from week 41 run past the Classic; the network's 13 don't.
     expect(afterRun(ch, 40, TV_BIDS.endWeek)).toEqual({ weeks: 15, net: 15 * 35_000 });
