@@ -16,8 +16,14 @@
  * - `forecast`: takes, in week 40, the offer the page's figures favour (backlog 67): the most deal money, a week's net
  *   through the Classic plus what the guaranteed weeks after it net, with Channel 6 on a tie; on the network, the new
  *   market's Saturday in week 50 (its line says the Saturday can be booked); the booker picking each broadcast.
+ * - `advice` (D201): each week reads the page's figures (`bidsFiguresOf`) and does what Easy's advice (`bidsAdvice`)
+ *   recommends: its plan's counter, answer, new-market Saturday and broadcast (`bidsBroadcast`), switching when told.
+ * - `advice-money`, `advice-face`, `advice-market`: the same, following one plan throughout.
  *
  *   pnpm sim bids --seeds 1-40 [--out out/bids]
+ *
+ * The advice was tuned on seeds 1–40 and is judged on 101–160 (docs/BIDS-REPORT.md: 41–100 were looked at during the
+ * tuning and retired).
  *
  * Every policy prices the Classic's week at what the hall will bear: the week is run at each price on a ladder (from
  * $0.50 under the office's price to $2.50 over it) and the best Classic gate kept. Under the admission rules (D199) the
@@ -28,7 +34,8 @@
  * with `--moves off`, `--halls off` or `--admission off`. The report's first line names the profile it ran.
  *
  * Writes bids.csv (a row per run) and bids-report.md: each policy's net with its guaranteed weeks, the Classic's house,
- * the best-known wrestler away from home, the new market's house, the counter's answers, and the wins over grids of bars.
+ * the best-known wrestler away from home, the new market's house, the counter's answers, the wins over grids of bars,
+ * and how the advice chose and ended against D201's pass bar.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -46,6 +53,16 @@ export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 
 export const FIXED_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot', 'forecast'];
 export const ADVICE_POLICIES: readonly AdvicePolicy[] = ['advice', 'advice-money', 'advice-face', 'advice-market'];
 export const BIDS_POLICIES: readonly BidsPolicy[] = [...FIXED_POLICIES, ...ADVICE_POLICIES];
+/**
+ * The ending each fixed policy plays for (D201's pass bar): the hour's policies a face, the half-hour's stars and the new
+ * market's Saturday the market, staying put and taking the deal money (`forecast` plays as `late-market` but chose by
+ * money) the money.
+ */
+export const FIXED_AIM: Readonly<Record<Exclude<BidsPolicy, AdvicePolicy>, BidsPlanId>> = {
+  local: 'money', late: 'money', forecast: 'money',
+  hour: 'face', 'hour-prospect': 'face', 'hour-giveaway': 'face', 'hour-station': 'face',
+  'late-market': 'market', 'late-stars': 'market', 'late-slot': 'market',
+};
 const isAdvice = (p: BidsPolicy): p is AdvicePolicy => (ADVICE_POLICIES as readonly string[]).includes(p);
 /** The new market's Saturday in the policies that book one. */
 export const MARKET_WEEK = 50;
@@ -304,9 +321,52 @@ export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly numbe
     '', '## Won at each floor (the other bars as shipped)', '',
     `| Policy | ${FLOORS.map((f) => `×${f}`).join(' | ')} |`, `|---|${FLOORS.map(() => '---:').join('|')}|`,
     ...BIDS_POLICIES.map((p) => { const rs = by(p); return `| ${p} | ${FLOORS.map((f) => pct(rs.filter((r) => r.classicOverLine >= f && (r.net >= x.money || r.face >= x.faceRecognition || r.market >= x.marketHouse)).length, rs.length)).join(' | ')} |`; }),
+    ...adviceSection(runs),
     '', 'Per run: bids.csv.',
   ];
   return lines.join('\n') + '\n';
+}
+
+/**
+ * Easy's advice (D201): how each advice policy chose and ended, and the pass bar on these runs: `advice` within 5 points
+ * of the best fixed policy and at 60% or more; on the seeds `forecast` loses, `advice` wins half or more; each plan's
+ * policy meets its own ending more often than any fixed policy aimed elsewhere (`FIXED_AIM`). Empty without the advice
+ * policies in the runs.
+ */
+function adviceSection(runs: readonly BidsRun[]): string[] {
+  const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);
+  if (!ADVICE_POLICIES.every((p) => by(p).length)) return [];
+  const rate = (rs: readonly BidsRun[], k: 'won' | 'money' | 'faceMet' | 'marketMet') => (rs.length ? (100 * rs.filter((r) => r[k]).length) / rs.length : 0);
+  const fixed = FIXED_POLICIES.filter((p) => by(p).length);
+  const best = [...fixed].sort((a, b) => rate(by(b), 'won') - rate(by(a), 'won'))[0]!;
+  const adv = rate(by('advice'), 'won'), top = rate(by(best), 'won');
+  const fc = new Map(by('forecast').map((r) => [r.seed, r.won]));
+  const lost = by('advice').filter((r) => fc.get(r.seed) === false), lostWon = lost.filter((r) => r.won).length;
+  const ending = { money: 'money', face: 'faceMet', market: 'marketMet' } as const;
+  const share = (rs: readonly BidsRun[], k: 'first' | 'plan', v: string) => pct(rs.filter((r) => r[k] === v).length, rs.length);
+  const bar3 = (['money', 'face', 'market'] as const).map((plan) => {
+    const own = rate(by(`advice-${plan}`), ending[plan]);
+    const rank = (ps: readonly BidsPolicy[]) => [...ps].sort((a, b) => rate(by(b), ending[plan]) - rate(by(a), ending[plan]))[0];
+    const elsewhere = rank(fixed.filter((p) => FIXED_AIM[p as keyof typeof FIXED_AIM] !== plan)), same = rank(fixed.filter((p) => FIXED_AIM[p as keyof typeof FIXED_AIM] === plan));
+    const e = elsewhere ? rate(by(elsewhere), ending[plan]) : 0, sm = same ? rate(by(same), ending[plan]) : 0;
+    return `| ${plan} | ${own.toFixed(1)}% | ${elsewhere ?? '–'} ${e.toFixed(1)}% | ${same ?? '–'} ${sm.toFixed(1)}% | ${own > e ? 'yes' : 'no'} |`;
+  });
+  return [
+    '', '## Easy\'s advice (D201)', '',
+    'Each advice policy reads the page\'s figures every week (`bidsFiguresOf`) and does what `bidsAdvice` says: `advice` follows the recommended plan, switching when it says to; `advice-money`, `advice-face` and `advice-market` follow one plan throughout.', '',
+    '| Policy | Runs | First recommended (money · face · market) | Finished on (money · face · market) | Counter agreed | Weeks warned (mean) | Money | Face | Market | ≥ floor | Won |',
+    '|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|',
+    ...ADVICE_POLICIES.map((p) => {
+      const rs = by(p), n = rs.length;
+      return `| ${p} | ${n} | ${(['money', 'face', 'market'] as const).map((v) => share(rs, 'first', v)).join(' · ')} | ${(['money', 'face', 'market'] as const).map((v) => share(rs, 'plan', v)).join(' · ')} | ${pct(rs.filter((r) => r.counter === 'agreed').length, n)} | ${mean(rs.map((r) => r.warned)).toFixed(1)} | ${pct(rs.filter((r) => r.money).length, n)} | ${pct(rs.filter((r) => r.faceMet).length, n)} | ${pct(rs.filter((r) => r.marketMet).length, n)} | ${pct(rs.filter((r) => r.floor).length, n)} | ${pct(rs.filter((r) => r.won).length, n)} |`;
+    }),
+    '', '### The pass bar on these seeds', '',
+    `1. **\`advice\` within 5 points of the best fixed policy, and at least 60%:** ${adv.toFixed(1)}% against ${best} ${top.toFixed(1)}%: ${adv >= top - 5 && adv >= 60 ? 'met' : 'missed'}.`,
+    `2. **On the seeds \`forecast\` loses, \`advice\` wins half or more:** ${lostWon} of ${lost.length}: ${lost.length === 0 || lostWon >= lost.length / 2 ? 'met' : 'missed'}.`,
+    '3. **Each plan meets its own ending more often than any fixed policy aimed elsewhere** (the fixed policies aimed at the same ending beside it):', '',
+    '| Plan | Its policy | Best fixed aimed elsewhere | Best fixed aimed at it | Met |', '|---|---:|---|---|---|',
+    ...bar3,
+  ];
 }
 
 export function runBidsHarness(seeds: readonly number[], c: Constants, outDir: string, policies: readonly BidsPolicy[] = BIDS_POLICIES): { runs: BidsRun[]; report: string } {
