@@ -1965,6 +1965,36 @@ button:disabled .kbd-hint { opacity: .5; }
 .title-wall .link { color: #ffd27a; }
 .title-wall .link:hover, .marquee-change .link:hover { color: #fff; }
 @media (max-width: 640px) { .title-wall { grid-template-columns: 1fr; } .title-wall .tw-old:nth-last-child(n + 3) { display: none; } }
+/* The moment in the ring (D200): a close pixel shot of the big night's featured bout, its result in words beside it. Each
+   pose shows for its own window (--a, --d) and the last holds; the house reacts at the impact (--hit, then each section's
+   --at). Only with Motion on, only once (pv-anim), and only from when it's on screen (pv-wait holds it). */
+.ring-moment { margin: 0; display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 18px; align-items: center; padding: 12px; border-radius: 8px; background: #141a29; color: #e8edf3; }
+.ring-moment .ring-pic { display: block; line-height: 0; }
+.ring-moment .ring-pic.pv-anim { cursor: pointer; }
+.ring-moment .ring-shot { display: block; width: 100%; height: auto; aspect-ratio: 80 / 48; image-rendering: pixelated; border-radius: 4px; }
+.ring-moment .rm-copy { display: grid; gap: 4px; align-content: center; justify-items: start; }
+.ring-moment .label, .ring-moment .note { color: #a3b2c4; }
+.ring-moment b { font-family: var(--display); font-weight: 800; font-size: 22px; letter-spacing: .02em; text-transform: uppercase; color: #fff; }
+@media (max-width: 640px) { .ring-moment { grid-template-columns: 1fr; gap: 10px; } .ring-moment b { font-size: 19px; } }
+.ring-shot .rs-pose { opacity: 0; }
+.ring-shot .rs-pose.rs-final { opacity: 1; }
+.pv-wait, .pv-wait * { animation-play-state: paused !important; }
+:root[data-motion="on"] .pv-anim .rs-pose { animation: rs-hold var(--d) steps(1, end) calc(var(--rs0, 0s) + var(--a)) forwards; }
+:root[data-motion="on"] .pv-anim .rs-pose.rs-final { opacity: 0; animation: rs-stay .01s steps(1, end) calc(var(--rs0, 0s) + var(--a)) forwards; }
+:root[data-motion="on"] .pv-anim .rs-glint { animation: rs-glint .3s steps(6, end) calc(var(--rs0, 0s) + var(--a)) forwards; }
+:root[data-motion="on"] .pv-anim .rs-sec .rs-arms { animation: rs-up .24s steps(2, end) calc(var(--rs0, 0s) + var(--hit) + var(--at)) both; }
+:root[data-motion="on"] .pv-anim .rs-sec .rs-fist { animation: rs-jab .5s steps(5, end) calc(var(--rs0, 0s) + var(--hit) + var(--at)) both; }
+:root[data-motion="on"] .pv-anim .rs-sec.rs-burst .rs-arms, :root[data-motion="on"] .pv-anim .rs-sec.rs-burst .rs-fist { animation: rs-pop .36s steps(3, end) calc(var(--rs0, 0s) + var(--hit) + var(--at)) both; }
+:root[data-motion="on"] .pv-anim .rs-sro { animation: rs-rise .3s steps(2, end) calc(var(--rs0, 0s) + var(--hit)) both; }
+@keyframes rs-hold { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rs-stay { from, to { opacity: 1; } }
+@keyframes rs-glint { 0% { opacity: 1; transform: none; } 99% { opacity: 1; transform: translateX(5px); } 100% { opacity: 0; transform: translateX(5px); } }
+@keyframes rs-up { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }
+@keyframes rs-pop { 0% { opacity: 0; } 33% { opacity: 1; } 66% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes rs-jab { 0% { opacity: 0; } 20% { opacity: 1; } 40% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes rs-rise { from { transform: translateY(1px); } to { transform: none; } }
+:root[data-motion="on"] .pv-anim .rs-jolt { animation: rs-jolt .12s steps(1, end) calc(var(--rs0, 0s) + var(--hit)); }
+@keyframes rs-jolt { from, to { transform: translateY(1px); } }
 :root[data-motion="on"] .pv-anim .ch-frame { animation: ch-hang .9s ease-out both; transform-box: view-box; transform-origin: 50px 4px; }
 :root[data-motion="on"] .pv-anim .ch-flash { animation: ch-flash .9s ease-out both; }
 @keyframes ch-hang { 0% { opacity: 0; transform: translateY(-16px) rotate(-9deg); } 22% { opacity: 1; transform: rotate(7deg); } 46% { transform: rotate(-4deg); } 70% { transform: rotate(2deg); } 100% { opacity: 1; transform: none; } }

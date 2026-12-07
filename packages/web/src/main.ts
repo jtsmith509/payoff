@@ -50,6 +50,8 @@ import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, p
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
+import { ringMoment } from './moment';
+import { lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
 const C = loadPinnedConstants();
@@ -4209,7 +4211,7 @@ function firstReveal(key: string): boolean {
   if (showFileFirst) return false;
   if (revealed.has(key)) return false;
   revealed.add(key);
-  if (!/^(inside|marquee|champ):/.test(key) || !game) return true;
+  if (!/^(inside|marquee|champ|ring):/.test(key) || !game) return true;
   if (game.revealed?.includes(key)) return false;
   game.revealed = [...(game.revealed ?? []), key].slice(-REVEALS_KEPT);
   queueMicrotask(() => { if (game) save(); });
@@ -4230,7 +4232,7 @@ function applyMotion(): void { document.documentElement.dataset.motion = motionO
 function setMotion(on: boolean): void { try { localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); } catch { /* this session only */ } applyMotion(); }
 try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion); } catch { /* no media queries */ }
 /** A scene's reveal is skipped by a click on it, or Escape anywhere: it goes straight to its still. */
-const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
+const skipReveal = (root: ParentNode = document) => root.querySelectorAll('.night-scene .pv-anim, .ring-moment .pv-anim, .marquee-change .pv-anim, .title-wall .pv-anim, .arena-preview .pv-anim, .week-turn.pv-anim, .week-turn .pv-anim').forEach((e) => e.classList.remove('pv-anim'));
 try { document.addEventListener('keydown', (e) => { if (e.key === 'Escape') skipReveal(); }); } catch { /* no document */ }
 /** The arena preview (D167, ?arena): the same shot with a poor house, a strong one and a sellout, the numbers hidden. */
 const ARENA_PREVIEW = (() => { try { return new URLSearchParams(location.search).has('arena'); } catch { return false; } })();
@@ -4310,6 +4312,76 @@ function nightScene(r: WeekReport): HTMLElement | null {
       h('b', { class: 'num ns-house' }, `${big.attendance.toLocaleString('en-US')} / ${big.capacity.toLocaleString('en-US')}`),
       h('span', { class: `ns-what${state === 'sellout' ? ' good' : ''}` }, state === 'sellout' ? [ic('check', 14), ' ', what] : `${what} · ${pct}% full`),
       h('span', { class: 'note' }, `Gate ${dollars(big.gate)}${record ? ' · a new attendance record' : ''}`)));
+}
+/**
+ * The moment in the ring (D200): a close shot of the big night's featured bout, played once when it first comes into view
+ * on the results and kept as its still afterwards (a reload, a reopened paper). A holder change gets the belt raise; any
+ * other night shows its main event's finish as the result recorded it (moment.ts). The result is in words beside it.
+ */
+function ringScene(r: WeekReport): HTMLElement | null {
+  const t = titleOf(game?.world);
+  const m = ringMoment(r, t?.lineage ?? []);
+  if (!m) return null;
+  const houseWords = m.house === 'sellout' ? 'a full house on its feet behind the ropes' : m.house === 'strong' ? 'a good house behind the ropes' : 'rows of empty seats behind the ropes';
+  const crowdWords = m.reaction === 'mixed' ? ', the crowd split between cheers and fists' : m.reaction === 'burst' ? ', the crowd in short, uneven bursts' : '';
+  const b = m.bout, min = `${b.minutes} min.`;
+  let label: string, head: string, line: string, said: string;
+  if (m.kind === 'belt') {
+    const who = nameOf(m.winner!), him = pro(m.winner!), loser = m.loser ? nameOf(m.loser) : null;
+    label = m.title!.from ? 'The title changes hands' : 'A first champion';
+    head = `${who}, ${m.title!.name}`;
+    line = `${m.title!.from ? `Beat ${loser ?? nameOf(m.title!.from)} for it` : `Won the vacant title${loser ? ` against ${loser}` : ''}`}, ${b.finish === 'dirty' ? 'with a dirty finish' : 'clean'}, ${min}`;
+    said = `${who} holds the ${m.title!.name} over ${him.his} head while the referee raises ${him.his} hand`;
+  } else {
+    const big = m.night;
+    label = big.kind === 'tentpole' ? `${Cap(classicShort())}'s main event` : `${big.day === 'Sat' ? 'Saturday' : big.day}'s main event`;
+    // the billed names, in the order of the IDs the bout was wrestled under (a substitute's own)
+    const na = b.a, nb = b.b;
+    const w = m.winner ? (m.winner === m.ids[0] ? na : nb) : null, l = m.winner ? (m.winner === m.ids[0] ? nb : na) : null;
+    const wp = m.winner ? pro(m.winner) : null, lp = m.loser ? pro(m.loser) : null;
+    const move = m.fall ? moveName(m.fall) : null;
+    head = w ? `${w} beat ${l}` : `${na} and ${nb}`;
+    switch (m.kind) {
+      case 'knee': line = `With ${wp!.his} ${move}, ${min}`; said = `${w} drops a knee onto ${l}, then the referee raises ${wp!.his} hand`; break;
+      case 'slam': line = `With ${wp!.his} ${move}, ${min}`; said = `${w} slams ${l} and presses ${lp!.him} to the mat, then the referee raises ${w}'s hand`; break;
+      case 'tap': line = `${l} gave up to ${wp!.his} ${move}, ${min}`; said = `${w} holds ${l} on the mat until ${lp!.he} slaps the mat, then the referee raises ${w}'s hand`; break;
+      case 'stoppage': line = `The referee stopped it: ${l} in ${wp!.his} ${move}, ${min}`; said = `${w} holds ${l} on the mat; the referee lifts ${l}'s arm, it drops, and he waves it off, then raises ${w}'s hand`; break;
+      case 'decisive': line = `${move ? `With ${wp!.his} ${move}` : b.finish === 'dirty' ? 'With a dirty finish' : 'Clean'}, ${min}`; said = `${l} down on the mat; the referee signals for the bell and raises ${w}'s hand`; break;
+      default:
+        line = b.broken ? `The finish broke down${b.winner ? `; ${b.winner} got the decision` : ''}, ${min}`
+          : b.finish === 'dq' ? `${b.winner ? `${b.winner} won by disqualification` : 'A disqualification'}, ${min}`
+          : `${Cap(FINISH_WORDS[b.finish] ?? b.finish.replace(/_/g, ' '))}, ${min}`;
+        said = `the referee steps between ${na} and ${nb} and waves it off; no one's hand is raised`;
+    }
+  }
+  const look = (id: string) => lookOf(id, portraitOpts(id));
+  const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
+  const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: `In the ring: ${said}; ${houseWords}${crowdWords}.` });
+  const anim = firstReveal(`ring:${m.key}`);
+  const pic = raw(svg, `ring-pic${anim ? ' pv-anim pv-wait' : ''}`);
+  if (anim) startWhenSeen(pic);
+  return h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
+    pic,
+    h('figcaption', { class: 'rm-copy' },
+      h('span', { class: 'label' }, label),
+      h('b', { id: 'rm-head' }, head),
+      h('span', { id: 'rm-line' }, line),
+      m.kind === 'belt' && m.reaction === 'mixed' ? h('span', { class: 'note' }, 'A dirty finish: the house split between cheers and fists.') : null));
+}
+/**
+ * A scene that waits to be seen (D200): its animation is held until most of it is on screen, so a shot below the fold
+ * plays when the player scrolls to it. While the arena's own reveal is still filling the house, it waits for that.
+ */
+function startWhenSeen(el: HTMLElement): void {
+  const shown = Date.now();
+  const go = () => {
+    const filling = !!document.querySelector('.night-scene .pv-anim') && Date.now() - shown < 1400;
+    el.style.setProperty('--rs0', filling ? `${(1400 - (Date.now() - shown)) / 1000}s` : '.15s');
+    el.classList.remove('pv-wait');
+  };
+  if (typeof IntersectionObserver === 'undefined') { go(); return; }
+  const io = new IntersectionObserver((xs) => { if (xs.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.5 });
+  requestAnimationFrame(() => io.observe(el));
 }
 /**
  * The bout the paper photographs (D152): the main event, unless another match on the big card beat it by half a star
@@ -10799,6 +10871,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
   return h('section', { class: 'results-screen stack', id: 'results-screen' },
     marqueeChange(r),
     nightScene(r),
+    ringScene(r),
     titleWall(r),
     frontPage(r, null),
     weekReview(r, null, { headline: false }),
