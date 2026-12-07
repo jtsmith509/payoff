@@ -82,8 +82,8 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(figures(END, { datesNet: [1, 1, 1] })).plans.money.price).toBe(TAKEOVER);
   });
 
-  it('the star plan: the office\'s price on his first date unless the house at the cash-in price clears the manager\'s, the cash-in price after', () => {
-    expect(saturdaysAdvice(figures(25)).plans.star.price).toBe(TAKEOVER);
+  it('the star plan: the office\'s price (null) on his first date unless the house at the cash-in price clears the manager\'s, the cash-in price after', () => {
+    expect(saturdaysAdvice(figures(25)).plans.star.price).toBeNull();
     expect(saturdaysAdvice(figures(25, { cashHouse: 3_600 })).plans.star.price).toBe(SATURDAYS_ADVICE.cashPrice);
     expect(saturdaysAdvice(figures(26, { datesNet: [1] }, met(1.8))).plans.star.price).toBe(SATURDAYS_ADVICE.cashPrice);
     expect(saturdaysAdvice(figures(END, { datesNet: [1, 1, 1] }, met(1.8))).plans.star.price).toBe(TAKEOVER);
@@ -110,7 +110,7 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(figures(25)).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
     expect(saturdaysAdvice(figures(26, { datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
     const moved = figures(27, { datesNet: [1, 1], saturdays: [{ week: 25, townIndex: 0 }, { week: 26, townIndex: MB }, { week: 27, townIndex: 0 }, { week: END, townIndex: MB }] });
-    expect(saturdaysAdvice(moved).plans.town).toMatchObject({ ask: null, price: TAKEOVER, checkpoint: { metric: 'town', state: 'on' } });
+    expect(saturdaysAdvice(moved).plans.town).toMatchObject({ ask: null, price: null, checkpoint: { metric: 'town', state: 'on' } });
   });
 
   it('Millbrook is lost once none of his dates can move there', () => {

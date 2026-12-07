@@ -11,8 +11,8 @@
  * - **A local star**: the prospect against him on every date (he wins dirty, then the prospect by disqualification), the
  *   loss asked for at his last date, and the prospect over the best man left on the Saturday after, clean. His dates at
  *   the money plan's price whenever the forecast still clears the manager's house on the first meeting (the designer).
- * - **Millbrook**: one of his later dates and the Saturday after in Millbrook, at the office's price: the second date
- *   while it can still move, else the third.
+ * - **Millbrook**: one of his later dates and the Saturday after in Millbrook, at the office's price (it prices each
+ *   town on its own Saturdays): the second date while it can still move, else the third.
  *
  * From the takeover the star plan is recommended (money only without a prospect): the booker's forecast for the first
  * meeting is shown with its checkpoint but doesn't decide, since on the tuning seeds it ran under the meeting's stars
@@ -60,7 +60,7 @@ export interface SaturdaysFigures {
   readonly firstStars: number | null;
   /** The office's Saturday house in Harbor City at the cash-in price with him on the bill (its centre), from its own Saturdays and his lift; null without any. */
   readonly cashHouse: number | null;
-  /** Saturday's price at the takeover (cents): the plans' price after his dates, and Millbrook's. */
+  /** Saturday's price at the takeover (cents): the money and star plans' price on the Saturday after his dates. */
   readonly takeoverPrice: number;
   /** His dates so far from the books: each one's net after his cut (cents), and the line one full house nets without him. */
   readonly datesNet: readonly number[];
@@ -210,14 +210,14 @@ function plan(f: SaturdaysFigures, id: SaturdaysPlanId, lossAgreed: boolean): Sa
       : k === 0 ? { a: pro, b: v, winner: v, finish: 'dirty' }
       : k > 0 ? { a: pro, b: v, winner: pro, finish: k === f.dates.length - 1 && lossAgreed ? 'clean' : 'dq' }
       : f.week === f.endWeek ? { a: pro, b: null, winner: pro, finish: 'clean' } : null;
-    return { id, price: onDate ? starPrice(f) ?? f.takeoverPrice : back(f), ask, bout, checkpoint: ck, open: !!pro && ck.state !== 'lost' };
+    return { id, price: onDate ? starPrice(f) : back(f), ask, bout, checkpoint: ck, open: !!pro && ck.state !== 'lost' };
   }
   const moves = townMoves(f);
   const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
   // On: one of his dates is (or will be) there; behind: none yet, one can still move; lost: none can.
   const state = f.dates.some(there) ? 'on' : f.dates.some((w) => w > f.week) && f.endWeek > f.week ? 'behind' : 'lost';
   const ck: SaturdaysCheckpoint = { metric: 'town', state, now: null, target: f.bars.townHouse };
-  return { id, price: onDate || f.week === f.endWeek ? f.takeoverPrice : null, ask: moves.length ? { id: v, towns: moves } : null, bout: null, checkpoint: ck, open: ck.state !== 'lost' };
+  return { id, price: null, ask: moves.length ? { id: v, towns: moves } : null, bout: null, checkpoint: ck, open: ck.state !== 'lost' };
 }
 
 /**
