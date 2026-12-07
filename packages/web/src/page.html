@@ -1991,6 +1991,8 @@ button:disabled .kbd-hint { opacity: .5; }
 @keyframes rs-up { from { opacity: 0; transform: translateY(1px); } to { opacity: 1; transform: none; } }
 @keyframes rs-jab { 0% { opacity: 0; } 20% { opacity: 1; } 40% { opacity: 0; } 60%, 100% { opacity: 1; } }
 @keyframes rs-rise { from { transform: translateY(1px); } to { transform: none; } }
+:root[data-motion="on"] .pv-anim .rs-jolt { animation: rs-jolt .12s steps(1, end) calc(var(--rs0, 0s) + var(--hit)); }
+@keyframes rs-jolt { from, to { transform: translateY(1px); } }
 :root[data-motion="on"] .pv-anim .ch-frame { animation: ch-hang .9s ease-out both; transform-box: view-box; transform-origin: 50px 4px; }
 :root[data-motion="on"] .pv-anim .ch-flash { animation: ch-flash .9s ease-out both; }
 @keyframes ch-hang { 0% { opacity: 0; transform: translateY(-16px) rotate(-9deg); } 22% { opacity: 1; transform: rotate(7deg); } 46% { transform: rotate(-4deg); } 70% { transform: rotate(2deg); } 100% { opacity: 1; transform: none; } }

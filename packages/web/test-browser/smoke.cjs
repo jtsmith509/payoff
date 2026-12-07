@@ -8693,6 +8693,56 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
       `the belt raise: held behind the Show File, played once when seen (hand raised, then the belt aloft with a glint, the house up at the raise), skippable, Continue there throughout, the still after a reload and under reduced motion (${JSON.stringify({ behind, shot, waiting, frames, settled, again, rec: rec.filter((k) => k.startsWith('ring:')), still })})`);
   }
+  // 141. A finish the referee calls off (D200): the same crowning night booked as a disqualification keeps the belt
+  // vacant, so there is no belt raise; the ring shows the main event's finish as it was settled: the referee steps in and
+  // waves it off, no one's hand raised, the house in short bursts with fists among the cheers. Its words beside it say
+  // what happened. At a phone's width it sits under its words' column without pushing the page sideways.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    if (!(await page.isVisible('#play-go'))) await page.click('#delegate-menu > summary').catch(() => {});
+    if (!(await page.isVisible('#play-go'))) await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'dq');
+    await runCards(page);
+    await page.waitForSelector('#sf-continue', { timeout: 120000 });
+    await page.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForSelector('#ring-moment');
+    await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+    await page.waitForFunction(() => !document.querySelector('#ring-moment .pv-wait'), null, { timeout: 5000 }).catch(() => {});
+    const shot = await page.evaluate(() => {
+      const f = document.querySelector('#ring-moment'), pic = f.querySelector('.ring-pic');
+      const hit = parseFloat(window.getComputedStyle(f.querySelector('svg')).getPropertyValue('--hit')) || 0;
+      const rs0 = parseFloat(window.getComputedStyle(pic).getPropertyValue('--rs0')) || 0;
+      const at = (t) => { for (const a of pic.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (rs0 + t) * 1000; } return [...pic.querySelectorAll('.rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)); };
+      const early = at(0.1), later = at(hit + 0.05), held = at(3);
+      const r = f.getBoundingClientRect(), art = pic.getBoundingClientRect();
+      return { kind: f.dataset.kind, label: f.querySelector('svg').getAttribute('aria-label'), head: f.querySelector('#rm-head').textContent, line: f.querySelector('#rm-line').textContent, lab: f.querySelector('.label').textContent,
+        poses: f.querySelectorAll('.rs-pose').length, fists: f.querySelectorAll('.rs-fist').length, early, later, held, hit,
+        fits: document.documentElement.scrollWidth <= window.innerWidth, width: Math.round(r.width), artWidth: Math.round(art.width), continueOn: !!document.querySelector('#results-continue:not([disabled])') };
+    });
+    const champ = (await saved(page)).world.promotion?.title?.holder ?? null;
+    await ctx.close();
+    const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
+    check(shot.kind === 'called_off' && champ === null && shot.poses === 3 && shot.fists > 0 && /^Saturday's main event$/.test(shot.lab)
+      && / and /.test(shot.head) && !/ beat /.test(shot.head) && /won by disqualification, \d+ min\.$|^A disqualification, \d+ min\.$/.test(shot.line)
+      && /the referee steps between .+ and .+ and waves it off; no one's hand is raised/.test(shot.label) && /burst/.test(shot.label)
+      && only(shot.early, 0) && only(shot.later, 1) && only(shot.held, 2) && shot.fits && shot.artWidth >= 320 && shot.continueOn && errors.length === 0,
+      `a DQ keeps the belt vacant and the ring shows the referee calling it off, no one raised, the house in bursts, at a phone's width (${JSON.stringify({ shot, champ, errors })})`);
+  }
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }

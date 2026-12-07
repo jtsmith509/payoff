@@ -6,14 +6,23 @@
  * report saved without it, the reign the lineage dates to that night and town. A defense, a disqualification that keeps
  * the belt, a vacancy and a cancelled show raise nothing.
  */
+import { moveDef } from '@payoff/engine';
 import { venueState } from './art';
 import type { NightLine, TitleChange, WeekReport } from './report';
 
 export type Bout = NightLine['matches'][number];
-/** What the shot shows. Slice 1: the belt raise. */
-export type MomentKind = 'belt';
-/** How the house reacts, from the finish: a clean crowning gets everything the house has; a dirty one splits it. */
-export type Reaction = 'full' | 'mixed';
+/**
+ * What the shot shows, from what the result recorded and nothing more: the belt raise for a holder change; the deciding
+ * knee drop, slam and press, or hold (a tap, or the referee stopping a sleeper) when the move that took the deciding fall
+ * is one of those; a decisive win with no move the shot can draw as the referee's signal and the raised hand; and a
+ * disqualification, a broken finish, a no contest or a draw as the referee calling it off, with no one raised.
+ */
+export type MomentKind = 'belt' | 'knee' | 'slam' | 'tap' | 'stoppage' | 'decisive' | 'called_off';
+/**
+ * How the house reacts, from the finish: a crowning or a decisive payoff gets everything the house has, a clean win a
+ * cheer; a dirty crowning splits it between cheers and fists; a dirty win, a DQ or a broken finish gets short, uneven bursts.
+ */
+export type Reaction = 'full' | 'cheer' | 'mixed' | 'burst';
 export type House = 'light' | 'strong' | 'sellout';
 
 export interface RingMoment {
@@ -23,11 +32,17 @@ export interface RingMoment {
   /** The bout's result line, as the report has it. */
   bout: Bout;
   night: NightLine;
-  /** The winner and the loser by wrestler ID. */
-  winner: string;
+  /** Why this bout: the title changed hands in it, or it was the big night's main event. */
+  why: 'title' | 'main';
+  /** The winner and the loser by wrestler ID; with no winner (called off), the two in billing order. */
+  winner: string | null;
   loser: string | null;
-  /** The belt's name, and the man he took it from (null: he won it vacant). */
-  title: { name: string; from: string | null };
+  /** Both wrestlers by ID, in billing order. */
+  ids: readonly [string, string];
+  /** The move that took the deciding fall (a `MOVES` id), when the result recorded one. */
+  fall?: string;
+  /** The belt's name, and the man he took it from (null: he won it vacant); only on a belt raise. */
+  title?: { name: string; from: string | null };
   house: House;
   /** Paid over capacity, 0–1. */
   fill: number;
@@ -72,21 +87,50 @@ export function titleBout(r: WeekReport, night: NightLine, reigns: readonly Reig
 /** The week's big night: the first night that wasn't a loop show. */
 export const bigNightOf = (r: WeekReport): NightLine | null => r.nights.find((n) => n.kind !== 'loop') ?? null;
 
+/** The finish a bout's result supports drawing (never a move that was only tried or booked: `fall` is the deciding one). */
+export function finishKind(m: Bout): Exclude<MomentKind, 'belt'> {
+  if (m.broken || m.winner === null || (m.finish !== 'clean' && m.finish !== 'dirty')) return 'called_off';
+  const move = m.finish === 'clean' && m.fall ? moveDef(m.fall) : undefined;
+  if (!move) return 'decisive';
+  if (move.id === 'knee_drop') return 'knee';
+  if (move.id === 'slam_and_press') return 'slam';
+  if (move.kind === 'hold') return move.id === 'sleeper' ? 'stoppage' : 'tap';
+  return 'decisive';
+}
+/** The house's reaction to a finish. */
+export function reactionTo(kind: MomentKind, m: Bout): Reaction {
+  if (kind === 'belt') return m.finish === 'dirty' ? 'mixed' : 'full';
+  if (kind === 'called_off' || m.finish === 'dirty') return 'burst';
+  return m.blowoff ? 'full' : 'cheer';
+}
+
 /**
  * The ring shot for a week's results, or null when the week has nothing it may show. One shot a featured night, on the
- * big night only.
+ * big night only: the bout the title changed hands in, else the main event (a substitute's, as it was wrestled).
  */
 export function ringMoment(r: WeekReport, reigns: readonly ReignFact[] = []): RingMoment | null {
   const night = bigNightOf(r);
   if (!night) return null;
-  const t = titleBout(r, night, reigns);
-  if (!t) return null;
-  const ids = idsOf(t.bout)!;
-  const loser = ids[0] === t.change.to ? ids[1] : ids[0];
   const fill = night.capacity > 0 ? Math.max(0, Math.min(1, night.attendance / night.capacity)) : 0;
+  const house = venueState(night.attendance, night.capacity);
+  const t = titleBout(r, night, reigns);
+  if (t) {
+    const ids = idsOf(t.bout)!;
+    return {
+      key: `${r.week}:${night.day}:${t.bout.id ?? t.bout.slot}`, kind: 'belt', why: 'title', bout: t.bout, night, ids, winner: t.change.to, loser: ids[0] === t.change.to ? ids[1] : ids[0],
+      title: { name: t.change.title, from: t.change.from }, house, fill, reaction: reactionTo('belt', t.bout),
+    };
+  }
+  const main = night.matches.at(-1);
+  const ids = main ? idsOf(main) : null;
+  if (!main || !ids) return null;
+  const kind = finishKind(main);
+  const winner = kind === 'called_off' ? null : winnerIdOf(main);
+  if (kind !== 'called_off' && !winner) return null;
   return {
-    key: `${r.week}:${night.day}:${t.bout.id ?? t.bout.slot}`, kind: 'belt', bout: t.bout, night, winner: t.change.to, loser,
-    title: { name: t.change.title, from: t.change.from }, house: venueState(night.attendance, night.capacity), fill,
-    reaction: t.bout.finish === 'dirty' ? 'mixed' : 'full',
+    key: `${r.week}:${night.day}:${main.id ?? main.slot}`, kind, why: 'main', bout: main, night, ids, winner, loser: winner ? (ids[0] === winner ? ids[1] : ids[0]) : null,
+    // the deciding fall, only ever recorded on a clean win (a move that was only tried isn't kept)
+    ...(main.fall && kind !== 'called_off' ? { fall: main.fall } : {}),
+    house, fill, reaction: reactionTo(kind, main),
   };
 }
