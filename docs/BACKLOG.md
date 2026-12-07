@@ -433,11 +433,11 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 
 ## 67. After the 0.53.0 review (raised 2026-12-06, I288)
 - **Saturday's own price (built: I289, engine 0.54.0):** Saturday's admission apart from the road's, inheriting the road's until the owner changes it, through the forecast, the reports, the hand-off and replay. With it, Port Adair's demand at a reference price, then price sensitivity, then its hall's cap (2,129 drawn at both $1.75 and $2.75 today); the AI owner compares the same towns when it judges a price change; the hall defaults as versioned calibration values, with `sim rent` an explicit check beside the stock calibration.
-- **Rebuild keeps the settled rule's tuning:** a rebuild replays on the save's own hall rate, but not the settled rule's tuning fields; carry them the same way.
-- **The bids harness chooses from the forecast:** a policy that takes the offer the forecast favours, beside the fixed policies.
-- **The market and the late slot apart:** say on the page which reach is the new market's Saturday and which the late half-hour's.
-- **Regression fixtures:** a cancelled tentpole with its prepaid spend accounted for; a relocated show with exactly one rent entry in the ledger; a genuine version-pinned 0.52.0 save.
-- **Easy's second benchmark:** can a player following the page's pricing and booking advice see trouble early and recover on the seeds the office folds? That tests Easy's goal; the delegated fold rate measures only the AI's policy.
+- **Rebuild keeps the settled rule's tuning (built: I290):** a rebuild replays on the save's own hall rate, but not the settled rule's tuning fields; carry them the same way.
+- **The bids harness chooses from the forecast (built: I290):** a policy that takes the offer the forecast favours, beside the fixed policies. It takes the network on every seed and wins 40%, as `late-market`.
+- **The market and the late slot apart (built: I290):** say on the page which reach is the new market's Saturday and which the late half-hour's.
+- **Regression fixtures (built: I290):** a cancelled tentpole with its prepaid spend accounted for; a relocated show with exactly one rent entry in the ledger; a genuine version-pinned 0.52.0 save.
+- **Easy's second benchmark:** can a player following the page's pricing and booking advice see trouble early and recover on the seeds the office folds? That tests Easy's goal; the delegated fold rate measures only the AI's policy. *(I290: in the Television Bids, following the Office's money figures alone wins 40%; the counters win 68%. The advice would need to speak to the air and the counter.)*
 - *Already listed:* settled-rematch lines (59), the keyboard pass (61), the outside offer and the house split (51).
 
 ## 66. The Television Bids (raised 2026-12-06, D197)
