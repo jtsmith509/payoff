@@ -1,0 +1,145 @@
+/**
+ * Three Saturdays' advice on Easy (D202): the plans, the provisional pick and the checkpoint after his first date, each
+ * plan's price, word to the manager and main event, and the figures read from a world. Pure: figures in, advice out.
+ */
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import {
+  ENGINE_VERSION, RULESET_VERSION, SATURDAYS_ADVICE, THREE_SATURDAYS, cents, saturdaysAdvice, saturdaysFiguresOf, startThreeSaturdays,
+  type Attraction, type SaturdaysFigures,
+} from '../src';
+
+const C = loadPinnedConstants();
+const DATES = [25, 26, 27], END = 28, MB = 1;
+const MANAGER = { house: 3_500, stars: 1.6, fee: cents(50_000) };
+const TAKEOVER = 250;
+
+/** Figures in `week`: his dates worked so far netting `nets`, his first meeting with the prospect if any. */
+function figures(week: number, over: Partial<SaturdaysFigures> = {}, a: Partial<Attraction> = {}): SaturdaysFigures {
+  const attraction = { hook: 'a national star', from: 25, to: 27, dates: 3, deal: { guarantee: 0, share: 0.3, over: 0 }, manager: MANAGER, ...a } as Attraction;
+  return {
+    week, dates: DATES, endWeek: END, townIndex: MB,
+    visitor: { id: 'V', attraction }, prospect: 'P',
+    saturdays: [...DATES, END].map((w) => ({ week: w, townIndex: 0 })), manager: MANAGER,
+    firstStars: null, cashHouse: 2_900, takeoverPrice: TAKEOVER,
+    datesNet: [], line: 600_000, bars: { money: 450_000, starGain: 10, starHouse: 3_000, townHouse: 2_350 },
+    ...over,
+  };
+}
+const met = (stars: number, house = 4_000) => ({ met: [{ id: 'P', week: 25, stars, house }] });
+
+describe('the provisional pick (D202)', () => {
+  it('recommends the star plan before his first week, when the booker can\'t forecast the meeting yet', () => {
+    const a = saturdaysAdvice(figures(23));
+    expect(a.recommended).toBe('star');
+    expect(a.why).toEqual({ kind: 'provisional', stars: null, house: null, clears: null });
+  });
+
+  it('keeps the star plan through his first date even when the forecast is under the manager\'s stars, and says so', () => {
+    const a = saturdaysAdvice(figures(25, { firstStars: 1.4 }));
+    expect(a.recommended).toBe('star');
+    expect(a.why).toMatchObject({ kind: 'provisional', stars: 1.4, clears: false });
+    expect(a.plans.star.checkpoint).toMatchObject({ metric: 'manager', state: 'behind', now: 1.4, target: 1.6 });
+  });
+
+  it('recommends money when there\'s no prospect to make', () => {
+    const a = saturdaysAdvice(figures(25, { prospect: null }));
+    expect(a.plans.star.open).toBe(false);
+    expect(a.recommended).toBe('money');
+  });
+});
+
+describe('the checkpoint after his first date', () => {
+  it('keeps the star plan when the manager will put the prospect over', () => {
+    const a = saturdaysAdvice(figures(26, { datesNet: [500_000] }, met(1.8)), 'star');
+    expect(a.plans.star.checkpoint).toMatchObject({ state: 'ahead', now: 1.8 });
+    expect(a.why).toEqual({ kind: 'kept', plan: 'star' });
+  });
+
+  it('goes to Millbrook when the manager won\'t and his dates are behind the line\'s pace', () => {
+    const a = saturdaysAdvice(figures(26, { datesNet: [500_000] }, met(1.4)), 'star');
+    expect(a.plans.star.open).toBe(false);
+    expect(a.plans.money.checkpoint).toMatchObject({ metric: 'pace', state: 'behind' });
+    expect(a.recommended).toBe('town');
+    expect(a.why).toEqual({ kind: 'switch', from: 'star', to: 'town', reason: 'pace' });
+  });
+
+  it('goes to money when the manager won\'t but his first date is on the pace', () => {
+    const a = saturdaysAdvice(figures(26, { datesNet: [800_000] }, met(1.8, 3_000)), 'star');
+    expect(a.plans.money.checkpoint).toMatchObject({ state: 'on', now: 2_400_000, target: 2_250_000 });
+    expect(a.why).toEqual({ kind: 'switch', from: 'star', to: 'money', reason: 'manager' });
+  });
+
+  it('keeps a plan the owner switched to', () => {
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] }, met(1.4)), 'town').why).toEqual({ kind: 'kept', plan: 'town' });
+  });
+});
+
+describe('what each plan does in a week', () => {
+  it('money: the cash-in price on his dates, the takeover\'s on the Saturday after, the booker\'s cards', () => {
+    expect(saturdaysAdvice(figures(25)).plans.money).toMatchObject({ price: SATURDAYS_ADVICE.cashPrice, ask: null, bout: null });
+    expect(saturdaysAdvice(figures(24)).plans.money.price).toBeNull();
+    expect(saturdaysAdvice(figures(END, { datesNet: [1, 1, 1] })).plans.money.price).toBe(TAKEOVER);
+  });
+
+  it('the star plan: the office\'s price on his first date unless the house at the cash-in price clears the manager\'s, the cash-in price after', () => {
+    expect(saturdaysAdvice(figures(25)).plans.star.price).toBe(TAKEOVER);
+    expect(saturdaysAdvice(figures(25, { cashHouse: 3_600 })).plans.star.price).toBe(SATURDAYS_ADVICE.cashPrice);
+    expect(saturdaysAdvice(figures(26, { datesNet: [1] }, met(1.8))).plans.star.price).toBe(SATURDAYS_ADVICE.cashPrice);
+    expect(saturdaysAdvice(figures(END, { datesNet: [1, 1, 1] }, met(1.8))).plans.star.price).toBe(TAKEOVER);
+  });
+
+  it('the star plan\'s main events: he wins dirty, then the prospect by DQ, clean on the last date if the loss is agreed, then over the best man left', () => {
+    const bout = (week: number, agreed = false) => saturdaysAdvice(figures(week, { datesNet: DATES.filter((w) => w < week).map(() => 1) }, met(1.8)), 'star', agreed).plans.star.bout;
+    expect(bout(25)).toEqual({ a: 'P', b: 'V', winner: 'V', finish: 'dirty' });
+    expect(bout(26)).toEqual({ a: 'P', b: 'V', winner: 'P', finish: 'dq' });
+    expect(bout(27)).toEqual({ a: 'P', b: 'V', winner: 'P', finish: 'dq' });
+    expect(bout(27, true)).toEqual({ a: 'P', b: 'V', winner: 'P', finish: 'clean' });
+    expect(bout(END)).toEqual({ a: 'P', b: null, winner: 'P', finish: 'clean' });
+    expect(bout(24)).toBeNull();
+  });
+
+  it('the star plan asks for the loss at his last date only, once they\'ve met', () => {
+    expect(saturdaysAdvice(figures(26, { datesNet: [1] }, met(1.8))).plans.star.ask).toBeNull();
+    expect(saturdaysAdvice(figures(27, { datesNet: [1, 1] }, met(1.8))).plans.star.ask).toEqual({ id: 'V', loss: { local: 'P' } });
+    expect(saturdaysAdvice(figures(27, { datesNet: [1, 1] })).plans.star.ask).toBeNull();
+    expect(saturdaysAdvice(figures(27, { datesNet: [1, 1] }, { ...met(1.8), lossAsked: true })).plans.star.ask).toBeNull();
+  });
+
+  it('Millbrook: his second date and the Saturday after while the second can move, else the third', () => {
+    expect(saturdaysAdvice(figures(25)).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
+    expect(saturdaysAdvice(figures(26, { datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
+    const moved = figures(27, { datesNet: [1, 1], saturdays: [{ week: 25, townIndex: 0 }, { week: 26, townIndex: MB }, { week: 27, townIndex: 0 }, { week: END, townIndex: MB }] });
+    expect(saturdaysAdvice(moved).plans.town).toMatchObject({ ask: null, price: TAKEOVER, checkpoint: { metric: 'town', state: 'on' } });
+  });
+
+  it('Millbrook is lost once none of his dates can move there', () => {
+    expect(saturdaysAdvice(figures(END, { datesNet: [1, 1, 1] })).plans.town).toMatchObject({ open: false, checkpoint: { state: 'lost' } });
+  });
+});
+
+describe('the figures from a world', () => {
+  const ident = (seed: number) => ({ seed, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C), scenarioId: THREE_SATURDAYS.id });
+
+  it('reads the takeover\'s price, his dates and the manager, and no forecast for the meeting before his window', () => {
+    const { world, scenario } = startThreeSaturdays(ident(3), C, { economy: { version: 1 }, admission: true });
+    expect(scenario.takeoverPrice).toBe(world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice);
+    const f = saturdaysFiguresOf(world, C, scenario)!;
+    expect(f).toMatchObject({ week: world.week + 1, dates: DATES, endWeek: END, townIndex: MB, prospect: scenario.prospect, takeoverPrice: scenario.takeoverPrice, datesNet: [] });
+    expect(f.firstStars).toBeNull();
+    expect(f.cashHouse).toBeGreaterThan(0);
+    expect(saturdaysAdvice(f).recommended).toBe('star');
+  });
+
+  it('an older run without the takeover\'s price reads it from Harbor City\'s last Saturday before the takeover', () => {
+    const { world, scenario } = startThreeSaturdays(ident(3), C, { economy: { version: 1 } });
+    const { takeoverPrice: _drop, ...old } = scenario;
+    const f = saturdaysFiguresOf(world, C, old)!;
+    expect(f.takeoverPrice).toBeGreaterThan(0);
+  });
+
+  it('is null outside Three Saturdays', () => {
+    const { world, scenario } = startThreeSaturdays(ident(3), C, { economy: { version: 1 } });
+    expect(saturdaysFiguresOf(world, C, { ...scenario, visitor: undefined })).toBeNull();
+  });
+});

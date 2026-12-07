@@ -101,6 +101,8 @@ export interface ScenarioState {
   readonly without?: Cents;
   /** Three Saturdays: the roster's Star Power at the takeover (the star ending measures the headliner's gain from it). */
   readonly takeoverStarPower?: Readonly<Record<string, number>>;
+  /** Three Saturdays (D202): Saturday's price at the takeover (cents), the price the plans go back to after his dates. */
+  readonly takeoverPrice?: Cents;
   /** The Television Bids (I278): a full Classic at the ticket price when the letters came (the home floor's line, cents). */
   readonly classicLine?: Cents;
   readonly seed: number;
@@ -875,7 +877,7 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
   const takeoverStarPower = Object.freeze(Object.fromEntries(world.promotion!.roster.filter((id) => id !== visitor.id).map((id) => [id, world.wrestlers[id]!.starPower])));
   return {
     world,
-    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, visitor: visitor.id, champion: champ, prospect: prospect.id, without: fullSaturday(world, c), takeoverStarPower },
+    scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, visitor: visitor.id, champion: champ, prospect: prospect.id, without: fullSaturday(world, c), takeoverStarPower, takeoverPrice: world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice },
   };
 }
 
