@@ -29,7 +29,7 @@ function pickW<T>(r: () => number, items: ReadonlyArray<readonly [T, number]>): 
   for (const [v, w] of items) { u -= w; if (u < 0) return v; }
   return items[items.length - 1]![0];
 }
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 // ---- icons ---------------------------------------------------------------------------
 
@@ -642,7 +642,7 @@ export function harborVenueSvg(v: VenueSceneInfo): string {
 }
 
 /** The arena inside (D167 slice 1): a dark house, the ring lit, red seats that read as empty at a glance. */
-const AI = {
+export const AI = {
   dark: '#070910', wall: '#121726', truss: '#2a2f3d', can: '#454b5b', lamp: '#ffe9b0', floor: '#181c29',
   riser: '#202536', riserHi: '#2e3448', aisle: '#2a3043', rail: '#5a6072', seat: '#6a2d2e', seatTop: '#8a3d37', seatLeg: '#3c1c1e',
   mat: '#ddd5c3', matShade: '#c3baa5', apron: '#24406a', apronHi: '#3a5f92', post: '#c9ccd3', ropes: ['#c0392f', '#ece7dc', '#3569a8'],
@@ -650,6 +650,17 @@ const AI = {
   coats: ['#3b4c66', '#5d4b3b', '#6f6757', '#33433a', '#4d3240', '#7d6c53', '#3a4253', '#62606c', '#8d7d63', '#46586f', '#2b2b33', '#6b4a3a'],
   trunks: ['#1d1d24', '#8a1f22'], flash: '#fffbe8',
 };
+/**
+ * One of the crowd in a seat (D167): a hat or a tuft of hair, a face and a coat, 3 pixels wide, standing on `base`. With
+ * `arms`, both arms up in a group of that class (the page shows them when the house reacts); `fist`, one arm only.
+ */
+export function crowdPerson(r: () => number, x: number, base: number, arms?: string, fist = false): string {
+  const coat = AI.coats[Math.floor(r() * AI.coats.length)]!, skin = AI.skin[Math.floor(r() * AI.skin.length)]!;
+  const hat = r() < 0.45;
+  const top = hat ? `<rect x="${x}" y="${base - 5}" width="3" height="1" fill="${AI.hat}"/>` : `<rect x="${x + 1}" y="${base - 5}" width="1" height="1" fill="${AI.hair[Math.floor(r() * AI.hair.length)]!}"/>`;
+  const raised = !arms ? '' : `<g class="${arms}">${fist ? '' : `<rect x="${x - 1}" y="${base - 6}" width="1" height="2" fill="${skin}"/>`}<rect x="${x + 3}" y="${base - 6}" width="1" height="2" fill="${skin}"/></g>`;
+  return `${top}<rect x="${x + 1}" y="${base - 4}" width="1" height="1" fill="${skin}"/><rect x="${x}" y="${base - 3}" width="3" height="2" fill="${coat}"/>${raised}`;
+}
 /** One seat in the house: where it is, and when it fills (a lower rank fills first). */
 interface ArenaSeat { x: number; base: number; rank: number; group: number }
 /**
@@ -706,13 +717,7 @@ export function arenaInsideSvg(v: ArenaInsideInfo): string {
   for (let k = 0; k < 8; k++) { const b = 44 + 6 * k; s += `<rect x="1" y="${b - 5}" width="51" height="6" fill="${AI.riser}"/><rect x="1" y="${b}" width="51" height="1" fill="${AI.riserHi}"/>`; }
   s += `<rect x="52" y="36" width="1" height="54" fill="${AI.rail}"/><rect x="0" y="7" width="200" height="1" fill="${AI.rail}"/><rect x="56" y="66" width="144" height="1" fill="${AI.rail}"/>`;
   // the seats: an empty seat is a red block; a filled one, a head and a coat
-  const person = (x: number, base: number, cheer: boolean) => {
-    const coat = AI.coats[Math.floor(r() * AI.coats.length)]!, skin = AI.skin[Math.floor(r() * AI.skin.length)]!;
-    const hat = r() < 0.45;
-    const top = hat ? `<rect x="${x}" y="${base - 5}" width="3" height="1" fill="${AI.hat}"/>` : `<rect x="${x + 1}" y="${base - 5}" width="1" height="1" fill="${AI.hair[Math.floor(r() * AI.hair.length)]!}"/>`;
-    const arms = cheer ? `<g class="ai-cheer"><rect x="${x - 1}" y="${base - 6}" width="1" height="2" fill="${skin}"/><rect x="${x + 3}" y="${base - 6}" width="1" height="2" fill="${skin}"/></g>` : '';
-    return `${top}<rect x="${x + 1}" y="${base - 4}" width="1" height="1" fill="${skin}"/><rect x="${x}" y="${base - 3}" width="3" height="2" fill="${coat}"/>${arms}`;
-  };
+  const person = (x: number, base: number, cheer: boolean) => crowdPerson(r, x, base, cheer ? 'ai-cheer' : undefined);
   const groups: string[] = ['', '', '', ''];
   let empty = '', flashes = '';
   const cheerOdds = state === 'sellout' ? 0.12 : state === 'strong' ? 0.03 : 0;

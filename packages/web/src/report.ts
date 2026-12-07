@@ -50,6 +50,12 @@ export interface WeekReport {
   title?: string[];
   /** The week's last change to the championship, as a fact (Codex R12): a new champion (by name) or a vacancy. */
   champ?: { kind: 'new' | 'vacant'; name: string | null; title: string };
+  /**
+   * Each time a belt changed hands this week, as the title result settled it (absent in older saves and archived weeks):
+   * the bout by its match ID and night, the new holder and the one he beat by wrestler ID (null: it was vacant). Only a
+   * holder change is here: a defense, a DQ that keeps the belt and a vacancy are not. The ring shot reads it (D200).
+   */
+  titleChanges?: TitleChange[];
   /** Three Saturdays (D192): the owner's word on the visiting star, and his date's house, gate and cut. */
   visitor?: string[];
   /** The Television Bids (D197): the office's counter and answer, the networks' replies, the new market's Saturday. */
@@ -61,6 +67,9 @@ export interface WeekReport {
   /** Television (D166, D172): the week's episode as it aired, and the station's review or renewal, if any. */
   tv?: WeekTv;
 }
+
+/** A belt changing hands in a bout: the match, the night, the new holder and the old one by wrestler ID. */
+export interface TitleChange { matchId: string; day: string; to: string; from: string | null; finish: string; title: string }
 
 /** A premise feud's week (D178): the pair by name and ID, its premise, and whether the week kept it on its route. */
 export interface PremiseLine { a: string; b: string; ids: [string, string]; kind: PremiseKind; verdict: PremiseVerdict; opened?: true; paidOff?: boolean }
@@ -227,6 +236,8 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     (offer, term) => offerOf(offer)?.counters.find((c) => c.id === term)?.label ?? term, after.market?.name ?? 'the new market', (wk) => `week ${calendarWeek(wk).weekOfYear}`)).filter((x): x is string => !!x);
   const last = r.events.filter((e) => e.type === 'title_change' || e.type === 'title_vacated').at(-1);
   const champ = !last ? undefined : { kind: last.type === 'title_change' ? 'new' as const : 'vacant' as const, name: last.type === 'title_change' ? nameIn(after, String(last.payload.to)) : null, title: String(last.payload.title ?? 'championship') };
+  const titleChanges: TitleChange[] = r.events.filter((e) => e.type === 'title_change' && typeof e.payload.to === 'string' && e.payload.matchId !== undefined)
+    .map((e) => ({ matchId: String(e.payload.matchId), day: String(e.day ?? ''), to: String(e.payload.to), from: typeof e.payload.from === 'string' ? e.payload.from : null, finish: String(e.payload.finish), title: String(e.payload.title ?? 'championship') }));
   // The payroll (D157): the week's books split into guarantees and payoffs, its renewals and anyone who jumped.
   const rec = after.economy ? after.history.at(-1) : undefined;
   const how = (h: string) => r.events.filter((e) => e.type === 'deal' && e.payload.how === h).length;
@@ -254,6 +265,7 @@ export function weekReport(before: World, r: TickResult): WeekReport {
     ...(payroll ? { payroll } : {}),
     ...(tv ? { tv: tv.week } : {}),
     ...(champ ? { champ } : {}),
+    ...(titleChanges.length ? { titleChanges } : {}),
     ...(prem.lines.length ? { premises: prem.lines } : {}),
     week: r.summary.calendar.week, label: weekLabel(r.summary.calendar.week), nights, cancelled, cashBefore: r.summary.openingCash, cashAfter: r.summary.closingCash,
     budget: budget ? { production: Number(budget.payload.production), promotion: Number(budget.payload.promotion), ...(budget.payload.change ? { adjusted: true } : {}) } : null, folded: after.status === 'folded' || !after.promotion, items: [...(tv?.letters ?? []), ...prem.clips, ...items], feudsEnded,

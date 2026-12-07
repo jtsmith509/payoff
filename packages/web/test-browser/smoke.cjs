@@ -6017,6 +6017,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const champ = (await page.textContent('#tw-name')).replace(/, champion$/, '');
     await page.keyboard.press('Escape');
     const inside = await page.$eval('#night-scene svg', (s) => s.getAttribute('aria-label')).catch(() => '');
+    // The belt raise (D200): the crowning gets the ring shot, the new champion raised by the referee.
+    const ring = await page.evaluate(() => ({ kind: document.querySelector('#ring-moment')?.dataset.kind ?? null, label: document.querySelector('#ring-moment .label')?.textContent ?? '', head: document.querySelector('#rm-head')?.textContent ?? '' }));
     await page.click('#results-bill');
     await page.waitForSelector('#file-dialog.show-file[open]');
     const bill = await page.textContent('#file-dialog');
@@ -6044,9 +6046,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(/never had a champion/.test(start.intro) && start.goals === 3 && start.form && start.on === false && start.prio === 'commission' && /bare place where a champion's photograph would hang/.test(bare) && /bare place on the office wall/.test(wall0) && /hanging by its strap/.test(wall1)
       && /championship is announced this week/.test(stop1) && office.on === true && office.name === 'Heavyweight Championship' && office.dates.length >= 2 && office.dates.some((d) => /week 21$/.test(d)) && office.when === '21' && office.prio === 'commission'
       && /no first defense/.test(warn) && /announced the Heavyweight Championship/.test(announced) && cands.length >= 2
-      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && lineageNight
+      && /first champion is crowned this Saturday/.test(stop2) && prio2 === 'crowning' && titled === 'For the vacant Heavyweight Championship' && champ.length > 0 && /on a table at ringside/.test(inside) && /First Champion to Be Crowned/i.test(bill) && ring.kind === 'belt' && ring.label === 'A first champion' && ring.head.startsWith(`${champ}, `) && lineageNight
       && /^(The territory has its champion|The first defense fell short)$/.test(end.heading) && end.pic.includes(champ) && end.goals.length === 3 && /^✓Crown the first champion/.test(end.goals[0]) && /%/.test(end.crown) && /%/.test(end.defense) && errors.length === 0,
-      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
+      `the First Champion: announced at the April Saturday, crowned by the player's pairing on crowning night, judged at the third Saturday (${JSON.stringify({ start, bare, stop1, office, warn, announced: announced.slice(0, 120), cands: cands.length, wall0, wall1, inside, bill: /First Champion to Be Crowned/i.test(bill), ring, lineageNight, stop2, prio2, pair, titled, champ, end, errors })})`);
   }
   // 101. Wrestling on Channel 6 (D166, D172): New Game offers it; it opens in January with the station's dates in the
   // intro, goals and masthead. Play ahead stops after the offer (a letter in the Inbox) and before the first episode;
@@ -8605,6 +8607,91 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && steps.gap.between.every((n) => n === 0) && steps.gap.w17.big.length === 1 && steps.gap.w17.big[0].price === want2 && steps.gap.w17.loop.length === 1 && steps.gap.w17.loop[0] !== want2
       && Array.isArray(steps.gap.houses) && steps.gap.houses.length <= 2 && steps.gap.houses.at(-1)?.price === want2 && errors.length === 0,
       `Saturday's own price over the calendar: set, held through the loop weeks, reset with "Same as the road" and executed, the road raised and followed, and a price that survives the five weeks from week 12's Saturday to week 17's (${JSON.stringify({ road0, want, road1, want2, steps, errors })})`);
+  }
+  // 140. The belt raise (D200): a vacant title won on the big night gets the ring shot on the week's results. Behind the
+  // Show File that opens after a big show it waits as its still; closed, it plays once, from when it's on screen: the
+  // referee raises the hand, then the belt goes up and a glint crosses it, the house reacting at the raise. Continue is
+  // there throughout; a click settles it to its last pose; a reload shows the still, recorded in the save; with reduced
+  // motion it's the still from the start.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    await page.click('#play-ahead summary');
+    await page.click('#play-go');
+    await page.waitForSelector('#recap');
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await page.click('#card-tab-big');
+    await page.waitForSelector('#big-card .bout.main');
+    await page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await runCards(page);
+    await page.waitForSelector('#sf-continue', { timeout: 120000 });
+    const behind = await page.evaluate(() => ({ there: !!document.querySelector('#ring-moment'), anim: !!document.querySelector('#ring-moment .pv-anim') }));
+    await page.click('#sf-continue');
+    await page.waitForSelector('#file-dialog', { state: 'detached' });
+    await page.waitForSelector('#ring-moment');
+    const shot = await page.evaluate(() => {
+      const f = document.querySelector('#ring-moment');
+      return { kind: f.dataset.kind, key: f.dataset.key, anim: !!f.querySelector('.ring-pic.pv-anim'), label: f.querySelector('svg').getAttribute('aria-label'), head: f.querySelector('#rm-head')?.textContent ?? '',
+        line: f.querySelector('#rm-line')?.textContent ?? '', poses: f.querySelectorAll('.rs-pose').length, continueOn: !!document.querySelector('#results-continue:not([disabled])') };
+    });
+    await page.$eval('#ring-moment', (e) => e.scrollIntoView({ block: 'center' }));
+    await page.waitForFunction(() => !document.querySelector('#ring-moment .pv-wait'), null, { timeout: 5000 }).catch(() => {});
+    // Every animation of the shot held at a moment from its start (the lead-in --rs0 included): which pose shows, and
+    // whether the house has its arms up yet.
+    const at = (t) => page.evaluate((t) => {
+      const pic = document.querySelector('#ring-moment .ring-pic');
+      const rs0 = parseFloat(window.getComputedStyle(pic).getPropertyValue('--rs0')) || 0;
+      for (const a of pic.getAnimations({ subtree: true })) { a.pause(); a.currentTime = (rs0 + t) * 1000; }
+      const op = (e) => Number(window.getComputedStyle(e).opacity);
+      return { rs0, poses: [...pic.querySelectorAll('.rs-pose')].map(op), arms: Math.max(0, ...[...pic.querySelectorAll('.rs-sec .rs-arms')].map(op)), glint: op(pic.querySelector('.rs-glint')) };
+    }, t);
+    const waiting = await page.evaluate(() => !!document.querySelector('#ring-moment .pv-wait'));
+    const frames = { start: await at(0.1), raise: await at(0.5), aloft: await at(0.75), held: await at(3) };
+    await page.click('#ring-moment');
+    const settled = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, poses: [...document.querySelectorAll('#ring-moment .rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)) }));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#ring-moment', { timeout: 60000 });
+    const again = await page.evaluate(() => ({ anim: document.querySelectorAll('#ring-moment .pv-anim').length, final: Number(window.getComputedStyle(document.querySelector('#ring-moment .rs-final')).opacity) }));
+    const rec = (await saved(page)).revealed ?? [];
+    await ctx.close();
+    // Reduced motion: the still, with nothing moving.
+    const rm = await fresh(browser);
+    await rm.page.emulateMedia({ reducedMotion: 'reduce' });
+    await rm.page.click('#new-game');
+    await rm.page.click('#scenario-sandbox-year');
+    await rm.page.click('#start-scenario');
+    await rm.page.waitForSelector('#draft-start', { timeout: 60000 });
+    await rm.page.click('#draft-start');
+    await rm.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await rm.page.click('#intro-close');
+    await rm.page.click('#play-ahead summary');
+    await rm.page.click('#play-go');
+    await rm.page.waitForSelector('#recap');
+    await rm.page.click('#confirm-owner');
+    await rm.page.waitForSelector('#card-tab-big', { timeout: 60000 });
+    await rm.page.click('#card-tab-big');
+    await rm.page.waitForSelector('#big-card .bout.main');
+    await rm.page.selectOption('#big-card .bout.main select[id$="-finish"]', 'clean');
+    await runCards(rm.page);
+    await rm.page.waitForSelector('#ring-moment', { timeout: 120000 });
+    const still = await rm.page.evaluate(() => ({ motion: document.documentElement.dataset.motion, running: document.querySelector('#ring-moment .ring-pic').getAnimations({ subtree: true }).length,
+      poses: [...document.querySelectorAll('#ring-moment .rs-pose')].map((e) => Number(window.getComputedStyle(e).opacity)) }));
+    await rm.ctx.close();
+    const only = (ps, k) => ps.every((o, i) => (i === k ? o === 1 : o === 0));
+    check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
+      && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
+      && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
+      && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.includes(`ring:${shot.key}`)
+      && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
+      `the belt raise: held behind the Show File, played once when seen (hand raised, then the belt aloft with a glint, the house up at the raise), skippable, Continue there throughout, the still after a reload and under reduced motion (${JSON.stringify({ behind, shot, waiting, frames, settled, again, rec: rec.filter((k) => k.startsWith('ring:')), still })})`);
   }
   await browser.close();
   server.close();
