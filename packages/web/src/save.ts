@@ -12,7 +12,8 @@ import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import { ECONOMY_VERSIONS, PREMISE_KINDS, type HallRate, type SettledTune } from '@payoff/engine';
+import { ECONOMY_VERSIONS, PREMISE_KINDS, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
+import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
 import type { Drafted } from './scenarios';
@@ -247,12 +248,13 @@ export const settledTuneOf = (p: unknown): SettledTune | null => {
 /** A save's hall rate, to rebuild it on its own terms, or null for none. */
 export const hallRateOf = (p: unknown): HallRate | null => (p && hallsKnown(p) ? { perSeat: (p as HallRate).perSeat, gateShare: (p as HallRate).gateShare } : null);
 /**
- * Saturday's own price (D199): none, or, under the admission rules only, a whole number of cents on the $0.25 steps
- * (the engine checks the floor when the owner sets one; a saved price only has to be one it could have set).
+ * Saturday's own price (D199): none, or, under the admission rules only, a price the engine would let the owner set: its
+ * own check, floor and steps (the 0.54.0 review: $0.25 passed here and was refused at the next week's run).
  */
+let pinned: ReturnType<typeof loadPinnedConstants> | undefined;
 const saturdayPriceKnown = (w: Record<string, unknown>): boolean => {
   const p = isObj(w.promotion) ? w.promotion.saturdayPrice : undefined;
-  return p === undefined || (w.admission !== undefined && isNum(p) && Number.isSafeInteger(p) && p > 0 && p % 25 === 0);
+  return p === undefined || (w.admission !== undefined && isNum(p) && isValidPrice(p as Cents, (pinned ??= loadPinnedConstants())));
 };
 /**
  * Why this version can't run the rules a saved world carries, or null when it can (the 0.53.0 review): the pay rules, the

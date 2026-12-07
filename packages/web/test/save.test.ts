@@ -169,7 +169,9 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
     const w = world as unknown as { promotion: object };
     expect(rulesProblem({ ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: 250 } })).toBeNull();
     expect(rulesProblem({ ...world, admission: { version: 2 } })).toMatch(/booking rules/);
-    for (const p of [250, 251, 0, -25, NaN, '250', null]) {
+    // The engine's own check: below the $0.50 floor is refused too (the 0.54.0 review).
+    expect(rulesProblem({ ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: 50 } })).toBeNull();
+    for (const p of [250, 251, 0, -25, 25, NaN, '250', null, 1e300]) {
       const bad = p === 250 ? { ...world, promotion: { ...w.promotion, saturdayPrice: p } } : { ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: p } };
       expect(rulesProblem(bad), String(p)).toMatch(/Saturday price/);
     }

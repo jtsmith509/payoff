@@ -1620,7 +1620,8 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
   const cashAtPress = game.world.promotion?.cash ?? 0, unseen = game.world.history.length === 0;
   // The emergency (the 0.53.0 review) isn't excused by that stand-in: only cash already under two weeks of costs at the
   // press is old news, and a severe drop always stops.
-  const thinAtPress = under(cashAtPress, weeklyCost(game.world.history), EMERGENCY_WEEKS);
+  // After each week, whether it ended thin: a run that climbs back over two weeks and falls under again stops again.
+  let wasThin = under(cashAtPress, weeklyCost(game.world.history), EMERGENCY_WEEKS);
   for (let guard = 0; guard < 600; guard++) {
     if (screen === 'end') { stop = 'The scenario ended.'; break; }
     if (unseen && rows.length === 1 && !shortAtStart) {
@@ -1684,7 +1685,9 @@ function playAhead(target: number, pause: boolean, prep: (a: WeekAnswers) => Wee
     rows.push({ label: weekLabel(rep.week, false), gate: rep.nights.reduce((x, n) => x + n.gate, 0), net: rep.cashAfter - rep.cashBefore, notes });
     // A severe drop, or cash newly under two weeks of costs, stops any run (the 0.53.0 review).
     const books = s.result.world.history.at(-1);
-    const sos = books && s.result.world.status === 'running' ? emergency(rep.cashBefore, rep.cashAfter, books, weeklyCost(s.result.world.history), thinAtPress) : null;
+    const costNow = weeklyCost(s.result.world.history);
+    const sos = books && s.result.world.status === 'running' ? emergency(rep.cashBefore, rep.cashAfter, books, costNow, wasThin) : null;
+    wasThin = under(rep.cashAfter, costNow, EMERGENCY_WEEKS);
     if (sos) { stop = `Paused after ${weekLabel(rep.week)}: ${sos.kind === 'drop' ? `the week lost ${dollars(sos.loss)}, a quarter or more of the cash, leaving ${dollars(rep.cashAfter)}` : `cash is down to ${dollars(rep.cashAfter)}, under ${EMERGENCY_WEEKS} weeks of costs`}. The Books show where it went.`; break; }
     // A new champion or a vacancy is worth seeing as it happens, not found months later (Codex R11, D136).
     if (s.result.events.some((e) => e.type === 'title_change' || e.type === 'title_vacated')) { stop = `Paused after ${weekLabel(s.result.summary.calendar.week)}: ${titleOf(s.result.world)?.holder ? `${nameIn(s.result.world, titleOf(s.result.world)!.holder)} is the new champion` : `the ${titleOf(s.result.world)?.name ?? 'championship'} is vacant`}.`; break; }
@@ -7455,7 +7458,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const adm = !!v.admission, satNow = v.saturdayPrice ?? null;
   const satSel = (): number | null => (o.sat !== undefined ? o.sat : satNow);
   const satPrice = () => satSel() ?? o.price;
-  const satPrices = (() => { const mid = satPrice(), a = Math.min(lo, mid - 4 * stepC), b = Math.max(hi, mid + 4 * stepC); return Array.from({ length: Math.round((b - a) / stepC) + 1 }, (_, k) => a + k * stepC).filter((x) => isValidPrice(x as Cents, C)); })();
+  // The road's range, and four steps either side of Saturday's own: a set from two short runs, so a price far off the
+  // road's (a save's) never makes a list of every step between them (the 0.54.0 review).
+  const satPrices = (() => { const mid = satPrice(), run = (a: number) => Array.from({ length: 9 }, (_, k) => a + k * stepC); return [...new Set([...prices, ...run(mid - 4 * stepC)])].filter((x) => isValidPrice(x as Cents, C)).sort((x, y) => x - y); })();
   const satWord = (x: number | null) => (x === null ? 'the road\'s price' : price(x));
   // The note beside it: an amount either side, the road's marked ("Current $1.50 (the road's) → yours $2.25").
   const satAmount = (x: number | null, road: number) => (x === null ? `${price(road)} (the road's)` : price(x));

@@ -27,6 +27,22 @@ describe('Play ahead\'s cash stops', () => {
     expect(emergency(20_000, 17_000, { outflow: 9_000 }, 9_000, false)).toMatchObject({ kind: 'thin' });
     expect(emergency(20_000, 17_000, { outflow: 9_000 }, 9_000, true)).toBeNull();
   });
+  it('a refund in doesn\'t hide a drop (the 0.54.0 review)', () => {
+    // the December budget's $15,000 refund came in the week a $30,000 loss went out: down only $15,000 on the books
+    expect(emergency(100_000, 85_000, { outflow: 40_000, oneTimeIn: 15_000 }, 10_000, false)).toMatchObject({ kind: 'drop', loss: 30_000 });
+    expect(emergency(100_000, 95_000, { outflow: 20_000, oneTimeIn: 15_000 }, 10_000, false)).toBeNull();
+  });
+  it('stops again when cash climbs back over two weeks and falls under again (the 0.54.0 review)', () => {
+    // thin at the press: a week still thin isn't news; then a week ends at $25,000 (over two weeks), and the next under
+    const cost = 10_000;
+    let wasThin = under(15_000, cost, 2);
+    expect(emergency(15_000, 14_000, { outflow: 10_000 }, cost, wasThin)).toBeNull();
+    wasThin = under(14_000, cost, 2);
+    expect(emergency(14_000, 25_000, { outflow: 10_000 }, cost, wasThin)).toBeNull();
+    wasThin = under(25_000, cost, 2);
+    expect(wasThin).toBe(false);
+    expect(emergency(25_000, 19_000, { outflow: 10_000 }, cost, wasThin)).toMatchObject({ kind: 'thin' });
+  });
   it('a planned one-time payment (the December budget) isn\'t a drop on its own', () => {
     expect(emergency(100_000, 70_000, { outflow: 40_000, oneTime: 28_000 }, 12_000, false)).toBeNull();
   });
