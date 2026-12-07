@@ -255,6 +255,12 @@ export interface Promotion {
    * Saturday, Port Adair's) charges it. Absent: Saturday charges `ticketPrice`.
    */
   readonly saturdayPrice?: Cents;
+  /**
+   * The office's Saturday record (the 0.54.0 review), under the admission rules: each town's last two Saturday shows,
+   * oldest first, with the price each charged. The books keep eight weeks; a town's Saturdays come a month or more
+   * apart, so its pricing evidence is kept here. Absent in an older world: rebuilt from its books at its next week.
+   */
+  readonly saturdayHouses?: Readonly<Record<string, readonly SaturdayHouse[]>>;
   /** The booking philosophy (D158): read only under the style rules (`World.style`); absent is Balanced. */
   readonly featureStyle?: FeatureStyle;
   /** How the promotion builds its roster (D158, the style plan's step 2): read only under the style rules; absent is Mixed. */
@@ -509,6 +515,9 @@ export interface ShowRecord {
   /** Card slots in running order: position label and the two wrestlers. */
   readonly lineup: ReadonlyArray<{ readonly label: string; readonly wrestlers: readonly [string, string] }>;
 }
+
+/** One Saturday show in the office's record (the 0.54.0 review): its week, the price it charged and its house. */
+export interface SaturdayHouse { readonly week: number; readonly price: Cents; readonly attendance: number; readonly capacity: number }
 
 /** One week of the promotion's books: its shows, total outflow and net, and each wrestler's pay. */
 export interface WeekRecord {

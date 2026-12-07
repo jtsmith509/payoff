@@ -1,6 +1,6 @@
 import type { Constants } from '@payoff/constants';
 import { toCents, type Cents } from '../core/money';
-import type { Division, OwnerArchetype, ShowRecord, WeekRecord } from '../model/types';
+import type { Division, OwnerArchetype, SaturdayHouse, ShowRecord, WeekRecord } from '../model/types';
 import { DIVISION_DEPTH, legalPairCount } from '../sim/card';
 import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
@@ -169,22 +169,39 @@ export const SATURDAY_SELLOUTS = 2;
 export const SATURDAY_THIN = 0.85;
 
 /**
- * Saturday's own price under the admission rules (D199), set in a big show's week from the last two big shows in this
- * Saturday's town: a step up after two sellouts, a step down when the last one was under 85% full, otherwise held. It
- * starts from the road's price; a result equal to the road's leaves Saturday following the road (undefined). A town
- * without two Saturdays on the books goes at the road's price: a price that sold out Harbor City's 4,000 says nothing
- * about Millbrook's (Three Saturdays' town ending fell from 52% to none when it carried over).
+ * Saturday's own price under the admission rules (D199), set in a big show's week from this Saturday's town's own
+ * record (the 0.54.0 review: the books' eight weeks forgot a town's Saturday a month back). It starts from the price
+ * that town last paid: a step up after two sellouts both at that price (two sellouts at different prices say less), a
+ * step down when the last was under 85% full, otherwise held. A town with no Saturday on record goes at the road's
+ * price: what sold out Harbor City's 4,000 says nothing about Millbrook's (Three Saturdays' town ending fell from 52%
+ * to none when it carried over), and the next Saturday in Harbor City starts again from Harbor City's own. A result
+ * equal to the road's leaves Saturday following the road (undefined).
  */
-export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'history' | 'ticketPrice' | 'saturdayPrice' | 'saturdayTown'>, road: Cents, c: Constants): Cents | undefined {
+export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses'>, road: Cents, c: Constants): Cents | undefined {
   if (!view.calendar.isBigShowWeek) return view.saturdayPrice;
-  const big = view.history.flatMap((wk) => wk.shows).filter((s) => s.kind !== 'loop' && (view.saturdayTown === undefined || s.townId === view.saturdayTown)).slice(-SATURDAY_SELLOUTS);
-  if (big.length < SATURDAY_SELLOUTS) return undefined;
-  const now = view.saturdayPrice ?? road;
+  const houses = (view.saturdayHouses ?? []).slice(-SATURDAY_SELLOUTS);
+  if (!houses.length) return undefined;
+  const now = houses.at(-1)!.price;
   const step = toCents(c.PRICE_STEP), floor = toCents(c.PRICE_FLOOR);
-  const full = (s: ShowRecord) => s.capacity > 0 ? s.attendance / s.capacity : 0;
-  const next = big.every((s) => full(s) >= 1) ? now + step : full(big.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
-  return next === road && view.saturdayPrice === undefined ? undefined : cents(next);
+  const full = (s: SaturdayHouse) => (s.capacity > 0 ? s.attendance / s.capacity : 0);
+  const next = houses.length === SATURDAY_SELLOUTS && houses.every((s) => full(s) >= 1 && s.price === now) ? now + step
+    : full(houses.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
+  return next === road ? undefined : cents(next);
 }
+
+/**
+ * The office's Saturday record after a week (the 0.54.0 review): each of the week's big shows appended to its town's,
+ * keeping the last two. `seed` rebuilds an older world's record from the books it still has.
+ */
+export function nextSaturdayHouses(houses: Readonly<Record<string, readonly SaturdayHouse[]>>, shows: readonly ShowRecord[]): Readonly<Record<string, readonly SaturdayHouse[]>> {
+  const out: Record<string, readonly SaturdayHouse[]> = { ...houses };
+  for (const s of shows) {
+    if (s.kind === 'loop') continue;
+    out[s.townId] = Object.freeze([...(out[s.townId] ?? []), Object.freeze({ week: s.week, price: s.price, attendance: s.attendance, capacity: s.capacity })].slice(-SATURDAY_SELLOUTS));
+  }
+  return Object.freeze(Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]!])));
+}
+export const seedSaturdayHouses = (history: readonly WeekRecord[]): Readonly<Record<string, readonly SaturdayHouse[]>> => nextSaturdayHouses({}, history.flatMap((wk) => wk.shows));
 
 /**
  * Value per cost of each roster wrestler [override O57]: his estimated incremental draw, the trailing weekly

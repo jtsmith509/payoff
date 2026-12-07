@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
 import {
   CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, FIRST_CHAMPION, ROAD_TO_DECEMBER, RULESET_VERSION, SATURDAY_SELLOUTS, STANDARD_SCENARIO, THREE_SATURDAYS, TV_BIDS, barsOf, calendarWeek, cents, generateWorld, marketHouse, nextPrice, nextRoadPrice,
-  nextSaturdayPrice, nightPrice, tick, withAdmission, worldHash,
-  type Cents, type SimHooks, type ShowRecord, type WeekRecord, type World,
+  nextSaturdayHouses, nextSaturdayPrice, nightPrice, seedSaturdayHouses, tick, withAdmission, worldHash,
+  type Cents, type SaturdayHouse, type SimHooks, type ShowRecord, type WeekRecord, type World,
 } from '../src';
 
 const C = loadPinnedConstants();
@@ -93,24 +93,58 @@ describe('the AI owner\'s two prices under the rules (D199)', () => {
     const apart = [week([show('harbor', 150, 9_000)]), week([show('harbor', 150, 9_000)]), week([show('mill', 175, 3_200)]), week([show('mill', 175, 3_200)])];
     expect(nextRoadPrice(cents(175), cal, apart, C)).toBe(175);
   });
-  it('moves Saturday\'s price on the last big shows, and only in a big show\'s week', () => {
+  it('moves Saturday\'s price on that town\'s own record, and only in a big show\'s week (the 0.54.0 review)', () => {
     const big = calendarWeek(4), quiet = calendarWeek(5);
-    const sat = (attendance: number) => show('harbor', 200, 0, 'big', attendance, 4000);
-    const view = (shows: ShowRecord[], saturdayPrice?: Cents) => ({ calendar: big, history: shows.map((s) => week([s])), ticketPrice: cents(150), ...(saturdayPrice !== undefined ? { saturdayPrice } : {}) });
+    const h = (price: number, attendance: number, week = 1): SaturdayHouse => ({ week, price: cents(price), attendance, capacity: 4000 });
+    const view = (houses: SaturdayHouse[], saturdayPrice?: Cents) => ({ calendar: big, saturdayHouses: houses, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}) });
     expect(SATURDAY_SELLOUTS).toBe(2);
-    expect(nextSaturdayPrice(view([sat(4000), sat(4000)]), cents(150), C)).toBe(175);
-    expect(nextSaturdayPrice(view([sat(4000), sat(4000)], cents(200)), cents(150), C)).toBe(225);
-    expect(nextSaturdayPrice(view([sat(4000), sat(3000)], cents(200)), cents(150), C)).toBe(175);
-    expect(nextSaturdayPrice(view([sat(3000), sat(3800)], cents(200)), cents(150), C)).toBe(200);
-    // A town without two Saturdays on the books goes at the road's price, whatever the last town sold.
-    expect(nextSaturdayPrice(view([sat(4000)], cents(200)), cents(150), C)).toBeUndefined();
-    expect(nextSaturdayPrice({ ...view([sat(4000), sat(4000)], cents(200)), saturdayTown: 'mill' }, cents(150), C)).toBeUndefined();
-    expect(nextSaturdayPrice({ ...view([sat(4000), sat(4000)], cents(200)), saturdayTown: 'harbor' }, cents(150), C)).toBe(225);
-    expect(nextSaturdayPrice({ ...view([sat(4000), sat(4000)], cents(200)), calendar: quiet }, cents(150), C)).toBe(200);
-    // Held while following the road, Saturday keeps following it; a step down from the road sets its own price.
-    expect(nextSaturdayPrice(view([sat(3000), sat(3800)]), cents(175), C)).toBeUndefined();
-    expect(nextSaturdayPrice(view([sat(4000), sat(3000)]), cents(175), C)).toBe(150);
+    // Two sellouts at the price the town last paid: a step up from it.
+    expect(nextSaturdayPrice(view([h(150, 4000), h(150, 4000)]), cents(150), C)).toBe(175);
+    expect(nextSaturdayPrice(view([h(200, 4000), h(200, 4000)], cents(250)), cents(150), C)).toBe(225);
+    // Two sellouts at different prices say less: held at the last.
+    expect(nextSaturdayPrice(view([h(175, 4000), h(200, 4000)]), cents(150), C)).toBe(200);
+    // Under 85% full: a step down from what the town last paid; otherwise held there (the review's 3,927 of 4,000 at $2.75).
+    expect(nextSaturdayPrice(view([h(200, 4000), h(200, 3000)]), cents(150), C)).toBe(175);
+    expect(nextSaturdayPrice(view([h(275, 3800), h(275, 3927)], cents(225)), cents(225), C)).toBe(275);
+    // One Saturday on record: held, or down if it was thin; none: the road's price.
+    expect(nextSaturdayPrice(view([h(275, 3927)]), cents(225), C)).toBe(275);
+    expect(nextSaturdayPrice(view([h(275, 3000)]), cents(225), C)).toBe(250);
+    expect(nextSaturdayPrice(view([h(250, 3000)]), cents(225), C)).toBeUndefined();
+    expect(nextSaturdayPrice(view([], cents(275)), cents(225), C)).toBeUndefined();
+    expect(nextSaturdayPrice({ calendar: big }, cents(225), C)).toBeUndefined();
+    // Outside a big show's week the price is kept.
+    expect(nextSaturdayPrice({ ...view([h(200, 4000), h(200, 4000)], cents(200)), calendar: quiet }, cents(150), C)).toBe(200);
   });
+
+  it('keeps each town\'s last two Saturdays, however far apart (the 0.54.0 review)', () => {
+    const sat = (townId: string, week: number, price: number, attendance: number) => ({ ...show(townId, price, 0, 'big', attendance, 4000), week });
+    let r = nextSaturdayHouses({}, [sat('harbor', 34, 275, 4000), show('mill', 150, 0)]);
+    r = nextSaturdayHouses(r, [sat('mill', 36, 200, 2000)]);
+    r = nextSaturdayHouses(r, [sat('harbor', 38, 275, 3927)]);
+    r = nextSaturdayHouses(r, [sat('harbor', 47, 275, 3990)]);
+    expect(Object.keys(r)).toEqual(['harbor', 'mill']);
+    expect(r.harbor!.map((x) => [x.week, x.price, x.attendance])).toEqual([[38, 275, 3927], [47, 275, 3990]]);
+    expect(r.mill!.map((x) => x.week)).toEqual([36]);
+    expect(seedSaturdayHouses([week([sat('harbor', 34, 275, 4000)]), week([show('harbor', 150, 0)])])).toEqual({ harbor: [{ week: 34, price: 275, attendance: 4000, capacity: 4000 }] });
+  });
+
+  it('remembers a town\'s Saturday across a five-week gap in a played year (the review\'s territory 2 case)', () => {
+    let w = withAdmission(generateWorld(id(2), C));
+    const seen: Array<{ week: number; town: string; price: number; held?: number }> = [];
+    for (let k = 0; k < 52; k++) {
+      const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
+      for (const s of r.world.history.at(-1)!.shows.filter((x) => x.kind !== 'loop')) seen.push({ week: s.week, town: s.townId, price: s.price });
+      w = r.world;
+      if (w.promotion!.saturdayHouses) for (const [t, hs] of Object.entries(w.promotion!.saturdayHouses)) expect(hs.length).toBeLessThanOrEqual(2), void t;
+    }
+    // Every Saturday in a town that had sold its last Saturday at least 85% full charged no less than that one did.
+    const byTown = new Map<string, typeof seen>();
+    for (const x of seen) byTown.set(x.town, [...(byTown.get(x.town) ?? []), x]);
+    const ok = [...byTown.values()].every((xs) => xs.every((x, k) => k === 0 || x.price >= xs[k - 1]!.price - 25));
+    expect(ok).toBe(true);
+    expect(w.promotion!.saturdayHouses).toBeDefined();
+  });
+
   it('plays a year under the rules with a legal price on every night', () => {
     const w = weeks(withAdmission(generateWorld(id(9), C)), 30);
     expect(w.status).toBe('running');

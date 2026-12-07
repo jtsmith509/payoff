@@ -91,6 +91,7 @@ export const VARIABLES = {
   'o.cash': v('Cash', 'promotion', 'public'),
   'o.price': v('Ticket price', 'promotion', 'public'),
   'o.saturdayPrice': v('Saturday price', 'promotion', 'public'),
+  'o.saturdayHouses': v('Saturday record', 'promotion', 'result'),
   'o.market': v('The market for talent', 'promotion', 'public'),
   'o.roster': v('Who is on the roster', 'promotion', 'public'),
   'o.productionDial': v('Production', 'promotion', 'public'),
@@ -227,7 +228,7 @@ export const LINKS: readonly Link[] = [
   // owner judging each price on its own nights.
   { id: 'module:nightPrice', rules: 'admission', what: 'under the admission rules, a Saturday show charges Saturday\'s own price and the loop the road\'s (D199)', reads: ['o.saturdayPrice', 'o.price'], writes: ['n.attendance', 'n.gate'] },
   { id: 'module:marketHouse', rules: 'admission', what: 'the new market\'s Saturday draws on what its viewers know, at the price it charges (D197, D199)', reads: ['w.recognition', 'o.saturdayPrice', 't.capacity'], writes: ['n.attendance'] },
-  { id: 'module:nextSaturdayPrice', rules: 'admission', what: 'the AI owner moves Saturday\'s price on that town\'s last two big shows (D199)', reads: ['o.saturdayPrice', 'n.attendance', 't.capacity'], writes: ['o.saturdayPrice'] },
+  { id: 'module:nextSaturdayPrice', rules: 'admission', what: 'the AI owner moves Saturday\'s price on that town\'s own record of its last two Saturdays and their prices (D199; the 0.54.0 review)', reads: ['o.saturdayHouses', 'n.attendance', 't.capacity'], writes: ['o.saturdayPrice', 'o.saturdayHouses'] },
   { id: 'module:nextRoadPrice', rules: 'admission', what: 'the AI owner judges the road\'s price town by town, each town against itself (D199)', reads: ['o.price', 'n.gate'], writes: ['o.price'] },
   { id: 'module:hallFee', rules: 'halls', what: 'under the hall rules, a hall charges by its seats (D198)', reads: ['t.capacity', 'o.hallTerms'], writes: ['n.costs', 'o.cash'] },
   { id: 'econ.costs.travel', reads: [['s.financialMgmt', 'financialMgmt']], writes: ['n.costs', 'o.cash'] },

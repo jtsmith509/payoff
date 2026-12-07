@@ -5,7 +5,7 @@ import { cents, type Cents } from '../core/money';
 import { assertFinite, clamp } from '../core/numeric';
 import { RngStream, openStreams, seedIndexedStream, snapshotStreams } from '../core/rng';
 import { counterDraw, counterChance, counterGap, counterPoints, counterProblem, dealFor, isShort, jumpedForMoney, jumpOffice, marketOf, moodOf, nextSigning, payrollOf, shortfall, underpayPull, worthOf, type RenewalAnswer } from '../econ/payroll';
-import { RAISE_CLEAR_WEEKS, renewalPolicy } from '../ai/owner';
+import { RAISE_CLEAR_WEEKS, nextSaturdayHouses, renewalPolicy, seedSaturdayHouses } from '../ai/owner';
 import { showRevenue, payoffDialForArchetype, payoffPool, splitPayoffs, rent, hallFee, travel, production, retainer, staffSalaries, promotionSpend, overhead, isValidPrice, payoffPct as payoffPctOf } from '../econ/settlement';
 import { MEETINGS_KEPT, divisionOf } from '../model/types';
 import type { AllocationShare, Card, Division, EventBudget, FinishType, MatchBooking, MatchOutcome, Character, PastProspect, PhaseChoices, PoolEntry, Promotion, Relationship, ShowRecord, Town, WeekCards, Weekday, WeekRecord, WrestlerState, WrestlerStatus, YearRecord, YearToDate } from '../model/types';
@@ -404,7 +404,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The hall rules (D198): the forecast nets each hall's own rent.
     ...(world.halls ? { halls: world.halls } : {}),
     ...(world.admission ? { admission: world.admission, ...(promo0.saturdayPrice !== undefined ? { saturdayPrice: promo0.saturdayPrice } : {}),
-      ...((n) => (n ? { saturdayTown: townAtIndex(world, n.townIndex)!.id } : {}))(weekNights(cal).find((n) => n.card === 'big')) } : {}),
+      ...((n) => (n ? ((t) => ({ saturdayTown: t, ...((h) => (h ? { saturdayHouses: h } : {}))((promo0.saturdayHouses ?? seedSaturdayHouses(world.history))[t]) }))(townAtIndex(world, n.townIndex)!.id) : {}))(weekNights(cal).find((n) => n.card === 'big')) } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     // The opening allowance (D135), while signings draw on it: what's left and what each prospect would charge.
     ...(allowance0 ? { allowance: Object.freeze({ left: allowance0.left, charges: Object.freeze(Object.fromEntries(talentPool.map((e) => [e.id, chargeFor(w(e.id), allowance0)]))) }) } : {}),
@@ -1702,7 +1702,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const sum = ledger.reduce((a, e) => a + e.amount, 0);
   if (openingCash + sum !== cash) throw new Error(`tick: ledger out of balance by ${openingCash + sum - cash}¢`);
 
-  const { allowance: _spent, title: _title, saturdayPrice: _saturday, ...promoRest } = promo0;
+  const { allowance: _spent, title: _title, saturdayPrice: _saturday, saturdayHouses: _houses, ...promoRest } = promo0;
   // The allowance carries into next week only while its weeks last (D135); outside the sandbox there is none.
   const allowanceNext = openAllowance(allowance, cal.week + 1);
   const promotion: Promotion = { ...promoRest, roster: Object.freeze(roster), cash: cents(cash), prestige, ticketPrice, ...(saturdayPrice !== undefined ? { saturdayPrice } : {}), rosterPrecedent, eventBudget, lastTentpole, ...(allowanceNext ? { allowance: allowanceNext } : {}), ...(title ? { title } : {}), ...(stipLastRun ? { stipLastRun } : {}) };
@@ -1718,6 +1718,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // In an economy-1 world (D156), the guarantees inside `pay`, so the office's payroll receipt splits it exactly.
     ...(payroll ? { guarantees: cents(-ledger.filter((e) => e.account === 'guarantee').reduce((a, e) => a + e.amount, 0)) } : {}),
   });
+  // The office's Saturday record (the 0.54.0 review), under the admission rules only: each town's last two Saturdays.
+  const saturdayHouses = world.admission ? nextSaturdayHouses(promo0.saturdayHouses ?? seedSaturdayHouses(world.history), weekRecord.shows) : undefined;
   // Year-to-date scoring metrics (spec §10); at week 52 (or a fold) they become the year's record.
   const ytd0: YearToDate = world.yearToDate ?? { openingCash: promo0.cash, weeks: 0, announcer: 0, wrestlers: {}, rosterWeeks: {} };
   const ytdWrestlers: Record<string, number> = { ...ytd0.wrestlers };
@@ -1792,7 +1794,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     relationships: Object.freeze(liveRels),
     pastRelationships: archivedRels.length ? Object.freeze([...world.pastRelationships, ...archivedRels]) : world.pastRelationships,
     estimates: book.snapshot(),
-    promotion: Object.freeze(promotion),
+    promotion: Object.freeze(saturdayHouses ? { ...promotion, saturdayHouses } : promotion),
     towns: Object.freeze(towns),
     talentPool: Object.freeze(talentPool.map((e) => Object.freeze(e))),
     characters: charactersCopied ? Object.freeze(characters) : world.characters,
