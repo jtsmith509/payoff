@@ -6843,22 +6843,26 @@ function satPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: bo
   const a = satAdvice();
   if (!a) return null;
   const easy = level() === 'easy', rec = a.adv.recommended, sat = a.fig.dates.includes(a.fig.week) || a.fig.week === a.fig.endWeek;
+  // The plan the owner chose is the one followed (the 0.57.0 review): the box says so, and marks it.
+  const f = easy ? satFollowed() : null, mine = f?.chosen ? f.p.id : null;
   const order = easy ? [rec, ...SATURDAYS_PLANS.filter((x) => x !== rec)] : [...SATURDAYS_PLANS];
   return h('div', { class: 'bid-plans', id: 'sat-plans' },
     h('h4', {}, 'The Office\'s plans'),
-    easy ? h('p', { class: 'note', id: 'sat-recommend' }, h('b', {}, `The Office recommends: ${satPlanName(rec)}. `), satWhyText(a.adv, a.fig))
+    easy ? h('p', { class: 'note', id: 'sat-recommend' }, mine && mine !== rec
+      ? [h('b', {}, `Following the Office's plan: ${satPlanName(mine)}. `), `You chose it. The Office recommends ${satPlanName(rec)}: `, satWhyText(a.adv, a.fig)]
+      : [h('b', {}, `${mine ? 'Following the Office\'s plan' : 'The Office recommends'}: ${satPlanName(rec)}. `), satWhyText(a.adv, a.fig)])
       : h('p', { class: 'note', id: 'sat-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
     order.map((id) => {
       const p = a.adv.plans[id], ck = satCheckText(p, a.fig), word = visitorWords(p.ask);
       return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `sat-plan-${id}` },
-        h('b', {}, satPlanName(id)), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null,
+        h('b', {}, satPlanName(id)), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null, id === mine ? [' ', h('span', { class: 'badge' }, 'Chosen')] : null,
         p.open ? null : [' ', h('span', { class: 'note' }, '(out of reach now)')],
         h('ul', { class: 'plain' },
           sat ? h('li', {}, h('span', { class: 'label' }, 'Saturday\'s price '), p.price === null ? 'the office\'s' : price(p.price)) : null,
           h('li', {}, h('span', { class: 'label' }, 'His manager '), word ?? 'nothing this week'),
           sat ? h('li', {}, h('span', { class: 'label' }, 'Main event '), satBoutText(p.bout)) : null,
           ck ? h('li', { id: `sat-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: easy && id === rec ? 'primary' : '', id: `sat-plan-${id}-use`, onclick: () => { pickPlan(id); set(satPlanDraft(p, o)); } }, 'Set this week as this plan does')) : null);
+        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: easy && id === (mine ?? rec) ? 'primary' : '', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); set(satPlanDraft(p, o)); } }, 'Set this week as this plan does')) : null);
     }));
 }
 /** The best man left on Saturday's card for the plan's final main event: not the prospect, by Star Power. */
@@ -11856,21 +11860,25 @@ function bidsPlans(put: (patch: Partial<BidsDraft>) => void): HTMLElement | null
   const a = officeAdvice();
   if (!a) return null;
   const easy = level() === 'easy', rec = a.adv.recommended;
+  // The plan the owner chose is the one followed (the 0.57.0 review): the box says so, and marks it.
+  const f = easy ? followedPlan() : null, mine = f?.chosen ? f.p.id : null;
   const order = easy ? [rec, ...BIDS_PLANS.filter((x) => x !== rec)] : [...BIDS_PLANS];
   return h('div', { class: 'bid-plans', id: 'bids-plans' },
     h('h4', {}, 'The Office\'s plans'),
-    easy ? h('p', { class: 'note', id: 'bids-recommend' }, h('b', {}, `The Office recommends: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv))
+    easy ? h('p', { class: 'note', id: 'bids-recommend' }, mine && mine !== rec
+      ? [h('b', {}, `Following the Office's plan: ${PLAN_NAMES[mine]}. `), `You chose it. The Office recommends ${PLAN_NAMES[rec]}: `, planWhyText(a.adv)]
+      : [h('b', {}, `${mine ? 'Following the Office\'s plan' : 'The Office recommends'}: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv)])
       : h('p', { class: 'note', id: 'bids-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
     order.map((id) => {
       const p = a.adv.plans[id], ck = planCheckText(p, a.fig), dec = planDecisionText(p.decision);
       return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `bids-plan-${id}` },
-        h('b', {}, PLAN_NAMES[id]), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null,
+        h('b', {}, PLAN_NAMES[id]), easy && id === rec ? [' ', h('span', { class: 'badge' }, 'Recommended')] : null, id === mine ? [' ', h('span', { class: 'badge' }, 'Chosen')] : null,
         h('ul', { class: 'plain' },
           h('li', {}, h('span', { class: 'label' }, 'Deal '), `${Cap(offerName(p.offer))}${p.counter ? `, countered for ${termName(p.counter.offer, p.counter.term)}` : ''}`),
           h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
           h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: easy && id === rec ? 'primary' : '', id: `bids-plan-${id}-use`, onclick: () => { pickPlan(id); put(planDraft(p.decision!)); } }, 'Answer as this plan does')) : null);
+        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: easy && id === (mine ?? rec) ? 'primary' : '', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); put(planDraft(p.decision!)); } }, 'Answer as this plan does')) : null);
     }));
 }
 

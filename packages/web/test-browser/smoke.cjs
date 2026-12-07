@@ -4243,8 +4243,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
   }
   // 67. Standard sizes in the lists and forms (D147). In the Office every control is one width and one height in one
-  // column, every note starts in one column, and on a desktop every row is one height but the price's, whose note shows in
-  // full (I287) and so is never shorter; in the Matchups table every row is one height, every cell stays inside its row,
+  // column, every note starts in one column, and on a desktop every row is one height but the road price's and Saturday's,
+  // whose notes show in full (I287, I297) and so are never shorter; in the Matchups table every row is one height, every cell stays inside its row,
   // and each matchup's sides line sits at the same height; at a desktop and a phone width.
   for (const [tag, vp] of [['desktop', { width: 1440, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const { ctx, page, errors } = await fresh(browser);
@@ -4260,8 +4260,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const grid = document.getElementById('budget-grid');
       const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
       return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
-        rows: set([...document.querySelectorAll('.form-row')].filter((e) => !e.querySelector('#price')), (b) => b.height),
-        priceRow: (() => { const e = document.getElementById('price')?.closest('.form-row'); return e ? Math.round(r(e).height) : 0; })(), width: document.documentElement.scrollWidth };
+        rows: set([...document.querySelectorAll('.form-row')].filter((e) => !e.querySelector('#price, #sat-price')), (b) => b.height),
+        priceRows: [...document.querySelectorAll('.form-row')].filter((e) => e.querySelector('#price, #sat-price')).map((e) => Math.round(r(e).height)), width: document.documentElement.scrollWidth };
     });
     await page.click('#confirm-owner');
     await page.click('#book-main');
@@ -4275,7 +4275,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       return { rows: rows.length, heights: [...new Set(rows.map((e) => Math.round(r(e).height)))], outside,
         sides: (() => { const t = rows.map((tr) => r(tr.querySelector('.mu-names > .note')).top - r(tr).top); return Math.max(...t) - Math.min(...t); })(), width: document.documentElement.scrollWidth };
     });
-    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRow >= office.rows[0])) && office.width <= vp.width;
+    const officeOk = office.controls >= 2 && (!office.grid || (office.grid.dollars.length === 1 && office.grid.fits)) && office.widths.length === 1 && office.heights.length === 1 && office.lefts.length === 1 && (tag === 'phone' || (office.helpLefts.length === 1 && office.rows.length === 1 && office.priceRows.length >= 1 && office.priceRows.every((h) => h >= office.rows[0]))) && office.width <= vp.width;
     const muOk = mu.rows > 5 && mu.heights.length === 1 && mu.outside === 0 && mu.sides <= 1 && mu.width <= vp.width;
     check(officeOk && muOk && errors.length === 0,
       `${tag}: the Office's controls share one size and column with every row one height, and the Matchups rows are one height with every cell inside its row (${JSON.stringify({ office, mu })})`);
@@ -8544,7 +8544,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const port = pricesOf(s, 44), hc = pricesOf(s, 47), classic = pricesOf(s, 51);
     await ctx.close();
     check(office.week === '51' && office.satRow && office.sat === '250' && office.road === '225' && office.note.startsWith('Saturday admission $2.50 · road $2.25')
-      && /^This Saturday: Harbor City/.test(office.line) && office.office === 'The office would charge $2.00 on its record there; yours stands until you change it.'
+      && /^This Saturday: Harbor City/.test(office.line) && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
       && (receipt === null || receipt === '' || receipt.includes('Saturday admission $2.50 · road $2.25'))
       && port.big.length === 1 && port.big[0].town === 'T-M' && port.big[0].price === 175 && port.loop.join() === '200'
       && hc.big.length === 1 && hc.big[0].price === 200 && hc.loop.join() === '200'
@@ -8793,7 +8793,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         seen.market = wk;
         await page.click('#bids-market-plan-use');
         // The 0.57.0 review: one estimate at Saturday's draft price. Raised past what the house will bear, the row says how
-        // short it falls at the last call and the plan no longer books it; put back, it does again.
+        // short it falls at the last call and the plan no longer books it (nor, closed at that price, states its own
+        // estimate); put back, it does again.
         const est = async () => ({ draw: (await page.textContent('#bids-market-draw').catch(() => '')) ?? '', use: !!(await page.$('#bids-market-plan-use')),
           plan: await page.evaluate(() => document.body.textContent.match(/would draw about ([\d,]+) today/)?.[1] ?? null) });
         const price0 = await page.inputValue('#sat-price');
@@ -8804,7 +8805,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         await page.selectOption('#sat-price', price0);
         seen.lastCall = { price0, top, before, raised, back: await est() };
       }
-      const pr = await page.evaluate(() => document.body.textContent.match(/Following the Office's plan: [^.]+\.[^]{0,80}/)?.[0] ?? null);
+      const pr = await page.evaluate(() => document.body.innerText.match(/Following the Office's plan: [^.]+\.[^]{0,80}/)?.[0] ?? null);
       if (pr) seen.priority.push(wk);
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
@@ -8838,7 +8839,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.market !== null && s.world.bids?.market?.week === 50 && s.bidsAdvice?.plan === 'market'
       && ((lc) => !!lc && /^With .+ on top, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
         && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && /This is the last call, and that's [\d,]+ short\./.test(lc.raised.draw)
-        && lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan && !lc.raised.use && lc.back.draw === lc.before.draw)(seen.lastCall)
+        && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && lc.back.draw === lc.before.draw)(seen.lastCall)
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
@@ -8881,7 +8882,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#sat-recommend')) seen.recommended.push([wk, await page.textContent('#sat-recommend')]);
       const use = await page.$('#sat-plans .bid-plan.suggested button[id$="-use"]');
       if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
-      if (await page.evaluate(() => /Following the Office's plan/.test(document.body.textContent))) seen.priority.push(wk);
+      if (await page.evaluate(() => /Following the Office's plan/.test(document.body.innerText))) seen.priority.push(wk);
       await page.click('#confirm-owner');
       for (let k = 0; k < 8; k++) {
         await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -8918,7 +8919,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 144. Following a plan the player chose (the 0.57.0 review): on territory 21 on Easy the Office recommends the face,
-  // and the player picks the new market instead. The Office then says it is following the player's plan, and remembers
+  // and the player picks the new market instead. The plans box then says it is following the player's plan (marked
+  // Chosen, the recommendation still named), and the Office remembers
   // that plan, not its recommendation. Taking the hour by hand, a deal the market plan doesn't use, the Office says what
   // that deal leaves open and still remembers the plan the player chose. At 390px, Saturday's figures and the new market's
   // lines are never cut off.
@@ -8940,18 +8942,20 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.setViewportSize({ width: 1100, height: 900 });
     seen.rec = (await page.textContent('#bids-recommend')) ?? '';
     await page.click('#bids-plan-market-use');
-    seen.picked = await page.evaluate(() => document.body.textContent.match(/(Following the Office's plan|The Office recommends): [^.]+\./g) ?? []);
+    // The page's visible text (innerText): its script holds the same words in templates.
+    seen.picked = await page.evaluate(() => ({ lead: document.querySelector('#bids-recommend')?.innerText ?? '', chosen: [...document.querySelectorAll('#bids-plans .bid-plan')].filter((e) => [...e.querySelectorAll('.badge')].some((x) => x.textContent === 'Chosen')).map((e) => e.id),
+      pressed: [...document.querySelectorAll('#bids-plans button[aria-pressed="true"]')].map((e) => e.id) }));
     await playOfficeWeek(page);
     seen.w41 = { mem: (await saved(page)).bidsAdvice ?? null };
     await page.click('label[for="bids-challenger"]');
     await playOfficeWeek(page);
     const s42 = await saved(page);
-    seen.w42 = { chosen: s42.world.bids?.chosen?.offer ?? null, mem: s42.bidsAdvice ?? null, why: await page.evaluate(() => document.body.textContent.match(/On the deal you took, [^.]+\./)?.[0] ?? null) };
+    seen.w42 = { chosen: s42.world.bids?.chosen?.offer ?? null, mem: s42.bidsAdvice ?? null, why: await page.evaluate(() => document.body.innerText.match(/On the deal you took, [^.]+\./)?.[0] ?? null) };
     await page.setViewportSize({ width: 390, height: 844 });
     seen.narrow42 = await clipped();
     await ctx.close();
     check(seen.narrow.sat && seen.narrow.clipped.length === 0 && seen.narrow42.length === 0 && /The Office recommends: A face/.test(seen.rec)
-      && seen.picked.includes('Following the Office\'s plan: The new market.') && seen.w41.mem?.plan === 'market'
+      && /^Following the Office's plan: The new market\. You chose it\. The Office recommends A face: /.test(seen.picked.lead) && seen.picked.chosen.join() === 'bids-plan-market' && seen.picked.pressed.join() === 'bids-plan-market-use' && seen.w41.mem?.plan === 'market'
       && seen.w42.chosen === 'challenger' && seen.w42.mem?.plan === 'market' && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
       `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
   }
