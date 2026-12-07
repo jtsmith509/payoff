@@ -54,3 +54,27 @@ The small halls lose money on the night before rent: under the flat rent Lone Pi
 Medians over the seeds. *Lowest*: the year's lowest closing cash, counting a fold week's. *Weeks below start*: weeks that closed under the opening cash. *Worst fall*: the biggest drop from a high. *Week's swing*: the spread (one standard deviation) of a week's net.
 
 Fold weeks at $0.27 a seat: from $50,000, weeks 29–49 (11 years, all in the autumn before the December show); from $25,000, weeks 11–45, most of them 11–19 (33 years).
+
+## Under the admission rules (D199, engine 0.54.0)
+
+`sim rent --seeds 1-100 --rates 0.27/0 --cash 100000,50000 --admission on|off`. A 0.54.0 New Game starts under the admission rules: Saturday has its own price, and the AI office prices it on the last two Saturdays in that town and judges the road's price town by town. The same years, with and without:
+
+| Start | Rent | Rules | Median close − start | P10 | P90 | Median lowest | P10 lowest | Weeks below start | Worst fall | Week's swing | Folds |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| $50,000 | $0.27 a seat + 0% | admission off | $3,413 | −$50,025 | $68,999 | $35,590 | −$25 | 41 of 52 | $14,411 | $871 | 11 of 100 |
+| $50,000 | $0.27 a seat + 0% | admission on | $5,942 | −$44,399 | $74,185 | $37,808 | $5,587 | 36 of 52 | $12,193 | $893 | 7 of 100 |
+| $50,000 | flat $250 + 10% | admission off | $16,084 | −$30,692 | $83,465 | $44,444 | $19,261 | 29 of 52 | $5,556 | $713 | 2 of 100 |
+| $50,000 | flat $250 + 10% | admission on | $20,803 | −$28,978 | $84,777 | $45,649 | $20,992 | 23 of 52 | $4,352 | $733 | 1 of 100 |
+| $100,000 | $0.27 a seat + 0% | admission off | $3,048 | −$50,016 | $69,266 | $85,066 | $49,577 | 45 of 52 | $14,934 | $906 | 0 of 100 |
+| $100,000 | $0.27 a seat + 0% | admission on | $4,846 | −$44,399 | $72,021 | $86,918 | $55,587 | 41 of 52 | $13,083 | $910 | 0 of 100 |
+| $100,000 | flat $250 + 10% | admission off | $13,120 | −$33,673 | $80,956 | $93,886 | $66,180 | 33 of 52 | $6,115 | $680 | 0 of 100 |
+| $100,000 | flat $250 + 10% | admission on | $19,906 | −$29,380 | $83,735 | $95,397 | $70,334 | 24 of 52 | $4,603 | $722 | 0 of 100 |
+
+From $50,000 at $0.27 a seat the year ends +$5,942 (was +$3,413), 36 of 52 weeks close under the start (was 41), the P10 lowest cash is $5,587 (was −$25) and 7 years in 100 fold (was 11). Each town's night barely moves: Saturday's own price lifts Harbor City's average night by about $100, and the road's halls run a point or two less full at the office's town-by-town price:
+
+| Rent | Harbor City (4,000) | Millbrook (2,500) | Fairview (1,800) | Cedar Falls (1,200) | Lone Pine (600) |
+|---|---|---|---|---|---|
+| $0.27 a seat + 0%, admission off | $2,443 · 0% lose · 97% full · rent $1,080 | $726 · 1% lose · 71% full · rent $675 | $260 · 12% lose · 61% full · rent $486 | −$48 · 67% lose · 51% full · rent $324 | −$236 · 100% lose · 40% full · rent $162 |
+| $0.27 a seat + 0%, admission on | $2,545 · 0% lose · 97% full · rent $1,080 | $711 · 1% lose · 69% full · rent $675 | $249 · 12% lose · 59% full · rent $486 | −$54 · 69% lose · 49% full · rent $324 | −$238 · 100% lose · 39% full · rent $162 |
+
+`pnpm check` runs 25 of these years on `HALL_RATES[1]` (cli test `rent-bands`) and fails if the median leaves −$15,000…+$20,000 or more than 4 fold.

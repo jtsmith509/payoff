@@ -8,6 +8,7 @@ import { promotionPlan, reputationDemand, trust } from './event';
 import { RETURN_APPEAL, stipAppealMult } from '../sim/stipulation';
 import { attractionLift, withAttraction } from '../sim/attraction';
 import { tvAppealMult } from '../sim/tv';
+import { nightPrice } from '../sim/admission';
 
 type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'labels' | 'shares'> & {
   /** Tonight's town, for a Special Attraction's market (D164 step 5); absent: only a circuit-wide attraction lifts. */
@@ -76,6 +77,6 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
     extraShows: ctx.extraShows,
     trust: trust(ctx.town.reputation),
   }, c);
-  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, frozen.ticketPrice / 100, c, reputationDemand(ctx.town.reputation, c));
+  const d = demand(fans(ctx.town.population, ctx.town.popularity, c), appeal, nightPrice(frozen, ctx.night) / 100, c, reputationDemand(ctx.town.reputation, c));
   return { attendance: attendanceFrom(d, ctx.town.capacity, ctx.rng), appeal, demand: d };
 }

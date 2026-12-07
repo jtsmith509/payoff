@@ -21,6 +21,7 @@
  * The magnitudes are set by `sim bids` (the plan's step 2, I278; docs/BIDS-REPORT.md).
  */
 import { cents, type Cents } from '../core/money';
+import type { Constants } from '@payoff/constants';
 import type { Town } from '../model/types';
 import { calendarWeek, type AddedSaturday } from './calendar';
 import { openTelevision, withTvPresence, type NetworkTerms, type Slot, type Station, type Television } from './tv';
@@ -246,12 +247,18 @@ export function townAtIndex(world: { readonly towns: readonly Town[]; readonly m
 /**
  * The new market's house (D197): what its viewers know of the card, and nothing else. `known(id)` is a wrestler's
  * recognition there; the card is in running order, the main event last.
+ *
+ * Under the admission rules (D199) `priced` sets that interest as the demand at the reference price, moves it by the
+ * price on the same curve as every town (`exp(−λ(p / PRICE_REF − 1))`), then caps it at the hall: at $1.50 it draws
+ * what it drew before. Without them the price doesn't reach it.
  */
-export function marketHouse(capacity: number, card: ReadonlyArray<{ readonly wrestlers: readonly [string, string] }>, known: (id: string) => number): number {
+export function marketHouse(capacity: number, card: ReadonlyArray<{ readonly wrestlers: readonly [string, string] }>, known: (id: string) => number, priced?: { readonly price: Cents; readonly c: Pick<Constants, 'LAMBDA' | 'PRICE_REF'> }): number {
   const main = card.at(-1), semi = card.length >= 2 ? card.at(-2) : undefined;
   const k = (main ? known(main.wrestlers[0]) + known(main.wrestlers[1]) : 0) + (semi ? 0.5 * (known(semi.wrestlers[0]) + known(semi.wrestlers[1])) : 0);
-  const share = Math.min(1, Math.max(0, MARKET.floor + MARKET.perKnown * k));
-  return Math.round(share * capacity);
+  const interest = Math.max(0, MARKET.floor + MARKET.perKnown * k);
+  if (!priced) return Math.round(Math.min(1, interest) * capacity);
+  const pf = Math.exp(-priced.c.LAMBDA * (priced.price / 100 / priced.c.PRICE_REF - 1));
+  return Math.min(capacity, Math.round(interest * pf * capacity));
 }
 
 /** A deal's contracted weeks after `endWeek` (renewed, to its last broadcast week), each worth its fee less production. */

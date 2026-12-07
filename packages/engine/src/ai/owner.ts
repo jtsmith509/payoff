@@ -22,6 +22,11 @@ import { NEWCOMER_MATCHES, STYLE_BAND } from './style';
 export interface OwnerDecisions {
   /** The ticket price for this week (unchanged unless it's a pricing week). */
   readonly ticketPrice: Cents;
+  /**
+   * Saturday's own price (D199), only under the admission rules: omitted keeps it, null drops it (Saturday follows the
+   * road again).
+   */
+  readonly saturdayPrice?: Cents | null;
   /** A wrestler to release this week, or null. */
   readonly release: string | null;
   /** A prospect to hire from the pool this week, or null. */
@@ -129,6 +134,59 @@ export function nextPrice(price: Cents, cal: CalendarWeek, history: readonly Wee
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : 0);
 
 /**
+ * The road's price under the admission rules (D199; the 0.53.0 review): the same hill-climb as `nextPrice`, judged town
+ * by town. A big-show week's loop skips Saturday's town, so two runs of weeks can hold different towns; each town that
+ * played at both prices is set against itself, and the step follows the mean of those differences. With no town in
+ * both runs the price holds.
+ */
+export function nextRoadPrice(price: Cents, cal: CalendarWeek, history: readonly WeekRecord[], c: Constants): Cents {
+  if (!isPricingWeek(cal) || history.length < 4) return price;
+  const step = toCents(c.PRICE_STEP);
+  const floor = toCents(c.PRICE_FLOOR);
+  const shows = history.flatMap((wk) => wk.shows).filter((s) => s.kind === 'loop').reverse();
+  let k = 0;
+  while (k < shows.length && shows[k]!.price === price) k++;
+  const runB = shows.slice(0, k);
+  const pA = k < shows.length ? shows[k]!.price : null;
+  let m = k;
+  while (pA !== null && m < shows.length && shows[m]!.price === pA) m++;
+  if (runB.length === 0) return price;
+  let target: number;
+  if (pA !== null) {
+    const runA = shows.slice(k, m);
+    const towns = [...new Set(runB.map((s) => s.townId))].filter((t) => runA.some((s) => s.townId === t)).sort();
+    if (!towns.length) return price;
+    const diff = mean(towns.map((t) => loopContribution(runB.filter((s) => s.townId === t)).perShow - loopContribution(runA.filter((s) => s.townId === t)).perShow));
+    target = diff >= 0 ? price + Math.sign(price - pA) * step : pA;
+  } else {
+    target = price + (loopContribution(runB).occupancy >= 0.75 ? step : -step);
+  }
+  return toCents(Math.max(floor, target) / 100);
+}
+
+/** Saturday's price climbs on houses (D199): a step up after this many sellouts in a row, a step down under `SATURDAY_THIN`. */
+export const SATURDAY_SELLOUTS = 2;
+export const SATURDAY_THIN = 0.85;
+
+/**
+ * Saturday's own price under the admission rules (D199), set in a big show's week from the last two big shows in this
+ * Saturday's town: a step up after two sellouts, a step down when the last one was under 85% full, otherwise held. It
+ * starts from the road's price; a result equal to the road's leaves Saturday following the road (undefined). A town
+ * without two Saturdays on the books goes at the road's price: a price that sold out Harbor City's 4,000 says nothing
+ * about Millbrook's (Three Saturdays' town ending fell from 52% to none when it carried over).
+ */
+export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'history' | 'ticketPrice' | 'saturdayPrice' | 'saturdayTown'>, road: Cents, c: Constants): Cents | undefined {
+  if (!view.calendar.isBigShowWeek) return view.saturdayPrice;
+  const big = view.history.flatMap((wk) => wk.shows).filter((s) => s.kind !== 'loop' && (view.saturdayTown === undefined || s.townId === view.saturdayTown)).slice(-SATURDAY_SELLOUTS);
+  if (big.length < SATURDAY_SELLOUTS) return undefined;
+  const now = view.saturdayPrice ?? road;
+  const step = toCents(c.PRICE_STEP), floor = toCents(c.PRICE_FLOOR);
+  const full = (s: ShowRecord) => s.capacity > 0 ? s.attendance / s.capacity : 0;
+  const next = big.every((s) => full(s) >= 1) ? now + step : full(big.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
+  return next === road && view.saturdayPrice === undefined ? undefined : cents(next);
+}
+
+/**
  * Value per cost of each roster wrestler [override O57]: his estimated incremental draw, the trailing weekly
  * gate + concessions × his share of the roster's (Star Power + 1) (Star Power drives match appeal, spec §5.2),
  * over his trailing weekly cost (retainer + payoffs, from the books).
@@ -206,14 +264,17 @@ const recurringNet = (wk: WeekRecord) => wk.net + (wk.oneTime ?? 0) - (wk.oneTim
  * - in the commitment week, the December event budget (`eventBudgetPolicy`) [override O103].
  */
 export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
-  const ticketPrice = nextPrice(view.ticketPrice, view.calendar, view.history, c);
+  // Under the admission rules (D199) the road is priced town by town, and Saturday on its own houses.
+  const ticketPrice = view.admission ? nextRoadPrice(view.ticketPrice, view.calendar, view.history, c) : nextPrice(view.ticketPrice, view.calendar, view.history, c);
+  const sat = view.admission ? nextSaturdayPrice(view, ticketPrice, c) : undefined;
+  const saturday = view.admission && sat !== view.saturdayPrice ? { saturdayPrice: sat ?? null } : {};
   const recent = view.history.slice(-4);
-  if (recent.length < 4) return { ticketPrice, release: null, hire: null };
+  if (recent.length < 4) return { ticketPrice, ...saturday, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));
   const eventBudget = eventBudgetPolicy(view, buffer, c);
   const moves = rosterMoves(view, c, ticketPrice, recent, buffer);
   const raises = raisePolicy(view, PAYROLL[1], moves.release);
-  return { ...moves, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
+  return { ...moves, ...saturday, ...(eventBudget ? { eventBudget } : {}), ...(raises.length ? { raises } : {}) };
 }
 
 /**

@@ -248,8 +248,13 @@ export interface Promotion {
   readonly roster: readonly string[];
   readonly cash: Cents;
   readonly dials: Dials;
-  /** Ticket price in cents (floor and step: spec §12). */
+  /** Ticket price in cents (floor and step: spec §12): the road's, and Saturday's unless it has its own. */
   readonly ticketPrice: Cents;
+  /**
+   * Saturday's own price (D199), under the admission rules: every big show (the monthly show, the Classic, an added
+   * Saturday, Port Adair's) charges it. Absent: Saturday charges `ticketPrice`.
+   */
+  readonly saturdayPrice?: Cents;
   /** The booking philosophy (D158): read only under the style rules (`World.style`); absent is Balanced. */
   readonly featureStyle?: FeatureStyle;
   /** How the promotion builds its roster (D158, the style plan's step 2): read only under the style rules; absent is Mixed. */

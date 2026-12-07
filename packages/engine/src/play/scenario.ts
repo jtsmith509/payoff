@@ -27,6 +27,7 @@ import { withStyleFit } from '../match/fit';
 import { withSettledMemory } from '../rel/settled';
 import { withMoves } from '../sim/moves';
 import { withHalls, type HallRate } from '../econ/halls';
+import { withAdmission } from '../sim/admission';
 import { cameraOf, withPresence } from '../sim/presence';
 import { newTitle } from '../sim/title';
 import { EstimateBook } from '../core/belief';
@@ -60,11 +61,14 @@ export const houseWords = (share: number): string => (share >= 1 ? 'sells out' :
 /**
  * The bars a run is judged on (I276): a run under the move rules (D196) takes its scenario's `withMoves` bars, set by
  * the scenario harnesses so a booker wins about as often as before them; a run started without them keeps the old bars.
- * A run under the hall rules too (D198) then takes its `withHalls` bars, set the same way against the move rules' bars.
+ * A run under the hall rules too (D198) then takes its `withHalls` bars, set the same way against the move rules' bars,
+ * and one under the admission rules as well (D199) its `withAdmission` bars.
  */
-export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown }): T {
+export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown }): T {
   const moved = world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
-  return world.moves && world.halls && x.withHalls ? ({ ...moved, ...x.withHalls } as T) : moved;
+  const halled = world.moves && world.halls && x.withHalls ? ({ ...moved, ...x.withHalls } as T) : moved;
+  // Under the admission rules too (D199): their `withAdmission` bars, set against the hall rules' (`--admission on|off`).
+  return world.moves && world.halls && world.admission && x.withAdmission ? ({ ...halled, ...x.withAdmission } as T) : halled;
 }
 
 export interface ScenarioState {
@@ -114,7 +118,7 @@ export const ROAD_OPENINGS: readonly number[] = [1, 2, 3];
 export const ROAD_OPENING = 3;
 
 /** Generates the territory and plays it on the AI until the player's first week (40) is next. */
-export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate } = {}): { world: World; scenario: ScenarioState } {
+export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: { economy?: Economy; opening?: number; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const opening = opts.opening ?? ROAD_OPENING;
   if (!ROAD_OPENINGS.includes(opening)) throw new Error(`startRoadToDecember: this engine has no opening ${opening}`);
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
@@ -140,6 +144,8 @@ export function startRoadToDecember(identity: RunIdentity, c: Constants, opts: {
   if (opts.moves) world = withMoves(world);
   // The hall rules (D198): a new game of every scenario rents its halls by their seats (a rate: the harness's).
   if (opts.halls) world = withHalls(world, opts.halls === true ? undefined : opts.halls);
+  // The admission rules (D199): Saturday may charge its own price.
+  if (opts.admission) world = withAdmission(world);
   return {
     world,
     scenario: {
@@ -342,7 +348,7 @@ export const FIRST_CHAMPION = {
 } as const;
 
 /** Generates the territory and plays it on the AI until the player's first week (14) is next. No belt: the AI never makes one. */
-export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate } = {}): { world: World; scenario: ScenarioState } {
+export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   while (world.week < FIRST_CHAMPION.startWeek - 1 && world.status === 'running') world = tick(world, { constants: c, hooks: DEFAULT_HOOKS }).world;
   if (world.status !== 'running' || !world.promotion) throw new Error(`startFirstChampion: seed ${identity.seed} folded before week ${FIRST_CHAMPION.startWeek}`);
@@ -360,6 +366,8 @@ export function startFirstChampion(identity: RunIdentity, c: Constants, opts: { 
   if (opts.moves) world = withMoves(world);
   // The hall rules (D198): a new game of every scenario rents its halls by their seats (a rate: the harness's).
   if (opts.halls) world = withHalls(world, opts.halls === true ? undefined : opts.halls);
+  // The admission rules (D199): Saturday may charge its own price.
+  if (opts.admission) world = withAdmission(world);
   return { world, scenario: { id: FIRST_CHAMPION.id, seed: identity.seed, startWeek: FIRST_CHAMPION.startWeek, endWeek: FIRST_CHAMPION.endWeek, startCash: world.promotion!.cash } };
 }
 
@@ -384,6 +392,11 @@ export const CHANNEL_SIX = {
   fee: cents(90_000),
   /** The strong paid house (D172): the September big show grossing at least this (the building sells out too often for its share to judge). */
   houseGate: cents(700_000),
+  /**
+   * Under the admission rules too (D199, `sim tv --admission on|off`): the office prices September's Saturday apart from
+   * the road, so the booker's runs gross more there; $9,000 sets the booker's verdict back to its old rate (42%).
+   */
+  withAdmission: { houseGate: cents(900_000) },
 } as const;
 
 /**
@@ -420,7 +433,7 @@ export function authorCrossover(world: World): { world: World; draw: string; bre
   return { world: Object.freeze({ ...world, wrestlers: Object.freeze(wrestlers) }), draw, breakout };
 }
 
-export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startChannelSix(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startChannelSix: no promotion');
   if (world.economy) world = squareDeals(world, CHANNEL_SIX.endWeek);
@@ -438,6 +451,8 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
   if (opts.moves) world = withMoves(world);
   // The hall rules (D198): a new game of every scenario rents its halls by their seats (a rate: the harness's).
   if (opts.halls) world = withHalls(world, opts.halls === true ? undefined : opts.halls);
+  // The admission rules (D199): Saturday may charge its own price.
+  if (opts.admission) world = withAdmission(world);
   // The Presence rules (D178 slice 2), with the two men the scenario is about.
   const crossover = opts.presence ? authorCrossover(world) : null;
   if (crossover) world = crossover.world;
@@ -447,7 +462,7 @@ export function startChannelSix(identity: RunIdentity, c: Constants, opts: { eco
 
 /**
  * Wrestling on Channel 6's verdict (D166, D172), once the September big show has run: the station renewed; more cash
- * than at the start; the September show grossed at least CHANNEL_SIX.houseGate. A fold is a loss.
+ * than at the start; the September show grossed at least CHANNEL_SIX.houseGate (its `withAdmission` bar under the admission rules). A fold is a loss.
  */
 export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
   const folded = world.status === 'folded' || !world.promotion;
@@ -460,6 +475,7 @@ export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekE
   const attendance = (show?.payload.attendance as number | undefined) ?? 0, capacity = (show?.payload.capacity as number | undefined) ?? 0;
   const cash = world.promotion?.cash ?? 0;
   const money = (x: number) => `$${Math.round(x / 100).toLocaleString('en-US')}`;
+  const bar = barsOf(CHANNEL_SIX, world).houseGate;
   const goals: GoalResult[] = [
     {
       id: 'renewed', label: `Earn ${tv?.station.name ?? 'the station'}'s renewal`, met: tv?.status === 'renewed',
@@ -467,7 +483,7 @@ export function judgeChannelSix(scenario: ScenarioState, world: World, lastWeekE
     },
     { id: 'cash', label: 'More cash than at the start', met: !folded && cash > scenario.startCash, detail: `${money(cash)} vs ${money(scenario.startCash)}` },
     {
-      id: 'house', label: `The September big show grosses ${money(CHANNEL_SIX.houseGate)} or more`, met: !!show && gate >= CHANNEL_SIX.houseGate,
+      id: 'house', label: `The September big show grosses ${money(bar)} or more`, met: !!show && gate >= bar,
       detail: show ? `${money(gate)} from ${attendance.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')}` : 'the show did not run',
     },
   ];
@@ -586,7 +602,7 @@ export function authorBeltProspect(world: World, endWeek: number = VACANT_BELT.e
  * champion jump to an outside office (he leaves at the start of week 13, and the title is vacated), plays week 13 on
  * the AI, then authors the prospect, makes the veteran reliable, squares the contracts and applies the style.
  */
-export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate } = {}): { world: World; scenario: ScenarioState } {
+export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = VACANT_BELT;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -641,6 +657,8 @@ export function startVacantBelt(identity: RunIdentity, c: Constants, opts: { eco
   if (opts.moves) world = withMoves(world);
   // The hall rules (D198): a new game of every scenario rents its halls by their seats (a rate: the harness's).
   if (opts.halls) world = withHalls(world, opts.halls === true ? undefined : opts.halls);
+  // The admission rules (D199): Saturday may charge its own price.
+  if (opts.admission) world = withAdmission(world);
   // The booker has scouted the prospect by the takeover (I245), so the planning view has him and his pairings from the
   // first Office, the veteran's among them; he would otherwise be read only when the first card is booked.
   world = scoutArrival(world, prospect.id);
@@ -755,6 +773,12 @@ export const THREE_SATURDAYS = {
    * price keeps more of his dates' gates than of the line's, so the money ending asks $4,500; Millbrook's ending asks 2,200.
    */
   withHalls: { money: cents(450_000), townHouse: 2_200 },
+  /**
+   * Under the admission rules too (D199, `sim saturdays --admission on|off`): his dates go at Saturday's own price, and
+   * the AI owner prices a town's Saturday on that town's last two, so Millbrook's final Saturday draws fewer at a price
+   * of its own; 2,000 sets the town ending back to its old rate. The money and star bars hold.
+   */
+  withAdmission: { townHouse: 2_000 },
 } as const;
 
 /**
@@ -811,7 +835,7 @@ export const threeSaturdaysCalendar = (): readonly AddedSaturday[] =>
  * champion is the AI's (or, if no title match ever had a winner, the roster's biggest star); then the contracts are
  * squared, the prospect and the visiting star are authored, and the Saturdays are scheduled.
  */
-export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate } = {}): { world: World; scenario: ScenarioState } {
+export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = THREE_SATURDAYS;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   world = Object.freeze({ ...world, promotion: Object.freeze({ ...world.promotion!, title: newTitle() }) });
@@ -839,6 +863,8 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
   if (opts.moves) world = withMoves(world);
   // The hall rules (D198): a new game of every scenario rents its halls by their seats (a rate: the harness's).
   if (opts.halls) world = withHalls(world, opts.halls === true ? undefined : opts.halls);
+  // The admission rules (D199): Saturday may charge its own price.
+  if (opts.admission) world = withAdmission(world);
   // The booker has scouted both new men by the takeover (I245).
   world = scoutArrival(scoutArrival(world, prospect.id), visitor.id);
   const takeoverStarPower = Object.freeze(Object.fromEntries(world.promotion!.roster.filter((id) => id !== visitor.id).map((id) => [id, world.wrestlers[id]!.starPower])));
@@ -852,7 +878,7 @@ export function startThreeSaturdays(identity: RunIdentity, c: Constants, opts: {
  * concessions less the payoffs and the rent (D192's line for the money ending). */
 function fullSaturday(world: World, c: Constants): Cents {
   const promo = world.promotion!;
-  const rev = showRevenue({ attendance: world.towns[0]!.capacity, ticketPrice: promo.ticketPrice }, c);
+  const rev = showRevenue({ attendance: world.towns[0]!.capacity, ticketPrice: promo.saturdayPrice ?? promo.ticketPrice }, c);
   return cents(rev.gate + rev.concessions - payoffPool(rev.gate, payoffDialForArchetype(promo.staff.owner.archetype), c, promo.staff.owner.grades.negotiation) - rent(rev.gate, c, hallFee(world.halls, world.towns[0]!.capacity)));
 }
 
@@ -938,6 +964,11 @@ export const TV_BIDS = {
   faceRecognition: 0.45,
   faceTowns: 3,
   marketHouse: 1_800,
+  /**
+   * Under the admission rules too (D199, `sim bids --admission on|off`): the new market's crowd answers to price like any
+   * town's, and its Saturday goes at Saturday's price; 1,300 sets the market ending back to its old rate.
+   */
+  withAdmission: { marketHouse: 1_300 },
   /** The Classic's gate over its line (a full house at the letters' price). */
   classicFloor: 1,
 } as const;
@@ -953,7 +984,7 @@ function renewedLocal(tv: Television): Television {
  * each broadcast) until week 40 is next. Channel 6 renews whatever its audience (the scenario's premise); then the
  * contracts are squared, the new market is placed outside the circuit, and the letters are on the desk.
  */
-export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
+export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: { economy?: Economy; style?: StyleChoice; premises?: boolean; townMemory?: boolean; styleFit?: boolean; settledMemory?: boolean; moves?: boolean; halls?: boolean | HallRate; admission?: boolean; presence?: boolean } = {}): { world: World; scenario: ScenarioState } {
   const x = TV_BIDS, ch6 = CHANNEL_SIX;
   let world = generateWorld(identity, c, opts.economy ? { economy: opts.economy } : {});
   if (!world.promotion) throw new Error('startTelevisionBids: no promotion');
@@ -978,8 +1009,10 @@ export function startTelevisionBids(identity: RunIdentity, c: Constants, opts: {
   if (opts.moves) world = withMoves(world);
   // The hall rules (D198): a new game of every scenario rents its halls by their seats (a rate: the harness's).
   if (opts.halls) world = withHalls(world, opts.halls === true ? undefined : opts.halls);
+  // The admission rules (D199): Saturday may charge its own price.
+  if (opts.admission) world = withAdmission(world);
   if (opts.presence) world = withPresence(world);
-  const classicLine = cents(world.towns[0]!.capacity * world.promotion!.ticketPrice);
+  const classicLine = cents(world.towns[0]!.capacity * (world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice));
   return { world, scenario: { id: x.id, seed: identity.seed, startWeek: x.startWeek, endWeek: x.endWeek, startCash: world.promotion!.cash, classicLine } };
 }
 
@@ -1007,7 +1040,7 @@ export function bestKnown(world: World, bar: number): { id: string; towns: strin
  * fold is a loss.
  */
 export function judgeTelevisionBids(scenario: ScenarioState, world: World, lastWeekEvents: readonly SimEvent[]): ScenarioVerdict {
-  const x = TV_BIDS;
+  const x = barsOf(TV_BIDS, world);
   const folded = world.status === 'folded' || !world.promotion;
   const finished = folded || world.week >= scenario.endWeek;
   const money = (v: number) => `${v < 0 ? '−' : ''}$${Math.round(Math.abs(v) / 100).toLocaleString('en-US')}`;

@@ -77,7 +77,10 @@ function playWeek(world: World, c: Constants, policy: ChampionPolicy, tally: { f
       if (wk === FIRST_CHAMPION.announceWeek && !world.promotion?.title) o = { ...o, commission: firstChampionCommission() };
       if (PRICE_FACTOR[policy] && titleWeek(wk)) {
         const stepC = Math.round(c.PRICE_STEP * 100), floor = Math.round(c.PRICE_FLOOR * 100);
-        o = { ...o, ticketPrice: cents(Math.max(floor, Math.round((o.ticketPrice * PRICE_FACTOR[policy]!) / stepC) * stepC)) };
+        // Under the admission rules (D199) the title nights' price is Saturday's own; the road keeps its price.
+        const base = pageRules().admission ? (o.saturdayPrice ?? world.promotion!.saturdayPrice ?? o.ticketPrice) : o.ticketPrice;
+        const p = cents(Math.max(floor, Math.round((base * PRICE_FACTOR[policy]!) / stepC) * stepC));
+        o = pageRules().admission ? { ...o, saturdayPrice: p } : { ...o, ticketPrice: p };
       }
       next = { ...next, owner: o };
     }
