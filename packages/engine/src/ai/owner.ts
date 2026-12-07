@@ -172,15 +172,15 @@ export const SATURDAY_THIN = 0.85;
  * Saturday's own price under the admission rules (D199), set in a big show's week from this Saturday's town's own
  * record (the 0.54.0 review: the books' eight weeks forgot a town's Saturday a month back). It starts from the price
  * that town last paid: a step up after two sellouts both at that price (two sellouts at different prices say less), a
- * step down when the last was under 85% full, otherwise held. A town with no Saturday on record goes at the road's
- * price: what sold out Harbor City's 4,000 says nothing about Millbrook's (Three Saturdays' town ending fell from 52%
- * to none when it carried over), and the next Saturday in Harbor City starts again from Harbor City's own. A result
- * equal to the road's leaves Saturday following the road (undefined).
+ * step down when the last was under 85% full, otherwise held. A town with no Saturday on record says nothing either
+ * way, so the setting is kept as it stands (the review: thin evidence doesn't erase it); the town's own record then
+ * prices its next Saturday, and the next Saturday in Harbor City starts again from Harbor City's own. A result equal
+ * to the road's leaves Saturday following the road (undefined).
  */
 export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses'>, road: Cents, c: Constants): Cents | undefined {
   if (!view.calendar.isBigShowWeek) return view.saturdayPrice;
   const houses = (view.saturdayHouses ?? []).slice(-SATURDAY_SELLOUTS);
-  if (!houses.length) return undefined;
+  if (!houses.length) return view.saturdayPrice;
   const now = houses.at(-1)!.price;
   const step = toCents(c.PRICE_STEP), floor = toCents(c.PRICE_FLOOR);
   const full = (s: SaturdayHouse) => (s.capacity > 0 ? s.attendance / s.capacity : 0);
