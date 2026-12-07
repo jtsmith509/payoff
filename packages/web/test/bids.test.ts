@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { TV_BIDS, offerTerms, type Television } from '@payoff/engine';
 import { BIDS } from '../src/scenarios';
-import { afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, counterOpen, givenAway, givenList, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
+import { afterRun, bidsAskOf, bidsDraftOf, bidsEventLine, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen, givenAway, givenList, marketFloorLine, marketOpen, marketReachText, marketWeeks, moneyText, reachOf, reachText, reachWord } from '../src/bids';
 
 const C = loadPinnedConstants();
 const { world, scenario } = BIDS.start(3, C, undefined, { economy: { version: 1 }, style: BIDS.style!, presence: true, moves: true });
@@ -50,6 +50,19 @@ describe('The Television Bids at the Office', () => {
     expect(weeks.at(-1)).toBe(TV_BIDS.endWeek - 1);
     expect(weeks).not.toContain(43);
   });
+  it('counts the broadcasts before each Saturday in the new market, and says what one before the first draws (the 0.54.0 packet)', () => {
+    // A deal from week 41 airs after Saturday's show, so week 41's Saturday comes before any broadcast.
+    expect([41, 42, 44].map((wk) => broadcastsWord(broadcastsBefore(wk, 41)))).toEqual(['before the first broadcast', 'after 1 broadcast', 'after 3 broadcasts']);
+    expect(broadcastsBefore(40, 41)).toBe(0);
+    // The screens' run: Port Adair at $1.75 with nobody known drew 394 of 3,000, $689.50 against $810 rent.
+    const at175 = marketFloorLine(market.capacity, 175, 81_000, C);
+    expect(at175).toEqual({ short: true, text: 'Nobody there knows the faces before the first broadcast: about 394 of 3,000 at $1.75 (15% of the hall at $1.50), a gate of about $690 against the hall\'s $810: a loss before anyone is paid.' });
+    expect(marketFloorLine(market.capacity, 150, 81_000, C).text).toContain('about 450 of 3,000 at $1.50');
+    // A hall the floor's gate covers isn't marked short.
+    expect(marketFloorLine(market.capacity, 150, 50_000, C)).toMatchObject({ short: false });
+    expect(marketFloorLine(market.capacity, 150, 50_000, C).text).not.toContain('a loss');
+  });
+
   it('says each letter\'s reach and money', () => {
     const ch = offerTerms(bids, 'challenger'), nw = offerTerms(bids, 'network');
     expect(reachWord(0.9)).toBe('strong');

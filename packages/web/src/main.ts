@@ -28,7 +28,7 @@ import { slipStory } from './belt';
 import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
-import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, counterOpen as bidCounterOpen, givenList, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
+import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
@@ -5155,6 +5155,11 @@ function occupancyGrid(reports: readonly WeekReport[]): HTMLElement | null {
 const bookPanel = (id: string, icon: string, title: string, ...body: Child[]) =>
   h('section', { class: 'book-panel', id, 'aria-labelledby': `${id}-title` }, h('h3', { class: 'book-panel-head', id: `${id}-title` }, ic(icon, 16), title), ...body);
 const signedDollars = (c: number) => `${c >= 0 ? '+' : '−'}${dollars(Math.abs(c))}`;
+/**
+ * Dollars for figures shown to be added up (the 0.54.0 packet): whole dollars when every figure is whole, else all to the
+ * cent, so "$689.50 − $810.00 = −$120.50" and never "$690 − $810 = −$121".
+ */
+const sumDollars = (...xs: number[]) => (xs.every((x) => x % 100 === 0) ? dollars : (c: number) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const weekGate = (r: WeekReport) => r.nights.reduce((a, n) => a + n.gate, 0);
 const weekCrowd = (r: WeekReport) => r.nights.reduce((a, n) => a + n.attendance, 0);
 /** The towns whose histories are open in the Circuit returns (I208): a town with earlier visits opens them under its row. */
@@ -7452,6 +7457,8 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const satPrice = () => satSel() ?? o.price;
   const satPrices = (() => { const mid = satPrice(), a = Math.min(lo, mid - 4 * stepC), b = Math.max(hi, mid + 4 * stepC); return Array.from({ length: Math.round((b - a) / stepC) + 1 }, (_, k) => a + k * stepC).filter((x) => isValidPrice(x as Cents, C)); })();
   const satWord = (x: number | null) => (x === null ? 'the road\'s price' : price(x));
+  // The note beside it: an amount either side, the road's marked ("Current $1.50 (the road's) → yours $2.25").
+  const satAmount = (x: number | null, road: number) => (x === null ? `${price(road)} (the road's)` : price(x));
   const active = v.roster.filter((r) => r.status === 'active');
   const set = (patch: Partial<OwnerDraft>, rerender = true) => { const cur = game!.draft?.key === 'owner' ? game!.draft.value as OwnerDraft : o; Object.assign(cur, patch); if (cur !== o) Object.assign(o, cur); setDraft('owner', cur, rerender); };
   const over = () => ownerOver(d, o);
@@ -7540,7 +7547,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           h('option', { value: '', selected: satSel() === null }, `Same as the road (${price(o.price)})`),
           satPrices.map((x) => h('option', { value: x, selected: x === satSel() }, price(x)))),
         h('span', { class: 'help num', id: 'sat-now' }, h('span', { id: 'sat-line' }, saturdayLine(satPrice())),
-          satSel() !== satNow || satNow !== null ? [h('br', {}), h('span', { class: 'note' }, `Current ${satWord(satNow)} → ${whose(o.sat !== undefined && o.sat !== (p.saturdayPrice === undefined ? satNow : p.saturdayPrice))} ${satWord(satSel())}`)] : null,
+          satSel() !== satNow || satNow !== null ? [h('br', {}), h('span', { class: 'note' }, `Current ${satAmount(satNow, v.ticketPrice)} → ${whose(o.sat !== undefined && o.sat !== (p.saturdayPrice === undefined ? satNow : p.saturdayPrice))} ${satAmount(satSel(), o.price)}`)] : null,
           ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice())))) : null,
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
@@ -9692,11 +9699,12 @@ function marqueeChange(r: WeekReport): HTMLElement | null {
 function nightBooks(n: Night, id: string): HTMLElement | null {
   const m = n.money;
   if (!m) return null;
-  const out = (k: string, cls: string, v: number) => (v ? [' − ', h('span', { class: cls }, `${k} ${dollars(v)}`)] : null);
+  const usd = sumDollars(n.gate, m.concessions, m.payoffs, m.rent, m.travel, m.production, m.fee, m.net);
+  const out = (k: string, cls: string, v: number) => (v ? [' − ', h('span', { class: cls }, `${k} ${usd(v)}`)] : null);
   return h('p', { class: 'note night-books', id },
-    `Gate ${dollars(n.gate)} + concessions ${dollars(m.concessions)}`,
+    `Gate ${usd(n.gate)} + concessions ${usd(m.concessions)}`,
     out('payoffs', 'nb-payoffs', m.payoffs), out('hall', 'nb-rent', m.rent), out('travel', 'nb-travel', m.travel), out('production', 'nb-production', m.production), out('the star\'s terms', 'nb-fee', m.fee),
-    ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${signedDollars(m.net)} on the night`), '. The week\'s guarantees, staff and office are in the Books.');
+    ' = ', h('b', { class: `nb-net ${m.net < 0 ? 'bad' : 'good'}` }, `${m.net >= 0 ? '+' : '−'}${usd(Math.abs(m.net))} on the night`), '. The week\'s guarantees, staff and office are in the Books.');
 }
 /** A night's hall rent (D198), as the books settled it, or by the run's rules for a night the history let go. */
 function nightRent(week: number, night: Night): number {
@@ -9719,16 +9727,17 @@ function boxOffice(r: WeekReport, night: Night, b: ShowBill): HTMLElement {
   const diff = last ? night.attendance - last.n.attendance : 0;
   const row = (k: string, v: HTMLElement | string, id?: string) => h('tr', id ? { id } : {}, h('th', { scope: 'row' }, k), h('td', { class: 'num' }, v));
   const rentPaid = nightRent(r.week, night), left = night.gate - rentPaid;
+  const usd = sumDollars(night.gate, rentPaid, ...(night.money ? [night.money.net] : []));
   return h('section', { class: 'sf-tally', id: 'sf-tally', 'aria-labelledby': 'sf-tally-title' },
     h('h3', { id: 'sf-tally-title' }, ic('ticket', 14), 'Box office'),
     h('table', {},
       row('Paid attendance', `${night.attendance.toLocaleString('en-US')} of ${night.capacity.toLocaleString('en-US')} · ${pct}%`, 'sf-house'),
       row('Admission', admission(b.price), 'sf-admission'),
-      row('Gate', dollars(night.gate), 'sf-gate'),
-      row('Hall rent', `−${dollars(rentPaid)}`, 'sf-rent'),
-      row('After the hall', h('b', { class: left < 0 ? 'bad' : '' }, `${left < 0 ? '−' : ''}${dollars(Math.abs(left))}`), 'sf-after-rent'),
+      row('Gate', usd(night.gate), 'sf-gate'),
+      row('Hall rent', `−${usd(rentPaid)}`, 'sf-rent'),
+      row('After the hall', h('b', { class: left < 0 ? 'bad' : '' }, `${left < 0 ? '−' : ''}${usd(Math.abs(left))}`), 'sf-after-rent'),
       // What the night made or lost once the payoffs, travel and production were paid (the 0.53.0 review).
-      night.money ? row('On the night', h('b', { class: night.money.net < 0 ? 'bad' : '' }, signedDollars(night.money.net)), 'sf-night') : null,
+      night.money ? row('On the night', h('b', { class: night.money.net < 0 ? 'bad' : '' }, `${night.money.net >= 0 ? '+' : '−'}${usd(Math.abs(night.money.net))}`), 'sf-night') : null,
       last ? row('Last visit', `${when(last)}: ${last.n.attendance.toLocaleString('en-US')} (${diff === 0 ? 'even' : `${diff > 0 ? '+' : '−'}${Math.abs(diff).toLocaleString('en-US')}`})`, 'sf-last') : null,
       record ? row('House record', h('b', { class: 'good' }, ic('star', 12), 'A new house record'), 'sf-record')
         : best ? row('House record', `${best.n.attendance.toLocaleString('en-US')}, ${when(best)}`, 'sf-record') : null));
@@ -11264,6 +11273,12 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   const avg = lately.length ? lately.reduce((a, e) => a + e.audience, 0) / lately.length : null;
   const weeks = marketWeeks(b, now, (wk) => calendarWeek(wk).isBigShowWeek);
   const known = marketKnown();
+  // The deal reaching the market starts the week after it's signed (or started, once signed); a Saturday there booked
+  // before its first broadcast, with nobody known, draws the market's floor at Saturday's price (the 0.54.0 packet).
+  const dealFrom = b.chosen && tv ? tv.from : now + 1;
+  const satNowPrice = o.sat !== undefined ? (o.sat ?? o.price) : (g.world.promotion?.saturdayPrice ?? o.price);
+  const floor = mkt && d.market !== undefined && broadcastsBefore(d.market, dealFrom) === 0 && !known.length
+    ? marketFloorLine(mkt.capacity, satNowPrice, hallRentFor(mkt), C) : null;
   return h('div', { class: 'form-sub', id: 'bids', tabindex: -1 }, h('h3', {}, open ? 'The networks\' letters' : `A Saturday in ${mkt?.name ?? 'the new market'}`),
     open ? [
       h('p', { class: 'note', id: 'bids-lead' }, `Two networks want the telecast. Take one, ${canCounter ? 'counter one term on one of them this week, ' : ''}or stay with Channel 6. A network starts the week after you sign, and this week's Channel 6 episode is its last. No answer by the end of week ${wkNo(b.deadline)} stays local.`),
@@ -11283,8 +11298,9 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
     marketNow ? h('div', { class: 'form-row', id: 'bids-market-row' }, h('label', { class: 'label', for: 'bids-market' }, `${mkt?.name ?? 'The new market'}`),
       h('select', { id: 'bids-market', onchange: (e: Event) => { const v = (e.target as HTMLSelectElement).value; put({ market: v ? Number(v) : undefined }); } },
         h('option', { value: '', selected: d.market === undefined }, 'No Saturday there yet'),
-        weeks.map((wk) => h('option', { value: wk, selected: d.market === wk }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)}`))),
-      h('span', { class: 'help', id: 'bids-market-help' }, `A city of ${(mkt?.population ?? 0).toLocaleString('en-US')} where the office has never run: a ${(mkt?.capacity ?? 0).toLocaleString('en-US')}-seat hall, on a week with no big Saturday at home. Its house is only what its viewers know: the main event's two, and half the semi-main's. The ending needs ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}. ${known.length ? `Known there now: ${known.map((k) => `${nameOf(k.id)} (${knownWords(k.v)})`).join(', ')}.` : 'Nobody is known there yet: the network\'s broadcasts teach it the faces.'} Book it once; it can't be moved.`)) : null);
+        weeks.map((wk) => h('option', { value: wk, selected: d.market === wk }, `${nightLabel(wk, 'Sat')} · week ${wkNo(wk)} · ${broadcastsWord(broadcastsBefore(wk, dealFrom))}`))),
+      h('span', { class: 'help', id: 'bids-market-help' }, `A city of ${(mkt?.population ?? 0).toLocaleString('en-US')} where the office has never run: a ${(mkt?.capacity ?? 0).toLocaleString('en-US')}-seat hall, on a week with no big Saturday at home. Its house is only what its viewers know: the main event's two, and half the semi-main's. The ending needs ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')}. ${known.length ? `Known there now: ${known.map((k) => `${nameOf(k.id)} (${knownWords(k.v)})`).join(', ')}.` : 'Nobody is known there yet: the network\'s broadcasts teach it the faces.'} Book it once; it can't be moved.`),
+      floor ? h('p', { class: floor.short ? 'help warn' : 'help', id: 'bids-market-floor' }, floor.text) : null) : null);
 }
 
 /** The letters' names and dates (D197 paper). */

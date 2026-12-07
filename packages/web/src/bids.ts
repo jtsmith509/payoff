@@ -4,14 +4,35 @@
  * away, and the lines the week's results tell. Pure, so it can be tested on its own.
  */
 import {
-  bidsProblems, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
-  type AddedSaturday, type BidsDecision, type BidsState, type CounterId, type NetworkOffer, type OfferId, type Television,
+  MARKET, bidsProblems, counterScore, givenKey, givenSince, guaranteedAfter, marketHouse, offerTerms, reachesMarket,
+  type AddedSaturday, type BidsDecision, type Cents, type BidsState, type CounterId, type NetworkOffer, type OfferId, type Television,
 } from '@payoff/engine';
 
 /** The Office's draft of the owner's word on the bids: an answer, a counter (instead of an answer), the new market's Saturday. */
 export interface BidsDraft { accept?: OfferId | 'local'; counter?: { offer: OfferId; term: CounterId }; market?: number }
 
 const dollars = (cents: number) => `${cents < 0 ? '−' : ''}$${Math.round(Math.abs(cents) / 100).toLocaleString('en-US')}`;
+
+/**
+ * The deal's broadcasts that air before a Saturday show in `week`, the deal starting in `from` (its first week). Each
+ * airs on a Saturday, after that night's show, so the first week's Saturday comes before any (the 0.54.0 packet).
+ */
+export const broadcastsBefore = (week: number, from: number): number => Math.max(0, week - from);
+/** "before the first broadcast", "after 1 broadcast", "after 3 broadcasts". */
+export const broadcastsWord = (n: number): string => (n === 0 ? 'before the first broadcast' : `after ${n} broadcast${n === 1 ? '' : 's'}`);
+
+/**
+ * A Saturday in the new market with nobody there known yet (the 0.54.0 packet): its house is the market's floor, moved
+ * by the price. Says so, with the gate against the hall's rent, and whether the gate falls short of it.
+ */
+export function marketFloorLine(capacity: number, price: number, rent: number, c: MarketPricing): { text: string; short: boolean } {
+  const house = marketHouse(capacity, [], () => 0, { price: price as Cents, c });
+  const gate = Math.round(house * price);
+  const short = gate < rent;
+  return { short, text: `Nobody there knows the faces before the first broadcast: about ${house.toLocaleString('en-US')} of ${capacity.toLocaleString('en-US')} at $${(price / 100).toFixed(2)} (${Math.round(MARKET.floor * 100)}% of the hall at $1.50), a gate of about ${dollars(gate)} against the hall's ${dollars(rent)}${short ? ': a loss before anyone is paid' : ''}.` };
+}
+/** The price terms `marketHouse` reads. */
+export type MarketPricing = { readonly LAMBDA: number; readonly PRICE_REF: number };
 
 /** Whether the letters are open in `week`: from the letters to the deadline, until the office has answered. */
 export const bidsOpen = (bids: BidsState | undefined, week: number): boolean => !!bids && !bids.chosen && week >= bids.letters && week <= bids.deadline;

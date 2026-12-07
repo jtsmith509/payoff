@@ -5488,7 +5488,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const s = await saved(page);
     const bill = s.bills?.find((b) => b.week === 47);
     check(bill && bill.advertised && bill.date === '1952-11-22' && bill.bouts[0].ids.join() === newMain.join() && !/plannedWinner|finish|minutes|blowoff/.test(JSON.stringify(bill))
-      && /As advertised/.test(after.status) && names.every((n) => after.main.includes(n)) && /^[\d,]+ of 4,000 · \d+%$/.test(after.house) && /^\$\d\.\d\d$/.test(after.price) && /^\$[\d,]+$/.test(after.gate)
+      && /As advertised/.test(after.status) && names.every((n) => after.main.includes(n)) && /^[\d,]+ of 4,000 · \d+%$/.test(after.house) && /^\$\d\.\d\d$/.test(after.price) && /^\$[\d,]+(\.\d\d)?$/.test(after.gate)
       && /^(Mon|Tues|Wed|Thurs|Fri|Sat)\. \w+\.? \d+: [\d,]+ \((even|[+−][\d,]+)\)$/.test(after.last) && after.record && after.clip && after.date === 'Sunday, November 23, 1952' && !after.changes && back2 === 'results-bill' && errors.length === 0,
       `the week keeps the bill as advertised, and the paper opens the file with the box office and the Courier's clipping (${JSON.stringify({ after, back2, bill: bill?.bouts?.[0] })})`);
     // A substitute on the night: the bill as advertised named someone else in the main event.
@@ -8045,6 +8045,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const weeks = await page.$$eval('#bids-market option', (os) => os.map((o) => o.value).filter(Boolean));
       await page.selectOption('#bids-market', weeks[0]);
       const mhelp = await page.textContent('#bids-market-help');
+      const mlabels = await page.$$eval('#bids-market option', (os) => os.filter((o) => o.value).map((o) => o.textContent));
+      const mfloor = (await page.textContent('#bids-market-floor').catch(() => '')) ?? '';
+      const mfloorWarn = await page.$eval('#bids-market-floor', (e) => e.classList.contains('warn')).catch(() => null);
       const w41 = await handWeek(page);
       await next(page);
       const prio42 = await page.evaluate(() => ({ kind: document.querySelector('#office-priority')?.dataset.kind ?? null, text: document.querySelector('#office-priority')?.textContent ?? '' }));
@@ -8057,12 +8060,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && office.radios.join() === 'bids-challenger,bids-network,bids-local,bids-counter,bids-wait' && office.checked === 'bids-wait' && /\$[\d,]+/.test(office.house)
         && /22\.5/.test(help) && /countered the Meridian/i.test(w40.lines) && /(agreed to|turned the counter down)/.test(w40.lines) && answer.length > 0
         && !radios41.includes('bids-counter') && !radios41.includes('bids-wait') && /last week to answer/.test(deadline)
-        && weeks.length > 0 && /Port Adair|never run/.test(mhelp) && /took the Meridian Broadcasting Company's offer/.test(w41.lines) && /booked a Saturday in Port Adair/.test(w41.lines)
+        && weeks.length > 0 && /Port Adair|never run/.test(mhelp)
+        && / · before the first broadcast$/.test(mlabels[0]) && mlabels.slice(1).every((l, k) => l.endsWith(` · after ${Number(weeks[k + 1]) - Number(weeks[0])} broadcast${Number(weeks[k + 1]) - Number(weeks[0]) === 1 ? '' : 's'}`))
+        && /^Nobody there knows the faces before the first broadcast: about [\d,]+ of 3,000 at \$\d\.\d\d \(15% of the hall at \$1\.50\), a gate of about \$[\d,]+ against the hall's \$810: a loss before anyone is paid\.$/.test(mfloor) && mfloorWarn === true && /took the Meridian Broadcasting Company's offer/.test(w41.lines) && /booked a Saturday in Port Adair/.test(w41.lines)
         && (Number(weeks[0]) > 42 || (prio42.kind === 'bids-market' && /Port Adair/.test(prio42.text)))
         && s.world.bids?.chosen?.offer === 'network' && s.world.bids?.market?.week === Number(weeks[0])
         && read.focused === 'inbox-bids-offer-challenger' && /Keystone Television Network offers/.test(read.head) && /26 weeks at \$1,100 a week/.test(read.body) && read.n === 2
         && ['inbox-bids-welcome-network', 'inbox-bids-regret-challenger', 'inbox-bids-local', 'inbox-bids-counter'].every((x) => mail42.includes(x)) && errors.length === 0,
-        `Television Bids, run A: the entry, the letter, the Office's three letters and the letters themselves in the Inbox; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday, and its welcome and the others' letters follow (${JSON.stringify({ entry, intro, office, read, mail42, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
+        `Television Bids, run A: the entry, the letter, the Office's three letters and the letters themselves in the Inbox; a counter goes out alone and its answer comes back; the network is taken at the deadline with Port Adair's Saturday (each week naming the broadcasts before it, the first week's warning what it draws), and its welcome and the others' letters follow (${JSON.stringify({ entry, intro, office, read, mail42, opts, help, w40: w40.lines, answer, radios41, deadline, weeks, mhelp, mlabels, mfloor, mfloorWarn, w41: w41.lines, prio42, bids: s.world.bids, errors })})`);
       await ctx.close();
     }
     // Run B: the challenger's hour, its second bout, the Feuds panel, the Books, the finale.
@@ -8271,13 +8276,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const shows = s.world.history.at(-1).shows;
       const shown = await page.$$eval('.night-net', (es) => es.map((e) => ({ id: e.id, text: e.textContent, bad: e.classList.contains('bad') })));
       const books = await page.$$eval('.night-books', (es) => es.map((e) => ({ id: e.id, rent: e.querySelector('.nb-rent')?.textContent ?? '', net: e.querySelector('.nb-net')?.textContent ?? '' })));
-      const money = s.reports.at(-1).nights.map((n) => ({ town: n.townId, money: n.money }));
+      const money = s.reports.at(-1).nights.map((n) => ({ town: n.townId, money: n.money, gate: n.gate }));
       nights.push({ shows: shows.map((x) => ({ town: x.townId, cap: x.capacity, rent: x.rent, gate: x.gate })), shown, books, money });
       if (await page.$('#results-bill')) {
         await page.click('#results-bill');
         await page.waitForSelector('#file-dialog.show-file[open]');
         box = await page.evaluate(() => ({ gate: document.querySelector('#sf-gate td')?.textContent ?? '', rent: document.querySelector('#sf-rent td')?.textContent ?? '', after: document.querySelector('#sf-after-rent td')?.textContent ?? '', night: document.querySelector('#sf-night td')?.textContent ?? '' }));
         box.net = s.reports.at(-1).nights.find((n) => n.kind !== 'loop')?.money?.net;
+        box.gateC = s.reports.at(-1).nights.find((n) => n.kind !== 'loop')?.gate;
         await page.click('#dialog-close');
       }
       await page.click('#results-continue');
@@ -8287,10 +8293,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     }
     const usd = (c) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
     const signed = (c) => `${c < 0 ? '−' : '+'}${usd(Math.abs(c))}`;
+    // Figures shown to be added up: whole dollars when all of them are, else all to the cent (the 0.54.0 packet).
+    const usdOf = (...xs) => (xs.every((x) => x % 100 === 0) ? usd : (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+    const nightUsd = (m) => usdOf(m.gate, m.money.concessions, m.money.payoffs, m.money.rent, m.money.travel, m.money.production, m.money.fee, m.money.net);
+    const signedBy = (f, c) => `${c < 0 ? '−' : '+'}${f(Math.abs(c))}`;
     const nightsOk = nights.length > 0 && nights.every((n) => n.shows.length > 0 && n.shown.length === n.shows.length && n.books.length === n.shows.length && n.money.length === n.shows.length
       && n.shows.every((x) => x.rent === Math.round(0.27 * x.cap) * 100 && n.money.some((m) => m.town === x.town && m.money.rent === x.rent))
       && n.money.every((m, k) => n.shown[k].text.includes(`${signed(m.money.net)} on the night`) && n.shown[k].bad === (m.money.net < 0)
-        && n.books[k].rent === `hall ${usd(m.money.rent)}` && n.books[k].net === `${signed(m.money.net)} on the night`));
+        && n.books[k].rent === `hall ${nightUsd(m)(m.money.rent)}` && n.books[k].net === `${signedBy(nightUsd(m), m.money.net)} on the night`));
     // The losses D198 meant to show: a night that lost money is marked, though its gate covered the hall.
     const losses = nights.flatMap((n) => n.money.map((m, k) => ({ ...m, shown: n.shown[k], gate: n.shows.find((x) => x.town === m.town)?.gate ?? 0 }))).filter((m) => m.money.net < 0);
     const lossShown = losses.length > 0 && losses.every((m) => m.shown.bad) && losses.some((m) => m.gate >= m.money.rent);
@@ -8315,7 +8325,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && /^To cover the hall at \$/.test(line0) && unclipped
       && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n === start.towns[k][0] && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
       && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk && lossShown
-      && !!box && typeof box.net === 'number' && box.night === signed(box.net) && box.rent === `−${usd(Math.round(0.27 * harbor[1]) * 100)}` && !!bigShow && box.after.replace(/^−/, '') === usd(Math.abs(bigShow.gate - bigShow.rent)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
+      && !!box && typeof box.net === 'number' && ((f) => box.night === signedBy(f, box.net) && box.rent === `−${f(Math.round(0.27 * harbor[1]) * 100)}` && box.gate === f(box.gateC) && !!bigShow && box.after.replace(/^−/, '') === f(Math.abs(bigShow.gate - bigShow.rent)))(usdOf(box.gateC, Math.round(0.27 * harbor[1]) * 100, box.net)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
       && !oldLine && /Every hall rents for \$250 a show and 10% of the gate/.test(oldNote) && !old.world.halls && oldRents.every((d) => Math.abs(d) <= 1) && oldShown === 0 && errors.length === 0,
       `a year from scratch opens with $50,000 under the hall rules; the Office's break-even house moves with the price; the territory lists each hall's rent; each night's report shows its profit or loss beside the gate, a losing night marked though its gate covered the hall, and inside it the rent the books charged; the big Saturday's box office shows the rent and the night; a 0.52.0 save keeps the flat rent (${JSON.stringify({ start, line0, unclipped, line1, p0, p1, territory, territoryNote, nights: nights.map((n) => n.shown.length), losses: losses.length, box, bigShow, oldLine, oldNote, oldRents, errors })})`);
   }
@@ -8365,6 +8375,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#sat-price', String(want));
     const commit = (await page.textContent('#owner-commit-line')) ?? '';
     const lineSet = (await page.textContent('#sat-line')) ?? '';
+    const noteSet = (await page.textContent('#sat-now .note').catch(() => '')) ?? '';
     await playWeek();
     const s1 = await saved(page);
     const shows = s1.world.history.at(-1).shows;
@@ -8396,13 +8407,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const money = (c) => `$${(c / 100).toFixed(2)}`;
     const big = shows.filter((x) => x.kind !== 'loop'), loop = shows.filter((x) => x.kind === 'loop');
     check(start.admission?.version === 1 && start.sat === null && label0 === 'Saturday price' && road0 === 'Road price' && follow0 === '' && line0.length > 0
-      && /^This Saturday: /.test(lineSet) && commit.includes(`Saturday the road's price → ${money(want)}`)
+      && /^This Saturday: /.test(lineSet) && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Current ${money(road)} (the road's) → yours ${money(want)}`
       && big.length === 1 && big[0].price === want && loop.length > 0 && loop.every((x) => x.price === road)
       && s1.world.promotion.saturdayPrice === want && !!bill && bill.price === want
       && kept === String(want) && commitBack.includes(`Saturday ${money(want)} → the road's price`) && logged.includes(want)
       && after === before && rebuilt.engine !== '0.16.0' && rebuilt.world.promotion.saturdayPrice === want
       && !oldRow && oldLabel === 'Ticket price' && errors.length === 0,
-      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, commit, lineSet, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
+      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, commit, lineSet, noteSet, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
   }
 
   // 136. A genuine 0.52.0 save (the 0.53.0 review): Television Bids on territory 2 with its first week played, recorded
