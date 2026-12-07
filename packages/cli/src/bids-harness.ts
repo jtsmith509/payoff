@@ -20,7 +20,12 @@
  *   pnpm sim bids --seeds 1-40 [--out out/bids]
  *
  * Every policy prices the Classic's week at what the hall will bear: the week is run at each price on a ladder (from
- * $0.50 under the office's price to $2.50 over it) and the best Classic gate kept, as a player reading the forecast would.
+ * $0.50 under the office's price to $2.50 over it) and the best Classic gate kept. Under the admission rules (D199) the
+ * ladder is Saturday's own price and the road keeps its own (the 0.54.0 review: it swept the road's, which the Classic
+ * doesn't charge). The sweep sees each price's result before choosing, so it is an upper bound on a player's Classic.
+ *
+ * Its rules default to the page's New Game (the 0.54.0 review): the move, hall and admission rules, each switched off
+ * with `--moves off`, `--halls off` or `--admission off`. The report's first line names the profile it ran.
  *
  * Writes bids.csv (a row per run) and bids-report.md: each policy's net with its guaranteed weeks, the Classic's house,
  * the best-known wrestler away from home, the new market's house, the counter's answers, and the wins over grids of bars.
@@ -34,7 +39,7 @@ import {
   type BidsDecision, type BroadcastPick, type OfferId, type Card, type Cents, type FrozenWeek, type ScenarioState, type SimHooks, type SimEvent, type World,
 } from '@payoff/engine';
 import { CsvWriter, ensureDir } from './outputs';
-import { harnessMoves, pageRules, pageWorld, setHarnessMoves } from './rules';
+import { harnessAdmission, harnessHalls, harnessMoves, pageRules, pageWorld, setHarnessAdmission, setHarnessHalls, setHarnessMoves } from './rules';
 
 export type BidsPolicy = 'local' | 'hour' | 'hour-prospect' | 'hour-giveaway' | 'hour-station' | 'late' | 'late-market' | 'late-stars' | 'late-slot' | 'forecast';
 export const BIDS_POLICIES: readonly BidsPolicy[] = ['local', 'hour', 'hour-prospect', 'hour-giveaway', 'hour-station', 'late', 'late-market', 'late-stars', 'late-slot', 'forecast'];
@@ -67,9 +72,14 @@ export interface BidsRun {
   money: boolean; faceMet: boolean; marketMet: boolean; floor: boolean; won: boolean;
 }
 
-/** The scenario as a new game starts it: a new game's rules (the move rules on unless `--moves off`), with Presence as Channel 6's. */
+/**
+ * The scenario as the page's New Game starts it (the 0.54.0 review): a new game's rules with the move, hall and
+ * admission rules on unless a flag turned one off, and Presence as Channel 6's.
+ */
 export function bidsStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
   if (harnessMoves() === null) setHarnessMoves(true);
+  if (harnessHalls() === null) setHarnessHalls(harnessMoves() === 'on');
+  if (harnessAdmission() === null) setHarnessAdmission(harnessHalls() === 'on' && harnessMoves() === 'on');
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   return startTelevisionBids(id, c, { economy: { version: 1 }, ...pageRules(), presence: true });
 }
@@ -156,12 +166,17 @@ const tentpoleGate = (events: readonly SimEvent[]): number => {
   return s ? Math.round((s.payload.attendance as number) * (s.payload.price as number)) : -1;
 };
 
-/** The Classic's week at the price on the ladder that grosses the most there (ties to the lower price). */
-function bestClassic(world: World, c: Constants, hooks: SimHooks): ReturnType<typeof tick> {
+/**
+ * The Classic's week at the price on the ladder that grosses the most there (ties to the lower price). Under the
+ * admission rules the ladder is Saturday's own price, from the one it charges now, and the road's is left as the
+ * office set it (the 0.54.0 review).
+ */
+export function bestClassic(world: World, c: Constants, hooks: SimHooks): ReturnType<typeof tick> {
   let best: ReturnType<typeof tick> | null = null, bestGate = -Infinity;
-  const base = world.promotion!.ticketPrice, step = Math.round(c.PRICE_STEP * 100), floor = Math.round(c.PRICE_FLOOR * 100);
+  const adm = !!world.admission, promo = world.promotion!;
+  const base = adm ? (promo.saturdayPrice ?? promo.ticketPrice) : promo.ticketPrice, step = Math.round(c.PRICE_STEP * 100), floor = Math.round(c.PRICE_FLOOR * 100);
   for (let p = Math.max(floor, base - 2 * step); p <= base + 10 * step; p += step) {
-    const h: SimHooks = { ...hooks, ownerDecisions: (i) => ({ ...hooks.ownerDecisions(i), ticketPrice: p as Cents }) };
+    const h: SimHooks = { ...hooks, ownerDecisions: (i) => ({ ...hooks.ownerDecisions(i), ...(adm ? { saturdayPrice: p as Cents } : { ticketPrice: p as Cents }) }) };
     const r = tick(world, { constants: c, hooks: h });
     const g = tentpoleGate(r.events);
     if (g > bestGate) { best = r; bestGate = g; }
@@ -223,12 +238,16 @@ const FACE_BARS = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 const MARKET_BARS = [1_200, 1_300, 1_500, 1_800, 2_100, 2_400];
 const FLOORS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
+/** The rules the runs started under, as the report's first line says them (the 0.54.0 review). */
+export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}${w.moves && w.halls && w.admission ? ' (the page\'s New Game)' : ''}`; };
+
 export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly number[]): string {
   const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);
   const x = barsOf(TV_BIDS, pageWorld());
   const lines = [
     '# sim bids: the Television Bids\' terms and bars (D197)', '',
-    `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.money)}, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic's gate at ${x.classicFloor === 1 ? '' : `${x.classicFloor} times `}a full house at week ${x.startWeek}'s price; the Classic's week priced at what the hall will bear.`, '',
+    `Rules: ${rulesProfile()}.`, '',
+    `Seeds ${seeds[0]}–${seeds.at(-1)}; engine ${ENGINE_VERSION}; a new game's rules, the office booking every card. Shipped bars: money ${dollars(x.money)}, a face at ${x.faceRecognition} in ${x.faceTowns} towns, the new market ${x.marketHouse.toLocaleString('en-US')}, the Classic's gate at ${x.classicFloor === 1 ? '' : `${x.classicFloor} times `}a full house at week ${x.startWeek}'s price; the Classic's week priced at what the hall will bear${pageWorld().admission ? ' (Saturday\'s own price, the road\'s left as set)' : ''}. That sweep sees each price's result before it chooses, so its Classic is an upper bound on a player's.`, '',
     '## By policy', '',
     '| Policy | Runs | Net (median) | Net (mean) | Guaranteed after | Classic (mean) | Classic demand ÷ seats (median) | Classic price (median) | Gate ÷ line (median) | Classic main event aired (runs, episodes) | ≥ floor | Face (mean) | Face is prospect | Market (mean) | Audience | Counter agreed | Won |',
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',

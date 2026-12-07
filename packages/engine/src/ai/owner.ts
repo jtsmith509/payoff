@@ -1,6 +1,6 @@
 import type { Constants } from '@payoff/constants';
 import { toCents, type Cents } from '../core/money';
-import type { Division, OwnerArchetype, ShowRecord, WeekRecord } from '../model/types';
+import type { Division, OwnerArchetype, SaturdayHouse, ShowRecord, WeekRecord } from '../model/types';
 import { DIVISION_DEPTH, legalPairCount } from '../sim/card';
 import type { OwnerRosterEntry, OwnerView } from './view';
 import { defineEntry } from '../registry/types';
@@ -27,6 +27,11 @@ export interface OwnerDecisions {
    * road again).
    */
   readonly saturdayPrice?: Cents | null;
+  /**
+   * 'office' when Saturday's price is the office's own call (the AI owner's, or its proposal taken as it stood); absent,
+   * the owner chose it, and the office leaves it alone until the owner changes it (the 0.54.0 review).
+   */
+  readonly saturdayBy?: 'office';
   /** A wrestler to release this week, or null. */
   readonly release: string | null;
   /** A prospect to hire from the pool this week, or null. */
@@ -169,22 +174,43 @@ export const SATURDAY_SELLOUTS = 2;
 export const SATURDAY_THIN = 0.85;
 
 /**
- * Saturday's own price under the admission rules (D199), set in a big show's week from the last two big shows in this
- * Saturday's town: a step up after two sellouts, a step down when the last one was under 85% full, otherwise held. It
- * starts from the road's price; a result equal to the road's leaves Saturday following the road (undefined). A town
- * without two Saturdays on the books goes at the road's price: a price that sold out Harbor City's 4,000 says nothing
- * about Millbrook's (Three Saturdays' town ending fell from 52% to none when it carried over).
+ * Saturday's own price under the admission rules (D199), set in a big show's week from this Saturday's town's own
+ * record (the 0.54.0 review: the books' eight weeks forgot a town's Saturday a month back). It starts from the price
+ * that town last paid: a step up after two sellouts both at that price (two sellouts at different prices say less), a
+ * step down when the last was under 85% full, otherwise held. A town with no Saturday on record says nothing either
+ * way, so the setting is kept as it stands (the review: thin evidence doesn't erase it); the town's own record then
+ * prices its next Saturday, and the next Saturday in Harbor City starts again from Harbor City's own. A result equal
+ * to the road's leaves Saturday following the road (undefined). A price the owner chose (or the road's, chosen) is
+ * the owner's: the office leaves it as it is (the 0.54.0 review's committed price before the Classic).
  */
-export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'history' | 'ticketPrice' | 'saturdayPrice' | 'saturdayTown'>, road: Cents, c: Constants): Cents | undefined {
-  if (!view.calendar.isBigShowWeek) return view.saturdayPrice;
-  const big = view.history.flatMap((wk) => wk.shows).filter((s) => s.kind !== 'loop' && (view.saturdayTown === undefined || s.townId === view.saturdayTown)).slice(-SATURDAY_SELLOUTS);
-  if (big.length < SATURDAY_SELLOUTS) return undefined;
-  const now = view.saturdayPrice ?? road;
+export function nextSaturdayPrice(view: Pick<OwnerView, 'calendar' | 'saturdayPrice' | 'saturdayHouses' | 'saturdayBy'>, road: Cents, c: Constants): Cents | undefined {
+  if (!view.calendar.isBigShowWeek || !officeSaturday(view)) return view.saturdayPrice;
+  const houses = (view.saturdayHouses ?? []).slice(-SATURDAY_SELLOUTS);
+  if (!houses.length) return view.saturdayPrice;
+  const now = houses.at(-1)!.price;
   const step = toCents(c.PRICE_STEP), floor = toCents(c.PRICE_FLOOR);
-  const full = (s: ShowRecord) => s.capacity > 0 ? s.attendance / s.capacity : 0;
-  const next = big.every((s) => full(s) >= 1) ? now + step : full(big.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
-  return next === road && view.saturdayPrice === undefined ? undefined : cents(next);
+  const full = (s: SaturdayHouse) => (s.capacity > 0 ? s.attendance / s.capacity : 0);
+  const next = houses.length === SATURDAY_SELLOUTS && houses.every((s) => full(s) >= 1 && s.price === now) ? now + step
+    : full(houses.at(-1)!) < SATURDAY_THIN ? Math.max(floor, now - step) : now;
+  return next === road ? undefined : cents(next);
 }
+
+/** Whether Saturday's price is the office's to set: never set, or last set by the office (an older world's price is the owner's). */
+export const officeSaturday = (v: Pick<OwnerView, 'saturdayPrice' | 'saturdayBy'>): boolean => v.saturdayBy === 'office' || (v.saturdayBy === undefined && v.saturdayPrice === undefined);
+
+/**
+ * The office's Saturday record after a week (the 0.54.0 review): each of the week's big shows appended to its town's,
+ * keeping the last two. `seed` rebuilds an older world's record from the books it still has.
+ */
+export function nextSaturdayHouses(houses: Readonly<Record<string, readonly SaturdayHouse[]>>, shows: readonly ShowRecord[]): Readonly<Record<string, readonly SaturdayHouse[]>> {
+  const out: Record<string, readonly SaturdayHouse[]> = { ...houses };
+  for (const s of shows) {
+    if (s.kind === 'loop') continue;
+    out[s.townId] = Object.freeze([...(out[s.townId] ?? []), Object.freeze({ week: s.week, price: s.price, attendance: s.attendance, capacity: s.capacity })].slice(-SATURDAY_SELLOUTS));
+  }
+  return Object.freeze(Object.fromEntries(Object.keys(out).sort().map((k) => [k, out[k]!])));
+}
+export const seedSaturdayHouses = (history: readonly WeekRecord[]): Readonly<Record<string, readonly SaturdayHouse[]>> => nextSaturdayHouses({}, history.flatMap((wk) => wk.shows));
 
 /**
  * Value per cost of each roster wrestler [override O57]: his estimated incremental draw, the trailing weekly
@@ -267,7 +293,7 @@ export function ownerPolicy(view: OwnerView, c: Constants): OwnerDecisions {
   // Under the admission rules (D199) the road is priced town by town, and Saturday on its own houses.
   const ticketPrice = view.admission ? nextRoadPrice(view.ticketPrice, view.calendar, view.history, c) : nextPrice(view.ticketPrice, view.calendar, view.history, c);
   const sat = view.admission ? nextSaturdayPrice(view, ticketPrice, c) : undefined;
-  const saturday = view.admission && sat !== view.saturdayPrice ? { saturdayPrice: sat ?? null } : {};
+  const saturday = view.admission && sat !== view.saturdayPrice ? { saturdayPrice: sat ?? null, saturdayBy: 'office' as const } : {};
   const recent = view.history.slice(-4);
   if (recent.length < 4) return { ticketPrice, ...saturday, release: null, hire: null };
   const buffer = bufferWeeks(view.archetype, c) * mean(recent.map(recurringOutflow));

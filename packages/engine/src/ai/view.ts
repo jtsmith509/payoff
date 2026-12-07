@@ -4,7 +4,7 @@ import { calendarOf } from '../sim/calendar';
 import type { Constants } from '@payoff/constants';
 import { turnShare } from '../rel/turn';
 import { clamp } from '../core/numeric';
-import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type RosterStyle, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState } from '../model/types';
+import { divisionOf, type Alignment, type BookerGrades, type Division, type FeatureStyle, type Meeting, type RosterStyle, type OwnerArchetype, type OwnerGrades, type Relationship, type WeekRecord, type WrestlerState, type SaturdayHouse } from '../model/types';
 import type { Cents } from '../core/money';
 import type { AddedSaturday, CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
@@ -191,8 +191,12 @@ export interface OwnerView {
   readonly admission?: { readonly version: 1 };
   /** Saturday's own price (D199), when one is set; absent, Saturday charges `ticketPrice`. */
   readonly saturdayPrice?: Cents;
+  /** Who set Saturday's price (the 0.54.0 review): the office reprices only its own. */
+  readonly saturdayBy?: 'office' | 'owner';
   /** This week's Saturday town (D199), under the admission rules in a big show's week. */
   readonly saturdayTown?: string;
+  /** That town's last two Saturdays, oldest first, from the office's record (the 0.54.0 review). */
+  readonly saturdayHouses?: readonly SaturdayHouse[];
 }
 
 const GRADES = ['physicality', 'storytelling', 'persona', 'face', 'heel'] as const;

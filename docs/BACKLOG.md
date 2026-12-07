@@ -440,6 +440,10 @@ A playtest of Wrestling on Channel 6 (0.45.0): put the answers beside the decisi
 - **Easy's second benchmark:** can a player following the page's pricing and booking advice see trouble early and recover on the seeds the office folds? That tests Easy's goal; the delegated fold rate measures only the AI's policy. *(I290: in the Television Bids, following the Office's money figures alone wins 40%; the counters win 68%. The advice would need to speak to the air and the counter.)*
 - *Already listed:* settled-rematch lines (59), the keyboard pass (61), the outside offer and the house split (51).
 
+## 68. After the 0.54.0 review (raised 2026-12-07, I292)
+- **Retune Channel 6 and Three Saturdays on 0.55.0:** the AI office's Saturday price from each town's own record lifts Channel 6's booker from 43% to 63% at the $9,000 gross (builds 48% → 58%), and Three Saturdays' best Millbrook route from 48% to 80% at 2,000. Sweep each bar back to its I289 win rate, or keep the easier goals and say so.
+- **Easy's second benchmark** (from 67): carried here, to be designed with the user before it is built.
+
 ## 66. The Television Bids (raised 2026-12-06, D197)
 - **After Channel 6:** a territory that has proved it can produce a local telecast gets two competing offers: accept either, counter on one term, or stay local. A DuMont-style challenger (a dependable early Saturday evening hour, more guaranteed dates, fewer stations) against an NBC-style network (a late half-hour, fewer dates, more markets). The offers are fictional.
 - **Track which stations carry the show and when it airs.** A reliable hour makes a wrestler known in neighbouring towns; a late half-hour reaches farther and gives a reason to try a paid show in a new market. Either deal can cost the home gate if it gives away the rematch.

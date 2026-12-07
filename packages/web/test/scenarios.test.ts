@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { constantsHash, loadPinnedConstants } from '@payoff/constants';
-import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, rent, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
+import { CHANNEL_SIX, DEFAULT_HOOKS, ENGINE_VERSION, RULESET_VERSION, createDraftWorld, hallFee, rent, seedSaturdayHouses, tick, draftFingerprint, officeDraft, generateDraftPool, stepWeek, takeProposal, worldHash, type TickResult, type WeekAnswers, type World } from '@payoff/engine';
 import { BIDS, CHANNEL6, VACANT, SATURDAYS, FIRST, ROAD, SANDBOX, coverLine, savedDraftProblem, draftOpeningPay, womenWarning, runIdentity, nextTentpole, scenarioDef, scenarioIds, yearEnd, yearOf } from '../src/scenarios';
 import { checkSave, COMPATIBLE_ENGINES, hallRateOf, rulesProblem, saveInfo, saveText, settledTuneOf, type Save } from '../src/save';
 import { weekReport, type WeekReport } from '../src/report';
@@ -295,6 +295,57 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
       const gate = r.ledger.find((x) => x.account === 'gate' && x.day === e.day)!.amount;
       expect(e.amount).toBe(-rent(gate, C));
     }
+  });
+  it('continues a genuine 0.53.0 Television Bids save with Port Adair booked, on one price, to Port Adair (the 0.54.0 review)', () => {
+    // Recorded from the 0.53.0 page: the network taken in week 40 with Port Adair's Saturday in week 50, week 41 played.
+    const raw = JSON.parse(readFileSync(new URL('./fixtures/tv-bids-0.53.0.json', import.meta.url), 'utf8')) as Record<string, unknown> & { world: World & Record<string, unknown> };
+    expect(raw.engine).toBe('0.53.0');
+    expect(raw.world.bids?.market).toEqual({ week: 50 });
+    expect(raw.world.halls).toBeDefined();
+    expect(raw.world.admission).toBeUndefined();
+    const today = { engine: ENGINE_VERSION, compatible: [...COMPATIBLE_ENGINES], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+    const s = checkSave(raw, today);
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.world.week).toBe(41);
+    // To Port Adair's week on today's engine: one price a week on every night, Port Adair's Saturday included, and the
+    // hall's rent by its seats.
+    let w = s.world;
+    for (let k = 0; k < 9; k++) {
+      const r = tick(w, { constants: C, hooks: DEFAULT_HOOKS });
+      w = r.world;
+      const shows = w.history.at(-1)!.shows;
+      expect(new Set(shows.map((x) => x.price)).size).toBe(1);
+      for (const x of shows) expect(x.rent).toBe(rent(x.gate, C, hallFee(w.halls, x.capacity)));
+    }
+    expect(w.week).toBe(50);
+    expect(w.admission).toBeUndefined();
+    expect(w.promotion!.saturdayPrice).toBeUndefined();
+    expect(w.history.at(-1)!.shows.some((x) => x.kind !== 'loop' && x.townId === 'T-M')).toBe(true);
+  });
+  it('continues a genuine 0.54.0 Television Bids save with Saturday\'s own price committed before the Classic (the 0.54.0 review)', () => {
+    // Recorded from the 0.54.0 page: the network with Port Adair in week 44 at its own $1.75 (the road $2.00), Harbor City's
+    // week-47 Saturday back at the road's, and $2.50 set for the Classic in week 50 (the road $2.25). Check 138 plays it.
+    const raw = JSON.parse(readFileSync(new URL('./fixtures/tv-bids-0.54.0-classic.json', import.meta.url), 'utf8')) as Record<string, unknown> & { world: World & Record<string, unknown> };
+    expect(raw.engine).toBe('0.54.0');
+    expect(raw.world.admission).toEqual({ version: 1 });
+    expect(raw.world.promotion).toMatchObject({ ticketPrice: 225, saturdayPrice: 250 });
+    // 0.54.0 kept no per-town record; today's is rebuilt from its books.
+    expect(raw.world.promotion!.saturdayHouses).toBeUndefined();
+    const today = { engine: ENGINE_VERSION, compatible: [...COMPATIBLE_ENGINES], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+    const s = checkSave(raw, today);
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.world.week).toBe(50);
+    expect(s.world.promotion).toMatchObject({ ticketPrice: 225, saturdayPrice: 250 });
+    const byWeek = (wk: number) => s.world.history.find((x) => x.week === wk)!.shows;
+    const big = (wk: number) => byWeek(wk).find((x) => x.kind !== 'loop')!;
+    const loops = (wk: number) => new Set(byWeek(wk).filter((x) => x.kind === 'loop').map((x) => x.price));
+    expect(big(44)).toMatchObject({ townId: 'T-M', price: 175 });
+    expect(loops(44)).toEqual(new Set([200]));
+    expect(big(47)).toMatchObject({ townId: 'T-A', price: 200 });
+    expect(loops(47)).toEqual(new Set([200]));
+    const houses = seedSaturdayHouses(s.world.history);
+    expect(houses['T-M']!.map((x) => x.price)).toEqual([175]);
+    expect(houses['T-A']!.at(-1)).toMatchObject({ week: 47, price: 200 });
   });
   it('packs an archived week for storage and unpacks it exactly; a save round-trips through its text', () => {
     const a = archiveWeek({ ...rep(51, { plans: [{ text: 'p', met: true, why: 'w' }] }), nights: [...rep(51).nights, { day: 'Tue', town: 'T', kind: 'loop', attendance: 1, capacity: 2, gate: 3, matches: [{ slot: 'main', a: 'A', b: 'Z', winner: null, finish: 'no_contest', minutes: 9, blowoff: false, critic: null, official: null, broken: true }] }] });

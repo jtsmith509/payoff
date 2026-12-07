@@ -35,7 +35,47 @@ Kept from step 1: the slots' teaching (the hour 1, the late half-hour 0.6, the e
 
 **Following the page's money figures (backlog 67):** a `forecast` policy takes, in the letters' week, the offer with the most deal money as the Office states it: a week's net (fee less production) for each week through the Classic, plus the guaranteed weeks after it at that net, Channel 6's own deal against both. The terms are the same on every seed, so it takes the network's half-hour on all 40, books the new market's Saturday (the letter says the half-hour reaches it), and leaves the broadcasts to the booker: it plays exactly as `late-market` and wins **40%**, against 68% for either counter. The Office's money line is a true forecast of the deal's money, but the deal's money is not what decides the endings: what the player shows on the air and the counter do. That is what Easy's advice would need to say, and it is a question for Easy's second benchmark (backlog 67).
 
-## The run
+## Under the page's New Game rules (engine 0.55.0, the 0.54.0 review)
+
+The run below this section used the move rules alone, and its Classic sweep moved the road's price. Under the admission rules (D199) the Classic charges Saturday's own price, so that sweep priced a night the Classic doesn't charge and moved every loop night's gate with it. `sim bids` now starts as the page's New Game does, with the move, hall and admission rules (each can be switched off with `--moves off`, `--halls off` or `--admission off`), and prints that profile as its report's first line. Its Classic sweep moves Saturday's own price and leaves the road's as the office set it (a test checks the loop nights' prices are unchanged).
+
+The sweep runs the Classic's week at each price and keeps the best gate, so it sees each result before it chooses. Its Classic figures are an upper bound on a player's, who chooses from the forecast.
+
+`pnpm sim bids --seeds 1-40`. Rules: moves on, halls on, admission on. The bars are the admission rules' own (`barsOf`): money $28,000, a face at 0.45 in three towns, the new market's Saturday at 1,300, and the Classic's gate at a full house at week 40's price.
+
+### By policy
+
+| Policy | Runs | Net (median) | Net (mean) | Guaranteed after | Classic (mean) | Classic demand ÷ seats (median) | Classic price (median) | Gate ÷ line (median) | Classic main event aired (runs, episodes) | ≥ floor | Face (mean) | Face is prospect | Market (mean) | Audience | Counter agreed | Won |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| local | 40 | $21,231 | $23,408 | $300 | 96.0% | 0.99 | $2.50 | 1.36 | 90%, 1.9 (1.5 settled) | 88% | 0.000 | 0% | 0 | 21.13 | – | 38% |
+| hour | 40 | $24,771 | $27,478 | $5,250 | 94.0% | 0.94 | $2.50 | 1.25 | 95%, 2.5 (2.1 settled) | 85% | 0.402 | 0% | 0 | 24.27 | – | 50% |
+| hour-prospect | 40 | $24,592 | $26,396 | $5,250 | 94.0% | 0.95 | $2.25 | 1.22 | 90%, 2.9 (2.3 settled) | 85% | 0.484 | 90% | 0 | 23.31 | – | 70% |
+| hour-giveaway | 40 | $25,415 | $27,842 | $5,250 | 90.8% | 0.93 | $2.25 | 1.13 | 100%, 8.6 (5.6 settled) | 60% | 0.544 | 0% | 0 | 26.64 | – | 60% |
+| hour-station | 40 | $25,104 | $26,915 | $5,600 | 94.2% | 0.95 | $2.25 | 1.25 | 90%, 2.6 (2.0 settled) | 85% | 0.574 | 90% | 0 | 23.38 | 53% (record 22.40) | 70% |
+| late | 40 | $27,788 | $29,982 | $1,600 | 96.1% | 0.98 | $2.50 | 1.35 | 83%, 1.7 (1.4 settled) | 90% | 0.106 | 0% | 0 | 19.51 | – | 48% |
+| late-market | 40 | $27,187 | $29,254 | $1,600 | 93.3% | 0.95 | $2.38 | 1.22 | 83%, 1.7 (1.4 settled) | 80% | 0.104 | 0% | 964 | 19.50 | – | 43% |
+| late-stars | 40 | $30,401 | $30,765 | $1,600 | 94.2% | 0.97 | $2.50 | 1.23 | 98%, 4.5 (3.0 settled) | 85% | 0.158 | 3% | 1256 | 21.17 | – | 73% |
+| late-slot | 40 | $30,789 | $31,453 | $2,400 | 94.5% | 0.96 | $2.50 | 1.26 | 98%, 4.3 (2.9 settled) | 88% | 0.172 | 5% | 1334 | 21.32 | 53% (record 22.40) | 73% |
+| forecast | 40 | $27,187 | $29,254 | $1,600 | 93.3% | 0.95 | $2.38 | 1.22 | 83%, 1.7 (1.4 settled) | 80% | 0.104 | 0% | 964 | 19.50 | – | 43% |
+
+### Endings met at the shipped bars (each with the floor)
+
+| Policy | Money | Face | Market | Won |
+|---|---:|---:|---:|---:|
+| local | 38% | 0% | 0% | 38% |
+| hour | 40% | 15% | 0% | 50% |
+| hour-prospect | 43% | 55% | 0% | 70% |
+| hour-giveaway | 33% | 55% | 0% | 60% |
+| hour-station | 43% | 65% | 0% | 70% |
+| late | 48% | 0% | 0% | 48% |
+| late-market | 40% | 0% | 3% | 43% |
+| late-stars | 48% | 0% | 43% | 73% |
+| late-slot | 50% | 0% | 48% | 73% |
+| forecast | 40% | 0% | 3% | 43% |
+
+**What it shows.** The order holds: staying local wins least (38%), the hour building a prospect or a fourth station and the half-hour with the stars or the earlier slot win most (70–73%), and giving away the rematch (60%) still holds the floor least often (60% against 80–90%). Every policy wins 2–18 points more than in the moves-only run below, mostly on money: the hall rules' rent and Saturday's own price move the nets. Port Adair draws less at its price (a mean 1,256–1,334 for the stars and the slot, against 1,746–1,840), and its bar is 1,300 rather than 1,800, so the market ending is met about as often. No bar is retuned on this run: the spread between choices is what the bars are for, and it is unchanged. The run is a ceiling on the Classic's price, so the next calibration pass should look at a policy that prices from the forecast before moving the bars.
+
+## The run (engine 0.54.0, the move rules alone)
 
 Engine 0.54.0 (rerun with the forecast policy, backlog 67; every other policy's figures are unchanged from 0.52.0), ruleset formula-spec-0.3. 40 territories (seeds 1–40), economy 1, Road to December's territory played on the AI to week 39 with Channel 6 renewed; the letters in week 40, the deadline in week 41, the run judged after week 51 (the Classic). The shipped bars: money $28,000 (the run's net and the guaranteed weeks after it); a face at 0.45 in three towns besides Harbor City; the new market's Saturday at 1,800; and the Classic grossing a full house at week 40's price, which every ending needs.
 
