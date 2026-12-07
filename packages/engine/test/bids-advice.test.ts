@@ -26,7 +26,7 @@ function figures(week: number, bids: BidsState, rec: Television['recognition'] =
   return { week, bids, ...(tv ? { tv } : {}), away: AWAY, market: { id: 'T-M', capacity: 3_000 }, roster: ROSTER, bars: BARS, net: 0, saturdayPrice: 150, pricing: C, freeWeeks, guard: [], ...over };
 }
 const letters = () => openBids(['T-A', ...AWAY], 'T-M', 40, 41, 51);
-const answered = (b: BidsState, counter: 'agreed' | 'refused' | null, offer: 'challenger' | 'network' | null, at = 41): BidsState => ({
+const answered = (b: BidsState, counter: 'agreed' | 'refused' | null, offer: 'challenger' | 'network' | 'local' | null, at = 41): BidsState => ({
   ...b,
   ...(counter ? { counter: { offer: offer === 'network' ? 'network' : 'challenger', term: offer === 'network' ? 'slot' : 'station', week: 40, bar: 22.5, score: counter === 'agreed' ? 23 : 20, agreed: counter === 'agreed' } } : {}),
   ...(offer ? { chosen: { offer, week: at, answered: true } } : {}),
@@ -78,6 +78,26 @@ describe('the recommendation', () => {
     expect(a).toMatchObject({ recommended: 'market', why: { kind: 'kept', plan: 'market' } });
     expect(a.plans.face.open).toBe(false);
     expect(a.plans.face.decision).toBeNull();
+  });
+
+  it('with no plan chosen after the answer, recommends a plan the deal taken leaves open (the 0.57.0 review)', () => {
+    // The hour taken by hand, its reach short of the face's need: the market plan is closed on it, so not "reach".
+    const a = bidsAdvice(figures(44, answered(letters(), null, 'challenger')));
+    expect(a.plans.market.open).toBe(false);
+    expect(a).toMatchObject({ recommended: 'money', why: { kind: 'deal', plan: 'money' } });
+  });
+
+  it('a plan chosen for one deal with the other taken by hand points to the deal taken, never "kept"', () => {
+    const a = bidsAdvice(figures(44, answered(letters(), null, 'network')), { following: 'face', face: 'W6' });
+    expect(a.plans.face.open).toBe(false);
+    expect(a.why.kind).toBe('deal');
+    expect(a.plans[a.recommended].open).toBe(true);
+  });
+
+  it('staying local leaves no ending open: "none" with no plan chosen, "lost" with one', () => {
+    const local = figures(44, answered(letters(), null, 'local'));
+    expect(bidsAdvice(local).why).toEqual({ kind: 'none' });
+    expect(bidsAdvice(local, { following: 'market' })).toMatchObject({ recommended: 'market', why: { kind: 'lost', plan: 'market' } });
   });
 });
 

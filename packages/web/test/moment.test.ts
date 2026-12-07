@@ -81,6 +81,14 @@ describe('which nights raise a belt', () => {
     const { ids: _ids, ...noIds } = bout();
     expect(winnerIdOf(noIds)).toBeNull();
   });
+  it('the winner by ID as the result recorded it, even when two are billed the same (the 0.57.0 review)', () => {
+    expect(winnerIdOf(bout({ b: 'Ace', winnerId: 'b' }))).toBe('b');
+    expect(winnerIdOf(bout({ winnerId: 'b' }))).toBe('b');
+    expect(winnerIdOf(bout({ winner: null, winnerId: 'a' }))).toBeNull();
+    // a main event between two billed the same now gets its shot
+    const m = ringMoment(week([night([bout({ b: 'Ace', winnerId: 'b' })])]))!;
+    expect([m.winner, m.loser]).toEqual(['b', 'a']);
+  });
 });
 
 describe('which finish the shot shows', () => {

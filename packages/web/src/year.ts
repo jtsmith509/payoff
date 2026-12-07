@@ -208,7 +208,8 @@ export interface PackedWeek {
   ids?: string[];
   /**
    * [day, town, kind, attendance, capacity, gate, bouts, town ID?, money?]; each bout [slot, a, b, winner (a name's index or
-   * -1), finish, minutes, blowoff, flags (1 broken, 2 an upset: D182, so a week packed before it reads 0 or 1), critic,
+   * -1), finish, minutes, blowoff, flags (1 broken, 2 an upset: D182, so a week packed before it reads 0 or 1; 4 or 8 the
+   * winner's ID is a's or b's: the 0.57.0 review, read from the names in a week packed before it), critic,
    * official, a's ID and b's ID (indexes into `ids`)?]. Money (the 0.53.0 review) is [concessions, payoffs, rent, travel,
    * production, fee, net], kept only beside a town ID.
    */
@@ -222,7 +223,8 @@ export function packWeek(r: WeekReport): PackedWeek {
   const iy = (n: string) => { let k = idAt.get(n); if (k === undefined) { k = ids.length; ids.push(n); idAt.set(n, k); } return k; };
   const nights = r.nights.map((n): PackedWeek['nights'][number] => {
     const bouts = n.matches.map((m): PackedBout => {
-      const b: PackedBout = [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, (m.broken ? 1 : 0) | (m.upset ? 2 : 0), m.critic, m.official];
+      const won = m.winnerId !== undefined && m.ids ? (m.winnerId === m.ids[0] ? 4 : m.winnerId === m.ids[1] ? 8 : 0) : 0;
+      const b: PackedBout = [m.slot, ix(m.a), ix(m.b), m.winner === null ? -1 : ix(m.winner), m.finish, m.minutes, m.blowoff ? 1 : 0, (m.broken ? 1 : 0) | (m.upset ? 2 : 0) | won, m.critic, m.official];
       if (m.ids) b.push(iy(m.ids[0]), iy(m.ids[1]));
       return b;
     });
@@ -250,7 +252,7 @@ export function unpackWeek(p: PackedWeek): ArchivedWeek {
       matches: bouts.map(([slot, a, b, w, finish, minutes, blowoff, broken, critic, official, ia, ib]) => ({
         slot, a: nm(a), b: nm(b), winner: w < 0 ? null : nm(w), finish, minutes, blowoff: blowoff === 1, broken: (broken & 1) === 1, critic, official,
         ...((broken & 2) !== 0 ? { upset: true as const } : {}),
-        ...(ia !== undefined && ib !== undefined ? { ids: [id(ia), id(ib)] as [string, string] } : {}),
+        ...(ia !== undefined && ib !== undefined ? { ids: [id(ia), id(ib)] as [string, string], ...((broken & 4) !== 0 ? { winnerId: id(ia) } : (broken & 8) !== 0 ? { winnerId: id(ib) } : {}) } : {}),
       })),
     })),
   };

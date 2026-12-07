@@ -116,14 +116,19 @@ export interface BidsPlanAdvice {
 }
 
 /**
- * Why the advice recommends its plan: 'reach' before the answer (the hour's strong towns against the face's need, and
- * whether that counts the fourth station: asked for, or agreed); 'kept' the plan followed; 'switch' the plan followed
- * can't make its ending, and another on the same deal still can.
+ * Why the advice recommends its plan: 'reach' the hour's strong towns against the face's need (and whether that counts
+ * the fourth station: asked for, or agreed), before the answer or with no plan chosen; 'kept' the plan the owner chose,
+ * still open; 'switch' the plan chosen can't make its ending, and another on the same deal still can; 'lost' the plan
+ * chosen can't, and no plan can (the 0.57.0 review: never "kept" then); 'deal' no plan chosen, or one chosen for another
+ * deal than the one taken: the plan the deal taken leaves open; 'none' no plan's ending is open on the deal taken.
  */
 export type BidsWhy =
   | { readonly kind: 'reach'; readonly strong: number; readonly need: number; readonly countered: boolean }
   | { readonly kind: 'kept'; readonly plan: BidsPlanId }
-  | { readonly kind: 'switch'; readonly from: BidsPlanId; readonly to: BidsPlanId };
+  | { readonly kind: 'switch'; readonly from: BidsPlanId; readonly to: BidsPlanId }
+  | { readonly kind: 'lost'; readonly plan: BidsPlanId }
+  | { readonly kind: 'deal'; readonly plan: BidsPlanId }
+  | { readonly kind: 'none' };
 
 export interface BidsAdvice {
   readonly plans: Readonly<Record<BidsPlanId, BidsPlanAdvice>>;
@@ -274,8 +279,9 @@ function counterOf(plan: BidsPlanId, b: BidsState): BidsPlanAdvice['counter'] {
  *
  * Before the answer the advice recommends the face plan when the hour, as it would stand, reaches `faceTowns` towns
  * besides home strongly: in the letters' week, with the fourth station the face plan counters for; after the counter's
- * answer, on the terms it left. Otherwise the new market. After the answer it keeps to the plan followed until that
- * plan's checkpoint is lost, then moves to a plan on the same deal that can still make its ending.
+ * answer, on the terms it left. Otherwise the new market. After the answer it keeps to the plan chosen until that
+ * plan's checkpoint is lost, then moves to a plan on the same deal that can still make its ending; with no plan chosen,
+ * it recommends one the deal taken leaves open.
  */
 export function bidsAdvice(f: BidsFigures, opts: { face?: string; following?: BidsPlanId } = {}): BidsAdvice {
   const b = f.bids, out = {} as Record<BidsPlanId, BidsPlanAdvice>;
@@ -295,6 +301,10 @@ export function bidsAdvice(f: BidsFigures, opts: { face?: string; following?: Bi
     if (!out[following].open) {
       const to = BIDS_PLANS.find((p) => p !== following && out[p].open && out[p].offer === out[following].offer);
       if (to) return { plans: out, recommended: to, why: { kind: 'switch', from: following, to } };
+      // A plan chosen for one deal, with another taken by hand (the 0.57.0 review): the plans the deal taken leaves open.
+      const open = BIDS_PLANS.find((p) => out[p].open);
+      if (open) return { plans: out, recommended: open, why: { kind: 'deal', plan: open } };
+      return { plans: out, recommended: following, why: { kind: 'lost', plan: following } };
     }
     return { plans: out, recommended: following, why: { kind: 'kept', plan: following } };
   }
@@ -302,9 +312,13 @@ export function bidsAdvice(f: BidsFigures, opts: { face?: string; following?: Bi
   const hour = offerTerms(b, 'challenger'), station = hour.counters.find((c) => c.id === 'station');
   const pending = !b.counter && f.week < b.deadline && !!station;
   const strong = strongTowns(pending ? { stations: station!.terms.stations ?? hour.stations } : hour, f.away);
-  return strong >= f.bars.faceTowns
+  const reach: BidsAdvice = strong >= f.bars.faceTowns
     ? { plans: out, recommended: 'face', why: { kind: 'reach', strong, need: f.bars.faceTowns, countered: pending || b.counter?.agreed === true } }
     : { plans: out, recommended: 'market', why: { kind: 'reach', strong, need: f.bars.faceTowns, countered: false } };
+  if (t === null || out[reach.recommended].open) return reach;
+  // A deal taken with no plan chosen (the 0.57.0 review: a player who answered by hand): the plans that deal leaves open.
+  const open = BIDS_PLANS.find((p) => out[p].open);
+  return open ? { plans: out, recommended: open, why: { kind: 'deal', plan: open } } : { plans: out, recommended: reach.recommended, why: { kind: 'none' } };
 }
 
 /**

@@ -51,8 +51,12 @@ export interface RingMoment {
 
 /** A bout's two wrestlers' IDs in billing order, if the report kept them. */
 const idsOf = (m: Bout): readonly [string, string] | null => m.ids ?? null;
-/** The bout's winner by wrestler ID, from its billed names (null: no winner, or the IDs weren't kept). */
+/**
+ * The bout's winner by wrestler ID: as the result recorded it (from 0.58.0), else from its billed names in an older
+ * report (null: no winner, or the IDs weren't kept, or two billed the same).
+ */
 export function winnerIdOf(m: Bout): string | null {
+  if (m.winnerId !== undefined) return m.winner === null ? null : m.winnerId;
   const ids = idsOf(m);
   if (!ids || m.winner === null) return null;
   if (m.winner === m.a && m.winner !== m.b) return ids[0];

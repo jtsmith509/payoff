@@ -1760,7 +1760,9 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
 .form-row > .help { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; line-height: 1.4; }
 /* The price's note carries the numbers the price is set by (the target, the road's last visits, the hall's break-even
    house): it shows in full, and its row grows to fit (I287). */
-.form-row > #price-now { display: block; -webkit-line-clamp: none; overflow: visible; }
+/* Saturday's price row and the new market's (the 0.57.0 review): each figure on its own line, never clipped. */
+.form-row > #price-now, .form-row > #sat-now, .form-row > #bids-market-help, .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { display: block; -webkit-line-clamp: none; overflow: visible; }
+#sat-range summary { cursor: pointer; }
 #talent-row #talent-summary { color: var(--ink-2); }
 @media (max-width: 640px) {
   .form-row { grid-template-columns: minmax(0, 1fr); min-height: 0; }
