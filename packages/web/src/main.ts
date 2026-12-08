@@ -778,34 +778,33 @@ function saturdayHousesIn(townId: string): readonly SaturdayHouse[] {
   return (w.promotion?.saturdayHouses ?? seedSaturdayHouses(w.history))[townId] ?? [];
 }
 /**
- * Saturday's row (D199; the 0.54.0 review): which Saturday the price is for, what it should draw there, the paid house that
- * covers the hall, and the town's last Saturday. Easy gives a planning estimate, Normal a range, and Hard the known
- * figures only: the seats, a full house's gate, the rent and the last result.
+ * Saturday's row (D199; the 0.54.0 review; the text pilot, TEXT-PLAN §3): what the price should draw, at each level's
+ * precision, for the row's first line, and the date, the hall and the paid house that covers it for its second. Easy gives
+ * a central house and gate with its range a click away, Normal a range, and Hard nothing beyond the known figures: the
+ * date, the seats, the rent and the town's last Saturday. `why` says what the estimate assumes.
  */
-function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; range: string | null; cover: string | null } {
+function saturdayLines(pr: number, v: OwnerView): { line: string; expected: string | null; range: string | null; why: string | null; thisWeek: boolean } {
   const next = nextSaturday(), now = game!.world.week + 1;
-  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, range: null, cover: null };
+  if (!next) return { line: 'Every Saturday show: the monthly big show and any added Saturday.', expected: null, range: null, why: null, thisWeek: false };
   const { week, town } = next, seats = town.capacity.toLocaleString('en-US');
-  const when = week === now ? 'This Saturday' : `Next Saturday show, ${weekLabel(week)}`;
   const last = lastSaturdayIn(town.name, now);
-  const lastText = last ? ` Last Saturday there: ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))} (week ${wkNo(last.r.week)}).` : '';
+  const lastText = last ? ` · last Saturday there ${last.n.attendance.toLocaleString('en-US')} of ${last.n.capacity.toLocaleString('en-US')} at ${price(visitPrice(last.r, last.n))} (week ${wkNo(last.r.week)})` : '';
   const tentpole = calendarOf(game!.world, week).isTentpole;
   const f = blind() || tentpole ? null : saturdayForecast(saturdayHousesIn(town.id), pr, town.capacity, C, v.owner.financialMgmt);
-  const like = f ? `, if the card draws like its Saturday in week ${wkNo(f.last.week)}` : '';
+  const like = f ? `If the card draws like its Saturday in week ${wkNo(f.last.week)}` : null;
   const expected = blind() ? null
     : tentpole ? `No estimate: the office's Saturdays are monthly shows, and ${classicShort()} draws above them.`
     : !f ? `No estimate: the office has no Saturday in ${town.name} on its books.`
-    : level() === 'easy' ? `Expected at ${price(pr)}: about ${f.mid.toLocaleString('en-US')} paid, about ${dollars(f.mid * pr)} at the gate.`
-    : f.floorOnly ? `Expected at ${price(pr)}: at least ${f.low.toLocaleString('en-US')} paid, up to a full house: every Saturday there on record sold out${like}.`
-    : `Expected at ${price(pr)}: about ${countRange(f.low, f.high)} paid${like}.`;
+    : level() === 'easy' ? `~${f.mid.toLocaleString('en-US')} paid · ~${dollars(f.mid * pr)} at the gate`
+    : f.floorOnly ? `at least ${f.low.toLocaleString('en-US')} paid, up to a full house`
+    : `${countRange(f.low, f.high)} paid`;
+  const why = !f || !like ? null : f.floorOnly && level() !== 'easy' ? `Every Saturday there on record sold out. ${like}.` : `${like}.`;
   // Easy leads with the central estimate and the gate; its range sits in a detail (the 0.57.0 review).
-  const range = f && level() === 'easy' && !blind() ? `A central planning range of ${countRange(Math.round(f.mid - (f.mid - f.low) * EASY_NARROW), Math.round(f.mid + (f.high - f.mid) * EASY_NARROW))} paid${like}.` : null;
+  const range = f && level() === 'easy' && !blind() ? `A central planning range of ${countRange(Math.round(f.mid - (f.mid - f.low) * EASY_NARROW), Math.round(f.mid + (f.high - f.mid) * EASY_NARROW))} paid, ${like!.charAt(0).toLowerCase()}${like!.slice(1)}.` : null;
   const fee = hallFee(game!.world.halls, town.capacity);
   const need = fee ? coverNeed(fee.flat, fee.share, pr) : null;
-  const cover = need === null ? null : `To cover the hall at ${price(pr)}: ${need > town.capacity ? 'not even a full house' : `${need.toLocaleString('en-US')} of ${seats} paid`} (${dollars(fee!.flat * 100)}).`;
-  // The ceiling is known arithmetic: kept where no estimate stands in for it.
-  const ceiling = f ? '' : ` ${dollars(town.capacity * pr)} full at ${price(pr)}.`;
-  return { line: `${when}: ${town.name}, ${seats} seats.${ceiling}${lastText}`, expected, range, cover };
+  const cover = need === null ? '' : ` · ${need > town.capacity ? 'a full house doesn\'t cover the hall' : `covers the hall at ${need.toLocaleString('en-US')} paid`} (${dollars(fee!.flat * 100)})`;
+  return { line: `Sat. ${saturdayWords(week)} · ${town.name}, ${seats} seats${cover}${lastText}`, expected, range, why, thisWeek: week === now };
 }
 /**
  * This week's loop towns at their last visit, beside the price (the Vacant Belt playtest: Lone Pine drew 189 of 600 at
@@ -7801,7 +7800,7 @@ const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doub
  * The payroll receipt (D156, salary step 2), in a world with personal deals: the guarantees owed this week, whoever is
  * booked, and last week's pay split into guarantees and payoffs, so a renewal can be judged against the whole bill.
  */
-function payrollReceipt(v: OwnerView): HTMLElement | null {
+function payrollReceipt(v: OwnerView): { parts: string[]; going: string | null } | null {
   const dealt = v.roster.filter((r) => r.deal);
   if (!dealt.length) return null;
   const working = dealt.filter((r) => r.status === 'active');
@@ -7812,11 +7811,28 @@ function payrollReceipt(v: OwnerView): HTMLElement | null {
   const soon = dealt.filter((r) => !r.leaving && r.deal!.endsWeek <= v.calendar.week + 4).length;
   // This week's renewals are already in the guarantees (D160); the ones not renewed are paid this week and gone after it.
   const going = dealt.filter((r) => r.leaving).length;
-  return h('div', { class: 'payroll', id: 'payroll-receipt' },
-    h('p', {}, h('b', {}, 'Payroll · '), `${dollars(owed)} in guarantees this week, ${working.length} wrestler${working.length === 1 ? '' : 's'} working${working.length < dealt.length ? ` (${dealt.length - working.length} sidelined, unpaid)` : ''}.`),
-    last ? h('p', { class: 'note' }, `Last week: ${dollars(paid)} in all, ${dollars(g)} guaranteed and ${dollars(paid - g)} in payoffs.`) : null,
-    going ? h('p', { class: 'note', id: 'payroll-leaving' }, `${going} not renewed: paid this week as advertised, then off the payroll.`) : null,
-    soon ? h('p', { class: 'note' }, `${soon} deal${soon === 1 ? '' : 's'} end${soon === 1 ? 's' : ''} within four weeks.`) : null);
+  return { parts: [
+      `Payroll: ${dollars(owed)} in guarantees this week, ${working.length} wrestler${working.length === 1 ? '' : 's'} working${working.length < dealt.length ? ` (${dealt.length - working.length} sidelined, unpaid)` : ''}`,
+      last ? `Last week: ${dollars(paid)} in all, ${dollars(g)} guaranteed and ${dollars(paid - g)} in payoffs` : null,
+      soon ? `${soon} deal${soon === 1 ? '' : 's'} end${soon === 1 ? 's' : ''} within four weeks` : null].filter((x): x is string => !!x),
+    going: going ? `${going} not renewed: paid this week as advertised, then off the payroll.` : null };
+}
+/**
+ * The Office's status above its rows, as one flat line (the text pilot, TEXT-PLAN §3): the gate lately, then the payroll
+ * and last week's pay. Those not renewed keep a line of their own, since they change who works after this week.
+ */
+function officeStatus(v: OwnerView, gate4: number): HTMLElement[] {
+  const pay = payrollReceipt(v);
+  const lately = v.history.length ? `Lately about ${dollars(gate4)} a week at the gate` : null;
+  if (!lately && !pay) return [];
+  // Joined where they fit; on a phone each part keeps its own line (the separators hide), since joined they run to three.
+  const sep = () => h('span', { class: 'sep' }, ' · ');
+  const sp = (x: string, end: boolean) => h('span', { class: 'sp' }, end ? `${x}.` : x);
+  return [h('p', { class: 'note office-status' },
+      lately ? sp(lately, !pay) : null,
+      lately && pay ? sep() : null,
+      pay ? h('span', { id: 'payroll-receipt' }, pay.parts.map((x, i) => [i ? sep() : null, sp(x, i === pay.parts.length - 1)])) : null),
+    ...(pay?.going ? [h('p', { class: 'note', id: 'payroll-leaving' }, pay.going)] : [])];
 }
 
 function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
@@ -7921,8 +7937,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
       pendingEdit() ? resetButton() : null,
       h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
-    v.history.length ? h('p', { class: 'note' }, `Lately about ${dollars(gate4)} a week at the gate.`) : null,
-    payrollReceipt(v),
+    officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
       guideCoach('office'),
       // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
@@ -7957,18 +7972,26 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           h('option', { value: 'office', selected: byOffice() }, `The office's price (${price(officeSat ?? o.price)})`),
           h('option', { value: '', selected: !byOffice() && satSel() === null }, `Same as the road (${price(o.price)})`),
           satPrices.map((x) => h('option', { value: x, selected: !byOffice() && x === satSel() }, price(x)))),
-        ((sl) => h('span', { class: 'help num', id: 'sat-now' }, h('span', { id: 'sat-line' }, sl.line),
-          satNote() ? [h('br', {}), h('span', { class: 'note', id: 'sat-note' }, satNote())] : null,
-          satOffice() ? [h('br', {}), h('span', { class: 'note', id: 'sat-office' }, satOffice())] : null,
-          sl.expected ? [h('br', {}), h('span', { class: 'note', id: 'sat-expected' }, sl.expected)] : null,
-          sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'The range'), sl.range) : null,
-          // The range's details is a block: the line after it starts on its own, with no break (the 0.58.0 review's blank line).
-          sl.cover ? [sl.range ? null : h('br', {}), h('span', { class: 'note', id: 'sat-cover' }, sl.cover)] : null,
-          ((gl) => gl ? [sl.range && !sl.cover ? null : h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice(), nextSaturday()?.week))))(saturdayLines(satPrice(), v))) : null,
-      h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
-        h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
-        h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
-          h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`))),
+        // The price and what it does on one line (the text pilot, TEXT-PLAN §3): the effective price, then the consequence at
+        // the level's precision; under it the date, the hall and the paid house that covers it, then the notes and the target.
+        ((sl, gl) => [h('span', { class: 'help num', id: 'sat-now' },
+            h('span', { class: 'num', id: 'sat-eff' }, `= ${price(satPrice())}`),
+            sl.expected ? [' · ', h('span', { id: 'sat-expected', title: sl.why }, sl.expected)] : null,
+            sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'Range'), sl.range) : null),
+          h('div', { class: 'price-more' },
+            h('p', { class: 'note', id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line),
+            satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null,
+            satOffice() ? h('p', { class: 'note', id: 'sat-office' }, satOffice()) : null,
+            gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null)])(
+          saturdayLines(satPrice(), v), gateGoalLine(satPrice(), nextSaturday()?.week))) : null,
+      // Talent opens a file: a small button, with the week's roster changes beside it (TEXT-PLAN §3).
+      ((changes) => h('div', { class: 'form-row', id: 'talent-row' },
+        h('span', { class: 'label' }, h('button', { class: 'secondary tap44', id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Talent')),
+        h('span', { class: 'help', id: 'talent-summary' }, changes.length ? changes.join(' · ') : 'No roster changes',
+          h('span', { class: 'note' }, ` · ${active.length} on the roster, ${v.pool.length} free agent${v.pool.length === 1 ? '' : 's'}`))))([
+        o.hire ? `Signing ${nameOf(o.hire)}${o.hire === p.hire ? ' (the office\'s pick)' : ''}` : null,
+        o.release ? `Releasing ${nameOf(o.release)}` : null,
+        ...(o.turns ?? []).map((id) => `Turning ${nameOf(id)}`)].filter((x): x is string => !!x)),
       champRun() && !titleOf(game!.world) ? commissionSection(v, o, p, set) : null,
       tvOfficeSection(o, set),
       visitorSection(o, set),

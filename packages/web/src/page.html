@@ -2339,15 +2339,27 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 #price-row .price-control select { flex: 1 1 auto; min-width: 0; width: auto; }
 #price-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
 #price-row #price-attendance { color: var(--ink); font-weight: 600; }
-#price-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-#price-row .price-more p { margin: 0; }
+#price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#price-row .price-more p, #sat-row .price-more p { margin: 0; }
+/* Saturday's row: the effective price and what it draws on the select's line, the Range a small detail beside them. */
+#sat-row #sat-expected { color: var(--ink); font-weight: 600; }
+#sat-row #sat-range { display: inline-block; margin-left: 10px; vertical-align: top; }
+#sat-row #sat-range[open] { display: block; margin: 4px 0 0; }
+/* The Office's status in one flat line; Talent a small button in the label's column, the week's changes beside it. */
+.office-status { margin: 0; }
+#talent-row .label #open-talent { width: auto; height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; }
+@media (min-width: 641px) { #talent-row #talent-summary { grid-column: 2 / -1; } }
 #price-row .rent-warning { color: var(--warn); }
 #price-row details > p { margin: 4px 0 0; }
 #price-row table.price-halls { width: auto; border-collapse: collapse; margin-top: 4px; font-size: 13px; }
 #price-row table.price-halls th, #price-row table.price-halls td { padding: 2px 12px 2px 0; text-align: left; border-bottom: 1px solid var(--line); }
 #price-row table.price-halls .num { text-align: right; white-space: nowrap; }
 @media (max-width: 640px) {
-  #price-row .price-more { grid-column: 1 / -1; }
+  #price-row .price-more, #sat-row .price-more { grid-column: 1 / -1; }
+  #talent-row .label #open-talent { height: 44px; min-height: 44px; }
+  /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
+  .office-status .sep { display: none; }
+  .office-status .sp, .office-status #payroll-receipt { display: block; }
   #price-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
 }
 </style>

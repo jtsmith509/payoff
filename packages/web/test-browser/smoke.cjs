@@ -328,6 +328,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!(await page.$('#intro')), 'the introduction can be dismissed');
     // D128 H2: the Office keeps a one-line talent summary; signing and releasing happen on the Talent screen.
     await toWeek(page);
+    const none0 = (await page.textContent('#talent-summary')) ?? '';
     await page.click('#open-talent');
     await page.waitForSelector('#free-agents');
     const firstAgent = await page.$eval('#free-agents tbody tr:first-child button[id^="sign-"]', (b) => b.id);
@@ -338,13 +339,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.keyboard.press('Escape');
     const summary = await page.textContent('#talent-summary');
     const signed = week.match(/sign (.+?) ·/)?.[1] ?? '?';
-    check(firstAgent.startsWith('sign-') && summary.startsWith(`Sign ${signed}`) && /release nobody/.test(summary) && /scouts/.test(locked) && !(await page.$('#hire-list')),
-      `signing on the Talent screen shows in the Office's summary; other promotions are locked (${summary.trim()})`);
+    const counts0 = /^No roster changes · (\d+ on the roster, \d+ free agents?)$/.exec(none0)?.[1];
+    check(!!counts0 && firstAgent.startsWith('sign-') && summary.startsWith(`Signing ${signed}`) && !/Releasing/.test(summary) && summary.endsWith(` · ${counts0}`) && /scouts/.test(locked) && !(await page.$('#hire-list')),
+      `signing on the Talent screen shows in the Office's summary; other promotions are locked (${none0.trim()} | ${summary.trim()})`);
     await toWeek(page);
     await page.click('#' + 'open-talent');
     await page.click('#' + firstAgent);
     await page.keyboard.press('Escape');
-    check(/^Sign nobody/.test(await page.textContent('#talent-summary')), 'a second click on Signing ✓ takes it back');
+    check((await page.textContent('#talent-summary')) === none0, 'a second click on Signing ✓ takes it back');
     await page.fill('#prod', '3000');
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
@@ -1349,7 +1351,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#matchups', { timeout: 60000 });
     const to = row.label.replace('Turn ', '');
     const matchSide = await page.$$eval('#matchups tbody tr', (rs, n) => rs.map((r) => r.textContent).find((t) => t.includes(n)) ?? '', row.name);
-    check(heads.includes('Face') && heads.includes('Heel') && /^Turn (face|heel)$/.test(row.label) && week.includes(`turn ${row.name}`) && summary.includes(`turn ${row.name}`) && new RegExp(`${to} vs|vs ${to}`).test(matchSide),
+    check(heads.includes('Face') && heads.includes('Heel') && /^Turn (face|heel)$/.test(row.label) && week.includes(`turn ${row.name}`) && summary.includes(`Turning ${row.name}`) && new RegExp(`${to} vs|vs ${to}`).test(matchSide),
       `turning ${row.name} (${row.side} → ${to}) shows in the Office and on this week's matchups (${matchSide.replace(/\s+/g, ' ').slice(0, 70)})`);
     if (await page.$('#use-proposal')) await page.click('#use-proposal');
     await runCards(page);
@@ -4665,7 +4667,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /Payroll · \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
       && /changes the weekly payroll by [+−]\$/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
@@ -7019,7 +7021,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const dev = await develop('develop'), mix = await develop('mixed');
     check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`.toUpperCase())
       && ring.run && feud.run
-      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`)
+      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`Releasing ${dev.name}`) && !mix.bout && mix.office.includes(`Releasing ${mix.name}`)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
       && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
@@ -8411,7 +8413,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await toWeek(page);
       await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     };
-    const thisSaturday = () => page.evaluate(() => /^This Saturday/.test(document.querySelector('#sat-line')?.textContent ?? ''));
+    const thisSaturday = () => page.evaluate(() => document.querySelector('#sat-line')?.dataset.this === 'true');
     // The folded Office on the Cards and the Ready receipt, as the week went (the 0.54.0 review: both prices).
     let seen = { fold: '', receipt: '' };
     // To the first big show's week, playing the booker's cards.
@@ -8421,11 +8423,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const want = road + 75;
     await page.selectOption('#sat-price', String(want));
     const commit = (await page.textContent('#owner-commit-line')) ?? '';
+    const effSet = (await page.textContent('#sat-eff').catch(() => '')) ?? '';
     const lineSet = (await page.textContent('#sat-line')) ?? '';
     const noteSet = (await page.textContent('#sat-note').catch(() => '')) ?? '';
     const expectedSet = (await page.textContent('#sat-expected').catch(() => '')) ?? '';
-    const coverSet = (await page.textContent('#sat-cover').catch(() => '')) ?? '';
-    const [, satTown, satSeats] = lineSet.match(/^This Saturday: ([^,]+), ([\d,]+) seats/) ?? [];
+    const coverSet = !!(await page.$('#sat-cover'));
+    const [, satTown, satSeats, satNeed, satRentShown] = lineSet.match(/^Sat\. [A-Z][a-z]+ \d+ · ([^,]+), ([\d,]+) seats · covers the hall at ([\d,]+) paid \(\$([\d,]+)\)/) ?? [];
     const satCap = Number((satSeats ?? '0').replace(/,/g, '')), satRent = Math.round(0.27 * satCap);
     const s0Houses = await page.evaluate((name) => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; const t = w.towns.find((x) => x.name === name); return !!t && w.history.some((wk) => wk.shows.some((x) => x.kind !== 'loop' && x.townId === t.id)); }, satTown);
     seen = { fold: '', receipt: '' };
@@ -8461,17 +8464,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const money = (c) => `$${(c / 100).toFixed(2)}`;
     const big = shows.filter((x) => x.kind !== 'loop'), loop = shows.filter((x) => x.kind === 'loop');
     check(start.admission?.version === 1 && start.sat === null && label0 === 'Saturday price' && road0 === 'Road price' && follow0 === 'office' && line0.length > 0
-      && /^This Saturday: /.test(lineSet) && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
-      && /^(Expected at \$\d\.\d\d: about [\d,]+(–[\d,]+)? paid, if the card draws like its Saturday in week \d+\.|No estimate: the office has no Saturday in [A-Z][\w ]+ on its books\.)$/.test(expectedSet)
+      && !!satTown && effSet === `= ${money(want)}` && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
+      && /^(~[\d,]+ paid · ~\$[\d,]+ at the gate|[\d,]+(–[\d,]+)? paid|at least [\d,]+ paid, up to a full house|No estimate: the office has no Saturday in [A-Z][\w ]+ on its books\.)$/.test(expectedSet)
       && expectedSet.startsWith('No estimate') === !s0Houses
-      && satCap > 0 && coverSet === `To cover the hall at ${money(want)}: ${Math.ceil(satRent * 100 / want).toLocaleString('en-US')} of ${satCap.toLocaleString('en-US')} paid ($${satRent.toLocaleString('en-US')}).`
+      && satCap > 0 && !coverSet && satNeed === Math.ceil(satRent * 100 / want).toLocaleString('en-US') && satRentShown === satRent.toLocaleString('en-US')
       && satSeen.fold.includes(`Saturday admission ${money(want)} · road ${money(road)}`) && (satSeen.receipt === '' || satSeen.receipt.includes(`Saturday admission ${money(want)} · road ${money(road)}`))
       && big.length === 1 && big[0].price === want && loop.length > 0 && loop.every((x) => x.price === road)
       && s1.world.promotion.saturdayPrice === want && !!bill && bill.price === want
       && kept === String(want) && commitBack.includes(`Saturday ${money(want)} → the road's price`) && logged.includes(want)
       && after === before && rebuilt.engine !== '0.16.0' && rebuilt.world.promotion.saturdayPrice === want
       && !oldRow && oldLabel === 'Ticket price' && errors.length === 0,
-      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, commit, lineSet, noteSet, expectedSet, coverSet, satSeen, s0Houses, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
+      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, effSet, commit, lineSet, noteSet, expectedSet, coverSet, satSeen, s0Houses, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
   }
 
   // 136. A genuine 0.52.0 save (the 0.53.0 review): Television Bids on territory 2 with its first week played, recorded
@@ -8547,14 +8550,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
       sat: document.querySelector('#sat-price')?.value ?? null, road: document.querySelector('#price')?.value ?? null,
-      note: document.querySelector('#sat-note')?.textContent ?? '', line: document.querySelector('#sat-line')?.textContent ?? '',
+      note: document.querySelector('#sat-note')?.textContent ?? '', line: document.querySelector('#sat-line')?.textContent ?? '', this: document.querySelector('#sat-line')?.dataset.this ?? '',
       office: document.querySelector('#sat-office')?.textContent ?? '' }));
     const receipt = await playOfficeWeek(page);
     const s = await saved(page);
     const port = pricesOf(s, 44), hc = pricesOf(s, 47), classic = pricesOf(s, 51);
     await ctx.close();
     check(office.week === '51' && office.satRow && office.sat === '250' && office.road === '225' && office.note.startsWith('Saturday admission $2.50 · road $2.25')
-      && /^This Saturday: Harbor City/.test(office.line) && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
+      && /^Sat\. .+ · Harbor City/.test(office.line) && office.this === 'true' && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
       && (receipt === null || receipt === '' || receipt.includes('Saturday admission $2.50 · road $2.25'))
       && port.big.length === 1 && port.big[0].town === 'T-M' && port.big[0].price === 175 && port.loop.join() === '200'
       && hc.big.length === 1 && hc.big[0].price === 200 && hc.loop.join() === '200'
@@ -8604,7 +8607,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const held = [];
     while ((await weekNow()) < 17) { held.push(await page.inputValue('#sat-price')); await playOfficeWeek(page); }
     held.push(await page.inputValue('#sat-price'));
-    const line17 = (await page.textContent('#sat-line').catch(() => '')) ?? '';
+    const line17 = ((await page.textContent('#sat-line').catch(() => '')) ?? '') + ((await page.$eval('#sat-line', (e) => e.dataset.this).catch(() => '')) === 'true' ? ' [this]' : '');
     await playOfficeWeek(page);
     const s17 = await saved(page);
     steps.gap = { held, line17, w17: pricesOf(s17, 17), between: [13, 14, 15, 16].map((wk) => pricesOf(s17, wk).big.length), houses: s17.world.promotion.saturdayHouses?.['T-A'] ?? null };
@@ -8618,7 +8621,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && steps.reset.w4.big.length === 1 && steps.reset.w4.big[0].price === road0 && steps.reset.w4.loop.join() === String(road0) && steps.reset.saved === null && steps.reset.sat === ''
       && steps.follow.sat === '' && steps.w8.big.length === 1 && steps.w8.big[0].price === road1 && steps.w8.loop.join() === String(road1)
       && steps.w12.big.length === 1 && steps.w12.big[0].price === want2 && steps.w12.loop.length === 1 && steps.w12.loop[0] !== want2
-      && steps.gap.held.length === 5 && steps.gap.held.every((x) => x === String(want2)) && /^This Saturday/.test(steps.gap.line17)
+      && steps.gap.held.length === 5 && steps.gap.held.every((x) => x === String(want2)) && /^Sat\. .+ \[this\]$/.test(steps.gap.line17)
       && steps.gap.between.every((n) => n === 0) && steps.gap.w17.big.length === 1 && steps.gap.w17.big[0].price === want2 && steps.gap.w17.loop.length === 1 && steps.gap.w17.loop[0] !== want2
       && Array.isArray(steps.gap.houses) && steps.gap.houses.length <= 2 && steps.gap.houses.at(-1)?.price === want2
       && /^The office's price \(\$\d+\.\d\d\)$/.test(steps.office.opt) && steps.office.by === 'office' && steps.office.sel === 'office' && errors.length === 0,
