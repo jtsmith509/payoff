@@ -211,7 +211,9 @@ const taken = (b: BidsState): OfferId | 'local' | null => b.chosen?.offer ?? nul
  * After: the face plan's wrestler at `faceCheck.level` in his `faceTowns`-th town by `faceCheck.week`, then at the face
  * bar by the run's last loop week; the market plan's estimate at `marketCheck.house` by `marketCheck.week`, then at the
  * market's bar by the last call; the money plan's net on pace for its bar from `moneyCheck.week`. 'lost' is a checkpoint
- * that can no longer be met: the last loop week below the face's own checkpoint, the last call passed below the bar.
+ * that can no longer be met: the last loop week below the face's own checkpoint, the last call passed below the bar. At
+ * the last call itself a market short of the bar is 'behind', not lost (the 0.58.0 review): the price can still change
+ * and the date can still be booked.
  */
 function checkpointOf(plan: BidsPlanId, f: BidsFigures, face: string | null): BidsCheckpoint {
   const b = f.bids, A = BIDS_ADVICE;
@@ -233,7 +235,7 @@ function checkpointOf(plan: BidsPlanId, f: BidsFigures, face: string | null): Bi
     const lastCall = (f.freeWeeks.at(-1) ?? f.week) - 1;
     if (now >= bar) return { metric: 'market', week: lastCall, target: bar, now, state: 'ahead' };
     if (f.week <= A.marketCheck.week) return { metric: 'market', week: A.marketCheck.week, target: A.marketCheck.house, now, state: f.week === A.marketCheck.week && now < A.marketCheck.house ? 'behind' : 'on' };
-    return { metric: 'market', week: lastCall, target: bar, now, state: !f.freeWeeks.length || f.week >= lastCall ? 'lost' : now >= A.marketCheck.house ? 'on' : 'behind' };
+    return { metric: 'market', week: lastCall, target: bar, now, state: !f.freeWeeks.length ? 'lost' : f.week < lastCall && now >= A.marketCheck.house ? 'on' : 'behind' };
   }
   const now = moneyOnPace(f);
   return { metric: 'money', week: A.moneyCheck.week, target: f.bars.money, now, state: now >= f.bars.money ? 'ahead' : f.week >= A.moneyCheck.week ? 'behind' : 'on' };

@@ -101,6 +101,21 @@ describe('the checkpoint after his first date', () => {
     expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] })).plans.star.checkpoint).toMatchObject({ state: 'lost' });
   });
 
+  it('switches only to a plan still open: a missed Millbrook date leaves money, not Millbrook (the 0.58.0 review)', () => {
+    // His week 26 date was booked in Millbrook and he didn't work it; by week 27 no date can move there.
+    const missed = figures(27, { datesNet: [500_000], worked: [{ week: 25, townIndex: 0 }], saturdays: [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 26 ? MB : 0 })) }, met(1.4));
+    const a = saturdaysAdvice(missed, 'star');
+    expect(a.plans.town).toMatchObject({ open: false, checkpoint: { state: 'lost' } });
+    expect(a.plans.money.checkpoint).toMatchObject({ state: 'behind' });
+    expect(a.why).toEqual({ kind: 'switch', from: 'star', to: 'money', reason: 'closed' });
+  });
+
+  it('the manager counts a missed date as unspent, so the last date isn\'t his last (the 0.58.0 review)', () => {
+    // A qualifying first match, but he has worked one date before his last: the engine counts two left and refuses.
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000] }, met(1.8))).plans.star.checkpoint).toMatchObject({ state: 'lost' });
+    expect(saturdaysAdvice(figures(27, { datesNet: [500_000, 500_000] }, met(1.8))).plans.star.checkpoint).toMatchObject({ state: 'ahead' });
+  });
+
   it('with no plan chosen, names the star plan\'s pick rather than "kept"', () => {
     expect(saturdaysAdvice(figures(26, { datesNet: [500_000] }, met(1.8))).why).toEqual({ kind: 'pick', plan: 'star' });
   });
@@ -152,6 +167,11 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(figures(26, { datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
     const moved = figures(27, { datesNet: [1, 1], saturdays: [{ week: 25, townIndex: 0 }, { week: 26, townIndex: MB }, { week: 27, townIndex: 0 }, { week: END, townIndex: MB }] });
     expect(saturdaysAdvice(moved).plans.town).toMatchObject({ ask: null, price: null, checkpoint: { metric: 'town', state: 'on' } });
+  });
+
+  it('Millbrook still moves a visiting date when a past one booked there went by without him (the 0.58.0 review)', () => {
+    const f = figures(26, { worked: [], saturdays: [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 25 ? MB : 0 })) });
+    expect(saturdaysAdvice(f).plans.town).toMatchObject({ checkpoint: { state: 'behind' }, ask: { id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] } });
   });
 
   it('Millbrook is lost once none of his dates can move there', () => {

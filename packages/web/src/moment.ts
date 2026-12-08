@@ -49,6 +49,13 @@ export interface RingMoment {
   reaction: Reaction;
 }
 
+/**
+ * The shot's reveal key (the 0.58.0 review): its night and bout, and the outcome it shows, so a rebuild that settles the
+ * same bout another way plays its own shot rather than the still of the old one.
+ */
+export const ringRevealKey = (m: Pick<RingMoment, 'key' | 'winner' | 'bout'>): string =>
+  `ring:${m.key}:${m.winner ?? '-'}:${m.bout.finish}${m.bout.broken ? ':broken' : ''}`;
+
 /** A bout's two wrestlers' IDs in billing order, if the report kept them. */
 const idsOf = (m: Bout): readonly [string, string] | null => m.ids ?? null;
 /**
