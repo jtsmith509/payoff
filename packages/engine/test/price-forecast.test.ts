@@ -39,6 +39,8 @@ describe('the office\'s ticket-price forecast', () => {
           if (d.kind === 'owner') {
             f = priceForecast(d.view as OwnerView, d.proposal.ticketPrice, C, scheduled(w, d.view as OwnerView));
             if (f) expect(f.towns.map((t) => t.townId).sort()).toEqual([...scheduled(w, d.view as OwnerView)].sort());
+            // The towns add up to the loop line, within rounding (the text pilot's rent warning reads a town's own share).
+            if (f && f.towns.length) expect(Math.abs(f.towns.reduce((s, t) => s + t.mid, 0) - f.crowd.mid)).toBeLessThanOrEqual(f.towns.length);
             a = { ...a, owner: d.proposal };
           }
           else if (d.kind === 'cards') a = { ...a, cards: d.proposal };

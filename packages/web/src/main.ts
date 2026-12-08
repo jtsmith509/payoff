@@ -23,6 +23,7 @@ import { boutRepeat, planRepeats, repeatAdvice, type TownRepeat } from './towns'
 import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
+import { priceChange, rentWarning, roadConsequence, stepPrice, type HallRow } from './price-row';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
@@ -827,35 +828,60 @@ function hallRentText(t: Pick<Town, 'capacity'>): string {
   return `${dollars(flat * 100)}${share > 0 ? ` + ${Math.round(100 * share)}% of the gate` : ''}`;
 }
 /**
- * Each loop town's break-even house at a price under the hall rules (D198), beside the price: the paid crowd that covers
- * the hall's rent, "To cover the hall at $2.00: Harbor City 540 of 4,000 ($1,080) · Lone Pine 81 of 600 ($162)".
- * Null without the hall rules: the flat rent's share of the gate never leaves a night short.
+ * Each loop town's rent at a price under the hall rules (D198): the paid seats that cover it, null when even a full house
+ * doesn't. Empty without the hall rules: the flat rent's share of the gate never leaves a night short.
  */
-function hallsLine(cal: OwnerView['calendar'], pr: number): string | null {
+function hallRows(cal: OwnerView['calendar'], pr: number): Array<HallRow & { id: string }> {
   const halls = game!.world.halls;
-  if (!halls || pr <= 0) return null;
-  const towns = loopTowns(cal).map((id) => townById(id)).filter((t): t is Town => !!t);
-  if (!towns.length) return null;
-  return `To cover the hall at ${price(pr)}: ${towns.map((t) => {
-    const fee = hallFee(halls, t.capacity)!, need = Math.ceil((fee.flat * 100) / (pr * (1 - fee.share)));
-    return `${t.name} ${need > t.capacity ? 'not even full' : `${need.toLocaleString('en-US')} of ${t.capacity.toLocaleString('en-US')}`} (${dollars(fee.flat * 100)})`;
-  }).join(' · ')}.`;
+  if (!halls || pr <= 0) return [];
+  return loopTowns(cal).map((id) => townById(id)).filter((t): t is Town => !!t).map((t) => {
+    const fee = hallFee(halls, t.capacity)!, need = coverNeed(fee.flat, fee.share, pr);
+    return { id: t.id, town: t.name, seats: t.capacity, need: need > t.capacity ? null : need, rent: fee.flat * 100 };
+  });
 }
-function attendanceLine(v: OwnerView, chosen: number): string {
-  const f = priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
+/** Easy's narrowed band around the centre (the 0.57.0 review): the central planning range. */
+const easyBand = (x: { low: number; mid: number; high: number }) => [Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), Math.round(x.mid + (x.high - x.mid) * EASY_NARROW)] as const;
+/** The road price's forecast and last week's loop nights, for the price row (the text pilot): none on Hard. */
+function roadForecast(v: OwnerView, chosen: number) {
+  const f = blind() || !v.history.length ? null : priceForecast(v, chosen as Cents, C, loopTowns(v.calendar));
   const shows = v.history.at(-1)?.shows ?? [];
-  const last = shows.filter((x) => x.kind === 'loop'), sat = shows.find((x) => x.kind !== 'loop');
+  const loop = shows.filter((x) => x.kind === 'loop'), sat = shows.find((x) => x.kind !== 'loop');
+  const paid = loop.reduce((a, x) => a + x.attendance, 0);
+  const last = loop.length ? { paid, price: loop[0]!.price } : null;
   // Last week's loop nights, counted, with a big Saturday listed apart (Codex D133: a total that left Saturday out read as the whole week).
-  const lastText = last.length ? `last week, ${last.reduce((a2, x) => a2 + x.attendance, 0).toLocaleString('en-US')} over ${last.length} loop night${last.length === 1 ? '' : 's'} at ${price(last[0]!.price)}${sat ? `; Saturday ${sat.attendance.toLocaleString('en-US')}` : ''}` : '';
-  const lastLine = lastText ? ` (${lastText})` : '';
-  if (blind()) return `The office doesn't guess the crowd.${lastText ? ` ${Cap(lastText)}.` : ''}`;
-  if (!f) return 'The office has no books yet to estimate the crowd from.';
-  if (level() === 'easy') {
-    const n = (x: { low: number; mid: number; high: number }) => [Math.round(x.mid - (x.mid - x.low) * EASY_NARROW), Math.round(x.mid + (x.high - x.mid) * EASY_NARROW)] as const;
-    const [cl, ch] = n(f.crowd), [gl, gh] = n(f.gate);
-    return `Expected attendance: a central planning range of ${countRange(cl, ch)} on the loop (centre ${Math.round(f.crowd.mid).toLocaleString('en-US')})${v.calendar.isBigShowWeek ? ', Saturday aside' : ''}, about ${dollars(gl)}–${dollars(gh)} at the gate${lastLine}.`;
-  }
-  return `Expected attendance: about ${countRange(f.crowd.low, f.crowd.high)} on the loop${v.calendar.isBigShowWeek ? ', Saturday aside' : ''}${lastLine}.`;
+  const lastText = loop.length ? `Last week, ${paid.toLocaleString('en-US')} over ${loop.length} loop night${loop.length === 1 ? '' : 's'} at ${price(loop[0]!.price)}${sat ? `; Saturday ${sat.attendance.toLocaleString('en-US')}` : ''}.` : null;
+  return { f, last, lastText };
+}
+/** The road row's consequence at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week. */
+function roadConsequenceText(v: OwnerView, chosen: number): string {
+  const { f, last } = roadForecast(v, chosen);
+  if (!f) return roadConsequence(level(), null, last);
+  const [gl, gh] = easyBand(f.gate);
+  return roadConsequence(level(), { mid: f.crowd.mid, low: f.crowd.low, high: f.crowd.high, gateLow: gl, gateHigh: gh }, last);
+}
+/** What the consequence rests on, in the row's detail: last week's nights, and on Easy the central planning range. */
+function priceAssumptions(v: OwnerView, chosen: number): string | null {
+  const { f, lastText } = roadForecast(v, chosen);
+  const big = v.calendar.isBigShowWeek;
+  if (blind()) return [lastText, 'The office doesn\'t guess the crowd.'].filter(Boolean).join(' ');
+  if (!v.history.length) return null;
+  if (!f) return [lastText, 'The office has no books yet to estimate the crowd from.'].filter(Boolean).join(' ');
+  const [cl, ch] = easyBand(f.crowd), [gl, gh] = easyBand(f.gate);
+  const range = level() === 'easy'
+    ? `A central planning range of ${countRange(cl, ch)} on the loop (centre ${Math.round(f.crowd.mid).toLocaleString('en-US')})${big ? ', Saturday aside' : ''}, about ${dollars(gl)}–${dollars(gh)} at the gate.`
+    : `About ${countRange(f.crowd.low, f.crowd.high)} on the loop${big ? ', Saturday aside' : ''}.`;
+  return [lastText, range].filter(Boolean).join(' ');
+}
+/** The towns whose own forecast at this price may miss the rent (the text pilot): Easy says the figure, Normal the risk. */
+function rentWarnings(v: OwnerView, chosen: number): string[] {
+  const { f } = roadForecast(v, chosen);
+  if (!f) return [];
+  const rows = hallRows(v.calendar, chosen);
+  return f.towns.map((t) => {
+    const r = rows.find((x) => x.id === t.townId);
+    if (!r) return null;
+    return rentWarning(level(), r.town, r.seats, t, r.need ?? r.seats + 1);
+  }).filter((x): x is string => !!x);
 }
 const nameOf = (id: string | null | undefined) => (id ? viewNames.get(id) ?? nameIn(game!.world, id) : 'nobody');
 /** A wrestler's booking division in the game in play (D143): absent is the men's. */
@@ -7890,7 +7916,6 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   const gate4 = lastGate.reduce((a, wk) => a + wk.shows.reduce((x, s) => x + s.gate, 0), 0) / Math.max(1, lastGate.length);
   const numberField = (id: string, label: string, key: 'production' | 'promotion') => dollarField(h('input', { type: 'number', id, min: 0, step: 500, value: Math.round(o[key]) || '', placeholder: '0', 'aria-label': label,
     oninput: (e: Event) => { set({ [key]: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) } as Partial<OwnerDraft>, false); refreshBudget(); } }));
-  const whose = (mine: boolean) => (mine ? 'yours' : 'proposed');
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
@@ -7900,17 +7925,33 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
     payrollReceipt(v),
     h('div', { class: 'form sheet', id: 'office-sheet' },
       guideCoach('office'),
-      h('div', { class: 'form-row' }, h('label', { class: 'label', for: 'price' }, adm ? 'Road price' : 'Ticket price'),
-        h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
-        h('span', { class: 'help num', id: 'price-now', title: `${attendanceLine(v, o.price)} Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}` }, h('span', { id: 'price-attendance' }, v.history.length ? attendanceLine(v, o.price) : 'Opening price. We\'ll have attendance to go on next week.'),
-          // The opening week's price before any change says nothing the field doesn't (the opening note).
-          // An unchanged price isn't said twice (the 0.54.0 review: "Current $1.75 → proposed $1.75").
-          v.history.length || o.price !== v.ticketPrice ? [h('br', {}), h('span', { class: 'note', id: 'price-change' }, o.price === v.ticketPrice ? `Current ${price(v.ticketPrice)}` : `Current ${price(v.ticketPrice)} → ${whose(o.price !== p.ticketPrice)} ${price(o.price)}`)] : null,
-          adm ? [h('br', {}), h('span', { class: 'note', id: 'price-road-nights' }, 'Monday to Friday on the loop.')] : null,
-          // Saturday's target and ceiling sit beside Saturday's own price under the admission rules (D199).
-          adm ? null : ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(o.price)),
-          ((road) => road ? [h('br', {}), h('span', { class: 'note', id: 'price-road' }, road)] : null)(roadLastVisits(v.calendar)),
-          ((hl) => hl ? [h('br', {}), h('span', { class: 'note', id: 'price-halls' }, hl)] : null)(hallsLine(v.calendar, o.price)))),
+      // The road price and what it does on one line (the text pilot, TEXT-PLAN §3): the control, then the consequence;
+      // what the consequence rests on, and the rent, one click away.
+      ((gl, rows, warns, assume, road, change) => h('div', { class: 'form-row', id: 'price-row' },
+        h('span', { class: 'label' }, h('label', { for: 'price' }, adm ? 'Road price' : 'Ticket price'), adm ? h('span', { class: 'note' }, ' · Mon–Fri') : null),
+        h('span', { class: 'price-control' },
+          h('button', { class: 'secondary tap44', id: 'price-down', 'aria-label': 'Lower the road price', disabled: o.price <= prices[0]!, onclick: () => set({ price: stepPrice(prices, o.price, -1) }) }, '−'),
+          h('select', { id: 'price', onchange: (e: Event) => set({ price: Number((e.target as HTMLSelectElement).value) }) }, prices.map((x) => h('option', { value: x, selected: x === o.price }, price(x)))),
+          h('button', { class: 'secondary tap44', id: 'price-up', 'aria-label': 'Raise the road price', disabled: o.price >= prices[prices.length - 1]!, onclick: () => set({ price: stepPrice(prices, o.price, 1) }) }, '+')),
+        h('span', { class: 'help num', id: 'price-now' },
+          h('span', { id: 'price-attendance' }, roadConsequenceText(v, o.price)),
+          change ? [' ', h('span', { class: 'note', id: 'price-change' }, change)] : null),
+        warns.length || assume || road || gl || rows.length ? h('div', { class: 'price-more' },
+          warns.map((w) => h('p', { class: 'warn note rent-warning' }, w)),
+          assume || road || gl ? h('details', { class: 'note', id: 'price-assumptions', open: !!gl?.short },
+            h('summary', {}, 'Last week and the forecast\'s assumptions'),
+            assume ? h('p', {}, assume) : null,
+            gl ? h('p', {}, h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null) : null,
+            road ? h('p', { class: 'note', id: 'price-road' }, road) : null) : null,
+          rows.length ? h('details', { class: 'note', id: 'price-halls' },
+            h('summary', {}, 'Paid seats needed to cover rent'),
+            h('table', { class: 'price-halls' },
+              h('thead', {}, h('tr', {}, h('th', {}, 'Town'), h('th', { class: 'num' }, 'Seats'), h('th', { class: 'num' }, 'Paid needed'), h('th', { class: 'num' }, 'Rent'))),
+              h('tbody', {}, rows.map((r) => ((t) => h('tr', { 'data-town': r.id, ...(t ? { 'data-mid': String(Math.round(t.mid)) } : {}) },
+                h('td', {}, r.town), h('td', { class: 'num' }, r.seats.toLocaleString('en-US')),
+                h('td', { class: 'num' }, r.need === null ? 'not even full' : r.need.toLocaleString('en-US')),
+                h('td', { class: 'num' }, dollars(r.rent))))(roadForecast(v, o.price).f?.towns.find((x) => x.townId === r.id)))))) : null) : null))(
+        adm ? null : gateGoalLine(o.price), hallRows(v.calendar, o.price), rentWarnings(v, o.price), priceAssumptions(v, o.price), roadLastVisits(v.calendar), priceChange(v.ticketPrice, o.price)),
       adm ? h('div', { class: 'form-row', id: 'sat-row' }, h('label', { class: 'label', for: 'sat-price' }, 'Saturday price'),
         h('select', { id: 'sat-price', onchange: (e: Event) => { const x = (e.target as HTMLSelectElement).value; set(x === 'office' ? { sat: officeSat, satOffice: true } : { sat: x === '' ? null : Number(x), satOffice: false }); } },
           h('option', { value: 'office', selected: byOffice() }, `The office's price (${price(officeSat ?? o.price)})`),

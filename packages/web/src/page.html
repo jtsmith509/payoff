@@ -2334,6 +2334,22 @@ select, input[type="number"], input[type="search"] { box-shadow: var(--field-ins
 .steps li.current span { display: inline-block; border-bottom: 0; padding: 2px 9px; border-radius: 3px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
 /* New controls in the pilot are at least 44px on a phone. */
 @media (max-width: 640px) { .tap44 { min-height: 44px; min-width: 44px; } }
+/* The road price row (the text pilot, TEXT-PLAN §3): the control, then what it does; the rest one click away. */
+#price-row .price-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#price-row .price-control select { flex: 1 1 auto; min-width: 0; width: auto; }
+#price-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+#price-row #price-attendance { color: var(--ink); font-weight: 600; }
+#price-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#price-row .price-more p { margin: 0; }
+#price-row .rent-warning { color: var(--warn); }
+#price-row details > p { margin: 4px 0 0; }
+#price-row table.price-halls { width: auto; border-collapse: collapse; margin-top: 4px; font-size: 13px; }
+#price-row table.price-halls th, #price-row table.price-halls td { padding: 2px 12px 2px 0; text-align: left; border-bottom: 1px solid var(--line); }
+#price-row table.price-halls .num { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) {
+  #price-row .price-more { grid-column: 1 / -1; }
+  #price-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->
