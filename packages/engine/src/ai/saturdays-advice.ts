@@ -147,7 +147,7 @@ export type SaturdaysWhy =
   | { readonly kind: 'kept'; readonly plan: SaturdaysPlanId }
   | { readonly kind: 'pick'; readonly plan: SaturdaysPlanId }
   | { readonly kind: 'lost'; readonly plan: SaturdaysPlanId }
-  | { readonly kind: 'switch'; readonly from: SaturdaysPlanId; readonly to: SaturdaysPlanId; readonly reason: 'manager' | 'pace' };
+  | { readonly kind: 'switch'; readonly from: SaturdaysPlanId; readonly to: SaturdaysPlanId; readonly reason: 'manager' | 'pace' | 'closed' };
 
 export interface SaturdaysAdvice {
   readonly plans: Readonly<Record<SaturdaysPlanId, SaturdaysPlanAdvice>>;
@@ -157,6 +157,31 @@ export interface SaturdaysAdvice {
 
 /** How many of his dates have run before `f.week`. */
 const worked = (f: SaturdaysFigures) => f.datesNet.length;
+
+/**
+ * His dates as the calendar has them this week (the 0.58.0 review), the one list the town checkpoint, the town moves and
+ * the manager's forecast all read: whether he has worked a date in Millbrook, whether a date still to come (this week's
+ * included) is there, and the dates that can still move (a date moves only in a week before its own).
+ */
+function datesNow(f: SaturdaysFigures): { workedThere: boolean; comingThere: boolean; movable: number[] } {
+  const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
+  return {
+    workedThere: f.worked.some((d) => d.townIndex === f.townIndex),
+    comingThere: f.dates.some((w) => w >= f.week && there(w)),
+    movable: f.dates.filter((w) => w > f.week),
+  };
+}
+
+/**
+ * The dates the manager will count as left when the loss is asked at his last date (the 0.58.0 review): his dates
+ * unspent now (his dates less the ones he has worked), less the ones still to come before the last, as the engine
+ * counts them (`attractionDatesLeft`). A date
+ * he missed stays unspent, so he won't call the last one his last.
+ */
+function datesLeftAtLast(f: SaturdaysFigures): number {
+  const last = f.dates.at(-1)!, owed = f.visitor.attraction.dates ?? f.dates.length;
+  return owed - f.worked.filter((d) => d.week < f.week).length - f.dates.filter((w) => w >= f.week && w < last).length;
+}
 
 /**
  * The manager's answer to the loss the star plan asks for at his last date, as things stand (the 0.57.0 review: on the
@@ -171,7 +196,7 @@ function managerWill(f: SaturdaysFigures): boolean | null {
   if (f.week > last) return false;
   const first = (a.met ?? []).find((m) => m.id === f.prospect) ?? null;
   if (!first) return f.dates.some((w) => w >= f.week && w < last) ? null : false;
-  return managerAnswer({ datesLeft: 1, askedBefore: false, first }, f.manager).agreed;
+  return managerAnswer({ datesLeft: datesLeftAtLast(f), askedBefore: false, first }, f.manager).agreed;
 }
 
 /** The money plan's pace: his dates' net so far, projected over all of them, against three lines and the bar. */
@@ -205,9 +230,10 @@ function starPrice(f: SaturdaysFigures): number | null {
 /** The Millbrook plan's moves: the next date that can still move, and the Saturday after, to Millbrook. */
 function townMoves(f: SaturdaysFigures): AddedSaturday[] {
   const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
-  const movable = f.dates.filter((w) => w > f.week);
-  // His second date first (`sim saturdays`' best route), else the next one that can still move.
-  const pick = f.dates.some(there) ? null : movable.find((w) => w === f.dates[1]) ?? movable[0] ?? null;
+  const d = datesNow(f);
+  // His second date first (`sim saturdays`' best route), else the next one that can still move. A date booked there
+  // that went by without him working it there doesn't count (the 0.58.0 review): the checkpoint's own list decides.
+  const pick = d.workedThere || d.comingThere ? null : d.movable.find((w) => w === f.dates[1]) ?? d.movable[0] ?? null;
   const want = [...(pick !== null ? [pick] : []), ...(f.endWeek > f.week ? [f.endWeek] : [])];
   return want.filter((w) => !there(w) && f.saturdays.some((s) => s.week === w)).map((week) => ({ week, townIndex: f.townIndex }));
 }
@@ -243,10 +269,10 @@ function plan(f: SaturdaysFigures, id: SaturdaysPlanId, lossAgreed: boolean): Sa
   // The ending needs one of his dates there and the Saturday after there (the 0.57.0 review: on the dates as they ran).
   // A date counts once he has worked it there, or while it's still to come there; a date can move only in a week before
   // it, so the Saturday after is out of reach from its own week unless it's there already.
-  const dated = f.worked.some((d) => d.townIndex === f.townIndex) || f.dates.some((w) => w >= f.week && there(w));
+  const d = datesNow(f), dated = d.workedThere || d.comingThere;
   const finalOk = there(f.endWeek) || f.endWeek > f.week;
   // On: a date is there and the Saturday after is or can be; behind: none yet, one can still move; lost: neither.
-  const state = !finalOk ? 'lost' : dated ? 'on' : f.dates.some((w) => w > f.week) ? 'behind' : 'lost';
+  const state = !finalOk ? 'lost' : dated ? 'on' : d.movable.length ? 'behind' : 'lost';
   const ck: SaturdaysCheckpoint = { metric: 'town', state, now: null, target: f.bars.townHouse };
   return { id, price: null, ask: moves.length ? { id: v, towns: moves } : null, bout: null, checkpoint: ck, open: ck.state !== 'lost' };
 }
@@ -269,8 +295,12 @@ export function saturdaysAdvice(f: SaturdaysFigures, followed: SaturdaysPlanId |
   // decides as it would have.
   const from = followed ?? 'star';
   if (from === 'star' && !plans.star.open) {
-    const to: SaturdaysPlanId = plans.money.checkpoint!.state === 'on' || plans.money.checkpoint!.state === 'ahead' ? 'money' : 'town';
-    return { plans, recommended: to, why: { kind: 'switch', from, to, reason: to === 'money' ? 'manager' : 'pace' } };
+    // Only to a plan that can still make its ending (the 0.58.0 review): money on its pace, else Millbrook while it's
+    // open, else money while it's open at all; with none open, the star plan is lost and the rest plays for the money.
+    const onPace = plans.money.checkpoint!.state === 'on' || plans.money.checkpoint!.state === 'ahead';
+    const to: SaturdaysPlanId | null = onPace ? 'money' : plans.town.open ? 'town' : plans.money.open ? 'money' : null;
+    if (!to) return { plans, recommended: 'money', why: { kind: 'lost', plan: from } };
+    return { plans, recommended: to, why: { kind: 'switch', from, to, reason: to === 'town' ? 'pace' : onPace ? 'manager' : 'closed' } };
   }
   if (!followed) return { plans, recommended: from, why: { kind: 'pick', plan: from } };
   return { plans, recommended: from, why: plans[from].open ? { kind: 'kept', plan: from } : { kind: 'lost', plan: from } };
