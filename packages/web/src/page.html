@@ -1525,6 +1525,15 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .plans-strip ul { margin: 0; }
 .plans-strip li { line-height: 1.5; }
 .plans-strip li.clash { font-weight: 500; }
+/* Three Saturdays' booking slip at the Office (TEXT-PLAN §2): his name and date, the live action, its deadline. */
+.slip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; padding: 8px 12px; background: var(--sunken); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; font-size: 14px; }
+.slip b { margin-right: auto; }
+.slip .note { margin: 0; }
+#visitor-dates th details { display: inline-block; font-weight: 400; }
+#visitor-dates th summary { list-style: none; cursor: pointer; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+#visitor-dates th summary::-webkit-details-marker { display: none; }
+@media (max-width: 640px) { #visitor-dates th summary { width: 32px; height: 32px; } }
+#visitor-dates th details[open] { display: block; max-width: 28ch; }
 .plans-head { gap: 8px; align-items: baseline; }
 .plan-ask { display: grid; gap: 6px; }
 .plan-ask ul { margin: 0; padding-left: 1em; }

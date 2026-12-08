@@ -30,7 +30,7 @@ import { slipStory } from './belt';
 import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, satSlip, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
@@ -5634,7 +5634,8 @@ function desk(): HTMLElement {
   const atCards = s.kind === 'decision' && s.decision.kind === 'cards';
   const head = atCards
     ? h('div', { class: 'desk-head show-head' }, weekSteps(), h('div', { class: 'show-title' }, h('h2', { id: 'desk-title', tabindex: -1 }, circuitWord()), h('span', { class: 'show-dates num' }, weekSpan(w.week + 1))))
-    : h('div', { class: 'desk-head' }, weekSteps(), h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
+    // Three Saturdays' masthead gives the date at the Office, so its desk head drops the week line (TEXT-PLAN §2).
+    : h('div', { class: 'desk-head' }, weekSteps(), satRun() && officeStep() ? null : h('span', { class: 'label' }, weekLabel(w.week + 1)), h('div', { class: 'title-row' }, raw(iconSvg(glyph, 22), `desk-glyph g-${s.kind === 'decision' ? s.decision.kind : s.kind}`), h('h2', { id: 'desk-title', tabindex: -1 }, deskTitle(s))));
   let body: Child;
   deskBar = null;
   if (s.kind === 'done') body = runWeekPanel(s.result);
@@ -5651,7 +5652,7 @@ function desk(): HTMLElement {
     const k = bar.actions.findIndex((x) => x instanceof HTMLElement && x.classList.contains('primary'));
     bar.actions = k < 0 ? [...bar.actions, menu] : [...bar.actions.slice(0, k), menu, ...bar.actions.slice(k)];
   }
-  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), guideCoach(), plansStrip(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
+  return h('section', { class: 'panel desk', 'aria-labelledby': 'desk-title' }, head, atCards ? showLine() : officeFold(), guideCoach(), plansStrip(), atCards ? null : satSlipBox(), atCards ? null : officePriority(), body, s.kind === 'decision' ? (bar ? null : menu) : playAheadBox(), bar ? actionBar(bar) : null);
 }
 /** Whether the bar's Delegate… is open, kept across renders of the same step, and the step it was open on. */
 let delegateOpen = false;
@@ -6764,6 +6765,29 @@ function satGoals(): HTMLElement {
     h('p', { class: 'note' }, 'One is enough.'));
 }
 /** Three Saturdays' lines at the Office (D192): the counteroffer before his first date, his dates, the last date's ask. */
+/**
+ * Three Saturdays' booking slip at the Office (TEXT-PLAN §2): the live issue about him, its action and its deadline. While
+ * it shows, the slip is the one home for his dates and terms: the priorities leave them out.
+ */
+function satSlipNow(): { id: string; date: number; action: string; when: string } | null {
+  const sv = satVisitor();
+  if (!satRun() || !officeStep() || !sv) return null;
+  const g = game!, now = g.world.week + 1, dates = barsOf(THREE_SATURDAYS, g.world).dates;
+  const slip = satSlip({ now, dates: [dates[0]!, dates[1]!, dates[2]!], counterOpen: counterOpen(sv.a), townsMovable: movableSaturdays(g.world.saturdays, now).length > 0, lossOpen: lossOpen(sv.a, now), words: saturdayWords });
+  // The date the issue is about: his first before it, this Saturday on his dates.
+  return slip ? { id: sv.id, date: now < dates[0]! ? dates[0]! : now, ...slip } : null;
+}
+function satSlipBox(): HTMLElement | null {
+  const s = satSlipNow();
+  if (!s) return null;
+  const go = () => {
+    const el = document.getElementById('visitor');
+    el?.scrollIntoView({ block: 'start' });
+    ((document.getElementById('visitor-counter') ?? el?.querySelector('select')) as HTMLElement | null)?.focus({ preventScroll: true });
+  };
+  return h('div', { class: 'slip', id: 'sat-slip' }, ic('ticket', 16), face(s.id, 32), h('b', {}, `${nameOf(s.id)} · Sat. ${saturdayWords(s.date)}`),
+    h('button', { class: 'secondary tap44', id: 'sat-slip-go', type: 'button', onclick: go }, s.action), h('span', { class: 'note' }, s.when));
+}
 function satPriorities(): Priority[] {
   const g = game!, now = g.world.week + 1, x = barsOf(THREE_SATURDAYS, g.world), out: Priority[] = [];
   const sv = satVisitor();
@@ -6779,7 +6803,7 @@ function satPriorities(): Priority[] {
     out.push({ tier: sw || slip ? 1 : 2, kind: 'sat-plan', icon: 'ticket', ...(sw || slip ? { short: `${satPlanName(f.p.id)} · ${sw ? 'switch plans' : 'behind'}` } : {}),
       text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' '), ...(officeStep() ? { go: toOffice('See the plans') } : {}) });
   }
-  return out;
+  return satSlipNow() ? out.filter((p) => p.kind !== 'visitor') : out;
 }
 
 /**
@@ -7786,25 +7810,26 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
   if (!x) return null;
   const { id, a } = x, g = game!, now = g.world.week + 1, d = o.visitor ?? {};
   const put = (patch: Partial<VisitorDraft>) => set({ visitor: { ...d, ...patch } });
-  const hall = g.world.towns[0]!, fullGate = hall.capacity * o.price;
-  const sats = movableSaturdays(g.world.saturdays, now);
+  // His fee at the price Saturday is actually charged (the effective Saturday price, not the road's).
+  const hall = g.world.towns[0]!, satPrice = satDraftPrice(), fullGate = hall.capacity * satPrice;
+  const sats = movableSaturdays(g.world.saturdays, now), first = barsOf(THREE_SATURDAYS, g.world).dates[0]!;
   const left = attractionDatesLeft(a, now) ?? 0;
   const faced = facedHim(a, (m) => !!g.world.promotion?.roster.includes(m));
   const pick = (local: string | null, label: string) => h('label', { class: 'check-row', for: `visitor-loss-${local ?? 'none'}` },
     h('input', { type: 'radio', name: 'visitor-loss', id: `visitor-loss-${local ?? 'none'}`, checked: (d.loss ?? null) === local, onchange: () => put(local ? { loss: local } : { loss: undefined }) }), h('span', {}, label));
   return h('div', { class: 'form-sub', id: 'visitor' }, h('h3', {}, `${nameOf(id)} in person`),
-    h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? 'His manager\'s counter, taken' : 'His terms'}: ${termsText(a.deal!)}, paid from each Saturday he works. ${left} date${left === 1 ? '' : 's'} left. A full ${hall.name} house at ${price(o.price)} pays him ${dollars(feeFor(a.deal!, fullGate))}.`),
+    h('p', { class: 'note', id: 'visitor-terms' }, `${a.countered ? 'His manager\'s counter, taken' : 'His terms'}: ${termsText(a.deal!)}, paid from each Saturday he works. ${left} date${left === 1 ? '' : 's'} left. A full ${hall.name} house at ${price(satPrice)} pays him ${dollars(feeFor(a.deal!, fullGate))}.`),
     counterOpen(a) ? h('label', { class: 'check-row', for: 'visitor-counter' },
       h('input', { type: 'checkbox', id: 'visitor-counter', checked: !!d.counter, onchange: (e: Event) => put({ counter: (e.target as HTMLInputElement).checked || undefined }) }),
-      h('span', {}, `Take his manager's counter: ${termsText(a.counter!)}. A full house pays him ${dollars(feeFor(a.counter!, fullGate))}. Open until his first date.`)) : null,
+      h('span', {}, `Take the counter: ${termsText(a.counter!)} (a full house pays him ${dollars(feeFor(a.counter!, fullGate))}) · open until Sat. ${saturdayWords(first)}`)) : null,
     sats.length ? h('div', { class: 'scroll' }, h('table', { class: 'visitor-dates', id: 'visitor-dates' },
-      h('tr', {}, h('th', {}, 'Saturday'), h('th', {}, ''), h('th', {}, 'Town')),
+      h('tr', {}, h('th', {}, 'Saturday'), h('th', {}, ''), h('th', {}, 'Town ', h('details', { class: 'note', id: 'visitor-towns-help' }, h('summary', { 'aria-label': 'About the towns' }, '?'),
+        h('p', {}, `A Saturday away from ${hall.name} plays that town's hall; his date there leaves the town talking for weeks after.`)))),
       sats.map((s) => h('tr', { 'data-week': s.week },
         h('th', { scope: 'row' }, `${nightLabel(s.week, 'Sat')} · week ${wkNo(s.week)}`),
         h('td', { class: 'note' }, THREE_SATURDAYS.dates.includes(s.week) ? 'his date' : 'after he leaves'),
         h('td', {}, h('select', { id: `visitor-town-${s.week}`, 'aria-label': `Town for week ${wkNo(s.week)}'s Saturday`, onchange: (e: Event) => put({ towns: { ...d.towns, [s.week]: Number((e.target as HTMLSelectElement).value) } }) },
           g.world.towns.map((t, i) => h('option', { value: i, selected: i === (d.towns?.[s.week] ?? s.townIndex) }, `${t.name} · holds ${t.capacity.toLocaleString('en-US')}`)))))))) : null,
-    sats.length ? h('p', { class: 'help', id: 'visitor-towns-help' }, `A Saturday away from ${hall.name} plays that town's hall; his date there leaves the town talking for weeks after.`) : null,
     lossOpen(a, now) ? h('fieldset', { class: 'stack', id: 'visitor-loss' }, h('legend', { class: 'label' }, 'His last date'),
       h('p', { class: 'note', id: 'visitor-manager' }, managerTerms(a.manager!)),
       faced.length ? [pick(null, 'Don\'t ask: he wins, or it ends in a disqualification or a draw'),
