@@ -8960,6 +8960,38 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
   }
 
+  // 145. A genuine 0.57.0 save (the 0.58.0 review's P1): Three Saturdays on territory 16 on Easy, week 23 played, no plan
+  // ever chosen, recorded from the 0.57.0 page (packages/web/test/fixtures/three-saturdays-0.57.0.json). It loads as it is,
+  // not rebuilt, with or without its decision log; the recommendation 0.57.0 kept as `satAdvice` isn't read as the owner's
+  // choice, so the Office recommends rather than follows; and the next week plays on.
+  {
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'three-saturdays-0.57.0.json'), 'utf8');
+    const open057 = async (text) => {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), text);
+      await page.reload();
+      const offer = await page.evaluate(() => ({ cont: !!document.querySelector('#continue'), rebuild: /Rebuild/.test(document.querySelector('#app')?.innerText ?? '') }));
+      if (offer.cont) await continueRun(page);
+      return { ctx, page, errors, offer };
+    };
+    const { ctx, page, errors, offer } = await open057(fixture);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const at = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', priority: document.querySelector('#office-priority')?.innerText ?? '',
+      rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.innerText ?? '') }));
+    const s0 = await saved(page);
+    const played = await playOfficeWeek(page);
+    const s1 = await saved(page);
+    await ctx.close();
+    const raw = JSON.parse(fixture); delete raw.log;
+    const bare = await open057(JSON.stringify(raw));
+    const bareOk = bare.offer.cont && !bare.offer.rebuild && !!(await bare.page.waitForSelector('#confirm-owner', { timeout: 120000 }).catch(() => null)) && bare.errors.length === 0;
+    await bare.ctx.close();
+    check(offer.cont && !offer.rebuild && at.week === '24' && !at.rebuilt && s0.satAdvice === undefined && !/Following the Office's plan/.test(at.priority)
+      && played !== null && s1.world.week === 24 && bareOk && errors.length === 0,
+      `a genuine 0.57.0 Three Saturdays save loads as it is (with or without its log), its kept recommendation not read as the owner's choice, and plays on (${JSON.stringify({ offer, at, satAdvice: s0.satAdvice ?? null, week: s1.world.week, bareOk, errors })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
