@@ -328,6 +328,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!(await page.$('#intro')), 'the introduction can be dismissed');
     // D128 H2: the Office keeps a one-line talent summary; signing and releasing happen on the Talent screen.
     await toWeek(page);
+    const none0 = (await page.textContent('#talent-summary')) ?? '';
     await page.click('#open-talent');
     await page.waitForSelector('#free-agents');
     const firstAgent = await page.$eval('#free-agents tbody tr:first-child button[id^="sign-"]', (b) => b.id);
@@ -338,13 +339,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.keyboard.press('Escape');
     const summary = await page.textContent('#talent-summary');
     const signed = week.match(/sign (.+?) ·/)?.[1] ?? '?';
-    check(firstAgent.startsWith('sign-') && summary.startsWith(`Sign ${signed}`) && /release nobody/.test(summary) && /scouts/.test(locked) && !(await page.$('#hire-list')),
-      `signing on the Talent screen shows in the Office's summary; other promotions are locked (${summary.trim()})`);
+    const counts0 = /^No roster changes · (\d+ on the roster, \d+ free agents?)$/.exec(none0)?.[1];
+    check(!!counts0 && firstAgent.startsWith('sign-') && summary.startsWith(`Signing ${signed}`) && !/Releasing/.test(summary) && summary.endsWith(` · ${counts0}`) && /scouts/.test(locked) && !(await page.$('#hire-list')),
+      `signing on the Talent screen shows in the Office's summary; other promotions are locked (${none0.trim()} | ${summary.trim()})`);
     await toWeek(page);
     await page.click('#' + 'open-talent');
     await page.click('#' + firstAgent);
     await page.keyboard.press('Escape');
-    check(/^Sign nobody/.test(await page.textContent('#talent-summary')), 'a second click on Signing ✓ takes it back');
+    check((await page.textContent('#talent-summary')) === none0, 'a second click on Signing ✓ takes it back');
     await page.fill('#prod', '3000');
     await page.fill('#promo', '0');
     await page.click('#confirm-owner');
@@ -624,13 +626,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const options = await page.$$eval('#price option', (os) => os.map((o) => ({ v: o.value, t: o.textContent.split(' · ')[0], s: o.selected })));
       const pick = options.find((o) => !o.s);
       await page.selectOption('#price', pick.v);
+      // The row says the change beside the price (the text pilot): "$1.75 → $2.00".
+      const changed = (await page.textContent('#price-change').catch(() => '')) ?? '';
+      const from = options.find((o) => o.s)?.t;
       const two = !!(await page.$('#keep-delegate')) && /Use the office/.test(await page.textContent('#accept-rest'));
       await page.click('#keep-delegate');
       const receipt = await page.textContent('#receipt');
       await page.click('#run-week');
       await page.waitForSelector('#price-now');
-      const now = await page.textContent('#price-now');
-      check(two && /yours/.test(receipt) && receipt.includes(pick.t) && now.includes(`Current ${pick.t}`), `delegating keeps an edited price, the receipt marks it yours, and it is next week's price (${pick.t}; ${now})`);
+      const now = await page.$eval('#price', (e) => e.value);
+      const noChange = !(await page.$('#price-change'));
+      check(two && /yours/.test(receipt) && receipt.includes(pick.t) && changed === `${from} → ${pick.t}` && now === pick.v && noChange, `delegating keeps an edited price, the row and the receipt mark it, and it is next week's price, unchanged there (${pick.t}; ${changed}; ${now})`);
     } else check(false, 'week 41 opened on the office');
     await page.click('#play-ahead summary');
     const last = await page.$$eval('#play-target option', (os) => os.at(-1).value);
@@ -1106,11 +1112,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const opts = await page.$$eval('#price option', (os) => os.map((o) => o.textContent));
     const cheapAt = await page.textContent('#price-attendance');
+    const assume = await page.textContent('#price-assumptions');
     await page.selectOption('#price', { index: opts.length - 1 });
     const dearAt = await page.textContent('#price-attendance');
     const office = await page.textContent('.desk');
-    const nums = (t) => (t.match(/about ([\d,]+)–([\d,]+)/) ?? []).slice(1).map((x) => Number(x.replace(/,/g, '')));
-    check(opts.every((o) => /^\$\d\.\d\d$/.test(o)) && /Expected attendance: about [\d,]+–[\d,]+ on the loop \(last week, [\d,]+ over \d loop nights? at \$\d\.\d\d(; Saturday [\d,]+)?\)/.test(cheapAt)
+    const nums = (t) => (t.match(/^([\d,]+)–([\d,]+) paid$/) ?? []).slice(1).map((x) => Number(x.replace(/,/g, '')));
+    // The row says the range on Normal (the text pilot); last week's nights are in its detail.
+    check(opts.every((o) => /^\$\d\.\d\d$/.test(o)) && /^[\d,]+–[\d,]+ paid$/.test(cheapAt) && /Last week, [\d,]+ over \d loop nights? at \$\d\.\d\d/.test(assume)
       && nums(dearAt)[1] < nums(cheapAt)[1] && !/gate ≈|Take after payoffs|Gate \(est\.\)/.test(office) && errors.length === 0,
       `the price shows only the expected attendance, which falls as the price rises (${cheapAt.trim()} | ${dearAt.trim()})`);
     await ctx.close();
@@ -1198,7 +1206,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.selectOption('#play-target', { index: 1 });
     await page.click('#play-go');
     await page.waitForSelector('#recap');
-    const att = await page.textContent('#price-attendance');
+    const att = await page.textContent('#price-assumptions');
     const towns = Object.keys((await saved(page)).forecast?.value?.towns ?? {});
     check(rep.forecast?.price === chosen && rep.nights.find((n) => n.kind === 'loop').matches.length > 0 && !towns.includes('Harbor City') && towns.length === 4 && /Saturday aside/.test(att),
       `the review keeps the forecast for the price actually charged; a big-show week forecasts only the scheduled loop towns (${rep.forecast?.price} vs ${chosen}; ${towns.join(', ')})`);
@@ -1343,7 +1351,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#matchups', { timeout: 60000 });
     const to = row.label.replace('Turn ', '');
     const matchSide = await page.$$eval('#matchups tbody tr', (rs, n) => rs.map((r) => r.textContent).find((t) => t.includes(n)) ?? '', row.name);
-    check(heads.includes('Face') && heads.includes('Heel') && /^Turn (face|heel)$/.test(row.label) && week.includes(`turn ${row.name}`) && summary.includes(`turn ${row.name}`) && new RegExp(`${to} vs|vs ${to}`).test(matchSide),
+    check(heads.includes('Face') && heads.includes('Heel') && /^Turn (face|heel)$/.test(row.label) && week.includes(`turn ${row.name}`) && summary.includes(`Turning ${row.name}`) && new RegExp(`${to} vs|vs ${to}`).test(matchSide),
       `turning ${row.name} (${row.side} → ${to}) shows in the Office and on this week's matchups (${matchSide.replace(/\s+/g, ' ').slice(0, 70)})`);
     if (await page.$('#use-proposal')) await page.click('#use-proposal');
     await runCards(page);
@@ -1366,6 +1374,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const mast = await page.textContent('#mast-level');
     const price = await page.textContent('#price-attendance');
+    const assume = (await page.textContent('#price-assumptions').catch(() => '')) ?? '';
     await page.click('#confirm-owner');
     await buildLoop(page);
     await page.waitForSelector('#loop-card.builder #matchups', { timeout: 60000 });
@@ -1374,10 +1383,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#' + first.id);
     const forecast = await page.textContent('#bout-forecast');
     if (lvl === 'hard') {
-      check(/Hard/.test(mast) && /doesn't guess the crowd/.test(price) && !/\d,\d{3}–/.test(price) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
+      check(/Hard/.test(mast) && /^last week [\d,]+ at \$\d\.\d\d$/.test(price) && !/–/.test(price) && /doesn't guess the crowd/.test(assume) && !heads.some((x) => /stars/i.test(x)) && /The booker's read: /.test(forecast) && !/★|heat \d/.test(forecast) && errors.length === 0,
         `Hard: no attendance forecast, no projected stars in the matchups, and the booker's read in words (${price.trim()} | ${forecast.trim().slice(0, 80)})`);
     } else {
-      check(/Easy/.test(mast) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(price) && /at the gate/.test(price) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
+      check(/Easy/.test(mast) && /^~[\d,]+ paid · \$[\d,]+–\$[\d,]+ at the gate$/.test(price) && /central planning range of [\d,]+–[\d,]+ on the loop \(centre [\d,]+\)/.test(assume) && /^Centre \d\.\d\d★$/.test(first.centre) && !/centre/.test(first.text) && /The booker's forecast: .*\(centre/.test(forecast) && errors.length === 0,
         `Easy: a central planning range for the crowd with its centre and the gate; the matchup's centre in its cell's title (the range alone fits the column), the forecast's in words (${price.trim().slice(0, 90)})`);
     }
     await ctx.close();
@@ -2482,7 +2491,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await newRun(page, 24);
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const introFirst = await page.evaluate(() => document.activeElement?.id === 'intro');
-    const attendance = await page.textContent('#price-attendance').catch(() => '');
+    const attendance = await page.textContent('#price-assumptions').catch(() => '');
     await page.click('#intro-close');
     // The Office's one line (D159, flow pass 2) names the most urgent thing; the shortlist is on Feuds.
     const nudge = !!(await page.$('#office-priority'));
@@ -3714,6 +3723,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
     const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
     const nights = await page.$$eval('#fp-nights li', (ls) => ls.length);
+    const foot = (await page.textContent('#results-screen .ab-next')).trim();
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
@@ -3734,9 +3744,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
     check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
-      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
+      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && foot === 'Open a night for its card.' && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
       && kept === banner && /is champion.*See the results.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
-      `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
+      `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; the foot says "${foot}"; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
   {
@@ -3842,7 +3852,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
     await page.click('#continue');
     await page.waitForSelector('#results-screen', { timeout: 60000 });
-    const takeaway = /ran under a third full at \$[\d.]+\./.test(await page.textContent('#results-screen'));
+    // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
+    const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
     const links = (await page.$$('#results-screen button.link:text-is("Ticket price")')).length;
     const onward = await page.textContent('#results-continue');
     await page.click('#results-continue');
@@ -4254,12 +4265,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const office = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
       const set = (els, f) => [...new Set(els.map((e) => Math.round(f(r(e)))))];
-      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value')];
-      const help = [...document.querySelectorAll('.form-row > .help')];
+      // The road price's stepper (the text pilot) is one control: − and + around its select, the group in the column.
+      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value, .form-row > .price-control')].filter((e) => e.classList.contains('price-control') || !e.closest('.price-control'));
+      // A note beside a control: the Talent row's line spans the row from the controls' column, its button in the label's (the text pilot).
+      const help = [...document.querySelectorAll('.form-row > .help')].filter((e) => ctl.some((c) => c.closest('.form-row') === e.closest('.form-row')));
       // The December budget is a grid (D180): its dollar fields share one width, and the grid stays inside the page.
       const grid = document.getElementById('budget-grid');
       const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
-      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
+      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: [...new Set(ctl.map((e) => Math.round(r(e.classList.contains('price-control') ? e.querySelector('select') : e).height)))], lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
         rows: set([...document.querySelectorAll('.form-row')].filter((e) => !e.querySelector('#price, #sat-price')), (b) => b.height),
         priceRows: [...document.querySelectorAll('.form-row')].filter((e) => e.querySelector('#price, #sat-price')).map((e) => Math.round(r(e).height)), width: document.documentElement.scrollWidth };
     });
@@ -4658,7 +4671,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#load-auto');
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
-    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /Payroll · \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
+    check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
       && /changes the weekly payroll by [+−]\$/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
@@ -5720,8 +5733,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         out.receipt = (await page.textContent('#receipt')).replace(/\s+/g, ' ');
         await page.click('#run-week');
       }
-      await page.waitForSelector('#fp-calls, #front-page', { timeout: 60000 });
+      await page.waitForSelector('#front-page', { timeout: 60000 });
       out.calls = await page.$$eval('#fp-calls li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+      out.nights = (await page.textContent('#fp-nights')).replace(/\s+/g, ' ');
+      // The bout's record reads its call from the saved report (boutFile): the approval stays there, as the booker's.
+      out.approved = ((await saved(page)).reports.at(-1).decisions ?? []).filter((d) => d.kind === 'booker').map((d) => d.text);
       out.errors = errors.length;
       await ctx.close();
       return out;
@@ -5730,9 +5746,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!lock.ways
       && /^Keeps your 1 locked bout\. .+ fills the other 5\.$/.test((lock.line ?? '').trim()) && /Keeps your 1 locked bout\. .+ fills the other 5\./.test(lock.bar ?? '')
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
-      && /on top \(the booker's, approved\)/.test(took.receipt) && /^You approved the booker's loop main event: /.test(took.calls[0] ?? '') && !took.calls.some((t) => /^Your loop main event/.test(t))
-      && /^You approved the booker's loop main event: /.test(booker.calls[0] ?? '') && lock.errors + took.errors + booker.errors === 0,
-      `the hand-off is the routine week's default, and the paper tells booked from approved (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls }, booker: booker.calls })})`);
+      && /on top \(the booker's, approved\)/.test(took.receipt) && took.calls.length === 0 && /^You approved the booker's loop main event: /.test(took.approved[0] ?? '')
+      && booker.calls.length === 0 && /^You approved the booker's loop main event: /.test(booker.approved[0] ?? '')
+      && [took, booker].every((x) => { const m = /main event: (.+?) beat (.+?)(,| with | by | on all | in )/.exec(x.approved[0] ?? ''); return !!m && x.nights.split(`${m[1]} beat ${m[2]}`).length === 2; })
+      && lock.errors + took.errors + booker.errors === 0,
+      `the hand-off is the routine week's default; the paper's Your calls are the owner's alone, the approval kept on the bout (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls, approved: took.approved, nights: took.nights }, booker: { calls: booker.calls, approved: booker.approved, nights: booker.nights } })})`);
   }
   // 95. Results that teach (D166 polish 3, I207). At a top ticket price the loop runs thin: the takeaway says why as far as
   // the office's forecast can tell, and offers the price and the towns' visits; the review names whose stars are whose and
@@ -5783,7 +5801,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       second.gone = !(await page.$('#books-visits-all')) && second.all > second.picked && !!(await page.$('#books-summary'));
     }
     await ctx.close();
-    check(/ran under a third full at \$[\d.]+\. (The office forecast about that crowd|That's under the office's forecast|Some of that the office foresaw|Compare the town)/.test(first.take)
+    check(/^Try this week: ([^:·]+?: [\d,]+ of [\d,]+(, (under the forecast|about what the office forecast|partly foreseen by the office))?|[^:·]+? [\d,]+ of [\d,]+( · [^:·]+? [\d,]+ of [\d,]+)+(: (under the forecast|about what the office forecast|partly foreseen by the office))?)\./.test(first.take)
       && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
       && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
       && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ (drew (below|above) the office's forecast|drew as the office forecast|sold out)/.test(first.said) && /drew the lightest house|sold out/.test(first.said) && !/\d+%.*\d+%.*\d+%/.test(first.said)
@@ -6091,7 +6109,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       step: [...document.querySelectorAll('.steps li')].map((l) => l.textContent).join(' › '), advice: document.querySelector('#broadcast .advice')?.textContent ?? '',
       // The Channel 6 review: the pilot's phase, and a shortlist with what each airs, the audience it could draw and what it helps.
       phase: document.querySelector('#broadcast-phase')?.textContent ?? '',
-      options: [...document.querySelectorAll('#broadcast-options .bc-option')].map((b) => ({ title: b.querySelector('b')?.textContent ?? '', booker: !!b.querySelector('.badge'), on: b.getAttribute('aria-pressed'), out: b.querySelector('.bc-o-outlook')?.textContent ?? '', helps: b.querySelector('.bc-o-helps')?.textContent ?? '' })),
+      // One status line, the judging weeks said once, and the explainer open on the first airing (TEXT-PLAN §4).
+      renewal: (document.querySelector('#broadcast')?.innerText.match(/decided by weeks 21–26|judged weeks 21–26/g) ?? []).length, stakesOpen: document.querySelector('#broadcast-stakes')?.open ?? null,
+      options: [...document.querySelectorAll('#broadcast-options .bc-option')].map((b) => ({ id: b.id, title: b.querySelector('b')?.textContent ?? '', booker: !!b.querySelector('.badge'), on: b.getAttribute('aria-pressed'), out: b.querySelector('.bc-o-outlook')?.textContent ?? '', helps: b.querySelector('.bc-o-helps')?.textContent ?? '' })),
       folded: !document.querySelector('#broadcast-more')?.open }));
     await page.click('#broadcast-more summary');
     await page.click('#bc-bout-none');
@@ -6160,7 +6180,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       for (let k = 0; k < 12; k++) {
         if (await page.$('#run-week')) { await page.click('#run-week'); break; }
         if (await page.$('#broadcast-air')) {
-          flagDesk ??= await page.evaluate(() => ({ marks: [...document.querySelectorAll('.bc-option')].map((b) => [b.id, b.querySelector('.badge')?.textContent ?? '', b.getAttribute('aria-pressed')]), speakers: document.querySelectorAll('#broadcast-speakers input[type=radio]').length, facts: document.querySelector('#broadcast-speakers .bc-effect')?.textContent ?? '' }));
+          flagDesk ??= await page.evaluate(() => ({ marks: [...document.querySelectorAll('.bc-option')].map((b) => [b.id, b.querySelector('.badge')?.textContent ?? '', b.getAttribute('aria-pressed')]), speakers: document.querySelectorAll('#broadcast-speakers input[type=radio]').length, facts: document.querySelector('#broadcast-speakers .bc-effect')?.textContent ?? '', stakesOpen: document.querySelector('#broadcast-stakes')?.open ?? null }));
           await page.click('#broadcast-air');
         }
         // the owner's own cards, not the booker's for the rest (that keeps his broadcast pick)
@@ -6202,8 +6222,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /letter is in the Inbox/.test(stop1) && /offers a weekly pilot/.test(letter) && /pilot starts in week 14/.test(station)
       && /tapes its first episode this week/.test(stop2) && prio === 'tv'
       && desk.title === 'Channel 6\'s broadcast' && /tapes .+ for pilot episode 1/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
-      && /^Early pilot · Pilot auditionsRenewal is decided by weeks 21–26/.test(desk.phase) && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
-      && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && new Set(desk.options.map((o) => o.title)).size === 3
+      && desk.phase.startsWith('Early pilot · Pilot auditions') && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
+      && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && desk.options.every((o) => ['Settles a pairing', 'Keeps the rematch open', 'Interview only'].includes(o.title)) && new Set(desk.options.map((o) => o.id)).size === 3
       && desk.options[2].title === 'Interview only' && /^Keeps every finish off TV · \$200 net pilot cost/.test(desk.options[2].helps)
       && /Air your pick/.test(mine) && /no bout/.test(receipt) && /Channel 6/.test(receipt) && /no bout/.test(rundown) && /Audience/.test(rundown) && !/booker's pick/.test(rundown)
       && /1 episode/.test(books.money) && books.rows === 2
@@ -6211,7 +6231,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && kept && kept.before.rows.length >= 11 && JSON.stringify(kept.reloaded) === JSON.stringify(kept.before) && kept.rebuiltNote && JSON.stringify(kept.rebuilt) === JSON.stringify(kept.before)
       && /no bout/.test(kept.before.rows.at(-1)) && /talks/.test(kept.before.rows.at(-1)) && /settled it .*% in /.test(kept.rematch) && /Known from television/.test(kept.before.known) && kept.known.length > 0
       && kept.flag && kept.flag.pressed === 'true' && /^If it airs( with the booker's finish)?: .+\. After the cards it starts on the broadcast desk as your pick, beside the booker's\.$/.test(kept.flag.effect)
-      && kept.flagDesk && kept.flagDesk.marks.length >= 1 && (kept.flagDesk.marks[0][0] === 'bc-option-yours' ? kept.flagDesk.marks[0][1] === 'Your pick' && kept.flagDesk.marks[0][2] === 'true' && kept.flagDesk.marks.some((m) => m[0] === 'bc-option-booker') : kept.flagDesk.marks[0][0] === 'bc-option-booker')
+      && kept.flagDesk && kept.flagDesk.stakesOpen === false && kept.flagDesk.marks.length >= 1 && (kept.flagDesk.marks[0][0] === 'bc-option-yours' ? kept.flagDesk.marks[0][1] === 'Your pick' && kept.flagDesk.marks[0][2] === 'true' && kept.flagDesk.marks.some((m) => m[0] === 'bc-option-booker') : kept.flagDesk.marks[0][0] === 'bc-option-booker')
       && kept.flagDesk.speakers >= 2
       && kept.tags.length >= 1 && kept.tags.every(([pair, tag]) => / vs /.test(pair) && /^ (Settled|Built) on Channel 6 (last week|two weeks ago)$/.test(tag))
       && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Taped Mon in /.test(rundown.trim())
@@ -6836,7 +6856,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const call = await page.textContent('#style-call').catch(() => '');
     const world = (await saved(page)).world;
     await runCards(page);
-    await page.waitForSelector('#fp-calls', { timeout: 60000 });
+    await page.waitForSelector('#front-page', { timeout: 60000 });
     await playTo(page, 43);
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#week-choice #view-bill');
@@ -7004,7 +7024,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const bout = (await bouts(page)).find((p) => p.includes(name));
       const opponent = bout ? byName[bout.find((n) => n !== name)] : null;
       await runCards(page);
-      await page.waitForSelector('#fp-calls', { timeout: 60000 });
+      await page.waitForSelector('#front-page', { timeout: 60000 });
       const out = { name, office, bout, opponentMatches: opponent?.careerMatches ?? null, week: world.week, errors: t.errors };
       await t.ctx.close();
       return out;
@@ -7012,7 +7032,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const dev = await develop('develop'), mix = await develop('mixed');
     check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`.toUpperCase())
       && ring.run && feud.run
-      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`)
+      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`Releasing ${dev.name}`) && !mix.bout && mix.office.includes(`Releasing ${mix.name}`)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
       && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
@@ -7721,10 +7741,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const start = await page.evaluate(() => ({ wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
-      endings: document.querySelectorAll('#intro-endings li').length, goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-sat')?.textContent ?? '',
+      endings: document.querySelectorAll('#intro-endings li').length, endingTexts: [...document.querySelectorAll('#intro-endings li')].map((e) => e.textContent), intro: document.querySelector('#intro')?.textContent ?? '',
+      accountant: !!document.querySelector('#intro-accountant'), champ: !!document.querySelector('#intro-champ'), booker: document.querySelector('#intro-booker')?.textContent ?? '',
+      goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-sat')?.textContent ?? '',
+      goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }),
       visitor: document.querySelector('#visitor-terms')?.textContent ?? '', counter: !!document.querySelector('#visitor-counter'), dates: document.querySelectorAll('#visitor-dates select').length,
-      prio: document.querySelector('#office-priority, .office-priority')?.textContent ?? '' }));
+      slip: document.querySelector('#sat-slip')?.textContent ?? '', slipGo: document.querySelector('#sat-slip-go')?.textContent ?? '', slipNote: document.querySelector('#sat-slip .note')?.textContent ?? '',
+      prioKind: document.querySelector('#office-priority')?.getAttribute('data-kind') ?? '', eff: document.querySelector('#sat-eff')?.textContent ?? '' }));
+    await page.click('#intro-see-terms');
+    const seeTerms = await page.evaluate(() => document.activeElement?.id ?? '');
+    const champ = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const c = s.scenario.champion; return !!c && s.world.promotion.roster.includes(c); });
+    // One endings function: the opening's lines are the goals' lines, short of each goal's progress in parentheses.
+    const sameEndings = start.endingTexts.length === 3 && start.endingTexts.every((t, i) => start.goalBases[i] === t);
     if (await page.$('#intro-close')) await page.click('#intro-close');
+    // The booking slip (TEXT-PLAN §2): the live issue's action and deadline, one click to his terms.
+    await page.click('#sat-slip-go');
+    const slipFocus = await page.evaluate(() => document.activeElement?.id ?? '');
+    const termsPrice = /A full Harbor City house at (\$\d\.\d\d) pays him \$[\d,]+\./.exec(start.visitor)?.[1];
     await page.selectOption('#visitor-town-27', '1');
     await page.selectOption('#visitor-town-28', '1');
     await page.check('#visitor-counter');
@@ -7732,19 +7765,25 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#confirm-owner');
     await page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
     const fold = await page.textContent('#office-line');
+    const cardsPrio = (await page.textContent('.office-priority').catch(() => '')) ?? '';
     await page.click('#tab-feuds');
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
     await page.click('#tab-week');
-    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000/.test(start.terms) && start.endings === 3
-      && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4 && /first date is week 25/.test(start.prio)
+    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. His manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
+      && /^The money: \$[\d,]+ over three full Harbor City houses without him \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from him\. Whoever stands/.test(start.booker) && seeTerms === 'visitor-counter'
+      && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4
+      && /· Sat\. June 21/.test(start.slip) && start.slipGo === 'Review terms' && start.slipNote === 'Counter closes Sat. June 21' && start.prioKind !== 'visitor' && slipFocus === 'visitor-counter'
+      && !!termsPrice && start.eff.includes(termsPrice) && /first date is week 25/.test(cardsPrio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
-      `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, commit, fold, panel })})`);
-    const seen = { lines: [], results: [], loss: '', reply: '', paper: null };
+      `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, slipFocus, termsPrice, cardsPrio, commit, fold, panel })})`);
+    const seen = { lines: [], results: [], loss: '', reply: '', paper: null, slips: {} };
     for (let wk = 23; wk <= 28; wk++) {
       if (wk > 23) {
         await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
         if (await page.$('#end-goals')) break;
+        seen.slips[wk] = await page.evaluate(() => [document.querySelector('#sat-slip-go')?.textContent ?? '', document.querySelector('#sat-slip .note')?.textContent ?? '']);
         const loss = await page.$('#visitor-loss');
         if (loss) {
           seen.loss = await loss.textContent();
@@ -7761,6 +7800,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await page.waitForSelector('#results-continue, #end-goals', { timeout: 120000 });
       const res = await page.textContent('#visitor-lines').catch(() => '');
       if (res) seen.results.push(res);
+      // The front page has the week's lines; the night-by-night card under it doesn't say them again (the text pilot).
+      if (res) seen.twice = (seen.twice ?? 0) + await page.$$eval('#results-screen [id^="night-"][id$="-lines"]', (es) => es.length);
       // His first date's Show File (I269): the accountant's settlement, the Courier's line and his guest card.
       if (res && !seen.paper && await page.$('#results-bill')) {
         await page.click('#results-bill');
@@ -7778,15 +7819,25 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
       dates: document.querySelectorAll('#end-dates tr').length, total: !!document.querySelector('#end-dates-total'), courier: document.querySelector('#end-courier')?.textContent ?? '',
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
-    check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l)) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3
+    check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3 && !seen.twice
+      && seen.slips[24]?.[0] === 'Review his dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'His manager hears a loss ask this week'
       && /He puts a local over once, on the last date/.test(seen.loss) && /manager (agreed|said no)/.test(seen.reply)
       && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
-      `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ seen, end })})`);
+      `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
     check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of his three Saturdays here\./.test(pp.courier)
       && pp.guests === 1 && /a guest card for /.test(pp.lede),
       `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
+    const easy = await fresh(browser);
+    await easy.page.click('#new-game');
+    await easy.page.click('#scenario-three-saturdays');
+    await easy.page.click('label[for="difficulty-easy"]');
+    await easy.page.click('#start-scenario');
+    await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
+    await easy.ctx.close();
+    check(/send his second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` wins each approach, each is
   // played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
@@ -8269,14 +8320,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const start = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; return { halls: w.halls ?? null, cash: w.promotion.cash, towns: w.towns.map((t) => [t.name, t.capacity]) }; });
-    const need = (line, name) => Number((line.match(new RegExp(`${name} ([\\d,]+) of`))?.[1] ?? 'NaN').replace(/,/g, ''));
+    // The rent table in the price row's detail (the text pilot): Town, Seats, Paid needed, Rent.
+    const hallRowsOf = () => page.$$eval('#price-halls tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent)));
+    const need = (rows, name) => Number((rows.find((r) => r[0] === name)?.[2] ?? 'NaN').replace(/,/g, ''));
     const p0 = Number(await page.inputValue('#price'));
-    const line0 = (await page.textContent('#price-halls').catch(() => '')) ?? '';
-    // The whole line shows: the Office's notes are clamped to three lines, and the price's isn't (I287).
-    const unclipped = await page.evaluate(() => { const n = document.querySelector('#price-now'), l = document.querySelector('#price-halls'); return !!n && !!l && n.scrollHeight <= n.clientHeight + 1 && l.getBoundingClientRect().bottom <= n.getBoundingClientRect().bottom + 1; });
+    const line0 = await hallRowsOf();
+    // The whole table shows once opened: nothing in the price row is clamped (I287).
+    await page.click('#price-halls > summary');
+    const unclipped = await page.evaluate(() => { const n = document.querySelector('#price-row'), l = document.querySelector('#price-halls table'); return !!n && !!l && n.scrollHeight <= n.clientHeight + 1 && l.getBoundingClientRect().bottom <= n.getBoundingClientRect().bottom + 1; });
     const p1 = await page.$$eval('#price option', (os, p) => Number(os.map((o) => o.value).find((v) => Number(v) > p) ?? p), p0);
     await page.selectOption('#price', String(p1));
-    const line1 = (await page.textContent('#price-halls').catch(() => '')) ?? '';
+    const line1 = await hallRowsOf();
     const harbor = start.towns[0];
     const breakEven = (p) => Math.ceil((Math.round(0.27 * harbor[1]) * 100) / p);
     await page.selectOption('#price', String(p0));
@@ -8356,7 +8410,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const oldShown = await page.$$eval('.night-rent', (es) => es.length);
     await ctx.close();
     check(start.halls?.version === 1 && start.halls.perSeat === 0.27 && start.halls.gateShare === 0 && start.cash === 5_000_000
-      && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && /^To cover the hall at \$/.test(line0) && unclipped
+      && need(line0, harbor[0]) === breakEven(p0) && need(line1, harbor[0]) === breakEven(p1) && p1 > p0 && need(line1, harbor[0]) < need(line0, harbor[0]) && line0.length > 0 && line0.every((r) => r.length === 4) && unclipped
       && territory.length === start.towns.length && territory.every(([n, seats, r], k) => n === start.towns[k][0] && seats === start.towns[k][1].toLocaleString('en-US') && r === usd(Math.round(0.27 * start.towns[k][1]) * 100))
       && /\$0\.27 a seat a show/.test(territoryNote) && nightsOk && lossShown
       && !!box && typeof box.net === 'number' && ((f) => box.night === signedBy(f, box.net) && box.rent === `−${f(Math.round(0.27 * harbor[1]) * 100)}` && box.gate === f(box.gateC) && !!bigShow && box.after.replace(/^−/, '') === f(Math.abs(bigShow.gate - bigShow.rent)))(usdOf(box.gateC, Math.round(0.27 * harbor[1]) * 100, box.net)) && box.after.startsWith('−') === (bigShow.gate < bigShow.rent)
@@ -8401,7 +8455,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       await toWeek(page);
       await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     };
-    const thisSaturday = () => page.evaluate(() => /^This Saturday/.test(document.querySelector('#sat-line')?.textContent ?? ''));
+    const thisSaturday = () => page.evaluate(() => document.querySelector('#sat-line')?.dataset.this === 'true');
     // The folded Office on the Cards and the Ready receipt, as the week went (the 0.54.0 review: both prices).
     let seen = { fold: '', receipt: '' };
     // To the first big show's week, playing the booker's cards.
@@ -8411,11 +8465,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const want = road + 75;
     await page.selectOption('#sat-price', String(want));
     const commit = (await page.textContent('#owner-commit-line')) ?? '';
+    const effSet = (await page.textContent('#sat-eff').catch(() => '')) ?? '';
     const lineSet = (await page.textContent('#sat-line')) ?? '';
     const noteSet = (await page.textContent('#sat-note').catch(() => '')) ?? '';
     const expectedSet = (await page.textContent('#sat-expected').catch(() => '')) ?? '';
-    const coverSet = (await page.textContent('#sat-cover').catch(() => '')) ?? '';
-    const [, satTown, satSeats] = lineSet.match(/^This Saturday: ([^,]+), ([\d,]+) seats/) ?? [];
+    // What the estimate assumes is a detail a phone can open, not a tooltip (the text pilot's final review).
+    const whySet = (await page.textContent('#sat-why').catch(() => '')) ?? '';
+    const coverSet = !!(await page.$('#sat-cover'));
+    const [, satTown, satSeats, satNeed, satRentShown] = lineSet.match(/^Sat\. [A-Z][a-z]+ \d+ · ([^,]+), ([\d,]+) seats · covers the hall at ([\d,]+) paid \(\$([\d,]+)\)/) ?? [];
     const satCap = Number((satSeats ?? '0').replace(/,/g, '')), satRent = Math.round(0.27 * satCap);
     const s0Houses = await page.evaluate((name) => { const w = JSON.parse(localStorage.getItem('payoff-road-to-december')).world; const t = w.towns.find((x) => x.name === name); return !!t && w.history.some((wk) => wk.shows.some((x) => x.kind !== 'loop' && x.townId === t.id)); }, satTown);
     seen = { fold: '', receipt: '' };
@@ -8451,17 +8508,18 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const money = (c) => `$${(c / 100).toFixed(2)}`;
     const big = shows.filter((x) => x.kind !== 'loop'), loop = shows.filter((x) => x.kind === 'loop');
     check(start.admission?.version === 1 && start.sat === null && label0 === 'Saturday price' && road0 === 'Road price' && follow0 === 'office' && line0.length > 0
-      && /^This Saturday: /.test(lineSet) && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
-      && /^(Expected at \$\d\.\d\d: about [\d,]+(–[\d,]+)? paid, if the card draws like its Saturday in week \d+\.|No estimate: the office has no Saturday in [A-Z][\w ]+ on its books\.)$/.test(expectedSet)
+      && !!satTown && effSet === `= ${money(want)}` && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
+      && /^(~[\d,]+ paid · ~\$[\d,]+ at the gate|[\d,]+(–[\d,]+)? paid|at least [\d,]+ paid, up to a full house|No estimate: the office has no Saturday in [A-Z][\w ]+ on its books\.)$/.test(expectedSet)
       && expectedSet.startsWith('No estimate') === !s0Houses
-      && satCap > 0 && coverSet === `To cover the hall at ${money(want)}: ${Math.ceil(satRent * 100 / want).toLocaleString('en-US')} of ${satCap.toLocaleString('en-US')} paid ($${satRent.toLocaleString('en-US')}).`
+      && (expectedSet.startsWith('No estimate') || /^What it assumes(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(whySet))
+      && satCap > 0 && !coverSet && satNeed === Math.ceil(satRent * 100 / want).toLocaleString('en-US') && satRentShown === satRent.toLocaleString('en-US')
       && satSeen.fold.includes(`Saturday admission ${money(want)} · road ${money(road)}`) && (satSeen.receipt === '' || satSeen.receipt.includes(`Saturday admission ${money(want)} · road ${money(road)}`))
       && big.length === 1 && big[0].price === want && loop.length > 0 && loop.every((x) => x.price === road)
       && s1.world.promotion.saturdayPrice === want && !!bill && bill.price === want
       && kept === String(want) && commitBack.includes(`Saturday ${money(want)} → the road's price`) && logged.includes(want)
       && after === before && rebuilt.engine !== '0.16.0' && rebuilt.world.promotion.saturdayPrice === want
       && !oldRow && oldLabel === 'Ticket price' && errors.length === 0,
-      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, commit, lineSet, noteSet, expectedSet, coverSet, satSeen, s0Houses, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
+      `a New Game prices Saturday apart from the road: set at the Office, Saturday charges it and the loop the road's, it holds, "Same as the road" sets it back, a rebuild charges the same, and a 0.53.0 save has one price (${JSON.stringify({ start, label0, road0, follow0, line0, satWeek, road, want, effSet, commit, lineSet, noteSet, expectedSet, coverSet, satSeen, s0Houses, shows: shows.map((x) => [x.kind, x.price]), bill: bill && bill.price, kept, commitBack, logged, same: after === before, rebuiltSat: rebuilt.world.promotion.saturdayPrice, oldRow, oldLabel, errors })})`);
   }
 
   // 136. A genuine 0.52.0 save (the 0.53.0 review): Television Bids on territory 2 with its first week played, recorded
@@ -8537,14 +8595,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const office = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', satRow: !!document.querySelector('#sat-row'),
       sat: document.querySelector('#sat-price')?.value ?? null, road: document.querySelector('#price')?.value ?? null,
-      note: document.querySelector('#sat-note')?.textContent ?? '', line: document.querySelector('#sat-line')?.textContent ?? '',
+      note: document.querySelector('#sat-note')?.textContent ?? '', line: document.querySelector('#sat-line')?.textContent ?? '', this: document.querySelector('#sat-line')?.dataset.this ?? '',
       office: document.querySelector('#sat-office')?.textContent ?? '' }));
     const receipt = await playOfficeWeek(page);
     const s = await saved(page);
     const port = pricesOf(s, 44), hc = pricesOf(s, 47), classic = pricesOf(s, 51);
     await ctx.close();
     check(office.week === '51' && office.satRow && office.sat === '250' && office.road === '225' && office.note.startsWith('Saturday admission $2.50 · road $2.25')
-      && /^This Saturday: Harbor City/.test(office.line) && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
+      && /^Sat\. .+ · Harbor City/.test(office.line) && office.this === 'true' && office.office === "The office would charge $2.00 on its record there. Yours stands until you choose the office's price."
       && (receipt === null || receipt === '' || receipt.includes('Saturday admission $2.50 · road $2.25'))
       && port.big.length === 1 && port.big[0].town === 'T-M' && port.big[0].price === 175 && port.loop.join() === '200'
       && hc.big.length === 1 && hc.big[0].price === 200 && hc.loop.join() === '200'
@@ -8594,7 +8652,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const held = [];
     while ((await weekNow()) < 17) { held.push(await page.inputValue('#sat-price')); await playOfficeWeek(page); }
     held.push(await page.inputValue('#sat-price'));
-    const line17 = (await page.textContent('#sat-line').catch(() => '')) ?? '';
+    const line17 = ((await page.textContent('#sat-line').catch(() => '')) ?? '') + ((await page.$eval('#sat-line', (e) => e.dataset.this).catch(() => '')) === 'true' ? ' [this]' : '');
     await playOfficeWeek(page);
     const s17 = await saved(page);
     steps.gap = { held, line17, w17: pricesOf(s17, 17), between: [13, 14, 15, 16].map((wk) => pricesOf(s17, wk).big.length), houses: s17.world.promotion.saturdayHouses?.['T-A'] ?? null };
@@ -8608,7 +8666,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && steps.reset.w4.big.length === 1 && steps.reset.w4.big[0].price === road0 && steps.reset.w4.loop.join() === String(road0) && steps.reset.saved === null && steps.reset.sat === ''
       && steps.follow.sat === '' && steps.w8.big.length === 1 && steps.w8.big[0].price === road1 && steps.w8.loop.join() === String(road1)
       && steps.w12.big.length === 1 && steps.w12.big[0].price === want2 && steps.w12.loop.length === 1 && steps.w12.loop[0] !== want2
-      && steps.gap.held.length === 5 && steps.gap.held.every((x) => x === String(want2)) && /^This Saturday/.test(steps.gap.line17)
+      && steps.gap.held.length === 5 && steps.gap.held.every((x) => x === String(want2)) && /^Sat\. .+ \[this\]$/.test(steps.gap.line17)
       && steps.gap.between.every((n) => n === 0) && steps.gap.w17.big.length === 1 && steps.gap.w17.big[0].price === want2 && steps.gap.w17.loop.length === 1 && steps.gap.w17.loop[0] !== want2
       && Array.isArray(steps.gap.houses) && steps.gap.houses.length <= 2 && steps.gap.houses.at(-1)?.price === want2
       && /^The office's price \(\$\d+\.\d\d\)$/.test(steps.office.opt) && steps.office.by === 'office' && steps.office.sel === 'office' && errors.length === 0,
@@ -8780,7 +8838,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [] };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8817,8 +8875,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         if (await page.$('#broadcast-air')) {
           seen.airWeeks++;
+          // The counter week (TEXT-PLAN §4): the target on the desk, each choice's audience against it.
+          if (wk === 40) seen.counterDesk ??= await page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? '', outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) }));
           if (await page.$('#broadcast-plan-use[aria-pressed="false"]')) await page.click('#broadcast-plan-use');
           if (await page.$('#broadcast-plan-use[aria-pressed="true"]')) seen.planPicks++; else seen.noPick.push(wk);
+          // The plan's badge sits on the option airing the plan's bout, or nowhere when none does.
+          if (await page.$('#broadcast-plan-use')) seen.badges.push(await page.evaluate(() => { const b = document.querySelector('#bc-plan-badge'); return b ? (b.closest('.bc-option')?.getAttribute('aria-pressed') === 'true' ? 'on' : 'wrong') : 'none'; }));
           await page.click('#broadcast-air');
           continue;
         }
@@ -8844,6 +8906,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && !lc.before.use && lc.before.set
         && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
         && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
+      && seen.counterDesk?.target === 'This week\'s audience answers your counter: 22.5 or better.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
+      && seen.badges.length > 0 && !seen.badges.includes('wrong')
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
@@ -8939,7 +9003,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const seen = {};
-    const clipped = () => page.evaluate(() => [...document.querySelectorAll('#sat-now, #price-now, #bids-market-help, #bids-market-floor, #bids-market-draw, #bids-market-plan')]
+    const clipped = () => page.evaluate(() => [...document.querySelectorAll('#sat-now, #price-row, #price-now, #bids-market-help, #bids-market-floor, #bids-market-draw, #bids-market-plan')]
       .filter((e) => e.scrollHeight > e.clientHeight + 1).map((e) => e.id));
     await page.setViewportSize({ width: 390, height: 844 });
     seen.narrow = { clipped: await clipped(), sat: !!(await page.$('#sat-now')) };
@@ -9074,6 +9138,220 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     // Before the fix the line kept the office's price as it stood when chosen, at the old road.
     check(seen.sel === 'office' && office !== null && floor === office && before !== null && office !== before && errors.length === 0,
       `the new market's line prices Saturday at the Office's price after the road is raised, as the selector shows, not the price chosen at the old road (${JSON.stringify({ seen, before, office, floor, errors })})`);
+  }
+
+  // 148. Controls (the text pilot, decision 9): on territory 16 on Easy, the Office of week 23 has one copper button,
+  // the one that moves the week on; the plans' buttons are raised secondaries; a field sits in; the keyboard's focus
+  // ring is the accent, 2px, in both themes; the step strip's current step is a pill. With reduced motion a pressed
+  // button doesn't move.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '16');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const look = () => page.evaluate(() => {
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && window.getComputedStyle(e).visibility !== 'hidden'; };
+      const probe = document.createElement('span'); probe.style.color = 'var(--accent)'; document.body.append(probe);
+      const accent = window.getComputedStyle(probe).color; probe.remove();
+      const use = document.querySelector('#sat-plan-star-use');
+      const cur = document.querySelector('.steps li.current span') ?? document.querySelector('.steps li.current');
+      return {
+        primaries: [...document.querySelectorAll('main button.primary, #action-bar button.primary')].filter(vis).map((b) => b.id),
+        useClass: use?.className ?? null, useShadow: use ? window.getComputedStyle(use).boxShadow : null,
+        stepBg: cur ? window.getComputedStyle(cur).backgroundColor : null,
+        fieldShadow: window.getComputedStyle(document.querySelector('select#price')).boxShadow, accent,
+      };
+    });
+    const focusPrice = async () => {
+      await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
+      for (let k = 0; k < 250 && !(await page.evaluate(() => document.activeElement?.id === 'price')); k++) await page.keyboard.press('Tab');
+      return page.evaluate(() => { const e = document.activeElement; const s = window.getComputedStyle(e); return { id: e.id, width: s.outlineWidth, color: s.outlineColor, style: s.outlineStyle }; });
+    };
+    const seen = { light: await look() };
+    seen.light.focus = await focusPrice();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForTimeout(400);
+    seen.dark = await look();
+    seen.dark.focus = await focusPrice();
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await page.locator('#sat-plan-star-use').scrollIntoViewIfNeeded();
+    const box = await page.locator('#sat-plan-star-use').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    seen.pressed = await page.$eval('#sat-plan-star-use', (e) => window.getComputedStyle(e).transform);
+    await page.mouse.up();
+    const ok = (t) => t.primaries.join() === 'confirm-owner' && /\bsecondary\b/.test(t.useClass ?? '') && t.useShadow && t.useShadow !== 'none'
+      && t.focus.id === 'price' && t.focus.width === '2px' && t.focus.style === 'solid' && t.focus.color === t.accent;
+    check(ok(seen.light) && ok(seen.dark) && seen.light.stepBg && seen.light.stepBg !== 'rgba(0, 0, 0, 0)' && /inset/.test(seen.light.fieldShadow)
+      && seen.pressed === 'none' && seen.dark.useShadow !== seen.light.useShadow && errors.length === 0,
+      `controls: one copper button on the Office, raised plan buttons, inset fields, a 2px accent focus ring in both themes, a pill for the current step, its own edges in the dark, no movement under reduced motion (${JSON.stringify({ seen, errors })})`);
+    await ctx.close();
+  }
+
+  // 149. The road price row at each level (the text pilot): a year from scratch on territory 3, week 2, at the lowest price the steps reach (the
+  // break-even house grows as the price falls, and a new promotion's towns are thin). Easy names the paid crowd and the
+  // shortfall; Normal says only that the town may not cover its rent; Hard says nothing of a forecast. The steps work
+  // from the keyboard and stop at the floor (the road has no ceiling), and the towns add up to the loop's crowd.
+  {
+    const seen = {};
+    for (const lvl of ['easy', 'standard', 'hard']) {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.click('#new-game');
+      await page.click('#scenario-sandbox-year');
+      await page.click(`label[for="difficulty-${lvl}"]`);
+      await page.click('#customize summary');
+      await page.fill('#seed', '3');
+      await page.click('#start-scenario');
+      await page.waitForSelector('#draft-start', { timeout: 60000 });
+      await page.click('#draft-start');
+      await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+      if (await page.$('#intro-close')) await page.click('#intro-close');
+      await playOfficeWeek(page);
+      await page.waitForSelector('#price-row', { timeout: 60000 });
+      // Down to the floor by the step button: the list is a window around the price, so its first option isn't the floor.
+      for (let k = 0; k < 40 && !(await page.$eval('#price-down', (x) => x.disabled)); k++) await page.click('#price-down');
+      const floor = await page.$eval('#price', (x) => x.value);
+      const t = { floor, downDisabled: await page.$eval('#price-down', (x) => x.disabled), upDisabled: await page.$eval('#price-up', (x) => x.disabled), warns: await page.$$eval('.rent-warning', (xs) => xs.map((x) => x.textContent)), att: await page.textContent('#price-attendance'),
+        mids: await page.$$eval('#price-halls tbody tr', (rs) => rs.map((r) => r.getAttribute('data-mid'))) };
+      if (lvl === 'easy') {
+        // From the keyboard: Tab onto the raise step, Enter moves the price one step; back onto the select, ArrowDown moves it to the next option.
+        await page.focus('#price');
+        await page.keyboard.press('Tab');
+        t.upFocused = await page.evaluate(() => document.activeElement?.id);
+        await page.keyboard.press('Enter');
+        t.afterUp = await page.$eval('#price', (e) => e.value);
+        t.stillOnUp = await page.evaluate(() => document.activeElement?.id);
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('ArrowDown');
+        await page.waitForTimeout(200);
+        t.afterDown = await page.$eval('#price', (e) => e.value);
+      }
+      t.errors = errors;
+      seen[lvl] = t;
+      await ctx.close();
+    }
+    const e = seen.easy, n = seen.standard, hd = seen.hard;
+    const townsOf = (ws, re) => ws.map((w) => (w.match(re) ?? [])[1]).filter(Boolean);
+    const easyTowns = townsOf(e.warns, /^([A-Z][\w ]+?): ~[\d,]+ paid(?:, [\d,]+ short of the rent|; a thin night falls short of the rent's [\d,]+)$/);
+    const normalTowns = townsOf(n.warns, /^([A-Z][\w ]+) may not cover the rent$/);
+    const mid = Number((e.att.match(/^~([\d,]+) paid/) ?? [])[1]?.replace(/,/g, ''));
+    const sum = e.mids.reduce((a, x) => a + Number(x), 0);
+    check(e.warns.length > 0 && easyTowns.length === e.warns.length && e.warns.some((w) => /short of the rent$/.test(w))
+      && normalTowns.length === n.warns.length && normalTowns.join() === easyTowns.join()
+      && hd.warns.length === 0 && hd.mids.every((x) => x === null) && /^last week [\d,]+ at \$\d\.\d\d$/.test(hd.att)
+      && e.upFocused === 'price-up' && Number(e.afterUp) === Number(e.floor) + 25 && e.stillOnUp === 'price-up' && Number(e.afterDown) === Number(e.afterUp) + 25 && e.downDisabled && !e.upDisabled && e.floor === '50' && n.floor === '50' && hd.floor === '50'
+      && Number.isFinite(mid) && e.mids.length > 0 && Math.abs(sum - mid) <= e.mids.length
+      && e.errors.length === 0 && n.errors.length === 0 && hd.errors.length === 0,
+      `the road price row: Easy names the thin towns' crowds, Normal the same towns' risk, Hard nothing; the steps work from the keyboard and stop at the floor; the towns add up (${JSON.stringify(seen)})`);
+  }
+
+  // 150. The pilot's screens answer their questions (the text pilot, TEXT-PLAN Goals), in one walk. Three Saturdays on
+  // Normal: what he costs and until when, with his terms one click away in the same panel; three endings; the history
+  // behind the crest, not on the opening; the Office's slip with the deadline; his card line with the champion's word.
+  // The Bids on Easy (territory 21): the counter week's target, every choice against it. Road (territory 3): a week left
+  // to the booker has no Your calls; a price the owner raised is one; the results' foot says how to read a night.
+  {
+    const sat = await fresh(browser);
+    await sat.page.click('#new-game');
+    await sat.page.click('#scenario-three-saturdays');
+    await sat.page.click('#start-scenario');
+    await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const open = await sat.page.evaluate(() => { const t = document.querySelector('#intro-terms'), b = document.querySelector('#intro-see-terms');
+      return { terms: t?.textContent ?? '', samePanel: !!t && !!b && !!t.closest('.panel') && t.closest('.panel') === b.closest('.panel'), endings: document.querySelectorAll('#intro-endings li').length, intro: document.querySelector('#intro')?.textContent ?? '' }; });
+    await sat.page.click('#mast-crest');
+    await sat.page.waitForSelector('#promo-history');
+    const history = ((await sat.page.textContent('#promo-history .tf-blurb').catch(() => '')) ?? '').trim();
+    await sat.page.keyboard.press('Escape');
+    await sat.page.waitForSelector('#file-dialog', { state: 'hidden', timeout: 10000 }).catch(() => {});
+    if (await sat.page.$('#intro-close')) await sat.page.click('#intro-close');
+    const slip = (await sat.page.textContent('#sat-slip').catch(() => '')) ?? '';
+    // Normal's Saturday estimate, and what it assumes in a detail a phone can open, not a tooltip (the final review).
+    const satEst = await sat.page.evaluate(() => ({ expected: document.querySelector('#sat-expected')?.textContent ?? '', tip: document.querySelector('#sat-expected')?.getAttribute('title') ?? null,
+      why: document.querySelector('#sat-why')?.textContent ?? '' }));
+    const champ = await sat.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return !!s.scenario.champion && s.world.promotion.roster.includes(s.scenario.champion); });
+    let inPerson = '';
+    for (let wk = 23; wk <= 28 && !inPerson; wk++) {
+      await sat.page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await sat.page.$('#end-goals')) break;
+      await sat.page.click('#confirm-owner');
+      await sat.page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      const line = (await sat.page.textContent('.attraction-line').catch(() => '')) ?? '';
+      if (/^In person: /.test(line)) { inPerson = line; break; }
+      await sat.page.click((await sat.page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
+      await sat.page.waitForSelector('#results-continue', { timeout: 120000 });
+      await sat.page.click('#results-continue');
+    }
+    await sat.ctx.close();
+    const bids = await fresh(browser);
+    await bids.page.click('#new-game');
+    await bids.page.click('#scenario-tv-bids');
+    await bids.page.click('label[for="difficulty-easy"]');
+    await bids.page.click('#customize summary');
+    await bids.page.fill('#seed', '21');
+    await bids.page.click('#start-scenario');
+    await bids.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await bids.page.$('#intro-close')) await bids.page.click('#intro-close');
+    const use = await bids.page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
+    if (use) await use.click();
+    await bids.page.click('#confirm-owner');
+    let desk = null;
+    for (let k = 0; k < 12 && !desk; k++) {
+      await bids.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await bids.page.$('#broadcast-air')) { desk = await bids.page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? null, outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) })); break; }
+      if (await bids.page.$('#results-continue')) break;
+      if (await bids.page.$('#refusal-card')) { await bids.page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await bids.page.$('#run-week')) { await bids.page.click('#run-week'); continue; }
+      await runCards(bids.page);
+    }
+    await bids.ctx.close();
+    const road = await fresh(browser);
+    await newRun(road.page, 3);
+    await road.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await road.page.$('#intro-close')) await road.page.click('#intro-close');
+    await playOfficeWeek(road.page);
+    // Week 2, left to the booker: the paper has no Your calls.
+    const toPaper = async () => {
+      for (let k = 0; k < 14; k++) {
+        await road.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #front-page', { timeout: 120000 });
+        if (await road.page.$('#front-page')) return;
+        if (await road.page.$('#refusal-card')) { await road.page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await road.page.$('#broadcast-air')) { await road.page.click('#broadcast-air'); continue; }
+        if (await road.page.$('#run-week')) { await road.page.click('#run-week'); continue; }
+        await runCards(road.page);
+      }
+    };
+    await road.page.click('#confirm-owner');
+    await toPaper();
+    const booker = { calls: !!(await road.page.$('#fp-calls')) };
+    await road.page.evaluate(() => document.getElementById('sf-continue')?.click());
+    await road.page.click('#results-continue');
+    await road.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await takeRenewals(road.page);
+    if (await road.page.$('#intro-close')) await road.page.click('#intro-close');
+    await toWeek(road.page);
+    // Week 3, the road price raised a step at the Office: Your calls names it, with what it drew, though the page was
+    // reloaded between Review cards and the run (the final review: nothing the call needs lives outside the week's answers).
+    await road.page.click('#price-up');
+    await road.page.click('#confirm-owner');
+    await road.page.waitForSelector('#run-booker, #approve-run, #refusal-card, #broadcast-air, #run-week', { timeout: 60000 });
+    await road.page.reload();
+    await continueRun(road.page);
+    await toPaper();
+    const raised = { calls: await road.page.$$eval('#fp-calls li', (ls) => ls.map((l) => l.textContent.trim())), foot: ((await road.page.textContent('#results-screen .ab-next').catch(() => '')) ?? '').trim() };
+    await road.ctx.close();
+    check(/open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
+      && /Counter closes Sat\. June 21/.test(slip) && champ
+      && / paid/.test(satEst.expected) && satEst.tip === null && /^What it assumes(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
+      && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
+      && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
+      && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
+      `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
   }
 
   await browser.close();

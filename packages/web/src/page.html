@@ -11,7 +11,7 @@
 :root {
   --bg: #f3f1ec; --surface: #fcfbf8; --sunken: #ebe8e1; --ink: #1c1f26; --ink-2: #3f4450; --muted: #676c79; --line: #e0dcd3; --line-2: #c8c2b6;
   --accent: #9a4a31; --accent-ink: #fff; --accent-soft: #f0e2da; --accent-text: #8a3f28;
-  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: #b07900; --star: #7a5a0c;
+  --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: var(--accent); --star: #7a5a0c;
   --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -26,7 +26,7 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
   --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: #ddb05a; --star: #e0ba5f;
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
@@ -36,7 +36,7 @@
 :root[data-theme="dark"] {
   --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
   --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
-  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: #ddb05a; --star: #e0ba5f;
+  --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
@@ -99,7 +99,14 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .msg.warn { border-color: var(--warn); background: var(--warn-bg); }
 .msg.ok { border-color: var(--ok); background: var(--ok-bg); }
 /* Three Saturdays (D192): the manager's wire, set like a telegram blank. */
-.telegram { font-family: ui-monospace, 'Courier New', monospace; font-size: 0.86rem; letter-spacing: 0.04em; line-height: 1.6; padding: 10px 14px; border: 1px solid var(--line, #c9c2b2); border-left: 4px solid var(--warn); background: var(--paper, transparent); max-width: 60ch; }
+.telegram { font-family: ui-monospace, 'Courier New', monospace; font-size: 0.86rem; letter-spacing: 0.04em; line-height: 1.6; padding: 10px 14px; border: 1px solid #b9a888; border-left: 4px solid var(--warn); background: #efe6d0; color: #1c1a16; max-width: 60ch; }
+/* The opening's facts (the text pilot, TEXT-PLAN §1): label beside value, then the endings and the booker. */
+.intro-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 8px 0; }
+.intro-facts dt { color: var(--muted); font-size: 13px; }
+.intro-facts dd { margin: 0; }
+.intro-endings-head { margin: 10px 0 2px; }
+#intro-sat #intro-endings li { margin: 2px 0; }
+@media (max-width: 640px) { .intro-facts { grid-template-columns: minmax(0, 1fr); } .intro-facts dd { margin-bottom: 4px; } }
 .visitor-dates select { min-width: 12rem; }
 /* A prepared test position (D176): what it is and the question, above the desk. */
 .test-banner { border-left: 3px solid var(--warn); background: var(--warn-bg); padding: 9px 12px; border-radius: 0 4px 4px 0; display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
@@ -126,6 +133,11 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bc-stakes p + p { margin-top: 6px; }
 .bc-phase { display: grid; gap: 4px; }
 .bc-phase p { margin: 0; }
+#broadcast-status .label { display: inline; }
+#broadcast-target { font-weight: 600; }
+details#broadcast-stakes > summary { cursor: pointer; font-weight: 600; }
+details#broadcast-stakes[open] > summary { margin-bottom: 6px; }
+details#broadcast-stakes.note { padding: 0; }
 #broadcast-need { font-weight: 600; }
 .bc-option[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .bc-option .bc-o-what, .bc-option .bc-o-outlook, .bc-option .bc-o-helps { grid-column: 1 / -1; }
@@ -427,6 +439,8 @@ button.primary { box-shadow: 0 1px 0 rgba(0,0,0,.12), 0 6px 14px -10px var(--acc
 .week-head { display: grid; gap: 6px; }
 .week-head .headline { margin: 0; font-size: 17px; line-height: 1.4; font-weight: 600; }
 .week-head .lead-take, .week-head .recap-line { margin: 0; font-size: 13.5px; }
+#lead-take-why { margin-top: 2px; } #lead-take-why summary { cursor: pointer; width: fit-content; } #lead-take-why p { margin: 4px 0 0; }
+.fp-money-line, .fp-territory-line { margin: 0; }
 .week-details > summary { cursor: pointer; font-size: 13px; color: var(--ink-2); padding: 2px 0; }
 .week-details[open] > summary { margin-bottom: 8px; }
 .refusal-card { padding: 10px 12px; border-left: 3px solid var(--bad, #b3261e); background: var(--surface); display: grid; gap: 4px; }
@@ -1518,6 +1532,15 @@ button.primary.danger { background: var(--bad); border-color: var(--bad); color:
 .plans-strip ul { margin: 0; }
 .plans-strip li { line-height: 1.5; }
 .plans-strip li.clash { font-weight: 500; }
+/* Three Saturdays' booking slip at the Office (TEXT-PLAN §2): his name and date, the live action, its deadline. */
+.slip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0; padding: 8px 12px; background: var(--sunken); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; font-size: 14px; }
+.slip b { margin-right: auto; }
+.slip .note { margin: 0; }
+#visitor-dates th details { display: inline-block; font-weight: 400; }
+#visitor-dates th summary { list-style: none; cursor: pointer; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--line); border-radius: 50%; font-size: 12px; }
+#visitor-dates th summary::-webkit-details-marker { display: none; }
+@media (max-width: 640px) { #visitor-dates th summary { width: 32px; height: 32px; } }
+#visitor-dates th details[open] { display: block; max-width: 28ch; }
 .plans-head { gap: 8px; align-items: baseline; }
 .plan-ask { display: grid; gap: 6px; }
 .plan-ask ul { margin: 0; padding-left: 1em; }
@@ -1762,7 +1785,7 @@ details.night[open] > summary { box-shadow: inset 3px 0 0 var(--accent); backgro
    house): it shows in full, and its row grows to fit (I287). */
 /* Saturday's price row and the new market's (the 0.57.0 review): each figure on its own line, never clipped. */
 .form-row > #price-now, .form-row > #sat-now, .form-row > #bids-market-help, .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { display: block; -webkit-line-clamp: none; overflow: visible; }
-#sat-range summary { cursor: pointer; }
+#sat-range summary, #sat-why summary { cursor: pointer; }
 /* The new market's lines under its control (the 0.58.0 review): across the control's and the help's columns, not
    squeezed into the label's and the select's. */
 @media (min-width: 641px) { .form-row > #bids-market-floor, .form-row > #bids-market-draw, .form-row > #bids-market-plan { grid-column: 2 / -1; } }
@@ -2314,6 +2337,54 @@ button.link:hover, a:hover { text-decoration-thickness: 2px; }
   background: var(--surface); border: 1px solid var(--line-2); border-radius: 6px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .35); padding: 12px 14px; }
 .delegate-menu .delegate { margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
 @media (max-width: 640px) { .delegate-menu .dm-panel { position: fixed; left: 16px; right: 16px; width: auto; bottom: calc(var(--bar-h, 120px) + 8px); } }
+/* ---- three degrees of depth (the text pilot, TEXT-PLAN §6): figures flat, controls raised, fields sunk; copper only moves the week ---- */
+:root { --edge-top: rgba(255, 255, 255, .75); --edge-bottom: rgba(20, 16, 10, .28); --field-inset: inset 0 1px 2px rgba(20, 16, 10, .14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --edge-top: rgba(255, 255, 255, .09); --edge-bottom: rgba(0, 0, 0, .6); --field-inset: inset 0 1px 3px rgba(0, 0, 0, .55); } }
+:root[data-theme="dark"] { --edge-top: rgba(255, 255, 255, .09); --edge-bottom: rgba(0, 0, 0, .6); --field-inset: inset 0 1px 3px rgba(0, 0, 0, .55); }
+button:not([class]), button.secondary, button.danger { box-shadow: inset 0 1px 0 var(--edge-top), 0 1px 0 var(--edge-bottom); }
+button.primary { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 1px 0 rgba(0, 0, 0, .32); }
+select, input[type="number"], input[type="search"] { box-shadow: var(--field-inset); }
+:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+  button:active:not(:disabled), button.primary:active:not(:disabled), button.ghost:active:not(:disabled), button.secondary:active:not(:disabled), button:not([class]):active:not(:disabled) { transform: none; }
+}
+/* The week's steps: done ticked, the current step a marker you see at a glance. */
+.steps { font-size: 13.5px; gap: 6px 8px; align-items: center; }
+.steps li + li::before { color: var(--muted); margin-right: 8px; }
+.steps li.done { color: var(--ok); }
+.steps li.current { color: var(--ink); }
+.steps li.current span { display: inline-block; border-bottom: 0; padding: 2px 9px; border-radius: 3px; background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+/* New controls in the pilot are at least 44px on a phone. */
+@media (max-width: 640px) { .tap44 { min-height: 44px; min-width: 44px; } }
+/* The road price row (the text pilot, TEXT-PLAN §3): the control, then what it does; the rest one click away. */
+#price-row .price-control { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#price-row .price-control select { flex: 1 1 auto; min-width: 0; width: auto; }
+#price-row .price-control button { flex: 0 0 auto; width: 36px; height: 36px; min-height: 36px; padding: 0; justify-content: center; font-size: 17px; line-height: 1; }
+#price-row #price-attendance { color: var(--ink); font-weight: 600; }
+#price-row .price-more, #sat-row .price-more { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#price-row .price-more p, #sat-row .price-more p { margin: 0; }
+/* Saturday's row: the effective price and what it draws on the select's line, the Range a small detail beside them. */
+#sat-row #sat-expected { color: var(--ink); font-weight: 600; }
+#sat-row #sat-range, #sat-row #sat-why { display: inline-block; margin-left: 10px; vertical-align: top; }
+#sat-row #sat-range[open], #sat-row #sat-why[open] { display: block; margin: 4px 0 0; }
+/* The Office's status in one flat line; Talent a small button in the label's column, the week's changes beside it. */
+.office-status { margin: 0; }
+#talent-row .label #open-talent { width: auto; height: 36px; min-height: 36px; padding: 0 12px; gap: 6px; }
+@media (min-width: 641px) { #talent-row #talent-summary { grid-column: 2 / -1; } }
+#price-row .rent-warning { color: var(--warn); }
+#price-row details > p { margin: 4px 0 0; }
+#price-row table.price-halls { width: auto; border-collapse: collapse; margin-top: 4px; font-size: 13px; }
+#price-row table.price-halls th, #price-row table.price-halls td { padding: 2px 12px 2px 0; text-align: left; border-bottom: 1px solid var(--line); }
+#price-row table.price-halls .num { text-align: right; white-space: nowrap; }
+@media (max-width: 640px) {
+  #price-row .price-more, #sat-row .price-more { grid-column: 1 / -1; }
+  #talent-row .label #open-talent { height: 44px; min-height: 44px; }
+  /* Joined, the status runs to three lines at 390px: each part keeps its own line (TEXT-PLAN §3, the builder's call). */
+  .office-status .sep { display: none; }
+  .office-status .sp, .office-status #payroll-receipt { display: block; }
+  #price-row .price-control button { width: 44px; height: 44px; min-height: 44px; }
+}
 </style>
 <div id="app" class="wrap"><p class="busy">Loading the office…</p></div>
 <!-- SCRIPT -->

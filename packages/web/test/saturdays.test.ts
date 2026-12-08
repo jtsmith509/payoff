@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { THREE_SATURDAYS, type Attraction } from '@payoff/engine';
 import { SATURDAYS } from '../src/scenarios';
-import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
+import { answerFor, counterOpen, satBookerLine, satEndings, satSlip, courierAfterLine, courierVisitorLine, feeFor, settlementRows, lossOpen, movableSaturdays, refusalWords, termsText, visitorAskOf, visitorDateLine, visitorDraftOf, visitorEventLine } from '../src/saturdays';
 
 const C = loadPinnedConstants();
 const { world, scenario } = SATURDAYS.start(2, C, undefined, { economy: { version: 1 } });
@@ -71,5 +71,32 @@ describe('Three Saturdays at the Office', () => {
   it('gives the Courier a line on his dates and on the first house without him', () => {
     expect(courierVisitorLine('Jack Vane', 1, 3, 'Harbor City', 4000)).toBe('Jack Vane drew 4,000 to Harbor City, the second of his three Saturdays here.');
     expect(courierAfterLine('Jack Vane', 'Millbrook', 2310, 3900)).toBe('The first house without Jack Vane: 2,310 in Millbrook, against 3,900 a Saturday while he was here.');
+  });
+});
+
+describe('the text pilot: the opening and the slip', () => {
+  it('writes the three endings once, for the opening and for Goals', () => {
+    expect(satEndings({ money: 450000, hall: 'Harbor City', without3: 994300, endDate: 'July 12', starGain: 10, starHouse: 3000, town: 'Millbrook', townHouse: 2350 })).toEqual([
+      { id: 'money', title: 'The money', text: '$4,500 over three full Harbor City houses without him ($9,943)' },
+      { id: 'star', title: 'A local star', text: 'a man who faced him headlines July 12, Star Power +10, before 3,000' },
+      { id: 'town', title: 'Millbrook', text: 'one of his dates there, then July 12 there, 2,350 or more' },
+    ]);
+  });
+  it('gives the booker the hedge only on Easy while the star plan is shown, and judgment otherwise', () => {
+    expect(satBookerLine({ easy: true, prospect: 'Johnny Landry', hedgeTown: 'Millbrook' })).toBe("Put Johnny Landry across from him, and send his second date to Millbrook: if his manager won't put Johnny Landry over, we can still make a Saturday there.");
+    const judgment = 'Put Johnny Landry across from him. Whoever stands with him on the poster comes out a bigger man.';
+    expect(satBookerLine({ easy: false, prospect: 'Johnny Landry', hedgeTown: 'Millbrook' })).toBe(judgment);
+    expect(satBookerLine({ easy: true, prospect: 'Johnny Landry', hedgeTown: null })).toBe(judgment);
+    expect(satBookerLine({ easy: true, prospect: null, hedgeTown: 'Millbrook' })).toBeNull();
+  });
+  it('the booking slip: an action and a deadline in each state, none after him', () => {
+    const words = (wk: number) => ({ 25: 'June 21', 26: 'June 28', 27: 'July 5' } as Record<number, string>)[wk]!;
+    const base = { dates: [25, 26, 27] as const, counterOpen: false, townsMovable: false, lossOpen: false, words };
+    expect(satSlip({ ...base, now: 23, counterOpen: true })).toEqual({ action: 'Review terms', when: 'Counter closes Sat. June 21' });
+    expect(satSlip({ ...base, now: 24, townsMovable: true })).toEqual({ action: 'Review his dates', when: 'Towns set by Sat. June 21' });
+    expect(satSlip({ ...base, now: 24 })).toBeNull();
+    expect(satSlip({ ...base, now: 26 })).toEqual({ action: 'Review his dates', when: 'He works Sat. June 28' });
+    expect(satSlip({ ...base, now: 27, lossOpen: true })).toEqual({ action: 'Review his dates', when: 'His manager hears a loss ask this week' });
+    expect(satSlip({ ...base, now: 28 })).toBeNull();
   });
 });

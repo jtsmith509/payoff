@@ -121,3 +121,33 @@ export const courierVisitorLine = (who: string, k: number, of: number, town: str
 /** The Courier on the first Saturday after he left: the house without him, against his average. */
 export const courierAfterLine = (who: string, town: string, attendance: number, withHim: number): string =>
   `The first house without ${who}: ${n(attendance)} in ${town}, against ${n(withHim)} a Saturday while he was here.`;
+
+/** The facts the three endings are written from (the text pilot): money in cents, the date as the calendar says it. */
+export interface SatEndingFacts { money: number; hall: string; without3: number; endDate: string; starGain: number; starHouse: number; town: string; townHouse: number }
+/** The three endings, written once for the opening and for Goals (TEXT-PLAN §1): title, then the condition. */
+export const satEndings = (f: SatEndingFacts): Array<{ id: 'money' | 'star' | 'town'; title: string; text: string }> => [
+  { id: 'money', title: 'The money', text: `${dollars(f.money)} over three full ${f.hall} houses without him (${dollars(f.without3)})` },
+  { id: 'star', title: 'A local star', text: `a man who faced him headlines ${f.endDate}, Star Power +${f.starGain}, before ${n(f.starHouse)}` },
+  { id: 'town', title: f.town, text: `one of his dates there, then ${f.endDate} there, ${n(f.townHouse)} or more` },
+];
+
+/**
+ * The booker at the opening (TEXT-PLAN §1): on Easy, while the star plan is the one the Office shows, its hedge (D202);
+ * otherwise judgment, not a plan. None without a prospect.
+ */
+export function satBookerLine(o: { easy: boolean; prospect: string | null; hedgeTown: string | null }): string | null {
+  if (!o.prospect) return null;
+  if (o.easy && o.hedgeTown) return `Put ${o.prospect} across from him, and send his second date to ${o.hedgeTown}: if his manager won't put ${o.prospect} over, we can still make a Saturday there.`;
+  return `Put ${o.prospect} across from him. Whoever stands with him on the poster comes out a bigger man.`;
+}
+
+/** The Office's booking slip (TEXT-PLAN §2): the live issue's action and its deadline, or none after his last date. */
+export function satSlip(o: { now: number; dates: readonly [number, number, number]; counterOpen: boolean; townsMovable: boolean; lossOpen: boolean; words: (wk: number) => string }): { action: 'Review terms' | 'Review his dates'; when: string } | null {
+  const [first] = o.dates;
+  if (o.now < first) {
+    if (o.counterOpen) return { action: 'Review terms', when: `Counter closes Sat. ${o.words(first)}` };
+    return o.townsMovable ? { action: 'Review his dates', when: `Towns set by Sat. ${o.words(first)}` } : null;
+  }
+  if (o.dates.includes(o.now)) return { action: 'Review his dates', when: o.lossOpen ? 'His manager hears a loss ask this week' : `He works Sat. ${o.words(o.now)}` };
+  return null;
+}
