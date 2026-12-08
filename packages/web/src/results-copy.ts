@@ -20,6 +20,23 @@ const list = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.sli
 /** A price the owner changed, with what it drew: "Road price $1.75 → $2.00: 7,412 paid on the loop." */
 export const priceCallText = (o: { which: 'Road' | 'Saturday'; from: number; to: number; drew: string }): string => `${o.which} price ${money(o.from)} → ${money(o.to)}: ${o.drew}.`;
 
+/** The parts of the Office's answer that are the owner's own: what differs from the office's proposal for the week. */
+export interface OwnerCallFields { ticketPrice: number; saturdayPrice?: number | null; saturdayBy?: string; hire?: string | null; release?: string | null; visitor?: unknown; bids?: unknown }
+/** What the owner changed from the office's proposal (the text pilot's final review): a delegated week, whose answer is
+ * the proposal, names nothing, though the office signed or released a man; a Saturday priced by the office's rule is the office's. */
+export function ownerCalls(proposal: OwnerCallFields, own: OwnerCallFields): { road: boolean; sat: boolean; hire: string | null; release: string | null; visitor: boolean; bids: boolean } {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const hire = own.hire ?? null, release = own.release ?? null;
+  return {
+    road: own.ticketPrice !== proposal.ticketPrice,
+    sat: own.saturdayBy !== 'office' && (own.saturdayPrice ?? null) !== (proposal.saturdayPrice ?? null),
+    hire: hire !== (proposal.hire ?? null) ? hire : null,
+    release: release !== (proposal.release ?? null) ? release : null,
+    visitor: !same(own.visitor, proposal.visitor),
+    bids: !same(own.bids, proposal.bids),
+  };
+}
+
 /** A signing or a release: "Signed Pete Rourke. Released Al Burke." Nothing when there was neither. */
 export function rosterCallText(o: { hired: readonly string[]; released: readonly string[] }): string | null {
   const parts = [o.hired.length ? `Signed ${list(o.hired)}.` : null, o.released.length ? `Released ${list(o.released)}.` : null].filter(Boolean);

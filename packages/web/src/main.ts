@@ -46,7 +46,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
-import { feudEndLine, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
+import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -1619,6 +1619,11 @@ function answer(update: (a: WeekAnswers) => WeekAnswers): void {
   render();
 }
 
+/** The week's answers without the owner's, so the engine's next step is the Office again, with the office's proposal. */
+function answersWithoutOwner(a: WeekAnswers): WeekAnswers {
+  const { owner: _owner, ...rest } = a;
+  return rest;
+}
 /** The answers with the office's proposal for every decision left this week, and where that leaves the week. */
 function officeRest(start: WeekAnswers): { answers: WeekAnswers; step: StepResult } {
   let a = start;
@@ -1864,23 +1869,26 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   }
   // The rest of the owner's own calls this week (the text pilot): a price he set, a signing or release, his TV pick,
   // his answer in the scenario. Each names the call; what came of the scenario answers stays in their own lines.
-  const week = g.world.week + 1, own = used.owner;
-  if (own && g.calls?.week === week) {
+  // His, not the office's: what the answer that played changed from the office's proposal for the week, worked out here
+  // from the world the week started on (the final review), so a delegated week names nothing and nothing is kept between.
+  const own = used.owner;
+  const calls = own ? ((s0) => (s0.kind === 'decision' && s0.decision.kind === 'owner' ? ownerCalls(s0.decision.proposal, own) : null))(stepScripted(g.world, answersWithoutOwner(used))) : null;
+  if (own && calls) {
     const paidOn = (loop: boolean) => rep.nights.filter((n) => (n.kind === 'loop') === loop).reduce((a, n) => a + n.attendance, 0).toLocaleString('en-US');
     const was = g.world.promotion;
-    if (g.calls.road && was && own.ticketPrice !== was.ticketPrice) out.push({ kind: 'call', text: priceCallText({ which: 'Road', from: was.ticketPrice, to: own.ticketPrice, drew: `${paidOn(true)} paid on the loop` }) });
+    if (calls.road && was && own.ticketPrice !== was.ticketPrice) out.push({ kind: 'call', text: priceCallText({ which: 'Road', from: was.ticketPrice, to: own.ticketPrice, drew: `${paidOn(true)} paid on the loop` }) });
     const satFrom = satPriceOf(undefined, was), satTo = satPriceOf(own, was);
-    if (g.calls.sat && was && satTo !== satFrom && rep.nights.some((n) => n.kind !== 'loop')) out.push({ kind: 'call', text: priceCallText({ which: 'Saturday', from: satFrom, to: satTo, drew: `${paidOn(false)} paid on Saturday` }) });
+    if (calls.sat && was && satTo !== satFrom && rep.nights.some((n) => n.kind !== 'loop')) out.push({ kind: 'call', text: priceCallText({ which: 'Saturday', from: satFrom, to: satTo, drew: `${paidOn(false)} paid on Saturday` }) });
   }
-  const roster = own ? rosterCallText({ hired: own.hire ? [name(own.hire)] : [], released: own.release ? [name(own.release)] : [] }) : null;
+  const roster = calls ? rosterCallText({ hired: calls.hire ? [name(calls.hire)] : [], released: calls.release ? [name(calls.release)] : [] }) : null;
   if (roster) out.push({ kind: 'call', text: roster });
   const ep = rep.tv?.episode;
   if (ep?.pickedBy === 'owner') out.push({ kind: 'call', text: `Channel 6: you aired ${ep.bout ? `${ep.bout.a} vs ${ep.bout.b}` : 'an interview only'} over the booker's pick.` });
-  const v = own?.visitor;
+  const v = calls?.visitor ? own?.visitor : undefined;
   if (v?.counter) out.push({ kind: 'call', text: 'You took his manager\'s counter.' });
   for (const t of v?.towns ?? []) out.push({ kind: 'call', text: `You moved his week ${wkNo(t.week)} date to ${townAt(t.townIndex)}.` });
   if (v?.loss) out.push({ kind: 'call', text: 'You put the loss ask to his manager.' });
-  const b = own?.bids;
+  const b = calls?.bids ? own?.bids : undefined;
   if (b?.counter) out.push({ kind: 'call', text: 'You sent the counter.' });
   if (b?.accept && b.accept !== 'local') out.push({ kind: 'call', text: `You took ${offerName(b.accept)}'s offer.` });
   if (b?.market !== undefined) out.push({ kind: 'call', text: 'You put the hour on the market.' });
@@ -1957,7 +1965,6 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const lines = decisionLines(g, result, rep, used);
   if (lines.length) rep.decisions = lines;
   delete g.mine;
-  delete g.calls;
   delete g.filled;
   if (g.plans?.length || g.scripts?.length) {
     const played = result.events.filter((e) => e.type === 'match_result').map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, winner: (e.payload.winnerId as string | null) ?? null, finish: String(e.payload.finish) }));
@@ -7721,14 +7728,6 @@ function budgetChange(cal: OwnerView['calendar'], o: OwnerDraft) {
 }
 const ownerOver = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => (isEventBudgetWeek(d.view.calendar, C) && ownerTotal(o) * 100 > d.view.cash)
   || (eventAdjustRates(d.view.calendar, C).raise > 0 && ((b) => b.tooDeep || b.paid - b.refund > d.view.cash)(budgetChange(d.view.calendar, o)));
-/** The prices the owner set by hand at the Office (the text pilot): away from the office's proposal, so Your calls name them. */
-function markCalls(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): void {
-  if (!game) return;
-  const road = o.price !== d.proposal.ticketPrice;
-  const sat = !o.satOffice && o.sat !== undefined && o.sat !== (d.proposal.saturdayPrice ?? undefined);
-  if (road || sat) game.calls = { week: game.world.week + 1, ...(road ? { road: true as const } : {}), ...(sat ? { sat: true as const } : {}) };
-  else delete game.calls;
-}
 function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): OwnerDecisions {
   return {
     ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
@@ -8013,7 +8012,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; markCalls(d, o); answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
@@ -8054,8 +8053,10 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
         // the level's precision; under it the date, the hall and the paid house that covers it, then the notes and the target.
         ((sl, gl) => [h('span', { class: 'help num', id: 'sat-now' },
             h('span', { class: 'num', id: 'sat-eff' }, `= ${price(satPrice())}`),
-            sl.expected ? [' · ', h('span', { id: 'sat-expected', title: sl.why }, sl.expected)] : null,
-            sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'Range'), sl.range) : null),
+            sl.expected ? [' · ', h('span', { id: 'sat-expected' }, sl.expected)] : null,
+            sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'Range'), sl.range) : null,
+            // Normal's assumption opens like Easy's range: a tooltip doesn't reach a phone (the text pilot's final review).
+            !sl.range && sl.why ? h('details', { class: 'note', id: 'sat-why' }, h('summary', {}, 'What it assumes'), sl.why) : null),
           h('div', { class: 'price-more' },
             h('p', { class: 'note', id: 'sat-line', 'data-this': sl.thisWeek ? 'true' : null }, sl.line),
             satNote() ? h('p', { class: 'note', id: 'sat-note' }, satNote()) : null,

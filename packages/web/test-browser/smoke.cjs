@@ -3852,7 +3852,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const label = await page.textContent('#continue'), detail = await page.textContent('#continue-detail');
     await page.click('#continue');
     await page.waitForSelector('#results-screen', { timeout: 60000 });
-    const takeaway = /ran under a third full at \$[\d.]+\./.test(await page.textContent('#results-screen'));
+    // The hint names the thin town's house (the text pilot): "Try this week: Lone Pine: 1 of 600, …".
+    const takeaway = /Try this week: [^:·]+?:? [\d,]+ of [\d,]+/.test(await page.textContent('#lead-take').catch(() => ''));
     const links = (await page.$$('#results-screen button.link:text-is("Ticket price")')).length;
     const onward = await page.textContent('#results-continue');
     await page.click('#results-continue');
@@ -4264,12 +4265,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const office = await page.evaluate(() => {
       const r = (e) => e.getBoundingClientRect();
       const set = (els, f) => [...new Set(els.map((e) => Math.round(f(r(e)))))];
-      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value')];
-      const help = [...document.querySelectorAll('.form-row > .help')];
+      // The road price's stepper (the text pilot) is one control: − and + around its select, the group in the column.
+      const ctl = [...document.querySelectorAll('.form-row select, .form-row input[type="number"], .form-row > button, .form-row > .form-value, .form-row > .price-control')].filter((e) => e.classList.contains('price-control') || !e.closest('.price-control'));
+      // A note beside a control: the Talent row's line spans the row from the controls' column, its button in the label's (the text pilot).
+      const help = [...document.querySelectorAll('.form-row > .help')].filter((e) => ctl.some((c) => c.closest('.form-row') === e.closest('.form-row')));
       // The December budget is a grid (D180): its dollar fields share one width, and the grid stays inside the page.
       const grid = document.getElementById('budget-grid');
       const dollars = grid ? set([...grid.querySelectorAll('.dollar-field')], (b) => b.width) : [];
-      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: set(ctl, (b) => b.height), lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
+      return { controls: ctl.length, grid: grid ? { dollars, fits: r(grid).right <= document.documentElement.clientWidth + 1 } : null, widths: set(ctl, (b) => b.width), heights: [...new Set(ctl.map((e) => Math.round(r(e.classList.contains('price-control') ? e.querySelector('select') : e).height)))], lefts: set(ctl, (b) => b.left), helpLefts: set(help, (b) => b.left),
         rows: set([...document.querySelectorAll('.form-row')].filter((e) => !e.querySelector('#price, #sat-price')), (b) => b.height),
         priceRows: [...document.querySelectorAll('.form-row')].filter((e) => e.querySelector('#price, #sat-price')).map((e) => Math.round(r(e).height)), width: document.documentElement.scrollWidth };
     });
@@ -8466,6 +8469,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const lineSet = (await page.textContent('#sat-line')) ?? '';
     const noteSet = (await page.textContent('#sat-note').catch(() => '')) ?? '';
     const expectedSet = (await page.textContent('#sat-expected').catch(() => '')) ?? '';
+    // What the estimate assumes is a detail a phone can open, not a tooltip (the text pilot's final review).
+    const whySet = (await page.textContent('#sat-why').catch(() => '')) ?? '';
     const coverSet = !!(await page.$('#sat-cover'));
     const [, satTown, satSeats, satNeed, satRentShown] = lineSet.match(/^Sat\. [A-Z][a-z]+ \d+ · ([^,]+), ([\d,]+) seats · covers the hall at ([\d,]+) paid \(\$([\d,]+)\)/) ?? [];
     const satCap = Number((satSeats ?? '0').replace(/,/g, '')), satRent = Math.round(0.27 * satCap);
@@ -8506,6 +8511,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !!satTown && effSet === `= ${money(want)}` && commit.includes(`Saturday the road's price → ${money(want)}`) && noteSet === `Saturday admission ${money(want)} · road ${money(road)} (was the road's ${money(road)})`
       && /^(~[\d,]+ paid · ~\$[\d,]+ at the gate|[\d,]+(–[\d,]+)? paid|at least [\d,]+ paid, up to a full house|No estimate: the office has no Saturday in [A-Z][\w ]+ on its books\.)$/.test(expectedSet)
       && expectedSet.startsWith('No estimate') === !s0Houses
+      && (expectedSet.startsWith('No estimate') || /^What it assumes(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(whySet))
       && satCap > 0 && !coverSet && satNeed === Math.ceil(satRent * 100 / want).toLocaleString('en-US') && satRentShown === satRent.toLocaleString('en-US')
       && satSeen.fold.includes(`Saturday admission ${money(want)} · road ${money(road)}`) && (satSeen.receipt === '' || satSeen.receipt.includes(`Saturday admission ${money(want)} · road ${money(road)}`))
       && big.length === 1 && big[0].price === want && loop.length > 0 && loop.every((x) => x.price === road)
@@ -9265,6 +9271,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await sat.page.waitForSelector('#file-dialog', { state: 'hidden', timeout: 10000 }).catch(() => {});
     if (await sat.page.$('#intro-close')) await sat.page.click('#intro-close');
     const slip = (await sat.page.textContent('#sat-slip').catch(() => '')) ?? '';
+    // Normal's Saturday estimate, and what it assumes in a detail a phone can open, not a tooltip (the final review).
+    const satEst = await sat.page.evaluate(() => ({ expected: document.querySelector('#sat-expected')?.textContent ?? '', tip: document.querySelector('#sat-expected')?.getAttribute('title') ?? null,
+      why: document.querySelector('#sat-why')?.textContent ?? '' }));
     const champ = await sat.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return !!s.scenario.champion && s.world.promotion.roster.includes(s.scenario.champion); });
     let inPerson = '';
     for (let wk = 23; wk <= 28 && !inPerson; wk++) {
@@ -9326,18 +9335,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await takeRenewals(road.page);
     if (await road.page.$('#intro-close')) await road.page.click('#intro-close');
     await toWeek(road.page);
-    // Week 3, the road price raised a step at the Office: Your calls names it, with what it drew.
+    // Week 3, the road price raised a step at the Office: Your calls names it, with what it drew, though the page was
+    // reloaded between Review cards and the run (the final review: nothing the call needs lives outside the week's answers).
     await road.page.click('#price-up');
     await road.page.click('#confirm-owner');
+    await road.page.waitForSelector('#run-booker, #approve-run, #refusal-card, #broadcast-air, #run-week', { timeout: 60000 });
+    await road.page.reload();
+    await continueRun(road.page);
     await toPaper();
     const raised = { calls: await road.page.$$eval('#fp-calls li', (ls) => ls.map((l) => l.textContent.trim())), foot: ((await road.page.textContent('#results-screen .ab-next').catch(() => '')) ?? '').trim() };
     await road.ctx.close();
     check(/open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
-      && /Counter closes Sat\. June 21/.test(slip) && champ && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
+      && /Counter closes Sat\. June 21/.test(slip) && champ
+      && / paid/.test(satEst.expected) && satEst.tip === null && /^What it assumes(Every Saturday there on record sold out\. )?If the card draws like its Saturday in week \d+\.$/.test(satEst.why) && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
       && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
       && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
-      `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
+      `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
   }
 
   await browser.close();

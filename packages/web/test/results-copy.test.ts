@@ -1,6 +1,6 @@
 /** An ordinary week's results (the text pilot, TEXT-PLAN §5): what the owner set, each result once, the hint and its detail. */
 import { describe, expect, it } from 'vitest';
-import { feudEndLine, priceCallText, rosterCallText, splitDecisions, thinTake } from '../src/results-copy';
+import { feudEndLine, ownerCalls, priceCallText, rosterCallText, splitDecisions, thinTake } from '../src/results-copy';
 
 describe("the week's results", () => {
   it('sorts the decision lines by kind, and an old report without kinds keeps every line as a call', () => {
@@ -40,5 +40,22 @@ describe("the week's results", () => {
     expect(thinTake({ towns: one, verdict: 'some', again: false }).line).toBe('Lone Pine: 153 of 600, partly foreseen by the office.');
     expect(thinTake({ towns: one, verdict: 'about', again: false }).detail).toMatch(/^The office forecast about that crowd/);
     expect(thinTake({ towns: one, verdict: 'some', again: false }).detail).toMatch(/^Some of that the office foresaw/);
+  });
+  it("names only what the owner's answer changed from the office's proposal", () => {
+    const office = { ticketPrice: 175, saturdayPrice: 250, hire: 'pete', release: null };
+    // Delegated: the answer is the proposal, so nothing is his, though the office signed a man (the final review).
+    expect(ownerCalls(office, office)).toEqual({ road: false, sat: false, hire: null, release: null, visitor: false, bids: false });
+    expect(ownerCalls(office, { ...office, ticketPrice: 200, release: 'al' })).toEqual({ road: true, sat: false, hire: null, release: 'al', visitor: false, bids: false });
+    expect(ownerCalls(office, { ...office, hire: 'sam' })).toEqual({ road: false, sat: false, hire: 'sam', release: null, visitor: false, bids: false });
+    // The scenario's answers are his only where they differ from what the office answered.
+    const ask = { counter: true, towns: [] };
+    expect(ownerCalls({ ...office, visitor: ask }, { ...office, visitor: { ...ask } }).visitor).toBe(false);
+    expect(ownerCalls({ ...office, visitor: null }, { ...office, visitor: ask }).visitor).toBe(true);
+    expect(ownerCalls({ ...office, bids: { counter: true } }, { ...office, bids: { counter: true } }).bids).toBe(false);
+    expect(ownerCalls(office, { ...office, bids: { accept: 'keystone' } }).bids).toBe(true);
+    expect(ownerCalls(office, { ...office, saturdayPrice: 300 }).sat).toBe(true);
+    // A Saturday priced by the office's rule is the office's, whatever it comes to.
+    expect(ownerCalls(office, { ...office, saturdayPrice: 300, saturdayBy: 'office' }).sat).toBe(false);
+    expect(ownerCalls({ ticketPrice: 175 }, { ticketPrice: 175, saturdayPrice: null }).sat).toBe(false);
   });
 });
