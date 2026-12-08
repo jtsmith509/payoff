@@ -9243,6 +9243,101 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       `the road price row: Easy names the thin towns' crowds, Normal the same towns' risk, Hard nothing; the steps work from the keyboard and stop at the floor; the towns add up (${JSON.stringify(seen)})`);
   }
 
+  // 150. The pilot's screens answer their questions (the text pilot, TEXT-PLAN Goals), in one walk. Three Saturdays on
+  // Normal: what he costs and until when, with his terms one click away in the same panel; three endings; the history
+  // behind the crest, not on the opening; the Office's slip with the deadline; his card line with the champion's word.
+  // The Bids on Easy (territory 21): the counter week's target, every choice against it. Road (territory 3): a week left
+  // to the booker has no Your calls; a price the owner raised is one; the results' foot says how to read a night.
+  {
+    const sat = await fresh(browser);
+    await sat.page.click('#new-game');
+    await sat.page.click('#scenario-three-saturdays');
+    await sat.page.click('#start-scenario');
+    await sat.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const open = await sat.page.evaluate(() => { const t = document.querySelector('#intro-terms'), b = document.querySelector('#intro-see-terms');
+      return { terms: t?.textContent ?? '', samePanel: !!t && !!b && !!t.closest('.panel') && t.closest('.panel') === b.closest('.panel'), endings: document.querySelectorAll('#intro-endings li').length, intro: document.querySelector('#intro')?.textContent ?? '' }; });
+    await sat.page.click('#mast-crest');
+    await sat.page.waitForSelector('#promo-history');
+    const history = ((await sat.page.textContent('#promo-history .tf-blurb').catch(() => '')) ?? '').trim();
+    await sat.page.keyboard.press('Escape');
+    await sat.page.waitForSelector('#file-dialog', { state: 'hidden', timeout: 10000 }).catch(() => {});
+    if (await sat.page.$('#intro-close')) await sat.page.click('#intro-close');
+    const slip = (await sat.page.textContent('#sat-slip').catch(() => '')) ?? '';
+    const champ = await sat.page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return !!s.scenario.champion && s.world.promotion.roster.includes(s.scenario.champion); });
+    let inPerson = '';
+    for (let wk = 23; wk <= 28 && !inPerson; wk++) {
+      await sat.page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
+      if (await sat.page.$('#end-goals')) break;
+      await sat.page.click('#confirm-owner');
+      await sat.page.waitForSelector('#run-booker, #approve-run', { timeout: 60000 });
+      const line = (await sat.page.textContent('.attraction-line').catch(() => '')) ?? '';
+      if (/^In person: /.test(line)) { inPerson = line; break; }
+      await sat.page.click((await sat.page.isVisible('#approve-run')) ? '#approve-run' : '#run-booker');
+      await sat.page.waitForSelector('#results-continue', { timeout: 120000 });
+      await sat.page.click('#results-continue');
+    }
+    await sat.ctx.close();
+    const bids = await fresh(browser);
+    await bids.page.click('#new-game');
+    await bids.page.click('#scenario-tv-bids');
+    await bids.page.click('label[for="difficulty-easy"]');
+    await bids.page.click('#customize summary');
+    await bids.page.fill('#seed', '21');
+    await bids.page.click('#start-scenario');
+    await bids.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await bids.page.$('#intro-close')) await bids.page.click('#intro-close');
+    const use = await bids.page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
+    if (use) await use.click();
+    await bids.page.click('#confirm-owner');
+    let desk = null;
+    for (let k = 0; k < 12 && !desk; k++) {
+      await bids.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await bids.page.$('#broadcast-air')) { desk = await bids.page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? null, outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) })); break; }
+      if (await bids.page.$('#results-continue')) break;
+      if (await bids.page.$('#refusal-card')) { await bids.page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await bids.page.$('#run-week')) { await bids.page.click('#run-week'); continue; }
+      await runCards(bids.page);
+    }
+    await bids.ctx.close();
+    const road = await fresh(browser);
+    await newRun(road.page, 3);
+    await road.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await road.page.$('#intro-close')) await road.page.click('#intro-close');
+    await playOfficeWeek(road.page);
+    // Week 2, left to the booker: the paper has no Your calls.
+    const toPaper = async () => {
+      for (let k = 0; k < 14; k++) {
+        await road.page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #front-page', { timeout: 120000 });
+        if (await road.page.$('#front-page')) return;
+        if (await road.page.$('#refusal-card')) { await road.page.click('button[id^="refusal-"].suggested'); continue; }
+        if (await road.page.$('#broadcast-air')) { await road.page.click('#broadcast-air'); continue; }
+        if (await road.page.$('#run-week')) { await road.page.click('#run-week'); continue; }
+        await runCards(road.page);
+      }
+    };
+    await road.page.click('#confirm-owner');
+    await toPaper();
+    const booker = { calls: !!(await road.page.$('#fp-calls')) };
+    await road.page.evaluate(() => document.getElementById('sf-continue')?.click());
+    await road.page.click('#results-continue');
+    await road.page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await takeRenewals(road.page);
+    if (await road.page.$('#intro-close')) await road.page.click('#intro-close');
+    await toWeek(road.page);
+    // Week 3, the road price raised a step at the Office: Your calls names it, with what it drew.
+    await road.page.click('#price-up');
+    await road.page.click('#confirm-owner');
+    await toPaper();
+    const raised = { calls: await road.page.$$eval('#fp-calls li', (ls) => ls.map((l) => l.textContent.trim())), foot: ((await road.page.textContent('#results-screen .ab-next').catch(() => '')) ?? '').trim() };
+    await road.ctx.close();
+    check(/open until Sat\. June 21/.test(open.terms) && open.samePanel && open.endings === 3 && history.length > 20 && !open.intro.includes(history.slice(0, 40))
+      && /Counter closes Sat\. June 21/.test(slip) && champ && inPerson.includes('“He can have the Saturdays. He doesn\'t get near the belt.”')
+      && !!desk && desk.target === 'This week\'s audience answers your counter: 22.5 or better.' && desk.outs.length > 0 && desk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
+      && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
+      && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
+      `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
+  }
+
   await browser.close();
   server.close();
   if (failures.length) { console.error(`${failures.length} browser check(s) failed`); process.exit(1); }
