@@ -11,7 +11,8 @@ import { loadPinnedConstants } from '@payoff/constants';
 import { DEFAULT_HOOKS, tick, type World } from '@payoff/engine';
 import { SANDBOX } from '../src/scenarios';
 import { weekReport, type MatchLine, type NightLine, type WeekReport } from '../src/report';
-import { finishKind, reactionTo, ringMoment, titleBout, winnerIdOf } from '../src/moment';
+import { finishKind, reactionTo, ringMoment, ringRevealKey, titleBout, winnerIdOf } from '../src/moment';
+import { packWeek, unpackWeek } from '../src/year';
 import { BELT_HIT, HIT, LENGTH, lookOf, ringShotSvg, type ShotKind } from '../src/ringshot';
 import { arenaInsideSvg } from '../src/art';
 
@@ -88,6 +89,24 @@ describe('which nights raise a belt', () => {
     // a main event between two billed the same now gets its shot
     const m = ringMoment(week([night([bout({ b: 'Ace', winnerId: 'b' })])]))!;
     expect([m.winner, m.loser]).toEqual(['b', 'a']);
+  });
+  it('a packed report keeps who won between two billed the same, through a reload (the 0.58.0 review)', () => {
+    for (const w of ['a', 'b']) {
+      const r = week([night([bout({ b: 'Ace', winnerId: w })])], { archived: true } as Partial<WeekReport>);
+      const back = unpackWeek(JSON.parse(JSON.stringify(packWeek(r)))) as WeekReport;
+      const m = ringMoment(back)!;
+      expect([m.winner, m.loser]).toEqual(w === 'a' ? ['a', 'b'] : ['b', 'a']);
+    }
+  });
+  it('the reveal key carries the outcome: a rebuild that settles the bout another way plays its own shot', () => {
+    const m = ringMoment(week([night([bout()])]))!;
+    expect(ringRevealKey(m)).toBe(ringRevealKey(ringMoment(week([night([bout()])]))!));
+    expect(ringRevealKey(m).startsWith(`ring:${m.key}:`)).toBe(true);
+    const other = ringMoment(week([night([bout({ winner: 'Brute', winnerId: 'b' })])]))!;
+    expect(other.key).toBe(m.key);
+    expect(ringRevealKey(other)).not.toBe(ringRevealKey(m));
+    const dirty = ringMoment(week([night([bout({ finish: 'dirty' })])]))!;
+    expect(ringRevealKey(dirty)).not.toBe(ringRevealKey(m));
   });
 });
 

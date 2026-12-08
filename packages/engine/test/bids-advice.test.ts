@@ -113,10 +113,14 @@ describe('the checkpoints, their fixes and the switches', () => {
     expect(bidsAdvice(figures(45, onNetwork, known(0.9)), { following: 'market' }).plans.market.decision).toBeNull();
   });
 
-  it('a market estimate short at its week-46 checkpoint warns; past the last call it is lost and the advice switches to money', () => {
+  it('a market estimate short at its week-46 checkpoint warns; at the last call it is behind, past it lost and the advice switches to money', () => {
     const at46 = bidsAdvice(figures(BIDS_ADVICE.marketCheck.week, onNetwork, known(0.1)), { following: 'market' });
     expect(at46.plans.market.checkpoint).toMatchObject({ metric: 'market', target: BIDS_ADVICE.marketCheck.house, state: 'behind' });
-    const late = bidsAdvice(figures(49, onNetwork, known(0.1)), { following: 'market' });
+    // The last call (0.58.0 review): still bookable at another price, so behind and kept, not lost.
+    const call = bidsAdvice(figures(49, onNetwork, known(0.1)), { following: 'market' });
+    expect(call.plans.market.checkpoint).toMatchObject({ week: 49, state: 'behind' });
+    expect(call).toMatchObject({ recommended: 'market', why: { kind: 'kept', plan: 'market' } });
+    const late = bidsAdvice(figures(50, onNetwork, known(0.1)), { following: 'market' });
     expect(late.plans.market.checkpoint?.state).toBe('lost');
     expect(late).toMatchObject({ recommended: 'money', why: { kind: 'switch', from: 'market', to: 'money' } });
   });

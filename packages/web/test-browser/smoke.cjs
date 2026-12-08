@@ -8695,7 +8695,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
       && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
       && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
-      && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.includes(`ring:${shot.key}`)
+      && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.some((k) => k.startsWith(`ring:${shot.key}:`))
       && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
       `the belt raise: held behind the Show File, played once when seen (hand raised, then the belt aloft with a glint, the house up at the raise), skippable, Continue there throughout, the still after a reload and under reduced motion (${JSON.stringify({ behind, shot, waiting, frames, settled, again, rec: rec.filter((k) => k.startsWith('ring:')), still })})`);
   }
@@ -8795,7 +8795,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         // The 0.57.0 review: one estimate at Saturday's draft price. Raised past what the house will bear, the row says how
         // short it falls at the last call and the plan no longer books it (nor, closed at that price, states its own
         // estimate); put back, it does again.
-        const est = async () => ({ draw: (await page.textContent('#bids-market-draw').catch(() => '')) ?? '', use: !!(await page.$('#bids-market-plan-use')),
+        // The 0.58.0 review: once booked as the plan says, a status in place of the same imperative.
+        seen.marketSet = (await page.textContent('#bids-market-plan-set').catch(() => null)) ?? null;
+        const est = async () => ({ draw: (await page.textContent('#bids-market-draw').catch(() => '')) ?? '', use: !!(await page.$('#bids-market-plan-use')), set: !!(await page.$('#bids-market-plan-set')),
           plan: await page.evaluate(() => document.body.textContent.match(/would draw about ([\d,]+) today/)?.[1] ?? null) });
         const price0 = await page.inputValue('#sat-price');
         const before = await est();
@@ -8837,9 +8839,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.answered[0]?.[1] === 'bids-plan-face-use' && seen.answered[1]?.[1] === 'bids-plan-market-use'
       && s.world.bids?.counter?.term === 'station' && s.world.bids?.counter?.agreed === false && s.world.bids?.chosen?.offer === 'network'
       && seen.market !== null && s.world.bids?.market?.week === 50 && s.bidsAdvice?.plan === 'market'
-      && ((lc) => !!lc && /^With .+ on top, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
-        && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && /This is the last call, and that's [\d,]+ short\./.test(lc.raised.draw)
-        && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && lc.back.draw === lc.before.draw)(seen.lastCall)
+      && seen.marketSet === 'Week 50 selected · confirm at the Office.'
+      && ((lc) => !!lc && /^With .+ on top(?: and .+ below)?, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
+        && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && !lc.before.use && lc.before.set
+        && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
+        && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);

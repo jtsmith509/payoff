@@ -28,6 +28,7 @@ import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor,
 import { slipStory } from './belt';
 import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
+import { REVEALS_KEPT, revealMemory } from './reveal';
 import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
@@ -53,7 +54,7 @@ import { activePlans, applyEdits, unavailableConflict, pairKey, planConflicts, p
 import { autosaveKey, backUp, BACKUPS, clearAuto, clearTest, deleteSlot, exportSave, listSlots, newSlotId, readAuto, readSlot, readTest, safeFileName, useAutosave, writeAuto, writeSlot, type SlotMeta } from './slots';
 import { POSITIONS, positionFor, type Position } from './positions';
 import { pinnedPath, type Assignment } from './assignments';
-import { ringMoment } from './moment';
+import { ringMoment, ringRevealKey } from './moment';
 import { lookOf, ringShotSvg } from './ringshot';
 import { arenaInsideSvg, buildingSvg, championPhotoSvg, wallPlaceSvg, marqueeSwapSvg, type MarqueeSide, roadSceneSvg, classicPosterSvg, classicSkylineSvg, clippingPhotoSvg, courierPhotoSvg, harborVenueSvg, inkPortraitSvg, marqueeName, type PosterInfo, iconSvg, mapSvg, portraitSvg, smallHallSvg, titleArtSvg, venueState, venueSvg, type PortraitOptions } from './art';
 
@@ -4223,28 +4224,13 @@ function posterInfo(main?: readonly [string, string], result?: { line: string; s
     date: d ? `${dayName(d)}, ${dateFull(d).replace(/, \d{4}$/, '')}` : `Saturday, ${end.monthName} · week ${end.weekOfYear}`,
     hall: bill ? bill.venue.name : `${homeTown()} · ${home ? home.capacity.toLocaleString('en-US') : ''} seats`, ...(main ? { main } : {}), ...(result ? { result } : {}) };
 }
-/**
- * Each picture that reveals itself (D152) does it once: the first time it's drawn, not on every redraw. The arena's
- * interior and the marquee substitution (D167) are recorded in the save by their night, so a reload or a reopened report
- * shows the still.
- */
-const revealed = new Set<string>();
-/** The run the reveals above belong to (the 0.57.0 review): a New Game or a load starts them afresh. */
-let revealedFor: object | null = null;
+/** Each picture that reveals itself does it once (reveal.ts); held back behind the Show File (I225). */
+const revealMem = revealMemory();
 function firstReveal(key: string): boolean {
   // Behind the Show File that opens after a big show, a picture waits to reveal itself until it's closed (I225).
   if (showFileFirst) return false;
-  if (revealedFor !== game) { revealed.clear(); revealedFor = game; }
-  if (revealed.has(key)) return false;
-  revealed.add(key);
-  if (!/^(inside|marquee|champ|ring):/.test(key) || !game) return true;
-  if (game.revealed?.includes(key)) return false;
-  game.revealed = [...(game.revealed ?? []), key].slice(-REVEALS_KEPT);
-  queueMicrotask(() => { if (game) save(); });
-  return true;
+  return revealMem.first(game, key, game?.revealed, (keep) => { game!.revealed = keep; queueMicrotask(() => { if (game) save(); }); });
 }
-/** How many recorded reveals a save keeps: the latest nights are the only ones that could still be first seen. */
-const REVEALS_KEPT = 24;
 /**
  * The one motion setting (D167): on or off, defaulting to the system's reduced-motion preference. With it off, every
  * scene is drawn as its still. Kept in this browser, not in a save.
@@ -4385,7 +4371,7 @@ function ringScene(r: WeekReport): HTMLElement | null {
   const look = (id: string) => lookOf(id, portraitOpts(id));
   const [wid, lid] = m.winner ? [m.winner, m.loser] : [m.ids[0], m.ids[1]];
   const svg = ringShotSvg({ key: m.key, kind: m.kind, winner: look(wid), ...(lid ? { loser: look(lid) } : {}), house: m.house, fill: m.fill, reaction: m.reaction, label: `In the ring: ${said}; ${houseWords}${crowdWords}.` });
-  const anim = firstReveal(`ring:${m.key}`);
+  const anim = firstReveal(ringRevealKey(m));
   const pic = raw(svg, `ring-pic${anim ? ' pv-anim pv-wait' : ''}`);
   if (anim) startWhenSeen(pic);
   return h('figure', { class: 'ring-moment', id: 'ring-moment', 'data-kind': m.kind, 'data-key': m.key, onclick: (e: Event) => skipReveal(e.currentTarget as HTMLElement) },
@@ -7935,8 +7921,9 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
           satOffice() ? [h('br', {}), h('span', { class: 'note', id: 'sat-office' }, satOffice())] : null,
           sl.expected ? [h('br', {}), h('span', { class: 'note', id: 'sat-expected' }, sl.expected)] : null,
           sl.range ? h('details', { class: 'note', id: 'sat-range' }, h('summary', {}, 'The range'), sl.range) : null,
-          sl.cover ? [h('br', {}), h('span', { class: 'note', id: 'sat-cover' }, sl.cover)] : null,
-          ((gl) => gl ? [h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice(), nextSaturday()?.week))))(saturdayLines(satPrice(), v))) : null,
+          // The range's details is a block: the line after it starts on its own, with no break (the 0.58.0 review's blank line).
+          sl.cover ? [sl.range ? null : h('br', {}), h('span', { class: 'note', id: 'sat-cover' }, sl.cover)] : null,
+          ((gl) => gl ? [sl.range && !sl.cover ? null : h('br', {}), h('span', { id: 'price-goal', class: gl.short ? 'error' : '' }, gl.text), gl.ladder ? [h('br', {}), h('span', { class: 'note', id: 'price-ladder' }, gl.ladder)] : null] : null)(gateGoalLine(satPrice(), nextSaturday()?.week))))(saturdayLines(satPrice(), v))) : null,
       h('div', { class: 'form-row', id: 'talent-row' }, h('span', { class: 'label' }, 'Talent'),
         h('button', { id: 'open-talent', onclick: () => { talentTab = v.pool.length && !o.release ? 'free' : 'roster'; openFile('roster'); } }, ic('roster', 14), 'Open Talent'),
         h('span', { class: 'help', id: 'talent-summary' }, `Sign ${o.hire ? nameOf(o.hire) : 'nobody'}${o.hire && o.hire === p.hire ? ' (the office\'s pick)' : ''} · release ${o.release ? nameOf(o.release) : 'nobody'}${o.turns?.length ? ` · turn ${o.turns.map((id) => nameOf(id)).join(', ')}` : ''}`,
@@ -11631,7 +11618,17 @@ function satDraftPrice(): number {
   const g = game!, p = g.world.promotion, dr = g.draft;
   const o = dr?.key === 'owner' && dr.week === g.world.week + 1 ? dr.value as OwnerDraft : null;
   const night = o?.price ?? p?.ticketPrice ?? 0;
+  // The price the Office would submit (the 0.58.0 review: one effective price for the selector, this forecast and the
+  // decision): the office's own while it sets Saturday, as the selector's byOffice reads it.
+  const v = officeStep()?.view;
+  if (v?.admission && (o?.satOffice || ((o?.sat === undefined) && officeSaturday(v)))) return officeSatPrice(v, night) ?? night;
   return o && o.sat !== undefined ? (o.sat ?? night) : (p?.saturdayPrice ?? night);
+}
+/** The new market's Saturday once played: its week and the house it drew (null before). */
+function marketPlayed(): { week: number; house: number } | null {
+  const w = game?.world, mk = w?.bids?.market, market = w?.market;
+  const show = mk && market ? w!.history.find((x) => x.week === mk.week)?.shows.find((sh) => sh.townId === market.id) : undefined;
+  return show ? { week: mk!.week, house: show.attendance } : null;
 }
 /** The roster's best known in the new market, most first. */
 function marketKnown(n = 3): Array<{ id: string; v: number }> {
@@ -11693,7 +11690,8 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   // The deal reaching the market starts the week after it's signed (or started, once signed); a Saturday there booked
   // before its first broadcast, with nobody known, draws the market's floor at Saturday's price (the 0.54.0 packet).
   const dealFrom = b.chosen && tv ? tv.from : now + 1;
-  const satNowPrice = o.sat !== undefined ? (o.sat ?? o.price) : (g.world.promotion?.saturdayPrice ?? o.price);
+  // The price the Office will submit for Saturday (the 0.58.0 review): the office's own while it sets it.
+  const satNowPrice = satDraftPrice();
   const early = mkt && d.market !== undefined && broadcastsBefore(d.market, dealFrom) === 0 && !known.length;
   // A later date to suggest beside the warning (the 0.54.0 review): the first with three broadcasts before it, else the last.
   const later = early ? weeks.find((wk) => broadcastsBefore(wk, dealFrom) >= 3) ?? weeks.at(-1) : undefined;
@@ -11707,8 +11705,8 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   const easyDraw = mkt && d.market !== undefined && level() === 'easy' && known.length >= 2 ? ((fig) => {
     if (!fig) return null;
     const est = marketToday(fig), bar = fig.bars.marketHouse, last = fig.freeWeeks.at(-1), lastCall = last === undefined || now >= last - 1;
-    return `With ${nameOf(known[0]!.id)} and ${nameOf(known[1]!.id)} on top, as they're known there today: about ${est.toLocaleString('en-US')} of ${mkt.capacity.toLocaleString('en-US')} at ${price(satNowPrice)}. The ending needs ${bar.toLocaleString('en-US')}.`
-      + (est >= bar ? '' : lastCall ? ` This is the last call, and that's ${(bar - est).toLocaleString('en-US')} short.` : ' The broadcasts have weeks yet to teach the faces.');
+    return `With ${nameOf(known[0]!.id)} and ${nameOf(known[1]!.id)} on top and the next two below, as they're known there today: about ${est.toLocaleString('en-US')} of ${mkt.capacity.toLocaleString('en-US')} at ${price(fig.saturdayPrice ?? satNowPrice)}. The ending needs ${bar.toLocaleString('en-US')}.`
+      + (est >= bar ? '' : lastCall ? ` ${(bar - est).toLocaleString('en-US')} short at this price. Last chance to book.` : ' The broadcasts have weeks yet to teach the faces.');
   })(officeAdvice()?.fig) : null;
   return h('div', { class: 'form-sub', id: 'bids', tabindex: -1 }, h('h3', {}, open ? 'The networks\' letters' : `A Saturday in ${mkt?.name ?? 'the new market'}`),
     open ? [
@@ -11738,8 +11736,15 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
         // Easy (D201): what the plan followed says about the Saturday this week.
         if (!f || open) return null;
         const dec = f.p.decision?.market !== undefined ? f.p.decision : null, ck = planCheckText(f.p, f.a.fig);
-        const text = dec ? planDecisionText(dec) : f.p.id === 'money' ? 'The money plan books it only with room to spare over the bar at the last call.' : f.p.id === 'market' ? `The plan waits for the last call, when the broadcasts have taught it the most faces. ${ck?.text ?? ''}` : null;
-        return text ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, dec ? [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => setPlan(f.p.id, bidsPlanMoves(dec), o, set) }, 'Book it as the plan says')] : null) : null;
+        const chosen = !!dec && d.market === dec.market;
+        const text = chosen ? null : dec ? planDecisionText(dec) : f.p.id === 'money' ? 'The money plan books it only with room to spare over the bar at the last call.' : f.p.id === 'market' ? 'The plan waits for the last call, when the broadcasts have taught it the most faces.' : null;
+        // Once the draft holds the plan's date (the 0.58.0 review), a status, not the same imperative again.
+        const act = dec ? (chosen ? h('span', { class: 'note', id: 'bids-market-plan-set' }, `Week ${wkNo(dec.market!)} selected · confirm at the Office.`)
+          : [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => setPlan(f.p.id, bidsPlanMoves(dec), o, set) }, 'Book it as the plan says')]) : null;
+        // The plan's checkpoint stays beside the control (the 0.58.0 review): a big show's priority can take the top line.
+        // Not twice: with Easy's estimate shown above it, the line keeps to the plan's word.
+        const check = ck && !easyDraw && f.p.id !== 'face' ? h('span', { id: 'bids-market-check' }, text ? ' ' : '', ck.text, ck.fix ? ` ${ck.fix}` : '') : null;
+        return text || check || act ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, check, act) : null;
       })(followedPlan())) : null);
 }
 
@@ -11832,7 +11837,7 @@ function bidsGoals(): HTMLElement {
     h('div', { class: 'goals', id: 'bids-goals' },
       h('div', { class: 'goal', id: 'bids-goal-money' }, h('i', {}, '·'), h('span', {}, `Money: ${dollars(TV_BIDS.money)} net over the run, guaranteed weeks counted (${signed(net)} so far${after.weeks ? `, ${after.weeks} guaranteed weeks in it` : ''})`)),
       h('div', { class: 'goal', id: 'bids-goal-face' }, h('i', {}, '·'), h('span', {}, `A face: one wrestler known in ${TV_BIDS.faceTowns} towns besides ${bidsHall()?.name ?? 'home'}${face && face.towns.length ? ` (${nameOf(face.id)}: ${face.towns.length})` : ' (no one yet)'}`)),
-      h('div', { class: 'goal', id: 'bids-goal-market' }, h('i', {}, '·'), h('span', {}, `A new market: ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')} at a Saturday in ${mk?.name ?? 'the new market'}${b?.market ? ` (week ${wkNo(b.market.week)})` : ' (none booked)'}`)),
+      h('div', { class: 'goal', id: 'bids-goal-market' }, h('i', {}, '·'), h('span', {}, `A new market: ${barsOf(TV_BIDS, game!.world).marketHouse.toLocaleString('en-US')} at a Saturday in ${mk?.name ?? 'the new market'}${b?.market ? ((pl) => (pl ? ` (week ${wkNo(pl.week)}: drew ${pl.house.toLocaleString('en-US')})` : ` (week ${wkNo(b.market!.week)})`))(marketPlayed()) : ' (none booked)'}`)),
       h('div', { class: 'goal', id: 'bids-goal-house' }, h('i', {}, '·'), h('span', {}, `And for any of them: the Classic grosses ${dollars(classicFloorGate(sc))}`))),
     h('p', { class: 'note' }, 'One ending is enough, with the Classic\'s gate.'));
 }
@@ -11891,10 +11896,18 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
     };
   }
   if (cp.metric === 'market') {
-    const town = mk?.name ?? 'The new market', now = Math.round(cp.now ?? 0).toLocaleString('en-US');
+    const town = mk?.name ?? 'The new market', now = Math.round(cp.now ?? 0).toLocaleString('en-US'), bar = fig.bars.marketHouse;
+    // Played: the house it drew (the 0.58.0 review), not the estimate.
+    const played = marketPlayed();
+    if (played) return { text: `${town} drew ${played.house.toLocaleString('en-US')} in week ${wkNo(played.week)}${played.house >= bar ? `, over the ${bar.toLocaleString('en-US')} the ending needs` : `: ${(bar - played.house).toLocaleString('en-US')} under the ${bar.toLocaleString('en-US')} the ending needs`}.`, fix: null };
+    // The estimate's assumption stays in view: the two best known there on top, the next two below.
+    const basis = ` (the two best known there on top, the next two below, at ${price(fig.saturdayPrice ?? 0)})`;
+    const lastCall = !fig.bids.market && cp.state === 'behind' && cp.week === fig.week;
     return {
-      text: cp.state === 'ahead' ? `${town} would draw about ${now} today, over the ${fig.bars.marketHouse.toLocaleString('en-US')} the ending needs.` : `${town} would draw about ${now} today. The plan wants ${cp.target.toLocaleString('en-US')} by ${by}${cp.target < fig.bars.marketHouse ? ` and ${fig.bars.marketHouse.toLocaleString('en-US')} by the last call` : ''}.`,
-      fix: cp.state === 'behind' ? 'Let the main event\'s less known man talk, so both are known there (the plan\'s pick on the broadcast).' : null,
+      text: cp.state === 'ahead' ? `${town} would draw about ${now} today${basis}, over the ${bar.toLocaleString('en-US')} the ending needs.`
+        : lastCall ? `${town} would draw about ${now} today${basis}: ${(bar - Math.round(cp.now ?? 0)).toLocaleString('en-US')} short at this price. Last chance to book.`
+          : `${town} would draw about ${now} today${basis}. The plan wants ${cp.target.toLocaleString('en-US')} by ${by}${cp.target < bar ? ` and ${bar.toLocaleString('en-US')} by the last call` : ''}.`,
+      fix: cp.state === 'behind' ? lastCall ? 'A lower Saturday price draws more there.' : 'Let the main event\'s less known man talk, so both are known there (the plan\'s pick on the broadcast).' : null,
     };
   }
   return {
