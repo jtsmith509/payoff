@@ -20,12 +20,15 @@ From Codex's text audit of 0.57 (2026-12-08): "Payoff can be a text-rich game, a
   - **Broadcast:** the station's judging weeks are said twice. Three general paragraphs come before the choices. The counter's 22.5 is nowhere near the audience estimates.
   - **Results:** the loop's result is under both "Your calls" and "Around the territory".
 
+- A second critique of the Office (2026-12-08) found the same screen visually flat: a forecast, a routine setting and a time-sensitive booking all carry the same weight, and the price control sits apart from its consequence. It asks for more depth in the controls and one distinct object for the week's live issue.
+
 ## Goals
 
 - A player can answer these at a glance, on a phone and on a desktop, without opening anything unrelated:
   - **Three Saturdays:** When does the counter close? What can I do now? Where are all the ways to win?
   - **Broadcast:** What does the station need this week? What does each choice give away? Who goes on TV?
   - **Results:** What changed because of what I decided? Which town needs a look? Where is the full report?
+- **The Office:** at a glance, what needs attention this week, what changing the price does, and which button moves the week forward.
 - Every fact on these screens has one home. Anywhere else it appears is a short reminder that links to that home.
 - Each screen still shows on every level what it shows now. Explanations move into details the player can open; no fact is removed.
 
@@ -33,6 +36,7 @@ From Codex's text audit of 0.57 (2026-12-08): "Payoff can be a text-rich game, a
 
 - The other screens and scenarios (New Game, the other openings, Cards, Feuds, Roster, Books, Inbox, finales). They come in the rollout, with what the pilot teaches.
 - After airing, reporting the audience and who became known. That belongs to the results side of TV, in the rollout.
+- The game-wide icon vocabulary (ticket, lock, belt, TV set, telegram) beyond the icons the pilot's screens already use, the venue vignettes, the bout builder's paired portraits and lock, and paper looks for the Books and telegrams. They come with the rollout.
 - A shared "one home per fact" system (approach B below). It waits until the rollout shows which facts actually repeat.
 - Any engine, save or balance change. The engine version doesn't move, and no harness is rerun.
 
@@ -40,12 +44,13 @@ From Codex's text audit of 0.57 (2026-12-08): "Payoff can be a text-rich game, a
 
 - **Losing the voice:** the telegram, the booker's judgment, the champion's line and the Courier stay, each where it helps.
 - **Hiding a fact behind a click that the player needs to make the decision in front of them.** A deadline, a cost, a target or a risk stays beside its choice.
-- **Leaking across levels:** Normal and Hard must not gain Easy's advice, and no level gains a figure it doesn't show now.
+- **Leaking across levels:** Normal and Hard must not gain Easy's advice, and no level gains a figure it doesn't show now, with one exception the designer chose: the rent warning (decision 8).
 - **Two places disagreeing:** where the same words must appear twice (the endings in the opening and in Goals), one function writes both.
 
 ## Constraints
 
 - Page only: `packages/web/src/main.ts`, `page.html` for styles, and the browser checks.
+- The shared control styles change for every screen (decision 7), so every screen is shot before and after, both themes, both widths.
 - Saves and old reports load and read as before. Reports already saved keep the decision lines they were saved with.
 - The Saturday row's level rules from I297 stand: Easy gives the central estimate and the gate, with the range in a detail; Normal gives the range; Hard gives none.
 - Browser checks that read the changed wording are updated to the new wording, not loosened. Checks known to read it: "You approved the booker" (2), "Monday to Friday" (1), "Expected attendance" (1), "To cover the hall" (2), "Interview only" (1), the judging-weeks line (1), and the opening's `intro-*` ids (5).
@@ -65,6 +70,9 @@ From Codex's text audit of 0.57 (2026-12-08): "Payoff can be a text-rich game, a
 3. The pilot includes the road price and Saturday price rows, which every scenario's Office shares.
 4. The broadcast choices are labelled by what they do ("Settles a pairing", "Keeps the rematch open", "Interview only"), with "Booker's pick" and "Plan's pick" as badges.
 5. "Your calls" shows only what the owner set: a price, a finish, a signing, a broadcast choice, a refusal answered. A week left to the booker has no "Your calls".
+6. The Office visual critique (2026-12-08) folds into the pilot: the price rows rebuilt around control → consequence, Steiger's booking slip as the one distinct object, and distinct states for the price controls, "Delegate…" and "Review cards". The game-wide icon vocabulary and the 8-bit art wait for the rollout.
+7. The new control styles (three degrees of depth) apply everywhere, through the shared styles, with before-and-after screens of every screen.
+8. The road price row warns of a town that won't cover its rent, on Easy with the shortfall and on Normal without a number. Hard gets nothing.
 
 ## The screens
 
@@ -104,7 +112,14 @@ Any one of these wins
 
 ### 2. The Three Saturdays Office
 
-- **The priority line** (`satPriorities`, before his first date): "{name}'s manager's counter closes Sat. June 21." with the link "See his terms". It drops "His manager's counteroffer and the towns of his dates are set at the Office".
+- **The booking slip (the designer, new):** the priority line (`satPriorities`, before his first date) becomes the one object on the Office with its own surface: a slip with the ticket icon and his portrait (`portraitOpts`), "{name} · Sat. June 21", and the action "Review terms" with its deadline beside it: "Counter closes Sat. June 21". It scrolls to his block and focuses the counter. It drops "His manager's counteroffer and the towns of his dates are set at the Office", and the Office's own "Week 23 · June 2–7" line, which the masthead already gives.
+  - *(My call.)* The slip is for a live issue with an action and a deadline. Other scenarios' "Coming up" strips stay as they are until the rollout decides which of their issues earn a slip.
+  - *(My call.)* The slip is its own element at the top of the Office, not the priority line restyled. `officePriority()` shows only the top-ranked item, and on Easy a slipping plan (tier 1) would otherwise push the slip off in the week its deadline matters most. The priority line keeps working as today below it, minus the visitor item while the slip shows (one home). The slip shows only on the Office; the Cards keep today's line.
+  - *(My call.)* Its states, each an action and a deadline:
+    - before his first date, counter open: "Review terms · Counter closes Sat. June 21";
+    - before his first date, counter answered, a town can still move: "Review his dates · Towns set by Sat. {next date}";
+    - in his date weeks (25, 26, 27): "Review his dates · He works Sat. {date}", and on his last date the loss ask: "His manager hears a loss ask this week";
+    - after his last date: no slip; a flat note as today.
 - **His block** (`#visitor`) is the one home for his terms:
   - One line for the deal, with what a full house at the current Saturday price pays him.
   - The counter as its own row, with its consequence and its date: "Take the counter: $250 + 30% of each gate over $7,000 (a full house pays him $250) · open until Sat. June 21".
@@ -112,28 +127,41 @@ Any one of these wins
 - **The plans** are unchanged; I297 settled them.
 - **Goals** are unchanged, except that the endings share the opening's function, so the money ending gains its figure.
 
-### 3. The price rows, every scenario (`#price-row`, `#sat-row`)
+### 3. The price rows, every scenario (`#price-row`, `#sat-row`): control → consequence
+
+Each row puts the price and what it does on one line. The detail is a level down.
 
 ```
-Road price · Mon–Fri   [$1.75]   6,932–8,963 on the loop · last week 8,480 at $1.75
-                                 ▸ Cover the hall
-Saturday price         [The office's price ($1.75)]
-                       Sat. June 21 · Harbor City, 4,000 seats
-                       2,801 to a full house: every Saturday there sold out
-                       Covers the hall at 618 paid ($1,080)
+Road price · Mon–Fri   [−] $1.75 [+] ▾   ~7,217 paid · $11,482–$13,187 at the gate      (Easy)
+                                          ▸ Last week and the forecast's assumptions
+                                          Lone Pine: ~70 paid, 23 short of the rent      (Easy, only when a town misses)
+                                          ▸ Paid seats needed to cover rent
+Saturday price         [The office's price ($1.75) ▾]  = $1.75 · ~3,501 paid · ~$6,127 at the gate  [Range]
+                       Sat. June 21 · Harbor City, 4,000 seats · covers the hall at 618 paid ($1,080)
 ```
 
 - **Road price:**
-  - "Monday to Friday on the loop." becomes part of the label.
-  - "Current $1.75" shows only when the draft price differs from the current one ("$1.75 → $2.00"), not when it repeats the select.
-  - The attendance line keeps its numbers and drops the sentence around them.
-  - The five-town "To cover the hall" list moves into a "Cover the hall" detail.
+  - The amount is the control: an inset value with raised **−** and **+** steps beside it that move one step along the existing price list, and a chevron that opens the full list. It is still one native select underneath for the keyboard and screen readers; the steps only move its value. *(My call.)*
+  - The consequence sits on the same line, at each level's precision:
+    - Easy: "~{central} paid · {gate range} at the gate".
+    - Normal: "{low}–{high} paid".
+    - Hard: "last week {n} at {price}" (Hard gives no estimate today and gains none).
+  - "Current $1.75" shows only when the draft differs ("$1.75 → $2.00"). "Monday to Friday on the loop" becomes the label's "Mon–Fri".
+  - Last week's nights and the forecast's assumptions (Easy's central range, "Saturday aside") go into one detail beneath.
+  - **The rent warning (the designer, new):** a town whose own forecast at this price misses its hall's rent is named beside the price, at each level's precision:
+    - Easy: "Lone Pine: ~70 paid, 23 short of the rent", from that town's central estimate.
+    - Normal: "Lone Pine may not cover the rent", when the low end of its range misses. No number.
+    - Hard: nothing.
+    - This is the one figure the pilot adds. It is computed per town with the same forecast the loop uses (`priceForecast` with one town), so the towns add up to the loop line.
+    - *(My call.)* Both levels warn on the same test, so Normal never warns where Easy is silent: the low end of the town's full range misses the rent. They differ only in what they say. Easy gives its central figure and either the shortfall ("~70 paid, 23 short of the rent") or, when the central figure covers it, the risk ("~105 paid; a thin night falls short of the rent's 93"). Normal says "may not cover the rent".
+  - The five-town list becomes a small table in a detail, "Paid seats needed to cover rent": town, seats, paid needed, rent.
 - **Saturday price:**
-  - The show line is the date, the town and the seats.
-  - The expected house keeps its level rules (I297) in shorter words.
-  - The cover line is one town's figure and stays visible.
-  - Channel 6's ceiling and the target's ladder (D184, I292) stay, in the same short form.
-- **The status lines above the rows** ("Lately about $X a week at the gate", "Payroll …", "Last week …") join into one line where they fit. If they don't, the builder keeps them on separate lines.
+  - It keeps a labelled select, because the office's price, the same as the road and a fixed price are different modes. The effective price shows beside it ("= $1.75"). It is the same effective price the forecast and the submitted decision use. That single calculation is the 0.58 review's Port Adair fix (today `satDraftPrice` ignores the Office's recompute that `officeSatPrice` makes), which merges before the pilot starts; the pilot builds on it and doesn't redo it.
+  - The consequence follows on the same line at the I297 level rules: Easy the central house and gate, with **Range** as a small labelled detail beside it; Normal the range; Hard none.
+  - The second line is the date, the town and seats, and the cover figure for that one hall, visible.
+  - Channel 6's ceiling and the target's ladder (D184, I292) stay, in the same short form, under the consequence.
+- **The status lines above the rows** ("Lately about $X a week at the gate", "Payroll …", "Last week …") join into one flat line where they fit. If they don't, the builder keeps them on separate lines.
+- **Talent** becomes a small icon-and-label button ("Talent") with the counts beside it: "No roster changes · 15 on the roster, 4 free agents". When there is a change, that line names it ("Signing Pete Rourke").
 
 ### 4. The broadcast desk (`#broadcast`, every TV scenario)
 
@@ -183,6 +211,22 @@ Who talks …
 - **The foot** has one instruction. "Open a town below for its card. Continue … when you're done." becomes "Open a night for its card." The Continue button keeps its label.
 - **Unchanged:** the Courier, its headline and deck, the photo, the ring shot and the numbers.
 
+### 6. Controls, everywhere: three degrees of depth
+
+- **Flat:** the ledger and reference figures, status lines and notes. No border or shadow beyond today's rules.
+- **An edge:** anything that takes input.
+  - Buttons get a raised edge (a 1px lighter top, a darker bottom), a pressed state that sinks it, and a strong focus ring (2px, the accent at full contrast, offset 2px) in both themes.
+  - Value fields and selects get a slight inset.
+  - The four Office controls read as four kinds:
+    - the price, a value you adjust, is an inset field with steps;
+    - Talent, which opens a file, is a small icon button;
+    - "Delegate…", which opens a menu, gets a chevron;
+    - "Review cards", which moves the week forward, stays the copper primary, raised.
+- **Its own surface:** the week's one live issue (the booking slip) and, as today, the paper objects (telegram, Courier, ticket).
+- *(My call.)* Only the control styles (buttons, fields, selects, focus, pressed states) change on every screen. Which things sit on their own surface changes only on the Office in the pilot; other screens keep their cards and panels until the rollout. The before-and-after screens of every screen are there to judge the controls.
+- **The step strip** (`weekSteps`, "Office › Cards › Run") carries the orientation. Its done steps get a check and its current step a clear marker, at a size that registers at a glance. It is in the page today but hard to see; the builder finds out why.
+- Respect `prefers-reduced-motion` for the pressed animation, and keep the 44px phone targets.
+
 ## How it's checked
 
 - `measure.cjs` runs before and after on the same four screens, at both widths, with the results in the I-entry. The targets are guidance, not gates:
@@ -195,6 +239,10 @@ Who talks …
   - A new check walks the three screens and asks each screen's questions from Goals: the counter's date beside "See his terms" and the endings in the opening; the target beside the audiences in the counter week; "Your calls" absent in a week left to the booker and present when the owner changed the price.
   - It also checks that the history is on the promotion's card and not in the panel, and that the champion's line shows on the Cards when the visitor is booked.
 - Screens of each, desktop and phone, for the designer.
+- Every screen in the game before and after the control styles, both themes, both widths, side by side for the designer.
+- The Office answers its three questions in a glance test on the screens: the slip is the only surfaced object, the price's consequence is on the price's line, and "Review cards" is the only primary.
+- The rent warning: a check where Lone Pine misses on Easy (with the number), on Normal (without), and on Hard (absent), and where the towns' figures add up to the loop's.
+- Keyboard: the price steps, the select and the focus ring work with the keyboard alone; the steps have labels ("Lower the road price", "Raise the road price").
 - A few routine weeks played on Three Saturdays and the Bids before the merge.
 - `pnpm check`, then the full browser suite. Merge and publish when it passes.
 
@@ -202,5 +250,7 @@ Who talks …
 
 - The exact words of each shortened line, within D183's rule and the sketches above.
 - Whether the status lines join into one line at 390px.
+- How the price row wraps at 390px: the consequence goes under the control, never beside it in a squeezed column.
+- The exact edge, inset and shadow values, from the existing tokens, checked for contrast in both themes.
 - The detail and link styling, from the existing `details`, `.note` and `.link` styles.
 - Where a counter-week line sits when the desk has no audience estimates on that level.
