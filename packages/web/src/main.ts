@@ -30,7 +30,7 @@ import { slipStory } from './belt';
 import { callWords, bookerCall, fallLine, finishIn, masterLine, masterPitch, moveGrade, moveKindWords, moveName, moveOf, moveRecord, moveTownsLine, otherChoice, programMoveLine, townRead, type MoveChoice } from './moves';
 import { applyPlan, getPath, planEdits, same, topPatch, type PlanApplied } from './plan-draft';
 import { REVEALS_KEPT, revealMemory } from './reveal';
-import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
+import { answerFor, counterOpen, courierAfterLine, courierVisitorLine, facedHim, feeFor, settlementRows, lossOpen, managerTerms, movableSaturdays, refusalWords, satBookerLine, satEndings, starsText, termsText, visitorAskOf, visitorDraftOf, type VisitorDraft } from './saturdays';
 import { ideaReason, jobTitle, pitchTitle, reasonAdds, type IdeaLevel } from './ideas';
 import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefore, broadcastsWord, counterOpen as bidCounterOpen, givenList, marketFloorLine, marketOpen, marketWeeks, moneyText, marketReachText, reachOf, reachText, type BidsDraft } from './bids';
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
@@ -4467,7 +4467,8 @@ function introPanel(): HTMLElement {
       h('div', { class: 'row', style: 'gap: 12px' }, h('span', { class: 'crest big' }, p.shortName),
         h('div', {}, h('h3', {}, `You've taken over ${w.promotion?.name ?? 'the promotion'}`), h('p', { class: 'note' }, p.tagline))),
       h('button', { class: 'ghost', id: 'intro-close', onclick: () => { introDismissed = true; render(); } }, 'Dismiss')),
-    h('p', {}, p.history),
+    // Three Saturdays leads with the wire (the text pilot, TEXT-PLAN §1): the history is on the promotion's card.
+    satRun() ? null : h('p', {}, p.history),
     champRun() ? h('p', { id: 'intro-champion' }, `In all that time it has never had a champion. Three Saturdays decide whether it gets one people will pay to see: announce the belt at week ${wkNo(FIRST_CHAMPION.announceWeek)}'s show, crown its first champion at week ${wkNo(FIRST_CHAMPION.crownWeek)}'s, and put it on the line at week ${wkNo(FIRST_CHAMPION.defenseWeek)}'s.`) : null,
     beltRun() ? beltIntro() : null,
     satRun() ? satIntro() : null,
@@ -5716,7 +5717,7 @@ function attractionLine(card: Card, week: number): string {
     const a = attractionOf(on)!;
     const lift = blind() ? `${pro(on).He}'s on the poster, so the house should come up where there's room.` : `${pro(on).He}'s on the poster: about +${attractionPct(a)}% on the house where there's room.`;
     // A visiting star with terms (D192): paid from the Saturday's gate, and he doesn't lose without his manager's word.
-    if (a.deal) return `In person: ${nameOf(on)}, ${a.hook}. ${lift} ${Cap(pro(on).his)} cut: ${termsText(a.deal)}. ${lossAgreedFor(a, week) || managerReply()?.agreed ? `${Cap(pro(on).his)} manager agreed to a loss tonight.` : `${pro(on).He} wins, or it ends in a disqualification or a draw: a loss needs ${pro(on).his} manager's word.`} This is one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
+    if (a.deal) return `In person: ${nameOf(on)}, ${a.hook}. ${lift} ${Cap(pro(on).his)} cut: ${termsText(a.deal)}. ${lossAgreedFor(a, week) || managerReply()?.agreed ? `${Cap(pro(on).his)} manager agreed to a loss tonight.` : `${pro(on).He} wins, or it ends in a disqualification or a draw: a loss needs ${pro(on).his} manager's word.`} ${pro(on).He} doesn't work for the belt.${satRun() && satMen().champion ? ` ${nameOf(satMen().champion!)}: “He can have the Saturdays. He doesn't get near the belt.”` : ''} This is one of ${pro(on).his} dates (${attractionDates(a, week)}).`;
     return `Special attraction: ${nameOf(on)}, ${a.hook}. ${lift} This week spends one of ${pro(on).his} dates (${attractionDates(a, week)}).${neededDate(on, a, week) ? ` It isn't a big show, but without ${pro(on).him} the roster can't fill the card, so ${bookerName()} spends the date rather than save it.` : ''}`;
   }
   const roster = game?.world.promotion?.roster ?? [];
@@ -6707,25 +6708,41 @@ function satMoney(): { dates: number; net: number; without: number } {
   const g = game!, v = g.scenario.visitor, dates = v ? visitorDates(g.world, v) : [];
   return { dates: dates.length, net: dates.reduce((s, d) => s + d.net, 0), without: (g.scenario.without ?? 0) * dates.length };
 }
-/** The telegram, the terms and the office's voices (D192). */
+/** The three endings' facts (the text pilot): one source for the opening and for Goals. */
+function satEndingList() {
+  const g = game!, x = barsOf(THREE_SATURDAYS, g.world), second = townAtIndex(g.world, x.townIndex);
+  return satEndings({ money: x.money, hall: g.world.towns[0]!.name, without3: (g.scenario.without ?? 0) * 3, endDate: saturdayWords(x.endWeek),
+    starGain: x.starGain, starHouse: x.starHouse, town: second?.name ?? 'The second town', townHouse: x.townHouse });
+}
+/** Focus his counter in his block at the Office, as the priority line's link does. */
+function toVisitorTerms(): void {
+  const el = document.getElementById('visitor');
+  el?.scrollIntoView({ block: 'start' });
+  (document.getElementById('visitor-counter') ?? el?.querySelector('input, select') as HTMLElement | null)?.focus({ preventScroll: true });
+}
+/**
+ * The telegram, his dates and terms, the endings and the booker (D192; the text pilot, TEXT-PLAN §1): the wire leads,
+ * dates are civil, the endings come from the function Goals uses, and the booker names a plan only while the Office shows it.
+ */
 function satIntro(): HTMLElement {
-  const g = game!, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world), hall = g.world.towns[0]!, second = townAtIndex(g.world, x.townIndex);
-  const { visitor, champion, prospect } = satMen();
+  const g = game!, sc = g.scenario, x = barsOf(THREE_SATURDAYS, g.world);
+  const { visitor, prospect } = satMen();
   const a = sc.visitor ? g.world.wrestlers[sc.visitor]?.attraction : undefined;
-  const [d1, , d3] = x.dates as [number, number, number];
-  const said = (who: string, line: string, id: string) => h('blockquote', { class: 'advice', id }, h('p', {}, `“${line}”`), h('p', { class: 'note' }, who));
+  const [d1, d2, d3] = x.dates as [number, number, number];
+  const sa = satAdvice(), chosen = satChosen();
+  const hedgeTown = sa?.adv.recommended === 'star' && (chosen === null || chosen === 'star') && sa.adv.plans.star.ask?.towns?.length ? satPlanName('town') : null;
+  const booker = satBookerLine({ easy: level() === 'easy', prospect: prospect ? nameOf(prospect) : null, hedgeTown });
   return h('div', { id: 'intro-sat' },
     h('p', { class: 'telegram', id: 'intro-telegram' }, `${nameOf(sc.visitor).toUpperCase()} AVAILABLE THREE SATURDAYS STOP GUARANTEE PLUS SHARE OF GATE STOP SEND DATES AND PROPOSED OPPONENTS`),
-    h('p', {}, `${nameOf(sc.visitor)} is a national name: Star Power ${visitor ? spOf(visitor) : '?'}, more than anyone you have. He works the Saturdays of weeks ${x.dates.map((wk) => wkNo(wk)).join(', ')} (${saturdayWords(d1)} to ${saturdayWords(d3)}), then he's gone. Week ${wkNo(x.endWeek)}'s Saturday is the one after.`),
-    a?.deal ? h('p', { id: 'intro-terms' }, `His terms: ${termsText(a.deal)}, in place of a payoff. His manager has a counteroffer, open until the first date. He doesn't lose unless his manager agrees, and he doesn't work for the belt.`) : null,
-    h('p', {}, 'His dates can come out ahead three ways, and one is enough:'),
-    h('ul', { class: 'plain', id: 'intro-endings' },
-      h('li', {}, h('b', {}, 'The money. '), `Charge for him: his three dates have to clear ${dollars(x.money)} more than three full ${hall.name} houses at today's price would without him.`),
-      h('li', {}, h('b', {}, 'A local star. '), `Put him with one of yours: a man who faces him, then headlines week ${wkNo(x.endWeek)}'s Saturday ${x.starGain} Star Power better than today, before ${x.starHouse.toLocaleString('en-US')}.`),
-      h('li', {}, h('b', {}, 'A town. '), `Take a date to ${second?.name ?? 'the second town'}, then give it week ${wkNo(x.endWeek)}'s Saturday too, and draw ${x.townHouse.toLocaleString('en-US')} there.`)),
-    said(`The accountant`, `Three full houses without him, at ${price(satPriceOf(undefined, g.world.promotion))}, leave ${dollars((sc.without ?? 0) * 3)} after the payoffs and the rent. He has to beat that, after his cut.`, 'intro-accountant'),
-    said(`${Cap(bookerName())}, your booker`, `${prospect ? `Put ${nameOf(prospect)} across from him.` : 'Put one of ours across from him.'} Whoever stands with him on the poster comes out a bigger man, and the town remembers who was there.`, 'intro-booker'),
-    champion ? said(`${nameOf(champion)}, your champion`, 'He can have the Saturdays. He doesn\'t get near the belt.', 'intro-champ') : null);
+    h('p', {}, `A national name, Star Power ${visitor ? spOf(visitor) : '?'}: more than anyone you have.`),
+    h('dl', { class: 'intro-facts', id: 'intro-facts' },
+      h('dt', {}, 'His dates'), h('dd', {}, `Sat. ${saturdayWords(d1)} · ${saturdayWords(d2)} · ${saturdayWords(d3)}`),
+      h('dt', {}, 'After he leaves'), h('dd', {}, `Sat. ${saturdayWords(x.endWeek)}`),
+      a?.deal ? [h('dt', {}, 'His terms'), h('dd', { id: 'intro-terms' }, `${termsText(a.deal)}. His manager's counter is open until Sat. ${saturdayWords(d1)}.`)] : null),
+    h('p', { class: 'intro-endings-head' }, h('b', {}, 'Any one of these wins')),
+    h('ul', { class: 'plain', id: 'intro-endings' }, satEndingList().map((e) => h('li', {}, h('b', {}, `${e.title}: `), e.text))),
+    booker ? h('blockquote', { class: 'advice', id: 'intro-booker' }, h('p', {}, `“${booker}”`), h('p', { class: 'note' }, `${Cap(bookerName())}, your booker`)) : null,
+    h('button', { class: 'secondary', id: 'intro-see-terms', onclick: toVisitorTerms }, 'See his terms'));
 }
 /** Three Saturdays' goals (D192), each with where it stands. */
 function satGoals(): HTMLElement {
@@ -6736,11 +6753,14 @@ function satGoals(): HTMLElement {
   const final = satSaturdays().find((s) => s.week === x.endWeek);
   const there = !!second && (visitorDates(g.world, v ?? '').some((d) => d.townId === second.id) || satSaturdays().some((s) => x.dates.includes(s.week) && s.week >= now && s.townIndex === x.townIndex));
   const signed = (n: number) => `${n < 0 ? '−' : '+'}${dollars(Math.abs(n))}`;
+  const progress: Record<'money' | 'star' | 'town', string | null> = {
+    money: m.dates ? `${signed(m.net - m.without)} after ${m.dates} date${m.dates === 1 ? '' : 's'}` : null,
+    star: best ? `${nameOf(best.id)}: ${satGain(best.id) >= 0 ? '+' : '−'}${Math.abs(satGain(best.id))} so far` : null,
+    town: there || final?.townIndex === x.townIndex ? [there ? 'a date there' : null, final?.townIndex === x.townIndex ? `${saturdayWords(x.endWeek)} there` : null].filter(Boolean).join(', ') : null };
   return h('section', { class: 'panel' }, h('h3', {}, 'Goals'),
     h('div', { class: 'goals', id: 'sat-goals' },
-      h('div', { class: 'goal', id: 'sat-goal-money' }, h('i', {}, '·'), h('span', {}, `The money: his dates clear ${dollars(x.money)} over full houses without him${m.dates ? ` (${signed(m.net - m.without)} after ${m.dates} date${m.dates === 1 ? '' : 's'})` : ''}`)),
-      h('div', { class: 'goal', id: 'sat-goal-star' }, h('i', {}, '·'), h('span', {}, `A local star: a man who faced him headlines week ${wkNo(x.endWeek)}, Star Power +${x.starGain} on the takeover, before ${x.starHouse.toLocaleString('en-US')}${best ? ` (${nameOf(best.id)}: ${satGain(best.id) >= 0 ? '+' : '−'}${Math.abs(satGain(best.id))} so far)` : ''}`)),
-      h('div', { class: 'goal', id: 'sat-goal-town' }, h('i', {}, '·'), h('span', {}, `A town: a date in ${second?.name ?? 'the second town'} and week ${wkNo(x.endWeek)}'s Saturday there, ${x.townHouse.toLocaleString('en-US')} or more${there || final?.townIndex === x.townIndex ? ` (${[there ? 'a date there' : null, final?.townIndex === x.townIndex ? `week ${wkNo(x.endWeek)} there` : null].filter(Boolean).join(', ')})` : ''}`))),
+      satEndingList().map((e) => h('div', { class: 'goal', id: `sat-goal-${e.id}` }, h('i', {}, '·'),
+        h('span', {}, `${e.title}: ${e.text}`, progress[e.id] ? h('span', { class: 'goal-progress' }, ` (${progress[e.id]})`) : null)))),
     h('p', { class: 'note' }, 'One is enough.'));
 }
 /** Three Saturdays' lines at the Office (D192): the counteroffer before his first date, his dates, the last date's ask. */

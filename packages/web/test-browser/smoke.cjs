@@ -7730,9 +7730,17 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     const start = await page.evaluate(() => ({ wire: document.querySelector('#intro-telegram')?.textContent ?? '', terms: document.querySelector('#intro-terms')?.textContent ?? '',
-      endings: document.querySelectorAll('#intro-endings li').length, goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-sat')?.textContent ?? '',
+      endings: document.querySelectorAll('#intro-endings li').length, endingTexts: [...document.querySelectorAll('#intro-endings li')].map((e) => e.textContent), intro: document.querySelector('#intro')?.textContent ?? '',
+      accountant: !!document.querySelector('#intro-accountant'), champ: !!document.querySelector('#intro-champ'), booker: document.querySelector('#intro-booker')?.textContent ?? '',
+      goals: [...document.querySelectorAll('#sat-goals .goal')].map((g) => g.textContent), mast: document.querySelector('#mast-sat')?.textContent ?? '',
+      goalBases: [...document.querySelectorAll('#sat-goals .goal > span')].map((g) => { const c = g.cloneNode(true); c.querySelector('.goal-progress')?.remove(); return c.textContent; }),
       visitor: document.querySelector('#visitor-terms')?.textContent ?? '', counter: !!document.querySelector('#visitor-counter'), dates: document.querySelectorAll('#visitor-dates select').length,
       prio: document.querySelector('#office-priority, .office-priority')?.textContent ?? '' }));
+    await page.click('#intro-see-terms');
+    const seeTerms = await page.evaluate(() => document.activeElement?.id ?? '');
+    const champ = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); const c = s.scenario.champion; return !!c && s.world.promotion.roster.includes(c); });
+    // One endings function: the opening's lines are the goals' lines, short of each goal's progress in parentheses.
+    const sameEndings = start.endingTexts.length === 3 && start.endingTexts.every((t, i) => start.goalBases[i] === t);
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.selectOption('#visitor-town-27', '1');
     await page.selectOption('#visitor-town-28', '1');
@@ -7745,7 +7753,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#visitor-panel');
     const panel = await page.textContent('#visitor-panel');
     await page.click('#tab-week');
-    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000/.test(start.terms) && start.endings === 3
+    check(/Three Saturdays/.test(ng.title) && ng.victory.length === 4 && /AVAILABLE THREE SATURDAYS STOP/.test(start.wire) && /\$1,000 a date, plus 15% of each gate over \$7,000\. His manager's counter is open until Sat\. June 21\./.test(start.terms) && start.endings === 3
+      && /^The money: \$[\d,]+ over three full Harbor City houses without him \(\$[\d,]+\)$/.test(start.endingTexts[0] ?? '') && /^Millbrook: /.test(start.endingTexts[2] ?? '') && sameEndings
+      && !/made its name on weeknight cards/.test(start.intro) && !start.accountant && !start.champ && /^“Put .+ across from him\. Whoever stands/.test(start.booker) && seeTerms === 'visitor-counter'
       && start.goals.length === 3 && /To his first Saturday/.test(start.mast) && start.counter && start.dates === 4 && /first date is week 25/.test(start.prio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
       `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, commit, fold, panel })})`);
@@ -7787,15 +7797,24 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const end = await page.evaluate(() => ({ heading: document.querySelector('#desk-title')?.textContent ?? '', goals: [...document.querySelectorAll('#end-goals .goal')].map((g) => g.textContent),
       dates: document.querySelectorAll('#end-dates tr').length, total: !!document.querySelector('#end-dates-total'), courier: document.querySelector('#end-courier')?.textContent ?? '',
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
-    check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l)) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3
+    check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3
       && /He puts a local over once, on the last date/.test(seen.loss) && /manager (agreed|said no)/.test(seen.reply)
       && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
-      `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ seen, end })})`);
+      `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
     check(pp.settle?.[0] === 'sf-settle-gate' && pp.settle?.includes('sf-settle-guarantee') && pp.settle?.at(-1) === 'sf-settle-net' && /drew [\d,]+ to .+, the first of his three Saturdays here\./.test(pp.courier)
       && pp.guests === 1 && /a guest card for /.test(pp.lede),
       `his first date's Show File has the accountant's settlement, the Courier's line and his guest card (${JSON.stringify(pp)})`);
     await ctx.close();
+    const easy = await fresh(browser);
+    await easy.page.click('#new-game');
+    await easy.page.click('#scenario-three-saturdays');
+    await easy.page.click('label[for="difficulty-easy"]');
+    await easy.page.click('#start-scenario');
+    await easy.page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    const easyBooker = (await easy.page.textContent('#intro-booker').catch(() => '')) ?? '';
+    await easy.ctx.close();
+    check(/send his second date to Millbrook/.test(easyBooker) && easy.errors.length === 0, `on Easy the booker's opening line is the star plan's hedge (${easyBooker})`);
   }
   // 129. Three Saturdays' acceptance (D192 step 5, I270): on territory 2, where `sim saturdays` wins each approach, each is
   // played through the page to its own ending and no other. Money ($4,500 over full houses under the hall rules, I285): Saturday's price $3.50 on his dates (I289) and
