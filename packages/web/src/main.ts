@@ -6865,7 +6865,7 @@ function satPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: bo
           h('li', {}, h('span', { class: 'label' }, 'His manager '), word ?? 'nothing this week'),
           sat ? h('li', {}, h('span', { class: 'label' }, 'Main event '), satBoutText(p.bout)) : null,
           ck ? h('li', { id: `sat-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: easy && id === (mine ?? rec) ? 'primary' : '', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); set(satPlanDraft(p, o)); } }, 'Set this week as this plan does')) : null);
+        p.price !== null || p.ask ? h('div', { class: 'row' }, h('button', { class: 'secondary', id: `sat-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); set(satPlanDraft(p, o)); } }, 'Set this week as this plan does')) : null);
     }));
 }
 /** The best man left on Saturday's card for the plan's final main event: not the prospect, by Star Power. */
@@ -10566,7 +10566,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
       h('p', { class: 'bc-o-what' }, line(plan.pick)),
-      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : '', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planPick(d)),
+      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : 'secondary', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planPick(d)),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
         // A bout keeps the speaker chosen below (the Channel 6 review: the interview is a choice of its own).
@@ -11881,7 +11881,7 @@ function bidsPlans(put: (patch: Partial<BidsDraft>) => void): HTMLElement | null
           h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
           h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: easy && id === (mine ?? rec) ? 'primary' : '', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); put(planDraft(p.decision!)); } }, 'Answer as this plan does')) : null);
+        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => { pickPlan(id); put(planDraft(p.decision!)); } }, 'Answer as this plan does')) : null);
     }));
 }
 
