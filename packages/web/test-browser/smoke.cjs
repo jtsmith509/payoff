@@ -9091,22 +9091,22 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     const look = () => page.evaluate(() => {
-      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+      const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && window.getComputedStyle(e).visibility !== 'hidden'; };
       const probe = document.createElement('span'); probe.style.color = 'var(--accent)'; document.body.append(probe);
-      const accent = getComputedStyle(probe).color; probe.remove();
+      const accent = window.getComputedStyle(probe).color; probe.remove();
       const use = document.querySelector('#sat-plan-star-use');
       const cur = document.querySelector('.steps li.current span') ?? document.querySelector('.steps li.current');
       return {
         primaries: [...document.querySelectorAll('main button.primary, #action-bar button.primary')].filter(vis).map((b) => b.id),
-        useClass: use?.className ?? null, useShadow: use ? getComputedStyle(use).boxShadow : null,
-        stepBg: cur ? getComputedStyle(cur).backgroundColor : null,
-        fieldShadow: getComputedStyle(document.querySelector('select#price')).boxShadow, accent,
+        useClass: use?.className ?? null, useShadow: use ? window.getComputedStyle(use).boxShadow : null,
+        stepBg: cur ? window.getComputedStyle(cur).backgroundColor : null,
+        fieldShadow: window.getComputedStyle(document.querySelector('select#price')).boxShadow, accent,
       };
     });
     const focusPrice = async () => {
       await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0); });
       for (let k = 0; k < 250 && !(await page.evaluate(() => document.activeElement?.id === 'price')); k++) await page.keyboard.press('Tab');
-      return page.evaluate(() => { const e = document.activeElement; const s = getComputedStyle(e); return { id: e.id, width: s.outlineWidth, color: s.outlineColor, style: s.outlineStyle }; });
+      return page.evaluate(() => { const e = document.activeElement; const s = window.getComputedStyle(e); return { id: e.id, width: s.outlineWidth, color: s.outlineColor, style: s.outlineStyle }; });
     };
     const seen = { light: await look() };
     seen.light.focus = await focusPrice();
@@ -9120,7 +9120,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(300);
-    seen.pressed = await page.$eval('#sat-plan-star-use', (e) => getComputedStyle(e).transform);
+    seen.pressed = await page.$eval('#sat-plan-star-use', (e) => window.getComputedStyle(e).transform);
     await page.mouse.up();
     const ok = (t) => t.primaries.join() === 'confirm-owner' && /\bsecondary\b/.test(t.useClass ?? '') && t.useShadow && t.useShadow !== 'none'
       && t.focus.id === 'price' && t.focus.width === '2px' && t.focus.style === 'solid' && t.focus.color === t.accent;
