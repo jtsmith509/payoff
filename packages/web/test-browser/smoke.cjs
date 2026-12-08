@@ -8960,7 +8960,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(seen.narrow.sat && seen.narrow.clipped.length === 0 && seen.narrow42.length === 0 && /The Office recommends: A face/.test(seen.rec)
       && /^Following the Office's plan: The new market\. You chose it\. The Office recommends A face: /.test(seen.picked.lead) && seen.picked.chosen.join() === 'bids-plan-market' && seen.picked.pressed.join() === 'bids-plan-market-use' && seen.w41.mem?.plan === 'market'
-      && seen.w42.chosen === 'challenger' && seen.w42.mem?.plan === 'market' && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
+      && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
       `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
   }
 
