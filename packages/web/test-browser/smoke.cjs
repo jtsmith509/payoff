@@ -8695,7 +8695,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(behind.there && !behind.anim && shot.kind === 'belt' && /^\d+:Sat:/.test(shot.key) && shot.anim && shot.poses === 3 && shot.continueOn && !waiting
       && /holds the Heavyweight Championship over (his|her) head while the referee raises (his|her) hand/.test(shot.label) && /, Heavyweight Championship$/.test(shot.head) && /^Won the vacant title against .+, clean, \d+ min\.$/.test(shot.line)
       && only(frames.start.poses, 0) && frames.start.arms === 0 && frames.start.glint === 0 && only(frames.raise.poses, 1) && frames.raise.arms > 0 && frames.raise.glint === 0 && only(frames.aloft.poses, 2) && frames.aloft.glint === 1 && only(frames.held.poses, 2) && frames.held.glint === 0 && frames.held.arms === 1
-      && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.includes(`ring:${shot.key}`)
+      && settled.anim === 0 && only(settled.poses, 2) && again.anim === 0 && again.final === 1 && rec.some((k) => k.startsWith(`ring:${shot.key}:`))
       && still.motion === 'off' && still.running === 0 && only(still.poses, 2) && errors.length === 0 && rm.errors.length === 0,
       `the belt raise: held behind the Show File, played once when seen (hand raised, then the belt aloft with a glint, the house up at the raise), skippable, Continue there throughout, the still after a reload and under reduced motion (${JSON.stringify({ behind, shot, waiting, frames, settled, again, rec: rec.filter((k) => k.startsWith('ring:')), still })})`);
   }
@@ -8795,7 +8795,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         // The 0.57.0 review: one estimate at Saturday's draft price. Raised past what the house will bear, the row says how
         // short it falls at the last call and the plan no longer books it (nor, closed at that price, states its own
         // estimate); put back, it does again.
-        const est = async () => ({ draw: (await page.textContent('#bids-market-draw').catch(() => '')) ?? '', use: !!(await page.$('#bids-market-plan-use')),
+        // The 0.58.0 review: once booked as the plan says, a status in place of the same imperative.
+        seen.marketSet = (await page.textContent('#bids-market-plan-set').catch(() => null)) ?? null;
+        const est = async () => ({ draw: (await page.textContent('#bids-market-draw').catch(() => '')) ?? '', use: !!(await page.$('#bids-market-plan-use')), set: !!(await page.$('#bids-market-plan-set')),
           plan: await page.evaluate(() => document.body.textContent.match(/would draw about ([\d,]+) today/)?.[1] ?? null) });
         const price0 = await page.inputValue('#sat-price');
         const before = await est();
@@ -8837,9 +8839,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.answered[0]?.[1] === 'bids-plan-face-use' && seen.answered[1]?.[1] === 'bids-plan-market-use'
       && s.world.bids?.counter?.term === 'station' && s.world.bids?.counter?.agreed === false && s.world.bids?.chosen?.offer === 'network'
       && seen.market !== null && s.world.bids?.market?.week === 50 && s.bidsAdvice?.plan === 'market'
-      && ((lc) => !!lc && /^With .+ on top, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
-        && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && /This is the last call, and that's [\d,]+ short\./.test(lc.raised.draw)
-        && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && lc.back.draw === lc.before.draw)(seen.lastCall)
+      && seen.marketSet === 'Week 50 selected · confirm at the Office.'
+      && ((lc) => !!lc && /^With .+ on top(?: and .+ below)?, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
+        && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && !lc.before.use && lc.before.set
+        && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
+        && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
@@ -8956,8 +8960,120 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(seen.narrow.sat && seen.narrow.clipped.length === 0 && seen.narrow42.length === 0 && /The Office recommends: A face/.test(seen.rec)
       && /^Following the Office's plan: The new market\. You chose it\. The Office recommends A face: /.test(seen.picked.lead) && seen.picked.chosen.join() === 'bids-plan-market' && seen.picked.pressed.join() === 'bids-plan-market-use' && seen.w41.mem?.plan === 'market'
-      && seen.w42.chosen === 'challenger' && seen.w42.mem?.plan === 'market' && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
+      && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
       `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
+  }
+
+  // 145. A genuine 0.57.0 save (the 0.58.0 review's P1): Three Saturdays on territory 16 on Easy, week 23 played, no plan
+  // ever chosen, recorded from the 0.57.0 page (packages/web/test/fixtures/three-saturdays-0.57.0.json). It loads as it is,
+  // not rebuilt, with or without its decision log; the recommendation 0.57.0 kept as `satAdvice` isn't read as the owner's
+  // choice, so the Office recommends rather than follows; and the next week plays on.
+  {
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'three-saturdays-0.57.0.json'), 'utf8');
+    const open057 = async (text) => {
+      const { ctx, page, errors } = await fresh(browser);
+      await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), text);
+      await page.reload();
+      const offer = await page.evaluate(() => ({ cont: !!document.querySelector('#continue'), rebuild: /Rebuild/.test(document.querySelector('#app')?.innerText ?? '') }));
+      if (offer.cont) await continueRun(page);
+      return { ctx, page, errors, offer };
+    };
+    const { ctx, page, errors, offer } = await open057(fixture);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const at = await page.evaluate(() => ({ week: document.querySelector('.ticker b')?.textContent ?? '', priority: document.querySelector('#office-priority')?.innerText ?? '',
+      rebuilt: /rebuilt on this version/.test(document.querySelector('#app')?.innerText ?? '') }));
+    const s0 = await saved(page);
+    const played = await playOfficeWeek(page);
+    const s1 = await saved(page);
+    await ctx.close();
+    const raw = JSON.parse(fixture); delete raw.log;
+    const bare = await open057(JSON.stringify(raw));
+    const bareOk = bare.offer.cont && !bare.offer.rebuild && !!(await bare.page.waitForSelector('#confirm-owner', { timeout: 120000 }).catch(() => null)) && bare.errors.length === 0;
+    await bare.ctx.close();
+    check(offer.cont && !offer.rebuild && at.week === '24' && !at.rebuilt && s0.satAdvice === undefined && !/Following the Office's plan/.test(at.priority)
+      && played !== null && s1.world.week === 24 && bareOk && errors.length === 0,
+      `a genuine 0.57.0 Three Saturdays save loads as it is (with or without its log), its kept recommendation not read as the owner's choice, and plays on (${JSON.stringify({ offer, at, satAdvice: s0.satAdvice ?? null, week: s1.world.week, bareOk, errors })})`);
+  }
+
+  // 146. Changing plans in Three Saturdays (the 0.58.0 review): on territory 16 on Easy, week 23, the owner sets
+  // Millbrook's plan (his dates in weeks 26 and 28 moved there), with the Office's recommendation named apart from his
+  // plan; then A local star's, which withdraws Millbrook's week-28 move and keeps its own week-26 hedge. Changing a
+  // date the plan set marks it Edited, naming the change; putting it back clears the mark. The week played under it
+  // remembers the plan and logs the pick; a plan picked the next week, not yet played, and the plan before it both
+  // survive a rebuild by replaying the log.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-three-saturdays');
+    await page.click('label[for="difficulty-easy"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '16');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const towns = () => page.$$eval('select[id^="visitor-town-"]', (xs) => Object.fromEntries(xs.map((x) => [x.id.replace('visitor-town-', ''), x.value])));
+    const seen = { start: await towns() };
+    await page.click('#sat-plan-town-use');
+    seen.town = { towns: await towns(), mine: (await page.textContent('#sat-plan-mine').catch(() => '')) ?? '', rec: (await page.textContent('#sat-plan-rec').catch(() => '')) ?? '' };
+    await page.click('#sat-plan-star-use');
+    seen.star = { towns: await towns(), lead: await page.evaluate(() => document.querySelector('#sat-recommend')?.innerText ?? ''), edited: !!(await page.$('#sat-plan-star-edited')) };
+    const planned = seen.star.towns['26'];
+    await page.selectOption('#visitor-town-26', planned === '0' ? '1' : '0');
+    seen.edit = (await page.evaluate(() => document.querySelector('#sat-plan-star-edited')?.closest('.bid-plan')?.innerText ?? '')) ?? '';
+    await page.selectOption('#visitor-town-26', planned);
+    seen.back = !!(await page.$('#sat-plan-star-edited'));
+    await playOfficeWeek(page);
+    const s24 = await saved(page);
+    seen.w23 = { mem: s24.satAdvice ?? null, pick: s24.log?.map((e) => e.pick?.plan ?? null) ?? [] };
+    await page.click('#sat-plan-town-use');
+    seen.pending = (await saved(page)).planPick ?? null;
+    await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('payoff-road-to-december')); x.engine = '0.16.0'; localStorage.setItem('payoff-road-to-december', JSON.stringify(x)); });
+    await page.reload();
+    await page.click('#load-game');
+    await page.click('#load-auto');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    const r = await saved(page);
+    seen.rebuilt = { from: r.rebuilt?.from ?? null, week: r.world.week, mem: r.satAdvice ?? null, pick: r.planPick ?? null, log: r.log?.map((e) => e.pick?.plan ?? null) ?? [],
+      chosen: await page.evaluate(() => [...document.querySelectorAll('#sat-plans .bid-plan')].filter((e) => [...e.querySelectorAll('.badge')].some((x) => x.textContent === 'Chosen')).map((e) => e.id)) };
+    await ctx.close();
+    check(seen.town.towns['26'] === '1' && seen.town.towns['28'] === '1' && /^Your plan · Millbrook\./.test(seen.town.mine) && /^Office recommendation · A local star: /.test(seen.town.rec)
+      && seen.star.towns['26'] === '1' && seen.star.towns['28'] === seen.start['28'] && seen.star.towns['28'] !== '1' && /^Following the Office's plan: A local star\./.test(seen.star.lead) && !seen.star.edited
+      && /Edited/.test(seen.edit) && /You changed .+'s town since the plan set it\./.test(seen.edit) && !seen.back
+      && seen.w23.mem?.plan === 'star' && seen.w23.pick.includes('star') && seen.pending?.week === 24 && seen.pending?.plan === 'town'
+      && seen.rebuilt.from === '0.16.0' && seen.rebuilt.week === 23 && seen.rebuilt.mem?.plan === 'star' && seen.rebuilt.log.includes('star')
+      && seen.rebuilt.pick?.week === 24 && seen.rebuilt.pick?.plan === 'town' && seen.rebuilt.chosen.join() === 'sat-plan-town' && errors.length === 0,
+      `Three Saturdays on Easy: switching from Millbrook's plan to A local star's withdraws Millbrook's moves and keeps its own, the owner's plan named apart from the recommendation, an edit marked and cleared, and the plan played and the one picked after it surviving a rebuild (${JSON.stringify({ seen, errors })})`);
+  }
+
+  // 147. The Office's Saturday price after a road edit (the 0.58.0 review): Television Bids on territory 21, Normal, the
+  // network taken at the letters. With Saturday handed to the office and the road then raised, the new market's line
+  // states the price the Saturday selector shows, the one the Office will submit, not the one it showed at the old road.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-tv-bids');
+    await page.click('label[for="difficulty-standard"]');
+    await page.click('#customize summary');
+    await page.fill('#seed', '21');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('label[for="bids-network"]');
+    await page.selectOption('#price', '150');
+    await page.selectOption('#sat-price', 'office');
+    const before = ((await page.textContent('#sat-price option[value="office"]')) ?? '').match(/\$(\d\.\d\d)/)?.[1] ?? null;
+    await page.selectOption('#price', '225');
+    const wk = await page.$$eval('#bids-market option', (os) => os.map((o) => o.value).filter(Boolean)[0]);
+    await page.selectOption('#bids-market', wk);
+    const seen = await page.evaluate(() => ({ sel: document.querySelector('#sat-price').value, opt: document.querySelector('#sat-price option[value="office"]').textContent,
+      floor: document.querySelector('#bids-market-floor')?.textContent ?? '' }));
+    const office = seen.opt.match(/\$(\d\.\d\d)/)?.[1] ?? null, floor = seen.floor.match(/ at \$(\d\.\d\d)/)?.[1] ?? null;
+    await ctx.close();
+    // Before the fix the line kept the office's price as it stood when chosen, at the old road.
+    check(seen.sel === 'office' && office !== null && floor === office && before !== null && office !== before && errors.length === 0,
+      `the new market's line prices Saturday at the Office's price after the road is raised, as the selector shows, not the price chosen at the old road (${JSON.stringify({ seen, before, office, floor, errors })})`);
   }
 
   await browser.close();

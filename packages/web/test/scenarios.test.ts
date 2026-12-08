@@ -296,6 +296,29 @@ describe('the year\'s facts and the year-end checkpoint (D135 S1)', () => {
       expect(e.amount).toBe(-rent(gate, C));
     }
   });
+  it('loads a genuine 0.57.0 Three Saturdays save as it is, its advice unconfirmed (the 0.58.0 review\'s P1)', () => {
+    // Recorded from the 0.57.0 page: territory 16 on Easy, week 23 played, no plan ever chosen. 0.57.0 kept the Office's
+    // recommendation as `satAdvice`; 0.58.0 reads that field as the owner's choice, so a save from before it drops it.
+    const raw = JSON.parse(readFileSync(new URL('./fixtures/three-saturdays-0.57.0.json', import.meta.url), 'utf8')) as Record<string, unknown> & { world: World };
+    expect(raw.engine).toBe('0.57.0');
+    expect(raw.satAdvice).toEqual({ plan: 'star' });
+    const today = { engine: ENGINE_VERSION, compatible: [...COMPATIBLE_ENGINES], constantsHash: constantsHash(C), rulesetVersion: RULESET_VERSION, scenarioIds: scenarioIds() };
+    const s = checkSave(raw, today);
+    if (typeof s === 'string') throw new Error(s);
+    expect(s.world.week).toBe(23);
+    expect(s.satAdvice).toBeUndefined();
+    expect(s.bidsAdvice).toBeUndefined();
+    expect(s.log).toHaveLength(1);
+    // Saved on this version, the owner's choice is his and stays.
+    const mine = checkSave({ ...raw, engine: ENGINE_VERSION, satAdvice: { plan: 'town' }, bidsAdvice: { plan: 'market' } }, today);
+    if (typeof mine === 'string') throw new Error(mine);
+    expect(mine.satAdvice).toEqual({ plan: 'town' });
+    expect(mine.bidsAdvice).toEqual({ plan: 'market' });
+    // 0.56.0 kept the Bids' recommendation the same way.
+    const bids = checkSave({ ...raw, engine: '0.56.0', bidsAdvice: { plan: 'face' } }, today);
+    if (typeof bids === 'string') throw new Error(bids);
+    expect(bids.bidsAdvice).toBeUndefined();
+  });
   it('continues a genuine 0.53.0 Television Bids save with Port Adair booked, on one price, to Port Adair (the 0.54.0 review)', () => {
     // Recorded from the 0.53.0 page: the network taken in week 40 with Port Adair's Saturday in week 50, week 41 played.
     const raw = JSON.parse(readFileSync(new URL('./fixtures/tv-bids-0.53.0.json', import.meta.url), 'utf8')) as Record<string, unknown> & { world: World & Record<string, unknown> };
