@@ -11309,7 +11309,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
     titleWall(r),
     frontPage(r, null),
     weekReview(r, null, { headline: false }),
-    weekReportPanel(r, false),
+    weekReportPanel(r, false, 'night', true),
     actionBar({ where: 'results', status: h('p', { class: 'ab-next' }, 'Open a night for its card.'), actions: [
       h('button', { class: 'ghost', id: 'results-books', onclick: () => openFile('books', thinTowns(r)) }, ic('books', 14), 'Open the Books'),
       memos ? h('button', { class: 'ghost', id: 'results-inbox', onclick: () => openFile('inbox') }, ic('memo', 14), `Inbox (${memos})`) : null,
@@ -11357,7 +11357,8 @@ function bidsLines(r: WeekReport, id: string): HTMLElement | null {
 function moveLines(r: WeekReport, id: string): HTMLElement | null {
   return Array.isArray(r.moves) && r.moves.length ? h('ul', { class: 'move-lines', id }, r.moves.map((x) => h('li', { class: 'title-line' }, ic('spark', 14), ' ', x))) : null;
 }
-function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLElement {
+/** `paperAbove`: the results screen, where the front page already gives the week's title, visitor, bids and move lines. */
+function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night', paperAbove = false): HTMLElement {
   const heading = final ? (r.folded ? 'The week it ended' : noClassic() ? 'The last week, with the official ratings' : `${Cap(classicShort())} week, with the official ratings`) : prefix === 'night' ? 'Last week, night by night' : 'Night by night';
   const net = r.cashAfter - r.cashBefore;
   const SLOTS: Record<string, string> = { main: 'Main', semi: 'Semi', opener: 'Opener', third: 'Third', fourth: 'Fourth', fifth: 'Fifth', sixth: 'Sixth' };
@@ -11367,10 +11368,10 @@ function weekReportPanel(r: WeekReport, final: boolean, prefix = 'night'): HTMLE
       h('span', { class: 'num' }, `Cash ${dollars(r.cashBefore)} → ${dollars(r.cashAfter)} `, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`))),
     r.budget ? h('p', { class: 'note' }, `December budget ${r.budget.adjusted ? 'adjusted: now' : 'committed:'} ${dollars(r.budget.production)} production, ${dollars(r.budget.promotion)} promotion.`) : null,
     // The week's championship news, in an older week's report too (Codex R11).
-    titleLines(r, `${prefix}-title-lines`),
-    visitorLines(r, `${prefix}-visitor-lines`),
-    bidsLines(r, `${prefix}-bids-lines`),
-    moveLines(r, `${prefix}-move-lines`),
+    paperAbove ? null : titleLines(r, `${prefix}-title-lines`),
+    paperAbove ? null : visitorLines(r, `${prefix}-visitor-lines`),
+    paperAbove ? null : bidsLines(r, `${prefix}-bids-lines`),
+    paperAbove ? null : moveLines(r, `${prefix}-move-lines`),
     tvRundown(r.tv, `${prefix}-tv-line`),
     r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null,
     h('div', {}, (final ? [...r.nights].sort((x, y) => Number(x.kind === 'loop') - Number(y.kind === 'loop')) : r.nights).map((n) => {

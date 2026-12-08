@@ -53,7 +53,10 @@ From Codex's text audit of 0.57 (2026-12-08): "Payoff can be a text-rich game, a
 - The shared control styles change for every screen (decision 7), so every screen is shot before and after, both themes, both widths.
 - Saves and old reports load and read as before. Reports already saved keep the decision lines they were saved with.
 - The Saturday row's level rules from I297 stand: Easy gives the central estimate and the gate, with the range in a detail; Normal gives the range; Hard gives none.
-- Browser checks that read the changed wording are updated to the new wording, not loosened. Checks known to read it: "You approved the booker" (2), "Monday to Friday" (1), "Expected attendance" (1), "To cover the hall" (2), "Interview only" (1), the judging-weeks line (1), and the opening's `intro-*` ids (5).
+- Browser checks that read the changed wording are updated to the new wording, not loosened. Checks known to read it: "You approved the booker" (2), "Expected attendance" (1), "To cover the hall" (2), "Interview only" (1), the judging-weeks line (1), and Three Saturdays' `intro-*` ids (check 128 only; the other scenarios' openings are untouched and their checks keep passing). No check reads "Monday to Friday". Only check 142 reads `#broadcast-plan-use`.
+- The road row gets `id="price-row"` (it had none). The Port Adair price fix is already in (`satDraftPrice`, check 147).
+- There is no 44px rule for phone targets: new controls (the price steps, Talent, the slip's action) get `min-height: 44px` at `max-width: 640px`, and existing controls are unchanged.
+- "Your calls" is absent in a week left to the booker, so checks 112 and 114 wait for `#front-page`. The booker's approval stays in the report data (kind `booker`), so the bout's record still shows it.
 - Text checks read `innerText` (I297).
 - Phone (390 × 844) and desktop (1440 × 900).
 
@@ -238,12 +241,13 @@ Who talks …
   - the ordinary result with no sentence said twice.
 - The browser checks:
   - Every check that read the old wording reads the new wording.
-  - A new check walks the three screens and asks each screen's questions from Goals: the counter's date beside "See his terms" and the endings in the opening; the target beside the audiences in the counter week; "Your calls" absent in a week left to the booker and present when the owner changed the price.
+  - Check 150 walks the three screens and asks each screen's questions from Goals: the counter's date beside "See his terms" and the endings in the opening; the target beside the audiences in the counter week; "Your calls" absent in a week left to the booker and present when the owner changed the price.
   - It also checks that the history is on the promotion's card and not in the panel, and that the champion's line shows on the Cards when the visitor is booked.
 - Screens of each, desktop and phone, for the designer.
 - Every screen in the game before and after the control styles, both themes, both widths, side by side for the designer.
 - The Office answers its three questions in a glance test on the screens: the slip is the only surfaced object, the price's consequence is on the price's line, and "Review cards" is the only primary.
-- The rent warning: a check where Lone Pine misses on Easy (with the number), on Normal (without), and on Hard (absent), and where the towns' figures add up to the loop's.
+- Check 148: one copper button per screen, raised secondaries, the accent focus ring, the step pill, nothing moving under reduced motion.
+- The rent warning (check 149): a check where Lone Pine misses on Easy (with the number), on Normal (without), and on Hard (absent), and where the towns' figures add up to the loop's.
 - Keyboard: the price steps, the select and the focus ring work with the keyboard alone; the steps have labels ("Lower the road price", "Raise the road price").
 - A few routine weeks played on Three Saturdays and the Bids before the merge.
 - `pnpm check`, then the full browser suite. Merge and publish when it passes.
