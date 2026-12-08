@@ -133,6 +133,11 @@ summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .bc-stakes p + p { margin-top: 6px; }
 .bc-phase { display: grid; gap: 4px; }
 .bc-phase p { margin: 0; }
+#broadcast-status .label { display: inline; }
+#broadcast-target { font-weight: 600; }
+details#broadcast-stakes > summary { cursor: pointer; font-weight: 600; }
+details#broadcast-stakes[open] > summary { margin-bottom: 6px; }
+details#broadcast-stakes.note { padding: 0; }
 #broadcast-need { font-weight: 600; }
 .bc-option[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .bc-option .bc-o-what, .bc-option .bc-o-outlook, .bc-option .bc-o-helps { grid-column: 1 / -1; }

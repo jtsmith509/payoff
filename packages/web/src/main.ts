@@ -36,7 +36,7 @@ import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefor
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
+import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
 import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, morningAfter, nightDate, nightLabel, saturdayOf, weekSpan, yearName } from './civil';
@@ -45,6 +45,7 @@ import { cardFrontSvg, championCard, guestCard, masterCard, nextCard, openingSer
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
+import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -10548,16 +10549,15 @@ function outlookText(o: { low: number; high: number } | null): string | null {
 }
 /** Where the broadcast stands in the station's calendar (the Channel 6 review): the pilot's auditions, then its judged six. */
 function tvPhase(tv: Television, wk: number): { label: string; note: string | null; judged: boolean } {
-  const range = (a: number, b: number) => `weeks ${wkNo(a)}–${wkNo(b)}`;
   if (tv.status === 'pilot') {
     const first = tv.decide - JUDGED_EPISODES + 1;
-    if (wk < first) return { label: 'Early pilot · Pilot auditions', judged: false, note: `Renewal is decided by ${range(first, tv.decide)}: the station judges those ${countWord(JUDGED_EPISODES)} episodes' average audience. These try out who draws and make your wrestlers known before then.` };
+    if (wk < first) return { label: 'Early pilot · Pilot auditions', judged: false, note: `The station renews on the average audience of the judged ${countWord(JUDGED_EPISODES)}. Auditions try out who draws and make your wrestlers known before then.` };
     return { label: `Renewal window · Episode ${wk - first + 1} of ${JUDGED_EPISODES}`, judged: true, note: null };
   }
   if (tv.status === 'renewed' && tv.rolling) {
     const first = tv.until - JUDGED_EPISODES + 1;
     if (wk >= first) return { label: `Renewal window · Episode ${wk - first + 1} of ${JUDGED_EPISODES}`, judged: true, note: null };
-    return { label: 'Renewed season', judged: false, note: `The next season is decided by ${range(first, tv.until)}.` };
+    return { label: 'Renewed season', judged: false, note: `The next season is decided by the average audience of the judged ${countWord(JUDGED_EPISODES)}.` };
   }
   return { label: `Renewed · on the air to week ${wkNo(tv.until)}`, judged: false, note: null };
 }
@@ -10637,6 +10637,14 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const air = () => answer((a) => ({ ...a, broadcast: pick }));
   const easy = level() === 'easy';
   const phase = tvPhase(tv, wk), needs = phase.judged ? tonightNeeds(tv, wk) : null;
+  // One status line (TEXT-PLAN §4): the phase, the episode, the judged weeks and their bar, last week's audience.
+  const rc = renewalCount(tv, wk), prev = tv.episodes.at(-1);
+  const status = [rc ? `judged weeks ${wkNo(rc.first)}–${wkNo(rc.by)} at ${score2(RENEW_BAR)}` : null, prev && prev.week === wk - 1 ? `last week ${prev.audience.toFixed(1)}` : null];
+  // The counter week (the Television Bids): this week's audience answers the counter, on every level.
+  const bidsFig = bidsRun() && game!.world.bids ? bidsFiguresOf(game!.world, C, game!.scenario.startCash, barsOf(TV_BIDS, game!.world)) : null;
+  const counterWeek = !!bidsFig && bidsRecordWeek(bidsFig);
+  const outlookOf = (p: BroadcastPick) => { const o = audienceOutlook(d, p); return counterWeek && o && !blind() ? `Audience about ${audienceReach(o, COUNTER_BAR)}` : outlookText(o); };
+  const planNow = planPick(d);
   const slotWord = (m: MatchBooking) => { const sl = positionLabel(ms.indexOf(m), n); return sl === 'main' ? 'main event' : sl === 'semi' ? 'semi-main' : sl === 'opener' ? 'opener' : `${sl} bout`; };
   const net = tv.production - tv.pilotFee;
   const offAir = tv.status === 'pilot' ? `Keeps every finish off TV · ${dollars(net)} net pilot cost` : 'Keeps every finish off TV';
@@ -10664,7 +10672,8 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const best = (xs: MatchBooking[]) => [...xs].sort((x, y) => mid(y) - mid(x) || ms.indexOf(y) - ms.indexOf(x))[0];
   const result = best(others.filter(settlesOnAir)), tease = best(others.filter((m) => !settlesOnAir(m)));
   const alt = pm && settlesOnAir(pm) ? tease ?? result : result ?? tease;
-  const titleOf = (m: MatchBooking | undefined, same: boolean) => !m ? 'Interview only' : settlesOnAir(m) ? (same ? `Air the ${slotWord(m)} instead` : 'Give the station a result') : `Tease ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}`;
+  // Each choice named by what it does (TEXT-PLAN §4): settles a pairing, keeps the rematch open, or an interview only.
+  const titleOf = (m: MatchBooking | undefined, _same?: boolean) => choiceTitle(m ? m.finish as Finish : null);
   // The owner's flagged bout leads, marked his, with the booker's pick beside it (answered: preselect it on the desk).
   const flagged = tvFlagged(d), yours = flagged && flagged.id !== d.proposal.matchId ? flagged : undefined;
   const options: Array<{ key: string; matchId: string | null; title: string; mark: string | null }> = [];
@@ -10704,11 +10713,14 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   };
   return h('div', { class: 'stack', id: 'broadcast' },
     h('p', { class: 'lead' }, `${tv.network ? Cap(tv.network.name) : tv.station.name} tapes ${night ? dayName(nightDate(wk, night.day)) : 'the loop card\'s first night'}${town ? ` in ${town}` : ''} for ${what}: ${hour ? `${tv.network!.slot.label}, two bouts and one interview` : 'one bout and one interview'} from the loop card.`),
-    h('div', { class: 'bc-phase', id: 'broadcast-phase' }, h('b', { class: 'label' }, phase.label), phase.note ? h('p', { class: 'note' }, phase.note) : null,
-      needs ? h('p', { id: 'broadcast-need' }, needs) : null),
+    h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { class: 'label', id: 'broadcast-phase' }, phase.label), ` · episode ${ep}`, status.filter(Boolean).map((x) => ` · ${x}`)),
+      phase.note && !phase.judged ? h('p', { class: 'note' }, phase.note) : null,
+      needs ? h('p', { id: 'broadcast-need' }, needs) : null,
+      counterWeek ? h('p', { id: 'broadcast-target' }, `This week's audience answers your counter: ${COUNTER_BAR.toFixed(1)} or better.`) : null),
     septemberLeadUp(tv, wk),
-    tv.episodes.length ? h('p', { class: 'note', id: 'station-line' }, needs ? `Last week's audience ${tv.episodes.at(-1)!.audience.toFixed(1)}.` : stationLine(tv)) : null,
-    h('div', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes' },
+    // How television works, open until the first episode has aired, folded after (TEXT-PLAN §4).
+    h('details', { class: easy ? 'bc-stakes' : 'note', id: 'broadcast-stakes', open: !tv.episodes.length && !game!.reports.some((r) => r.tv?.episode) },
+      h('summary', {}, 'How TV affects the gate'),
       h('p', {}, `The station reaches ${reached.join(', ')}. A good episode draws a bigger audience and makes the wrestlers on it known there, which sells tickets.`),
       easy && game!.world.presence ? h('p', { id: 'broadcast-presence' }, 'TV Presence is how a wrestler comes across on a small screen, and it isn\'t talk: the better it is, the faster the towns get to know him, the more his interview sells and the more an appearance does for the pairing. The office reads it from his look and a little of his talk until he\'s been on, and better each time he is.') : null,
       easy ? h('p', {}, 'But what airs free is seen for free. A clean win on television settles a pairing in those towns, so they pay less to see it again for about two weeks; a dirty finish costs about half that. A DQ or a draw keeps them wanting the rematch, and an interview only builds. The booker airs the semi-main to keep the main event for the house.') : null),
@@ -10716,14 +10728,16 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
       h('p', { class: 'bc-o-what' }, line(plan.pick)),
-      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : 'secondary', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planPick(d)),
+      h('button', { class: samePick(pick, plan.pick) ? 'ghost' : 'secondary', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planNow),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
         // A bout keeps the speaker chosen below (the Channel 6 review: the interview is a choice of its own).
         const op: BroadcastPick = { matchId: o.matchId, interview: pick.interview };
-        const on = pick.matchId === o.matchId, out = outlookText(audienceOutlook(d, op));
+        const on = pick.matchId === o.matchId, out = outlookOf(op);
+        // Easy: the option airing the plan's bout (the speaker is a choice of its own below).
+        const planMark = easy && !!planNow && planNow.pick.matchId === o.matchId;
         return h('button', { class: `choice bc-option${o.key === 'booker' ? ' suggested' : ''}`, id: `bc-option-${o.key}`, 'aria-pressed': String(on), onclick: () => set({ matchId: o.matchId }) },
-          h('b', {}, o.title), o.mark ? h('span', { class: `badge${o.key === 'yours' ? ' mine' : ''}` }, o.mark) : h('span', {}),
+          h('b', {}, o.title), h('span', {}, o.mark ? h('span', { class: `badge${o.key === 'yours' ? ' mine' : ''}` }, o.mark) : null, planMark ? [o.mark ? ' ' : null, h('span', { class: 'badge plan', id: 'bc-plan-badge' }, 'Plan\'s pick')] : null),
           h('span', { class: 'note bc-o-what' }, line(op)),
           out ? h('span', { class: 'bc-o-outlook num' }, out) : null,
           h('span', { class: `note bc-o-helps${((m) => m && settlesOnAir(m) && headliner(m))(ms.find((x) => x.id === o.matchId)) ? ' bc-o-warn' : ''}` }, helps(op)));
@@ -10761,7 +10775,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
             voices.map((id) => h('option', { value: id, selected: pick.interview === id }, `${nameOf(id)}, ${talkWords(d.talk[id]!)}${id === d.proposal.interview ? ' (the booker\'s pick)' : ''}`)),
             h('option', { value: '', selected: pick.interview === null }, 'No interview'))),
         h('p', { class: 'note' }, 'A good talker draws an audience and makes the feud known; the same voice week after week draws less.')),
-      !inList ? h('p', { class: 'bc-o-outlook num', id: 'broadcast-outlook' }, outlookText(audienceOutlook(d, pick)) ?? '') : null),
+      !inList ? h('p', { class: 'bc-o-outlook num', id: 'broadcast-outlook' }, outlookOf(pick) ?? '') : null),
     h('div', { class: 'row' },
       h('button', { class: 'primary', id: 'broadcast-air', onclick: air }, ic('tv', 15), mineNow ? 'Air your pick' : 'Air the booker\'s pick'),
       mineNow ? h('button', { class: 'ghost', id: 'broadcast-reset', onclick: () => setDraft(d.key, d.proposal) }, 'Back to the booker\'s pick') : null));

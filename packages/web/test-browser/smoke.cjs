@@ -6100,7 +6100,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       step: [...document.querySelectorAll('.steps li')].map((l) => l.textContent).join(' › '), advice: document.querySelector('#broadcast .advice')?.textContent ?? '',
       // The Channel 6 review: the pilot's phase, and a shortlist with what each airs, the audience it could draw and what it helps.
       phase: document.querySelector('#broadcast-phase')?.textContent ?? '',
-      options: [...document.querySelectorAll('#broadcast-options .bc-option')].map((b) => ({ title: b.querySelector('b')?.textContent ?? '', booker: !!b.querySelector('.badge'), on: b.getAttribute('aria-pressed'), out: b.querySelector('.bc-o-outlook')?.textContent ?? '', helps: b.querySelector('.bc-o-helps')?.textContent ?? '' })),
+      // One status line, the judging weeks said once, and the explainer open on the first airing (TEXT-PLAN §4).
+      renewal: (document.querySelector('#broadcast')?.innerText.match(/decided by weeks 21–26|judged weeks 21–26/g) ?? []).length, stakesOpen: document.querySelector('#broadcast-stakes')?.open ?? null,
+      options: [...document.querySelectorAll('#broadcast-options .bc-option')].map((b) => ({ id: b.id, title: b.querySelector('b')?.textContent ?? '', booker: !!b.querySelector('.badge'), on: b.getAttribute('aria-pressed'), out: b.querySelector('.bc-o-outlook')?.textContent ?? '', helps: b.querySelector('.bc-o-helps')?.textContent ?? '' })),
       folded: !document.querySelector('#broadcast-more')?.open }));
     await page.click('#broadcast-more summary');
     await page.click('#bc-bout-none');
@@ -6169,7 +6171,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       for (let k = 0; k < 12; k++) {
         if (await page.$('#run-week')) { await page.click('#run-week'); break; }
         if (await page.$('#broadcast-air')) {
-          flagDesk ??= await page.evaluate(() => ({ marks: [...document.querySelectorAll('.bc-option')].map((b) => [b.id, b.querySelector('.badge')?.textContent ?? '', b.getAttribute('aria-pressed')]), speakers: document.querySelectorAll('#broadcast-speakers input[type=radio]').length, facts: document.querySelector('#broadcast-speakers .bc-effect')?.textContent ?? '' }));
+          flagDesk ??= await page.evaluate(() => ({ marks: [...document.querySelectorAll('.bc-option')].map((b) => [b.id, b.querySelector('.badge')?.textContent ?? '', b.getAttribute('aria-pressed')]), speakers: document.querySelectorAll('#broadcast-speakers input[type=radio]').length, facts: document.querySelector('#broadcast-speakers .bc-effect')?.textContent ?? '', stakesOpen: document.querySelector('#broadcast-stakes')?.open ?? null }));
           await page.click('#broadcast-air');
         }
         // the owner's own cards, not the booker's for the rest (that keeps his broadcast pick)
@@ -6211,8 +6213,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /letter is in the Inbox/.test(stop1) && /offers a weekly pilot/.test(letter) && /pilot starts in week 14/.test(station)
       && /tapes its first episode this week/.test(stop2) && prio === 'tv'
       && desk.title === 'Channel 6\'s broadcast' && /tapes .+ for pilot episode 1/.test(desk.lead) && desk.bouts >= 3 && desk.voices >= 4 && /booker's pick/.test(desk.booker) && /Channel 6/.test(desk.step) && /your booker/.test(desk.advice)
-      && /^Early pilot · Pilot auditionsRenewal is decided by weeks 21–26/.test(desk.phase) && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
-      && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && new Set(desk.options.map((o) => o.title)).size === 3
+      && desk.phase.startsWith('Early pilot · Pilot auditions') && desk.renewal === 1 && desk.stakesOpen === true && desk.folded && desk.options.length === 3 && desk.options[0].booker && desk.options[0].on === 'true'
+      && desk.options.every((o) => /^Audience about [\d.]+(–[\d.]+)?$/.test(o.out)) && desk.options.every((o) => ['Settles a pairing', 'Keeps the rematch open', 'Interview only'].includes(o.title)) && new Set(desk.options.map((o) => o.id)).size === 3
       && desk.options[2].title === 'Interview only' && /^Keeps every finish off TV · \$200 net pilot cost/.test(desk.options[2].helps)
       && /Air your pick/.test(mine) && /no bout/.test(receipt) && /Channel 6/.test(receipt) && /no bout/.test(rundown) && /Audience/.test(rundown) && !/booker's pick/.test(rundown)
       && /1 episode/.test(books.money) && books.rows === 2
@@ -6220,7 +6222,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && kept && kept.before.rows.length >= 11 && JSON.stringify(kept.reloaded) === JSON.stringify(kept.before) && kept.rebuiltNote && JSON.stringify(kept.rebuilt) === JSON.stringify(kept.before)
       && /no bout/.test(kept.before.rows.at(-1)) && /talks/.test(kept.before.rows.at(-1)) && /settled it .*% in /.test(kept.rematch) && /Known from television/.test(kept.before.known) && kept.known.length > 0
       && kept.flag && kept.flag.pressed === 'true' && /^If it airs( with the booker's finish)?: .+\. After the cards it starts on the broadcast desk as your pick, beside the booker's\.$/.test(kept.flag.effect)
-      && kept.flagDesk && kept.flagDesk.marks.length >= 1 && (kept.flagDesk.marks[0][0] === 'bc-option-yours' ? kept.flagDesk.marks[0][1] === 'Your pick' && kept.flagDesk.marks[0][2] === 'true' && kept.flagDesk.marks.some((m) => m[0] === 'bc-option-booker') : kept.flagDesk.marks[0][0] === 'bc-option-booker')
+      && kept.flagDesk && kept.flagDesk.stakesOpen === false && kept.flagDesk.marks.length >= 1 && (kept.flagDesk.marks[0][0] === 'bc-option-yours' ? kept.flagDesk.marks[0][1] === 'Your pick' && kept.flagDesk.marks[0][2] === 'true' && kept.flagDesk.marks.some((m) => m[0] === 'bc-option-booker') : kept.flagDesk.marks[0][0] === 'bc-option-booker')
       && kept.flagDesk.speakers >= 2
       && kept.tags.length >= 1 && kept.tags.every(([pair, tag]) => / vs /.test(pair) && /^ (Settled|Built) on Channel 6 (last week|two weeks ago)$/.test(tag))
       && /^Channel 6 aired .+\. Audience \d+\.\d, (over|under) the 20\.50 the station wants: .+Taped Mon in /.test(rundown.trim())
@@ -8822,7 +8824,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [] };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8859,8 +8861,12 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
         if (await page.$('#broadcast-air')) {
           seen.airWeeks++;
+          // The counter week (TEXT-PLAN §4): the target on the desk, each choice's audience against it.
+          if (wk === 40) seen.counterDesk ??= await page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? '', outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) }));
           if (await page.$('#broadcast-plan-use[aria-pressed="false"]')) await page.click('#broadcast-plan-use');
           if (await page.$('#broadcast-plan-use[aria-pressed="true"]')) seen.planPicks++; else seen.noPick.push(wk);
+          // The plan's badge sits on the option airing the plan's bout, or nowhere when none does.
+          if (await page.$('#broadcast-plan-use')) seen.badges.push(await page.evaluate(() => { const b = document.querySelector('#bc-plan-badge'); return b ? (b.closest('.bc-option')?.getAttribute('aria-pressed') === 'true' ? 'on' : 'wrong') : 'none'; }));
           await page.click('#broadcast-air');
           continue;
         }
@@ -8886,6 +8892,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && !lc.before.use && lc.before.set
         && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
         && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
+      && seen.counterDesk?.target === 'This week\'s audience answers your counter: 22.5 or better.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
+      && seen.badges.length > 0 && !seen.badges.includes('wrong')
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
