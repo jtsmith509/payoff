@@ -3723,6 +3723,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const focused = await page.evaluate(() => document.activeElement && document.activeElement.id);
     const screen = (await page.textContent('#results-screen')).replace(/\s+/g, ' ');
     const nights = await page.$$eval('#fp-nights li', (ls) => ls.length);
+    const foot = (await page.textContent('#results-screen .ab-next')).trim();
     await page.reload();
     await continueRun(page);
     await page.waitForSelector('#results-screen', { timeout: 60000 });
@@ -3743,9 +3744,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#results-continue');
     await page.waitForSelector('#confirm-owner');
     check(skipped && /is champion$/i.test(banner.trim()) && (focused === 'results-title' || focused === 'results-bill') && refocused === 'results-title' && /won the vacant Heavyweight Championship/.test(screen) && nights >= 2 && nights <= 5
-      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
+      && order.every((x, k) => x >= 0 && (k === 0 || x > order[k - 1])) && onward && /Continue to Week \d+ · \w+\. \d+/.test(screen) && foot === 'Open a night for its card.' && /night by night/i.test(screen) && /this week · cash \$/.test(screen)
       && kept === banner && /is champion.*See the results.*[\d,]+ paid · [+−]\$[\d,]+ net/.test(line) && office && /Back to this week/.test(back) && errors.length === 0,
-      `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
+      `a week run by hand opens on the morning paper ("${banner.trim()}"), money by the headline, Continue in the bar, and the loop in ${nights} lines; the foot says "${foot}"; a reload keeps it and its focus; the desk keeps one line back to it; Play ahead skips it`);
     await ctx.close();
   }
   {
@@ -5729,8 +5730,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         out.receipt = (await page.textContent('#receipt')).replace(/\s+/g, ' ');
         await page.click('#run-week');
       }
-      await page.waitForSelector('#fp-calls, #front-page', { timeout: 60000 });
+      await page.waitForSelector('#front-page', { timeout: 60000 });
       out.calls = await page.$$eval('#fp-calls li', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ')));
+      out.nights = (await page.textContent('#fp-nights')).replace(/\s+/g, ' ');
+      // The bout's record reads its call from the saved report (boutFile): the approval stays there, as the booker's.
+      out.approved = ((await saved(page)).reports.at(-1).decisions ?? []).filter((d) => d.kind === 'booker').map((d) => d.text);
       out.errors = errors.length;
       await ctx.close();
       return out;
@@ -5739,9 +5743,11 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     check(!lock.ways
       && /^Keeps your 1 locked bout\. .+ fills the other 5\.$/.test((lock.line ?? '').trim()) && /Keeps your 1 locked bout\. .+ fills the other 5\./.test(lock.bar ?? '')
       && /on top \(you booked it\)/.test(lock.receipt) && /^Your loop main event: /.test(lock.calls[0] ?? '')
-      && /on top \(the booker's, approved\)/.test(took.receipt) && /^You approved the booker's loop main event: /.test(took.calls[0] ?? '') && !took.calls.some((t) => /^Your loop main event/.test(t))
-      && /^You approved the booker's loop main event: /.test(booker.calls[0] ?? '') && lock.errors + took.errors + booker.errors === 0,
-      `the hand-off is the routine week's default, and the paper tells booked from approved (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls }, booker: booker.calls })})`);
+      && /on top \(the booker's, approved\)/.test(took.receipt) && took.calls.length === 0 && /^You approved the booker's loop main event: /.test(took.approved[0] ?? '')
+      && booker.calls.length === 0 && /^You approved the booker's loop main event: /.test(booker.approved[0] ?? '')
+      && [took, booker].every((x) => { const m = /main event: (.+?) beat (.+?)(,| with | by | on all | in )/.exec(x.approved[0] ?? ''); return !!m && x.nights.split(`${m[1]} beat ${m[2]}`).length === 2; })
+      && lock.errors + took.errors + booker.errors === 0,
+      `the hand-off is the routine week's default; the paper's Your calls are the owner's alone, the approval kept on the bout (${JSON.stringify({ lock, took: { receipt: took.receipt, calls: took.calls, approved: took.approved, nights: took.nights }, booker: { calls: booker.calls, approved: booker.approved, nights: booker.nights } })})`);
   }
   // 95. Results that teach (D166 polish 3, I207). At a top ticket price the loop runs thin: the takeaway says why as far as
   // the office's forecast can tell, and offers the price and the towns' visits; the review names whose stars are whose and
@@ -5792,7 +5798,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       second.gone = !(await page.$('#books-visits-all')) && second.all > second.picked && !!(await page.$('#books-summary'));
     }
     await ctx.close();
-    check(/ran under a third full at \$[\d.]+\. (The office forecast about that crowd|That's under the office's forecast|Some of that the office foresaw|Compare the town)/.test(first.take)
+    check(/^Try this week: ([^:·]+?: [\d,]+ of [\d,]+(, (under the forecast|about what the office forecast|partly foreseen by the office))?|[^:·]+? [\d,]+ of [\d,]+( · [^:·]+? [\d,]+ of [\d,]+)+(: (under the forecast|about what the office forecast|partly foreseen by the office))?)\./.test(first.take)
       && /Stars are the critic's, averaged over the nights a bout ran\. The booker's range is his forecast before the week/.test(first.key)
       && /booker's range [\d.]+–[\d.]+★: (within|under|over)/.test(first.row ?? '')
       && /^Circuit returns/.test(first.panel) && first.focus === 'books-visits-title' && first.rows >= 2 && /^.+ (drew (below|above) the office's forecast|drew as the office forecast|sold out)/.test(first.said) && /drew the lightest house|sold out/.test(first.said) && !/\d+%.*\d+%.*\d+%/.test(first.said)
@@ -6847,7 +6853,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const call = await page.textContent('#style-call').catch(() => '');
     const world = (await saved(page)).world;
     await runCards(page);
-    await page.waitForSelector('#fp-calls', { timeout: 60000 });
+    await page.waitForSelector('#front-page', { timeout: 60000 });
     await playTo(page, 43);
     if (await page.$('#confirm-owner')) await page.click('#confirm-owner');
     await page.waitForSelector('#week-choice #view-bill');
@@ -7015,7 +7021,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const bout = (await bouts(page)).find((p) => p.includes(name));
       const opponent = bout ? byName[bout.find((n) => n !== name)] : null;
       await runCards(page);
-      await page.waitForSelector('#fp-calls', { timeout: 60000 });
+      await page.waitForSelector('#front-page', { timeout: 60000 });
       const out = { name, office, bout, opponentMatches: opponent?.careerMatches ?? null, week: world.week, errors: t.errors };
       await t.ctx.close();
       return out;

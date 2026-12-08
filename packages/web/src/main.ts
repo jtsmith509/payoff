@@ -46,6 +46,7 @@ import { admission, billChanges, billFromReport, billOf, type BillBout, type Bil
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
+import { feudEndLine, priceCallText, rosterCallText, splitDecisions, thinTake } from './results-copy';
 import { closeYear, closesYear, compactReports, recordWeek, reviewDue, type YearFacts, type YearImproved, type YearReview } from './year';
 import { estimatedHeadline, potentialOf, potentialSortKey, potentialText, type Level, type Potential } from './potential';
 import { bookingBelt, canBeTitleBout, carriesTitle, keepTitleLegal, legacyDqLine, setTitleBout, titleOf, withTitleMatch } from './title';
@@ -1833,7 +1834,7 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
     const broke = rep.nights.some((n) => n.matches.some((m) => m.id === p.matchId && m.broken));
     const x = pronounsOf(result.world.characters[p.wrestlerId]);
     const ended = p.outcome !== 'bluff_called' ? '' : broke ? ` ${x.He} went into business for ${x.himself} and broke the finish.` : ` In the end ${x.he} did the job.`;
-    out.push({ bout: p.matchId, text: `${name(p.wrestlerId)} refused ${x.his} loss: ${RESPONSE(x)[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING(x)[p.response] ?? '' : OUTCOME(x)[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
+    out.push({ kind: 'call', bout: p.matchId, text: `${name(p.wrestlerId)} refused ${x.his} loss: ${RESPONSE(x)[p.response] ?? p.response}${cost}${p.outcome === 'bluff_called' ? STANDING(x)[p.response] ?? '' : OUTCOME(x)[p.outcome] ?? ''}.${ended} ${res ? `${res}.` : ''}`.trim() });
     // the same wrestler elsewhere on the week's cards, as booked
     const elsewhere = rep.nights.flatMap((n) => n.matches.filter((m) => m.id !== p.matchId && (m.a === name(p.wrestlerId) || m.b === name(p.wrestlerId))).map((m) => ({ n, m })));
     told.add(p.matchId);
@@ -1851,24 +1852,46 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   for (const m of mains.filter((x) => mine.includes(x.id) && !told.has(x.id))) {
     const res = boutOutcome(rep, m.id, name);
     const where = used.cards?.big && m === used.cards.big.matches.at(-1) ? (used.cards.big.kind === 'tentpole' ? 'Your Classic main event' : 'Your Saturday main event') : 'Your loop main event';
-    if (res) { out.push({ bout: m.id, text: `${where}${m.blowoff ? ', a blowoff' : ''}: ${res}.` }); told.add(m.id); }
+    if (res) { out.push({ kind: 'call', bout: m.id, text: `${where}${m.blowoff ? ', a blowoff' : ''}: ${res}.` }); told.add(m.id); }
   }
   // the booker's main events the owner approved as they stood (D166 polish 2): approved, not booked
   if (g.mine?.week === g.world.week + 1 && g.mine.approved) {
     for (const m of mains.filter((x) => !mine.includes(x.id) && !told.has(x.id))) {
       const res = boutOutcome(rep, m.id, name);
       const where = used.cards?.big && m === used.cards.big.matches.at(-1) ? (used.cards.big.kind === 'tentpole' ? 'Classic main event' : 'Saturday main event') : 'loop main event';
-      if (res) { out.push({ bout: m.id, text: `You approved the booker's ${where}${m.blowoff ? ', a blowoff' : ''}: ${res}.` }); told.add(m.id); }
+      if (res) { out.push({ kind: 'booker', bout: m.id, text: `You approved the booker's ${where}${m.blowoff ? ', a blowoff' : ''}: ${res}.` }); told.add(m.id); }
     }
   }
+  // The rest of the owner's own calls this week (the text pilot): a price he set, a signing or release, his TV pick,
+  // his answer in the scenario. Each names the call; what came of the scenario answers stays in their own lines.
+  const week = g.world.week + 1, own = used.owner;
+  if (own && g.calls?.week === week) {
+    const paidOn = (loop: boolean) => rep.nights.filter((n) => (n.kind === 'loop') === loop).reduce((a, n) => a + n.attendance, 0).toLocaleString('en-US');
+    const was = g.world.promotion;
+    if (g.calls.road && was && own.ticketPrice !== was.ticketPrice) out.push({ kind: 'call', text: priceCallText({ which: 'Road', from: was.ticketPrice, to: own.ticketPrice, drew: `${paidOn(true)} paid on the loop` }) });
+    const satFrom = satPriceOf(undefined, was), satTo = satPriceOf(own, was);
+    if (g.calls.sat && was && satTo !== satFrom && rep.nights.some((n) => n.kind !== 'loop')) out.push({ kind: 'call', text: priceCallText({ which: 'Saturday', from: satFrom, to: satTo, drew: `${paidOn(false)} paid on Saturday` }) });
+  }
+  const roster = own ? rosterCallText({ hired: own.hire ? [name(own.hire)] : [], released: own.release ? [name(own.release)] : [] }) : null;
+  if (roster) out.push({ kind: 'call', text: roster });
+  const ep = rep.tv?.episode;
+  if (ep?.pickedBy === 'owner') out.push({ kind: 'call', text: `Channel 6: you aired ${ep.bout ? `${ep.bout.a} vs ${ep.bout.b}` : 'an interview only'} over the booker's pick.` });
+  const v = own?.visitor;
+  if (v?.counter) out.push({ kind: 'call', text: 'You took his manager\'s counter.' });
+  for (const t of v?.towns ?? []) out.push({ kind: 'call', text: `You moved his week ${wkNo(t.week)} date to ${townAt(t.townIndex)}.` });
+  if (v?.loss) out.push({ kind: 'call', text: 'You put the loss ask to his manager.' });
+  const b = own?.bids;
+  if (b?.counter) out.push({ kind: 'call', text: 'You sent the counter.' });
+  if (b?.accept && b.accept !== 'local') out.push({ kind: 'call', text: `You took ${offerName(b.accept)}'s offer.` });
+  if (b?.market !== undefined) out.push({ kind: 'call', text: 'You put the hour on the market.' });
   // a cash swing worth a look in the Books
   const net = rep.cashAfter - rep.cashBefore;
   const prior = g.reports.slice(-4, -1).map((r) => Math.abs(r.cashAfter - r.cashBefore));
   const typical = prior.length ? prior.reduce((x, y) => x + y, 0) / prior.length : 0;
-  if (net < 0 || (typical > 0 && Math.abs(net) > 2 * typical)) out.push({ text: `Cash ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} this week${rep.budget && !rep.budget.adjusted ? ', with the December budget paid' : ''}.`, go: 'books' });
+  if (net < 0 || (typical > 0 && Math.abs(net) > 2 * typical)) out.push({ text: `Cash ${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))} this week${rep.budget && !rep.budget.adjusted ? ', with the December budget paid' : ''}.`, go: 'books', kind: 'money' });
   // a broken finish: the Inbox has what was said about it
   const broken = rep.nights.flatMap((n) => n.matches.filter((m) => m.broken).map((m) => `${m.a} vs ${m.b} (${n.day})`));
-  if (broken.length) out.push({ text: `A broken finish: ${[...new Set(broken)].join(', ')}.`, go: 'inbox' });
+  if (broken.length) out.push({ text: `A broken finish: ${[...new Set(broken)].join(', ')}.`, go: 'inbox', kind: 'territory' });
   return out;
 }
 
@@ -1934,6 +1957,7 @@ function applyWeek(result: TickResult, used: WeekAnswers = game!.answers): WeekR
   const lines = decisionLines(g, result, rep, used);
   if (lines.length) rep.decisions = lines;
   delete g.mine;
+  delete g.calls;
   delete g.filled;
   if (g.plans?.length || g.scripts?.length) {
     const played = result.events.filter((e) => e.type === 'match_result').map((e) => ({ a: e.participants[0]!, b: e.participants[1]!, winner: (e.payload.winnerId as string | null) ?? null, finish: String(e.payload.finish) }));
@@ -7697,6 +7721,14 @@ function budgetChange(cal: OwnerView['calendar'], o: OwnerDraft) {
 }
 const ownerOver = (d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft) => (isEventBudgetWeek(d.view.calendar, C) && ownerTotal(o) * 100 > d.view.cash)
   || (eventAdjustRates(d.view.calendar, C).raise > 0 && ((b) => b.tooDeep || b.paid - b.refund > d.view.cash)(budgetChange(d.view.calendar, o)));
+/** The prices the owner set by hand at the Office (the text pilot): away from the office's proposal, so Your calls name them. */
+function markCalls(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): void {
+  if (!game) return;
+  const road = o.price !== d.proposal.ticketPrice;
+  const sat = !o.satOffice && o.sat !== undefined && o.sat !== (d.proposal.saturdayPrice ?? undefined);
+  if (road || sat) game.calls = { week: game.world.week + 1, ...(road ? { road: true as const } : {}), ...(sat ? { sat: true as const } : {}) };
+  else delete game.calls;
+}
 function ownerDecisionOf(d: Extract<Decision, { kind: 'owner' }>, o: OwnerDraft): OwnerDecisions {
   return {
     ticketPrice: o.price as Cents, hire: o.hire, release: o.release,
@@ -7981,7 +8013,7 @@ function ownerPanel(d: Extract<Decision, { kind: 'owner' }>): HTMLElement {
   // Review cards commits nothing (D180): the Office stays open to change until the week runs.
   deskBar = { where: 'owner', status: commitLine(), actions: [
       pendingEdit() ? resetButton() : null,
-      h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
+      h('button', { class: 'primary', id: 'confirm-owner', disabled: over(), onclick: () => { guideTo('price', 'book'); const runs = runsWith(); if (runs) commitNote(`This week's office: ${runs}.`, 'cards'); else committed = null; markCalls(d, o); answer((a) => ({ ...a, owner: ownerDecisionOf(d, o) })); } }, 'Review cards', ic('forward', 14))] };
   return h('div', { class: 'stack' },
     officeStatus(v, gate4),
     h('div', { class: 'form sheet', id: 'office-sheet' },
@@ -10974,7 +11006,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     const el = document.getElementById(to); el?.scrollIntoView({ block: 'center' }); el?.focus();
   };
   // Takeaways, most useful first, each pointing at a decision, with the explanation the game can stand behind (I207).
-  const takeaways: Array<{ text: string; links?: Array<{ label: string; id: string; run: () => void }> }> = [];
+  const takeaways: Array<{ text: string; line?: string; detail?: string | null; links?: Array<{ label: string; id: string; run: () => void }> }> = [];
   // The link goes to the price only when the Office is next (Codex R13): not after the last week, before a year's
   // review, a recovery or refusal call, or once the Office is done.
   const officeNext = screen !== 'end' && !(g.resultsDue === r.week && scorecard() && closesYear(r.week)) && step?.kind === 'decision' && step.decision.kind === 'owner';
@@ -10982,22 +11014,18 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
   const soldOut = loop.filter((n) => n.attendance >= n.capacity);
   const thin = townRows.filter((x) => x.n.capacity > 0 && x.n.attendance * 3 < x.n.capacity);
   if (thin.length) {
-    const names = listNames([...new Set(thin.map((x) => x.n.town))]);
-    const at = visitPrice(r, thin[0]!.n);
     // Against the office's forecast: a crowd it saw coming is what the price and the card draw there; one under it is a
     // worse night than they called for, which one visit can't tell from a trend. Hard has no forecast to set it against.
     const under = thin.filter((x) => x.verdict === 'below').length, foreseen = thin.filter((x) => x.verdict === 'as expected' || x.verdict === 'above').length;
     // Under the forecast on the visit before as well: the miss repeats, so it's the forecast, not the night.
     const again = thin.some((x) => { const v = lastVisit(x.n.town, r.week), f = v?.r.forecast?.towns?.[x.n.town]; return x.verdict === 'below' && !!v && !!f && v.n.attendance < f.low; });
-    const why = blind() || !fcTowns || (!under && !foreseen) ? 'Compare the town\'s recent visits, at their prices and with their cards, before you move the price.'
-      : !under ? `The office forecast about that crowd, so it isn't bad luck: at this price and with this card, that's what ${thin.length === 1 ? 'the town draws' : 'those towns draw'}. The price is the lever, or a stronger card there.`
-        : !foreseen ? (again ? `That's under the office's forecast, and ${thin.length === 1 ? 'the town' : 'some of them'} came in under it on the last visit too: the office may be reading ${thin.length === 1 ? 'it' : 'them'} high at this price. Compare the visits before you trust the forecast there.`
-          : `That's under the office's forecast: a worse night than the price and the card called for. One visit isn't a trend; compare ${thin.length === 1 ? 'the town\'s' : 'their'} recent visits before you move the price.`)
-          : 'Some of that the office foresaw and some it didn\'t: compare their recent visits before you move the price.';
+    const verdict = blind() || !fcTowns || (!under && !foreseen) ? null : !under ? 'about' as const : !foreseen ? 'under' as const : 'some' as const;
+    const take = thinTake({ towns: thin.map((x) => ({ name: x.n.town, paid: x.n.attendance, cap: x.n.capacity })), verdict, again });
     // The visit before, if the price has moved since: the one change the owner made that the town felt.
     const before = thin.map((x) => ({ x, v: lastVisit(x.n.town, r.week) })).find((y) => y.v && visitPrice(y.v.r, y.v.n) !== visitPrice(r, y.x.n));
-    const was = before ? ` On ${before.x.n.town}'s visit before, at ${price(visitPrice(before.v!.r, before.v!.n))}, it was ${Math.round(Math.min(1, before.v!.n.attendance / before.v!.n.capacity) * 100)}% full.` : '';
-    takeaways.push({ text: `${names} ran under a third full at ${price(at)}. ${why}${was}`,
+    const was = before ? `On ${before.x.n.town}'s visit before, at ${price(visitPrice(before.v!.r, before.v!.n))}, it was ${Math.round(Math.min(1, before.v!.n.attendance / before.v!.n.capacity) * 100)}% full.` : '';
+    const detail = [take.detail, was].filter(Boolean).join(' ') || null;
+    takeaways.push({ text: [take.line, detail].filter(Boolean).join(' '), line: take.line, detail,
       links: [...priceLink, { label: thin.length === 1 ? `Compare ${thin[0]!.n.town}'s visits` : 'Compare their visits', id: 'take-visits', run: () => openFile('books', thin.map((x) => x.n.town)) }] });
   }
   if (soldOut.length) takeaways.push({ text: `${listNames(soldOut.map((n) => n.town))} sold out at ${price(visitPrice(r, soldOut[0]!))}, so demand there ran above the hall. The price is yours to weigh against the crowd.`, links: priceLink });
@@ -11020,7 +11048,9 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
     opts.headline === false ? null : bidsLines(r, 'bids-lines'),
     opts.headline === false ? null : moveLines(r, 'move-lines'),
     Array.isArray(r.plans) && r.plans.length ? h('p', { class: 'plan-results', id: 'plan-results' }, h('b', {}, 'Your plans: '), r.plans.map((p, k) => [k ? ' ' : '', h('span', { class: p.met ? 'good' : 'bad' }, p.met ? '✓ ' : '✗ '), `${p.text}. ${p.why}`])) : null,
-    takeaways[0] ? h('p', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].text, takeLinks(takeaways[0].links, 'lead')) : null,
+    // The hint in a line, the lever beside it, and what its words mean folded under it (the text pilot).
+    takeaways[0] ? h('div', { class: 'note lead-take', id: 'lead-take' }, h('b', {}, 'Try this week: '), takeaways[0].line ?? takeaways[0].text, takeLinks(takeaways[0].links, 'lead'),
+      takeaways[0].detail ? h('details', { class: 'note', id: 'lead-take-why' }, h('summary', {}, 'What that means'), h('p', {}, takeaways[0].detail)) : null) : null,
     recapNow ? h('div', { class: 'recap-line', id: 'recap' }, h('span', {}, `Played ${recapNow.rows.length} week${recapNow.rows.length === 1 ? '' : 's'} ahead. `, h('span', { class: 'note' }, recapNow.stop)), ' ',
       h('button', { class: 'link', id: 'recap-close', onclick: () => { recap = null; render(); } }, 'Dismiss'), recapOffer(recapNow)) : null,
     h('details', { class: 'week-details', id: 'week-details' }, h('summary', {}, 'The week\'s numbers'),
@@ -11052,7 +11082,7 @@ function weekReview(r: WeekReport, recapNow: Recap | null = null, opts: { headli
           x.reason ? h('span', { class: 'note warn' }, x.reason) : null))) : h('p', { class: 'note' }, 'Nothing stood out.'))),
     takeaways.length ? h('div', { class: 'stack takeaways', style: 'gap: 4px' }, h('h3', {}, 'What to try this week'),
       h('ul', {}, takeaways.slice(0, 3).map((t, k) => h('li', {}, t.text, takeLinks(t.links, `t${k}`))))) : null,
-    r.feudsEnded.some((f) => f.how === 'blowoff') ? h('p', { class: 'note' }, `Blown off: ${r.feudsEnded.filter((f) => f.how === 'blowoff').map((f) => `${f.a} vs ${f.b}`).join('; ')}.`) : null));
+    opts.headline === false ? null : ((t) => (t ? h('p', { class: 'note' }, t) : null))(feudEndLine(r.feudsEnded))));
 }
 
 /**
@@ -11160,9 +11190,12 @@ function nightLines(r: WeekReport): string[] {
  */
 function callLines(r: WeekReport, paper = false): HTMLElement | null {
   if (!Array.isArray(r.decisions) || !r.decisions.length) return null;
-  const list = h('ul', { class: 'plain decision-lines', id: 'decision-lines' }, r.decisions.map((x, k) => h('li', {}, x.text,
+  // The paper's Your calls are what the owner set (the text pilot); the desk's review adds what he approved.
+  const k2 = splitDecisions(r.decisions), shown = new Set(paper ? k2.calls : [...k2.calls, ...k2.booker]);
+  if (!shown.size) return null;
+  const list = h('ul', { class: 'plain decision-lines', id: 'decision-lines' }, r.decisions.map((x, k) => (!shown.has(x) ? null : h('li', {}, x.text,
     typeof x.bout === 'string' && nightOfBout(r, x.bout) ? [' ', boutLink(r.week, x.bout, `open-bout-${paper ? 'p' : 'h'}${k}`, 'Open bout')] : null,
-    x.go ? [' ', h('button', { class: 'link', onclick: () => (x.go === 'books' ? openFile('books', thinTowns(r)) : openFile('inbox')) }, x.go === 'books' ? 'Open the Books' : 'Open the Inbox')] : null)));
+    x.go ? [' ', h('button', { class: 'link', onclick: () => (x.go === 'books' ? openFile('books', thinTowns(r)) : openFile('inbox')) }, x.go === 'books' ? 'Open the Books' : 'Open the Inbox')] : null))));
   return paper ? h('section', { class: 'fp-calls', id: 'fp-calls', 'aria-label': 'Your calls' }, h('h3', { class: 'fp-kicker' }, 'Your calls'), list) : list;
 }
 /** The first night a bout was on, in the week's report. */
@@ -11216,6 +11249,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
   const big = r.nights.find((n) => n.kind !== 'loop');
   const papers = mailOf(r).filter((it) => it.channel === 'sports_page');
   const net = r.cashAfter - r.cashBefore;
+  const kinds = splitDecisions(r.decisions);
   return h('article', { class: 'front-page', id: 'front-page', 'aria-labelledby': 'results-title' },
     h('div', { class: 'fp-mast' }, h('span', { class: 'fp-paper' }, paperName(home)), h('span', { class: 'fp-date' }, `${dayName(morningAfter(r.week))}, ${dateFull(morningAfter(r.week))} · ${big ? (big.kind === 'tentpole' ? 'the Classic edition' : 'the big-show edition') : 'weekend edition'}`)),
     h('h2', { class: 'fp-banner', id: 'results-title', tabindex: -1 }, frontHeadline(r)),
@@ -11227,6 +11261,7 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     // The money and the way on sit with the headline, so an ordinary week is read at a glance (Codex R12).
     h('div', { class: 'row fp-money' },
       h('p', { class: 'num results-money', id: 'results-money' }, h('b', { class: net >= 0 ? 'good' : 'bad' }, `${net >= 0 ? '+' : '−'}${dollars(Math.abs(net))}`), ` this week · cash ${dollars(r.cashAfter)} · gate ${dollars(r.nights.reduce((x, n) => x + n.gate, 0))}`),
+      kinds.money.map((x) => h('p', { class: 'note fp-money-line' }, x.text, ' ', h('button', { class: 'link', onclick: () => openFile('books', thinTowns(r)) }, 'Open the Books'))),
       next),
     titleLines(r, 'title-lines'),
     visitorLines(r, 'visitor-lines'),
@@ -11235,7 +11270,8 @@ function frontPage(r: WeekReport, next: HTMLElement | null): HTMLElement {
     h('div', { class: `fp-cols${papers.length ? ' two' : ''}` },
       h('section', { class: 'fp-col', 'aria-label': 'Around the territory' }, h('h3', { class: 'fp-kicker' }, 'Around the territory'),
         h('ul', { class: 'plain fp-nights', id: 'fp-nights' }, nightLines(r).map((x) => h('li', {}, x))),
-        r.feudsEnded.length ? h('p', { class: 'note' }, r.feudsEnded.map((f) => `${f.a} vs ${f.b} ${f.how === 'blowoff' ? 'was blown off' : 'is over: they stopped working together'}`).join('; '), '.') : null,
+        kinds.territory.map((x) => h('p', { class: 'note fp-territory-line' }, x.text, ' ', h('button', { class: 'link', onclick: () => openFile('inbox') }, 'Open the Inbox'))),
+        ((t) => (t ? h('p', { class: 'note', id: 'fp-feuds' }, t) : null))(feudEndLine(r.feudsEnded)),
         r.cancelled.length ? h('p', { class: 'msg warn' }, h('b', {}, 'Cancelled: '), `${r.cancelled.join(', ')}, for want of wrestlers.`) : null),
       papers.length ? h('section', { class: 'fp-col', 'aria-label': 'From the papers' }, h('h3', { class: 'fp-kicker' }, 'From the papers'),
         papers.slice(0, 4).map((it) => h('div', { class: 'item clip sports_page' }, h('div', { class: 'mast' }, ic('newspaper', 13), it.masthead), h('b', {}, it.headline), h('p', { class: 'note' }, it.body)))) : null));
@@ -11274,7 +11310,7 @@ function resultsScreen(r: WeekReport): HTMLElement {
     frontPage(r, null),
     weekReview(r, null, { headline: false }),
     weekReportPanel(r, false),
-    actionBar({ where: 'results', status: h('p', { class: 'ab-next' }, 'Open a town below for its card. ', h('b', {}, continueLabel(r)), ' when you\'re done.'), actions: [
+    actionBar({ where: 'results', status: h('p', { class: 'ab-next' }, 'Open a night for its card.'), actions: [
       h('button', { class: 'ghost', id: 'results-books', onclick: () => openFile('books', thinTowns(r)) }, ic('books', 14), 'Open the Books'),
       memos ? h('button', { class: 'ghost', id: 'results-inbox', onclick: () => openFile('inbox') }, ic('memo', 14), `Inbox (${memos})`) : null,
       h('button', { class: 'primary', id: 'results-continue', onclick: continueFromResults }, continueLabel(r), ic('forward'))] }, 'results-bar'));

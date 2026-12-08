@@ -41,8 +41,8 @@ export function feudEndLine(ends: ReadonlyArray<{ a: string; b: string; how: 'bl
  */
 export function thinTake(o: { towns: ReadonlyArray<{ name: string; paid: number; cap: number }>; verdict: 'under' | 'about' | 'some' | null; again: boolean }): { line: string; detail: string | null } {
   const one = o.towns.length === 1;
-  const figs = one ? `${o.towns[0]!.name}: ${n(o.towns[0]!.paid)} of ${n(o.towns[0]!.cap)}` : `${o.towns.map((t) => `${t.name} ${n(t.paid)} of ${n(t.cap)}`).join(' · ')}:`;
-  const sep = one ? ', ' : ' ';
+  const figs = one ? `${o.towns[0]!.name}: ${n(o.towns[0]!.paid)} of ${n(o.towns[0]!.cap)}` : o.towns.map((t) => `${t.name} ${n(t.paid)} of ${n(t.cap)}`).join(' · ');
+  const sep = one ? ', ' : ': ';
   if (o.verdict === null) return { line: `${figs}.`, detail: null };
   if (o.verdict === 'about') return { line: `${figs}${sep}about what the office forecast.`, detail: `The office forecast about that crowd, so it isn't bad luck: at this price and with this card, that's what ${one ? 'the town draws' : 'those towns draw'}. The price is the lever, or a stronger card there.` };
   if (o.verdict === 'some') return { line: `${figs}${sep}partly foreseen by the office.`, detail: 'Some of that the office foresaw and some it didn\'t: compare their recent visits before you move the price.' };
