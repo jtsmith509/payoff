@@ -73,6 +73,7 @@ From Codex's text audit of 0.57 (2026-12-08): "Payoff can be a text-rich game, a
 6. The Office visual critique (2026-12-08) folds into the pilot: the price rows rebuilt around control → consequence, Steiger's booking slip as the one distinct object, and distinct states for the price controls, "Delegate…" and "Review cards". The game-wide icon vocabulary and the 8-bit art wait for the rollout.
 7. The new control styles (three degrees of depth) apply everywhere, through the shared styles, with before-and-after screens of every screen.
 8. The road price row warns of a town that won't cover its rent, on Easy with the shortfall and on Normal without a number. Hard gets nothing.
+9. The plans' "Set this week as this plan does" button is a secondary button. Copper is kept for the one button that moves the week forward.
 
 ## The screens
 
@@ -124,7 +125,7 @@ Any one of these wins
   - One line for the deal, with what a full house at the current Saturday price pays him.
   - The counter as its own row, with its consequence and its date: "Take the counter: $250 + 30% of each gate over $7,000 (a full house pays him $250) · open until Sat. June 21".
   - The dates table keeps its towns. The sentence "A Saturday away from Harbor City plays that town's hall; his date there leaves the town talking…" (`visitor-towns-help`) moves to a short detail on the table's Town heading.
-- **The plans** are unchanged; I297 settled them.
+- **The plans** are unchanged; I297 settled them, except for their button (decision 9): on Easy, the recommended or chosen plan's "Set this week as this plan does" (`sat-plan-*-use`, and `bids-plan-*-use` on the Bids) is no longer copper. It takes the secondary style, and `aria-pressed` still marks the plan in use.
 - **Goals** are unchanged, except that the endings share the opening's function, so the money ending gains its figure.
 
 ### 3. The price rows, every scenario (`#price-row`, `#sat-row`): control → consequence
@@ -222,6 +223,7 @@ Who talks …
     - Talent, which opens a file, is a small icon button;
     - "Delegate…", which opens a menu, gets a chevron;
     - "Review cards", which moves the week forward, stays the copper primary, raised.
+  - **Secondary** is the raised button without copper: the plans' "Set this week as this plan does" and "Use this plan's answer this week", which today are copper on Easy for the recommended plan, become secondary (decision 9). Copper marks only the button that moves the week forward, on every screen.
 - **Its own surface:** the week's one live issue (the booking slip) and, as today, the paper objects (telegram, Courier, ticket).
 - *(My call.)* Only the control styles (buttons, fields, selects, focus, pressed states) change on every screen. Which things sit on their own surface changes only on the Office in the pilot; other screens keep their cards and panels until the rollout. The before-and-after screens of every screen are there to judge the controls.
 - **The step strip** (`weekSteps`, "Office › Cards › Run") carries the orientation. Its done steps get a check and its current step a clear marker, at a size that registers at a glance. It is in the page today but hard to see; the builder finds out why.
