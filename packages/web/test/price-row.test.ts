@@ -15,10 +15,15 @@ describe('the road price row', () => {
     expect(priceChange(175, 200)).toBe('$1.75 → $2.00');
   });
   it('gives the consequence at each level, and Hard only last week', () => {
-    expect(roadConsequence('easy', { mid: 7217.4, low: 6000, high: 8000, gateLow: 1148200, gateHigh: 1318700 }, { paid: 7104, price: 175 })).toBe('~7,217 paid · $11,482–$13,187 at the gate');
-    expect(roadConsequence('standard', { mid: 7217, low: 6900, high: 7600, gateLow: 0, gateHigh: 0 }, { paid: 7104, price: 175 })).toBe('6,900–7,600 paid');
-    expect(roadConsequence('hard', null, { paid: 7104, price: 175 })).toBe('last week 7,104 at $1.75');
-    for (const lvl of ['easy', 'standard', 'hard'] as const) expect(roadConsequence(lvl, null, null)).toBe("Opening price. We'll have attendance to go on next week.");
+    expect(roadConsequence('easy', { mid: 7217.4, low: 6000, high: 8000, gateLow: 1148200, gateHigh: 1318700 }, { paid: 7104, price: 175 }, true)).toBe('~7,217 paid · $11,482–$13,187 at the gate');
+    expect(roadConsequence('standard', { mid: 7217, low: 6900, high: 7600, gateLow: 0, gateHigh: 0 }, { paid: 7104, price: 175 }, true)).toBe('6,900–7,600 paid');
+    expect(roadConsequence('hard', null, { paid: 7104, price: 175 }, true)).toBe('last week 7,104 at $1.75');
+    for (const lvl of ['easy', 'standard', 'hard'] as const) expect(roadConsequence(lvl, null, null, false)).toBe("Opening price. We'll have attendance to go on next week.");
+    // Weeks played but no loop nights last week: not the opening price any more.
+    expect(roadConsequence('easy', null, null, false)).toBe("Opening price. We'll have attendance to go on next week.");
+    expect(roadConsequence('easy', { mid: 7217.4, low: 6000, high: 8000, gateLow: 1148200, gateHigh: 1318700 }, null, true)).toBe('~7,217 paid · $11,482–$13,187 at the gate');
+    expect(roadConsequence('standard', { mid: 7217, low: 6900, high: 7600, gateLow: 0, gateHigh: 0 }, null, true)).toBe('6,900–7,600 paid');
+    expect(roadConsequence('hard', null, null, true)).toBe('no loop nights ran last week');
   });
   it('warns of a town short of its rent on the same test on Easy and Normal, and never on Hard', () => {
     expect(rentWarning('easy', 'Lone Pine', 600, { low: 50, mid: 70 }, 93)).toBe('Lone Pine: ~70 paid, 23 short of the rent');

@@ -7778,7 +7778,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !!termsPrice && start.eff.includes(termsPrice) && /first date is week 25/.test(cardsPrio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
       `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, slipFocus, termsPrice, cardsPrio, commit, fold, panel })})`);
-    const seen = { lines: [], results: [], loss: '', reply: '', paper: null, slips: {} };
+    const seen = { lines: [], results: [], loss: '', lossFocus: '', reply: '', paper: null, slips: {} };
     for (let wk = 23; wk <= 28; wk++) {
       if (wk > 23) {
         await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
@@ -7787,6 +7787,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const loss = await page.$('#visitor-loss');
         if (loss) {
           seen.loss = await loss.textContent();
+          // The slip's button lands on the week's live ask: the loss question, not a town's select.
+          if (await page.$('#sat-slip-go')) { await page.click('#sat-slip-go'); seen.lossFocus = await page.evaluate(() => document.activeElement?.id ?? ''); }
           const ids = await page.$$eval('#visitor-loss input[type=radio]', (rs) => rs.map((r) => r.id));
           if (ids[1]) await page.check(`#${ids[1]}`);
         }
@@ -7821,7 +7823,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
     check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3 && !seen.twice
       && seen.slips[24]?.[0] === 'Review his dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'His manager hears a loss ask this week'
-      && /He puts a local over once, on the last date/.test(seen.loss) && /manager (agreed|said no)/.test(seen.reply)
+      && /He puts a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
       && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};
@@ -8838,15 +8840,23 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [], avgCounter: null };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
+      // The plans box says the last episodes' average once, in its lead, and no plan's note repeats its Deal line.
+      if (await page.$('#bids-plans')) seen.boxes.push(await page.evaluate((wk) => {
+        const box = document.querySelector('#bids-plans'), avg = document.querySelector('#bids-average');
+        return { wk, count: (box.textContent.match(/averaged/g) ?? []).length, inLead: !!avg && /averaged/.test(avg.textContent),
+          inCard: [...box.querySelectorAll('.bid-plan')].some((e) => /averaged/.test(e.textContent)), notes: [...box.querySelectorAll('.bid-plan .row .note')].map((e) => e.textContent) };
+      }, wk));
       if (await page.$('#bids-recommend')) {
         seen.recommended.push([wk, await page.textContent('#bids-recommend')]);
         const use = await page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
         if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
       }
+      // With a counter drafted, its help doesn't say the average the plans' lead already gives: once on the screen.
+      if (await page.$('#bids-counter-help')) seen.avgCounter ??= await page.evaluate(() => (document.querySelector('#bids').textContent.match(/averaged/g) ?? []).length);
       if (await page.$('#bids-market-plan-use')) {
         seen.market = wk;
         await page.click('#bids-market-plan-use');
@@ -8867,6 +8877,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       }
       const pr = await page.evaluate(() => document.body.innerText.match(/Following the Office's plan: [^.]+\.[^]{0,80}/)?.[0] ?? null);
       if (pr) seen.priority.push(wk);
+      // The Office's plans, said once: the top line is the plan's status, its figures in the plans box.
+      // After the letters, the figures live beside the new market's control while #bids shows, else on this line.
+      seen.lines.push(...await page.$$eval('.office-priority[data-kind="bids-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim(), !!document.querySelector('#bids')]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
         await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -8877,8 +8890,29 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
           seen.airWeeks++;
           // The counter week (TEXT-PLAN §4): the target on the desk, each choice's audience against it.
           if (wk === 40) seen.counterDesk ??= await page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? '', outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) }));
+          // The plan's block is one line; its bout and speaker carry the badge where they're listed. When no choice above the
+          // fold airs the plan's bout, the block names the bout once (not its speaker, badged in Who talks) and the fold stays
+          // shut; the words before the first choice are logged against the 60-word target.
+          const pre = await page.evaluate(() => {
+            const blk = document.querySelector('#broadcast-plan');
+            if (!blk) return null;
+            let words = 0;
+            for (const c of document.querySelector('#broadcast').children) {
+              if (c.id === 'broadcast-options') break;
+              const t = c.tagName === 'DETAILS' && !c.open ? c.querySelector('summary').innerText : c.innerText;
+              words += (t.match(/\S+/g) ?? []).length;
+            }
+            return { what: !!blk.querySelector('.bc-o-what'), whatText: blk.querySelector('.bc-o-what')?.textContent ?? '', vs: / vs /.test(blk.textContent), ps: blk.querySelectorAll('p').length, words,
+              inOptions: !!document.querySelector('.bc-option #bc-plan-badge'), foldOpen: !!document.querySelector('#broadcast-more')?.open, foldBadge: !!document.querySelector('#bc-plan-bout-more-badge') };
+          });
           if (await page.$('#broadcast-plan-use[aria-pressed="false"]')) await page.click('#broadcast-plan-use');
           if (await page.$('#broadcast-plan-use[aria-pressed="true"]')) seen.planPicks++; else seen.noPick.push(wk);
+          if (pre) seen.desks.push({ wk, ...pre, ...await page.evaluate(() => {
+            const sp = document.querySelector('#bc-plan-speaker-badge'), sec = document.querySelector('#broadcast-second');
+            const c = document.querySelector('input[name="bc-second"]:checked'), b = document.querySelector('#bc-plan-second-badge');
+            return { speaker: !!sp && !!sp.closest('label')?.querySelector('input')?.checked,
+              second: !sec || (c && c.id !== 'bc-second-none' ? !!b && b.closest('label')?.querySelector('input') === c : !b) };
+          }) });
           // The plan's badge sits on the option airing the plan's bout, or nowhere when none does.
           if (await page.$('#broadcast-plan-use')) seen.badges.push(await page.evaluate(() => { const b = document.querySelector('#bc-plan-badge'); return b ? (b.closest('.bc-option')?.getAttribute('aria-pressed') === 'true' ? 'on' : 'wrong') : 'none'; }));
           await page.click('#broadcast-air');
@@ -8903,12 +8937,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.market !== null && s.world.bids?.market?.week === 50 && s.bidsAdvice?.plan === 'market'
       && seen.marketSet === 'Week 50 selected · confirm at the Office.'
       && ((lc) => !!lc && /^With .+ on top(?: and .+ below)?, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
-        && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && !lc.before.use && lc.before.set
+        && (lc.before.plan === null || lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan) && !lc.before.use && lc.before.set
         && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
         && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
       && seen.counterDesk?.target === 'This week\'s audience answers your counter: 22.5 or better.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && seen.badges.length > 0 && !seen.badges.includes('wrong')
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
+      && seen.lines.length > 0 && seen.lines.every(([, t, homed]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /can't make its ending|No plan can make|On the deal you took/.test(t))
+        // Homed, a status line is the status alone (its figures and its fix are beside the plan's control), or the last call.
+        && (!homed || /can't make its ending|No plan can make/.test(t) || /^(This week · |Coming up · |Heads up · )?(On the deal you took: )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\. Book .+: this is the last call\.)?$/.test(t))
+        && (!homed || !/averaged|would draw about|known well enough|On pace for|drew [\d,]+ in week|The plan wants/.test(t)))
+      && seen.boxes.length >= 2 && seen.boxes.every((x) => x.count <= 1 && x.inLead === (x.count === 1) && !x.inCard && !x.notes.some((n) => /^(Take|Counter|Stay with)/.test(n)))
+      && seen.boxes.some((x) => x.count === 1)
+      && seen.desks.length >= 8 && seen.desks.every((x) => (x.inOptions ? !x.what && !x.vs && x.ps === 1 : x.what && / vs /.test(x.whatText) && !/talks|interview/.test(x.whatText) && x.ps === 2 && !x.foldOpen && x.foldBadge) && x.speaker && x.second)
+      && seen.desks.some((x) => !x.inOptions) && seen.avgCounter === 1
+      && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
     await ctx.close();
@@ -8942,7 +8985,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#customize summary');
     await page.fill('#seed', '16');
     await page.click('#start-scenario');
-    const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '' };
+    const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '', lines: [] };
     for (let wk = 23; wk <= 28; wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8951,6 +8994,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const use = await page.$('#sat-plans .bid-plan.suggested button[id$="-use"]');
       if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
       if (await page.evaluate(() => /Following the Office's plan/.test(document.body.innerText))) seen.priority.push(wk);
+      seen.lines.push(...await page.$$eval('.office-priority[data-kind="sat-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim()]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 8; k++) {
         await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -8981,6 +9025,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
       && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
       && s.satAdvice?.plan === 'town' && seen.priority.length > 0
+      && seen.lines.length > 0 && seen.lines.every(([, t]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
+        && !/forecasts|on pace for|rated .* before|wants .* before|of his dates is in|None of his dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
     check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
     await ctx.close();
@@ -9018,13 +9064,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('label[for="bids-challenger"]');
     await playOfficeWeek(page);
     const s42 = await saved(page);
-    seen.w42 = { chosen: s42.world.bids?.chosen?.offer ?? null, mem: s42.bidsAdvice ?? null, why: await page.evaluate(() => document.body.innerText.match(/On the deal you took, [^.]+\./)?.[0] ?? null) };
+    seen.w42 = { chosen: s42.world.bids?.chosen?.offer ?? null, mem: s42.bidsAdvice ?? null, why: await page.evaluate(() => document.body.innerText.match(/On the deal you took: [^\n.]+/)?.[0] ?? null) };
     await page.setViewportSize({ width: 390, height: 844 });
     seen.narrow42 = await clipped();
     await ctx.close();
     check(seen.narrow.sat && seen.narrow.clipped.length === 0 && seen.narrow42.length === 0 && /The Office recommends: A face/.test(seen.rec)
       && /^Following the Office's plan: The new market\. You chose it\. The Office recommends A face: /.test(seen.picked.lead) && seen.picked.chosen.join() === 'bids-plan-market' && seen.picked.pressed.join() === 'bids-plan-market-use' && seen.w41.mem?.plan === 'market'
-      && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
+      && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took: (A face|Money) · (on track|behind|out of reach)/.test(seen.w42.why ?? '') && errors.length === 0,
       `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
   }
 
