@@ -7778,7 +7778,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !!termsPrice && start.eff.includes(termsPrice) && /first date is week 25/.test(cardsPrio)
       && /week 27's Saturday in Millbrook/i.test(commit) && /take .+'s counteroffer/.test(commit) && /week 28's Saturday in Millbrook/.test(fold) && /July 5 in Millbrook/.test(panel) && errors.length === 0,
       `Three Saturdays opens on the manager's wire, his terms and three endings, and the Office moves his dates and takes the counter (${JSON.stringify({ ng, start, slipFocus, termsPrice, cardsPrio, commit, fold, panel })})`);
-    const seen = { lines: [], results: [], loss: '', reply: '', paper: null, slips: {} };
+    const seen = { lines: [], results: [], loss: '', lossFocus: '', reply: '', paper: null, slips: {} };
     for (let wk = 23; wk <= 28; wk++) {
       if (wk > 23) {
         await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
@@ -7787,6 +7787,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const loss = await page.$('#visitor-loss');
         if (loss) {
           seen.loss = await loss.textContent();
+          // The slip's button lands on the week's live ask: the loss question, not a town's select.
+          if (await page.$('#sat-slip-go')) { await page.click('#sat-slip-go'); seen.lossFocus = await page.evaluate(() => document.activeElement?.id ?? ''); }
           const ids = await page.$$eval('#visitor-loss input[type=radio]', (rs) => rs.map((r) => r.id));
           if (ids[1]) await page.check(`#${ids[1]}`);
         }
@@ -7821,7 +7823,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       money: document.querySelector('#end-money')?.textContent ?? '', final: document.querySelector('#end-final')?.textContent ?? '' }));
     check(seen.lines.length === 3 && seen.lines.every((l) => /His cut: /.test(l) && /He doesn't work for the belt\./.test(l) && /“He can have the Saturdays\. He doesn't get near the belt\.”/.test(l) === champ) && seen.results.filter((r) => / paid \$[\d,]+; his cut \$/.test(r)).length === 3 && !seen.twice
       && seen.slips[24]?.[0] === 'Review his dates' && seen.slips[24]?.[1] === 'Towns set by Sat. June 21' && seen.slips[27]?.[1] === 'His manager hears a loss ask this week'
-      && /He puts a local over once, on the last date/.test(seen.loss) && /manager (agreed|said no)/.test(seen.reply)
+      && /He puts a local over once, on the last date/.test(seen.loss) && /^visitor-loss-/.test(seen.lossFocus) && /manager (agreed|said no)/.test(seen.reply)
       && end.goals.length === 3 && end.dates === 5 && end.total && /The first house without .+, against [\d,]+ a Saturday while he was here\./.test(end.courier) && /Millbrook/.test(end.final) && /over full houses without him/.test(end.money) && end.heading.length > 0 && errors.length === 0,
       `his dates are played on the booker's cards: his card line, his gate and cut in the results, the loss asked at his last date and answered, and the finale's books (${JSON.stringify({ champ, seen, end })})`);
     const pp = seen.paper ?? {};

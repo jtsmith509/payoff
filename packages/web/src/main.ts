@@ -857,9 +857,9 @@ function roadForecast(v: OwnerView, chosen: number) {
 /** The road row's consequence at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week. */
 function roadConsequenceText(v: OwnerView, chosen: number): string {
   const { f, last } = roadForecast(v, chosen);
-  if (!f) return roadConsequence(level(), null, last);
+  if (!f) return roadConsequence(level(), null, last, v.history.length > 0);
   const [gl, gh] = easyBand(f.gate);
-  return roadConsequence(level(), { mid: f.crowd.mid, low: f.crowd.low, high: f.crowd.high, gateLow: gl, gateHigh: gh }, last);
+  return roadConsequence(level(), { mid: f.crowd.mid, low: f.crowd.low, high: f.crowd.high, gateLow: gl, gateHigh: gh }, last, v.history.length > 0);
 }
 /** What the consequence rests on, in the row's detail: last week's nights, and on Easy the central planning range. */
 function priceAssumptions(v: OwnerView, chosen: number): string | null {
@@ -6816,7 +6816,9 @@ function satSlipBox(): HTMLElement | null {
   const go = () => {
     const el = document.getElementById('visitor');
     el?.scrollIntoView({ block: 'start' });
-    ((document.getElementById('visitor-counter') ?? el?.querySelector('select')) as HTMLElement | null)?.focus({ preventScroll: true });
+    // The live ask first: his manager's counter, else the loss question (its chosen answer, else its first), else his towns.
+    const loss = el?.querySelector<HTMLElement>('input[name="visitor-loss"]:checked') ?? el?.querySelector<HTMLElement>('input[name="visitor-loss"]');
+    ((document.getElementById('visitor-counter') ?? loss ?? el?.querySelector('select')) as HTMLElement | null)?.focus({ preventScroll: true });
   };
   return h('div', { class: 'slip', id: 'sat-slip' }, ic('ticket', 16), face(s.id, 32), h('b', {}, `${nameOf(s.id)} · Sat. ${saturdayWords(s.date)}`),
     h('button', { class: 'secondary tap44', id: 'sat-slip-go', type: 'button', onclick: go }, s.action), h('span', { class: 'note' }, s.when));

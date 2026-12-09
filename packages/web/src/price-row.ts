@@ -18,10 +18,14 @@ export function stepPrice(list: readonly number[], current: number, dir: -1 | 1)
 /** "$1.75 → $2.00" when the draft differs from the price now, else nothing. */
 export const priceChange = (current: number, draft: number): string | null => (current === draft ? null : `${money(current)} → ${money(draft)}`);
 
-/** What the road price does, at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week. */
-export function roadConsequence(level: Level, f: { mid: number; low: number; high: number; gateLow: number; gateHigh: number } | null, last: { paid: number; price: number } | null): string {
-  if (!last) return "Opening price. We'll have attendance to go on next week.";
-  if (level === 'hard' || !f) return `last week ${n(last.paid)} at ${money(last.price)}`;
+/**
+ * What the road price does, at each level's precision: Easy the central crowd and gate, Normal the range, Hard last week.
+ * `played` is whether any week has been played: the opening-price line belongs only to the first week, and a later week
+ * with no loop nights last week still gets the forecast (or, on Hard, says so).
+ */
+export function roadConsequence(level: Level, f: { mid: number; low: number; high: number; gateLow: number; gateHigh: number } | null, last: { paid: number; price: number } | null, played: boolean): string {
+  if (!last && !played) return "Opening price. We'll have attendance to go on next week.";
+  if (level === 'hard' || !f) return last ? `last week ${n(last.paid)} at ${money(last.price)}` : 'no loop nights ran last week';
   if (level === 'easy') return `~${n(f.mid)} paid · ${dollars(f.gateLow)}–${dollars(f.gateHigh)} at the gate`;
   return `${n(f.low)}–${n(f.high)} paid`;
 }
