@@ -8838,7 +8838,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [] };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8886,8 +8886,28 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
           seen.airWeeks++;
           // The counter week (TEXT-PLAN §4): the target on the desk, each choice's audience against it.
           if (wk === 40) seen.counterDesk ??= await page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? '', outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) }));
+          // The plan's block is one line; its bout and speaker carry the badge where they're listed (the fold opens when
+          // the bout isn't among the choices); the words before the first choice are logged against the 60-word target.
+          const pre = await page.evaluate(() => {
+            const blk = document.querySelector('#broadcast-plan');
+            if (!blk) return null;
+            let words = 0;
+            for (const c of document.querySelector('#broadcast').children) {
+              if (c.id === 'broadcast-options') break;
+              const t = c.tagName === 'DETAILS' && !c.open ? c.querySelector('summary').innerText : c.innerText;
+              words += (t.match(/\S+/g) ?? []).length;
+            }
+            return { what: !!blk.querySelector('.bc-o-what'), vs: / vs /.test(blk.textContent), ps: blk.querySelectorAll('p').length, words,
+              inOptions: !!document.querySelector('.bc-option #bc-plan-badge'), foldOpen: !!document.querySelector('#broadcast-more')?.open, foldBadge: !!document.querySelector('#bc-plan-bout-more-badge') };
+          });
           if (await page.$('#broadcast-plan-use[aria-pressed="false"]')) await page.click('#broadcast-plan-use');
           if (await page.$('#broadcast-plan-use[aria-pressed="true"]')) seen.planPicks++; else seen.noPick.push(wk);
+          if (pre) seen.desks.push({ wk, ...pre, ...await page.evaluate(() => {
+            const sp = document.querySelector('#bc-plan-speaker-badge'), sec = document.querySelector('#broadcast-second');
+            const c = document.querySelector('input[name="bc-second"]:checked'), b = document.querySelector('#bc-plan-second-badge');
+            return { speaker: !!sp && !!sp.closest('label')?.querySelector('input')?.checked,
+              second: !sec || (c && c.id !== 'bc-second-none' ? !!b && b.closest('label')?.querySelector('input') === c : !b) };
+          }) });
           // The plan's badge sits on the option airing the plan's bout, or nowhere when none does.
           if (await page.$('#broadcast-plan-use')) seen.badges.push(await page.evaluate(() => { const b = document.querySelector('#bc-plan-badge'); return b ? (b.closest('.bc-option')?.getAttribute('aria-pressed') === 'true' ? 'on' : 'wrong') : 'none'; }));
           await page.click('#broadcast-air');
@@ -8922,6 +8942,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && (!homed || !/averaged|would draw about|known well enough|On pace for|drew [\d,]+ in week|The plan wants/.test(t)))
       && seen.boxes.length >= 2 && seen.boxes.every((x) => x.count <= 1 && x.inLead === (x.count === 1) && !x.inCard && !x.notes.some((n) => /^(Take|Counter|Stay with)/.test(n)))
       && seen.boxes.some((x) => x.count === 1)
+      && seen.desks.length >= 8 && seen.desks.every((x) => !x.what && !x.vs && x.ps === 1 && (x.inOptions || (x.foldOpen && x.foldBadge)) && x.speaker && x.second)
       && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
