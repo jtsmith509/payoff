@@ -8888,8 +8888,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
           seen.airWeeks++;
           // The counter week (TEXT-PLAN §4): the target on the desk, each choice's audience against it.
           if (wk === 40) seen.counterDesk ??= await page.evaluate(() => ({ target: document.querySelector('#broadcast-target')?.textContent ?? '', outs: [...document.querySelectorAll('.bc-option .bc-o-outlook')].map((e) => e.textContent) }));
-          // The plan's block is one line; its bout and speaker carry the badge where they're listed (the fold opens when
-          // the bout isn't among the choices); the words before the first choice are logged against the 60-word target.
+          // The plan's block is one line; its bout and speaker carry the badge where they're listed. When no choice above the
+          // fold airs the plan's bout, the block names the bout once (not its speaker, badged in Who talks) and the fold stays
+          // shut; the words before the first choice are logged against the 60-word target.
           const pre = await page.evaluate(() => {
             const blk = document.querySelector('#broadcast-plan');
             if (!blk) return null;
@@ -8899,7 +8900,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
               const t = c.tagName === 'DETAILS' && !c.open ? c.querySelector('summary').innerText : c.innerText;
               words += (t.match(/\S+/g) ?? []).length;
             }
-            return { what: !!blk.querySelector('.bc-o-what'), vs: / vs /.test(blk.textContent), ps: blk.querySelectorAll('p').length, words,
+            return { what: !!blk.querySelector('.bc-o-what'), whatText: blk.querySelector('.bc-o-what')?.textContent ?? '', vs: / vs /.test(blk.textContent), ps: blk.querySelectorAll('p').length, words,
               inOptions: !!document.querySelector('.bc-option #bc-plan-badge'), foldOpen: !!document.querySelector('#broadcast-more')?.open, foldBadge: !!document.querySelector('#bc-plan-bout-more-badge') };
           });
           if (await page.$('#broadcast-plan-use[aria-pressed="false"]')) await page.click('#broadcast-plan-use');
@@ -8944,7 +8945,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         && (!homed || !/averaged|would draw about|known well enough|On pace for|drew [\d,]+ in week|The plan wants/.test(t)))
       && seen.boxes.length >= 2 && seen.boxes.every((x) => x.count <= 1 && x.inLead === (x.count === 1) && !x.inCard && !x.notes.some((n) => /^(Take|Counter|Stay with)/.test(n)))
       && seen.boxes.some((x) => x.count === 1)
-      && seen.desks.length >= 8 && seen.desks.every((x) => !x.what && !x.vs && x.ps === 1 && (x.inOptions || (x.foldOpen && x.foldBadge)) && x.speaker && x.second)
+      && seen.desks.length >= 8 && seen.desks.every((x) => (x.inOptions ? !x.what && !x.vs && x.ps === 1 : x.what && / vs /.test(x.whatText) && !/talks|interview/.test(x.whatText) && x.ps === 2 && !x.foldOpen && x.foldBadge) && x.speaker && x.second)
+      && seen.desks.some((x) => !x.inOptions)
       && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);

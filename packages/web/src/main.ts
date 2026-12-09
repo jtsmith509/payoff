@@ -10751,10 +10751,11 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       h('input', { type: 'radio', name: 'bc-speaker', id: 'bc-speaker-none', checked: pick.interview === null, onchange: () => set({ interview: null }) }),
       h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, 'No interview'), planBadge(!!planRow && planRow.pick.interview === null, 'bc-plan-speaker-badge')), h('span', { class: 'bc-effect' }, `Gives up to ${AUDIENCE.talk} points of audience.`))));
   const boutPresence = (m: MatchBooking) => { const a = reads.get(m.wrestlers[0]), b = reads.get(m.wrestlers[1]); return a && b ? ` · TV Presence ${presenceLine(a, pro(m.wrestlers[0])).grade} and ${presenceLine(b, pro(m.wrestlers[1])).grade}` : ''; };
-  const line = (p: BroadcastPick) => {
+  const boutLine = (p: BroadcastPick) => {
     const m = p.matchId === null ? undefined : ms.find((x) => x.id === p.matchId);
-    return [m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout', p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
+    return m ? `${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])} · ${slotWord(m)} · ${nameOf(m.plannedWinner)} wins ${FINISH_WORDS[m.finish] ?? m.finish}` : 'No bout';
   };
+  const line = (p: BroadcastPick) => [boutLine(p), p.interview ? `${nameOf(p.interview)} talks` : 'no interview'].join(' · ');
   return h('div', { class: 'stack', id: 'broadcast' },
     h('p', { class: 'lead' }, `${tv.network ? Cap(tv.network.name) : tv.station.name} tapes ${night ? dayName(nightDate(wk, night.day)) : 'the loop card\'s first night'}${town ? ` in ${town}` : ''} for ${what}: ${hour ? `${tv.network!.slot.label}, two bouts and one interview` : 'one bout and one interview'} from the loop card.`),
     h('div', { class: 'bc-phase' }, h('p', { id: 'broadcast-status' }, h('b', { class: 'label', id: 'broadcast-phase' }, phase.label), ` · episode ${ep}`, status.filter(Boolean).map((x) => ` · ${x}`)),
@@ -10772,6 +10773,9 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       // One line of why: the pick itself is badged where it's listed (the Office's plans, said once).
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
+      // The pick is said once: where no row above the fold carries its badge, here (Easy: the bout only, its speaker is
+      // badged in Who talks; other levels have no badges, so the whole pick).
+      !easy ? h('p', { class: 'bc-o-what' }, line(plan.pick)) : !options.some((o) => o.matchId === plan.pick.matchId) ? h('p', { class: 'bc-o-what' }, boutLine(plan.pick)) : null,
       h('button', { class: samePick(pick, plan.pick) ? 'ghost' : 'secondary', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planNow),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
@@ -10798,8 +10802,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
       h('label', { class: 'bc-row', for: 'bc-second-none' },
         h('input', { type: 'radio', name: 'bc-second', id: 'bc-second-none', checked: pick.second == null, onchange: () => set({ second: null }) }),
         h('span', {}, h('span', { class: 'bc-what' }, h('b', {}, 'No second bout')), h('span', { class: 'bc-effect' }, 'A longer interview fills the time; it adds nothing to the audience.')))) : null,
-    // Open when the chosen bout or the plan's isn't among the choices above, so its row (and badge) is in view.
-    h('details', { class: 'bc-more', id: 'broadcast-more', open: !inList || (!!planRow && !options.some((o) => o.matchId === planRow.pick.matchId)) || broadcastMoreWeek === wk, ontoggle: (e: Event) => { broadcastMoreWeek = (e.target as HTMLDetailsElement).open ? wk : 0; } },
+    h('details', { class: 'bc-more', id: 'broadcast-more', open: !inList || broadcastMoreWeek === wk, ontoggle: (e: Event) => { broadcastMoreWeek = (e.target as HTMLDetailsElement).open ? wk : 0; } },
       h('summary', {}, 'Every bout and speaker on the card'),
       h('fieldset', { class: 'stack', id: 'broadcast-bout' }, h('legend', { class: 'label' }, 'The bout'),
         ms.map((m) => {
