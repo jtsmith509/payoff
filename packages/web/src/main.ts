@@ -24,7 +24,7 @@ import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceChange, rentWarning, roadConsequence, stepPrice, type HallRow } from './price-row';
-import { planStatus } from './plan-status';
+import { planStatus, sentences } from './plan-status';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
@@ -10686,7 +10686,7 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
   const counterWeek = !!bidsFig && bidsRecordWeek(bidsFig);
   const outlookOf = (p: BroadcastPick) => { const o = audienceOutlook(d, p); return counterWeek && o && !blind() ? `Audience about ${audienceReach(o, COUNTER_BAR)}` : outlookText(o); };
   const planNow = planPick(d);
-  // Easy marks the plan's pick on the desk's rows; other levels show the plan's line and button only.
+  // Easy marks the plan's pick on the desk's rows (a followed plan is Easy's only).
   const planRow = easy ? planNow : null;
   const slotWord = (m: MatchBooking) => { const sl = positionLabel(ms.indexOf(m), n); return sl === 'main' ? 'main event' : sl === 'semi' ? 'semi-main' : sl === 'opener' ? 'opener' : `${sl} bout`; };
   const net = tv.production - tv.pilotFee;
@@ -10773,9 +10773,9 @@ function broadcastPanel(d: BroadcastDecision): HTMLElement {
     ((plan) => plan ? h('div', { class: 'bc-plan note', id: 'broadcast-plan' },
       // One line of why: the pick itself is badged where it's listed (the Office's plans, said once).
       h('p', {}, h('b', {}, `${PLAN_NAMES[plan.id]}: `), plan.why),
-      // The pick is said once: where no row above the fold carries its badge, here (Easy: the bout only, its speaker is
-      // badged in Who talks; other levels have no badges, so the whole pick).
-      !easy ? h('p', { class: 'bc-o-what' }, line(plan.pick)) : !options.some((o) => o.matchId === plan.pick.matchId) ? h('p', { class: 'bc-o-what' }, boutLine(plan.pick)) : null,
+      // The pick is said once: where no choice above the fold carries its badge, here (the bout only: its speaker is
+      // badged in Who talks). A followed plan is Easy's only, so the block is too.
+      !options.some((o) => o.matchId === plan.pick.matchId) ? h('p', { class: 'bc-o-what' }, boutLine(plan.pick)) : null,
       h('button', { class: samePick(pick, plan.pick) ? 'ghost' : 'secondary', id: 'broadcast-plan-use', 'aria-pressed': String(samePick(pick, plan.pick)), onclick: () => { pickPlan(plan.id); setDraft(d.key, plan.pick); } }, samePick(pick, plan.pick) ? 'The plan\'s pick is chosen' : 'Use the plan\'s pick')) : null)(planNow),
     h('div', { class: 'choices bc-options', id: 'broadcast-options', role: 'group', 'aria-label': 'What to air' },
       options.map((o) => {
@@ -11861,6 +11861,8 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
   const counters = b.offers.flatMap((x) => x.counters.map((c) => ({ offer: x.id, term: c.id, label: `${Cap(x.name)}: ${c.label}` })));
   const lately = (tv?.episodes ?? []).slice(-3);
   const avg = lately.length ? lately.reduce((a, e) => a + e.audience, 0) / lately.length : null;
+  // The plans' lead says the average (bidsAverage): the counter's help then doesn't say it again.
+  const avgSaid = ((a) => !!a && !!bidsAverage(a.adv))(officeAdvice());
   const weeks = marketWeeks(b, now, (wk) => calendarWeek(wk).isBigShowWeek);
   const known = marketKnown();
   // The deal reaching the market starts the week after it's signed (or started, once signed); a Saturday there booked
@@ -11898,7 +11900,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
       d.counter && canCounter ? h('div', { class: 'form-row', id: 'bids-counter-row' }, h('label', { class: 'label', for: 'bids-counter-term' }, 'Ask for'),
         h('select', { id: 'bids-counter-term', onchange: (e: Event) => { const [offer, term] = (e.target as HTMLSelectElement).value.split(':') as [OfferId, string]; put({ counter: { offer, term: term as never } }); } },
           counters.map((c) => h('option', { value: `${c.offer}:${c.term}`, selected: d.counter!.offer === c.offer && d.counter!.term === c.term }, c.label))),
-        h('span', { class: 'help', id: 'bids-counter-help' }, `Answered at the end of this week by Channel 6's audience from now on: ${COUNTER_BAR.toFixed(1)} or better and the network agrees${avg !== null && !blind() ? ` (its last ${lately.length} episodes averaged ${avg.toFixed(1)})` : ''}. A refusal leaves the letter's terms; you can still take it next week. You get one counter.`)) : null,
+        h('span', { class: 'help', id: 'bids-counter-help' }, `Answered at the end of this week by Channel 6's audience from now on: ${COUNTER_BAR.toFixed(1)} or better and the network agrees${avg !== null && !blind() && !avgSaid ? ` (its last ${lately.length} episodes averaged ${avg.toFixed(1)})` : ''}. A refusal leaves the letter's terms; you can still take it next week. You get one counter.`)) : null,
       choice === 'wait' && now === b.deadline ? h('p', { class: 'help warn', id: 'bids-deadline' }, 'This is the last week to answer: without one, the office stays with Channel 6.') : null,
     ] : null,
     marketNow ? h('div', { class: 'form-row', id: 'bids-market-row' }, h('label', { class: 'label', for: 'bids-market' }, `${mkt?.name ?? 'The new market'}`),
@@ -11917,9 +11919,11 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
         // Once the draft holds the plan's date (the 0.58.0 review), a status, not the same imperative again.
         const act = dec ? (chosen ? h('span', { class: 'note', id: 'bids-market-plan-set' }, `Week ${wkNo(dec.market!)} selected · confirm at the Office.`)
           : [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => setPlan(f.p.id, bidsPlanMoves(dec), o, set) }, 'Book it as the plan says')]) : null;
-        // The plan's checkpoint stays beside the control (the 0.58.0 review): a big show's priority can take the top line.
-        // Not twice: with Easy's estimate shown above it, the line keeps to the plan's word.
-        const check = ck && !easyDraw ? h('span', { id: 'bids-market-check' }, text ? ' ' : '', ck.text, ck.fix ? ` ${ck.fix}` : '') : null;
+        // The plan's checkpoint and its fix stay beside the control (the 0.58.0 review): a big show's priority can take the
+        // top line, which then says only the plan's status. Not twice: with Easy's estimate shown above it, the market plan's
+        // figures (the same house) give way to it; its fix stays.
+        const dup = !!easyDraw && f.p.id === 'market';
+        const check = ck && (!dup || ck.fix) ? h('span', { id: 'bids-market-check' }, text ? ' ' : '', dup ? null : ck.text, ck.fix ? `${dup ? '' : ' '}${ck.fix}` : '') : null;
         return text || check || act ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, check, act) : null;
       })(followedPlan())) : null);
 }
@@ -12052,7 +12056,7 @@ function planWhyText(adv: BidsAdvice): string {
   if (w.kind === 'switch') return `${PLAN_NAMES[w.from]} can't make its ending now. ${PLAN_NAMES[w.to]} still can, on the same deal.`;
   if (w.kind === 'kept') return `You chose ${PLAN_NAMES[w.plan]}, and it can still make its ending.`;
   if (w.kind === 'lost') return `${PLAN_NAMES[w.plan]} can't make its ending now, and no other plan can. The Office keeps the Classic full and the costs down.`;
-  if (w.kind === 'deal') return `On the deal you took, ${PLAN_NAMES[w.plan]} is the plan that can still make its ending.`;
+  if (w.kind === 'deal') return `On the deal you took, ${PLAN_NAMES[w.plan].replace(/^./, (c) => c.toLowerCase())} is the plan that can still make its ending.`;
   return 'No plan can make its ending on the deal you took. The Office keeps the Classic full and the costs down.';
 }
 /** A plan's checkpoint as the Office states it, and its fix when it's behind. */
@@ -12162,15 +12166,14 @@ function bidsPriorities(): Priority[] {
   if (f && now <= TV_BIDS.endWeek - 1) {
     const ck = planCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
     const book = f.p.decision?.market !== undefined && !bidsOpen(b, now) ? planDecisionText(f.p.decision) : null;
-    // The Office's plans, said once: the plan's status, its fix when behind (its figures are in its card); a switch, a
-    // lost plan or none left is news, so the line says why.
-    // After the letters the plans box is gone: the plan's figures live beside the new market's control while it shows,
-    // and only on this line in the weeks with no plan control at the Office.
+    // The Office's plans, said once: the line is the plan's status; a switch, a lost plan or none left is news, so the
+    // line says why. The plan's figures and its fix live beside its control at the Office (the plans box at the letters,
+    // the new market's row after) and come to this line only in the weeks with no such control.
     const homed = bidsOpen(b, now) || (!!mk && marketOpen(b, undefined, mk.id, now));
-    // The deal's why (the plan the Office follows on a deal the owner's plan doesn't use) is said nowhere else after the
-    // letters, so it is news like a switch.
-    const core = sw || ['lost', 'none', 'deal'].includes(f.a.adv.why.kind) ? [planWhyText(f.a.adv), slip && ck?.fix ? `Fix: ${ck.fix}` : null, homed ? null : ck?.text].filter(Boolean).join(' ')
-      : [planStatus(PLAN_NAMES[f.p.id], f.p.checkpoint?.state ?? null, slip ? ck?.fix ?? null : null), homed ? null : ck?.text].filter(Boolean).join('. ');
+    const status = planStatus(PLAN_NAMES[f.p.id], f.p.checkpoint?.state ?? null, null);
+    const core = sw || ['lost', 'none'].includes(f.a.adv.why.kind) ? sentences(planWhyText(f.a.adv), slip && ck?.fix ? `Fix: ${ck.fix}` : null, homed ? null : ck?.text)
+      // The deal's plan (the one a deal taken by hand leaves open) is said with its status every week after.
+      : sentences(f.a.adv.why.kind === 'deal' ? `On the deal you took: ${status}` : status, homed ? null : ck?.text, slip && !homed ? ck?.fix : null);
     out.push({ tier: sw || slip || book ? 1 : 2, kind: 'bids-plan', icon: 'tv', ...(sw || slip || book ? { short: `${PLAN_NAMES[f.p.id]} · ${sw ? 'switch plans' : book ? 'the last call' : 'behind'}` } : {}),
       text: [core, book].filter(Boolean).join(book && !/[.!?]$/.test(core) ? '. ' : ' '),
       ...(book && officeStep() && mk ? { go: toOffice(`Book ${mk.name}`) } : {}) });

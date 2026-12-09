@@ -11,3 +11,7 @@ export function planStatus(name: string, state: CheckState | null, fix: string |
   const line = `${name} · ${WORDS[state]}`;
   return state === 'behind' && fix ? `${line}. ${fix}` : line;
 }
+
+/** Sentences joined with one space, each closed with a full stop unless it already ends a sentence. */
+export const sentences = (...parts: (string | null | undefined)[]): string =>
+  parts.filter((p): p is string => !!p).map((p, i, xs) => (i < xs.length - 1 && !/[.!?]$/.test(p) ? `${p}.` : p)).join(' ');

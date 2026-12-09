@@ -8840,7 +8840,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [], desks: [], avgCounter: null };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8855,6 +8855,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         const use = await page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
         if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
       }
+      // With a counter drafted, its help doesn't say the average the plans' lead already gives: once on the screen.
+      if (await page.$('#bids-counter-help')) seen.avgCounter ??= await page.evaluate(() => (document.querySelector('#bids').textContent.match(/averaged/g) ?? []).length);
       if (await page.$('#bids-market-plan-use')) {
         seen.market = wk;
         await page.click('#bids-market-plan-use');
@@ -8941,12 +8943,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.counterDesk?.target === 'This week\'s audience answers your counter: 22.5 or better.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && seen.badges.length > 0 && !seen.badges.includes('wrong')
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
-      && seen.lines.length > 0 && seen.lines.every(([, t, homed]) => (/^(This week · |Coming up · |Heads up · )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /can't make its ending|No plan can make|On the deal you took/.test(t))
+      && seen.lines.length > 0 && seen.lines.every(([, t, homed]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /can't make its ending|No plan can make|On the deal you took/.test(t))
+        // Homed, a status line is the status alone (its figures and its fix are beside the plan's control), or the last call.
+        && (!homed || /can't make its ending|No plan can make/.test(t) || /^(This week · |Coming up · |Heads up · )?(On the deal you took: )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\. Book .+: this is the last call\.)?$/.test(t))
         && (!homed || !/averaged|would draw about|known well enough|On pace for|drew [\d,]+ in week|The plan wants/.test(t)))
       && seen.boxes.length >= 2 && seen.boxes.every((x) => x.count <= 1 && x.inLead === (x.count === 1) && !x.inCard && !x.notes.some((n) => /^(Take|Counter|Stay with)/.test(n)))
       && seen.boxes.some((x) => x.count === 1)
       && seen.desks.length >= 8 && seen.desks.every((x) => (x.inOptions ? !x.what && !x.vs && x.ps === 1 : x.what && / vs /.test(x.whatText) && !/talks|interview/.test(x.whatText) && x.ps === 2 && !x.foldOpen && x.foldBadge) && x.speaker && x.second)
-      && seen.desks.some((x) => !x.inOptions)
+      && seen.desks.some((x) => !x.inOptions) && seen.avgCounter === 1
       && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
@@ -9021,7 +9025,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
       && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
       && s.satAdvice?.plan === 'town' && seen.priority.length > 0
-      && seen.lines.length > 0 && seen.lines.every(([, t]) => (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
+      && seen.lines.length > 0 && seen.lines.every(([, t]) => !/\.\.|\. \./.test(t) && (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
         && !/forecasts|on pace for|rated .* before|wants .* before|of his dates is in|None of his dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
     check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
@@ -9060,13 +9064,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('label[for="bids-challenger"]');
     await playOfficeWeek(page);
     const s42 = await saved(page);
-    seen.w42 = { chosen: s42.world.bids?.chosen?.offer ?? null, mem: s42.bidsAdvice ?? null, why: await page.evaluate(() => document.body.innerText.match(/On the deal you took, [^.]+\./)?.[0] ?? null) };
+    seen.w42 = { chosen: s42.world.bids?.chosen?.offer ?? null, mem: s42.bidsAdvice ?? null, why: await page.evaluate(() => document.body.innerText.match(/On the deal you took: [^\n.]+/)?.[0] ?? null) };
     await page.setViewportSize({ width: 390, height: 844 });
     seen.narrow42 = await clipped();
     await ctx.close();
     check(seen.narrow.sat && seen.narrow.clipped.length === 0 && seen.narrow42.length === 0 && /The Office recommends: A face/.test(seen.rec)
       && /^Following the Office's plan: The new market\. You chose it\. The Office recommends A face: /.test(seen.picked.lead) && seen.picked.chosen.join() === 'bids-plan-market' && seen.picked.pressed.join() === 'bids-plan-market-use' && seen.w41.mem?.plan === 'market'
-      && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took, (A face|Money) is the plan that can still make its ending\.$/.test(seen.w42.why ?? '') && errors.length === 0,
+      && seen.w42.chosen === 'challenger' && seen.w42.mem === null && /^On the deal you took: (A face|Money) · (on track|behind|out of reach)/.test(seen.w42.why ?? '') && errors.length === 0,
       `Television Bids on Easy: the plan the player chose is the one followed and remembered, a deal taken by hand is answered with what it leaves open, and nothing is cut off at 390px (${JSON.stringify({ seen, errors })})`);
   }
 
