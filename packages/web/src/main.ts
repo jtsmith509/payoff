@@ -24,6 +24,7 @@ import { fitLine, fitOf, fitWords } from './fit';
 import { coverLine, draftOpeningPay, womenWarning } from './scenarios';
 import { admissionText, coverNeed, saturdayForecast } from './saturday';
 import { priceChange, rentWarning, roadConsequence, stepPrice, type HallRow } from './price-row';
+import { planStatus } from './plan-status';
 import { KEEP_WORDS, amountWords, checkFor, latestCheck, recordPay, type PayCheck, type PayNight } from './paper';
 import { compareDraws, drawsBestIn, exposureWords, knownWord, readMid, readsFor, townDraws, townSeries, type TownDraw, type TownSeries } from './presence';
 import { slipStory } from './belt';
@@ -6831,9 +6832,12 @@ function satPriorities(): Priority[] {
   const f = satFollowed();
   if (f && now <= x.endWeek) {
     const ck = satCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
-    const lead = sw || f.a.adv.why.kind === 'lost' ? satWhyText(f.a.adv, f.a.fig) : f.chosen ? `Following the Office's plan: ${satPlanName(f.p.id)}.` : `The Office recommends: ${satPlanName(f.p.id)}.`;
+    // The Office's plans, said once: the line is the plan's status (its fix when behind); its figures are in its card.
+    // A switch or a lost plan is news, so the line says why.
+    const text = sw || f.a.adv.why.kind === 'lost' ? [satWhyText(f.a.adv, f.a.fig), slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' ')
+      : planStatus(satPlanName(f.p.id), f.p.checkpoint?.state ?? null, slip ? ck?.fix ?? null : null);
     out.push({ tier: sw || slip ? 1 : 2, kind: 'sat-plan', icon: 'ticket', ...(sw || slip ? { short: `${satPlanName(f.p.id)} · ${sw ? 'switch plans' : 'behind'}` } : {}),
-      text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null].filter(Boolean).join(' '), ...(officeStep() ? { go: toOffice('See the plans') } : {}) });
+      text, ...(officeStep() ? { go: toOffice('See the plans') } : {}) });
   }
   return satSlipNow() ? out.filter((p) => p.kind !== 'visitor') : out;
 }
@@ -11904,7 +11908,7 @@ function bidsSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?:
           : [' ', h('button', { class: 'link', id: 'bids-market-plan-use', onclick: () => setPlan(f.p.id, bidsPlanMoves(dec), o, set) }, 'Book it as the plan says')]) : null;
         // The plan's checkpoint stays beside the control (the 0.58.0 review): a big show's priority can take the top line.
         // Not twice: with Easy's estimate shown above it, the line keeps to the plan's word.
-        const check = ck && !easyDraw && f.p.id !== 'face' ? h('span', { id: 'bids-market-check' }, text ? ' ' : '', ck.text, ck.fix ? ` ${ck.fix}` : '') : null;
+        const check = ck && !easyDraw ? h('span', { id: 'bids-market-check' }, text ? ' ' : '', ck.text, ck.fix ? ` ${ck.fix}` : '') : null;
         return text || check || act ? h('p', { class: 'help', id: 'bids-market-plan' }, h('b', {}, `${PLAN_NAMES[f.p.id]}: `), text, check, act) : null;
       })(followedPlan())) : null);
 }
@@ -12140,9 +12144,17 @@ function bidsPriorities(): Priority[] {
   if (f && now <= TV_BIDS.endWeek - 1) {
     const ck = planCheckText(f.p, f.a.fig), sw = f.a.adv.why.kind === 'switch', slip = f.p.checkpoint?.state === 'behind';
     const book = f.p.decision?.market !== undefined && !bidsOpen(b, now) ? planDecisionText(f.p.decision) : null;
-    const lead = sw || ['lost', 'none', 'deal'].includes(f.a.adv.why.kind) ? planWhyText(f.a.adv) : f.chosen ? `Following the Office's plan: ${PLAN_NAMES[f.p.id]}.` : `The Office recommends: ${PLAN_NAMES[f.p.id]}.`;
+    // The Office's plans, said once: the plan's status, its fix when behind (its figures are in its card); a switch, a
+    // lost plan or none left is news, so the line says why.
+    // After the letters the plans box is gone: the plan's figures live beside the new market's control while it shows,
+    // and only on this line in the weeks with no plan control at the Office.
+    const homed = bidsOpen(b, now) || (!!mk && marketOpen(b, undefined, mk.id, now));
+    // The deal's why (the plan the Office follows on a deal the owner's plan doesn't use) is said nowhere else after the
+    // letters, so it is news like a switch.
+    const core = sw || ['lost', 'none', 'deal'].includes(f.a.adv.why.kind) ? [planWhyText(f.a.adv), slip && ck?.fix ? `Fix: ${ck.fix}` : null, homed ? null : ck?.text].filter(Boolean).join(' ')
+      : [planStatus(PLAN_NAMES[f.p.id], f.p.checkpoint?.state ?? null, slip ? ck?.fix ?? null : null), homed ? null : ck?.text].filter(Boolean).join('. ');
     out.push({ tier: sw || slip || book ? 1 : 2, kind: 'bids-plan', icon: 'tv', ...(sw || slip || book ? { short: `${PLAN_NAMES[f.p.id]} · ${sw ? 'switch plans' : book ? 'the last call' : 'behind'}` } : {}),
-      text: [lead, ck?.text, slip && ck?.fix ? `Fix: ${ck.fix}` : null, book].filter(Boolean).join(' '),
+      text: [core, book].filter(Boolean).join(book && !/[.!?]$/.test(core) ? '. ' : ' '),
       ...(book && officeStep() && mk ? { go: toOffice(`Book ${mk.name}`) } : {}) });
   }
   return out;

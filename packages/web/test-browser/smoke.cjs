@@ -8838,7 +8838,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [] };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8867,6 +8867,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       }
       const pr = await page.evaluate(() => document.body.innerText.match(/Following the Office's plan: [^.]+\.[^]{0,80}/)?.[0] ?? null);
       if (pr) seen.priority.push(wk);
+      // The Office's plans, said once: the top line is the plan's status, its figures in the plans box.
+      // After the letters, the figures live beside the new market's control while #bids shows, else on this line.
+      seen.lines.push(...await page.$$eval('.office-priority[data-kind="bids-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim(), !!document.querySelector('#bids')]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 12; k++) {
         await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -8903,12 +8906,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.market !== null && s.world.bids?.market?.week === 50 && s.bidsAdvice?.plan === 'market'
       && seen.marketSet === 'Week 50 selected · confirm at the Office.'
       && ((lc) => !!lc && /^With .+ on top(?: and .+ below)?, as they're known there today: about [\d,]+ of [\d,]+ at \$\d\.\d\d\. The ending needs 1,300\.$/.test(lc.before.draw)
-        && lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan && !lc.before.use && lc.before.set
+        && (lc.before.plan === null || lc.before.draw.match(/about ([\d,]+)/)?.[1] === lc.before.plan) && !lc.before.use && lc.before.set
         && /[\d,]+ short at this price\. Last chance to book\./.test(lc.raised.draw) && !/lost/i.test(lc.raised.draw)
         && (lc.raised.plan === null || lc.raised.draw.match(/about ([\d,]+)/)?.[1] === lc.raised.plan) && !lc.raised.use && !lc.raised.set && lc.back.draw === lc.before.draw && lc.back.set)(seen.lastCall)
       && seen.counterDesk?.target === 'This week\'s audience answers your counter: 22.5 or better.' && seen.counterDesk.outs.length > 0 && seen.counterDesk.outs.every((o) => /, (short of|can reach|clears) 22\.5$/.test(o))
       && seen.badges.length > 0 && !seen.badges.includes('wrong')
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
+      && seen.lines.length > 0 && seen.lines.every(([, t, homed]) => (/^(This week · |Coming up · |Heads up · )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /can't make its ending|No plan can make|On the deal you took/.test(t))
+        && (!homed || !/averaged|would draw about|known well enough|On pace for|drew [\d,]+ in week|The plan wants/.test(t)))
+      && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);
     await ctx.close();
@@ -8942,7 +8948,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#customize summary');
     await page.fill('#seed', '16');
     await page.click('#start-scenario');
-    const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '' };
+    const seen = { recommended: [], answered: [], booked: [], priority: [], reply: '', lines: [] };
     for (let wk = 23; wk <= 28; wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
@@ -8951,6 +8957,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const use = await page.$('#sat-plans .bid-plan.suggested button[id$="-use"]');
       if (use) { seen.answered.push([wk, await use.getAttribute('id')]); await use.click(); }
       if (await page.evaluate(() => /Following the Office's plan/.test(document.body.innerText))) seen.priority.push(wk);
+      seen.lines.push(...await page.$$eval('.office-priority[data-kind="sat-plan"]', (els, wk) => els.map((e) => { const c = e.cloneNode(true); c.querySelectorAll('button').forEach((b) => b.remove()); return [wk, c.textContent.trim()]; }), wk));
       await page.click('#confirm-owner');
       for (let k = 0; k < 8; k++) {
         await page.waitForSelector('#refusal-card, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -8981,6 +8988,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.answered.some(([w, id]) => w <= 25 && id === 'sat-plan-star-use') && seen.answered.some(([w, id]) => w === 26 && id === 'sat-plan-town-use')
       && seen.booked.some(([w, t]) => w === 25 && /wins dirty/.test(t)) && sats.some(([w, t]) => w === 26 && t === 1) && sats.some(([w, t]) => w === 28 && t === 1)
       && s.satAdvice?.plan === 'town' && seen.priority.length > 0
+      && seen.lines.length > 0 && seen.lines.every(([, t]) => (/^(This week · |Coming up · |Heads up · )?(Money|A local star|Millbrook)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /won't put|can't make its ending/.test(t))
+        && !/forecasts|on pace for|rated .* before|wants .* before|of his dates is in|None of his dates|The ending still needs/.test(t))
       && end.won && end.met.some((m) => /A Millbrook Saturday of its own/.test(m)) && errors.length === 0;
     check(ok, `Three Saturdays on Easy, following the Office's advice on territory 16: the star plan with his second date in Millbrook, refused, then Millbrook and won there (${JSON.stringify({ seen, end, sats, mem: s.satAdvice, errors })})`);
     await ctx.close();
