@@ -8838,10 +8838,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#start-scenario');
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
-    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [] };
+    const seen = { recommended: [], answered: [], planPicks: 0, airWeeks: 0, noPick: [], market: null, priority: [], counterDesk: null, badges: [], lines: [], boxes: [] };
     for (let wk = 40; wk <= 52 && !(await page.$('#end-goals')); wk++) {
       await page.waitForSelector('#confirm-owner, #end-goals', { timeout: 120000 });
       if (await page.$('#end-goals')) break;
+      // The plans box says the last episodes' average once, in its lead, and no plan's note repeats its Deal line.
+      if (await page.$('#bids-plans')) seen.boxes.push(await page.evaluate((wk) => {
+        const box = document.querySelector('#bids-plans'), avg = document.querySelector('#bids-average');
+        return { wk, count: (box.textContent.match(/averaged/g) ?? []).length, inLead: !!avg && /averaged/.test(avg.textContent),
+          inCard: [...box.querySelectorAll('.bid-plan')].some((e) => /averaged/.test(e.textContent)), notes: [...box.querySelectorAll('.bid-plan .row .note')].map((e) => e.textContent) };
+      }, wk));
       if (await page.$('#bids-recommend')) {
         seen.recommended.push([wk, await page.textContent('#bids-recommend')]);
         const use = await page.$('#bids-plans .bid-plan.suggested button[id$="-use"]');
@@ -8914,6 +8920,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && seen.planPicks + seen.noPick.length === seen.airWeeks && seen.planPicks >= 10 && seen.noPick.every((x) => x === 41) && seen.priority.length > 0
       && seen.lines.length > 0 && seen.lines.every(([, t, homed]) => (/^(This week · |Coming up · |Heads up · )?(Money|A face|The new market)( · (on track|behind|out of reach))?(\.|$)/.test(t) || /can't make its ending|No plan can make|On the deal you took/.test(t))
         && (!homed || !/averaged|would draw about|known well enough|On pace for|drew [\d,]+ in week|The plan wants/.test(t)))
+      && seen.boxes.length >= 2 && seen.boxes.every((x) => x.count <= 1 && x.inLead === (x.count === 1) && !x.inCard && !x.notes.some((n) => /^(Take|Counter|Stay with)/.test(n)))
+      && seen.boxes.some((x) => x.count === 1)
       && seen.lines.some(([w, t]) => w >= 43 && / · (on track|behind|out of reach)/.test(t))
       && end.won && end.met.some((m) => /A Saturday in Port Adair draws/.test(m)) && errors.length === 0;
     check(ok, `Television Bids on Easy, following the Office's advice on territory 21: face recommended, the station refused, the new market taken and won (${JSON.stringify({ seen, end, bids: { counter: s.world.bids?.counter, chosen: s.world.bids?.chosen, market: s.world.bids?.market }, mem: s.bidsAdvice, errors })})`);

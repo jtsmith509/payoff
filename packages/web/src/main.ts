@@ -12050,7 +12050,8 @@ function planCheckText(p: BidsPlanAdvice, fig: BidsFigures): { text: string; fix
   if (!cp) return null;
   const by = `week ${wkNo(cp.week)}`;
   if (cp.metric === 'record') return {
-    text: `The counter is answered on this week's Channel 6 audience: ${cp.target.toFixed(1)} or better.${cp.now !== null ? ` Its last episodes averaged ${cp.now.toFixed(1)}.` : ''}`,
+    // The last episodes' average is the same for every plan: the plans box says it once, in its lead (`bidsAverage`).
+    text: `The counter is answered on this week's Channel 6 audience: ${cp.target.toFixed(1)} or better.`,
     fix: cp.state === 'behind' ? 'Air the plan\'s pick this week: the biggest stars\' bout and the best talker on the card.' : null,
   };
   if (cp.metric === 'face') {
@@ -12092,6 +12093,11 @@ function planDecisionText(dec: BidsDecision | null): string | null {
   if (dec.market !== undefined) return `Book ${game!.world.market?.name ?? 'the new market'}'s Saturday for ${nightLabel(dec.market, 'Sat')}: this is the last call.`;
   return null;
 }
+/** Channel 6's last episodes' average, said once in the plans box's lead while a plan's checkpoint is the counter's. */
+function bidsAverage(adv: BidsAdvice): HTMLElement | null {
+  const now = BIDS_PLANS.map((id) => adv.plans[id].checkpoint).find((cp) => cp?.metric === 'record' && cp.now !== null)?.now;
+  return now == null ? null : h('span', { id: 'bids-average' }, ` Channel 6's last episodes averaged ${now.toFixed(1)}.`);
+}
 /** The Office's plans at the letters (D201): Easy recommends one, with why; Normal lists them. */
 function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: boolean) => void): HTMLElement | null {
   const a = officeAdvice();
@@ -12103,9 +12109,9 @@ function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: b
   return h('div', { class: 'bid-plans', id: 'bids-plans' },
     h('h4', {}, 'The Office\'s plans'),
     easy ? h('p', { class: 'note', id: 'bids-recommend' }, mine && mine !== rec
-      ? [h('b', {}, `Following the Office's plan: ${PLAN_NAMES[mine]}. `), `You chose it. The Office recommends ${PLAN_NAMES[rec]}: `, planWhyText(a.adv)]
-      : [h('b', {}, `${mine ? 'Following the Office\'s plan' : 'The Office recommends'}: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv)])
-      : h('p', { class: 'note', id: 'bids-plans-lead' }, 'One plan for each ending. Which to follow is your call.'),
+      ? [h('b', {}, `Following the Office's plan: ${PLAN_NAMES[mine]}. `), `You chose it. The Office recommends ${PLAN_NAMES[rec]}: `, planWhyText(a.adv), bidsAverage(a.adv)]
+      : [h('b', {}, `${mine ? 'Following the Office\'s plan' : 'The Office recommends'}: ${PLAN_NAMES[rec]}. `), planWhyText(a.adv), bidsAverage(a.adv)])
+      : h('p', { class: 'note', id: 'bids-plans-lead' }, 'One plan for each ending. Which to follow is your call.', bidsAverage(a.adv)),
     order.map((id) => {
       const p = a.adv.plans[id], ck = planCheckText(p, a.fig), dec = planDecisionText(p.decision);
       return h('div', { class: `bid-plan${easy && id === rec ? ' suggested' : ''}`, id: `bids-plan-${id}` },
@@ -12116,7 +12122,8 @@ function bidsPlans(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerender?: b
           h('li', {}, h('span', { class: 'label' }, 'Money '), p.counter ? `${dollars(p.money.letter)} on the letter's terms, ${dollars(p.money.countered)} if the counter is agreed` : dollars(p.money.letter)),
           h('li', {}, h('span', { class: 'label' }, 'On the air '), id === 'money' ? 'the booker\'s picks, which keep the Classic\'s pairings off a result' : id === 'face' ? `${p.face ? nameOf(p.face) : 'one young wrestler'}, his bout and his interview every week, never the Classic's main event` : 'the main event and the card\'s biggest star, so the new market learns the faces on top'),
           ck ? h('li', { id: `bids-plan-${id}-check` }, h('span', { class: 'label' }, 'Checkpoint '), ck.text) : null),
-        dec ? h('div', { class: 'row' }, h('span', { class: 'note' }, dec), h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, bidsPlanMoves(p.decision!), o, set) }, game!.world.bids?.chosen ? 'Set this week as this plan does' : 'Use this plan\'s answer this week')) : null);
+        // The plan's answer is its Deal line above; only the new market's booking, which no line above says, keeps its note.
+        dec ? h('div', { class: 'row' }, p.decision!.market !== undefined ? h('span', { class: 'note' }, dec) : null, h('button', { class: 'secondary', id: `bids-plan-${id}-use`, 'aria-pressed': String(id === mine), onclick: () => setPlan(id, bidsPlanMoves(p.decision!), o, set) }, game!.world.bids?.chosen ? 'Set this week as this plan does' : 'Use this plan\'s answer this week')) : null);
     }));
 }
 
