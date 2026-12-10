@@ -616,6 +616,12 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 
 Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
 
+## 73. The Inbox in the era's voice, on the era's paper (raised 2026-12-10)
+
+**Status:** raised — the owner's note on the sandbox's Channel 6 offer (seen in week 12 on the demo) · `packages/web/src/report.ts` (the offer's text), I257 (the station letters), `packages/web/src/bidspaper.ts`
+
+The Channel 6 offer in a year from scratch reads like modern generated text on a bare page: no letter, telegram or memo around it, and wording no 1952 station manager would write ("pilot fee", "auditions", "you are free to take the show off the air whenever you like", one long run-on paragraph of terms). It should arrive as a period document (a letter on the station's letterhead, signed by a person, or a telegram), in the language of the time, with the terms set out the way a 1952 offer would set them out. Then sweep the rest of the Inbox the same way: every memo and letter, the hiring allowance's new refund memo included (I303), gets a period form and a period voice, and the plain facts the player needs stay findable.
+
 ## Talent follow-ups (from D164, 2026-12-04)
 
 **Status:** partly built — the opening note is built (I283); the other follow-ups are ideas · D164, `docs/TALENT-PLAN.md`
