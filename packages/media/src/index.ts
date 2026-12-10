@@ -55,7 +55,7 @@ export const incidentNight = (key: unknown): string => {
 };
 
 /** The claims this package can render: exactly those the channels carry. */
-export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_change', 'title_vacated', 'finish_deviation', 'outside_account', 'recovery_deferred', 'booker_finding', 'locker_room_reaction', 'case_closed', 'deal', 'jumped'];
+export const RENDERED_CLAIMS: readonly FactClaim[] = ['match_result', 'title_change', 'title_vacated', 'finish_deviation', 'outside_account', 'recovery_deferred', 'booker_finding', 'locker_room_reaction', 'case_closed', 'deal', 'jumped', 'allowance_refund'];
 
 /** Cents in dollars, as the office writes them. */
 const usd = (c: unknown) => `$${Math.round(Number(c) / 100).toLocaleString('en-US')}`;
@@ -141,6 +141,12 @@ export function renderItem(it: InboxItem, dir: Directory): Rendered {
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
       const where = typeof c.office === 'string' ? `${c.office}${typeof c.promoter === 'string' ? ` (${c.promoter})` : ''}` : 'another territory';
       return memo(`Re: ${who}`, `${who} has gone to ${where}. Word is the money's better there. ${x.He} hadn't been happy with what ${x.he} was getting here for a while.`);
+    }
+    case 'allowance_refund': {
+      // The opening allowance (Parking lot 70): a man who went without the office choosing it returns his charge.
+      const who = name(c.wrestlerId), x = pro(c.wrestlerId);
+      const how = c.why === 'retired' ? `${who} has retired` : c.why === 'jumped' ? `${who} has jumped to another office` : `${who} has left the promotion`;
+      return memo(`Re: ${who}'s charge`, `${how}, so the ${usd(c.charge)} ${x.he} was charged comes back to the hiring allowance: ${usd(c.left)} left for signings through week ${c.until}.`);
     }
     case 'case_closed':
       return memo(`Re: ${incidentNight(c.incident)}`, c.reason === 'fold' ? 'With the doors closing, that matter goes no further.' : 'That matter is closed.');

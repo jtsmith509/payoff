@@ -231,6 +231,16 @@ export function tick(world: World, ctx: TickContext): TickResult {
   if (tv0 && cal.week === tv0.offered && !tv0.rolling) {
     emit('tv_offer', null, [promo0.staff.owner.id], { station: tv0.station.name, callSign: tv0.station.callSign, reach: tv0.station.reach, from: tv0.from, review: tv0.review, decide: tv0.decide, until: tv0.until, production: tv0.production, pilotFee: tv0.pilotFee, fee: tv0.fee });
   }
+  // The opening allowance (Parking lot 70): a man who retires or leaves without the office choosing it (not let go, not
+  // a tour's end) returns what he was charged while it's open, in time for this week's signings.
+  let refunded = openAllowance(promo0.allowance, cal.week);
+  const refund = (id: string, why: 'retired' | 'departed' | 'jumped', leaving: string | undefined) => {
+    const charge = refunded?.charged?.[id];
+    if (!refunded || charge === undefined || leaving === 'not_renewed' || leaving === 'tour_ended') return;
+    const { [id]: _paid, ...rest } = refunded.charged!;
+    refunded = Object.freeze({ ...refunded, left: cents(refunded.left + charge), charged: Object.freeze(rest) });
+    emit('allowance_refund', null, [id], { wrestlerId: id, charge, left: refunded.left, until: refunded.until, why });
+  };
   for (const id of roster) {
     const x = w(id);
     if (x.pendingRetirement) {
@@ -239,6 +249,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.pendingDeparture = false;
       gone.add(id);
       emit('retirement', null, [id], { longevity: x.longevity });
+      refund(id, 'retired', x.leaving);
     } else if (x.pendingDeparture) {
       x.status = 'departed';
       x.pendingDeparture = false;
@@ -249,6 +260,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       delete x.leaving;
       delete x.jumpedTo;
       emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(leaving ? { reason: leaving } : {}), ...(office ? { officeId: office.id, office: office.office, promoter: office.name } : {}) });
+      refund(id, leaving === 'jumped' ? 'jumped' : 'departed', leaving);
     }
   }
   roster = roster.filter((id) => w(id).status !== 'retired' && w(id).status !== 'departed');
@@ -392,7 +404,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       ...(payroll && x.pendingDeparture && x.leaving === 'not_renewed' ? { leaving: true as const } : {}),
     });
   };
-  const allowance0 = openAllowance(promo0.allowance, cal.week);
+  const allowance0 = refunded;
   let allowance = allowance0;
   const ownerView: OwnerView = Object.freeze({
     calendar: cal, cash: promo0.cash, ticketPrice: promo0.ticketPrice, archetype: promo0.staff.owner.archetype, owner: promo0.staff.owner.grades,
@@ -623,7 +635,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // While the opening allowance lasts (D135), a signing draws its tier's charge from it, and can't overdraw it.
     const charge = allowance ? chargeFor(w(id), allowance) : null;
     if (allowance && charge !== null && charge > allowance.left) throw new DecisionRejected('owner', 'owner', `tick: signing ${id} charges ${charge}¢ against an allowance with ${allowance.left}¢ left`);
-    if (allowance && charge !== null) allowance = Object.freeze({ ...allowance, left: cents(allowance.left - charge) });
+    if (allowance && charge !== null) allowance = Object.freeze({ ...allowance, left: cents(allowance.left - charge), charged: Object.freeze({ ...(allowance.charged ?? {}), [id]: charge }) });
     w(id).status = 'active';
     roster = [...roster, id].sort(byId);
     talentPool = talentPool.filter((e) => e.id !== id);

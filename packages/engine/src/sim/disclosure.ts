@@ -33,7 +33,7 @@ export type FactClaim =
   | 'fold' | 'program_start' | 'blowoff' | 'program_end'
   | 'outside_account' | 'recovery_deferred' | 'booker_finding' | 'locker_room_reaction' | 'case_closed'
   | 'title_change' | 'title_defense' | 'title_vacated' | 'title_commissioned' | 'left_town' | 'returned' | 'deal' | 'jumped' | 'visitor'
-  | 'move_change' | 'move_town';
+  | 'move_change' | 'move_town' | 'allowance_refund';
 
 export interface Fact {
   /** `<event id>.<k>`: stable, and traceable to its event. */
@@ -106,6 +106,8 @@ const POLICIES: Readonly<Record<EventType, Policy>> = {
   tv_bid_choice: NONE,
   tv_bid_market: NONE,
   retirement: (e) => [{ claim: 'retirement', audience: 'public', inCharacter: true, subjects: e.participants, content: {} }],
+  // The opening allowance's charge, back (Parking lot 70): the office's own books, in a memo.
+  allowance_refund: (e, p) => [{ claim: 'allowance_refund', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['wrestlerId', 'charge', 'left', 'until', 'why']) }],
   // The office knows he left and how long he had gone unbooked; his Promoter Loyalty is hidden.
   departure: (e, p) => [
     { claim: 'departure', audience: 'office', inCharacter: false, subjects: e.participants, content: pick(p, ['weeksUnbooked', 'reason', 'office', 'promoter']) },

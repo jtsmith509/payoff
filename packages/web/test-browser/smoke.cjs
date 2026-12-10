@@ -3274,7 +3274,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const free = await page.textContent('#free-agents');
     const signs = await page.$$eval('#free-agents button[id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.disabled).length]);
     await toWeek(page);
-    check(/a signing draws on the allowance: \$0 left/.test(free) && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
+    check(/\$0 of the hiring allowance left, for signings through week 8/.test(free) && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 6 ')).value));
@@ -9321,6 +9321,96 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && !booker.calls && raised.calls.length >= 1 && /^Road price \$\d\.\d\d → \$\d\.\d\d: [\d,]+ paid on the loop\.$/.test(raised.calls[0] ?? '') && raised.foot === 'Open a night for its card.'
       && sat.errors.length === 0 && bids.errors.length === 0 && road.errors.length === 0,
       `the pilot's screens answer their questions: his terms and deadline with the way to them, three endings, the history behind the crest, the slip, the champion's word; the counter week's target; Your calls only for the owner's price (${JSON.stringify({ satEst, open: { ...open, intro: open.intro.slice(0, 80) }, history: history.slice(0, 60), slip, champ, inPerson, desk, booker, raised, errors: [...sat.errors, ...bids.errors, ...road.errors] })})`);
+  }
+
+  // 151. The hiring allowance (Parking lot 70): a year from scratch on the booker's picks (they spend it all). Through week 8
+  // the Free agents say what's left and when it closes, the rule for departures is shown, not hidden in a tooltip, and a
+  // Sign the allowance can't cover says why beside it. A drafted man who retires in week 1 returns his charge: the week's
+  // results and an office memo say so, and the Free agents show it. After week 8 they show the room to hire instead.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await page.click('#new-game');
+    await page.click('#scenario-sandbox-year');
+    await page.click('#start-scenario');
+    await page.waitForSelector('#draft-start', { timeout: 60000 });
+    const lead = (await page.textContent('#app')).replace(/\s+/g, ' ');
+    await page.click('#draft-start');
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    await page.click('#intro-close');
+    const freeText = async () => {
+      await page.click('#tab-roster');
+      if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+      const t = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
+      await toWeek(page);
+      return t;
+    };
+    await page.click('#tab-roster');
+    if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+    const open = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
+    const why = await page.evaluate(() => {
+      const b = document.querySelector('#free-agents button[id^="sign-"][disabled]');
+      const n = b && document.getElementById(b.getAttribute('aria-describedby') ?? '');
+      return n ? n.textContent : null;
+    });
+    await toWeek(page);
+    // a drafted man retires at the top of week 1: mark him in the save, then reload
+    const pick = await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem('payoff-road-to-december'));
+      const id = s.world.promotion.roster[0];
+      s.world.wrestlers[id].pendingRetirement = true;
+      localStorage.setItem('payoff-road-to-december', JSON.stringify(s));
+      return { id, charge: s.world.promotion.allowance.charged[id], left: s.world.promotion.allowance.left };
+    });
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await page.click('#confirm-owner');
+    // past the Office step the tab still says what's left, not the room to hire (the branch review)
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+    const offStep = await freeText();
+    for (let k = 0; k < 14; k++) {
+      await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+      if (await page.$('#results-continue')) break;
+      if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+      if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+      if (await page.$('#run-week')) { await page.click('#run-week'); continue; }
+      await runCards(page);
+    }
+    const money = (c) => `$${Math.round(c / 100).toLocaleString('en-US')}`;
+    const results = (await page.textContent('#app')).replace(/\s+/g, ' ');
+    const line = (results.match(/[^.]*retired: the \$[\d,]+ charge is back in the hiring allowance, \$[\d,]+ left through week 8\./) ?? [''])[0].trim();
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    await takeRenewals(page);
+    if (await page.$('#intro-close')) await page.click('#intro-close');
+    await toWeek(page);
+    const inbox = (await viewText(page, 'inbox')).replace(/\s+/g, ' ');
+    await toWeek(page);
+    const after = await freeText();
+    // to week 10, after the allowance has closed (play on past the championship's pause)
+    await playAheadTo(page, 'Week 10 ', '#recap');
+    await toWeek(page);
+    const at = (await saved(page)).world.week;
+    await page.click('#tab-roster');
+    if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
+    const closed = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
+    const room = await page.$eval('#room-to-hire', (e) => e.textContent).catch(() => null);
+    const rule = !!(await page.$('#free-rule'));
+    await toWeek(page);
+    const memo = `retired, so the \\${money(pick.charge)} [a-z]+ was charged comes back to the hiring allowance`;
+    check(/A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge\./.test(lead)
+      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(open)
+      && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(open)
+      && why === 'more than is left'
+      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
+      && pick.charge > 0 && line.includes(`the ${money(pick.charge)} charge is back in the hiring allowance, ${money(pick.left + pick.charge)} left through week 8.`)
+      && new RegExp(memo).test(inbox)
+      && after.includes(`Free agents · ${money(pick.left + pick.charge)} of the hiring allowance left`)
+      && !rule && /^Payroll \$[\d,]+ a week against a gate of \$[\d,]+ a week \(the last 4 weeks\): (\$[\d,]+ a week of room to hire|payroll is \$[\d,]+ a week over the gate), before rent and costs\.$/.test(room ?? '')
+      && !/hiring allowance left/.test(closed) && at >= 9 && errors.length === 0,
+      `the hiring allowance: said plainly while open, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, off: offStep.match(/Free agents · [^·]*?left|Payroll[^.]*\./)?.[0], pick, line, after: after.match(/Free agents · [^·]*?left/)?.[0], room, at, errors })})`);
+    await ctx.close();
   }
 
   await browser.close();

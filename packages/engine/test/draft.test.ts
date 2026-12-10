@@ -164,3 +164,65 @@ describe('the opening allowance (D135)', () => {
     expect((seen! as OwnerView).allowance).toBeUndefined();
   });
 });
+
+describe('a departure the office didn\'t choose gives the charge back (Parking lot 70)', () => {
+  const picks = officeDraft(pool2, 'weak');
+  const world = createDraftWorld(pool2, picks, c);
+  const al = world.promotion!.allowance!;
+  const man = world.promotion!.roster[0]!;
+  const charge = chargeFor(world.wrestlers[man]!, al);
+  const withMan = (w: World, patch: Record<string, unknown>) => ({ ...w, wrestlers: { ...w.wrestlers, [man]: { ...w.wrestlers[man]!, ...patch } } }) as World;
+  const run = (w: World, decide?: (v: OwnerView) => { release?: string | null; hire?: string | null }) => {
+    let seen: OwnerView | null = null;
+    const r = tick(w, { constants: c, hooks: { ...DEFAULT_HOOKS, ownerDecisions: (a) => { seen = a.view; const d = DEFAULT_HOOKS.ownerDecisions(a); return decide ? { ...d, release: null, hire: null, ...decide(a.view) } : { ...d, release: null, hire: null }; } } });
+    return { r, view: seen! as OwnerView };
+  };
+
+  it('records what each drafted man was charged, and what a signing charges', () => {
+    expect(Object.keys(al.charged!).sort()).toEqual([...picks].sort());
+    for (const id of picks) expect(al.charged![id]).toBe(chargeFor(world.wrestlers[id]!, al));
+    const prospect = world.talentPool.map((e) => e.id).find((x) => chargeFor(world.wrestlers[x]!, al) <= al.left)!;
+    const { r } = run(world, () => ({ hire: prospect }));
+    expect(r.world.promotion!.allowance!.charged![prospect]).toBe(chargeFor(world.wrestlers[prospect]!, al));
+  });
+  it('a retirement returns his charge that week: the office sees it, and the event says so', () => {
+    const { r, view } = run(withMan(world, { pendingRetirement: true }));
+    expect(view.allowance!.left).toBe(al.left + charge);
+    expect(r.world.promotion!.allowance!.left).toBe(al.left + charge);
+    expect(r.world.promotion!.allowance!.charged![man]).toBeUndefined();
+    const e = r.events.find((x) => x.type === 'allowance_refund')!;
+    expect(e.payload).toEqual({ wrestlerId: man, charge, left: al.left + charge, until: al.until, why: 'retired' });
+    expect(r.events.findIndex((x) => x.type === 'retirement')).toBeLessThan(r.events.indexOf(e));
+  });
+  it('a jump returns it as a jump, and a plain departure as a departure', () => {
+    const jumped = run(withMan(world, { pendingDeparture: true, leaving: 'jumped' })).r.events.find((x) => x.type === 'allowance_refund');
+    expect(jumped!.payload).toMatchObject({ why: 'jumped', charge });
+    const left = run(withMan(world, { pendingDeparture: true })).r.events.find((x) => x.type === 'allowance_refund');
+    expect(left!.payload).toMatchObject({ why: 'departed', charge });
+  });
+  it('the office\'s own choices return nothing: let go (even if he retires that week), his tour over, a release', () => {
+    for (const patch of [{ pendingDeparture: true, leaving: 'not_renewed' }, { pendingRetirement: true, pendingDeparture: true, leaving: 'not_renewed' }, { pendingDeparture: true, leaving: 'tour_ended' }]) {
+      const { r } = run(withMan(world, patch));
+      expect(r.events.some((x) => x.type === 'allowance_refund')).toBe(false);
+      expect(r.world.promotion!.allowance!.left).toBe(al.left);
+    }
+    const released = run(world, () => ({ release: man })).r;
+    expect(released.world.promotion!.allowance!.left).toBe(al.left);
+    expect(run(released.world).r.events.some((x) => x.type === 'allowance_refund')).toBe(false);
+  });
+  it('after the allowance closes, a departure returns nothing', () => {
+    let w: World = world;
+    while (w.week < DRAFT.EARLY_WEEKS) w = tick(w, { constants: c, hooks: DEFAULT_HOOKS }).world;
+    const still = w.promotion!.roster[0]!;
+    const r = tick({ ...w, wrestlers: { ...w.wrestlers, [still]: { ...w.wrestlers[still]!, pendingRetirement: true } } } as World, { constants: c, hooks: DEFAULT_HOOKS });
+    expect(r.events.some((x) => x.type === 'retirement')).toBe(true);
+    expect(r.events.some((x) => x.type === 'allowance_refund')).toBe(false);
+  });
+  it('an allowance saved without the record (before 0.61.0) returns nothing and doesn\'t throw', () => {
+    const { charged: _c, ...old } = al;
+    const w = { ...withMan(world, { pendingRetirement: true }), promotion: { ...world.promotion!, allowance: old } } as World;
+    const { r } = run(w);
+    expect(r.events.some((x) => x.type === 'allowance_refund')).toBe(false);
+    expect(r.world.promotion!.allowance!.left).toBe(al.left);
+  });
+});

@@ -604,12 +604,6 @@ The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the 
 - **Booking the new market below target at the last call:** the row says how short the house falls; whether the Office should advise booking it anyway (a smaller second ending, the money it brings) is a design question for the user.
 - **Next, in Codex's order:** close the advice and pricing pass with the browser cases still missing (a Three Saturdays date missed or moved by hand, a changed main event against the plan's, through the page; the engine tests cover their checkpoints), keeping the Classic sweep as a diagnostic beside the ordinary-pricing benchmark; then the house split and an outside offer (51); then the keyboard pass (61).
 
-## 70. Hiring allowance: departures you didn't choose give the money back (raised 2026-12-10)
-
-**Status:** designed — the owner chose option (a) and the wording; scheduled after the signature-moves parking · `packages/engine/src/gen/draft.ts`, `packages/engine/src/econ/allowance.ts`
-
-In a year from scratch, when a man leaves without the player choosing it (a jump, a retirement, an injury; not a release), his charge returns to the opening hiring allowance while it's open (through week 8). The screen says plainly that the allowance is spent once and when it closes; after week 8 it shows "room to hire" as weekly payroll against the weekly gate. Code: `DRAFT.CHARGES`, `ALLOWANCE` and `EARLY_WEEKS` in `packages/engine/src/gen/draft.ts`; `packages/engine/src/econ/allowance.ts`.
-
 ## 71. The universe: one open sandbox with storylines inside it (raised 2026-12-10)
 
 **Status:** raised — brainstorming in progress
@@ -621,6 +615,12 @@ The owner wants an open sandbox that runs every feature, plus storylines that is
 **Status:** raised — the benchmark's bar 1 missed when the moves were parked · I302, `docs/SATURDAYS-REPORT.md`
 
 Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
+
+## 73. The Inbox in the era's voice, on the era's paper (raised 2026-12-10)
+
+**Status:** raised — the owner's note on the sandbox's Channel 6 offer (seen in week 12 on the demo) · `packages/web/src/report.ts` (the offer's text), I257 (the station letters), `packages/web/src/bidspaper.ts`
+
+The Channel 6 offer in a year from scratch reads like modern generated text on a bare page: no letter, telegram or memo around it, and wording no 1952 station manager would write ("pilot fee", "auditions", "you are free to take the show off the air whenever you like", one long run-on paragraph of terms). It should arrive as a period document (a letter on the station's letterhead, signed by a person, or a telegram), in the language of the time, with the terms set out the way a 1952 offer would set them out. Then sweep the rest of the Inbox the same way: every memo and letter, the hiring allowance's new refund memo included (I303), gets a period form and a period voice, and the plain facts the player needs stay findable.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
@@ -721,3 +721,9 @@ Road to December can't start on territories 975 and 1406, under either pay: in t
 
 - **Retune Channel 6 and Three Saturdays on 0.55.0 (built: I293; Channel 6 $9,500, Millbrook 2,350):** the AI office's Saturday price from each town's own record lifts Channel 6's booker from 43% to 63% at the $9,000 gross (builds 48% → 58%), and Three Saturdays' best Millbrook route from 48% to 80% at 2,000. Sweep each bar back to its I289 win rate, or keep the easier goals and say so.
 - **Easy's second benchmark** (from 67): carried here, to be designed with the user before it is built.
+
+### 70. Hiring allowance: departures you didn't choose give the money back (raised 2026-12-10)
+
+**Shipped:** built (D204, I303, 2026-12-10), engine 0.61.0.
+
+In a year from scratch, when a man leaves without the player choosing it (a jump, a retirement, an injury; not a release), his charge returns to the opening hiring allowance while it's open (through week 8). The screen says plainly that the allowance is spent once and when it closes; after week 8 it shows "room to hire" as weekly payroll against the weekly gate. Code: `DRAFT.CHARGES`, `ALLOWANCE` and `EARLY_WEEKS` in `packages/engine/src/gen/draft.ts`; `packages/engine/src/econ/allowance.ts`.
