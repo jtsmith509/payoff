@@ -528,7 +528,7 @@ function assemble(identity: RunIdentity, c: Constants, p: Pick<DraftPool, 'staff
     id: 'P1', name: `${STANDARD_LOOP[0]!.name} Wrestling`, staff: p.staff, roster: [...roster].sort(),
     cash: toCents(c.STARTING_CASH), dials: { production: 'normal', promotion: 'normal' }, ticketPrice: cents(toCents(c.PRICE_REF)),
     prestige: 0, rosterPrecedent: 0, eventBudget: null, lastTentpole: null, profile: HARBOR_CITY_PROFILE,
-    ...(real ? { allowance: Object.freeze({ ...p.allowance, left: cents(p.allowance.left - spent) }) } : {}),
+    ...(real ? { allowance: Object.freeze({ ...p.allowance, left: cents(p.allowance.left - spent), charged: Object.freeze(Object.fromEntries(roster.map((id) => [id, chargeFor(p.wrestlers[id]!, p.allowance)]))) }) } : {}),
     ...(real && title ? { title: newTitle() } : {}),
   };
 

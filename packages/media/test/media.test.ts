@@ -53,6 +53,11 @@ describe('each voice renders only its claim', () => {
     expect(renderItem(item({ claim: 'locker_room_reaction', content: { wrestlerId: 'S' } }), dir).body).toBe('A lot of the boys think Sid Sabre got a raw deal.');
     expect(renderItem(item({ claim: 'recovery_deferred', content: { offenders: ['S'] } }), dir).body).toMatch(/^I'll ask around about Sid Sabre/);
     expect(renderItem(item({ claim: 'case_closed', content: { reason: 'fold' } }), dir).body).toMatch(/doors closing/);
+    // Parking lot 70: a man who went without the office choosing it returns his charge to the opening allowance.
+    const back = renderItem(item({ claim: 'allowance_refund', content: { wrestlerId: 'S', charge: 250_000, left: 600_000, until: 8, why: 'retired' } }), dir);
+    expect(back.headline).toBe('Re: Sid Sabre\'s charge');
+    expect(back.body).toBe('Sid Sabre has retired, so the $2,500 he was charged comes back to the hiring allowance: $6,000 left for signings through week 8.');
+    expect(renderItem(item({ claim: 'allowance_refund', content: { wrestlerId: 'S', charge: 100_000, left: 100_000, until: 8, why: 'jumped' } }), dir).body).toMatch(/^Sid Sabre has jumped to another office, so the \$1,000/);
   });
 
   it('uses the names as published, even if a name changed since', () => {

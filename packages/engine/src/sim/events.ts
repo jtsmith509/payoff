@@ -10,6 +10,7 @@ import type { Weekday } from '../model/types';
 export type EventType =
   | 'week_start'
   | 'retirement'
+  | 'allowance_refund'
   | 'departure'
   | 'arrival'
   | 'unsigned_expiry'

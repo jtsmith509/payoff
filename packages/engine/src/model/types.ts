@@ -347,6 +347,11 @@ export interface Allowance {
   /** Card-rank cuts (O30's score): at least `star` is a star, at least `regular` a regular, otherwise a prospect. */
   readonly cuts: { readonly star: number; readonly regular: number };
   readonly charges: { readonly star: Cents; readonly regular: Cents; readonly prospect: Cents };
+  /**
+   * What each drafted or signed wrestler was charged (Parking lot 70): a retirement or a departure the office didn't
+   * choose returns it while the allowance is open. Absent in runs saved before engine 0.61.0, which return nothing.
+   */
+  readonly charged?: Readonly<Record<string, Cents>>;
 }
 
 /** The owner's December event budget (D98, D109) [override O103]: paid when committed, spent on the tentpole. */
