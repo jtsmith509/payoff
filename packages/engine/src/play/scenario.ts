@@ -64,7 +64,13 @@ export const houseWords = (share: number): string => (share >= 1 ? 'sells out' :
  * A run under the hall rules too (D198) then takes its `withHalls` bars, set the same way against the move rules' bars,
  * and one under the admission rules as well (D199) its `withAdmission` bars.
  */
-export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown }): T {
+export function barsOf<T extends { readonly withMoves?: object; readonly withHalls?: object; readonly withAdmission?: object; readonly withoutMoves?: object }>(x: T, world: { readonly moves?: unknown; readonly halls?: unknown; readonly admission?: unknown }): T {
+  // A new game since 0.60.0 (D203, I302): the hall and admission rules without the move rules. Its bars start from the
+  // ones a run with all three takes, and its scenario's `withoutMoves` layer moves those the retune found had moved.
+  if (!world.moves && world.halls && world.admission) {
+    const today = barsOf(x, { moves: true, halls: world.halls, admission: world.admission });
+    return x.withoutMoves ? ({ ...today, ...x.withoutMoves } as T) : today;
+  }
   const moved = world.moves && x.withMoves ? ({ ...x, ...x.withMoves } as T) : x;
   const halled = world.moves && world.halls && x.withHalls ? ({ ...moved, ...x.withHalls } as T) : moved;
   // Under the admission rules too (D199): their `withAdmission` bars, set against the hall rules' (`--admission on|off`).
