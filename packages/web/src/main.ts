@@ -4412,14 +4412,15 @@ function ringScene(r: WeekReport): HTMLElement | null {
     const na = b.a, nb = b.b;
     const w = m.winner ? (m.winner === m.ids[0] ? na : nb) : null, l = m.winner ? (m.winner === m.ids[0] ? nb : na) : null;
     const wp = m.winner ? pro(m.winner) : null, lp = m.loser ? pro(m.loser) : null;
-    const move = m.fall ? moveName(m.fall) : null;
+    // No move named, in any run (D203: saved runs under the move rules too): the finish says how he won.
+    const plain = `${b.finish === 'dirty' ? 'With a dirty finish' : 'Clean'}, ${min}`;
     head = w ? `${w} beat ${l}` : `${na} and ${nb}`;
     switch (m.kind) {
-      case 'knee': line = `With ${wp!.his} ${move}, ${min}`; said = `${w} drops a knee onto ${l}, then the referee raises ${wp!.his} hand`; break;
-      case 'slam': line = `With ${wp!.his} ${move}, ${min}`; said = `${w} slams ${l} and presses ${lp!.him} to the mat, then the referee raises ${w}'s hand`; break;
-      case 'tap': line = `${l} gave up to ${wp!.his} ${move}, ${min}`; said = `${w} holds ${l} on the mat until ${lp!.he} slaps the mat, then the referee raises ${w}'s hand`; break;
-      case 'stoppage': line = `The referee stopped it: ${l} in ${wp!.his} ${move}, ${min}`; said = `${w} holds ${l} on the mat; the referee lifts ${l}'s arm, it drops, and he waves it off, then raises ${w}'s hand`; break;
-      case 'decisive': line = `${move ? `With ${wp!.his} ${move}` : b.finish === 'dirty' ? 'With a dirty finish' : 'Clean'}, ${min}`; said = `${l} down on the mat; the referee signals for the bell and raises ${w}'s hand`; break;
+      case 'knee': line = plain; said = `${w} drops a knee onto ${l}, then the referee raises ${wp!.his} hand`; break;
+      case 'slam': line = plain; said = `${w} slams ${l} and presses ${lp!.him} to the mat, then the referee raises ${w}'s hand`; break;
+      case 'tap': line = `${l} gave up, ${min}`; said = `${w} holds ${l} on the mat until ${lp!.he} slaps the mat, then the referee raises ${w}'s hand`; break;
+      case 'stoppage': line = `The referee stopped it, ${min}`; said = `${w} holds ${l} on the mat; the referee lifts ${l}'s arm, it drops, and he waves it off, then raises ${w}'s hand`; break;
+      case 'decisive': line = plain; said = `${l} down on the mat; the referee signals for the bell and raises ${w}'s hand`; break;
       default:
         line = b.broken ? `The finish broke down${b.winner ? `; ${b.winner} got the decision` : ''}, ${min}`
           : b.finish === 'dq' ? `${b.winner ? `${b.winner} won by disqualification` : 'A disqualification'}, ${min}`
@@ -11072,8 +11073,6 @@ function forecastMisses(r: WeekReport): number | null {
   return r.nights.filter((n) => n.kind === 'loop').filter((n) => { const f = fc[n.town]; return !!f && (n.attendance < f.low || (!f.floorOnly && n.attendance > f.high)); }).length;
 }
 type Night = WeekReport['nights'][number];
-/** A bout's winner by ID, from the names the report printed (null: no winner, or a report too old to have IDs). */
-const winnerIdOf = (m: Night['matches'][number]): string | null => m.winnerId ?? (m.winner === null || !m.ids ? null : m.winner === m.a ? m.ids[0] : m.winner === m.b ? m.ids[1] : null);
 /**
  * Each night's main event, in a line (D140): loop nights with the same main event and result fold into one line (Codex
  * R12), with any sold-out town called out; a big show stands alone.
@@ -11081,8 +11080,8 @@ const winnerIdOf = (m: Night['matches'][number]): string | null => m.winnerId ??
 function nightLines(r: WeekReport): string[] {
   const house = (att: number, cap: number) => (att >= cap ? 'a full house' : `${att.toLocaleString('en-US')} of ${cap.toLocaleString('en-US')}`);
   const how = (m: NonNullable<Night['matches'][number]>) => (m.winner === null ? `${m.a} and ${m.b} went to no contest`
-    : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}${((w) => (m.fall && w ? ` with ${pro(w).his} ${moveName(m.fall)}` : `, ${FINISH_WORDS[m.finish] ?? m.finish}`))(winnerIdOf(m))}`);
-  const key = (n: Night) => { const m = n.matches.at(-1); return n.kind === 'loop' && m ? [m.a, m.b, m.winner, m.finish, m.fall ?? ''].join('|') : null; };
+    : `${m.winner} beat ${m.winner === m.a ? m.b : m.a}, ${FINISH_WORDS[m.finish] ?? m.finish}`); // no move named (D203)
+  const key = (n: Night) => { const m = n.matches.at(-1); return n.kind === 'loop' && m ? [m.a, m.b, m.winner, m.finish].join('|') : null; };
   const groups: Night[][] = [];
   for (const n of r.nights) {
     const g = groups.at(-1);

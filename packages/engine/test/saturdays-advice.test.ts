@@ -170,6 +170,11 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(moved).plans.town).toMatchObject({ ask: null, price: null, checkpoint: { metric: 'town', state: 'on' } });
   });
 
+  it('Millbrook under the move rules (a run saved before 0.60.0): his second date while it can move, as it was tuned (D202)', () => {
+    expect(saturdaysAdvice(figures(24, { moves: true })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
+    expect(saturdaysAdvice(figures(26, { moves: true, datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
+  });
+
   it('Millbrook still moves a visiting date when a past one booked there went by without him (the 0.58.0 review)', () => {
     const f = figures(26, { worked: [], saturdays: [25, 26, 27, END].map((w) => ({ week: w, townIndex: w === 25 ? MB : 0 })) });
     expect(saturdaysAdvice(f).plans.town).toMatchObject({ checkpoint: { state: 'behind' }, ask: { id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] } });
@@ -188,6 +193,8 @@ describe('the figures from a world', () => {
     expect(scenario.takeoverPrice).toBe(world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice);
     const f = saturdaysFiguresOf(world, C, scenario)!;
     expect(f).toMatchObject({ week: world.week + 1, dates: DATES, endWeek: END, townIndex: MB, prospect: scenario.prospect, takeoverPrice: scenario.takeoverPrice, datesNet: [] });
+    expect(f.moves).toBe(false);
+    expect(saturdaysFiguresOf({ ...world, moves: { version: 1 } } as typeof world, C, scenario)!.moves).toBe(true);
     expect(f.firstStars).toBeNull();
     expect(f.cashHouse).toBeGreaterThan(0);
     expect(saturdaysAdvice(f).recommended).toBe('star');

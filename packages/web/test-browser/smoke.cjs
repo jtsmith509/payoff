@@ -7955,24 +7955,30 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const f = await pg.evaluate(() => ({ name: document.querySelector('#card-move-name')?.textContent ?? '', grades: document.querySelectorAll('#card-move .tf-grade, #card-move .grade, [id^="move-switch-"]').length }));
       await pg.keyboard.press('Escape');
       return f; })();
-    await toWeek(old.page);
-    await old.page.click('#confirm-owner');
-    let stepOld = false;
-    for (let k = 0; k < 12; k++) {
-      await old.page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
-      if (await old.page.$('#results-continue')) break;
-      stepOld ||= !!(await old.page.$('#step-moves'));
-      if (await old.page.$('#run-week')) { await old.page.click('#run-week'); continue; }
-      if (await old.page.$('#broadcast-air')) { await old.page.click('#broadcast-air'); continue; }
-      await runCards(old.page);
+    // One week played; its results name no move (the spec: no move named in any run, saved runs under the rules too): no
+    // "beat X with his knee drop" night line, no "With his knee drop, 12 min" caption. (A guard: this fixture's main
+    // events went six weeks without one won by a move, so it can't show the line; the code no longer reads `fall`.)
+    let stepOld = false, oldPaper = 0, oldWith = [], oldSave;
+    {
+      await toWeek(old.page);
+      await old.page.click('#confirm-owner');
+      for (let k = 0; k < 12; k++) {
+        await old.page.waitForSelector('#broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+        if (await old.page.$('#results-continue')) break;
+        stepOld ||= !!(await old.page.$('#step-moves'));
+        if (await old.page.$('#run-week')) { await old.page.click('#run-week'); continue; }
+        if (await old.page.$('#broadcast-air')) { await old.page.click('#broadcast-air'); continue; }
+        await runCards(old.page);
+      }
+      oldPaper += await old.page.evaluate(() => document.querySelectorAll('#move-lines, [id$="-move-lines"], .sf-clip-fall, [id^="sf-p-move-"]').length);
+      oldWith.push(...await old.page.evaluate(() => (document.body.innerText.match(/beat [^\n.,]{1,60}? with (?:his|her) [a-z][^\n,.]*|With (?:his|her) [a-z][^\n,]*, \d+ min/g) ?? [])));
+      oldSave = await saved(old.page);
     }
-    const oldPaper = await old.page.evaluate(() => document.querySelectorAll('#move-lines, [id$="-move-lines"], .sf-clip-fall, [id^="sf-p-move-"]').length);
-    const oldSave = await saved(old.page);
     await old.ctx.close();
     const named = (x) => /^[A-Z][A-Za-z' -]+$/.test(x.trim());
     check(rules === null && /Signature move/.test(file.heading) && named(file.name) && file.grades === 0 && !step && paper === 0 && after.world.moves === undefined && errors.length === 0
-      && oldSave.world.moves?.version === 1 && oldSave.world.week === 41 && named(oldFile.name) && oldFile.grades === 0 && !stepOld && oldPaper === 0 && old.errors.length === 0,
-      `a new sandbox run has no move rules: the file names the move and nothing more, no fourth step, nothing on the paper; a 0.52.0 save under the rules keeps them and shows only the name (${JSON.stringify({ rules, file, step, paper, oldFile, stepOld, oldPaper, errors: [...errors, ...old.errors] })})`);
+      && oldSave.world.moves?.version === 1 && oldSave.world.week === 41 && named(oldFile.name) && oldFile.grades === 0 && !stepOld && oldPaper === 0 && oldWith.length === 0 && old.errors.length === 0,
+      `a new sandbox run has no move rules: the file names the move and nothing more, no fourth step, nothing on the paper; a 0.52.0 save under the rules keeps them and shows only the name (${JSON.stringify({ rules, file, step, paper, oldFile, stepOld, oldPaper, oldWith, errors: [...errors, ...old.errors] })})`);
   }
 
   // 131. Parked with signature moves (docs/BACKLOG.md, Parking lot): the acceptance run (D196 step 5, I275), a man
@@ -9023,8 +9029,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
   }
 
   // 146. Changing plans in Three Saturdays (the 0.58.0 review): on territory 16 on Easy, week 23, the owner sets
-  // Millbrook's plan (his dates in weeks 26 and 28 moved there), with the Office's recommendation named apart from his
-  // plan; then A local star's, which withdraws Millbrook's week-28 move and keeps its own week-26 hedge. Changing a
+  // Millbrook's plan (his last date, week 27, and week 28 moved there: I302, a new game has no move rules), with the
+  // Office's recommendation named apart from his plan; then A local star's, which withdraws Millbrook's week-27 and
+  // week-28 moves and keeps its own week-26 hedge. Changing a
   // date the plan set marks it Edited, naming the change; putting it back clears the mark. The week played under it
   // remembers the plan and logs the pick; a plan picked the next week, not yet played, and the plan before it both
   // survive a rebuild by replaying the log.
@@ -9064,8 +9071,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     seen.rebuilt = { from: r.rebuilt?.from ?? null, week: r.world.week, mem: r.satAdvice ?? null, pick: r.planPick ?? null, log: r.log?.map((e) => e.pick?.plan ?? null) ?? [],
       chosen: await page.evaluate(() => [...document.querySelectorAll('#sat-plans .bid-plan')].filter((e) => [...e.querySelectorAll('.badge')].some((x) => x.textContent === 'Chosen')).map((e) => e.id)) };
     await ctx.close();
-    check(seen.town.towns['26'] === '1' && seen.town.towns['28'] === '1' && /^Your plan · Millbrook\./.test(seen.town.mine) && /^Office recommendation · A local star: /.test(seen.town.rec)
-      && seen.star.towns['26'] === '1' && seen.star.towns['28'] === seen.start['28'] && seen.star.towns['28'] !== '1' && /^Following the Office's plan: A local star\./.test(seen.star.lead) && !seen.star.edited
+    check(seen.town.towns['27'] === '1' && seen.town.towns['28'] === '1' && seen.town.towns['26'] === seen.start['26'] && /^Your plan · Millbrook\./.test(seen.town.mine) && /^Office recommendation · A local star: /.test(seen.town.rec)
+      && seen.star.towns['26'] === '1' && seen.star.towns['27'] === seen.start['27'] && seen.star.towns['28'] === seen.start['28'] && seen.star.towns['28'] !== '1' && /^Following the Office's plan: A local star\./.test(seen.star.lead) && !seen.star.edited
       && /Edited/.test(seen.edit) && /You changed .+'s town since the plan set it\./.test(seen.edit) && !seen.back
       && seen.w23.mem?.plan === 'star' && seen.w23.pick.includes('star') && seen.pending?.week === 24 && seen.pending?.plan === 'town'
       && seen.rebuilt.from === '0.16.0' && seen.rebuilt.week === 23 && seen.rebuilt.mem?.plan === 'star' && seen.rebuilt.log.includes('star')
