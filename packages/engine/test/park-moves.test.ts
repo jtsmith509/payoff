@@ -64,6 +64,17 @@ describe('the bars without the move rules (I302)', () => {
     }
   });
 
+  it('are retuned where a new game\'s win rate moved (I302): Road\'s house only', () => {
+    const NEW = { halls: true, admission: true };
+    expect(barsOf(ROAD_TO_DECEMBER, NEW)).toMatchObject({ blowoffStars: 4, houseShare: 0.85 });
+    expect(barsOf(ROAD_TO_DECEMBER, { moves: true, halls: true, admission: true }).houseShare).toBe(1);
+    expect(barsOf(FIRST_CHAMPION, NEW).defenseStars).toBe(3);
+    expect(barsOf(CHANNEL_SIX, NEW).houseGate).toBe(cents(950_000));
+    expect(barsOf(THREE_SATURDAYS, NEW)).toMatchObject({ money: cents(450_000), townHouse: 2_350 });
+    expect(barsOf(TV_BIDS, NEW).marketHouse).toBe(1_300);
+    expect(barsOf(VACANT_BELT, NEW)).toEqual(barsOf(VACANT_BELT, { moves: true, halls: true, admission: true }));
+  });
+
   it('keep every saved run\'s bars', () => {
     expect(barsOf(FIRST_CHAMPION, {}).defenseStars).toBe(3);
     expect(barsOf(FIRST_CHAMPION, { moves: true }).defenseStars).toBe(3.25);

@@ -53,6 +53,9 @@ export const ROAD_TO_DECEMBER = {
   houseShare: 0.9,
   /** The bars under the move rules (D196, I276): a blowoff can be won with a known finish, so the Classic has to sell out. */
   withMoves: { houseShare: 1 },
+  /** A new game's bars without the move rules (D203, I302): the office wins 33 of 100 at 4★ and 85% of the house against
+   * 36 under the rules at a sellout; 3.75★ would win 42 or more. */
+  withoutMoves: { houseShare: 0.85 },
 } as const;
 
 /** How the Classic's house bar reads: "draws 90% of the house", or "sells out". */
