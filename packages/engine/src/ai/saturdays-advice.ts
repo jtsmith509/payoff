@@ -14,7 +14,8 @@
  *   goes to Millbrook before they meet (the hedge), at the office's price there: a date can only move before its week,
  *   so a refused loss then leaves Millbrook one move away, the Saturday after.
  * - **Millbrook**: one of his later dates and the Saturday after in Millbrook, at the office's price (it prices each
- *   town on its own Saturdays): the second date while it can still move, else the third.
+ *   town on its own Saturdays): the last date that can still move (I302); under the move rules (a run saved before
+ *   0.60.0) his second date while it can still move, else the next, as D202 tuned it.
  *
  * From the takeover the star plan is recommended (money only without a prospect): the booker's forecast for the first
  * meeting is shown with its checkpoint but doesn't decide, since on the tuning seeds it ran under the meeting's stars
@@ -70,6 +71,8 @@ export interface SaturdaysFigures {
   readonly worked: readonly { readonly week: number; readonly townIndex: number }[];
   /** The prospect's Star Power gained since the takeover (null without a prospect): the star ending's measure. */
   readonly prospectGain: number | null;
+  /** The run plays under the move rules (saved before 0.60.0, D203): the Millbrook plan keeps the route it was tuned on. */
+  readonly moves?: boolean;
   readonly line: number;
   readonly bars: { readonly money: number; readonly starGain: number; readonly starHouse: number; readonly townHouse: number };
 }
@@ -80,7 +83,9 @@ export function saturdaysFiguresOf(world: World, c: Constants, scenario: Scenari
   if (!v || !a?.deal || !a.manager || !p) return null;
   const x = barsOf(THREE_SATURDAYS, world);
   const week = world.week + 1;
-  const pro = scenario.prospect && p.roster.includes(scenario.prospect) ? scenario.prospect : null;
+  // A prospect who goes at the top of the week (leaving or retiring) is gone before the card: tick drops him first.
+  const goes = (id: string) => !!(world.wrestlers[id]?.pendingDeparture || world.wrestlers[id]?.pendingRetirement);
+  const pro = scenario.prospect && p.roster.includes(scenario.prospect) && !goes(scenario.prospect) ? scenario.prospect : null;
   const met = pro ? (a.met ?? []).some((m) => m.id === pro) : false;
   let firstStars: number | null = null;
   if (pro && !met) {
@@ -103,6 +108,7 @@ export function saturdaysFiguresOf(world: World, c: Constants, scenario: Scenari
     firstStars, cashHouse: cash ? cash.mid : null, takeoverPrice,
     datesNet: ran.map((d) => d.net),
     worked: ran.map((d) => ({ week: d.week, townIndex: world.towns.findIndex((t) => t.id === d.townId) })),
+    moves: !!world.moves,
     prospectGain: pro ? (world.wrestlers[pro]?.starPower ?? 0) - (scenario.takeoverStarPower?.[pro] ?? world.wrestlers[pro]?.starPower ?? 0) : null,
     line: scenario.without ?? 0,
     bars: { money: x.money, starGain: x.starGain, starHouse: x.starHouse, townHouse: x.townHouse },
@@ -231,9 +237,11 @@ function starPrice(f: SaturdaysFigures): number | null {
 function townMoves(f: SaturdaysFigures): AddedSaturday[] {
   const there = (w: number) => f.saturdays.find((s) => s.week === w)?.townIndex === f.townIndex;
   const d = datesNow(f);
-  // His second date first (`sim saturdays`' best route), else the next one that can still move. A date booked there
-  // that went by without him working it there doesn't count (the 0.58.0 review): the checkpoint's own list decides.
-  const pick = d.workedThere || d.comingThere ? null : d.movable.find((w) => w === f.dates[1]) ?? d.movable[0] ?? null;
+  // His last date that can still move (I302: without the move rules a town's talk fades week to week, so the date
+  // nearest the Saturday after leaves it the most; `sim saturdays`' third-date route). A date booked there that went by
+  // without him working it there doesn't count (the 0.58.0 review): the checkpoint's own list decides.
+  // Under the move rules (a run saved before 0.60.0) the second date, as D202 tuned it: there his talk carried.
+  const pick = d.workedThere || d.comingThere ? null : f.moves ? d.movable.find((w) => w === f.dates[1]) ?? d.movable[0] ?? null : d.movable.at(-1) ?? null;
   const want = [...(pick !== null ? [pick] : []), ...(f.endWeek > f.week ? [f.endWeek] : [])];
   return want.filter((w) => !there(w) && f.saturdays.some((s) => s.week === w)).map((week) => ({ week, townIndex: f.townIndex }));
 }

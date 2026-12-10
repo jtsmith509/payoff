@@ -1,6 +1,6 @@
 import type { Character } from '../model/types';
 import type { World } from '../model/world';
-import type { RingStyle } from '../gen/profile';
+import { ringStyleOf, type RingStyle } from '../gen/profile';
 import { clamp } from '../core/numeric';
 import { RngStream, seedKeyedStream } from '../core/rng';
 import { defineEntry } from '../registry/types';
@@ -137,6 +137,19 @@ export function moveChoicesOf(seed: number, character: Pick<Character, 'id'>, st
 
 /** His experience, 0 (green) to 1 (a veteran). */
 export const moveExperience = (careerMatches: number): number => clamp(careerMatches / MOVE_VETERAN_MATCHES, 0, 1);
+
+/**
+ * His signature move's ID, as information (D203: the move rules parked for new games): the move he works under the
+ * rules, else the one Stan would suggest first (`moveChoicesOf`, a stream keyed by his ID, so reading it moves no other
+ * draw). Null for an ID with no character.
+ */
+export function signatureMoveId(world: Pick<World, 'identity' | 'characters' | 'wrestlers'>, id: string): string | null {
+  const worked = world.wrestlers[id]?.move;
+  if (worked) return worked.id;
+  const ch = world.characters[id];
+  if (!ch) return null;
+  return moveChoicesOf(world.identity.seed, ch, ringStyleOf(world.identity.seed, ch, world.wrestlers[id]?.attraction?.kind === 'giant'))[0];
+}
 
 /** The move a wrestler has on the day the rules first see him: Stan's first suggestion, known as well as his experience. */
 export function seedMove(choices: readonly [string, string], careerMatches: number, townIds: readonly string[], week: number): SignatureMove {

@@ -37,7 +37,7 @@ import { runSaturdaysHarness } from './saturdays-harness';
 import { BIDS_POLICIES, runBidsHarness, type BidsPolicy } from './bids-harness';
 import { runRentHarness } from './rent-harness';
 import { runRoadHarness } from './road-harness';
-import { setHarnessMoves, setHarnessAdmission, setHarnessHalls } from './rules';
+import { pageWorld, setHarnessMoves, setHarnessAdmission, setHarnessHalls } from './rules';
 import { runTalentHarness } from './talent-harness';
 import { VARIANTS, runBookerHarness } from './booker-harness';
 
@@ -138,12 +138,17 @@ function main(argv: readonly string[]): number | Promise<number> {
     const hl = arg(args_(argv), 'halls');
     if (hl === 'on' || hl === 'off') setHarnessHalls(hl === 'on');
     else if (hl !== undefined) { console.error('--halls takes on or off'); return 2; }
-    // Halls without the move rules has no calibrated bars (the 0.53.0 review): its runs are judged on the old ones.
-    if (hl === 'on' && m === 'off') console.error('note: --halls on with --moves off is uncalibrated: no scenario sets bars for hall rules without the move rules, so its runs are judged on the bars before both');
     const ad = arg(args_(argv), 'admission');
     if (ad === 'on' || ad === 'off') setHarnessAdmission(ad === 'on');
     else if (ad !== undefined) { console.error('--admission takes on or off'); return 2; }
-    if (ad === 'on' && (m === 'off' || hl === 'off')) console.error('note: --admission on without the move or hall rules is uncalibrated: its runs are judged on the bars of the rules they have');
+    // The calibrated mixes: none (as built), the move rules, then the hall rules on them, then admission (0.59.0's New
+    // Game), and the hall and admission rules without moves (a New Game since 0.60.0, D203). Any other is judged on the
+    // bars of the rules it has, set for none of them.
+    {
+      const pw = pageWorld();
+      const ok = pw.admission ? !!pw.halls : !pw.halls || !!pw.moves;
+      if (!ok) console.error('note: this mix of the move, hall and admission rules is uncalibrated: its runs are judged on the bars of the rules it has');
+    }
   }
   if (cmd === 'tv') {
     const rest = args_(argv);

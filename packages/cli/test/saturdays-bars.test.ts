@@ -5,16 +5,16 @@
 import { describe, expect, it } from 'vitest';
 import { loadPinnedConstants } from '@payoff/constants';
 import { renderSaturdaysReport } from '../src/saturdays-harness';
-import { setHarnessHalls } from '../src/rules';
+import { setHarnessAdmission } from '../src/rules';
 
 const C = loadPinnedConstants();
 
 describe('the Three Saturdays report heading', () => {
-  it('prints the bars as built without a rules switch, and the hall rules\' bars under --halls on', () => {
+  it('prints the bars as built without a rules switch, and a new game\'s bars (no moves) under --admission on', () => {
     const plain = renderSaturdaysReport([], [1], C);
     expect(plain).toMatch(/The shipped bars: money \$2,000 .*Millbrook's final house 2,100\./);
-    setHarnessHalls(true);
-    const halls = renderSaturdaysReport([], [1], C);
-    expect(halls).toMatch(/The shipped bars \(the move and hall rules' bars\): money \$4,500 .*Millbrook's final house 2,200\./);
+    setHarnessAdmission(true);
+    const now = renderSaturdaysReport([], [1], C);
+    expect(now).toMatch(/The shipped bars \(the hall and admission rules' bars, without moves\): money \$4,500 .*Millbrook's final house 2,350\./);
   });
 });

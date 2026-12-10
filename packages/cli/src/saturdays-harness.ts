@@ -139,7 +139,9 @@ function visitorAsk(world: World, wk: number, x: Ctx): VisitorAsk | null {
     return { id: x.v, towns: k ? [{ week: THREE_SATURDAYS.dates[k - 1]!, townIndex: THREE_SATURDAYS.townIndex }, final] : [final] };
   }
   if (x.policy === 'cash-counter' && wk === THREE_SATURDAYS.startWeek) return { id: x.v, counter: true };
-  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1) && world.promotion?.roster.includes(x.pro)) return { id: x.v, loss: { local: x.pro } };
+  // Not a man who goes at the top of the week (leaving or retiring): tick drops him before the card (seed 582).
+  const stays = world.promotion?.roster.includes(x.pro) && !world.wrestlers[x.pro]?.pendingDeparture && !world.wrestlers[x.pro]?.pendingRetirement;
+  if (x.policy === 'local-loss' && wk === THREE_SATURDAYS.dates.at(-1) && stays) return { id: x.v, loss: { local: x.pro } };
   return null;
 }
 
@@ -272,7 +274,7 @@ export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: read
   // The bars these runs are judged on: the move and hall rules' bars when the harness ran under them (the 0.53.0 review).
   const x = barsOf(THREE_SATURDAYS, pageWorld());
   const pw = pageWorld();
-  const rules = pw.admission && pw.halls && pw.moves ? ' (the move, hall and admission rules\' bars)' : pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
+  const rules = pw.admission && pw.halls && !pw.moves ? ' (the hall and admission rules\' bars, without moves)' : pw.admission && pw.halls && pw.moves ? ' (the move, hall and admission rules\' bars)' : pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
   const n = (v: number) => Math.round(v).toLocaleString('en-US');
   const out: string[] = [];
   out.push('# Three Saturdays — terms, lift and bars', '');

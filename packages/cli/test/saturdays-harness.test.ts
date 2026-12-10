@@ -36,3 +36,11 @@ describe('the Three Saturdays harness', () => {
     for (const p of ['none', 'office', 'cash at $3.50', 'local-loss', 'town3']) expect(report).toContain(`| ${p} |`);
   });
 });
+
+describe('a prospect who leaves on the last date\'s week (seed 582)', () => {
+  it('asks no loss of him, and the advice plays on', () => {
+    const start = saturdaysStart(582, C);
+    const none = runSaturdays(582, C, 'none', 0, start, 0);
+    for (const p of ['local-loss', 'advice-star'] as const) expect(() => runSaturdays(582, C, p, 0, start, none.net)).not.toThrow();
+  });
+});

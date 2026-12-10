@@ -162,11 +162,17 @@ describe('what each plan does in a week', () => {
     expect(saturdaysAdvice(figures(26, { datesNet: [1], ...hedged }, met(1.4)), 'star').plans.town).toMatchObject({ ask: { id: 'V', towns: [{ week: END, townIndex: MB }] }, checkpoint: { state: 'on' } });
   });
 
-  it('Millbrook: his second date and the Saturday after while the second can move, else the third', () => {
-    expect(saturdaysAdvice(figures(25)).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
+  it('Millbrook: his last date that can still move and the Saturday after (I302: a town\'s talk fades, so the date nearest it)', () => {
+    expect(saturdaysAdvice(figures(24)).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
+    expect(saturdaysAdvice(figures(25)).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
     expect(saturdaysAdvice(figures(26, { datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
     const moved = figures(27, { datesNet: [1, 1], saturdays: [{ week: 25, townIndex: 0 }, { week: 26, townIndex: MB }, { week: 27, townIndex: 0 }, { week: END, townIndex: MB }] });
     expect(saturdaysAdvice(moved).plans.town).toMatchObject({ ask: null, price: null, checkpoint: { metric: 'town', state: 'on' } });
+  });
+
+  it('Millbrook under the move rules (a run saved before 0.60.0): his second date while it can move, as it was tuned (D202)', () => {
+    expect(saturdaysAdvice(figures(24, { moves: true })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 26, townIndex: MB }, { week: END, townIndex: MB }] });
+    expect(saturdaysAdvice(figures(26, { moves: true, datesNet: [1] })).plans.town.ask).toEqual({ id: 'V', towns: [{ week: 27, townIndex: MB }, { week: END, townIndex: MB }] });
   });
 
   it('Millbrook still moves a visiting date when a past one booked there went by without him (the 0.58.0 review)', () => {
@@ -187,6 +193,8 @@ describe('the figures from a world', () => {
     expect(scenario.takeoverPrice).toBe(world.promotion!.saturdayPrice ?? world.promotion!.ticketPrice);
     const f = saturdaysFiguresOf(world, C, scenario)!;
     expect(f).toMatchObject({ week: world.week + 1, dates: DATES, endWeek: END, townIndex: MB, prospect: scenario.prospect, takeoverPrice: scenario.takeoverPrice, datesNet: [] });
+    expect(f.moves).toBe(false);
+    expect(saturdaysFiguresOf({ ...world, moves: { version: 1 } } as typeof world, C, scenario)!.moves).toBe(true);
     expect(f.firstStars).toBeNull();
     expect(f.cashHouse).toBeGreaterThan(0);
     expect(saturdaysAdvice(f).recommended).toBe('star');
@@ -197,6 +205,16 @@ describe('the figures from a world', () => {
     const { takeoverPrice: _drop, ...old } = scenario;
     const f = saturdaysFiguresOf(world, C, old)!;
     expect(f.takeoverPrice).toBeGreaterThan(0);
+  });
+
+  it('has no prospect once he is going at the top of the week (seed 582: he left on his last date\'s week, and the loss was asked of him)', () => {
+    for (const mark of ['pendingDeparture', 'pendingRetirement'] as const) {
+      const { world, scenario } = startThreeSaturdays(ident(3), C, { economy: { version: 1 }, admission: true });
+      const pro = scenario.prospect!;
+      expect(saturdaysFiguresOf(world, C, scenario)!.prospect).toBe(pro);
+      const going = { ...world, wrestlers: { ...world.wrestlers, [pro]: { ...world.wrestlers[pro]!, [mark]: true } } };
+      expect(saturdaysFiguresOf(going, C, scenario)!.prospect).toBeNull();
+    }
   });
 
   it('is null outside Three Saturdays', () => {
