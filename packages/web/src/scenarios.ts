@@ -98,7 +98,7 @@ export interface StartOptions {
   readonly settledMemory?: boolean | SettledTune;
   /** The move rules (D196), with the style rules on a new game, and carried from the save like them: every scenario takes them, its goals retuned to the old win rates (I276). */
   readonly moves?: boolean;
-  /** The hall rules (D198), with the move rules on a new game, and carried from the save (its own rate) like them: every scenario takes them, its goals retuned to the old win rates; a year from scratch opens with less cash under them. */
+  /** The hall rules (D198), on a new game, and carried from the save (its own rate) like them: every scenario takes them, its goals retuned to the old win rates; a year from scratch opens with less cash under them. */
   readonly halls?: boolean | HallRate;
   /** The admission rules (D199): Saturday's own price, with the hall rules on a new game, and carried from the save like them. */
   readonly admission?: boolean;
@@ -107,8 +107,8 @@ export interface StartOptions {
 /** The identity a run is set up with on this build. */
 export const runIdentity = (seed: number, c: Constants) => ({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) });
 
-/** The bars a new game is judged on: a new game starts under the move rules (D196), the hall rules (D198) and the admission rules (D199), so its goals are theirs (I276). */
-const NEW_GAME = { moves: true, halls: true, admission: true } as const;
+/** The bars a new game is judged on: a new game starts under the hall rules (D198) and the admission rules (D199), so its goals are theirs (I276); the move rules are parked (D203). */
+export const NEW_GAME = { halls: true, admission: true } as const;
 const NEW_ROAD = barsOf(ROAD_TO_DECEMBER, NEW_GAME);
 
 export const ROAD: ScenarioDef = {

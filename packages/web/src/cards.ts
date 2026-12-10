@@ -82,15 +82,6 @@ export function nextCard(cards: readonly PictureCard[], night: CardNight, local:
   return card(nextNumber(cards), night, 'portrait', { ...local, pitch: [faced, ...local.pitch] });
 }
 
-/**
- * A master's card (D196 step 4): the next printing for a man who ended a feud with his move, billed "Master of the
- * Airplane Spin" and its pitch saying how. Once a move for a man, and once a night.
- */
-export function masterCard(cards: readonly PictureCard[], night: CardNight, s: CardSubject, move: string, line: string, pitch: string): PictureCard | null {
-  if (cards.some((c) => c.id === s.id && (c.move === move || c.week === night.week))) return null;
-  return { ...card(nextNumber(cards), night, 'portrait', { ...s, line, pitch: [pitch, ...s.pitch] }), move };
-}
-
 export const nextNumber = (cards: readonly PictureCard[]): number => cards.reduce((m, c) => Math.max(m, c.no), 0) + 1;
 
 function card(no: number, n: CardNight, kind: PictureCard['kind'], s: CardSubject): PictureCard {
