@@ -45,6 +45,7 @@ import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, 
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
+import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire } from './allowance-copy';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -1894,6 +1895,11 @@ function decisionLines(g: Save, result: TickResult, rep: WeekReport, used: WeekA
   if (b?.counter) out.push({ kind: 'call', text: 'You sent the counter.' });
   if (b?.accept && b.accept !== 'local') out.push({ kind: 'call', text: `You took ${offerName(b.accept)}'s offer.` });
   if (b?.market !== undefined) out.push({ kind: 'call', text: 'You put the hour on the market.' });
+  // The opening allowance (Parking lot 70): a charge that came back this week; the memo in the Inbox says it too.
+  for (const e of result.events.filter((x) => x.type === 'allowance_refund')) {
+    const p = e.payload as { wrestlerId: string; charge: number; left: number; until: number; why: string };
+    out.push({ kind: 'money', go: 'inbox', text: refundLine(name(p.wrestlerId), { ...p, until: `week ${wkNo(p.until)}` }) });
+  }
   // a cash swing worth a look in the Books
   const net = rep.cashAfter - rep.cashBefore;
   const prior = g.reports.slice(-4, -1).map((r) => Math.abs(r.cashAfter - r.cashBefore));
@@ -2616,7 +2622,7 @@ function draftScreen(): HTMLElement[] {
   return [h('section', { class: 'draft', 'aria-labelledby': 'draft-title' },
     h('div', { class: 'setup-head' }, h('p', { class: 'kicker' }, `A year from scratch · territory ${d.seed}`), h('h2', { id: 'draft-title', tabindex: -1 }, 'Draft your roster')),
     mixed ? h('p', { class: 'msg warn', id: 'draft-mixed' }, 'Mixed divisions (development build): bouts stay within a division from cycle 2; until then the booker may still book a mixed bout.') : null,
-    h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
+    h('p', { class: 'lead' }, `${pool.candidates.length} veterans${mixed ? `, ${pool.candidates.filter((x) => x.division !== 'women').length} men and ${pool.candidates.filter((x) => x.division === 'women').length} women,` : ''} are free to sign. Each costs a fixed charge by tier against your $${(total / 100).toLocaleString('en-US')} opening allowance; whatever you don't spend pays for signings through week ${DRAFT.EARLY_WEEKS}. A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge. After that the allowance is gone and signings cost only their pay, with no roster limit but your books. Those you pass on sign elsewhere over the first months, the best first.`),
     h('div', { class: 'draft-meters', id: 'draft-meters' },
       h('div', { class: 'meter-box' }, h('span', { class: 'label' }, 'Allowance'),
         h('div', { class: `meter${spent > total ? ' over' : ''}`, role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(total / 100), 'aria-valuenow': String(spent / 100), 'aria-label': 'Allowance spent' }, h('span', { style: `width: ${pct(spent)}` })),
@@ -5097,7 +5103,8 @@ function talentScreen(): HTMLElement {
   const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
-    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, title: `${pro(id).He}'d charge ${dollars(al!.charges[id] ?? 0)}, more than the ${dollars(al!.left)} left of the allowance.` }, 'Sign');
+    // The reason is said beside the button, not only in a tooltip a phone can't reach (Parking lot 70).
+    if (kind === 'hire' && !on && cantAfford(id)) return h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, h('button', { class: 'chip', id: `sign-${id}`, disabled: true, 'aria-describedby': `sign-why-${id}` }, 'Sign'), h('span', { class: 'note bad', id: `sign-why-${id}` }, 'more than is left'));
     return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? `${pro(id).He}'s being turned this week: take the turn back to release ${pro(id).him} instead.` : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
@@ -5153,7 +5160,11 @@ function talentScreen(): HTMLElement {
       ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
       ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: al ? `Free agents · through week ${wkNo(game!.world.promotion?.allowance?.until ?? 8)} a signing draws on the allowance: ${dollars(al.left)} left` : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
+    ], { sort: 'ring', caption: al ? allowanceCaption(al.left, `week ${wkNo(game!.world.promotion?.allowance?.until ?? DRAFT.EARLY_WEEKS)}`) : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
+    // The rule while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
+    const room = al ? null : roomToHire((d?.view ?? lastOwnerView)?.history ?? []);
+    const said = al ? h('p', { class: 'note', id: 'free-rule' }, ALLOWANCE_RULE) : room ? h('p', { class: 'note', id: 'room-to-hire' }, roomLine(room)) : null;
+    if (said) body = h('div', { class: 'stack' }, said, body);
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
