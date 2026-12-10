@@ -58,7 +58,8 @@ describe('the bars without the move rules (I302)', () => {
 
   it('take today\'s effective bars until a scenario\'s layer says otherwise', () => {
     for (const [name, x] of Object.entries(scenarios)) {
-      const { withoutMoves: _layer, ...bare } = x as typeof x & { withoutMoves?: object };
+      const { withoutMoves: _layer, ...rest } = x as typeof x & { withoutMoves?: object };
+      const bare = rest as { readonly withMoves?: object };
       expect(barsOf(bare, { halls: true, admission: true }), name).toEqual(barsOf(bare, { moves: true, halls: true, admission: true }));
     }
   });

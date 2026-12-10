@@ -102,9 +102,10 @@ export interface BidsRun {
  * admission rules on unless a flag turned one off, and Presence as Channel 6's.
  */
 export function bidsStart(seed: number, c: Constants): { world: World; scenario: ScenarioState } {
-  if (harnessMoves() === null) setHarnessMoves(true);
-  if (harnessHalls() === null) setHarnessHalls(harnessMoves() === 'on');
-  if (harnessAdmission() === null) setHarnessAdmission(harnessHalls() === 'on' && harnessMoves() === 'on');
+  // The page's New Game since 0.60.0 (D203): the hall and admission rules, the move rules parked.
+  if (harnessMoves() === null) setHarnessMoves(false);
+  if (harnessHalls() === null) setHarnessHalls(true);
+  if (harnessAdmission() === null) setHarnessAdmission(harnessHalls() === 'on');
   const id = { seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(c) };
   return startTelevisionBids(id, c, { economy: { version: 1 }, ...pageRules(), presence: true });
 }
@@ -284,7 +285,7 @@ const MARKET_BARS = [1_200, 1_300, 1_500, 1_800, 2_100, 2_400];
 const FLOORS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 
 /** The rules the runs started under, as the report's first line says them (the 0.54.0 review). */
-export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}${w.moves && w.halls && w.admission ? ' (the page\'s New Game)' : ''}`; };
+export const rulesProfile = (): string => { const w = pageWorld(); return `moves ${w.moves ? 'on' : 'off'}, halls ${w.halls ? 'on' : 'off'}, admission ${w.admission ? 'on' : 'off'}${!w.moves && w.halls && w.admission ? ' (the page\'s New Game)' : w.moves && w.halls && w.admission ? ' (0.59.0\'s New Game)' : ''}`; };
 
 export function renderBidsReport(runs: readonly BidsRun[], seeds: readonly number[]): string {
   const by = (p: BidsPolicy) => runs.filter((r) => r.policy === p);

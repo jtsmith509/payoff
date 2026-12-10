@@ -272,7 +272,7 @@ export function renderSaturdaysReport(runs: readonly SaturdaysRun[], seeds: read
   // The bars these runs are judged on: the move and hall rules' bars when the harness ran under them (the 0.53.0 review).
   const x = barsOf(THREE_SATURDAYS, pageWorld());
   const pw = pageWorld();
-  const rules = pw.admission && pw.halls && pw.moves ? ' (the move, hall and admission rules\' bars)' : pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
+  const rules = pw.admission && pw.halls && !pw.moves ? ' (the hall and admission rules\' bars, without moves)' : pw.admission && pw.halls && pw.moves ? ' (the move, hall and admission rules\' bars)' : pw.halls && pw.moves ? ' (the move and hall rules\' bars)' : pw.halls ? ' (hall rules without the move rules: uncalibrated, so the bars before both)' : pw.moves ? ' (the move rules\' bars)' : '';
   const n = (v: number) => Math.round(v).toLocaleString('en-US');
   const out: string[] = [];
   out.push('# Three Saturdays — terms, lift and bars', '');
