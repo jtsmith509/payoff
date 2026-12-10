@@ -80,6 +80,15 @@ Bars on 1–40: (1) 70.0% against `town2` at 60.0%; (2) 7 of 16; (3) money 47.5%
 
 **On engine 0.58.0 (I297)**, after the checkpoints moved to the dates as they ran (the manager's answer once given, a Millbrook date worked, the Saturday after out of reach) and the advice learned the plan the owner chose, seeds 401–500 were run again: every advice row and all three bars are as above (`advice` 70.0% against `town2` 64.0%; bar 2, 15 of 36).
 
+**Without the move rules (engine 0.60.0, I302, D203).** A new game no longer starts with the move rules. Without them a town's talk fades week to week, so the later Millbrook date is the better one: `town1`/`town2`/`town3` win 56/60/64% on 401–500 (with moves 50/64/35%). The Millbrook plan now moves his last date that can still move. Judged on 401–500 and, so it isn't tuned to one set, on fresh seeds 501–600:
+
+| Seeds | `advice` | Best fixed | Bar 1 | Bar 2 | Bar 3 (money · star · town) |
+|---|---:|---|---|---|---|
+| 401–500 | 67.0% | `town3` 64.0% | missed (69% needed) | 17 of 36: met | 56 (56) · 50 (50) · 64 (64): met |
+| 501–600 | 69.0% | `town3` 69.0% | missed (74% needed) | 14 of 31: met | 58 (58) · 55 (55) · 69 (69): met |
+
+One more change was tried and reverted: dropping the star plan at the checkpoint when the prospect hadn't gained since the takeover made both sets worse (60% and 67% at a gain of 0 or less). The designer chose to ship with bar 1 missed; the redesign is Parking lot entry 72. Seed 582 had stopped the first run on 501–600: the prospect left at the top of his last date's week and the loss was still asked of him; the advice and `local-loss` now treat him as gone.
+
 ## The run
 
 Engine 0.48.0, ruleset formula-spec-0.3, constants `4708c1cd355c8ddace685328da55d711e6468293992c9d071ccf8c7416eba926`. 25 territories (seeds 1–25), economy 1; weeks 23–28, his dates in weeks 25, 26, 27, judged on the final Saturday (week 28). His terms: $1,000 plus 15% of each gate over $7,000; the counter $250 plus 30%. His lift 1.5 (the touring giant's 0.125). His manager puts a local over at the last date for $500 after a first meeting of 1.6★ before 3,500. The shipped bars: money $2,000 over three full houses at the takeover's price without him; a local in the final main event 10 Star Power up on the takeover, before 3,000; Millbrook's final house 2,100.
