@@ -37,7 +37,7 @@ import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefor
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { directory, FINISH_TEXT, nameIn, ownsMail, townIn, weekLabel, weekReport, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { signatureMoveId } from '@payoff/engine';
+import { chargeFor, signatureMoveId } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
@@ -45,7 +45,7 @@ import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, 
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
-import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire } from './allowance-copy';
+import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -5099,7 +5099,9 @@ function talentScreen(): HTMLElement {
     { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
   ];
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
-  const al = d?.view.allowance;
+  // Open or closed by the world, not by the step: off the Office step the tab still says what's left (the review of 70).
+  const wal = game?.world.promotion?.allowance;
+  const al = shownAllowance(d?.view.allowance, wal, pool.map((r) => r.id), (id) => (wal && game?.world.wrestlers[id] ? chargeFor(game.world.wrestlers[id]!, wal) : 0));
   const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;

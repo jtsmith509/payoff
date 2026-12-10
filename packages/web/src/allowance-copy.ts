@@ -44,3 +44,16 @@ const WENT: Record<string, string> = { retired: 'retired', jumped: 'jumped to an
 export function refundLine(name: string, r: { charge: number; left: number; until: string; why: string }): string {
   return `${name} ${WENT[r.why] ?? WENT.departed}: the ${dollars(r.charge)} charge is back in the hiring allowance, ${dollars(r.left)} left through ${r.until}.`;
 }
+
+/** What the Free agents show of the allowance: what's left and each one's charge. */
+export interface ShownAllowance { readonly left: number; readonly charges: Readonly<Record<string, number>> }
+
+/**
+ * The allowance on any step, not only the Office's: the Office view's while it's on screen, else the world's (which holds
+ * an allowance only while signings still draw on it), with each free agent's charge worked out. Undefined once closed.
+ */
+export function shownAllowance(view: ShownAllowance | undefined, world: { readonly left: number } | undefined, ids: readonly string[], chargeOf: (id: string) => number): ShownAllowance | undefined {
+  if (view) return view;
+  if (!world) return undefined;
+  return { left: world.left, charges: Object.fromEntries(ids.map((id) => [id, chargeOf(id)])) };
+}

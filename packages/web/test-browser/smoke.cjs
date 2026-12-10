@@ -9366,6 +9366,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 60000 });
     if (await page.$('#intro-close')) await page.click('#intro-close');
     await page.click('#confirm-owner');
+    // past the Office step the tab still says what's left, not the room to hire (the branch review)
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+    const offStep = await freeText();
     for (let k = 0; k < 14; k++) {
       await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
       if (await page.$('#results-continue')) break;
@@ -9400,12 +9403,13 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(open)
       && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(open)
       && why === 'more than is left'
+      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
       && pick.charge > 0 && line.includes(`the ${money(pick.charge)} charge is back in the hiring allowance, ${money(pick.left + pick.charge)} left through week 8.`)
       && new RegExp(memo).test(inbox)
       && after.includes(`Free agents · ${money(pick.left + pick.charge)} of the hiring allowance left`)
       && !rule && /^Payroll \$[\d,]+ a week against a gate of \$[\d,]+ a week \(the last 4 weeks\): (\$[\d,]+ a week of room to hire|payroll is \$[\d,]+ a week over the gate), before rent and costs\.$/.test(room ?? '')
       && !/hiring allowance left/.test(closed) && at >= 9 && errors.length === 0,
-      `the hiring allowance: said plainly while open, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, pick, line, after: after.match(/Free agents · [^·]*?left/)?.[0], room, at, errors })})`);
+      `the hiring allowance: said plainly while open, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, off: offStep.match(/Free agents · [^·]*?left|Payroll[^.]*\./)?.[0], pick, line, after: after.match(/Free agents · [^·]*?left/)?.[0], room, at, errors })})`);
     await ctx.close();
   }
 

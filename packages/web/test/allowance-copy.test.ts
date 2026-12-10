@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { WeekRecord } from '@payoff/engine';
-import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire } from '../src/allowance-copy';
+import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire, shownAllowance } from '../src/allowance-copy';
 
 const week = (wk: number, gates: number[], pay: Record<string, number>): WeekRecord => ({ week: wk, shows: gates.map((gate) => ({ gate })), outflow: 0, net: 0, pay } as unknown as WeekRecord);
 
@@ -33,5 +33,18 @@ describe('the allowance said plainly', () => {
     expect(refundLine('Sid Sabre', { charge: 250_000, left: 600_000, until: 'week 8', why: 'retired' })).toBe('Sid Sabre retired: the $2,500 charge is back in the hiring allowance, $6,000 left through week 8.');
     expect(refundLine('Sid Sabre', { charge: 100_000, left: 100_000, until: 'week 8', why: 'jumped' })).toMatch(/^Sid Sabre jumped to another office: the \$1,000 charge/);
     expect(refundLine('Sid Sabre', { charge: 100_000, left: 100_000, until: 'week 8', why: 'departed' })).toMatch(/^Sid Sabre left the promotion: /);
+  });
+});
+
+describe('the allowance the Free agents show, on any step (the review of Parking lot 70)', () => {
+  const charge = (id: string) => (id === 'a' ? 250000 : 100000);
+  it('takes the Office view while the Office step is on screen', () => {
+    expect(shownAllowance({ left: 500000, charges: { a: 1 } }, { left: 900000 }, ['a'], charge)).toEqual({ left: 500000, charges: { a: 1 } });
+  });
+  it('off the Office step, takes what is left from the world and works out each charge', () => {
+    expect(shownAllowance(undefined, { left: 600000 }, ['a', 'b'], charge)).toEqual({ left: 600000, charges: { a: 250000, b: 100000 } });
+  });
+  it('is closed when the world has no allowance', () => {
+    expect(shownAllowance(undefined, undefined, ['a'], charge)).toBeUndefined();
   });
 });
