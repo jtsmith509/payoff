@@ -226,6 +226,8 @@ export function premiseProblems(
   rules: boolean,
   bouts: readonly { readonly wrestlers: readonly [string, string]; readonly blowoff?: boolean }[],
   programOf: (a: string, b: string) => unknown,
+  /** Pairs declared feuds on these cards (D209): an owner's declared pair needn't be booked for its premise. */
+  declared?: (a: string, b: string) => boolean,
 ): string[] {
   if (premises === undefined) return [];
   if (!rules) return ['this world has no premise rules, so the cards can carry no premise'];
@@ -239,7 +241,7 @@ export function premiseProblems(
     if (!p || typeof p !== 'object' || typeof p.a !== 'string' || typeof p.b !== 'string') { out.push('a premise names two wrestlers'); continue; }
     if (!PREMISE_KINDS.includes(p.kind)) { out.push(`unknown premise ${String(p.kind)}`); continue; }
     const key = p.a < p.b ? `${p.a}&${p.b}` : `${p.b}&${p.a}`;
-    if (p.a === p.b || !booked.has(key)) out.push(`premise ${p.kind}: ${p.a} and ${p.b} aren't booked against each other this week`);
+    if (p.a === p.b || (!booked.has(key) && !declared?.(p.a, p.b))) out.push(`premise ${p.kind}: ${p.a} and ${p.b} aren't booked against each other this week`);
     else if ((programOf(p.a, p.b) as { premise?: unknown } | null)?.premise) out.push(`premise ${p.kind}: ${p.a} and ${p.b} are already sold on a premise; it holds for the program`);
     if (blowoffs.has(key)) out.push(`premise ${p.kind}: ${p.a} and ${p.b} are being blown off this week; a premise is sold before the payoff`);
     if (seen.has(key)) out.push(`premise: ${p.a} and ${p.b} have more than one premise`);
