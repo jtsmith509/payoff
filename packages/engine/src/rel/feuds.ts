@@ -17,8 +17,8 @@ import { sameDivision } from '../sim/card';
 import { heatValue, heatWeek, type HeatWeekResult, type PairWeek } from './relationships';
 import type { ProgramPremise } from './premise';
 
-/** The heat a pair's week must cross, from below, for a feud to grow (D209; set with `sim feuds`). */
-export const FEUD_GROW_HEAT = 1.8;
+/** The heat a pair's week must cross, from below, for a feud to grow (D209): set with `sim feuds` to the old booker's rate, two good matches for a median pair (docs/FEUDS-REPORT.md). */
+export const FEUD_GROW_HEAT = 1.2;
 /** A grown feud ends when its heat falls under FEUD_GROW_HEAT × this (a little under the line, so it doesn't flicker). */
 export const FEUD_FADE = 0.85;
 /** Weeks a pair cools down after a blowoff or a drop. */
