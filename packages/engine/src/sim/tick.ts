@@ -234,12 +234,14 @@ export function tick(world: World, ctx: TickContext): TickResult {
   // The opening allowance (Parking lot 70): a man who retires or leaves without the office choosing it (not let go, not
   // a tour's end) returns what he was charged while it's open, in time for this week's signings.
   let refunded = openAllowance(promo0.allowance, cal.week);
+  // His age in whole years, for the mail about him (D205): what the office knows of a man it employs.
+  const yearsOld = (id: string) => (characters[id] ? { age: Math.floor(ageAt(characters[id]!, cal.week)) } : {});
   const refund = (id: string, why: 'retired' | 'departed' | 'jumped', leaving: string | undefined) => {
     const charge = refunded?.charged?.[id];
     if (!refunded || charge === undefined || leaving === 'not_renewed' || leaving === 'tour_ended') return;
     const { [id]: _paid, ...rest } = refunded.charged!;
     refunded = Object.freeze({ ...refunded, left: cents(refunded.left + charge), charged: Object.freeze(rest) });
-    emit('allowance_refund', null, [id], { wrestlerId: id, charge, left: refunded.left, until: refunded.until, why });
+    emit('allowance_refund', null, [id], { wrestlerId: id, charge, left: refunded.left, until: refunded.until, why, ...yearsOld(id) });
   };
   for (const id of roster) {
     const x = w(id);
@@ -248,7 +250,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       x.pendingRetirement = false;
       x.pendingDeparture = false;
       gone.add(id);
-      emit('retirement', null, [id], { longevity: x.longevity });
+      emit('retirement', null, [id], { longevity: x.longevity, ...yearsOld(id) });
       refund(id, 'retired', x.leaving);
     } else if (x.pendingDeparture) {
       x.status = 'departed';
@@ -259,7 +261,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const leaving = x.leaving, office = x.jumpedTo ? world.contacts.find((k) => k.id === x.jumpedTo) : undefined;
       delete x.leaving;
       delete x.jumpedTo;
-      emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(leaving ? { reason: leaving } : {}), ...(office ? { officeId: office.id, office: office.office, promoter: office.name } : {}) });
+      emit('departure', null, [id], { promoterLoyalty: x.promoterLoyalty, weeksUnbooked: x.weeksUnbooked, ...(leaving ? { reason: leaving } : {}), ...(office ? { officeId: office.id, office: office.office, promoter: office.name } : {}), ...yearsOld(id) });
       refund(id, leaving === 'jumped' ? 'jumped' : 'departed', leaving);
     }
   }
@@ -568,7 +570,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const x = w(id);
       if (x.status !== 'active' || !x.deal || x.deal.endsWeek !== cal.week + DEAL_HEADS_UP_WEEKS) continue;
       const r = worthOf(world.identity.seed, x, characters[id]!, market, payroll).guarantee / x.deal.guarantee;
-      emit('deal', null, [ownerId, id], { kind: 'ending', key: x.deal.key, wrestlerId: id, endsWeek: x.deal.endsWeek, guarantee: x.deal.guarantee, points: x.deal.points, trend: r > 1.1 ? 'more' : r < 0.9 ? 'less' : 'same' });
+      emit('deal', null, [ownerId, id], { kind: 'ending', key: x.deal.key, wrestlerId: id, signedWeek: x.deal.signedWeek, endsWeek: x.deal.endsWeek, guarantee: x.deal.guarantee, points: x.deal.points, trend: r > 1.1 ? 'more' : r < 0.9 ? 'less' : 'same' });
     }
     const due = roster.filter((id) => w(id).status === 'active' && w(id).deal !== undefined && w(id).deal!.endsWeek <= cal.week).sort((a, b) => (w(a).deal!.key < w(b).deal!.key ? -1 : 1));
     let committed = 0;
@@ -577,7 +579,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       const ask = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(from), payroll);
       const situation = Object.freeze({ wrestlerId: id, deal: from, ask: Object.freeze({ guarantee: ask.guarantee, points: ask.points }), holdsTitle: promo0.title?.holder === id, committed, mood: moodOf(x.promoterLoyalty) });
       const a: RenewalAnswer = hooks.renewalDecision ? hooks.renewalDecision({ constants: c, view: ownerViewNow, situation }) : renewalPolicy(ownerViewNow, situation, c, payroll);
-      const base = { key: from.key, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points };
+      const base = { key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points };
       if (a.kind === 'accept') {
         x.deal = ask;
         committed += ask.guarantee - from.guarantee;
@@ -643,7 +645,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (payroll) {
       const x = w(id);
       x.deal = dealFor(world.identity.seed, x, characters[id]!, market, cal.week, cal.week + payroll.TERM, nextSigning(x.deal), payroll);
-      emit('deal', null, [id], { kind: 'signed', key: x.deal.key, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek });
+      emit('deal', null, [id], { kind: 'signed', key: x.deal.key, signedWeek: x.deal.signedWeek, guarantee: x.deal.guarantee, points: x.deal.points, endsWeek: x.deal.endsWeek });
     }
   }
   // Turns (D128 H4) [override O108]: the owner's, on this week's cards; one per wrestler per TURN_COOLDOWN_WEEKS.
@@ -692,7 +694,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (ask.guarantee <= from.guarantee) throw new DecisionRejected('owner', 'owner', `tick: ${id} is paid at or above his worth; a raise must pay more`);
     x.deal = ask;
     delete x.weeksShort;
-    emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'raised', key: from.key, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
+    emit('deal', null, [ownerId, id], { kind: 'renewed', how: 'raised', key: from.key, signedWeek: from.signedWeek, ask: ask.guarantee, askPoints: ask.points, from: from.guarantee, fromPoints: from.points, newKey: ask.key, guarantee: ask.guarantee, points: ask.points, endsWeek: ask.endsWeek });
   }
   // The December event budget (D98, D109) [override O103]: committed in the first build week, paid at once, at most the cash on hand.
   let eventBudget: EventBudget | null = promo0.eventBudget && promo0.eventBudget.year === cal.year ? promo0.eventBudget : null;
@@ -733,7 +735,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const holder = title.holder, st = w(holder).status;
     const why = st === 'retired' || st === 'departed' ? st : 'released';
     title = vacateTitle(title, cal.week, why);
-    emit('title_vacated', null, [holder], { titleId: titleIdOf(title), title: title.name, holder, reason: why });
+    emit('title_vacated', null, [holder], { titleId: titleIdOf(title), title: title.name, holder, reason: why, ...(characters[holder] ? { age: Math.floor(ageAt(characters[holder]!, cal.week)) } : {}) });
   }
   // The first championship (D168): commissioned by the owner, vacant until its crowning night.
   if (decisions.commission) {

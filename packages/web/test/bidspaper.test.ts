@@ -17,11 +17,11 @@ describe('The Television Bids on paper', () => {
   it('writes each offer letter from its terms', () => {
     const ch = offerLetter(bids, 'challenger', ctx), nw = offerLetter(bids, 'network', ctx);
     expect(ch).toMatchObject({ id: 'bids-offer-challenger', week: 40, channel: 'tv_letter', masthead: 'The Keystone Television Network' });
-    expect(ch.body).toContain('a full hour, Saturday 7:00–8:00 p.m., for two bouts and an interview, on our three stations: WKHC Harbor City, WMBK Millbrook and WFVT Fairview.');
+    expect(ch.body).toContain('a full hour, Saturday 7:00–8:00 p.m., for two bouts and an interview, on our three stations: WHQZ Harbor City, WMBK Millbrook and WFVT Fairview.');
     expect(ch.body).toContain('We guarantee 26 weeks at $1,100 a week');
     expect(ch.body).toContain('one point (a fourth station, in Cedar Falls, or a fee of $1,350 a week)');
     expect(ch.body).toMatch(/answer by Saturday of week 41\.$/);
-    expect(nw.body).toContain('a half-hour, Saturday 11:00–11:30 p.m., for one bout and an interview, on our twelve stations: WMRH Harbor City, WPAD Port Adair and ten more stations in cities where you have never run.');
+    expect(nw.body).toContain('a half-hour, Saturday 11:00–11:30 p.m., for one bout and an interview, on our twelve stations: WZHC Harbor City, WPAJ Port Adair and ten more stations in cities where you have never run.');
   });
   it('each letter is on its sender\'s letterhead, signed, dated, in the words of 1952 (Parking lot 73)', () => {
     const b: BidsState = { ...bids, counter: { offer: 'network', term: 'slot', week: 40, bar: 22.5, score: 20, agreed: false }, chosen: { offer: 'challenger', week: 41, answered: true } };

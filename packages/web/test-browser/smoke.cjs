@@ -8125,7 +8125,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       check(/Keystone/.test(commit) && /took the Keystone Television Network's offer/.test(w40.lines) && gone
         && w41.desk && /^The Keystone Television Network tapes .*episode 1 of the network deal.*two bouts/.test(w41.desk.lead) && w41.desk.second >= 2 && w41.desk.secondOn !== null
         && /Keystone/.test(panel.status) && /\$[\d,]+/.test(panel.classic) && panel.given.length > 0 && panel.face.length > 0
-        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WKHC'
+        && /^7:00Wrestling.* from Harbor City: .+ vs\. .+; .+ vs\. .+\./.test(panel.listing) && panel.head === 'Television · WHQZ'
         && ['acct-local-fees', 'acct-local-production', 'acct-network-fees', 'acct-network-production', 'acct-after', 'acct-net'].every((x) => end.acct.includes(x)) && /^\$[\d,]+$/.test(end.net)
         && /The Classic drew [\d,]+ for \$[\d,]+, against the line of \$8,000\./.test(end.notes) && /Port Adair: no Saturday was run there\./.test(end.notes) && /^7:00Wrestling/.test(end.listing)
         && /Keystone/.test(books) && /guaranteed/.test(books)
@@ -9545,6 +9545,43 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && slip && slip.open && slip.kind && slip.boxes.join() === 'Telephoned+,Please call+,Called to see you,Will call again' && /reliable hand/.test(slip.hand) && slip.size >= 22 && /Reenie Beanie/.test(slip.font)
       && errors.length === 0,
       `the Inbox's edges: empty before any week; a 0.61.0 save's memo on memo paper with its old words; a phone message on the switchboard's slip (${JSON.stringify({ empty: { ...empty, text: empty.text.slice(0, 120) }, old: { ...old, memo: old.memo.slice(0, 160) }, slip, errors })})`);
+  }
+  // 154. The wire (D205): a man who has decided to jump to a named office goes at the next week's start, and that
+  // office's promoter wires the news: a telegram from him, in capitals with STOP, naming the man. The genuine 0.61.0
+  // save of check 153 (a Road run's first two weeks) with one of its men set to leave for the first outside office, as
+  // the engine sets him when he takes its money, played one week on this page; the save's old memo stays a memo.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    const s = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8'));
+    const w = s.world, office = w.contacts[0];
+    const man = w.promotion.roster.find((id) => w.promotion.title?.holder !== id && w.wrestlers[id].status === 'active');
+    Object.assign(w.wrestlers[man], { pendingDeparture: true, leaving: 'jumped', jumpedTo: office.id });
+    const billed = w.wrestlers[man].ringName ?? w.characters[man].name;
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await toWeek(page);
+    await playOfficeWeek(page);
+    await page.click('#tab-inbox');
+    const got = await page.evaluate(() => {
+      const wire = document.querySelector('#inbox-desk article.paper-wire');
+      return {
+        wire: wire ? { label: wire.getAttribute('aria-label'), channel: wire.classList.contains('telegram'), strips: [...wire.querySelectorAll('.strip')].map((x) => x.textContent), meta: wire.querySelector('.wire-meta')?.textContent ?? '' } : null,
+        memos: [...document.querySelectorAll('#inbox-desk article.paper-memo')].map((m) => m.textContent),
+        jumpMemo: [...document.querySelectorAll('#inbox-desk article.paper-memo')].some((m) => /has gone to/.test(m.textContent)),
+      };
+    });
+    await ctx.close();
+    const strips = got.wire?.strips ?? [];
+    check(got.wire && got.wire.label === `Telegram from ${office.name}` && got.wire.channel
+      && strips.some((x) => x.includes(billed.toUpperCase())) && strips.filter((x) => / STOP$/.test(x)).length >= 2 && strips.every((x) => x === x.toUpperCase())
+      && strips.includes(`=${`${office.name} ${office.office.replace(/^the /, '')}`.toUpperCase()}=`) && /1952/.test(got.wire.meta)
+      && !got.jumpMemo && got.memos.some((m) => /Baron Ernst von Kranzler's deal runs out in week 45/.test(m)) && errors.length === 0,
+      `the wire: a jump to a named office comes as that promoter's telegram, in capitals with STOP; the old save's memo stays a memo (${JSON.stringify({ man, billed, office, got: { ...got, memos: got.memos.map((m) => m.slice(0, 100)) }, errors })})`);
   }
   await browser.close();
   server.close();

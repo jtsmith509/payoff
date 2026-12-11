@@ -265,7 +265,7 @@ export const presenceMult = (presence: number): number => 0.5 + Math.min(100, Ma
 export function channelSix(townIds: readonly string[]): Station {
   const reach: Record<string, number> = {};
   [1, 0.55, 0.3].forEach((r, k) => { if (townIds[k] !== undefined) reach[townIds[k]!] = r; });
-  return Object.freeze({ name: 'Channel 6', callSign: 'WHCT', reach: Object.freeze(reach) });
+  return Object.freeze({ name: 'Channel 6', callSign: 'WHCV', reach: Object.freeze(reach) });
 }
 
 /** A new deal on these terms: a pilot with no episodes yet. */

@@ -7,12 +7,13 @@
  * channel carries has its own renderer; an unsupported claim is an error, not a dump of its data.
  *
  * Voices (1950s): the town paper reports the work as sport (in character); the booker writes the owner a plain memo
- * in the business's own terms; a phone message slip records what an outside promoter said, attributed to him.
+ * in the business's own terms; a phone message slip records what an outside promoter said, attributed to him; a rival
+ * office that signed one of the owner's men wires him in telegraphese (D205).
  */
 import { pronouns, type Division, type FactClaim, type InboxItem } from '@payoff/engine';
-import { dateShort, deliveredDate, nightDate } from './civil';
-import type { ClippingPaper, MemoPaper, Paper, SlipPaper } from './paper';
-import { clockTime, exchange, madeUpWomanName } from './stationery';
+import { dateShort, deliveredDate, deliveredOn, nightDate } from './civil';
+import type { ClippingPaper, MemoPaper, Paper, SlipPaper, WirePaper } from './paper';
+import { clockTime, exchange, madeUpWomanName, rivalTown, routingCode } from './stationery';
 
 export * from './paper';
 export * from './stationery';
@@ -32,6 +33,8 @@ export interface Directory {
   readonly buildingOf?: (townId: string) => string;
   /** Every name in the world, so a made-up name (a switchboard operator, a typist) never matches one. */
   readonly taken: ReadonlySet<string>;
+  /** The names of the game's towns, so a rival office's home town on a wire is never one of them. */
+  readonly gameTowns?: ReadonlySet<string>;
 }
 
 const DAY_NAMES: Readonly<Record<string, string>> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' };
@@ -64,6 +67,9 @@ const pts = (p: unknown) => `${Number(Number(p).toFixed(2))} point${Number(p) ==
 const weekOf = (w: unknown, otherwise: string) => (typeof w === 'number' ? `the week of ${dateShort(nightDate(w, 'Mon'))}` : otherwise);
 const Cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const list = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+/** A whole age in years, when the item holds one. */
+const ageIn = (c: Readonly<Record<string, unknown>>): number | undefined => (typeof c.age === 'number' && Number.isFinite(c.age) && c.age > 0 ? Math.floor(c.age) : undefined);
+const WIRE_MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 /**
  * An item as the paper it came on (Parking lot 73): the town paper's clipping, the booker's memo, the switchboard's
@@ -108,7 +114,8 @@ export function renderItem(it: InboxItem, dir: Directory): Paper {
     case 'title_vacated': {
       const belt = String(c.title ?? 'championship');
       const why = c.reason === 'retired' ? 'has retired from the ring' : c.reason === 'released' ? 'is no longer with the promotion' : 'has left the territory';
-      return clipping(`${belt.toUpperCase()} VACANT`, [`${name(c.holder)} ${why}, and the ${belt} ${pro(c.holder).he} held is vacant until it is won at a big show.`]);
+      const age = ageIn(c);
+      return clipping(`${belt.toUpperCase()} VACANT`, [`${name(c.holder)}${age ? `, ${age},` : ''} ${why}, and the ${belt} ${pro(c.holder).he} held is vacant until it is won at a big show.`]);
     }
     case 'finish_deviation': {
       const booked = (c.booked ?? {}) as { winner?: string | null; finish?: string };
@@ -143,7 +150,9 @@ export function renderItem(it: InboxItem, dir: Directory): Paper {
       const re = `${who}'s contract`;
       if (c.kind === 'ending') {
         const want = c.trend === 'more' ? `${x.He}'ll want more than ${x.he}'s on.` : c.trend === 'less' ? `${x.He} may take less than ${x.he}'s on.` : `${x.He}'ll likely ask about what ${x.he}'s on.`;
-        return memo(re, `${who}'s contract runs out ${weekOf(c.endsWeek, 'in a few weeks')}. ${x.He}'s on ${usd(c.guarantee)} a week and ${pts(c.points)}. ${want}`, `You'll have to decide that week, before I book.`);
+        // When he signed it, if he signed with this office (an opening roster's deals date from before the books).
+        const since = typeof c.signedWeek === 'number' && c.signedWeek > 0 ? `, signed ${weekOf(c.signedWeek, '')}` : '';
+        return memo(re, `${who}'s contract runs out ${weekOf(c.endsWeek, 'in a few weeks')}. ${x.He}'s on ${usd(c.guarantee)} a week and ${pts(c.points)}${since}. ${want}`, `You'll have to decide that week, before I book.`);
       }
       if (c.kind === 'renewed') {
         return memo(re, c.how === 'countered'
@@ -161,13 +170,32 @@ export function renderItem(it: InboxItem, dir: Directory): Paper {
     }
     case 'jumped': {
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
+      // The office that signed him wires the news (D205): its promoter, from his own town, in capitals with STOP.
+      if (it.channel === 'telegram') {
+        const officeId = typeof c.officeId === 'string' ? c.officeId : it.sender;
+        const promoter = it.names[it.sender] ?? (typeof c.promoter === 'string' ? c.promoter : 'the promoter');
+        const office = (typeof c.office === 'string' ? c.office : 'the office').replace(/^the /i, '');
+        const d = deliveredOn(it);
+        const [hm = '9:00', ap = 'a.m.'] = clockTime(`wire:${it.id}`, 8 * 60, 18 * 60).split(' ');
+        const m = ap.charAt(0).toUpperCase();
+        const wire: WirePaper = {
+          kind: 'wire', date, subject: who, from: promoter,
+          stamp: `${d.getUTCFullYear()} ${WIRE_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} ${m}M ${hm.replace(':', ' ')}`,
+          routing: `${routingCode(it.id)}=${rivalTown(officeId, dir.gameTowns ?? new Set()).toUpperCase()} ${d.getUTCDate()} ${hm.replace(':', '')}${m}=`,
+          to: `${dir.office.name} ${dir.office.town}`.toUpperCase(),
+          strips: [`HAVE SIGNED ${who.toUpperCase()} STOP`, `${x.He.toUpperCase()} WORKS FOR US FROM THIS DATE STOP`],
+          signed: `${promoter} ${office}`.toUpperCase(),
+        };
+        return wire;
+      }
       const where = typeof c.office === 'string' ? `${c.office}${typeof c.promoter === 'string' ? ` (${c.promoter}'s outfit)` : ''}` : 'another territory';
       return memo(who, `${who} has gone to ${where}. Word is the money's better there. ${x.He} hadn't been happy with what ${x.he} was getting here for a while.`);
     }
     case 'allowance_refund': {
       // The opening allowance (Parking lot 70): a man who went without the office choosing it returns his charge.
       const who = name(c.wrestlerId), x = pro(c.wrestlerId);
-      const how = c.why === 'retired' ? `${who} has retired` : c.why === 'jumped' ? `${who} has jumped to another office` : `${who} has left the promotion`;
+      const age = ageIn(c);
+      const how = c.why === 'retired' ? `${age ? `At ${age}, ` : ''}${who} has retired` : c.why === 'jumped' ? `${who} has jumped to another office` : `${who} has left the promotion`;
       return memo(`${who}'s signing`, `${how}, so the ${usd(c.charge)} we put against the signing money for ${x.him} comes back to us: ${usd(c.left)} left to sign with, through ${weekOf(c.until, 'the end of the signing weeks')}.`);
     }
     case 'case_closed':

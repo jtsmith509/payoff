@@ -11,11 +11,13 @@
  *   sports_page  the town's paper, the morning after: the result as the public saw it (in character)
  *   office_memo  the booker, the same night: the planned finish, who broke it; later his finding if asked
  *   phone_call   an outside office, during the week: its account of the offender (involved: the owner only)
+ *   telegram     an outside office that has signed one of the owner's men wires the news (D205); a jump to no named
+ *                office stays the booker's memo
  */
 import type { Weekday } from '../model/types';
 import { factReaches, type Audience, type Fact, type FactClaim, type Role } from '../sim/disclosure';
 
-export type ChannelId = 'sports_page' | 'office_memo' | 'phone_call';
+export type ChannelId = 'sports_page' | 'office_memo' | 'phone_call' | 'telegram';
 
 export interface Channel {
   readonly id: ChannelId;
@@ -41,7 +43,12 @@ export const CHANNELS: Readonly<Record<ChannelId, Channel>> = {
   sports_page: { id: 'sports_page', label: 'Sports page', eras: ['1950s'], sender: 'press', audience: 'public', claims: ['match_result', 'title_change', 'title_vacated'], delay: 'next_morning', reliability: 'exact', bias: 'none', inCharacter: true },
   office_memo: { id: 'office_memo', label: 'Office memo', eras: ['1950s'], sender: 'booker', audience: 'office', claims: ['finish_deviation', 'booker_finding', 'recovery_deferred', 'locker_room_reaction', 'case_closed', 'deal', 'jumped', 'allowance_refund'], delay: 'immediate', reliability: 'exact', bias: 'none', inCharacter: false },
   phone_call: { id: 'phone_call', label: 'Phone message', eras: ['1950s'], sender: 'outside_office', audience: 'involved', claims: ['outside_account'], delay: 'immediate', reliability: 'by_source', bias: 'source_stake', inCharacter: false },
+  telegram: { id: 'telegram', label: 'Telegram', eras: ['1950s'], sender: 'outside_office', audience: 'office', claims: ['jumped'], delay: 'immediate', reliability: 'exact', bias: 'none', inCharacter: false },
 };
+
+/** The outside office a jump went to, when one is named (D205): its promoter wires the news. */
+const wiredBy = (f: Pick<Fact, 'claim' | 'content'>): string | undefined =>
+  f.claim === 'jumped' && typeof f.content.office === 'string' && typeof f.content.officeId === 'string' ? f.content.officeId : undefined;
 
 export interface InboxItem {
   /** `I<fact id>@<recipient id>`: one delivery of one fact to one person. */
@@ -101,6 +108,8 @@ function carries(ch: Channel, f: Fact, incidents: ReadonlySet<string>): boolean 
   if (ch.id === 'sports_page' && f.claim === 'match_result') return f.matchOccurrence !== null && incidents.has(f.matchOccurrence);
   // The booker's memos on deals (D157): one ending soon, and how a renewal went; a signing is the office's own paper.
   if (ch.id === 'office_memo' && f.claim === 'deal') return f.content.kind === 'ending' || f.content.kind === 'renewed' || f.content.kind === 'not_renewed';
+  // A jump to a named office comes by wire from its promoter; with no office named, the booker writes it up (D205).
+  if (f.claim === 'jumped') return (ch.id === 'telegram') === (wiredBy(f) !== undefined);
   return true;
 }
 
@@ -138,7 +147,7 @@ export function routeFacts(facts: readonly Fact[], to: Recipient): InboxItem[] {
       }
       const publishedWeek = deliveredWeek, publishedDay = deliveredDay;
       // A story with no host town (a vacancy, announced between shows) comes over the wire.
-      const sender = ch.sender === 'press' ? `press:${f.townId ?? 'wire'}` : ch.sender === 'booker' ? to.bookerId : (f.source ?? 'unknown');
+      const sender = ch.sender === 'press' ? `press:${f.townId ?? 'wire'}` : ch.sender === 'booker' ? to.bookerId : (wiredBy(f) ?? f.source ?? 'unknown');
       const names: Record<string, string> = {};
       for (const id of [...mentioned(f), sender].sort()) { const n = to.nameOf(id); if (n !== undefined) names[id] = n; }
       out.push({

@@ -155,6 +155,7 @@ export const directory = (w: World): Directory => {
     office: { name: w.promotion?.name ?? 'Harbor City Wrestling', town: home?.name ?? '', building: home ? venueOf(home.id, home.name).name : '' },
     buildingOf: (id) => venueOf(id, townIn(w, id)).name,
     taken,
+    gameTowns: new Set([...w.towns.map((t) => t.name), ...(w.market ? [w.market.name] : [])]),
   };
   dirs.set(w, d);
   return d;

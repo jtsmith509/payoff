@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FactClaim, InboxItem } from '@payoff/engine';
 import { RENDERED_CLAIMS, isPaper, legacyPaper, madeUpName, paperName, paperText, renderItem, rivalTown, type Directory, type Paper } from '../src';
-import { dateFull, nightDate } from '../src/civil';
+import { dateFull, dateShort, nightDate } from '../src/civil';
 
 const taken = new Set(['Al Dolan', 'Sid Sabre', 'Bob Booker', 'Walt Draper']);
 const dir: Directory = {
@@ -189,5 +189,42 @@ describe('isPaper', () => {
     expect(isPaper(null)).toBe(false);
     const m = renderItem(FULL.case_closed!, dir) as Paper & { paragraphs: unknown };
     expect(isPaper({ ...m, paragraphs: 'x' })).toBe(false);
+  });
+});
+
+describe('the wire (D205): a rival office wires the news of a jump', () => {
+  const GAME = new Set(['Harbor City', 'Millbrook', 'Cedar Falls', 'Fairview', 'Lone Pine', 'Port Adair']);
+  const wired = item({ channel: 'telegram', claim: 'jumped', sender: 'X1', subjects: ['S'], deliveredDay: null, deliveredPhase: 'start_of_week', content: { wrestlerId: 'S', office: 'the Lakeshore office', promoter: 'Walt Draper', officeId: 'X1', age: 34 } });
+  it('is a telegram in capitals with STOP, naming him, signed by the promoter of that office', () => {
+    const p = renderItem(wired, { ...dir, gameTowns: GAME });
+    if (p.kind !== 'wire') throw new Error(p.kind);
+    expect(p.from).toBe('Walt Draper');
+    expect(p.date).toBe(when(wired));
+    for (const s of p.strips) { expect(s).toBe(s.toUpperCase()); expect(s).toMatch(/ STOP$/); }
+    expect(p.strips.join(' ')).toContain('SID SABRE');
+    expect(p.signed).toBe('WALT DRAPER LAKESHORE OFFICE');
+    expect(p.to).toBe('HARBOR CITY WRESTLING HARBOR CITY');
+    const town = /=(.+?) \d+ \d{3,4}[AP]=$/.exec(p.routing)?.[1];
+    expect(town).toBeTruthy();
+    for (const g of GAME) expect(town).not.toBe(g.toUpperCase());
+    expect(renderItem(wired, { ...dir, gameTowns: GAME })).toEqual(p);
+  });
+  it('the same jump without an office is still the booker\'s memo', () => {
+    expect(renderItem(THIN.jumped!, dir).kind).toBe('memo');
+  });
+});
+
+describe('the facts\' added colour, only when the item holds it', () => {
+  it('a retirement says his age', () => {
+    const back = renderItem(item({ claim: 'allowance_refund', subjects: ['S'], content: { wrestlerId: 'S', charge: 250_000, left: 600_000, until: 8, why: 'retired', age: 41 } }), dir);
+    expect(paperText(back).body).toMatch(/^At 41, Sid Sabre has retired, so the \$2,500/);
+    const vacant = renderItem(item({ channel: 'sports_page', claim: 'title_vacated', sender: 'press:T-A', subjects: ['S'], content: { title: 'Heavyweight Championship', holder: 'S', reason: 'retired', age: 41 } }), dir);
+    expect(paperText(vacant).body).toMatch(/^Sid Sabre, 41, has retired from the ring/);
+    expect(paperText(renderItem(FULL.allowance_refund!, dir)).body).not.toMatch(/\bAt \d/);
+  });
+  it('a deal running out says since when', () => {
+    const ending = renderItem(item({ claim: 'deal', subjects: ['S'], content: { kind: 'ending', wrestlerId: 'S', endsWeek: 27, guarantee: 60_000, points: 2, trend: 'more', signedWeek: 10 } }), dir);
+    expect(paperText(ending).body).toContain(`signed the week of ${dateShort(nightDate(10, 'Mon'))}`);
+    expect(paperText(renderItem(FULL.deal_ending!, dir)).body).not.toContain('signed the week');
   });
 });

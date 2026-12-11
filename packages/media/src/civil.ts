@@ -69,6 +69,11 @@ export const nightLabel = (week: number, day: Weekday): string => dayDate(nightD
  * of its end: "March 14, 1952".
  */
 export function deliveredDate(it: { readonly deliveredWeek: number; readonly deliveredPhase: string; readonly deliveredDay: Weekday | null }): string {
+  return dateFull(deliveredOn(it));
+}
+
+/** The day a piece of mail came, as a date (see `deliveredDate`). */
+export function deliveredOn(it: { readonly deliveredWeek: number; readonly deliveredPhase: string; readonly deliveredDay: Weekday | null }): Date {
   const day: Weekday = it.deliveredPhase === 'night' && it.deliveredDay ? it.deliveredDay : it.deliveredPhase === 'end_of_week' ? 'Sat' : 'Mon';
-  return dateFull(nightDate(it.deliveredWeek, day));
+  return nightDate(it.deliveredWeek, day);
 }
