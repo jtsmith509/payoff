@@ -36,7 +36,9 @@ describe('feuds in the week', () => {
   it('a pair that meets once is not a feud', () => {
     let w = ruled(7, 99);
     for (let k = 0; k < 4; k++) w = step(w).world;
-    expect(w.relationships.filter((r) => r.program)).toEqual([]);
+    // Growth is off (the line at 99): every feud is one the booker declared, and pairs that only met aren't feuds.
+    expect(w.relationships.filter((r) => r.program).every((r) => r.program!.how === 'declared' && r.program!.by === 'booker')).toBe(true);
+    expect(w.relationships.filter((r) => r.lastWorkedWeek !== null && !r.program && !r.feudEnd).length).toBeGreaterThan(3);
   });
 
   it('an owner declaration opens the program that week', () => {

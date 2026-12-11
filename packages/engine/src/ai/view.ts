@@ -10,6 +10,7 @@ import type { AddedSaturday, CalendarWeek } from '../sim/calendar';
 import { attractionDatesLeft, attractionOpen, type Attraction } from '../sim/attraction';
 import { billedWeight, ringStyleOf, type RingStyle } from '../gen/profile';
 import { settledCost } from '../rel/settled';
+import { cooling } from '../rel/feuds';
 import { freshnessTable } from '../sim/stipulation';
 
 /**
@@ -93,6 +94,8 @@ export interface BookerPair {
    * settled it (0 < cost < 1). Absent: nothing settled, it has run its course, or it was reopened.
    */
   readonly settledCost?: number;
+  /** Under the feud rules (D209): the pair is cooling down after a blowoff or a drop, so he won't declare it. */
+  readonly cooling?: true;
 }
 
 /** What the booker may see when building the week's cards. */
@@ -112,6 +115,8 @@ export interface BookerView {
   readonly rosterStyle?: Exclude<RosterStyle, 'mixed'>;
   /** The premise rules (D178): the booker may sell a program he starts on a premise, and books premises to their route. */
   readonly premises?: true;
+  /** The feud rules (D209): he declares the programs he starts and drops his stale ones; the owner's feuds come first. */
+  readonly feuds?: true;
   /** The town rules (D182 release 2): each town remembers a pair's last beat, so the planner avoids repeating it. */
   readonly townMemory?: true;
   /** The settled rules (D187): a recent clean blowoff costs the pair's rematch some of its value (`BookerPair.settledCost`). */
@@ -252,10 +257,10 @@ export function bookerViewOf(world: World, c: Constants): BookerView | null {
     const rec = idx.get(estimateKey(bookerId, `${r.a}&${r.b}`, 'heatBase'));
     if (!rec) continue;
     const estBase = Math.max(1.0001, r.heat.base + rec.e * 0.08 * (1.1 - clamp(g.matchMaking, 0, 100) / 100));
-    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)) });
+    pairs.set(r.key, { a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.storyAngleWeeksLeft > 0 ? { storyAngle: true as const } : {}), ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settledOf(world, r, cal.week)), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) });
   }
   const style = styleOf(world), rosterStyle = rosterStyleOf(world);
-  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
+  return { calendar: cal, roster, pairs, booker: g, ...(world.saturdays ? { saturdays: world.saturdays } : {}), ...(style ? { style } : {}), ...(rosterStyle ? { rosterStyle } : {}), ...(world.premises ? { premises: true as const } : {}), ...(world.feuds ? { feuds: true as const } : {}), ...(world.townMemory ? { townMemory: true as const } : {}), ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}), ...(world.styleFit ? { styleFit: true as const } : {}), ...finishesView(world, cal.week) };
 }
 
 /** The finishes rules' part of the booker's view (D207): empty without them. */

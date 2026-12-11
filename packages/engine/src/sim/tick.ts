@@ -833,7 +833,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     const estBase = estimateHeatBase(book, bookerId, r, bookerGrades.matchMaking);
     // What a recent payoff settled (D187): the crowd pays less for the rematch while it lasts, and the booker knows it.
     const settled = settledShare(r);
-    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}) }));
+    pairs.set(r.key, Object.freeze({ a: r.a, b: r.b, estBase, exponent: r.heat.exponent, estHeat: Math.pow(estBase, r.heat.exponent), program: r.program, ...(r.meetings?.length ? { recent: r.meetings } : {}), ...(settled > 0 ? { settledCost: settled } : {}), ...(world.feuds && cooling(r, cal.week) ? { cooling: true as const } : {}) }));
   }
   const view: BookerView = Object.freeze({
     calendar: cal,
@@ -846,6 +846,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     ...(styleOf(world) ? { style: styleOf(world)! } : {}),
     ...(rosterStyleOf(world) ? { rosterStyle: rosterStyleOf(world)! } : {}),
     ...(world.premises ? { premises: true as const } : {}),
+    ...(world.feuds ? { feuds: true as const } : {}),
     ...(world.townMemory ? { townMemory: true as const } : {}),
     ...(world.settledMemory && world.settledMemory.booker !== false ? { settledMemory: true as const } : {}),
     ...(world.styleFit ? { styleFit: true as const } : {}),
