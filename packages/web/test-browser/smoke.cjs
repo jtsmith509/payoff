@@ -222,6 +222,8 @@ async function runCards(page) {
  */
 async function playOfficeWeek(page) {
   let receipt = '';
+  // A station's offer needs an answer before the cards (D208): the office's run declines it, as silence once did.
+  if (await page.$('#tv-decline') && await page.$('#confirm-owner[disabled]')) await page.click('#tv-decline');
   await page.click('#confirm-owner');
   for (let k = 0; k < 14; k++) {
     await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue, #end-goals', { timeout: 120000 });
@@ -338,7 +340,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const locked = await page.textContent('.locked-tab');
     await page.keyboard.press('Escape');
     const summary = await page.textContent('#talent-summary');
-    const signed = week.match(/sign (.+?) ·/)?.[1] ?? '?';
+    const signed = week.match(/sign (.+?)(?: ·|\.$)/)?.[1] ?? '?';
     const counts0 = /^No roster changes · (\d+ on the roster, \d+ free agents?)$/.exec(none0)?.[1];
     check(!!counts0 && firstAgent.startsWith('sign-') && summary.startsWith(`Signing ${signed}`) && !/Releasing/.test(summary) && summary.endsWith(` · ${counts0}`) && /scouts/.test(locked) && !(await page.$('#hire-list')),
       `signing on the Talent screen shows in the Office's summary; other promotions are locked (${none0.trim()} | ${summary.trim()})`);
@@ -3272,9 +3274,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-roster');
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const free = await page.textContent('#free-agents');
+    const allow = await page.textContent('#allowance-left');
     const signs = await page.$$eval('#free-agents button[id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.disabled).length]);
     await toWeek(page);
-    check(/\$0 of the hiring allowance left, for signings through week 8/.test(free) && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
+    check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 6 ')).value));
@@ -4638,7 +4641,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await playTo(page, 45);
     await page.waitForSelector('#renewal', { timeout: 60000 });
     const steps = await page.textContent('.steps');
-    const panel = { title: await title(page), terms: await page.textContent('#deal-terms'), change: await page.textContent('#deal-change'), read: await page.textContent('#counter-read'), letGo: await page.textContent('#renewal-let-go') };
+    const panel = { help: !!(await page.$('#renewal-help-open')), title: await title(page), terms: await page.textContent('#deal-terms'), change: await page.textContent('#deal-change'), read: await page.textContent('#counter-read'), letGo: await page.textContent('#renewal-let-go') };
     // His points as shown are offerable (the Year From Scratch playtest): the field's top is the ask to the hundredth, and a
     // counter there, under his guarantee, reads as an offer, not as above his ask.
     const pts0 = await page.$eval('#counter-points', (e) => e.value), shownPts = await page.$eval('#counter-points', (e) => e.max);
@@ -4680,7 +4683,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.waitForSelector('#confirm-owner', { timeout: 120000 });
     const rebuilt = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('payoff-road-to-december')); return { state: JSON.stringify({ w: s.world.wrestlers, r: s.world.promotion.roster, cash: s.world.promotion.cash }), fallbacks: s.rebuilt?.fallbacks ?? null, economy: s.world.economy ?? null }; });
     check(atShown.problem === null && atShown.read && panel.terms.includes(Number(shownPts).toFixed(2)) && /^Payroll: \$[\d,]+ in guarantees this week/.test(receipt0) && /Deals/.test(steps) && /'s deal ends$/.test(panel.title) && /ask, for 52 weeks/.test(panel.terms)
-      && /changes the weekly payroll by [+−]\$/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
+      && panel.help && /^Payroll at the ask: (\$[\d,]+ a week (less|more)|no change)/.test(panel.change) && /between \d+% and \d+% of the time/.test(panel.read) && /works this week as advertised/.test(panel.letGo)
       && kept === offer && /Deals ✓/.test(stepsAfter) && ans?.kind === 'counter' && ans.guarantee === offer * 100 && JSON.stringify(after.logged) === JSON.stringify(answered)
       && outcome !== 'wrong' && rebuilt.state === after.state && rebuilt.fallbacks === 0 && rebuilt.economy?.version === 1 && errors.length === 0,
       `personal deals: the Office's payroll, Road's renewal in week 45 with its terms, read and consequences, a counter kept through two reloads, the week run on it (${outcome}), and a rebuild to the same deals (${JSON.stringify({ receipt0, steps, panel, ask, offer, kept, stepsAfter, answered, outcome, fallbacks: rebuilt.fallbacks, same: rebuilt.state === after.state, errors })})`);
@@ -4699,8 +4702,9 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const head = await page.$$eval('#view-roster th', (els) => els.map((e) => e.textContent.trim()));
     const deals = await page.$$eval('#view-roster td .num', (els) => els.map((e) => e.textContent).filter((t) => / pts$/.test(t)));
     const worth = await page.$$eval('#view-roster td .note[title]', (els) => els.map((e) => e.getAttribute('title')).filter((t) => /^Worth \$[\d,]+–\$[\d,]+ a week$/.test(t)));
-    // No cell runs into the next (the deal's lines and its Underpaid mark sat over Pay/wk before step 4).
-    const overlap = await page.$$eval('#view-roster tr', (rows) => rows.filter((tr) => { const cells = [...tr.children]; return cells.some((td, i) => { const n = cells[i + 1]; const inner = n ? [...td.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right) : []; return inner.length > 0 && Math.max(...inner) > n.getBoundingClientRect().left + 1; }); }).length);
+    // No cell runs into the next (the deal's lines and its Underpaid mark sat over Pay/wk before step 4). The pinned
+    // buttons column (D208) sits over the cells scrolled under it by design, so it isn't counted.
+    const overlap = await page.$$eval('#view-roster tr', (rows) => rows.filter((tr) => { const cells = [...tr.children]; return cells.some((td, i) => { const n = cells[i + 1]?.classList.contains('pin-act') ? null : cells[i + 1]; const inner = n ? [...td.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right) : []; return inner.length > 0 && Math.max(...inner) > n.getBoundingClientRect().left + 1; }); }).length);
     await toWeek(page);
     await playTo(page, 43);
     const inbox = await viewText(page, 'inbox');
@@ -6349,7 +6353,8 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const answers = await page.evaluate(() => ['#recap-accept', '#recap-decline', '#recap-office'].map((s) => !!document.querySelector(s)));
     const office = await page.evaluate(() => ({ dates: document.querySelector('#tv-offer-dates')?.textContent ?? '', prio: document.querySelector('#office-priority')?.dataset.kind ?? null, prioText: document.querySelector('#office-priority')?.textContent ?? '',
       terms: document.querySelector('#tv-offer-terms')?.textContent ?? '', help: document.querySelector('#tv-offer-help')?.textContent ?? '', line: document.querySelector('#owner-commit-line')?.textContent ?? '',
-      checked: [...document.querySelectorAll('#tv-answer input')].filter((i) => i.checked).length }));
+      checked: [...document.querySelectorAll('#tv-answer input')].filter((i) => i.checked).length, confirm: document.querySelector('#confirm-owner')?.disabled ?? null,
+      delegate: document.querySelector('#delegate-tv')?.textContent ?? '', handoff: !!document.querySelector('#delegate-run, #accept-rest') }));
     await page.click('#tab-inbox');
     const offerLetter = await page.$$eval('.item.tv_letter', (es) => es.map((e) => e.textContent).join(' | '));
     await page.click('#tab-week');
@@ -6387,7 +6392,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await ctx.close();
     check(/Stopped at .*offer is in the Inbox\./.test(stop1) && /needs your answer first/.test(again)
       && answers.every(Boolean) && /First broadcast .*week 14 of \d{4}/.test(office.dates) && /The whole pilot \d+ broadcasts\. Pilot (?:(?:costs|pays) us \$[\d,]+ a week · \$[\d,]+ over \d+ weeks|breaks even)/.test(office.dates) && /Its decision at the end of week \d+ of \d{4}/.test(office.dates)
-      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /No answer this week is a no/.test(office.help) && office.checked === 0 && /decline Channel 6's pilot/i.test(office.line)
+      && office.prio === 'tv-offer' && /accept or decline/.test(office.prioText) && /weekly pilot from week 14/.test(office.terms) && /13-week seasons/.test(office.terms) && /Accept or decline to go on to the cards/.test(office.help) && office.checked === 0 && /Answer Channel 6's offer first/.test(office.line) && office.confirm === true && /needs your answer at the Office first/.test(office.delegate) && !office.handoff
       && /caught our attention/.test(offerLetter) && /answer this week/.test(offerLetter) && /accept Channel 6's pilot/i.test(accepted)
       && /carries its first broadcast this week/.test(stop2) && air.prio === 'tv' && air.box && !air.offer
       && /No fee to leave/.test(off.help) && /won't write again before week \d+ of \d{4}/.test(off.help) && /still airs and/.test(off.cost) && /take the show off the air after this week/i.test(off.line) && /Audience/.test(rundown) && !nextOffice.box
@@ -7011,6 +7016,19 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const what = (s) => (s ?? '').match(/\): (.+) on the loop card/)?.[1];
     // 2: a deeper draft (a Star swapped for five $1,000 hands, so the loop can't take everyone), the first newcomer
     // signed at week 9 once the allowance is spent, and the next week's office and card.
+    // The office's release is advice (D208): the owner here takes it, by hand, at each Office he confirms himself.
+    const followRelease = async (page) => {
+      const advice = (await page.$('#talent-advice')) ? await page.textContent('#talent-advice') : '';
+      const who = /release (.+)\.$/.exec(advice)?.[1];
+      const x = who && Object.values((await saved(page)).world.wrestlers).find((w) => (w.ringName ?? w.name) === who);
+      if (x) {
+        await page.click('#open-talent');
+        if (await page.$('#talent-tab-roster')) await page.click('#talent-tab-roster');
+        await page.click(`#release-${x.id}`);
+        await toWeek(page);
+      }
+      return advice;
+    };
     const develop = async (roster) => {
       const t = await sandbox('balanced', roster, ['C0012', 'C0007', 'C0025', 'C0006', 'C0028', 'C0015']);
       const { page } = t;
@@ -7020,12 +7038,16 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
       await page.click(`#sign-${rookie.id}`);
       await toWeek(page);
+      await followRelease(page);
       await page.click('#confirm-owner');
       await page.waitForSelector('#week-choice, #run-booker', { timeout: 60000 });
       await playAheadTo(page, 'Week 10 ', '#recap');
       await toWeek(page);
       await takeRenewals(page);
-      const office = await page.textContent('#talent-summary');
+      // The office's release is advice, not a choice made for the owner (D208): the Office says it, and following it
+      // takes the owner's own click.
+      const summary = await page.textContent('#talent-summary');
+      const office = await followRelease(page);
       await page.click('#confirm-owner');
       await page.waitForSelector('#week-choice, #run-booker', { timeout: 60000 });
       const world = (await saved(page)).world;
@@ -7035,14 +7057,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       const opponent = bout ? byName[bout.find((n) => n !== name)] : null;
       await runCards(page);
       await page.waitForSelector('#front-page', { timeout: 60000 });
-      const out = { name, office, bout, opponentMatches: opponent?.careerMatches ?? null, week: world.week, errors: t.errors };
+      const out = { name, office, summary, bout, opponentMatches: opponent?.careerMatches ?? null, week: world.week, errors: t.errors };
       await t.ctx.close();
       return out;
     };
     const dev = await develop('develop'), mix = await develop('mixed');
     check(ring.main && feud.main && ring.main.join() !== feud.main.join() && ring.call.toUpperCase().includes(`A better-working pair on top: ${ra} and ${rb} should have the best match on the card.`.toUpperCase())
       && ring.run && feud.run
-      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`Releasing ${dev.name}`) && !mix.bout && mix.office.includes(`Releasing ${mix.name}`)
+      && dev.bout && dev.opponentMatches >= 1500 && !dev.office.includes(`release ${dev.name}`) && !mix.bout && mix.office.includes(`release ${mix.name}`) && /^No roster changes/.test(mix.summary)
       && mb > mbPlain && hc < hcPlain && mbPlain === hcPlain && what(ring.crowds['crowd-T-B']) === what(ring.crowds['crowd-T-A'])
       && ring.fields['T-B'] === 'Smart 75: a screwy finish costs 1.5× here' && ring.fields['T-A'] === 'Smart 35: a screwy finish costs 0.7× here' && ring.fields['T-C'] === 'Smart 50: an ordinary crowd'
       && [ring, feud, dev, mix].every((r) => r.errors.length === 0),
@@ -7660,7 +7682,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
         faces: document.querySelectorAll('.lineup .pair-faces').length, aboveNotes: !!document.querySelector('#week-choice #style-call, #week-choice #crowd-call'),
         callInDetails: !!document.querySelector('#loop-details #style-call'), fcInDetails: !!document.querySelector('#loop-details [id$="-fc"]'), fcVisible: vis('#loop-details [id$="-fc"]'),
         primaries: [...document.querySelectorAll('#action-bar .primary')].filter((b) => !b.hidden).map((b) => b.id), more: vis('#cards-more > summary'), reviewHidden: !vis('#approve-cards'),
-        bookMain: document.querySelector('#book-main')?.closest('.bout.main') !== null, promo: document.querySelectorAll('#loop-card .bout-promo').length,
+        bookMain: document.querySelector('#book-main')?.closest('#action-bar') !== null && /Book a different main event/.test(document.querySelector('#book-main')?.textContent ?? ''), promo: document.querySelectorAll('#loop-card .bout-promo').length,
       };
     });
     await page.click('#cards-more > summary');
@@ -9357,6 +9379,15 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-roster');
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const open = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
+    // the rules are in the help card, apart from the game (D208): it opens, Escape closes it and only it
+    await page.click('#talent-help-open');
+    const help = await page.evaluate(() => {
+      const c = document.getElementById('talent-help');
+      return { open: c.matches(':popover-open'), text: c.textContent.replace(/\s+/g, ' '), kicker: c.querySelector('.help-kicker')?.textContent.replace(/^\?/, ''), border: window.getComputedStyle(c).borderTopColor, bad: document.querySelectorAll('#free-agents .bad').length,
+        pinned: [...document.querySelectorAll('#free-agents-body .pin-act, #free-agents-body td:first-child')].every((e) => window.getComputedStyle(e).position === 'sticky') };
+    });
+    await page.keyboard.press('Escape');
+    const helpAfter = await page.evaluate(() => ({ closed: !document.querySelector('#talent-help:popover-open'), stillHere: !!document.getElementById('free-agents') }));
     const why = await page.evaluate(() => {
       const b = document.querySelector('#free-agents button[id^="sign-"][disabled]');
       const n = b && document.getElementById(b.getAttribute('aria-describedby') ?? '');
@@ -9406,20 +9437,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const closed = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
     const room = await page.$eval('#room-to-hire', (e) => e.textContent).catch(() => null);
-    const rule = !!(await page.$('#free-rule'));
+    const rule = !!(await page.$('#allowance-left'));
     await toWeek(page);
     const memo = `has retired, so the \\${money(pick.charge)} we put against the signing money for [a-z]+ comes back to us`;
     check(/A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge\./.test(lead)
-      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(open)
-      && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(open)
-      && why === 'more than is left'
-      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
+      && /Hiring allowance: \$0 left, for signings through week 8/.test(open)
+      && help.open && help.kicker === 'Help' && help.border !== 'rgb(0, 0, 0)' && help.bad === 0 && help.pinned && helpAfter.closed && helpAfter.stillHere
+      && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(help.text)
+      && why === 'Hiring allowance: $0 left, for signings through week 8'
+      && /Hiring allowance: \$0 left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
       && pick.charge > 0 && line.includes(`the ${money(pick.charge)} charge is back in the hiring allowance, ${money(pick.left + pick.charge)} left through week 8.`)
       && new RegExp(memo).test(inbox)
-      && after.includes(`Free agents · ${money(pick.left + pick.charge)} of the hiring allowance left`)
-      && !rule && /^Payroll \$[\d,]+ a week against a gate of \$[\d,]+ a week \(the last 4 weeks\): (\$[\d,]+ a week of room to hire|payroll is \$[\d,]+ a week over the gate), before rent and costs\.$/.test(room ?? '')
-      && !/hiring allowance left/.test(closed) && at >= 9 && errors.length === 0,
-      `the hiring allowance: said plainly while open, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, off: offStep.match(/Free agents · [^·]*?left|Payroll[^.]*\./)?.[0], pick, line, after: after.match(/Free agents · [^·]*?left/)?.[0], room, at, errors })})`);
+      && after.includes(`Hiring allowance: ${money(pick.left + pick.charge)} left`)
+      && !rule && /^Room to hire: (\$[\d,]+ a week|none, \$[\d,]+ a week short) · gate \$[\d,]+, payroll \$[\d,]+ \(the last 4 weeks\)$/.test(room ?? '')
+      && !/Hiring allowance:/.test(closed) && at >= 9 && errors.length === 0,
+      `the hiring allowance: said once above the table while open, its rule in the help card, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, help: { ...help, text: help.text.slice(0, 60) }, helpAfter, off: offStep.match(/Hiring allowance: [^,]*left|Room to hire[^(]*/)?.[0], pick, line, after: after.match(/Hiring allowance: [^,]*left/)?.[0], room, at, errors })})`);
     await ctx.close();
   }
 

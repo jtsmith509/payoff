@@ -1,0 +1,24 @@
+/**
+ * The Office's talent choices (D208): nobody is signed or released unless the owner chooses it. The office's own picks
+ * are advice shown beside the choice, never a choice made in the owner's name. Pure, so the rule is tested.
+ */
+
+/** The office's proposed signing and release, or the owner's choices, by wrestler ID. */
+export interface TalentPicks { readonly hire: string | null; readonly release: string | null }
+
+/**
+ * An Office draft saved before this rule started with the office's picks filled in. On load, a pick that only echoes
+ * the office's is dropped; a different choice is the owner's own and stays. `own` marks a draft already checked.
+ */
+export function clearEchoedPicks<T extends TalentPicks & { own?: boolean }>(draft: T, proposal: TalentPicks): T & { own: true } {
+  if (draft.own) return draft as T & { own: true };
+  return { ...draft, hire: draft.hire === proposal.hire ? null : draft.hire, release: draft.release === proposal.release ? null : draft.release, own: true };
+}
+
+/** What the office would do with the roster that the owner hasn't done, in one sentence; null when there's nothing. */
+export function officeTalentAdvice(proposal: TalentPicks, draft: TalentPicks, nameOf: (id: string) => string): string | null {
+  const sign = proposal.hire && draft.hire !== proposal.hire ? `sign ${nameOf(proposal.hire)}` : null;
+  const release = proposal.release && draft.release !== proposal.release ? `release ${nameOf(proposal.release)}` : null;
+  const moves = [sign, release].filter((x): x is string => !!x);
+  return moves.length ? `The office would ${moves.join(' and ')}.` : null;
+}
