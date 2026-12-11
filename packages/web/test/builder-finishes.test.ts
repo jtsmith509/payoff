@@ -1,0 +1,97 @@
+/**
+ * The card builder's finishes (D207): the Stipulation step's options, the finish table's draw row and fall score, a
+ * draw's time limits, and how the choices keep each other legal. Without the rules nothing new is offered.
+ */
+import { describe, expect, it } from 'vitest';
+import { boutsToMatches, type BoutPlan, type FinishRules } from '@payoff/engine';
+import { drawMinutes, finishOptions, pickFinish, pickMinutes, pickStip, stipOptions } from '../src/finishes';
+import { checkBuild } from '../src/save';
+
+const RULES: FinishRules = { version: 1 };
+const pair = ['C0001', 'C0002'] as const;
+const slot = (x: Partial<BoutPlan> = {}): BoutPlan => ({ wrestlers: pair, plannedWinner: 'C0001', ...x });
+
+describe('without the rules', () => {
+  it('offers no stipulation and no draw', () => {
+    expect(stipOptions('big', slot({ blowoff: true }), undefined)).toEqual([]);
+    expect(finishOptions(slot(), undefined).map((o) => o.finish)).toEqual(['clean', 'dirty', 'dq']);
+  });
+});
+
+describe('the Stipulation step', () => {
+  it('on the loop offers falls, and the cage, no DQ and loser leaves town for big shows only', () => {
+    const o = stipOptions('loop', slot(), RULES);
+    expect(o.map((x) => x.kind)).toEqual([null, 'falls', 'nodq', 'cage', 'llt']);
+    expect(o.find((x) => x.kind === 'falls')!.enabled).toBe(true);
+    for (const k of ['nodq', 'cage', 'llt'] as const) expect(o.find((x) => x.kind === k)).toMatchObject({ enabled: false, why: 'big shows only' });
+  });
+  it('on a big show keeps loser leaves town for a feud\'s blowoff', () => {
+    expect(stipOptions('big', slot(), RULES).find((x) => x.kind === 'llt')).toMatchObject({ enabled: false, why: 'a feud\'s blowoff only' });
+    expect(stipOptions('big', slot({ blowoff: true }), RULES).find((x) => x.kind === 'llt')!.enabled).toBe(true);
+  });
+  it('falls needs 20 minutes', () => {
+    // The owner's length holds: falls is closed below 20. The booker's length is lengthened when falls is picked.
+    expect(stipOptions('loop', slot({ minutes: 15, minutesBy: 'owner' }), RULES).find((x) => x.kind === 'falls')).toMatchObject({ enabled: false, why: 'needs 20 minutes' });
+    expect(stipOptions('loop', slot({ minutes: 15, minutesBy: 'booker' }), RULES).find((x) => x.kind === 'falls')!.enabled).toBe(true);
+  });
+});
+
+describe('the finish table', () => {
+  it('adds a time-limit draw under the rules', () => {
+    expect(finishOptions(slot(), RULES).map((o) => o.finish)).toEqual(['clean', 'dirty', 'dq', 'draw']);
+  });
+  it('disables the DQ in a cage', () => {
+    expect(finishOptions(slot({ stip: 'cage' }), RULES).find((o) => o.finish === 'dq')).toMatchObject({ enabled: false, why: 'no disqualification in a cage' });
+  });
+  it('disables the draw on a blowoff: the feud needs a winner', () => {
+    expect(finishOptions(slot({ blowoff: true }), RULES).find((o) => o.finish === 'draw')).toMatchObject({ enabled: false, why: 'a blowoff needs a winner' });
+  });
+  it('shows a falls bout\'s score with its finish', () => {
+    const o = finishOptions(slot({ stip: 'falls', minutes: 20 }), RULES);
+    expect(o.find((x) => x.finish === 'clean')!.falls).toBe('2-1');
+    expect(o.find((x) => x.finish === 'draw')!.falls).toBe('1-1');
+  });
+});
+
+describe('the choices keep each other legal (Review Focus 2)', () => {
+  it('minutes below 20 on a falls bout clear the falls, with a note', () => {
+    const r = pickMinutes(slot({ stip: 'falls', falls: '2-1', finish: 'clean', minutes: 20 }), 15);
+    expect(r.slot.stip).toBeNull();
+    expect(r.slot.falls).toBeUndefined();
+    expect(r.slot.minutes).toBe(15);
+    expect(r.note).toMatch(/two out of three falls needs 20 minutes/i);
+  });
+  it('a draw on a falls bout scores it 1–1, and a winner\'s finish after it 2–1', () => {
+    const drawn = pickFinish(slot({ stip: 'falls', falls: '2-0', finish: 'clean', minutes: 20 }), 'draw');
+    expect(drawn).toMatchObject({ finish: 'draw', falls: '1-1' });
+    expect(pickFinish(drawn, 'dirty')).toMatchObject({ finish: 'dirty', falls: '2-1' });
+  });
+  it('a draw takes a time limit: 20 or 30 on the loop, up to 60 on a big show', () => {
+    expect(drawMinutes('loop')).toEqual([20, 30]);
+    expect(drawMinutes('big')).toEqual([20, 30, 45, 60]);
+    expect(pickFinish(slot({ minutes: 12 }), 'draw').minutes).toBe(20);
+  });
+  it('a cage turns a booked DQ dirty, with a note', () => {
+    const r = pickStip(slot({ finish: 'dq', minutes: 15 }), 'cage');
+    expect(r.slot).toMatchObject({ stip: 'cage', finish: 'dirty' });
+    expect(r.note).toMatch(/no disqualification/i);
+  });
+  it('falls lengthens a short bout to 20 and scores a win 2–1', () => {
+    expect(pickStip(slot({ finish: 'clean', minutes: 12 }), 'falls').slot).toMatchObject({ stip: 'falls', falls: '2-1', minutes: 20 });
+  });
+  it('the card carries the stipulation and the score to the engine; "none" carries nothing', () => {
+    const [m] = boutsToMatches('c', [slot({ stip: 'falls', falls: '2-0', finish: 'clean', minutes: 22 })]);
+    expect(m).toMatchObject({ stip: 'falls', falls: '2-0' });
+    expect(boutsToMatches('c', [slot({ stip: null, finish: 'clean', minutes: 12 })])[0]).not.toHaveProperty('stip');
+  });
+});
+
+describe('a saved build', () => {
+  const card = (s: unknown) => ({ slots: [s, null, null, null], active: 0, pick: 'feuds' });
+  it('keeps a draw with a fall apiece, and drops a draw scored 2–0', () => {
+    expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, finish: 'draw', stip: 'falls', falls: '1-1', minutes: 30 }) }, 5).damaged).toBe(false);
+    expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, stip: null }) }, 5).damaged).toBe(false);
+    expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, finish: 'draw', stip: 'falls', falls: '2-0', minutes: 30 }) }, 5).damaged).toBe(true);
+    expect(checkBuild({ week: 5, loop: card({ wrestlers: pair, stip: 'ladder' }) }, 5).damaged).toBe(true);
+  });
+});

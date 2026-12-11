@@ -1,0 +1,119 @@
+/**
+ * The card builder under the finishes rules (D207): the booker makes his finishes call on the bouts the owner leaves
+ * open, never past the owner's finish, stipulation, winner or length; the owner's stipulation narrows the booker's
+ * finish and length; a draw and a stipulation keep their floor when the card is squeezed; and a build is checked as the
+ * tick will check it.
+ */
+import { describe, expect, it } from 'vitest';
+import { constantsHash, loadPinnedConstants } from '@payoff/constants';
+import {
+  ENGINE_VERSION, RULESET_VERSION, STANDARD_SCENARIO, autoWeek, boutsToMatches, buildProblem, completeCard, keptSegments, ringMinutes, startRoadToDecember, stepWeek, stipulationProblems, suggestBout,
+  type AssistCard, type BookerView, type BoutPlan, type WeekAnswers, type WeekCards,
+} from '../src';
+
+const C = loadPinnedConstants();
+
+function cardsAt(seed: number, week: number): { view: BookerView; proposal: WeekCards } {
+  let w = startRoadToDecember({ seed, scenarioId: STANDARD_SCENARIO, engineVersion: ENGINE_VERSION, rulesetVersion: RULESET_VERSION, constantsHash: constantsHash(C) }, C, { opening: 2 }).world;
+  while (w.week < week - 1) w = autoWeek(w, C).world;
+  let a: WeekAnswers = {};
+  for (let g = 0; g < 10; g++) {
+    const s = stepWeek(w, C, a);
+    if (s.kind !== 'decision') throw new Error(s.kind);
+    if (s.decision.kind === 'cards') return { view: s.decision.view, proposal: s.decision.proposal };
+    if (s.decision.kind === 'owner') a = { ...a, owner: s.decision.proposal };
+    else if (s.decision.kind === 'recovery') a = { ...a, recoveries: { ...a.recoveries, [s.decision.key]: s.decision.proposal } };
+  }
+  throw new Error('no cards decision');
+}
+const { view: plain, proposal } = cardsAt(7, 51);
+const ruled = (seed: number): BookerView => ({ ...plain, finishes: { version: 1 }, seed, stipFresh: { falls: 1, nodq: 1, cage: 1, llt: 1 } });
+const size = proposal.big!.matches.length;
+const tentpole = (view: BookerView): AssistCard => ({ view, kind: 'tentpole', segments: proposal.big!.segments });
+const loop = (view: BookerView): AssistCard => ({ view, kind: 'loop', segments: proposal.loop.segments });
+const empty = (n = size): Array<BoutPlan | null> => new Array<BoutPlan | null>(n).fill(null);
+const legal = (card: AssistCard, slots: readonly BoutPlan[]) => boutsToMatches('x', slots).flatMap((m) => stipulationProblems(m, card.kind, card.view.title?.holder ?? null, card.view.finishes));
+
+describe('the builder under the finishes rules (D207)', () => {
+  it('books no stipulation, falls or draw without the rules', () => {
+    const r = completeCard(tentpole(plain), empty(), C);
+    expect(r.problems).toEqual([]);
+    for (const s of r.slots) { expect(s.stip).toBeUndefined(); expect(s.falls).toBeUndefined(); expect(s.finish).not.toBe('draw'); }
+  });
+
+  it('makes the booker\'s finishes call on open bouts, legal and the same each time: falls on about half the mains', () => {
+    let falls = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const card = tentpole(ruled(seed));
+      const r = completeCard(card, empty(), C);
+      expect(r.problems).toEqual([]);
+      expect(legal(card, r.slots)).toEqual([]);
+      expect(completeCard(card, empty(), C).slots).toEqual(r.slots);
+      if (r.slots[0]!.stip === 'falls') falls++;
+    }
+    expect(falls).toBeGreaterThan(4);
+    expect(falls).toBeLessThan(20);
+  });
+
+  it('never calls over the owner\'s finish or stipulation, and his "none" stays none', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const card = tentpole(ruled(seed));
+      const first = completeCard(card, empty(), C).slots;
+      const slots = first.map((s) => ({ wrestlers: s.wrestlers! }) as BoutPlan);
+      const owned = completeCard(card, slots.map((s, k) => (k === 0 ? { ...s, finish: 'clean' as const } : k === 1 ? { ...s, stip: null } : s)), C).slots;
+      expect(owned[0]!.stip).toBeUndefined();
+      expect(owned[0]!.finish).toBe('clean');
+      expect(owned[1]!.stip).toBeNull();
+      expect(boutsToMatches('x', owned)[size - 2]).not.toHaveProperty('stip');
+    }
+  });
+
+  it('narrows the booker\'s finish and length to the owner\'s stipulation', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const card = tentpole(ruled(seed));
+      const pairs = completeCard(card, empty(), C).slots.map((s) => s.wrestlers!);
+      const r = completeCard(card, pairs.map((w, k): BoutPlan => (k === 0 ? { wrestlers: w, stip: 'falls', falls: '2-1' } : k === 1 ? { wrestlers: w, stip: 'cage' } : { wrestlers: w })), C);
+      expect(r.problems).toEqual([]);
+      expect(r.slots[0]!.minutes).toBeGreaterThanOrEqual(20);
+      expect(r.slots[1]!.finish).not.toBe('dq');
+    }
+  });
+
+  it('keeps a draw\'s time limit and falls\' 20 minutes when the card is squeezed, cutting the other bouts instead', () => {
+    const card = tentpole(ruled(3));
+    const pairs = completeCard(card, empty(), C).slots.map((s) => s.wrestlers!);
+    // The owner's bouts leave 45 minutes for three of the booker's: a draw, a falls match and a plain bout.
+    const room = ringMinutes(card, C, keptSegments(card.segments, pairs.map((w) => ({ wrestlers: w }))).length);
+    const owned = [0, ...pairs.keys()].filter((k, i, a) => k > 3 || (k === 0 && a.indexOf(k) === i));
+    const share = room - 45, each = Math.floor(share / owned.length);
+    const mins = new Map(owned.map((k, i) => [k, each + (i < share - each * owned.length ? 1 : 0)] as const));
+    const slots = pairs.map((w, k): BoutPlan => (k === 1 ? { wrestlers: w, plannedWinner: w[0], finish: 'draw' } : k === 2 ? { wrestlers: w, stip: 'falls' } : k === 3 ? { wrestlers: w, finish: 'clean' } : { wrestlers: w, minutes: mins.get(k)!, minutesBy: 'owner' }));
+    const r = completeCard(card, slots, C);
+    expect(r.problems).toEqual([]);
+    expect(r.slots.slice(1, 4).map((s) => s.minutes)).toEqual([20, 20, 5]);
+  });
+
+  it('suggests a bout no shorter than its finish and stipulation allow', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const card = loop(ruled(seed));
+      const n = proposal.loop.matches.length;
+      for (let k = 0; k < n; k++) {
+        const s = suggestBout(card, empty(n), k, C);
+        if (!s) continue;
+        if (s.finish === 'draw') expect(s.minutes).toBeGreaterThanOrEqual(20);
+        if (s.stip === 'falls') expect(s.minutes).toBeGreaterThanOrEqual(20);
+        expect(s.stip === undefined || s.stip === 'falls').toBe(true);
+      }
+    }
+  });
+
+  it('checks a build\'s stipulation and score, and a card\'s stipulations as the tick will', () => {
+    const card = loop(ruled(1));
+    const pairs = completeCard(card, empty(proposal.loop.matches.length), C).slots.map((s) => s.wrestlers!);
+    const at = (x: Partial<BoutPlan>) => pairs.map((w, k): BoutPlan => (k === 0 ? { wrestlers: w, ...x } : { wrestlers: w }));
+    expect(buildProblem(card, at({ stip: 'ladder' as never }), C)).toMatch(/unknown stipulation/);
+    expect(buildProblem(card, at({ falls: '2-0' }), C)).toMatch(/fall score/);
+    expect(buildProblem(card, at({ finish: 'draw', minutes: 20, minutesBy: 'owner' }), C)).toBeNull();
+    expect(completeCard(card, at({ stip: 'cage' }), C).problems.join(' ')).toMatch(/^The main event: a steel cage match belongs on a big show/);
+  });
+});

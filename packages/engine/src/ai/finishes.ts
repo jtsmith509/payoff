@@ -62,60 +62,72 @@ export interface FinishesPass {
  */
 export function finishesPass(view: BookerView, kind: CardKind, matches: readonly MatchBooking[], ideas: readonly (BoutIdea | undefined)[], _c: Constants, rules: FinishRules | undefined): FinishesPass {
   if (!rules) return { matches: matches as MatchBooking[], why: {} };
-  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
-  const seed = view.seed ?? 0, week = view.calendar.week;
-  const u = (m: MatchBooking, what: string) => unitHash(`${what}/${seed}/${m.id}/${m.wrestlers.join('/')}`);
-  const holder = view.title?.holder ?? null;
-  const main = matches.length - 1;
-  // Loser leaves town settles a feud for good: the booker never sends one of his top three Star Powers away.
-  const top = new Set([...view.roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, LLT_KEEP_TOP).map((r) => r.id));
   const why: Record<string, IdeaWhyCode> = {};
+  const top = topStars(view);
   const out = matches.map((m, k): MatchBooking => {
-    const idea = ideas[k];
-    const x = byId.get(m.wrestlers[0]), y = byId.get(m.wrestlers[1]);
-    const stamina = pacedStamina(x, y);
-    const even = !!x && !!y && Math.abs(x.starPower - y.starPower) <= DRAW_EVEN_SHARE * Math.max(x.starPower, y.starPower);
-    const visitor = !!(x?.attraction || y?.attraction);
-    // A feud's blowoff at a big show or the Classic: its stipulation, the freshest.
-    if (m.blowoff && kind !== 'loop' && !m.stip && u(m, 'stip') < P_STIP) {
-      const finish = m.finish === 'clean' || m.finish === 'dirty' ? m.finish : 'dirty';
-      const loser = m.wrestlers[0] === m.plannedWinner ? m.wrestlers[1] : m.wrestlers[0];
-      const ok = (s: StipulationKind) => {
-        if (s === 'llt') {
-          if (visitor || m.title || (holder !== null && m.wrestlers.includes(holder)) || byId.get(loser)?.attraction || top.has(loser)) return false;
-          if (kind !== 'tentpole' && weeksToTentpole(week) <= LLT_AWAY_WEEKS) return false;
-        }
-        return (view.stipFresh?.[s] ?? 1) >= STIP_MIN_FRESH && stipulationProblems({ ...m, finish, stip: s }, kind, holder, rules).length === 0;
-      };
-      const fresh = BLOWOFF_STIPS.filter(ok).sort((p, q) => (view.stipFresh?.[q] ?? 1) - (view.stipFresh?.[p] ?? 1) || u(m, p) - u(m, q));
-      if (fresh.length) { why[m.id] = 'stip_blowoff'; return { ...m, finish, stip: fresh[0]! }; }
-    }
-    let b: MatchBooking = m;
-    // A big show's title match: now and then the challenger goes the distance with the champion.
-    if (kind !== 'loop' && m.title && holder !== null && m.wrestlers.includes(holder) && !m.blowoff && !m.stip && !visitor && u(m, 'title') < P_TITLE_DRAW) {
-      const limit = [...drawLimits(kind)].reverse().find((t) => t > 30 && t <= stamina);
-      if (limit !== undefined) { b = { ...m, finish: 'draw', minutes: limit }; why[m.id] = 'draw_equal'; }
-    }
-    // An undercard bout between two even men: a draw keeps them even, or sells the rematch.
-    if (b === m && k < main && !m.blowoff && !m.title && !m.stip && !visitor && even && idea?.job !== 'settle' && u(m, 'draw') < P_DRAW) {
-      const limit = u(m, 'limit') < 0.5 && stamina >= 30 ? 30 : DRAW_MIN_MINUTES;
-      if (limit <= stamina) { b = { ...m, finish: 'draw', minutes: limit }; why[m.id] = idea?.job === 'over' ? 'draw_rematch' : 'draw_even'; }
-    }
-    // The main event: two out of three falls about half the time.
-    if (k === main && !b.stip && u(m, 'falls') < P_FALLS) {
-      const minutes = Math.max(STIPULATION_RULES.falls.minMinutes, b.minutes);
-      let falls: FallScore = '2-1', finish = b.finish, code: IdeaWhyCode = 'falls_main';
-      if (finish === 'draw') falls = '1-1';
-      else if (idea?.job === 'build' && even && !b.blowoff && !visitor && !b.title && u(m, 'apiece') < P_FALL_APIECE) { finish = 'draw'; falls = '1-1'; }
-      else if ((finish === 'clean' || finish === 'dirty') && u(m, 'sweep') < P_SWEEP) { falls = '2-0'; code = 'falls_sweep'; }
-      if (minutes <= stamina || minutes === b.minutes) {
-        b = { ...b, finish, minutes, stip: 'falls', falls };
-        if (!why[m.id]) why[m.id] = code;
-      }
-    }
-    return b;
+    const r = finishBout(view, kind, m, ideas[k], k === matches.length - 1, rules, top);
+    if (r.why) why[m.id] = r.why;
+    return r.match;
   });
   return Object.keys(why).length ? { matches: out, why } : { matches: matches as MatchBooking[], why };
+}
+
+/** Loser leaves town settles a feud for good: the roster's top LLT_KEEP_TOP Star Powers, whom the booker never sends away. */
+export const topStars = (view: BookerView): ReadonlySet<string> =>
+  new Set([...view.roster].sort((a, b) => b.starPower - a.starPower || (a.id < b.id ? -1 : 1)).slice(0, LLT_KEEP_TOP).map((r) => r.id));
+
+/**
+ * The booker's finishes call for one bout (D207): `main` when it's the card's main event, `top` the stars he keeps in
+ * town (`topStars`). The bout comes back unchanged, without a reason, when he leaves it as booked.
+ */
+export function finishBout(view: BookerView, kind: CardKind, m: MatchBooking, idea: BoutIdea | undefined, main: boolean, rules: FinishRules, top: ReadonlySet<string> = topStars(view)): { match: MatchBooking; why?: IdeaWhyCode } {
+  const byId = new Map(view.roster.map((r) => [r.id, r] as const));
+  const seed = view.seed ?? 0, week = view.calendar.week;
+  const u = (what: string) => unitHash(`${what}/${seed}/${m.id}/${m.wrestlers.join('/')}`);
+  const holder = view.title?.holder ?? null;
+  const x = byId.get(m.wrestlers[0]), y = byId.get(m.wrestlers[1]);
+  const stamina = pacedStamina(x, y);
+  const even = !!x && !!y && Math.abs(x.starPower - y.starPower) <= DRAW_EVEN_SHARE * Math.max(x.starPower, y.starPower);
+  const visitor = !!(x?.attraction || y?.attraction);
+  // A feud's blowoff at a big show or the Classic: its stipulation, the freshest.
+  if (m.blowoff && kind !== 'loop' && !m.stip && u('stip') < P_STIP) {
+    const finish = m.finish === 'clean' || m.finish === 'dirty' ? m.finish : 'dirty';
+    const loser = m.wrestlers[0] === m.plannedWinner ? m.wrestlers[1] : m.wrestlers[0];
+    const ok = (s: StipulationKind) => {
+      if (s === 'llt') {
+        if (visitor || m.title || (holder !== null && m.wrestlers.includes(holder)) || byId.get(loser)?.attraction || top.has(loser)) return false;
+        if (kind !== 'tentpole' && weeksToTentpole(week) <= LLT_AWAY_WEEKS) return false;
+      }
+      return (view.stipFresh?.[s] ?? 1) >= STIP_MIN_FRESH && stipulationProblems({ ...m, finish, stip: s }, kind, holder, rules).length === 0;
+    };
+    const fresh = BLOWOFF_STIPS.filter(ok).sort((p, q) => (view.stipFresh?.[q] ?? 1) - (view.stipFresh?.[p] ?? 1) || u(p) - u(q));
+    if (fresh.length) return { match: { ...m, finish, stip: fresh[0]! }, why: 'stip_blowoff' };
+  }
+  let b: MatchBooking = m;
+  let why: IdeaWhyCode | undefined;
+  // A big show's title match: now and then the challenger goes the distance with the champion.
+  if (kind !== 'loop' && m.title && holder !== null && m.wrestlers.includes(holder) && !m.blowoff && !m.stip && !visitor && u('title') < P_TITLE_DRAW) {
+    const limit = [...drawLimits(kind)].reverse().find((t) => t > 30 && t <= stamina);
+    if (limit !== undefined) { b = { ...m, finish: 'draw', minutes: limit }; why = 'draw_equal'; }
+  }
+  // An undercard bout between two even men: a draw keeps them even, or sells the rematch.
+  if (b === m && !main && !m.blowoff && !m.title && !m.stip && !visitor && even && idea?.job !== 'settle' && u('draw') < P_DRAW) {
+    const limit = u('limit') < 0.5 && stamina >= 30 ? 30 : DRAW_MIN_MINUTES;
+    if (limit <= stamina) { b = { ...m, finish: 'draw', minutes: limit }; why = idea?.job === 'over' ? 'draw_rematch' : 'draw_even'; }
+  }
+  // The main event: two out of three falls about half the time.
+  if (main && !b.stip && u('falls') < P_FALLS) {
+    const minutes = Math.max(STIPULATION_RULES.falls.minMinutes, b.minutes);
+    let falls: FallScore = '2-1', finish = b.finish, code: IdeaWhyCode = 'falls_main';
+    if (finish === 'draw') falls = '1-1';
+    else if (idea?.job === 'build' && even && !b.blowoff && !visitor && !b.title && u('apiece') < P_FALL_APIECE) { finish = 'draw'; falls = '1-1'; }
+    else if ((finish === 'clean' || finish === 'dirty') && u('sweep') < P_SWEEP) { falls = '2-0'; code = 'falls_sweep'; }
+    if (minutes <= stamina || minutes === b.minutes) {
+      b = { ...b, finish, minutes, stip: 'falls', falls };
+      why ??= code;
+    }
+  }
+  return why ? { match: b, why } : { match: m };
 }
 
 /**

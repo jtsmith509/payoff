@@ -1676,6 +1676,15 @@ html:has(.action-bar) { scroll-padding-bottom: calc(var(--bar-h, 150px) + 16px);
 .bout-step, .bout-step:not(.done) { border: 0; padding: 0; margin: 0; display: grid; gap: 5px; }
 .bout-step legend { float: left; width: 100%; margin-bottom: 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); }
 .bout-step legend .step-n { width: 17px; height: 17px; font-size: 10.5px; background: var(--ink-2); }
+/* The Stipulation step (D207): folded to one line showing the booker's pick until the owner opens it. */
+.stip-step > summary { cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); }
+.stip-step > summary .note { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.stip-step > summary .step-n { width: 17px; height: 17px; font-size: 10.5px; background: var(--ink-2); }
+.stip-step[open] > summary { margin-bottom: 4px; }
+.ft-off { display: block; font-size: 11.5px; }
+.ft-falls { font-weight: 400; }
+.falls-score { gap: 6px; align-items: center; margin-top: 4px; }
+.pick-note { margin: 0; }
 .step-options { display: flex; flex-wrap: wrap; gap: 6px; clear: both; }
 .step-opt { flex: 1 1 120px; max-width: 260px; min-width: 0; padding: 6px 9px; border-radius: 3px; border: 1px solid var(--ink-line); background: var(--raised); box-shadow: 0 1px 0 var(--line-2); gap: 1px; }
 #step-winner .step-opt { flex-basis: 200px; max-width: none; }

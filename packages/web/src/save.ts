@@ -13,7 +13,7 @@ import { validPayBook, type PayBook } from './paper';
 import type { BoutPlan } from '@payoff/engine';
 import type { WeekForecast } from './report';
 import type { ScenarioVerdict, ScenarioState, WeekAnswers, World } from '@payoff/engine';
-import { ECONOMY_VERSIONS, PREMISE_KINDS, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
+import { ECONOMY_VERSIONS, PREMISE_KINDS, isFallScore, isStipulation, isValidPrice, type Cents, type HallRate, type SettledTune } from '@payoff/engine';
 import { loadPinnedConstants } from '@payoff/constants';
 import { recoverTv, type WeekReport } from './report';
 import { packReports, payrollOk, tvOk, unpackReports, validFacts, validReviews, type YearFacts, type YearReview } from './year';
@@ -170,7 +170,10 @@ function slotOk(s: unknown): boolean {
   if (s.locked !== undefined && typeof s.locked !== 'boolean') return false;
   if (s.locked === true && s.wrestlers === undefined) return false;
   if (s.blowoff !== undefined && typeof s.blowoff !== 'boolean') return false;
-  return (s.one === undefined || isStr(s.one)) && (s.plannedWinner === undefined || isStr(s.plannedWinner)) && oneOf(s.finish, 'clean', 'dirty', 'dq')
+  // A stipulation and fall score (D207): null is the owner's "none"; a score only on falls, 1–1 if and only if a draw.
+  if (s.stip !== undefined && s.stip !== null && !isStipulation(s.stip)) return false;
+  if (s.falls !== undefined && (!isFallScore(s.falls) || s.stip !== 'falls' || (s.falls === '1-1') !== (s.finish === 'draw'))) return false;
+  return (s.one === undefined || isStr(s.one)) && (s.plannedWinner === undefined || isStr(s.plannedWinner)) && oneOf(s.finish, 'clean', 'dirty', 'dq', 'draw')
     && (s.minutes === undefined || s.minutes === null || isNum(s.minutes)) && oneOf(s.minutesBy, 'owner', 'booker') && oneOf(s.blowoffBy, 'owner', 'booker');
 }
 /**
@@ -206,7 +209,8 @@ function cardOk(c: unknown): boolean {
     && (c.segments === undefined || (isArr(c.segments) && c.segments.every((x) => isObj(x) && isStr(x.wrestlerId))))
     && c.matches.every((m) => isObj(m) && isStr(m.id) && isArr(m.wrestlers) && m.wrestlers.length === 2 && m.wrestlers.every(isStr)
       && isStr(m.plannedWinner) && isStr(m.finish) && (m.minutes === null || isNum(m.minutes)) && (m.blowoff === undefined || typeof m.blowoff === 'boolean')
-      && (m.title === undefined || m.title === true || isStr(m.title)));
+      && (m.title === undefined || m.title === true || isStr(m.title))
+      && (m.stip === undefined || isStipulation(m.stip)) && (m.falls === undefined || (isFallScore(m.falls) && m.stip === 'falls')));
 }
 /**
  * Whether an unsaved edit's contents fit its decision (Codex R15): the office's draft, the cards, or a broken finish's

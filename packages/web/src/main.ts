@@ -37,7 +37,7 @@ import { afterRun, afterRunOf, bidsAskOf, bidsDraftOf, bidsOpen, broadcastsBefor
 import { accountantRows, bidsLetters, listings, LOCAL_SLOT, slotStart, type LetterContext } from './bidspaper';
 import { asMail, directory, FINISH_TEXT, mailPaper, nameIn, newestFirst, ownsMail, townIn, weekLabel, weekReport, type MailItem, type WeekForecast, type WeekReport, type WeekTv } from './report';
 import type { HallRate, SettledTune, Weekday } from '@payoff/engine';
-import { chargeFor, signatureMoveId } from '@payoff/engine';
+import { chargeFor, signatureMoveId, DRAW_MIN_MINUTES, STIPULATION_RULES, type FallScore, type StipulationKind } from '@payoff/engine';
 import { BIDS_PLANS, bidsAdvice, bidsBroadcast, bidsFiguresOf, marketToday, recordWeek as bidsRecordWeek, type BidsAdvice, type BidsDecision, type BidsFigures, type BidsPlanAdvice, type BidsPlanId } from '@payoff/engine';
 import { SATURDAYS_PLANS, saturdaysAdvice, saturdaysFiguresOf, type SaturdaysAdvice, type SaturdaysBout, type SaturdaysFigures, type SaturdaysPlanAdvice, type SaturdaysPlanId } from '@payoff/engine';
 import { FEUD_ROUTES, pickRoute, routeBeats, routeLead, type FeudRoute, type RoutePick, type RouteWeek } from '@payoff/engine';
@@ -46,6 +46,7 @@ import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, c
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
 import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { drawMinutes, finishOptions, pickFalls, pickFinish, pickMinutes, pickStip, stipOptions } from './finishes';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -297,7 +298,8 @@ function scriptedProposal(d: CardsDecision): WeekCards | null {
       if (k < 0) continue;
       const f = forecastBout(d, base.kind, script.who, k, n, 20);
       const ends = blowoff && built(script.who[0], script.who[1]) >= C.BLOWOFF_MIN_WEEKS;
-      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes: f?.recommended ?? 12, minutesBy: 'booker', blowoff: ends, blowoffBy: 'owner', locked: true };
+      const minutes = Math.max(f?.recommended ?? 12, beat.finish === 'draw' ? DRAW_MIN_MINUTES : 0);
+      slots[k] = { wrestlers: script.who, plannedWinner: beat.winner, finish: beat.finish, minutes, minutesBy: 'booker', blowoff: ends && beat.finish !== 'draw', blowoffBy: 'owner', locked: true };
     }
     const res = completeCard(assistOf(d, which), slots, C);
     if (res.problems.length) continue;
@@ -1039,7 +1041,19 @@ const potCell = (p: Potential | null, d: Difficulty = level(), division?: Divisi
 /** Star power as the level shows it: tenths on Easy, whole points otherwise. */
 const spAmount = (x: number) => (level() === 'easy' ? x.toFixed(1) : String(Math.round(x)));
 const starText = (s: number | null) => (s === null ? 'unrated' : `${s.toFixed(2).replace(/\.?0+$/, '')}★`);
-const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'DQ', no_contest: 'no contest' };
+const FINISH_WORDS: Record<string, string> = { clean: 'clean', dirty: 'dirty', dq: 'DQ', draw: 'draw', no_contest: 'no contest' };
+/** An edited match's finish (D207): a draw runs at least DRAW_MIN_MINUTES, and a falls match's score follows the finish. */
+const editFinish = (x: MatchBooking, finish: FinishType): MatchBooking => ({
+  ...x, finish, ...(finish === 'draw' && x.minutes < DRAW_MIN_MINUTES ? { minutes: DRAW_MIN_MINUTES } : {}),
+  ...(x.stip === 'falls' ? { falls: finish === 'draw' ? '1-1' as const : x.falls === '2-0' ? '2-0' as const : '2-1' as const } : {}),
+});
+/** The owner's December headliner plan, for the warning that loser leaves town would take it away (D207). */
+const headlinerWarn = () => {
+  const p = (game?.plans ?? []).find((x) => x.headliner && !x.result && x.who.length === 2);
+  return p ? { headliner: { who: p.who, week: p.until } } : {};
+};
+/** A falls bout's score as the builder shows it with the finish (D207). */
+const FALL_WORDS: Record<FallScore, string> = { '2-1': '2–1', '2-0': '2–0 · straight falls', '1-1': '1–1 · on time' };
 const pairKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
 /** The promotion's identity (D128 H1); older saves get the standard loop's profile. */
 const profile = () => promotionProfile(game?.world.promotion);
@@ -3800,7 +3814,7 @@ function planStripStatic(sc: FeudScript, pv: BookerView, id: string): HTMLElemen
     return h('li', { class: `plan-wk${x.blowoff ? ' end' : ''}${c.isBigShowWeek ? ' big' : ''}` },
       h('div', { class: 'pw-card' },
         h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
-        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${x.beat.finish === 'dq' ? 'DQ' : x.beat.finish}`),
+        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, x.beat.finish === 'draw' ? 'A time-limit draw' : `${nameOf(x.beat.winner)} wins, ${x.beat.finish === 'dq' ? 'DQ' : x.beat.finish}`),
         q ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(q.heatIn)} paid off` : `heat ${heatWord(q.heatIn)} → ${heatWord(q.heat)}`) : null,
         !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null, pwTowns(x, `${id}-towns-${x.wk}`)));
   }));
@@ -4174,7 +4188,7 @@ function scriptView(s: FeudScript, pv: BookerView | null): HTMLElement {
     return h('li', { class: `plan-wk${x.wk === open?.wk ? ' open' : ''}${x.blowoff ? ' end' : ''}${c.isBigShowWeek ? ' big' : ''}` },
       h('button', { id: `plan-wk-${x.wk}`, 'aria-pressed': String(x.wk === open?.wk), onclick: () => { plannerWeek = x.wk; focusAfter = `plan-wk-${x.wk}`; render(); } },
         h('span', { class: 'pw-date' }, weekWords(x.wk), x.wk === now ? h('b', {}, ' · now') : null),
-        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, `${nameOf(x.beat.winner)} wins, ${finishWord(x.beat.finish)}`),
+        h('span', { class: 'pw-beat' }, x.blowoff ? h('b', {}, c.isTentpole ? 'Blowoff · Classic' : 'Blowoff · Sat') : null, x.blowoff ? ' ' : null, x.beat.finish === 'draw' ? 'A time-limit draw' : `${nameOf(x.beat.winner)} wins, ${finishWord(x.beat.finish)}`),
         p ? h('span', { class: 'pw-heat num' }, x.blowoff ? `heat ${heatWord(p.heatIn)} paid off` : `heat ${heatWord(p.heatIn)} → ${heatWord(p.heat)}`) : null,
         !blind() && x.f ? h('span', { class: 'pw-stars num' }, starRange(x.f)) : null, pwTowns(x, `plan-wk-towns-${x.wk}`)));
   }));
@@ -4235,7 +4249,8 @@ function weekDetail(s: FeudScript, x: PlannedWeek, p: HeatPathWeek | undefined, 
   const winnerSel = h('select', { id: 'beat-winner', onchange: (e: Event) => setBeat(s.id, x.wk, { ...x.beat, winner: (e.target as HTMLSelectElement).value }) },
     s.who.map((id) => h('option', { value: id, selected: id === x.beat.winner }, nameOf(id))));
   const finishSel = h('select', { id: 'beat-finish', onchange: (e: Event) => setBeat(s.id, x.wk, { ...x.beat, finish: (e.target as HTMLSelectElement).value as ScriptBeat['finish'] }) },
-    (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: f === x.beat.finish }, f === 'clean' ? 'Clean' : f === 'dirty' ? 'Dirty' : 'Disqualification')));
+    // Under the finishes rules (D207) a week may be a time-limit draw; the blowoff needs a winner.
+    (g.world.finishes && !x.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: f === x.beat.finish }, f === 'clean' ? 'Clean' : f === 'dirty' ? 'Dirty' : f === 'draw' ? 'Time-limit draw' : 'Disqualification')));
   const rows = nights.map((n, k) => {
     const town = townAtIndex(g.world, n.townIndex)!;
     const t = pf?.towns.find((y) => y.townId === town.id);
@@ -8325,7 +8340,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   /** The booker's warnings for a card as it stands, by engine index (opener first). */
   const cardWarnings = (which: 'loop' | 'big'): Map<number, BookingWarning[]> => {
     const cd = cardOf(which), n = cd.matches.length;
-    const ws = bookingWarnings(d.view, cd.kind, [...cd.matches].reverse(), C);
+    const ws = bookingWarnings(d.view, cd.kind, [...cd.matches].reverse(), C, headlinerWarn());
     const out = new Map<number, BookingWarning[]>();
     for (const w of ws) if (w.index !== null) out.set(n - 1 - w.index, [...(out.get(n - 1 - w.index) ?? []), w]);
     return out;
@@ -8541,8 +8556,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
               h('select', { id: id('winner'), 'aria-label': `${label}: winner`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, plannedWinner: (e.target as HTMLSelectElement).value })) },
                 [a, b].map((w) => h('option', { value: w, selected: m.plannedWinner === w }, nameOf(w))))),
             h('div', { class: 'c-fin' }, h('label', { class: 'cell-label', for: id('finish') }, 'Finish'),
-              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => ({ ...x, finish: (e.target as HTMLSelectElement).value as FinishType })) },
-                (['clean', 'dirty', 'dq'] as const).map((f) => h('option', { value: f, selected: m.finish === f }, FINISH_WORDS[f])))),
+              h('select', { id: id('finish'), 'aria-label': `${label}: finish`, onchange: (e: Event) => byId(which, m.id, (x) => editFinish(x, (e.target as HTMLSelectElement).value as FinishType)) },
+                // Under the finishes rules (D207) a time-limit draw too, never on a blowoff; a stipulation keeps its finishes.
+                (game!.world.finishes && !m.blowoff ? ['clean', 'dirty', 'dq', 'draw'] as const : ['clean', 'dirty', 'dq'] as const)
+                  .map((f) => h('option', { value: f, selected: m.finish === f, disabled: !!m.stip && !STIPULATION_RULES[m.stip].finishes.includes(f) }, f === 'draw' ? 'time-limit draw' : FINISH_WORDS[f])))),
             h('div', { class: 'c-min' }, h('label', { class: 'cell-label', for: id('minutes') }, 'Minutes'),
               h('input', { type: 'number', id: id('minutes'), 'aria-label': `${label}: minutes`, min: 1, max: 60, step: 1, inputmode: 'numeric',
                 value: badMinutes.get(id('minutes')) ?? m.minutes, 'aria-invalid': String(badMinutes.has(id('minutes'))), 'aria-describedby': id('minutes-error'), oninput: onMinutes(which, m.id, id('minutes')) }),
@@ -8601,6 +8618,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
   };
   /** The builder's bar (D146), set while the card on screen is being built. */
   let builderBar: Pick<BarSpec, 'status' | 'actions'> | null = null;
+  /** What a stipulation, finish or length pick changed besides itself (D207), for the bout it was made on. */
+  let pickNote: { which: string; slot: number; text: string } | null = null;
   const builderView = (which: 'loop' | 'big') => {
     const b = builds[which]!;
     const assist = assistOf(d, which);
@@ -8627,7 +8646,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const readyLine = () => otherMin + minNow() > room ? 'Locks in, but the card fits only if some promos drop. To make room, the booker will leave out promos no one has booked yet.' : tight() ? 'Locks in. The booker will have little time left for the open bouts.' : 'Ready to lock.';
     /** The slot as it stands now: a length typed since the last render lives here, not in `cur`. */
     const live = (): BoutPlan => b.slots[b.active] ?? cur;
-    const set = (patch: BoutPlan | null, rerender = true) => { b.slots[b.active] = patch; if (b.suggested?.includes(b.active)) b.suggested = b.suggested.filter((k) => k !== b.active); b.problems = []; b.fixes = []; b.choose = false; cardsAlert = ''; save(); if (rerender) render(); };
+    const set = (patch: BoutPlan | null, rerender = true, note?: string) => { pickNote = note ? { which, slot: b.active, text: note } : null; b.slots[b.active] = patch; if (b.suggested?.includes(b.active)) b.suggested = b.suggested.filter((k) => k !== b.active); b.problems = []; b.fixes = []; b.choose = false; cardsAlert = ''; save(); if (rerender) render(); };
     /** Picking a pairing fills the booker's details for it (his length, his blowoff call), which the owner then edits. */
     const pickPair = (a: string, bb: string) => {
       const with_ = [...b.slots];
@@ -8676,6 +8695,8 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       if (!s.finish) return 'Choose the finish.';
       if (s.minutes === undefined && b.typed?.slot !== b.active) return 'Choose the length.';
       if (!validMin(s.minutes)) return 'Book it in whole minutes, 1 to 60.';
+      if (s.stip && s.minutes! < STIPULATION_RULES[s.stip].minMinutes) return `${STIPULATION_RULES[s.stip].name} needs ${STIPULATION_RULES[s.stip].minMinutes} minutes.`;
+      if (s.finish === 'draw' && s.minutes! < DRAW_MIN_MINUTES) return `A time-limit draw needs ${DRAW_MIN_MINUTES} minutes.`;
       if (eligibleOf(s) && s.blowoffBy !== 'owner') return 'Choose whether the feud continues or ends tonight.';
       if (otherMin + s.minutes! > hardRoom) return `That puts ${otherMin + s.minutes!} minutes in the ring; the show has ${hardRoom}${sure ? ` after the ${sure} promo${sure === 1 ? '' : 's'} already set` : ''}. Shorten this bout or an earlier one.`;
       return null;
@@ -8688,7 +8709,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     const nextLink = (w: string | null): HTMLElement[] | null => {
       if (!w || !live().wrestlers) return null;
       const to = /^Choose the winner/.test(w) ? 'step-winner' : /^Choose the finish/.test(w) ? 'step-finish' : /^Choose whether the feud/.test(w) ? 'feud-call'
-        : /^(Choose the length|Book it in whole minutes|That puts)/.test(w) ? 'length' : null;
+        : /^(Choose the length|Book it in whole minutes|That puts)/.test(w) || / needs \d+ minutes\.$/.test(w) ? 'length' : null;
       if (!to) return null;
       return [h('span', {}, ' · '), h('button', { class: 'link', id: 'goto-next', onclick: () => { focusAfter = to === 'length' ? (document.getElementById('bout-minutes') ? 'bout-minutes' : 'step-minutes') : to; render(); } }, `Next: ${w.replace(/\.$/, '')}`)];
     };
@@ -8869,6 +8890,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
      */
     const boutSteps = (minutesBox: HTMLElement): Array<HTMLElement | null> => {
       const s = live(), pair = s.wrestlers!;
+      const rules = game!.world.finishes;
       const call = ((x) => x ?? null)(suggestBout(assist, b.slots.map((y, k) => (k === b.active ? { wrestlers: pair } : y)), b.active, C));
       const sp = new Map(d.view.roster.map((r) => [r.id, r.starPower] as const));
       const nights = weekNights(d.view.calendar).filter((n) => n.card === which).length || 1;
@@ -8896,7 +8918,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const winnerOpts = pair.map((w) => {
         const loser = pair[0] === w ? pair[1] : pair[0];
         const t = swing(w, s.finish ?? 'clean');
-        const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C).find((x) => x.index === b.active && x.kind === 'refusal-risk');
+        const risk = bookingWarnings(d.view, base.kind, b.slots.map((y, k) => (k === b.active ? { ...s, plannedWinner: w, finish: s.finish ?? 'clean' } : y ?? {})), C, headlinerWarn()).find((x) => x.index === b.active && x.kind === 'refusal-risk');
         const detail = blind() ? (risk ? `${name(loser)} may refuse to lose` : null)
           : `${t >= 0.05 ? `takes about ${spText(t)} star power from ${name(loser)} this week${s.finish ? '' : ' (clean)'}` : 'moves little star power'}${risk ? `; ${name(loser)} may refuse to lose` : ''}`;
         const mark = premMark(w, s.finish ?? 'clean');
@@ -8909,25 +8931,40 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const rec0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size))?.recommended ?? 12;
       // 2. Finish: the same labelled lines on every option, in the same places (D159): the heat it leaves, the star power
       // it moves, and the crowd's view; Hard in words. Options within 0.05 of each other's heat say so.
-      const FINS = ['clean', 'dirty', 'dq'] as const;
+      // Under the finishes rules (D207) the table gains a time-limit draw, a falls bout's rows carry its score, and a
+      // finish the stipulation turns away is closed with the reason.
+      const fopts = finishOptions(s, rules);
+      const FINS = fopts.map((o) => o.finish);
       const heats = new Map(FINS.map((f) => [f, blind() ? null : pairHeat(s.blowoff === true, f)] as const));
-      const CROWD: Record<(typeof FINS)[number], string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more' };
-      const finishOpts = FINS.map((f) => {
+      const CROWD: Record<string, string> = { clean: 'doesn\'t mind', dirty: 'minds a little', dq: 'minds more', draw: 'wants the rematch' };
+      const finishOpts = fopts.map(({ finish: f, falls, enabled, why: off }) => {
         const hf = heats.get(f) ?? null;
-        const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : 'a fifth of the swing';
+        const share = f === 'clean' ? 'the full swing' : f === 'dirty' ? 'half the swing' : f === 'draw' ? 'none: nobody wins' : 'a fifth of the swing';
         const d0 = hf && !hf.ends ? hf.after - hf.now : 0;
         const heat = !hf ? '—' : hf.ends ? 'ends the feud' : `${hf.after.toFixed(2)} (${d0 >= 0 ? '+' : '−'}${Math.abs(d0).toFixed(2)})`;
         const rows: Array<[string, string]> = blind()
-          ? [['Feud', f === 'clean' ? 'settles it' : 'leaves it unresolved'], ['Crowd', CROWD[f]]]
-          : [['Heat', heat], ['Star Power', s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]]];
+          ? [['Feud', f === 'clean' ? 'settles it' : f === 'draw' ? 'keeps them even' : 'leaves it unresolved'], ['Crowd', CROWD[f]!]]
+          : [['Heat', heat], ['Star Power', f === 'draw' ? '0' : s.plannedWinner ? spText(swing(s.plannedWinner, f)) : share], ['Crowd', CROWD[f]!]];
         const detail = rows.map(([k, v]) => `${k} ${v}`).join(' · ');
+        const label = f === 'draw' ? 'Time-limit draw' : FINISH_WORDS[f]!;
         // A row of the comparison table (the desk review): the finish, then one cell per column; each cell keeps its
         // label for a screen reader, and the table's head shows it once.
-        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), title: `${FINISH_WORDS[f]}: ${detail}`,
-          onclick: () => { focusAfter = Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`; set({ ...live(), finish: f }); } },
-          h('span', { class: 'so-top ft-name' }, h('b', {}, FINISH_WORDS[f]!), call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f)),
+        return h('button', { class: `step-opt ft-row${s.finish === f ? ' on' : ''}`, id: `finish-${f}`, 'aria-pressed': String(s.finish === f), disabled: !enabled, title: `${label}: ${off ?? detail}`,
+          onclick: () => {
+            const next = pickFinish(live(), f);
+            focusAfter = f === 'draw' ? `minutes-${next.minutes}` : Number.isInteger(s.minutes) ? `finish-${f}` : `minutes-${call?.minutes ?? rec0}`;
+            set(next);
+          } },
+          h('span', { class: 'so-top ft-name' }, h('b', {}, label), falls ? h('span', { class: 'note ft-falls num' }, ` ${FALL_WORDS[falls]}`) : null,
+            call?.finish === f ? h('span', { class: 'badge booker-call' }, 'booker\'s call') : null, premMark(s.plannedWinner, f === 'draw' ? undefined : f),
+            off ? h('span', { class: 'note ft-off' }, off) : null),
           rows.map(([k, v]) => h('span', { class: 'ft-cell' }, h('span', { class: 'so-k sr' }, `${k} `), h('span', { class: 'so-v num' }, v))));
       });
+      // A falls bout won: 2–1, or 2–0 in straight falls (a sweep moves more Star Power and rates a little lower).
+      const fallsPick = rules && s.stip === 'falls' && s.finish && s.finish !== 'draw'
+        ? h('div', { class: 'row falls-score', id: 'falls-score', role: 'group', 'aria-label': 'The falls' }, h('span', { class: 'note' }, 'The falls: '),
+          (['2-1', '2-0'] as const).map((x) => h('button', { class: `chip${(s.falls ?? '2-1') === x ? ' on' : ''}`, id: `falls-${x}`, 'aria-pressed': String((s.falls ?? '2-1') === x), onclick: () => { focusAfter = `falls-${x}`; set(pickFalls(live(), x)); } }, FALL_WORDS[x])))
+        : null;
       // One line under the table when finishes leave about the same heat (within 0.05), instead of a note on each.
       const level0 = FINS.map((f) => heats.get(f)).filter((x): x is HeatForecast => !!x && !x.ends);
       const sameHeat = level0.length === FINS.length && Math.max(...level0.map((x) => x.after)) - Math.min(...level0.map((x) => x.after)) < 0.05;
@@ -8936,31 +8973,55 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const finishTable = h('div', { class: 'finish-table', role: 'group', 'aria-label': 'Finishes compared', style: `--ft-cols: ${blind() ? 2 : 3}` },
         h('div', { class: 'ft-head', 'aria-hidden': 'true' }, h('span', {}, 'Finish'), (blind() ? ['Feud', 'Crowd'] : ['Heat', 'Star Power', 'Crowd']).map((k) => h('span', {}, k))),
         finishOpts,
-        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null);
+        tieNote ? h('p', { class: 'note ft-tie', id: 'finish-tie' }, tieNote) : null, fallsPick);
       const finWhy = `He'd go ${FINISH_WORDS[recIdea.finish] === 'DQ' ? 'with a DQ' : FINISH_WORDS[recIdea.finish]}: ${jobTitle(recIdea.job, name(recIdea.winner)).toLowerCase()}.`;
       // 3. Minutes: lengths around the booker's, each with its projected rating.
       const f0 = forecastBout(d, base.kind, pair, b.active, size, 20, builtShares(base, b.active, size));
       const rec = f0?.recommended ?? 12, stamina = Math.floor(f0?.stamina ?? rec);
       // His own call has a tile of its own when it isn't one of the steps around the ideal (the desk review).
-      const lengths = [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
+      // A draw runs to a time limit (D207): only the card's limits are offered.
+      const lengths = s.finish === 'draw' ? drawMinutes(base.kind)
+        : [...new Set([rec - 6, rec - 3, rec, rec + 3, stamina + 3, ...(call?.minutes ? [call.minutes] : [])].map((x) => Math.max(MATCH_MINUTES_MIN, Math.min(MATCH_MINUTES_MAX, x))))].sort((x, y) => x - y);
       const minOpts = lengths.map((m) => {
         const f = forecastBout(d, base.kind, pair, b.active, size, m, builtShares(base, b.active, size));
         const mark = m === rec ? 'ideal' : f?.length === 'long' ? 'tired' : f?.length === 'short' ? 'rushed' : null;
         const detail = [blind() || !f ? null : starRange(f), mark].filter(Boolean).join(' · ') || null;
-        return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; set({ ...live(), minutes: m, minutesBy: 'owner' }); });
+        return opt(`minutes-${m}`, s.minutes === m, call?.minutes === m, `${m} min`, detail, () => { delete b.typed; const r = pickMinutes(live(), m); set(r.slot, true, r.note); });
       });
-      const minWhy = `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+      const minWhy = s.finish === 'draw' ? `A draw goes to the time limit: ${drawMinutes(base.kind).join(', ')} minutes on this card.` : `This pair's ideal length is about ${rec} minutes; they tire after about ${stamina}.`;
+      // The Stipulation step (D207), after the winner: folded, showing the booker's pick, opened by the owner's own.
+      const sopts = stipOptions(base.kind, s, rules);
+      const stipName = (k: StipulationKind | null | undefined) => (k ? STIPULATION_RULES[k].name : 'None');
+      const fresh = (k: StipulationKind) => d.view.stipFresh?.[k] ?? 1;
+      const stipDetail = (k: StipulationKind | null): string | null => {
+        if (k === null) return blind() ? null : 'a straight match';
+        const r = STIPULATION_RULES[k];
+        if (blind()) return k === 'falls' ? 'a longer, paced match' : k === 'llt' ? 'the loser is gone for months' : 'a wilder fight; more risk of injury';
+        const f = k === 'falls' && rules ? 1 : fresh(k), pct = (x: number) => `${Math.round(100 * x)}%`;
+        const pays = [r.stars > 1 ? `stars +${pct((r.stars - 1) * f)}` : null, r.appeal > 0 ? `house +${pct(r.appeal * (k === 'falls' && base.kind === 'loop' ? 0 : fresh(k)))}` : null].filter(Boolean).join(', ');
+        const costs = [r.injury > 1 ? 'more injuries' : null, k === 'llt' ? 'the loser leaves for 12 weeks' : r.reset > 1 ? 'spends more of the feud' : null, r.minMinutes > 1 ? `${r.minMinutes} min or more` : null, fresh(k) < 1 && !(k === 'falls' && base.kind === 'loop') ? 'ran recently' : null].filter(Boolean).join(', ');
+        return [pays, costs].filter(Boolean).join('; ');
+      };
+      const stipOpts = sopts.map(({ kind: k, enabled, why: off }) =>
+        opt(`stip-${k ?? 'none'}`, (s.stip ?? null) === k && s.stip !== undefined, (call?.stip ?? null) === k, stipName(k), off ?? stipDetail(k),
+          () => { const r = pickStip(live(), k); focusAfter = `stip-${k ?? 'none'}`; set(r.slot, true, r.note); }, enabled));
+      const note = pickNote && pickNote.which === which && pickNote.slot === b.active ? pickNote.text : null;
+      const stipStep = sopts.length ? h('details', { class: 'bout-step stip-step', id: 'step-stip', open: s.stip !== undefined || !!note },
+        h('summary', {}, h('span', { class: 'step-n' }, '2'), 'Stipulation ', h('span', { class: 'note' }, s.stip !== undefined ? `· ${stipName(s.stip)}` : `· the booker's call: ${stipName(call?.stip)}`)),
+        h('div', { class: 'step-options', style: `--cols: ${stipOpts.length}` }, stipOpts)) : null;
       return [
         // Direct controls (D146): all three always open, any order; the chosen option stays pressed in place.
         prem && !blind() ? h('p', { class: 'note premise-bout', id: 'premise-bout' }, h('b', {}, `Sold as ${PREMISE_TITLE[prem.premise.kind]}. `), premLine!.replace(/^Sold as [^:]+: /, '').replace(/^./, (c) => c.toUpperCase())) : null,
         guideCoach('bout'),
         step(1, 'step-winner', 'Winner', true, '', winnerOpts, winWhy),
-        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, '2'), 'Finish'),
+        stipStep,
+        note ? h('p', { class: 'note pick-note', id: 'pick-note', role: 'status' }, note) : null,
+        h('fieldset', { class: 'bout-step', id: 'step-finish' }, h('legend', {}, h('span', { class: 'step-n' }, stipStep ? '3' : '2'), 'Finish'),
           // The guide's finish lesson sits beside the comparison it's about (D180).
           guideStep() === 'details' && game?.guide ? h('p', { class: 'coach-note', id: 'guide-finish' }, h('b', {}, 'Finish: '), 'a dirty finish or a DQ protects the loser. Keep the booker\'s time, then press Lock & next in the bar below.') : null,
           finishTable, blind() ? h('p', { class: 'note booker-why' }, finWhy) : null,
           ((f) => (f ? h('p', { class: 'note', id: 'fit-finish' }, `${fitWords(f, name)}, whichever finish you choose, if they both work it together.`) : null))(pairFit(d.view, pair))),
-        step(3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
+        step(stipStep ? 4 : 3, 'step-minutes', 'Time', true, '', [...minOpts, h('label', { class: 'step-other' }, h('span', { class: 'note' }, 'Other'), minutesBox)], minWhy),
         which === 'loop' ? tvConsider(pair, s.finish, call?.finish ?? recIdea.finish, d.view.calendar.week) : null,
       ];
     };
@@ -9011,7 +9072,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
       const { f, minutes } = x;
       const hf = pairHeat(s.blowoff === true);
       const advice = lengthAdvice(f, minutes);
-      const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
+      const ws = bookingWarnings(d.view, base.kind, b.slots.map((x) => x ?? {}), C, headlinerWarn()).filter((w) => w.index === b.active || (w.kind === 'main-short' && b.active === 0));
       // The towns' memory (D182 release 2): a featured bout that shows its towns the beat they saw last time.
       const towns = ((): HTMLElement | null => {
         const g = game!;
@@ -9244,10 +9305,10 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
           program?.canBlowoff ? ((adv) => h('fieldset', { class: 'feud-call', id: 'feud-call' }, h('legend', {}, 'This feud'),
             flag(BLOWOFF_KEY) ? null : h('p', { class: 'note glossary', id: 'blowoff-explain' }, h('b', {}, 'Blowoff: '), 'the match that ends a feud. The heat the two have built pays off in the crowd and the rating, and the feud is over. Continue it, and the heat keeps building toward a bigger night. ',
               h('button', { class: 'link', id: 'blowoff-got-it', onclick: () => { setFlag(BLOWOFF_KEY); render(); } }, 'Got it')),
-            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-continue', checked: cur.blowoffBy === 'owner' && cur.blowoff !== true, onchange: () => set({ ...live(), blowoff: false, blowoffBy: 'owner' }) }), ' Continue the feud',
+            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-continue', checked: cur.blowoffBy === 'owner' && cur.blowoff !== true, onchange: () => { const x = live(), llt = x.stip === 'llt'; set({ ...(llt ? pickStip(x, null).slot : x), blowoff: false, blowoffBy: 'owner' }, true, llt ? 'Loser leaves town is a feud\'s blowoff, so it\'s off.' : undefined); } }), ' Continue the feud',
               adv && !adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-continue' }, feudCost()?.cont ?? '')),
-            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => set({ ...live(), blowoff: true, blowoffBy: 'owner' }) }), ' End it tonight',
+            h('label', {}, h('input', { type: 'radio', name: 'feud-call', id: 'feud-end', checked: cur.blowoffBy === 'owner' && cur.blowoff === true, onchange: () => { const x = live(), drawn = x.finish === 'draw'; set({ ...(drawn ? pickFinish(x, 'clean') : x), blowoff: true, blowoffBy: 'owner' }, true, drawn ? 'A blowoff needs a winner: the draw is now a clean finish.' : undefined); } }), ' End it tonight',
               adv && adv.end ? h('span', { class: 'badge' }, `Booker's advice: ${adv.why}`) : null,
               h('span', { class: 'note call-cost', id: 'feud-cost-end' }, feudCost()?.end ?? ''))))(callAdvice()) : null,
           h('div', { class: 'forecast', id: 'bout-forecast', 'aria-live': 'polite' }, forecastNodes())) : null,
