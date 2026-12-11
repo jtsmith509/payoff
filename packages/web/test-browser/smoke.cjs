@@ -338,7 +338,7 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     const locked = await page.textContent('.locked-tab');
     await page.keyboard.press('Escape');
     const summary = await page.textContent('#talent-summary');
-    const signed = week.match(/sign (.+?) ·/)?.[1] ?? '?';
+    const signed = week.match(/sign (.+?)(?: ·|\.$)/)?.[1] ?? '?';
     const counts0 = /^No roster changes · (\d+ on the roster, \d+ free agents?)$/.exec(none0)?.[1];
     check(!!counts0 && firstAgent.startsWith('sign-') && summary.startsWith(`Signing ${signed}`) && !/Releasing/.test(summary) && summary.endsWith(` · ${counts0}`) && /scouts/.test(locked) && !(await page.$('#hire-list')),
       `signing on the Talent screen shows in the Office's summary; other promotions are locked (${none0.trim()} | ${summary.trim()})`);
@@ -3272,9 +3272,10 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-roster');
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const free = await page.textContent('#free-agents');
+    const allow = await page.textContent('#allowance-left');
     const signs = await page.$$eval('#free-agents button[id^="sign-"]', (bs) => [bs.length, bs.filter((b) => b.disabled).length]);
     await toWeek(page);
-    check(/\$0 of the hiring allowance left, for signings through week 8/.test(free) && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
+    check(allow === 'Hiring allowance: $0 left, for signings through week 8' && /Charge/.test(free) && /\$5,000/.test(free) && signs[0] > 0 && signs[0] === signs[1] && errors.length === 0,
       `through week 8 the free agents show their charge against the allowance, and Sign is off when it can't pay (${signs[1]} of ${signs[0]} off)`);
     await page.click('#play-ahead summary');
     await page.selectOption('#play-target', await page.$$eval('#play-target option', (os) => os.find((o) => o.textContent.startsWith('Week 6 ')).value));
@@ -9357,6 +9358,14 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     await page.click('#tab-roster');
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const open = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
+    // the rules are in the help card, apart from the game (D208): it opens, Escape closes it and only it
+    await page.click('#talent-help-open');
+    const help = await page.evaluate(() => {
+      const c = document.getElementById('talent-help');
+      return { open: c.matches(':popover-open'), text: c.textContent.replace(/\s+/g, ' '), kicker: c.querySelector('.help-kicker')?.textContent.replace(/^\?/, ''), border: window.getComputedStyle(c).borderTopColor, bad: document.querySelectorAll('#free-agents .bad').length };
+    });
+    await page.keyboard.press('Escape');
+    const helpAfter = await page.evaluate(() => ({ closed: !document.querySelector('#talent-help:popover-open'), stillHere: !!document.getElementById('free-agents') }));
     const why = await page.evaluate(() => {
       const b = document.querySelector('#free-agents button[id^="sign-"][disabled]');
       const n = b && document.getElementById(b.getAttribute('aria-describedby') ?? '');
@@ -9406,20 +9415,21 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
     if (await page.$('#talent-tab-free')) await page.click('#talent-tab-free');
     const closed = (await page.textContent('#view-roster')).replace(/\s+/g, ' ');
     const room = await page.$eval('#room-to-hire', (e) => e.textContent).catch(() => null);
-    const rule = !!(await page.$('#free-rule'));
+    const rule = !!(await page.$('#allowance-left'));
     await toWeek(page);
     const memo = `has retired, so the \\${money(pick.charge)} we put against the signing money for [a-z]+ comes back to us`;
     check(/A release gives nothing back, but a wrestler who retires or leaves without your say in those weeks returns the charge\./.test(lead)
-      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(open)
-      && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(open)
-      && why === 'more than is left'
-      && /Free agents · \$0 of the hiring allowance left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
+      && /Hiring allowance: \$0 left, for signings through week 8/.test(open)
+      && help.open && help.kicker === 'Help' && help.border !== 'rgb(0, 0, 0)' && help.bad === 0 && helpAfter.closed && helpAfter.stillHere
+      && /A release gives nothing back\. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open\./.test(help.text)
+      && why === 'Hiring allowance: $0 left, for signings through week 8'
+      && /Hiring allowance: \$0 left, for signings through week 8/.test(offStep) && /A release gives nothing back\./.test(offStep) && !/room to hire/.test(offStep)
       && pick.charge > 0 && line.includes(`the ${money(pick.charge)} charge is back in the hiring allowance, ${money(pick.left + pick.charge)} left through week 8.`)
       && new RegExp(memo).test(inbox)
-      && after.includes(`Free agents · ${money(pick.left + pick.charge)} of the hiring allowance left`)
-      && !rule && /^Payroll \$[\d,]+ a week against a gate of \$[\d,]+ a week \(the last 4 weeks\): (\$[\d,]+ a week of room to hire|payroll is \$[\d,]+ a week over the gate), before rent and costs\.$/.test(room ?? '')
-      && !/hiring allowance left/.test(closed) && at >= 9 && errors.length === 0,
-      `the hiring allowance: said plainly while open, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, off: offStep.match(/Free agents · [^·]*?left|Payroll[^.]*\./)?.[0], pick, line, after: after.match(/Free agents · [^·]*?left/)?.[0], room, at, errors })})`);
+      && after.includes(`Hiring allowance: ${money(pick.left + pick.charge)} left`)
+      && !rule && /^Room to hire: (\$[\d,]+ a week|none, \$[\d,]+ a week short) · gate \$[\d,]+, payroll \$[\d,]+ \(the last 4 weeks\)$/.test(room ?? '')
+      && !/Hiring allowance:/.test(closed) && at >= 9 && errors.length === 0,
+      `the hiring allowance: said once above the table while open, its rule in the help card, a retirement's charge returned and said in the results and a memo, room to hire after week 8 (${JSON.stringify({ why, help: { ...help, text: help.text.slice(0, 60) }, helpAfter, off: offStep.match(/Hiring allowance: [^,]*left|Room to hire[^(]*/)?.[0], pick, line, after: after.match(/Hiring allowance: [^,]*left/)?.[0], room, at, errors })})`);
     await ctx.close();
   }
 

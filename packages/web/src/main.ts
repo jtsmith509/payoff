@@ -45,7 +45,8 @@ import { civilYear, dateFull, dateLong, dateShort, dayName, fromIsoDay, isoDay, 
 import { FEATURE_ORDER, FEATURE_WORDS, ROSTER_ORDER, ROSTER_WORDS, crowdField, crowdHeard, crowdLine, crowdSay, posterSlogan, styleDrawText, styleLabel, styleSentence, type StyleWords } from './styles';
 import { cardFrontSvg, championCard, guestCard, nextCard, openingSeries, seriesInk, sponsorLine, CARD_CREAM, type CardNight, type CardSubject, type PictureCard } from './cards';
 import { admission, billChanges, billFromReport, billOf, type BillBout, type BillChange, type BillSource, type ShowBill, venueOf } from './bill';
-import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from './allowance-copy';
+import { talentHelp, type HelpSection } from './help-copy';
 import { checkBuild, checkSave, hallRateOf, settledTuneOf, rulesProblem, validTurn, COMPATIBLE_ENGINES, draftValueOk, draftedOf, droppedNotice, saveInfo, saveText, type Draft, type PlanId, type Difficulty, type GuideStep, type Dropped, type Save, type SaveInfo, type WeekLog } from './save';
 import { EMERGENCY_WEEKS, emergency, recurring, under, weeklyCost } from './ahead';
 import { choiceTitle, reachText as audienceReach, type Finish } from './broadcast-copy';
@@ -1057,6 +1058,18 @@ const bookerName = () => game!.world.characters[game!.world.promotion?.staff.boo
 function raw(markup: string, cls: string): HTMLElement { const s = document.createElement('span'); s.className = cls; s.innerHTML = markup; return s; }
 /** An icon beside its words; decorative. */
 const ic = (name: string, size = 15) => raw(iconSvg(name, size), 'icw');
+/**
+ * The help layer (D208): a marked "?" button that opens a card saying how a screen works. It is drawn as help (its own
+ * colour, a Help kicker, a dashed button) so it never reads as part of the game, and the screen keeps to the game's facts.
+ */
+function helpCard(id: string, label: string, sections: readonly HelpSection[]): HTMLElement {
+  const mark = () => h('span', { class: 'help-mark', 'aria-hidden': 'true' }, '?');
+  const card = h('div', { class: 'help-card', id, popover: 'auto', role: 'dialog', 'aria-labelledby': `${id}-title` },
+    h('div', { class: 'help-head' }, h('span', { class: 'help-kicker' }, mark(), 'Help'), h('button', { class: 'help-close', id: `${id}-close`, popovertarget: id, popovertargetaction: 'hide', 'aria-label': 'Close help' }, ic('close', 14))),
+    h('h3', { id: `${id}-title` }, label),
+    ...sections.map((x) => h('section', {}, h('h4', {}, x.title), h('p', {}, x.text))));
+  return h('span', { class: 'help' }, h('button', { class: 'help-btn', id: `${id}-open`, popovertarget: id, 'aria-haspopup': 'dialog' }, mark(), label), card);
+}
 /** What a wrestler's portrait is drawn from: his side, whether his billed name is a masked identity, his age on file. */
 function portraitOpts(id: string): PortraitOptions {
   const w = game?.world.wrestlers[id];
@@ -5056,7 +5069,7 @@ function talentTurn(id: string): void {
 }
 const otherSide = (a: string | undefined) => (a === 'face' ? 'heel' : 'face');
 /** What the Office's draft does this week, in words: signing, release and turns. */
-const talentMoves = (o: OwnerDraft) => [`sign ${o.hire ? nameOf(o.hire) : 'nobody'}`, `release ${o.release ? nameOf(o.release) : 'nobody'}`, ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
+const talentMoves = (o: OwnerDraft) => [...(o.hire ? [`sign ${nameOf(o.hire)}`] : []), ...(o.release ? [`release ${nameOf(o.release)}`] : []), ...(o.turns?.length ? [`turn ${o.turns.map((id) => nameOf(id)).join(', ')}`] : []), ...(o.raises?.length ? [`raise ${o.raises.map((id) => nameOf(id)).join(', ')}`] : []), ...(Object.keys(o.moves ?? {}).length ? [`switch ${Object.entries(o.moves!).map(([id, mv]) => `${nameOf(id)} to the ${moveName(mv)}`).join(', ')}`] : [])].join(' · ');
 /** Raise him to his worth this week, or take it back, in the Office's draft (D163). */
 function talentRaise(id: string): void {
   const d = officeStep();
@@ -5095,20 +5108,22 @@ function talentScreen(): HTMLElement {
     { key: 'ring', label: [ic('ring', 14), h('span', { class: 'th-word' }, 'Ring')], name: 'Ring', title: 'Ring work (the office\'s estimate)', cls: 'r', sort: g<T>('physicality'), cell: (x) => grade(x.r.est.physicality) },
     { key: 'talk', label: [ic('mic', 14), h('span', { class: 'th-word' }, 'Talk')], name: 'Talk', title: 'Talk', cls: 'r', sort: g<T>('storytelling'), cell: (x) => grade(x.r.est.storytelling) },
     { key: 'look', label: [ic('eye', 14), h('span', { class: 'th-word' }, 'Look')], name: 'Look', title: 'Look', cls: 'r', sort: g<T>('persona'), cell: (x) => grade(x.r.est.persona) },
-    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note' }, 'Not yet scouted'); } },
+    { key: 'pot', label: 'Potential', title: 'Potential: how good a wrestler can become, as your booker reads it, then progress: how close the wrestler is now (100: at the peak)', cls: 'r', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'grade') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'grade'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? h('b', { title: `${Cap(p.pace)}.` }, potentialText(p, level()).grade) : h('span', { class: 'note', title: 'Not yet scouted' }, '?'); } },
     { key: 'prog', label: 'Progress', title: 'Progress toward the wrestler\'s potential', cls: 'r wide-only', sort: (x, y) => potentialSortKey(potentialFor(x.r.id, game?.world, x.r) ?? NO_POT, level(), 'progress') - potentialSortKey(potentialFor(y.r.id, game?.world, y.r) ?? NO_POT, level(), 'progress'), cell: (x) => { const p = potentialFor(x.r.id, game?.world, x.r); return p ? potentialText(p, level(), divOfId(x.r.id)).progress : '—'; } },
     { key: 'star', label: [ic('spark', 14), h('span', { class: 'th-word' }, 'Star Power')], name: 'Star Power', title: 'Star Power', cls: 'r num', sort: (x, y) => x.r.starPower - y.r.starPower, cell: (x) => String(Math.round(x.r.starPower)) },
-    { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? h('span', { class: x.r.record === 'trouble' ? 'bad' : '' }, RECORD_SHORT[x.r.record] ?? x.r.record) : '—') },
+    { key: 'record', label: 'Record', sort: (x, y) => ['trouble', 'doubts', 'reliable'].indexOf(x.r.record ?? 'doubts') - ['trouble', 'doubts', 'reliable'].indexOf(y.r.record ?? 'doubts'), cell: (x) => (x.r.record ? RECORD_SHORT[x.r.record] ?? x.r.record : '—') },
   ];
   // While the sandbox's opening allowance lasts (D135), a signing draws its charge from it and can't overdraw it.
   // Open or closed by the world, not by the step: off the Office step the tab still says what's left (the review of 70).
   const wal = game?.world.promotion?.allowance;
   const al = shownAllowance(d?.view.allowance, wal, pool.map((r) => r.id), (id) => (wal && game?.world.wrestlers[id] ? chargeFor(game.world.wrestlers[id]!, wal) : 0));
   const cantAfford = (id: string) => !!al && (al.charges[id] ?? Infinity) > al.left;
+  const allowanceUntil = al ? `week ${wkNo(game!.world.promotion?.allowance?.until ?? DRAFT.EARLY_WEEKS)}` : null;
+  const room = al ? null : roomToHire((d?.view ?? lastOwnerView)?.history ?? []);
   const action = (kind: 'hire' | 'release', id: string) => {
     const on = o?.[kind] === id, turning = kind === 'release' && o?.turns?.includes(id) === true;
-    // The reason is said beside the button, not only in a tooltip a phone can't reach (Parking lot 70).
-    if (kind === 'hire' && !on && cantAfford(id)) return h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, h('button', { class: 'chip', id: `sign-${id}`, disabled: true, 'aria-describedby': `sign-why-${id}` }, 'Sign'), h('span', { class: 'note bad', id: `sign-why-${id}` }, 'more than is left'));
+    // Off when the charge is over what's left: the allowance line above the table says it once, beside the Charge column (D208).
+    if (kind === 'hire' && !on && cantAfford(id)) return h('button', { class: 'chip', id: `sign-${id}`, disabled: true, 'aria-describedby': 'allowance-left', title: `${dollars(al!.charges[id] ?? 0)} is more than the ${dollars(al!.left)} left` }, 'Sign');
     return h('button', { class: on ? 'chip on' : 'chip', id: `${kind === 'hire' ? 'sign' : 'release'}-${id}`, 'aria-pressed': String(on), disabled: turning && !on, title: turning ? `${pro(id).He}'s being turned this week: take the turn back to release ${pro(id).him} instead.` : undefined, onclick: () => talentPick(kind, on ? null : id) },
       on ? (kind === 'hire' ? 'Signing ✓' : 'Releasing ✓') : (kind === 'hire' ? 'Sign' : 'Release'));
   };
@@ -5129,7 +5144,7 @@ function talentScreen(): HTMLElement {
       { key: 'face', label: 'Face', title: 'Work as a face, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.face) : -99) - (y.r.sides ? gv(y.r.sides.face) : -99), cell: (x) => sideGrade(x.r, 'face') },
       { key: 'heel', label: 'Heel', title: 'Work as a heel, by the booker\'s read', cls: 'r', sort: (x, y) => (x.r.sides ? gv(x.r.sides.heel) : -99) - (y.r.sides ? gv(y.r.sides.heel) : -99), cell: (x) => sideGrade(x.r, 'heel') },
       { key: 'feud', label: 'Feud', cell: (x) => (x.feud ? x.feud : h('span', { class: 'note' }, '—')) },
-      { key: 'slot', label: 'This week', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, 'not booked')) },
+      { key: 'slot', label: 'This week', title: 'Where the wrestler is on this week\'s cards', cell: (x) => (x.out ? h('span', { class: 'bad' }, x.r.status) : x.slot ? x.slot : h('span', { class: 'note' }, '—')) },
       ...(rows?.some((x) => x.r.deal) ? [{ key: 'deal', label: 'Deal', title: 'The weekly guarantee and points of the deal, and the week it ends', cls: 'r', sort: (x: RosterRow, y: RosterRow) => (x.r.deal?.guarantee ?? 0) - (y.r.deal?.guarantee ?? 0), cell: (x: RosterRow) => dealCell(x.r) }] : []),
       { key: 'pay', label: 'Pay/wk', cls: 'r num', title: rows?.some((x) => x.r.deal) ? 'Last week\'s guarantee and payoffs' : 'Last week\'s retainer and payoffs', sort: (x, y) => (x.pay ?? 0) - (y.pay ?? 0), cell: (x) => {
         if (x.pay === null) return '—';
@@ -5156,29 +5171,28 @@ function talentScreen(): HTMLElement {
     const free: FreeRow[] = pool.map((r) => ({ r, name: r.name ?? nameOf(r.id) }));
     body = simTable<FreeRow>('free-agents', free, [
       { key: 'name', label: 'Wrestler', sort: (x, y) => (y.name < x.name ? 1 : -1), cell: (x) => wrestlerCell(x.r, x.name) },
-      { key: 'side', label: 'Side', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, 'to be decided') },
+      { key: 'side', label: 'Side', title: 'Face or heel; a newcomer\'s side is settled at the debut', cell: (x) => x.r.alignment ?? h('span', { class: 'note' }, '—') },
       styleCol<FreeRow>(),
       ...divCols<FreeRow>(),
       { key: 'age', label: 'Age', cls: 'r num', sort: (x, y) => (x.r.age ?? 0) - (y.r.age ?? 0), cell: (x) => String(x.r.age ?? '—') },
       ...gradeCols<FreeRow>(),
       ...(free.some((x) => x.r.ask) ? [{ key: 'ask', label: 'Asks', title: `What each would sign for: a weekly guarantee and points, for ${PAYROLL[1].TERM} weeks`, cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (x.r.ask?.guarantee ?? 0) - (y.r.ask?.guarantee ?? 0), cell: (x: FreeRow) => (x.r.ask ? `${dollars(x.r.ask.guarantee)} · ${pointsText(x.r.ask.points)} pts` : '—') }] : []),
-      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => h('span', { class: cantAfford(x.r.id) ? 'bad' : '' }, dollars(al.charges[x.r.id] ?? 0)) }] : []),
+      ...(al ? [{ key: 'charge', label: 'Charge', title: 'What the signing draws from the opening allowance', cls: 'r num', sort: (x: FreeRow, y: FreeRow) => (al.charges[x.r.id] ?? 0) - (al.charges[y.r.id] ?? 0), cell: (x: FreeRow) => dollars(al.charges[x.r.id] ?? 0) }] : []),
       ...(d ? [{ key: 'act', label: '', cell: (x: FreeRow) => action('hire', x.r.id) }] : []),
-    ], { sort: 'ring', caption: al ? allowanceCaption(al.left, `week ${wkNo(game!.world.promotion?.allowance?.until ?? DRAFT.EARLY_WEEKS)}`) : 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
-    // The rule while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
-    const room = al ? null : roomToHire((d?.view ?? lastOwnerView)?.history ?? []);
-    const said = al ? h('p', { class: 'note', id: 'free-rule' }, ALLOWANCE_RULE) : room ? h('p', { class: 'note', id: 'room-to-hire' }, roomLine(room)) : null;
+    ], { sort: 'ring', caption: 'Free agents', empty: 'No free agents are waiting this week.', search: (x) => `${x.name} ${x.r.legalName ?? ''}`, ...(mixedGame() ? { filters: divFilters<FreeRow>() } : {}) });
+    // What's left while the allowance is open; after it (or in a game without one), the room to hire (Parking lot 70).
+    // Said once above the table as a figure; how it works is in the help card (D208).
+    const said = al ? h('p', { class: 'ledger-line', id: 'allowance-left' }, allowanceLine(al.left, allowanceUntil!)) : room ? h('p', { class: 'ledger-line', id: 'room-to-hire' }, roomLine(room)) : null;
     if (said) body = h('div', { class: 'stack' }, said, body);
   } else {
     body = h('div', { class: 'locked-tab' }, ic('lock', 18), h('p', {}, 'Other promotions\' rosters will show here once your scouts cover the neighbouring territories.'), h('p', { class: 'note' }, `For now ${profile().shortName} is the only promotion on ${profile().circuitName}.`));
   }
   return h('div', { class: 'stack talent' },
-    h('h2', { id: 'talent-title' }, 'Talent'),
+    h('div', { class: 'screen-head' }, h('h2', { id: 'talent-title' }, 'Talent'), helpCard('talent-help', 'How talent works', talentHelp({ allowanceUntil, room: !!room, turn: { start: C.TURN_START_SHARE, ramp: C.TURN_RAMP_WEEKS, cooldown: C.TURN_COOLDOWN_WEEKS } }))),
     h('div', { class: 'tabs talent-tabs', role: 'tablist' }, tab('roster', 'Your roster', rows?.length ?? null), tab('free', 'Free agents', pool.length), tab('other', 'Other promotions', null, true)),
-    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o)}. `, h('span', { class: 'note' }, 'One signing and one release a week; they take effect when you confirm the office. A turn counts on this week\'s cards. A wrestler can\'t be turned and released in the same week.'))
+    d && o ? h('p', { class: 'talent-week', id: 'talent-week' }, h('b', {}, 'This week: '), `${talentMoves(o) || 'no roster changes'}.`)
       : h('p', { class: 'note', id: 'talent-week' }, 'Signing and releasing happen at the Office step at the start of each week.'),
-    body,
-    talentTab !== 'other' ? h('p', { class: 'note' }, `Ring work, talk and look are your office's estimates, not the truth; Face and Heel are the booker's read of each side, with the side each works now in bold. A turned wrestler starts the new side at ${Math.round(100 * C.TURN_START_SHARE)}% of it and comes round over ${C.TURN_RAMP_WEEKS} weeks, and can't turn again for ${C.TURN_COOLDOWN_WEEKS} weeks. The record is a wrestler's reputation for doing business as booked.`) : null);
+    body);
 }
 
 /** His side, with a turn this week or one still coming round (D128 H4). */
@@ -7978,7 +7992,7 @@ function visitorSection(o: OwnerDraft, set: (patch: Partial<OwnerDraft>, rerende
       h('p', { class: 'help' }, 'You can ask once. His answer comes before the cards.')) : null,
     satPlans(o, set));
 }
-const RECORD_SHORT: Record<string, string> = { reliable: 'reliable record', doubts: 'mixed record', trouble: 'trouble record' };
+const RECORD_SHORT: Record<string, string> = { reliable: 'Reliable', doubts: 'Mixed', trouble: 'Trouble' };
 /** One line of the office's file on a wrestler: estimates, star power, record (the owner's information, never the truth). */
 
 /**
@@ -11763,10 +11777,12 @@ try {
   });
 } catch { /* no document */ }
 
-/** Escape on another view goes back to This week (D134 M1), unless a dialog is open or a field has focus. */
+/** An open help card (D208): Escape closes it and nothing else. Older browsers without popovers have none open. */
+const helpOpen = (): boolean => { try { return !!document.querySelector('.help-card:popover-open'); } catch { return false; } };
+/** Escape on another view goes back to This week (D134 M1), unless a dialog or a help card is open or a field has focus. */
 try {
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || screen !== 'play' || view === 'week' || dialogFor) return;
+    if (e.key !== 'Escape' || screen !== 'play' || view === 'week' || dialogFor || helpOpen()) return;
     const t = e.target as HTMLElement | null;
     if (t && t.closest('input, select, textarea, dialog')) return;
     openFile('week');

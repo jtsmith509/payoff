@@ -12,6 +12,7 @@
   --bg: #f3f1ec; --surface: #fcfbf8; --sunken: #ebe8e1; --ink: #1c1f26; --ink-2: #3f4450; --muted: #676c79; --line: #e0dcd3; --line-2: #c8c2b6;
   --accent: #9a4a31; --accent-ink: #fff; --accent-soft: #f0e2da; --accent-text: #8a3f28;
   --chart-money: #9a4a31; --chart-crowd: #2f6c9e; --ok: #2c6a44; --ok-bg: #e4eee6; --warn: #8a5800; --warn-bg: #f5ead3; --bad: #a2312a; --bad-bg: #f5e0dc; --focus: var(--accent); --star: #7a5a0c;
+  --help: #4b45a1; --help-bg: #efeef9; --help-ink: #fff;
   --display: "Big Shoulders Display", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Public Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -27,6 +28,7 @@
   --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
   --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
   --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
+  --help: #aaa5f2; --help-bg: #22213a; --help-ink: #15142b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
@@ -37,6 +39,7 @@
   --bg: #121419; --surface: #191c23; --sunken: #20232b; --ink: #e4e6eb; --ink-2: #c2c6cf; --muted: #9196a3; --line: #2a2e37; --line-2: #3b404c;
   --accent: #c47657; --accent-ink: #160b06; --accent-soft: #35251e; --accent-text: #dc9273;
   --chart-money: #c47657; --chart-crowd: #5b9fd6; --ok: #6bc08d; --ok-bg: #19291f; --warn: #ddb05a; --warn-bg: #2d2515; --bad: #ee8174; --bad-bg: #331f1d; --focus: var(--accent); --star: #e0ba5f;
+  --help: #aaa5f2; --help-bg: #22213a; --help-ink: #15142b;
   --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
   --side-face: #5a8fb3; --side-heel: #b3564d; --pt-bg-face: #22303b; --pt-bg-heel: #3a2623;
   --bn-bg: #161b25; --bn-light: #fff6d8; --bn-crowd: #252d3c; --bn-rope: #c9483b; --bn-post: #7e8794; --bn-apron: #7d3c28; --bn-vs: #f3efe6;
@@ -1378,6 +1381,21 @@ details.night > .scroll { padding: 0 0 8px 14px; }
 .headline-stats b { font-size: 18px; font-weight: 700; }
 .headline-stats .num.good { color: var(--ok); } .headline-stats .num.bad { color: var(--bad); }
 
+/* ---- the help layer (D208): how the game works, drawn apart from the game ----
+   Its own colour (indigo, used for nothing else), a dashed button with a ? mark, a card with a Help kicker. */
+.screen-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+.help-btn { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 3px; border: 1px dashed var(--help); border-radius: 999px; background: transparent; color: var(--help); font: 600 12.5px/1.4 var(--body); cursor: help; }
+.help-btn:hover { background: var(--help-bg); }
+.help-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--help); color: var(--help-ink); font: 700 12px/1 var(--body); }
+.help-card { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; margin: auto; padding: 12px 16px 16px; border: 1px solid var(--help); border-top-width: 4px; border-radius: 6px; background: var(--help-bg); color: var(--ink); box-shadow: 0 16px 40px rgba(0, 0, 0, .25); }
+.help-card::backdrop { background: rgba(10, 12, 18, .2); }
+.help-head { display: flex; align-items: center; justify-content: space-between; }
+.help-kicker { display: inline-flex; align-items: center; gap: 6px; color: var(--help); font: 700 11.5px/1 var(--body); letter-spacing: .08em; text-transform: uppercase; }
+.help-close { display: inline-grid; place-items: center; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--help); }
+.help-card h3 { margin: 10px 0 2px; font: 700 16px/1.3 var(--body); }
+.help-card h4 { margin: 10px 0 2px; font: 600 13.5px/1.3 var(--body); color: var(--ink); }
+.help-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.ledger-line { margin: 0; font-variant-numeric: tabular-nums; }
 /* ---- dialogs ---- */
 .file-dialog { border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); color: var(--ink); padding: 18px 20px; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; display: grid; gap: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); }
 .file-dialog::backdrop { background: rgba(10, 12, 18, .5); }

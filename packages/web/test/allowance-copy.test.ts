@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { WeekRecord } from '@payoff/engine';
-import { ALLOWANCE_RULE, allowanceCaption, refundLine, roomLine, roomToHire, shownAllowance } from '../src/allowance-copy';
+import { ALLOWANCE_RULE, allowanceLine, refundLine, roomLine, roomToHire, shownAllowance } from '../src/allowance-copy';
 
 const week = (wk: number, gates: number[], pay: Record<string, number>): WeekRecord => ({ week: wk, shows: gates.map((gate) => ({ gate })), outflow: 0, net: 0, pay } as unknown as WeekRecord);
 
@@ -17,16 +17,16 @@ describe('room to hire', () => {
     expect(roomToHire([week(9, [700_00], { A: 200_00 })])).toEqual({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1 });
     expect(roomToHire([])).toBeNull();
   });
-  it('says it in one line, and says plainly when payroll is over the gate', () => {
-    expect(roomLine({ gate: 1_050_00, payroll: 525_00, room: 525_00, weeks: 4 })).toBe('Payroll $525 a week against a gate of $1,050 a week (the last 4 weeks): $525 a week of room to hire, before rent and costs.');
-    expect(roomLine({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1 })).toBe('Payroll $200 a week against a gate of $700 (last week): $500 a week of room to hire, before rent and costs.');
-    expect(roomLine({ gate: 500_00, payroll: 800_00, room: -300_00, weeks: 2 })).toBe('Payroll $800 a week against a gate of $500 a week (the last 2 weeks): payroll is $300 a week over the gate, before rent and costs.');
+  it('says it as figures, not a sentence, and says plainly when payroll is over the gate', () => {
+    expect(roomLine({ gate: 1_050_00, payroll: 525_00, room: 525_00, weeks: 4 })).toBe('Room to hire: $525 a week · gate $1,050, payroll $525 (the last 4 weeks)');
+    expect(roomLine({ gate: 700_00, payroll: 200_00, room: 500_00, weeks: 1 })).toBe('Room to hire: $500 a week · gate $700, payroll $200 (last week)');
+    expect(roomLine({ gate: 500_00, payroll: 800_00, room: -300_00, weeks: 2 })).toBe('Room to hire: none, $300 a week short · gate $500, payroll $800 (the last 2 weeks)');
   });
 });
 
 describe('the allowance said plainly', () => {
   it('names what\'s left and its last week, and the rule for departures without a tooltip', () => {
-    expect(allowanceCaption(1_250_000, 'week 8')).toBe('Free agents · $12,500 of the hiring allowance left, for signings through week 8');
+    expect(allowanceLine(1_250_000, 'week 8')).toBe('Hiring allowance: $12,500 left, for signings through week 8');
     expect(ALLOWANCE_RULE).toBe('A release gives nothing back. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open.');
   });
   it('says a refund where it happened, by how he went', () => {

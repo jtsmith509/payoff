@@ -1,6 +1,6 @@
 /**
- * The hiring allowance's words (Parking lot 70): while the opening allowance is open, what's left, its last week and the
- * rule for departures, said in the table rather than a tooltip; a refund said where it happened; and once it's closed
+ * The hiring allowance's words (Parking lot 70, D208): while the opening allowance is open, what's left and its last week,
+ * said once above the table (the rule for departures is in the help card); a refund said where it happened; and once it's closed
  * (or in a game without one), the room to hire as weekly payroll against the weekly gate. Pure, so the wording is tested.
  */
 import type { WeekRecord } from '@payoff/engine';
@@ -23,19 +23,19 @@ export function roomToHire(history: readonly WeekRecord[]): Room | null {
   return { gate, payroll, room: gate - payroll, weeks: last.length };
 }
 
-/** "Payroll $525 a week against a gate of $1,050 a week (the last 4 weeks): $525 a week of room to hire, before rent and costs." */
+/** "Room to hire: $525 a week · gate $1,050, payroll $525 (the last 4 weeks)": figures, the explanation in the help card. */
 export function roomLine(r: Room): string {
-  const when = r.weeks === 1 ? ' (last week)' : ` a week (the last ${r.weeks} weeks)`;
-  const gap = r.room >= 0 ? `${dollars(r.room)} a week of room to hire` : `payroll is ${dollars(-r.room)} a week over the gate`;
-  return `Payroll ${dollars(r.payroll)} a week against a gate of ${dollars(r.gate)}${when}: ${gap}, before rent and costs.`;
+  const when = r.weeks === 1 ? 'last week' : `the last ${r.weeks} weeks`;
+  const gap = r.room >= 0 ? `${dollars(r.room)} a week` : `none, ${dollars(-r.room)} a week short`;
+  return `Room to hire: ${gap} · gate ${dollars(r.gate)}, payroll ${dollars(r.payroll)} (${when})`;
 }
 
-/** The Free agents caption while the allowance is open. `until` is the last week's label ("week 8"). */
-export function allowanceCaption(left: number, until: string): string {
-  return `Free agents · ${dollars(left)} of the hiring allowance left, for signings through ${until}`;
+/** The line above the Free agents while the allowance is open, said once for the table. `until` is "week 8". */
+export function allowanceLine(left: number, until: string): string {
+  return `Hiring allowance: ${dollars(left)} left, for signings through ${until}`;
 }
 
-/** The rule for departures, shown beside the table while the allowance is open. */
+/** The rule for departures, in the Talent help card while the allowance is open. */
 export const ALLOWANCE_RULE = 'A release gives nothing back. A retirement, or a wrestler leaving without your say, returns the charge while the allowance is open.';
 
 const WENT: Record<string, string> = { retired: 'retired', jumped: 'jumped to another office', departed: 'left the promotion' };
