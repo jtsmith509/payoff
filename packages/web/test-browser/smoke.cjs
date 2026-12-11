@@ -278,6 +278,49 @@ async function openBig(page) {
 async function callFeud(page, end = false) {
   if (await page.$('#feud-call')) await page.click(end ? '#feud-end' : '#feud-continue');
 }
+// Falls, draws and stipulations (D207). The helpers: a new game's first big show (play ahead to it, the Office
+// confirmed); the first pairing on Saturday's main event that has a feud to call, its winner chosen; a week's cards
+// run through to the results, returning the receipt; and a length at or past a stipulation's floor.
+async function toFirstBig(page) {
+  await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+  if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+  await page.click('#play-ahead summary');
+  await page.click('#play-go');
+  await page.waitForSelector('#recap', { timeout: 120000 });
+  await page.click('#confirm-owner');
+  await page.waitForSelector('#card-tab-big', { timeout: 60000 });
+  await openBig(page);
+}
+async function feudMain(page) {
+  const ids = await page.$$eval('#matchups tbody tr button[id^="match-"]', (els) => els.map((e) => e.id));
+  for (const id of ids) {
+    if (!(await page.$('#matchups'))) { await page.click('#change-feud'); await openList(page); }
+    await page.click('#' + id);
+    await page.click('#step-winner .step-opt');
+    if (await page.$('#feud-call')) return id;
+  }
+  return null;
+}
+async function untilResults(page) {
+  let receipt = '';
+  for (let k = 0; k < 14; k++) {
+    await page.waitForSelector('#refusal-card, #broadcast-air, #run-booker, #approve-run, #run-week, #results-continue', { timeout: 120000 });
+    if (await page.$('#results-continue')) break;
+    if (await page.$('#refusal-card')) { await page.click('button[id^="refusal-"].suggested'); continue; }
+    if (await page.$('#broadcast-air')) { await page.click('#broadcast-air'); continue; }
+    if (await page.$('#run-week')) { receipt = ((await page.textContent('#receipt').catch(() => '')) ?? '').replace(/\s+/g, ' '); await page.click('#run-week'); continue; }
+    await runCards(page);
+  }
+  return receipt;
+}
+async function lengthAtLeast(page, floor) {
+  const on = await page.$eval('#step-minutes .step-opt[aria-pressed="true"]', (b) => Number(b.id.replace('minutes-', ''))).catch(() => 0);
+  if (on >= floor) return on;
+  const ms = await page.$$eval('#step-minutes .step-opt', (os) => os.map((o) => Number(o.id.replace('minutes-', ''))));
+  const m = ms.find((x) => x >= floor) ?? ms.at(-1);
+  await page.click(`#minutes-${m}`);
+  return m;
+}
 /** Play on the office's proposals until the desk shows `week` of the year; throws if it never gets there. */
 async function playTo(page, week) {
   for (let k = 0; k < 200; k++) {
@@ -9616,6 +9659,143 @@ const loopBouts = async (page) => (await lineup(page), await page.$$eval('[id^="
       && strips.includes(`=${`${office.name} ${office.office.replace(/^the /, '')}`.toUpperCase()}=`) && /1952/.test(got.wire.meta)
       && !got.jumpMemo && got.memos.some((m) => /Baron Ernst von Kranzler's deal runs out in week 45/.test(m)) && errors.length === 0,
       `the wire: a jump to a named office comes as that promoter's telegram, in capitals with STOP; the old save's memo stays a memo (${JSON.stringify({ man, billed, office, got: { ...got, memos: got.memos.map((m) => m.slice(0, 100)) }, errors })})`);
+  }
+  // 155. Stipulations and draws on a loop card (D207): a new game on Normal, the loop's main event. The Stipulation step
+  // sits folded after the winner: none and two out of three falls open, the other three closed as big shows only. At a
+  // phone's width it stays folded and nothing runs off the side. A time-limit draw offers only the loop's limits, 20 and
+  // 30 minutes, and a 30-minute draw reads as one, with no winner, in the bout's line and on the card once locked.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#confirm-owner', { timeout: 60000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#confirm-owner');
+    await buildLoop(page);
+    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#step-winner .step-opt');
+    await callFeud(page);
+    const stips = await page.$$eval('#step-stip .step-opt', (os) => os.map((o) => `${o.id}${o.disabled ? '-' : '+'}${/big shows only/.test(o.textContent) ? ' big shows only' : ''}`));
+    const folded = await page.$eval('#step-stip', (d) => !d.open);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const phone = await page.evaluate(() => ({ fits: document.documentElement.scrollWidth <= window.innerWidth, folded: !document.querySelector('#step-stip').open,
+      summary: document.querySelector('#step-stip > summary')?.textContent ?? '', inside: document.querySelector('#step-stip').getBoundingClientRect().right <= window.innerWidth }));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    const drawRow = await page.textContent('#finish-draw');
+    await page.click('#finish-draw');
+    const draw = await page.evaluate(() => ({ lengths: [...document.querySelectorAll('#step-minutes .step-opt')].map((o) => o.id).join() }));
+    await page.click('#minutes-30');
+    const summary = await page.textContent('#bout-summary').catch(() => '');
+    await page.click('#lock-bout');
+    const card = await page.evaluate(() => document.querySelector('#loop-card')?.textContent ?? '');
+    await ctx.close();
+    check(stips.join() === 'stip-none+,stip-falls+,stip-nodq- big shows only,stip-cage- big shows only,stip-llt- big shows only' && folded
+      && phone.fits && phone.folded && phone.inside && /Stipulation/.test(phone.summary)
+      && /Time-limit draw/.test(drawRow) && draw.lengths === 'minutes-20,minutes-30'
+      && /^a 30-minute draw · the feud continues/.test(summary.trim()) && !/wins/.test(summary) && /a 30-minute draw/.test(card) && errors.length === 0,
+      `a loop card's Stipulation step: falls open, the rest big shows only; folded at a phone's width; a draw at the loop's limits, booked at 30 minutes (${JSON.stringify({ stips, folded, phone, drawRow: drawRow.replace(/\s+/g, ' ').slice(0, 80), draw, summary: summary.replace(/\s+/g, ' ').slice(0, 120), errors })})`);
+  }
+  // 156. Two out of three falls on a big show (D207): a new game's first Saturday, its main event a feud the owner ends.
+  // All four stipulations are open on a blowoff; in the cage the DQ closes with its reason. Booked as falls, won clean
+  // in straight falls, the night runs and the words follow it: the builder's line, the week's receipt, the results and
+  // the Courier's clipping each say "straight falls".
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await toFirstBig(page);
+    const pair = await feudMain(page);
+    await callFeud(page, true);
+    if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+    const stips = await page.$$eval('#step-stip .step-opt', (os) => os.map((o) => `${o.id}${o.disabled ? '-' : '+'}`).join());
+    await page.click('#stip-cage');
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    const cage = await page.$eval('#finish-dq', (b) => ({ off: b.disabled, why: b.querySelector('.ft-off')?.textContent ?? '' }));
+    await page.click('#stip-falls');
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    await page.click('#finish-clean');
+    await page.click('#falls-2-0');
+    const minutes = await lengthAtLeast(page, 20);
+    const summary = ((await page.textContent('#bout-summary').catch(() => '')) ?? '').replace(/\s+/g, ' ');
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    const booked = (await saved(page)).draft?.value?.big?.matches?.at(-1) ?? null;
+    // Approve the cards (not Run week) so the week stops on its receipt.
+    await page.click('#approve-cards');
+    const receipt = await untilResults(page);
+    const results = await page.evaluate(() => document.querySelector('#results-continue')?.closest('main, .stack, section')?.textContent?.replace(/\s+/g, ' ') ?? document.body.textContent.replace(/\s+/g, ' '));
+    await page.click('#results-bill');
+    await page.waitForSelector('#file-dialog.show-file[open]');
+    const clip = await page.evaluate(() => document.querySelector('#sf-clip')?.textContent?.replace(/\s+/g, ' ') ?? '');
+    await ctx.close();
+    check(pair && stips === 'stip-none+,stip-falls+,stip-nodq+,stip-cage+,stip-llt+' && cage.off && /no disqualification in a cage/.test(cage.why) && minutes >= 20
+      && /straight falls/.test(summary) && /straight falls/.test(receipt) && /straight falls/.test(results) && /straight falls/.test(clip) && errors.length === 0,
+      `a falls main event on a big show: four stipulations on a blowoff, the cage closes the DQ, and a 2–0 reads "straight falls" from the builder to the receipt, the results and the Courier (${JSON.stringify({ pair, stips, cage, minutes, summary: summary.slice(0, 120), booked: booked && { stip: booked.stip, falls: booked.falls, finish: booked.finish }, receipt: receipt.slice(0, 300), results: results.match(/.{0,80}falls.{0,40}/)?.[0] ?? results.slice(0, 160), clip: clip.slice(0, 200), errors })})`);
+  }
+  // 157. Loser leaves town (D207): a new game's first Saturday, its main event a feud the owner ends with the loser
+  // leaving town. The results say he leaves and when he's back; the Roster shows him away until then. Set to come back
+  // at the next week's start, one week on he is back in town.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await toFirstBig(page);
+    const pair = await feudMain(page);
+    await callFeud(page, true);
+    if (!(await page.$('#step-stip[open]'))) await page.click('#step-stip > summary');
+    await page.click('#stip-llt');
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    await page.click('#finish-clean');
+    await lengthAtLeast(page, 1);
+    await page.click('#lock-bout');
+    await page.click('#complete-card');
+    await page.waitForSelector('#big-card:not(.builder)', { timeout: 60000 });
+    await untilResults(page);
+    const town = await page.evaluate(() => document.querySelector('#town-lines')?.textContent?.replace(/\s+/g, ' ') ?? '');
+    const s = await saved(page);
+    const away = Object.entries(s.world.wrestlers).filter(([, x]) => x.status === 'away').map(([id]) => id);
+    await page.click('#results-continue');
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    const roster = await viewText(page, 'roster');
+    await toWeek(page);
+    const s2 = await saved(page);
+    for (const id of away) s2.world.wrestlers[id].awayWeeksLeft = 0;
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), JSON.stringify(s2));
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#confirm-owner');
+    await untilResults(page);
+    const back = await page.evaluate(() => document.querySelector('#town-lines')?.textContent?.replace(/\s+/g, ' ') ?? '');
+    const s3 = await saved(page);
+    await ctx.close();
+    check(pair && away.length === 1 && /leaves town after the loss to .+, back week \d+\./.test(town) && /away, back week \d+/.test(roster)
+      && /is back in town\./.test(back) && s3.world.wrestlers[away[0]].status !== 'away' && errors.length === 0,
+      `loser leaves town: the loser's away line and the Roster's "away, back week N", then back in town (${JSON.stringify({ pair, away, town: town.slice(0, 200), roster: roster.match(/away[^.·]{0,30}/)?.[0] ?? null, back: back.slice(0, 200), errors })})`);
+  }
+  // 158. A save from before the rules (D207): the genuine 0.61.0 save of check 153, a Road run without the finishes
+  // rules. Its loop main event's builder has no Stipulation step and no draw among the finishes.
+  {
+    const { ctx, page, errors } = await fresh(browser);
+    await newRun(page, 1);
+    await page.waitForSelector('#desk-title', { timeout: 60000 });
+    const fixture = fs.readFileSync(path.join(__dirname, '..', 'test', 'fixtures', 'inbox-0.61.0.json'), 'utf8');
+    await page.evaluate((t) => localStorage.setItem('payoff-road-to-december', t), fixture);
+    await page.reload();
+    await continueRun(page);
+    await page.waitForSelector('#confirm-owner', { timeout: 120000 });
+    if (await page.$('#intro-close')) await page.$eval('#intro-close', (b) => b.click());
+    await page.click('#confirm-owner');
+    await page.waitForSelector('#card-tab-loop, #build-loop, #book-main', { timeout: 60000 });
+    if (await page.$('#card-tab-loop')) await page.click('#card-tab-loop');
+    await buildLoop(page);
+    await page.click('#matchups tbody tr button[id^="match-"]');
+    await page.click('#step-winner .step-opt');
+    if (await page.$('#change-finish')) await page.click('#change-finish');
+    const got = await page.evaluate(() => ({ stip: !!document.querySelector('#step-stip'), draw: !!document.querySelector('#finish-draw'), finishes: [...document.querySelectorAll('#step-finish .step-opt')].map((b) => b.id).join() }));
+    await ctx.close();
+    check(!got.stip && !got.draw && got.finishes === 'finish-clean,finish-dirty,finish-dq' && errors.length === 0,
+      `a 0.61.0 save keeps the old builder: no Stipulation step, no draw (${JSON.stringify({ got, errors })})`);
   }
   await browser.close();
   server.close();

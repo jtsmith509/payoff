@@ -5094,7 +5094,9 @@ function rosterRows(): RosterRow[] | null {
   for (const r of w.relationships) if (r.program && here.has(r.a) && here.has(r.b)) { feudOf.set(r.a, `vs ${nameOf(r.b)} (${r.program.weeks} wk)`); feudOf.set(r.b, `vs ${nameOf(r.a)} (${r.program.weeks} wk)`); }
   const slots = slotsThisWeek();
   const pay = lastOwnerView?.history.at(-1)?.pay ?? {};
-  return desk.entries.map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
+  // A wrestler away after loser leaves town (D207) stays on the roster, out until the week he's back.
+  const away = (lastOwnerView?.roster ?? []).filter((r) => r.status === 'away' && !here.has(r.id));
+  return [...desk.entries, ...away].map((r) => ({ r, name: nameOf(r.id), feud: feudOf.get(r.id) ?? null, slot: slots.get(r.id)?.join(', ') ?? null, pay: pay[r.id] ?? null, out: !desk.available.has(r.id) }));
 }
 /** The Talent screen's open tab (D128 H2). */
 let talentTab: 'roster' | 'free' | 'other' = 'roster';
@@ -5199,7 +5201,7 @@ function talentScreen(): HTMLElement {
         const wk = lastOwnerView?.history.at(-1)?.week, c = wk !== undefined ? checkFor(game?.pay, x.r.id, wk) : null;
         return c ? h('button', { class: 'link num pay-open', id: `pay-${x.r.id}`, title: 'Open last week\'s check and pay envelope', onclick: () => openPay(x.r.id, c.week, `pay-${x.r.id}`) }, dollars(x.pay)) : dollars(x.pay);
       } },
-      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, turnButton(x.r, d.view.calendar.week, o!), raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
+      ...(d ? [{ key: 'act', label: '', cls: 'pin-act', cell: (x: RosterRow) => h('span', { class: 'row', style: 'gap: 4px; flex-wrap: nowrap' }, x.r.status === 'away' ? null : turnButton(x.r, d.view.calendar.week, o!), x.r.status === 'away' ? null : raiseButton(x.r, d.view.calendar.week, o!), x.r.status === 'active' ? action('release', x.r.id) : null) }] : []),
     ], {
       sort: 'star', caption: 'Your roster', empty: 'Nobody matches.',
       search: (x) => `${x.name} ${x.r.legalName ?? ''}`,
@@ -7857,7 +7859,7 @@ function receipt(): ReceiptRow[] {
   }
   // Whose each main event is (D166 polish 2): the owner's when he booked it, the booker's when he approved it as it stood.
   const ownIds = g.mine?.week === g.world.week + 1 ? g.mine.ids : null;
-  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top${ownIds ? (ownIds.includes(cd.matches.at(-1)!.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
+  if (a.cards) rows.push({ what: a.cards.big ? 'The cards' : 'The card', key: 'cards', mine: ownIds ? ownIds.length > 0 : mine('cards', a.cards), detail: [a.cards.loop, a.cards.big].filter((cd): cd is Card => cd !== undefined).map((cd) => `${cd.kind === 'loop' ? 'loop' : cd.kind === 'tentpole' ? 'tentpole' : 'Saturday'}: ${nameOf(cd.matches.at(-1)!.wrestlers[0])} vs ${nameOf(cd.matches.at(-1)!.wrestlers[1])} on top${ownIds ? (ownIds.includes(cd.matches.at(-1)!.id) ? ' (you booked it)' : ' (the booker\'s, approved)') : ''}${((p) => (p ? `, ${p}` : ''))(plannedWords(cd.matches.at(-1)!))}, ${cardMinutes(cd, C)} min${((t) => (t ? `, the title on ${nameOf(t.wrestlers[0])} vs ${nameOf(t.wrestlers[1])}` : ''))(cd.matches.find((m) => m.title))}`).join(' · ') });
   if (a.broadcast && g.world.tv) {
     const b = a.broadcast, m = a.cards?.loop.matches.find((x) => x.id === b.matchId);
     rows.push({ what: `${g.world.tv.station.name}`, key: 'broadcast', mine: mine('broadcast', b), detail: [m ? `air ${nameOf(m.wrestlers[0])} vs ${nameOf(m.wrestlers[1])}` : 'no bout', b.interview ? `${nameOf(b.interview)} talks` : 'no interview'].join(' · ') });
@@ -9191,13 +9193,17 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
         : `${heatMove(hf) || 'Heat builds'}; by December it will be ${byDec} weeks old${byDec > C.MAX_RUN ? `, past the ${C.MAX_RUN} weeks a crowd stays hot for one feud` : ''}.`;
       return { end, cont };
     };
+    /** A draw or a stipulation says what's booked in words (D207): "a 30-minute draw", "X wins in straight falls". */
+    const saidOf = (s: BoutPlan): string | null => (s.finish === 'draw' ? (validMin(s.minutes) ? plannedWords({ plannedWinner: '', finish: 'draw', minutes: s.minutes!, stip: s.stip ?? undefined, falls: s.falls }) : null)
+      : s.finish && s.plannedWinner ? plannedWords({ plannedWinner: s.plannedWinner, finish: s.finish, minutes: s.minutes ?? 0, stip: s.stip ?? undefined, falls: s.falls }) : null);
     const summaryText = (): string => {
       const s = b.slots[b.active];
       if (!s?.wrestlers?.[0] || !s.wrestlers[1]) return '';
       const minutes = validMin(s.minutes) ? `${s.minutes} min` : 'length to choose';
       const call = eligibleOf(s) ? (s.blowoffBy === 'owner' ? (s.blowoff ? 'ends the feud' : 'the feud continues') : 'feud call to make') : programOf(s.wrestlers[0], s.wrestlers[1]) ? 'the feud continues' : null;
       // D131 J2: only what's chosen; the steps above show what isn't.
-      const parts = [s.plannedWinner ? `${name(s.plannedWinner)} wins` : null, s.finish ? FINISH_WORDS[s.finish] : null, validMin(s.minutes) ? minutes : null, call === 'feud call to make' ? null : call].filter(Boolean);
+      const said = saidOf(s);
+      const parts = [...(said ? [said] : [s.plannedWinner ? `${name(s.plannedWinner)} wins` : null, s.finish ? FINISH_WORDS[s.finish] : null]), validMin(s.minutes) && s.finish !== 'draw' ? minutes : null, call === 'feud call to make' ? null : call].filter(Boolean);
       return parts.length ? parts.join(' · ') : `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`;
     };
     const lockedCount = b.slots.filter((s) => s?.locked).length;
@@ -9260,7 +9266,7 @@ function cardsPanel(d: Extract<Decision, { kind: 'cards' }>): HTMLElement {
     } }, h('option', { value: '', selected: !chosenAt(k) }, 'Choose…'), [...roster].sort((x, y) => x.name.localeCompare(y.name)).map((r) => option(r.id, k)));
     /** A slot in the running order (D146): the pairing, then what was booked in it, on its own line. */
     const slotLine = (s: BoutPlan) => s.wrestlers
-      ? [h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'slot-detail note' }, `${s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner open'} · ${s.finish ? FINISH_WORDS[s.finish] : 'finish open'} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`, s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null)]
+      ? [h('b', { class: 'slot-pair' }, `${name(s.wrestlers[0])} vs ${name(s.wrestlers[1])}`), h('span', { class: 'slot-detail note' }, ((said) => (said ? `${said}${s.finish === 'draw' ? '' : ` · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`}` : `${s.plannedWinner ? `${name(s.plannedWinner)} wins` : 'winner open'} · ${s.finish ? FINISH_WORDS[s.finish] : 'finish open'} · ${validMin(s.minutes) ? `${s.minutes} min` : 'no length'}`))(saidOf(s)), s.blowoff ? [' ', h('span', { class: 'badge' }, ic('trophy', 12), 'Blowoff')] : null)]
       : s.one ? [h('b', { class: 'slot-pair' }, name(s.one)), h('span', { class: 'slot-detail note' }, 'opponent open')] : [h('span', { class: 'note' }, 'Open')];
     /** A running-order line is clipped to its row (D147); its full text is the tooltip. */
     const titled = (el: HTMLElement): HTMLElement => { const t = (el.textContent ?? '').replace(/\s+/g, ' ').trim(); if (t) el.title = t; return el; };
