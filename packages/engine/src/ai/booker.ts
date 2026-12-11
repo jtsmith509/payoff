@@ -9,7 +9,7 @@ import { ATTRACTION_APPEAL } from '../sim/attraction';
 import { pairKey } from '../rel/relationships';
 import { MATCH_MINUTES_MIN, legalPairCount, positionLabel, sameDivision, showMinutes } from '../sim/card';
 import { DRAW_MIN_MINUTES } from '../sim/stipulation';
-import { crowningFinish } from '../sim/title';
+import { crowningBooking } from '../sim/title';
 import { alignMult, heatMult, qbasePair } from '../match/quality';
 import type { BookerPair, BookerRosterEntry, BookerView } from './view';
 import { boutIdeas, protectedStarsOf } from './judgment';
@@ -260,7 +260,7 @@ export function greedyBooker(view: BookerView, c: Constants, rng: RngSource): We
       const { id: titleId, holder, eligible } = view.title;
       const ok = (m: MatchBooking) => !eligible || m.wrestlers.every((x) => eligible.includes(x));
       const k = holder === null ? (matches.map((m, j) => (ok(m) ? j : -1)).filter((j) => j >= 0).at(-1) ?? -1) : matches.findIndex((m) => m.wrestlers.includes(holder) && ok(m));
-      if (k >= 0) matches[k] = { ...matches[k]!, title: titleId, ...(holder === null ? { finish: crowningFinish(matches[k]!.finish) } : {}) };
+      if (k >= 0) matches[k] = holder === null ? crowningBooking({ ...matches[k]!, title: titleId }) : { ...matches[k]!, title: titleId };
     }
     const card: Card = { id, kind, matches: fitToShow(matches, segments.length, kind, c), ...(segments.length ? { segments } : {}) };
     // The booker's one line for what his philosophy decided here (D158). A feud run on keeps its promo on the loop too.

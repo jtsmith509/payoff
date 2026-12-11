@@ -727,6 +727,7 @@ ALIGN_MULT = 0.70 + 0.60 × sqrt(Heel_h/100 × Face_f/100);  same-alignment matc
 HEAT_MULT = Heat ^ HEAT_MULT_EXP
 f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_opt opener 8 → main 20 min;  t_stamina = 10 + 25 × mean(Phys)/100
 LENGTH_RULE 1 (D165, the default): f_time's first factor = (t/low)^0.5 below the pair's range, 1 within it, exp(−(t − high)/12) above;  range = ideal ± 4, ideal = 0.7 × (6 + 18 × pair_Story − 6 × max(0, pair_Persona − pair_Story)) + 0.3 × t_opt, top ≤ 10 + 25 × min(Phys)/100
+paced (D207: a falls match or a draw under the finishes rules): t_stamina × PACED_STAMINA (2), and no penalty past the range's top
 position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping: override O36]
 f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [override O37]
 f_hype = 1 + 0.06 × (h_m × N − 1) (+0.05 in a story angle), clamp [0.95, 1.25];  BUILD = f_time × f_position × f_prod × f_hype

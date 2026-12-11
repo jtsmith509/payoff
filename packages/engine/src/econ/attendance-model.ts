@@ -2,6 +2,7 @@ import type { Constants } from '@payoff/constants';
 import { pairKey } from '../rel/relationships';
 import type { AttendanceContext, AttendanceResult, FrozenWeek } from '../sim/hooks';
 import type { NightPlan } from '../sim/calendar';
+import type { CardKind } from '../model/types';
 import { ADVERTISED_MATCHES, attendanceFrom, demand, fans, matchAppeal, promoSpendDollars, showAppeal } from './draw';
 import { alignMult, fHype } from '../match/quality';
 import { promotionPlan, reputationDemand, trust } from './event';
@@ -15,6 +16,8 @@ type CardInputs = Pick<AttendanceContext, 'constants' | 'frozen' | 'card' | 'lab
   readonly townId?: string;
   /** The December tentpole tonight: the Television Bids' memory of what the air gave away applies (I278). */
   readonly tentpole?: boolean;
+  /** Tonight's card (D207): under the finishes rules falls lifts only a big show's draw. Absent: a big show. */
+  readonly cardKind?: CardKind;
 };
 
 /** Each match's appeal on tonight's card (spec §5.2), from the week's frozen heat, Star Power, alignment and hype, and any stipulation or return (D150). */
@@ -34,7 +37,7 @@ export function cardAppeals(ctx: CardInputs): number[] {
     // A stipulation (faded by how recently it ran) and a wrestler's return from being away lift the match's draw (D150).
     // Television (D166): his recognition in this town, and the pairing's recent episodes.
     // A settled rematch (D187): the crowd has seen how it ends, until something reopens it.
-    const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId, ctx.tentpole === true) : 1);
+    const lift = (1 - (rel?.settled ?? 0)) * stipAppealMult(m, frozen.stipFresh, frozen.finishes, ctx.cardKind) * (1 + RETURN_APPEAL * ((wi.returnFade ?? 0) + (wj.returnFade ?? 0))) * (frozen.tv ? tvAppealMult(frozen.tv, i, j, ctx.townId, ctx.tentpole === true) : 1);
     return lift * matchAppeal({
       label: ctx.labels[k]!,
       heat: rel?.heat ?? 1,
@@ -69,7 +72,7 @@ export function attendanceModel(ctx: AttendanceContext): AttendanceResult {
   const c = ctx.constants;
   const { frozen } = ctx;
   const appeal = showAppeal({
-    matchAppeals: cardAppeals({ ...ctx, townId: ctx.town.id, tentpole: ctx.night.cardKind === 'tentpole' }),
+    matchAppeals: cardAppeals({ ...ctx, townId: ctx.town.id, tentpole: ctx.night.cardKind === 'tentpole', cardKind: ctx.night.cardKind }),
     prestige: frozen.prestige,
     ownerPromotion: frozen.staff.owner.grades.promotion,
     promoSpend: nightPromoSpend(frozen, ctx.night, c),

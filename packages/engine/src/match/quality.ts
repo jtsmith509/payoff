@@ -1,4 +1,5 @@
 import type { Constants } from '@payoff/constants';
+import { PACED_STAMINA } from '../sim/stipulation';
 import { defineEntry } from '../registry/types';
 import { clamp } from '../core/numeric';
 import type { DialLevel } from '../model/types';
@@ -160,11 +161,13 @@ export function lengthRange(i: WorkGrades, j: WorkGrades, label: PositionLabel):
  * f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_stamina = 10 + 25 × mean(Physicality)/100.
  * With a pair's range (LENGTH_RULE 1), the first factor is (t/low)^0.5 below the range, 1 within it and
  * exp(−(t − high)/RANGE_PAST) above it.
+ * A paced match (D207: a falls match or a draw under the finishes rules) needs PACED_STAMINA × t_stamina, and minutes
+ * past the pair's range don't count against it: the falls and the rests carry the length.
  */
-export function fTime(minutes: number, label: PositionLabel, meanPhysicality: number, range?: LengthRange): number {
-  const stamina = 10 + 25 * (clamp(meanPhysicality, 0, 100) / 100);
+export function fTime(minutes: number, label: PositionLabel, meanPhysicality: number, range?: LengthRange, paced = false): number {
+  const stamina = (10 + 25 * (clamp(meanPhysicality, 0, 100) / 100)) * (paced ? PACED_STAMINA : 1);
   const length = !range ? Math.sqrt(Math.min(1, minutes / T_OPT[label]))
-    : minutes < range.low ? Math.sqrt(Math.max(0, minutes) / range.low) : minutes > range.high ? Math.exp(-(minutes - range.high) / RANGE_PAST) : 1;
+    : minutes < range.low ? Math.sqrt(Math.max(0, minutes) / range.low) : minutes > range.high && !paced ? Math.exp(-(minutes - range.high) / RANGE_PAST) : 1;
   return length * (minutes > stamina ? Math.exp(-(minutes - stamina) / 10) : 1);
 }
 
@@ -189,10 +192,12 @@ export interface BuildInput {
   readonly storyAngle: boolean;
   /** The pair's length range, when lengths are judged by it (LENGTH_RULE 1). */
   readonly range?: LengthRange;
+  /** A paced match (D207): a falls match or a draw under the finishes rules. */
+  readonly paced?: boolean;
 }
 
 export function build(i: BuildInput): number {
-  return fTime(i.minutes, i.label, i.meanPhysicality, i.range) * positionMult(i.label) * fProd(i.production, i.matchCount, i.dial) * fHype(i.hype, i.matchCount, i.storyAngle);
+  return fTime(i.minutes, i.label, i.meanPhysicality, i.range, i.paced === true) * positionMult(i.label) * fProd(i.production, i.matchCount, i.dial) * fHype(i.hype, i.matchCount, i.storyAngle);
 }
 
 export const multipliersEntry = defineEntry<{ face: number; heel: number; same: boolean; heat: number; build: BuildInput }, { align: number; heat: number; build: number }>({
@@ -204,6 +209,7 @@ export const multipliersEntry = defineEntry<{ face: number; heel: number; same: 
     'HEAT_MULT = Heat ^ HEAT_MULT_EXP',
     'f_time = min(1, t/t_opt)^0.5 × (t > t_stamina ? exp(−(t − t_stamina)/10) : 1);  t_opt opener 8 → main 20 min;  t_stamina = 10 + 25 × mean(Phys)/100',
     'LENGTH_RULE 1 (D165, the default): f_time\'s first factor = (t/low)^0.5 below the pair\'s range, 1 within it, exp(−(t − high)/12) above;  range = ideal ± 4, ideal = 0.7 × (6 + 18 × pair_Story − 6 × max(0, pair_Persona − pair_Story)) + 0.3 × t_opt, top ≤ 10 + 25 × min(Phys)/100',
+    'paced (D207: a falls match or a draw under the finishes rules): t_stamina × PACED_STAMINA (2), and no penalty past the range\'s top',
     'position: opener 0.95 · lower (5th, 4th) 0.98 · middle (3rd) 1.00 · semi 1.05 · main 1.10  [t_opt and slot mapping: override O36]',
     'f_prod = (1 + 0.08 × (p_m × N − 1)) × dial (0.95/1.00/1.05), clamp [0.9, 1.25]  [override O37]',
     'f_hype = 1 + 0.06 × (h_m × N − 1) (+0.05 in a story angle), clamp [0.95, 1.25];  BUILD = f_time × f_position × f_prod × f_hype',

@@ -1,7 +1,7 @@
 import type { Constants } from '@payoff/constants';
 import { defineEntry } from '../registry/types';
 import type { Alignment, Card, CardKind, Division, FinishType, MatchBooking } from '../model/types';
-import { isStipulation } from './stipulation';
+import { isFallScore, isStipulation } from './stipulation';
 
 /**
  * Card positions, legality, refusal stakes and the legal-card fallback for
@@ -117,6 +117,7 @@ export function cardShapeProblems(card: unknown): string[] {
     if (x.blowoff !== undefined && typeof x.blowoff !== 'boolean') p.push(`bout ${k + 1}'s blowoff mark must be yes or no`);
     if (x.title !== undefined && x.title !== true && !isStr(x.title)) p.push(`bout ${k + 1}'s title mark must name a championship or be left off`);
     if (x.stip !== undefined && !isStipulation(x.stip)) p.push(`bout ${k + 1} has an unknown stipulation ${JSON.stringify(x.stip)}`);
+    if (x.falls !== undefined && !isFallScore(x.falls)) p.push(`bout ${k + 1} has an unknown fall score ${JSON.stringify(x.falls)}`);
   });
   if (cd.segments !== undefined) {
     if (!Array.isArray(cd.segments)) p.push('the promos are not a list');

@@ -81,7 +81,9 @@ export const PAYOFF_RESOLVES = 0.9;
  */
 export function changeFinish(m: MatchBooking, refuser: string): MatchBooking {
   const { blowoff: _drop, ...kept } = m;
-  const rest = m.stip && !STIPULATION_RULES[m.stip].finishes.includes('dq') ? withoutStip(kept) : kept;
+  const stripped = m.stip && !STIPULATION_RULES[m.stip].finishes.includes('dq') ? withoutStip(kept) : kept;
+  // A falls score keeps; a fall apiece needs a winner now (D207).
+  const rest = stripped.falls === '1-1' ? { ...stripped, falls: '2-1' as const } : stripped;
   if (m.finish === 'dq') return { ...rest, plannedWinner: refuser, finish: 'dq' };
   return { ...rest, finish: 'dq' };
 }

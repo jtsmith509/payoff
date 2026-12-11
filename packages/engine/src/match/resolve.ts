@@ -8,7 +8,7 @@ import { boothCall, boothSkill, boothValue, sellProbability } from './booth';
 import { coopProbability } from './dilemma';
 import { occasionLift } from '../econ/event';
 import { alignMult, build, damageControlled, dilemmaMult, heatMult, lengthRange, perfMult, qbasePair, qbaseSolo, starsDisplay, starsFrom, type WorkGrades } from './quality';
-import { stipStarsMult } from '../sim/stipulation';
+import { fallScoreOf, pacedMatch, stipStarsMult } from '../sim/stipulation';
 import { FIT_PHASE_INDEX, fitFactor, styleFit } from './fit';
 
 /**
@@ -92,6 +92,8 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     dial: frozen.dials.production,
     storyAngle: rel.storyAngle,
     ...(c.LENGTH_RULE === 1 ? { range: lengthRange(gi, gj, ctx.position) } : {}),
+    // A falls match or a draw is paced under the finishes rules (D207).
+    ...(pacedMatch(match, frozen.finishes) ? { paced: true } : {}),
   });
 
   // Ring styles that fit (D182 release 3): under the rules, one phase lifts if both work it together and there's time.
@@ -108,8 +110,9 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
   // The annual tentpole lifts its matches by the event budget's production spend, with diminishing returns [override O103, replacing O98].
   const ev = frozen.eventBudget;
   const OCCASION = ctx.cardKind === 'tentpole' && ev && ev.year === frozen.calendar.year ? occasionLift(ev.production / 100, c) : 1;
-  // A stipulation lifts the match, faded by how recently it ran (D150); 1 without one.
-  const STIP = stipStarsMult(match, frozen.stipFresh);
+  // A stipulation lifts the match, faded by how recently it ran (D150); 1 without one. Under the finishes rules falls
+  // doesn't fade, and a straight-falls sweep rates lower (D207).
+  const STIP = stipStarsMult(match, frozen.stipFresh, frozen.finishes);
   // Signature moves (D196): a hit the town knows lifts the bout, a miss costs a little; 1 without the rules.
   const MOVE = ctx.moves?.lift ?? 1;
   const M = raw * HEAT * ALIGN * BUILD * OCCASION * STIP * MOVE;
@@ -146,5 +149,7 @@ export function resolveMatchModel(ctx: MatchContext): MatchOutcome {
     perf: { [i]: perfI, [j]: perfJ },
     offenders,
     ...(fitPhase ? { fit: { phase: fitPhase, factor: fit } } : {}),
+    // A falls match's score as booked (D207), unless the finish broke.
+    ...(!blown && match.stip === 'falls' && match.falls !== undefined ? { falls: fallScoreOf(match)! } : {}),
   };
 }

@@ -47,7 +47,7 @@ import { bookerFinding, contactAccount, rawDealChance, tieOf, tieWrestler, truly
 import type { PendingRecovery } from '../model/world';
 import { billedName } from '../gen/ring';
 import { commissionProblems, commissionTitle, isTitleBout, resolveTitleMatch, titleEligible, titleIdOf, titleProblems, vacateTitle } from './title';
-import { freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
+import { fallsTransfer, freshnessTable, LLT_AWAY_WEEKS, RETURN_HEAT, returnFade, stipStakes, stipulationProblems, withoutStip } from './stipulation';
 import { bookerAttraction, estimateGrades, estimateHeatBase, rosterStyleOf, styleOf, type BookerPair, type BookerView, type OwnerRosterEntry, type OwnerView } from '../ai/view';
 import { VISIT_BUZZ, applyVisitorAsk, attractionDone, attractionFee, attractionMet, attractionOpen, attractionWorked, managerProblems, type VisitorChange } from './attraction';
 import { nightPrice } from './admission';
@@ -860,7 +860,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const programOf = (a: string, b: string) => pairs.get(pairKey(a, b))?.program ?? null;
   const checkCards = (cards: WeekCards): void => {
     if (typeof cards !== 'object' || cards === null) throw cardRejected('tick: no cards were booked');
-    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division);
+    validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes);
     // Premises for programs starting this week (D178).
     const bouts = [cards.loop, cards.big].flatMap((cd) => (cd ? cd.matches : []));
     const wrong = premiseProblems(cards.premises, world.premises !== undefined, bouts, programOf);
@@ -958,7 +958,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     };
     for (const p of cards.premises) opening.set(pairKey(p.a, p.b), openPremise(readPremise(p.kind, subject(p.a), subject(p.b))));
   }
-  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division);
+  validateCards(cards.loop, cards.big, cal, roster, wrestlers, c, shortage, programOf, title, (id) => !title || (titleEligible(title, characters[id]) && !w(id).attraction?.deal), (id) => characters[id]?.division, world.finishes);
   emit('cards_locked', null, [], { loop: cards.loop.id, big: cards.big?.id ?? null });
 
   const frozen: FrozenWeek = deepFreeze({
@@ -988,6 +988,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
       }),
     ),
     ...(promo0.stipLastRun ? { stipFresh: freshnessTable(cal.week, promo0.stipLastRun) } : {}),
+    ...(world.finishes ? { finishes: world.finishes } : {}),
     ...(tv0 ? { tv: freezeTv(tv0, cal.week, roster, world.bids?.letters) } : {}),
     // TV Presence (D178 slice 2), for the week's episode: the roster's, under the rules while there's a deal.
     ...(tv0?.presence && world.presence ? { presence: presenceTable({ identity: world.identity, wrestlers }, roster) } : {}),
@@ -1058,7 +1059,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
   const payoffDial = payoffDialForArchetype(promo0.staff.owner.archetype);
   const showRecords: ShowRecord[] = [];
   /** Matches that ran under a stipulation this week, for its freshness and loser leaves town (D150). */
-  const stipsRun: Array<{ match: MatchBooking; outcome: MatchOutcome }> = [];
+  const stipsRun: Array<{ match: MatchBooking; outcome: MatchOutcome; kind: Card['kind'] }> = [];
   const showsInTown = new Map<string, number>();
   const cardNights = new Map<string, number>();
   const townShows = new Map<string, { stars: number[]; finishes: Array<FinishType | 'no_contest'>; occupancy: number; boothPhases: number; sells: number }>();
@@ -1086,7 +1087,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     // The show's promise [overrides O103, O104]: the advertised matches and their appeal as the card was announced
     // (before tonight's substitutions and drops), and the promotion selling it (at the tentpole, the whole event budget's).
     const lockedLabels = locked.matches.map((_, i) => positionLabel(i, locked.matches.length));
-    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id, tentpole: night.cardKind === 'tentpole' });
+    const lockedAppeals = cardAppeals({ constants: c, frozen, card: locked.matches, labels: lockedLabels, shares: locked.allocation ?? defaultAllocation(lockedLabels, c), townId: town.id, tentpole: night.cardKind === 'tentpole', cardKind: night.cardKind });
     const advertised = advertisedIndices(lockedAppeals);
     const promiseSpend = nightPromoSpend(frozen, night, c) + (night.cardKind === 'tentpole' && eventBudget ? (eventBudget.promotion / 100) * (1 - c.EVENT_PROMO_NIGHT_SHARE) : 0);
     const promise = { spend: promiseSpend, advertisedAppeal: advertised.reduce((a, k) => a + lockedAppeals[k]!, 0) };
@@ -1122,7 +1123,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (night.cardKind === 'tentpole') lastTentpole = Object.freeze({ year: cal.year, attendance, capacity: town.capacity });
     const tally = { stars: [] as number[], finishes: [] as Array<FinishType | 'no_contest'>, occupancy: town.capacity > 0 ? attendance / town.capacity : 0, boothPhases: 0, sells: 0 };
     townShows.set(town.id, tally);
-    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole' });
+    const appealsTonight = cardAppeals({ constants: c, frozen, card, labels, shares, townId: town.id, tentpole: night.cardKind === 'tentpole', cardKind: night.cardKind });
     /** Unrounded stars by tonight's running order (null: not rated). */
     const starsTonight: Array<number | null> = card.map(() => null);
 
@@ -1200,11 +1201,11 @@ export function tick(world: World, ctx: TickContext): TickResult {
       tally.finishes.push(outcome.finish);
       if (outcome.booth) { boothPhases += outcome.booth.length; sells += matchSells; }
       emit('match_result', night.day, m.wrestlers, {
-        matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes, ...(m.stip ? { stip: m.stip } : {}),
+        matchId: m.id, townId: town.id, position: label, winnerId: outcome.winnerId, finish: outcome.finish, minutes: outcome.minutes, ...(m.stip ? { stip: m.stip } : {}), ...(outcome.falls ? { falls: outcome.falls } : {}),
         starsRaw: outcome.starsRaw, starsDisplay: outcome.starsDisplay ?? null, mOut: outcome.mOut ?? null, sells: matchSells,
         perf: outcome.perf ?? null, offenders: outcome.offenders ?? [],
         cardId: locked.id, cardKind: locked.kind, index: i, matchCount: card.length,
-        booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}) },
+        booked: { winner: m.plannedWinner, finish: m.finish, minutes: m.minutes, blowoff: m.blowoff === true, ...(m.stip ? { stip: m.stip } : {}), ...(m.falls ? { falls: m.falls } : {}) },
         shares: shares[i]!, choices: outcome.choices ?? null, booth: outcome.booth ?? null, ...(outcome.fit ? { fit: outcome.fit } : {}),
         ...(moveRows.length ? { moves: moveRows } : {}),
       });
@@ -1244,8 +1245,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       });
       const key = pairKey(m.wrestlers[0], m.wrestlers[1]);
       if (!pairWeeks.has(key)) pairWeeks.set(key, { matches: [], segment: false });
-      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(world.townMemory && (label === 'main' || label === 'semi') ? { featured: true } : {}), ...(m.stip ? { stip: m.stip } : {}) });
-      if (m.stip) stipsRun.push({ match: m, outcome });
+      pairWeeks.get(key)!.matches.push({ stars: outcome.starsRaw, finish: outcome.finish, blowoff: m.blowoff === true, townId: town.id, winner: outcome.winnerId, minutes: outcome.minutes, big: locked.kind !== 'loop', ...(world.townMemory && (label === 'main' || label === 'semi') ? { featured: true } : {}), ...(m.stip ? { stip: m.stip } : {}), ...(outcome.falls ? { falls: outcome.falls } : {}) });
+      if (m.stip) stipsRun.push({ match: m, outcome, kind: locked.kind });
       if (outcome.choices) {
         const [i, j] = m.wrestlers;
         const ci = outcome.choices[i], cj = outcome.choices[j];
@@ -1373,7 +1374,7 @@ export function tick(world: World, ctx: TickContext): TickResult {
     if (h.programEnded === 'apart') emit('program_end', null, pair, { key: k, reason: 'apart', weeks: r.program?.weeks ?? 0 });
     // The week's meeting (D165): the last night they worked, kept with the last few.
     const last = worked?.matches.at(-1);
-    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff })].slice(-MEETINGS_KEPT) : r.meetings;
+    const meetings = last ? [...(r.meetings ?? []), Object.freeze({ week: cal.week, winner: last.winner ?? null, finish: last.finish, minutes: last.minutes ?? 0, big: last.big === true, blowoff: last.blowoff, ...(last.falls ? { falls: last.falls } : {}) })].slice(-MEETINGS_KEPT) : r.meetings;
     const { townBeats: _tb, settled: _st, ...rest } = r;
     const beats = tw ? tw.towns : r.townBeats;
     // What the payoff settled (D187): a clean blowoff settles the pair; a disputed one clears it; it runs its course.
@@ -1385,8 +1386,9 @@ export function tick(world: World, ctx: TickContext): TickResult {
   }
   // Stipulations (D150): each that ran is stale from this week, and a loser-leaves-town loser is away from next week.
   let stipLastRun = promo0.stipLastRun;
-  for (const { match: m, outcome } of stipsRun) {
-    stipLastRun = Object.freeze({ ...stipLastRun, [m.stip!]: cal.week });
+  for (const { match: m, outcome, kind } of stipsRun) {
+    // Under the finishes rules falls on the loop is the ordinary format: only a big show's falls go stale (D207).
+    if (!(world.finishes && m.stip === 'falls' && kind === 'loop')) stipLastRun = Object.freeze({ ...stipLastRun, [m.stip!]: cal.week });
     if (m.stip !== 'llt' || outcome.winnerId === null || (outcome.finish !== 'clean' && outcome.finish !== 'dirty')) continue;
     const loser = m.wrestlers[0] === outcome.winnerId ? m.wrestlers[1] : m.wrestlers[0];
     const x = w(loser);
@@ -1412,7 +1414,8 @@ export function tick(world: World, ctx: TickContext): TickResult {
       // The payoff the crowd wanted, at a premise's blowoff (D178): the winner takes more from it.
       // And a blowoff won with his signature move, by what the town knows of it (D196).
       const lift = (wm.match.blowoff && paidOff.has(pairKey(i, j)) ? 1 + PREMISE_PAYOFF : 1) * (wm.match.blowoff && wm.moveWin !== undefined ? movePayoffLift(wm.moveWin) : 1);
-      const t = lift * starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
+      // A straight-falls sweep takes more (D207).
+      const t = lift * fallsTransfer(wm.outcome.falls) * starPowerTransfer(frozen.wrestlers[winner]!.starPower, frozen.wrestlers[loser]!.starPower, wm.outcome.finish, wm.kind, c);
       spOf(winner).transfer += t + c.WIN_BONUS * (winner === i ? gi : gj);
       spOf(loser).transfer -= t;
     }
@@ -1927,7 +1930,7 @@ function withoutBlowoff(m: MatchBooking): MatchBooking {
 /** A problem with the cards the booker proposed or the owner approved: the player's to fix (D114). */
 const cardRejected = (message: string) => new DecisionRejected('cards', 'cards', message);
 
-function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined): void {
+function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, roster: readonly string[], wrestlers: Record<string, MutableWrestler>, c: Constants, shortage: { readonly loop: boolean; readonly big: boolean }, programOf: (a: string, b: string) => Relationship['program'], title: Promotion['title'], eligible: (id: string) => boolean, division: (id: string) => Division | undefined, finishes: World['finishes']): void {
   // Shape first, then the booking rules (I114).
   for (const [label, cd] of [['loop', loop], ['big', big]] as const) {
     if (label === 'big' && cd === undefined) continue;
@@ -1964,7 +1967,7 @@ function validateCards(loop: Card, big: Card | undefined, cal: CalendarWeek, ros
     for (const m of card.matches) {
       if (m.blowoff && card.kind === 'loop') throw cardRejected(`tick: ${m.id}: a planned blowoff belongs on a big-show card, not the loop`);
       // Stipulations and time-limit draws (D150).
-      const stipped = stipulationProblems(m, card.kind, title?.holder ?? null);
+      const stipped = stipulationProblems(m, card.kind, title?.holder ?? null, finishes);
       if (stipped.length) throw cardRejected(`tick: ${stipped.join('; ')}`);
       // Only a running feud built at least BLOWOFF_MIN_WEEKS can be blown off (D114).
       if (m.blowoff) {
@@ -2008,6 +2011,7 @@ function validateOutcome(m: MatchBooking, o: MatchOutcome): void {
   if (o.winnerId !== null && !m.wrestlers.includes(o.winnerId)) throw new Error(`tick: winner ${o.winnerId} was not in ${m.id}`);
   if ((o.winnerId === null) !== (o.finish === 'no_contest' || o.finish === 'draw')) throw new Error(`tick: ${m.id}: a no contest or a draw has no winner, and only those`);
   if (o.finish === 'draw' && m.finish !== 'draw') throw new Error(`tick: ${m.id}: a draw happens only when it's booked`);
+  if (o.falls !== undefined && (m.stip !== 'falls' || o.finish === 'no_contest' || (o.falls === '1-1') !== (o.finish === 'draw'))) throw new Error(`tick: ${m.id}: a fall score ${o.falls} doesn't fit a ${o.finish} finish`);
   if (!(o.minutes > 0)) throw new Error(`tick: ${m.id}: minutes must be positive`);
   if (o.starsRaw !== null && !(o.starsRaw >= 0 && o.starsRaw <= 5)) throw new Error(`tick: ${m.id}: stars ${o.starsRaw} outside [0, 5]`);
   if (o.offenders && o.offenders.length > 0 && o.finish !== 'no_contest') throw new Error(`tick: ${m.id}: a competed finish must be a no contest`);

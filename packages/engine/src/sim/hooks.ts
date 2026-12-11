@@ -1,4 +1,5 @@
 import type { RngSource } from '../core/rng';
+import type { FinishRules } from '../model/world';
 import type { RingStyle } from '../gen/profile';
 import type { Cents } from '../core/money';
 import type { InboxItem } from '../info/channels';
@@ -85,6 +86,8 @@ export interface FrozenWeek {
   readonly relationships: ReadonlyMap<string, FrozenRelationship>;
   /** Each stipulation's freshness this week (D150), 0–1; absent: all fresh. */
   readonly stipFresh?: Readonly<Partial<Record<StipulationKind, number>>>;
+  /** The finishes rules (D207): falls on any card, paced matches, falls fresh on the loop. */
+  readonly finishes?: FinishRules;
   /** A television deal's recognition and recent episodes (D166), for the draw; absent without one. */
   readonly tv?: FrozenTv;
   /** TV Presence by wrestler id (0–100), under the Presence rules (D178 slice 2) while there's a deal; absent otherwise. */
