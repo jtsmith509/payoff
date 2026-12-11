@@ -172,6 +172,11 @@ describe('rule versions: one check for Continue, Import and rebuild (Codex 0.53 
     expect(checkSave(m, id)).toMatch(/booking rules/);
     expect(rulesProblem(world)).toBeNull();
   });
+  it('the feud rules (D209) are read as version 1 only', () => {
+    expect(rulesProblem({ ...world, feuds: { version: 1 } })).toBeNull();
+    expect(rulesProblem({ ...world, feuds: { version: 1, growHeat: 1.3 } })).toBeNull();
+    expect(rulesProblem({ ...world, feuds: { version: 2 } })).toMatch(/booking rules/);
+  });
   it('Saturday\'s own price (D199) needs the admission rules and a price on the steps', () => {
     const w = world as unknown as { promotion: object };
     expect(rulesProblem({ ...world, admission: { version: 1 }, promotion: { ...w.promotion, saturdayPrice: 250 } })).toBeNull();
