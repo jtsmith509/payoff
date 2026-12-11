@@ -606,15 +606,27 @@ The park commits: c8fe381 (design), b158b29 (plan), b006c77 (engine 0.60.0: the 
 
 ## 71. The universe: one open sandbox with storylines inside it (raised 2026-12-10)
 
-**Status:** raised — brainstorming in progress
+**Status:** designing — the owner's answers so far below; a Codex review of the direction is next, then the design doc for project 1
 
-The owner wants an open sandbox that runs every feature, plus storylines that isolate features, limit time and set goals. First answer taken: storyline moments arise in the sandbox from the world's state (option (a)), rather than as separate authored games. The open questions continue one at a time.
+The owner wants an open sandbox that runs every feature, plus storylines that isolate features, limit time and set goals. The answers so far (2026-12-10 to 2026-12-11):
+- **The sandbox is the game:** every feature live, year after year. A storyline becomes a lens on it later (a start moment, features switched off, a time limit, goals); rebuilding the six storylines that way is a separate, later project.
+- **Moments arise from the state of the world,** not from a menu (Channel 6's sandbox offer, D174, is the model).
+- **A long run is about change:** television grows and then oversaturates, what the fans want shifts, and the work after a few years is keeping the shows fresh.
+- **History's calendar plus the player's choices:** national events happen on schedule in every run (the TV boom, the networks dropping wrestling, the 1956 antitrust decree, the mid-50s slump); the player's choices decide how the territory rides them. Names stay invented; the broad history is real.
+- **The order, approved:** (1) history's calendar, in four phases (Expansion to 1952, Consolidation 1953–55, Disruption 1956–57, Restructuring 1958–59), with homes with a set, stations on the air, the networks' appetite and each town's own path; (2) television's life cycle in the sandbox (Channel 6, more stations, the networks, overexposure); (3) a national promoters' alliance that develops over the run, and a storyline of its own: joining, its politics, the player's rising role, control of talent, its touring champion against a regional one, the decree; (4) crowd taste and freshness (tag teams, juniors, masked men and other attractions); (5) founding a championship as a sandbox moment.
+- **Open:** how hard the mid-50s downturn bites (read from the owner's notes as real but uneven, to be confirmed) and when a sandbox starts (January 1952, 1950, or a choice of start year).
 
 ## 72. Easy's Three Saturdays advice without the move rules (raised 2026-12-10)
 
 **Status:** raised — the benchmark's bar 1 missed when the moves were parked · I302, `docs/SATURDAYS-REPORT.md`
 
 Without the move rules the advice ties or beats every fixed policy (67% against `town3` 64% on seeds 401–500; 69% against 69% on 501–600) and wins about 4 in 10 of the seeds `town3` loses, but not the 5 points over it the bar asks. Most of its losses are the star plan kept after the manager agreed, where the prospect still missed the star ending and a Millbrook route would have won; a few are Millbrook missed where money at $3.50 won. Dropping the star plan at the checkpoint when the prospect hadn't gained made it worse. A better signal at the checkpoint, or a different provisional pick, is the open question. Judge any change on two seed sets.
+
+## 74. Into the 1960s (raised 2026-12-11)
+
+**Status:** raised — to explore after the 1950s universe (item 71) · ties items 19, 22, 26, 47
+
+A run that crosses into the 1960s, and the decade as a setting of its own: different graphics and paper, different characters and gimmicks, different audiences, and a different scope and context for wrestling (regional promoters breaking from the national alliance, new national promotions, closed-circuit shows, studio television). The 1950s calendar (item 71, project 1) should be built so a later decade can follow it as data.
 
 ## Talent follow-ups (from D164, 2026-12-04)
 
